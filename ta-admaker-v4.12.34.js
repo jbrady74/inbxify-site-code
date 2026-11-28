@@ -1,7 +1,9 @@
-/* ta-admaker-v4.12.33.js
+/* ta-admaker-v4.12.34.js
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
 
+   v4.12.34 (28 Nov 2026, Ad Maker Build S6) — the text ad's Back wears the rail's outlined look (v4.12.33 drew it as
+     grey words with no edge, seen in Chrome: the Back passed beside Cancel skipped the rail styling).
    v4.12.33 (28 Nov 2026, Ad Maker Build S6) — BACK STAYS ON THE TEXT AD'S RAIL. v4.12.32 dropped Back from the text ad's
      rail whenever there was nothing to cancel (seen in Chrome). Back now always sits left of Cancel changes and Save.
      NEEDS ix-save-rail v1.0.1 and ix-ad-thumb v1.0.1 (both carry ix-own, so the T-A page's white wildcard leaves them alone).
@@ -1200,7 +1202,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.33', CSS_FILE = 'ta-admaker-v4.12.12.css';
+  var VERSION = '4.12.34', CSS_FILE = 'ta-admaker-v4.12.12.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.1 · ix-ad-thumb v1.0.1 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -1739,9 +1741,10 @@
   function barHTML(msg, acts, o) {   // v4.12.32: every step's bar is the one save rail (ix-save-rail)
     if (!window.IxSaveRail) return '<div class="am-msg">' + msg + '</div><div class="am-grow"></div>' + acts;
     o = o || {};
-    acts = String(acts || '').replace(/ style="height:34px !important;padding:0 16px !important;font-size:13px !important"/g, '')
-      .replace(/class="am-ghost"/g, 'class="am-ghost ix-sr-sec"').replace(/class="am-revert"/g, 'class="am-revert ix-sr-sec"');
-    return IxSaveRail.html({ key: 'am', attr: 'data-act', note: msg, ready: o.ready || null, choice: o.choice || null, before: (o.lead || '') + (o.cancel ? '' : acts), cancel: o.cancel || null, after: o.cancel ? acts : '' });   // Back on the left, Cancel beside Save
+    var railBtns = function (h) { return String(h || '').replace(/ style="height:34px !important;padding:0 16px !important;font-size:13px !important"/g, '')
+      .replace(/class="am-ghost"/g, 'class="am-ghost ix-sr-sec"').replace(/class="am-revert"/g, 'class="am-revert ix-sr-sec"'); };   // v4.12.34: Back passed as lead too
+    acts = railBtns(acts);
+    return IxSaveRail.html({ key: 'am', attr: 'data-act', note: msg, ready: o.ready || null, choice: o.choice || null, before: railBtns(o.lead) + (o.cancel ? '' : acts), cancel: o.cancel || null, after: o.cancel ? acts : '' });   // Back on the left, Cancel beside Save
   }
   function whatChoice() {   // v4.12.32: What happens, as a choice on the rail (was the right-hand card)
     var cv = S.canva || {}, c = cust() || {}, low = shapeLabel(S.shape).toLowerCase(), SW = SAVE_WORDS, keys = whatKeys();
