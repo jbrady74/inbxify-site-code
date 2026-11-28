@@ -1,3 +1,10 @@
+/* ta-asf-article-v1.0.18.css
+   v1.0.18 (28 Nov 2026, ASF Rethink A2, Test 3) — THE PREVIEW BUTTONS ON THE RAIL; THE PANEL 40% WIDER. Pairs
+   ta-asf-article v1.0.22. "Preview: Email · Web" sits on the ink rail left of Cancel changes: two fixed 96 px buttons,
+   outlined in the rail's light words, the lit one filled white with ink words. The panel is 784 px wide (was 560).
+   While the article page head loads, its box shows one line and no frame. The strip under The words is gone. Tokens
+   only; no new contrast failures (rail words are the rail's existing tokens). Everything else is v1.0.17 unchanged.
+*/
 /* ta-asf-article-v1.0.17.css
    v1.0.17 (28 Nov 2026, ASF Rethink A2 · The words) — METERS, ONE-LINE BOXES, THE PREVIEW STRIP AND PANEL. Pairs
    ta-asf-article v1.0.21. Section "A2 · THE WORDS" at the end of the file:
@@ -840,18 +847,8 @@
 .asf2[class] .asf2-meter.is-at .asf2-meter-l{color:var(--ix-danger-deep);}
 @media (prefers-reduced-motion:reduce){.asf2[class] .asf2-meter-fill{transition:none;}}
 
-/* the strip under The words */
-.asf2[class] .asf2-pv-strip{display:flex;align-items:center;gap:var(--ix-sp-12);padding:var(--ix-sp-12) var(--ix-sp-24);border-top:1px solid var(--ix-border-soft);
-  background:var(--ix-canvas) !important;border-radius:0 0 var(--ix-radius) var(--ix-radius);margin-bottom:calc(-1 * var(--ix-sp-8));}
-.asf2[class] .asf2-pv-strip-l{font-weight:700;font-size:var(--ix-fs-body);color:var(--ix-text-mid);white-space:nowrap;}
-.asf2[class] .asf2-pv-strip-n{font-size:var(--ix-fs-small);color:var(--ix-text-light);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
-.asf2[class] .asf2-pv-sb{flex:none;width:140px;height:34px;border:1px solid var(--ix-border);border-radius:var(--ix-radius-sm);background:var(--ix-surface) !important;
-  font-family:var(--ix-font-body);font-size:var(--ix-fs-small);font-weight:700;color:var(--ix-text-dark);cursor:pointer;white-space:nowrap;}
-.asf2[class] .asf2-pv-sb:hover{border-color:var(--ix-text-mid);}
-.asf2[class] .asf2-pv-sb.is-on{background:var(--ix-teal-deep) !important;color:var(--ix-text-invert);border-color:var(--ix-teal-deep);}
-
 /* the panel: over the right of the form, under the header row, above the rail (mockup B) */
-.asf2[class] .asf2-pv{position:fixed;right:0;bottom:68px;top:72px;width:560px;max-width:100vw;z-index:999;box-sizing:border-box;
+.asf2[class] .asf2-pv{position:fixed;right:0;bottom:68px;top:72px;width:784px;max-width:100vw;z-index:999;box-sizing:border-box;
   display:flex;flex-direction:column;gap:var(--ix-sp-12);padding:var(--ix-sp-16) var(--ix-sp-24);
   background:var(--ix-surface) !important;border-left:1px solid var(--ix-border);box-shadow:var(--ix-shadow-lg);}
 .asf2[class] .asf2-pv[hidden]{display:none;}
@@ -889,5 +886,16 @@
 .asf2[class] .asf2-pv-msg.is-bad{color:var(--ix-danger-deep);font-weight:600;}
 @media (max-width:760px){
   .asf2[class] .asf2-pv{width:100vw;}
-  .asf2[class] .asf2-pv-strip{flex-wrap:wrap;}
 }
+
+/* v1.0.18 — the preview buttons on the rail, left of Cancel changes */
+.asf2[class] .asf2-rail .asf2-rail-pv{display:flex;align-items:center;gap:var(--ix-sp-8);flex:none;}
+.asf2[class] .asf2-rail .asf2-rail-pv-l{font-size:var(--ix-fs-small);font-weight:700;color:var(--ix-ink-text);margin-right:var(--ix-sp-4);}
+.asf2[class] .asf2-rbtn--pv{width:96px;background:transparent !important;color:var(--ix-text-invert);border:1.5px solid var(--ix-ink-text);}
+.asf2[class] .asf2-rbtn--pv:hover:not(:disabled){background:var(--ix-ink-hover) !important;}
+.asf2[class] .asf2-rbtn--pv.is-on{background:var(--ix-text-invert) !important;color:var(--ix-teal-deep);border-color:var(--ix-text-invert);}
+/* the article page head while it loads: one line, no frame */
+.asf2[class] .asf2-pv-box.is-wait .asf2-pv-if{visibility:hidden;}
+.asf2[class] .asf2-pv-box:not(.is-wait) .asf2-pv-waitmsg{display:none;}
+.asf2[class] .asf2-pv-box[hidden]{display:none;}
+@media (max-width:760px){.asf2[class] .asf2-rail .asf2-rail-pv-l{display:none;}.asf2[class] .asf2-rbtn--pv{width:auto;}}
