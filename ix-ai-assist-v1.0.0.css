@@ -1,0 +1,110 @@
+/* ix-ai-assist-v1.0.0.css
+   ============================================================
+   INBXIFY · ix component series — AI ASSIST BUTTONS
+   ============================================================
+
+   RULE (Jeff, 28 Nov 2026, hard rule for every surface):
+   Every button that asks AI to do something is purple, with the
+   ✦ mark before its words. One look everywhere, so an AI action is
+   never mistaken for an ordinary Save, Send or Cancel. Recorded first
+   in the ASF Rethink scoping (P17b, "the purple ✦ beside every words
+   field"); this file is the one place that look lives.
+
+   WHAT COUNTS AS AN AI BUTTON
+   A control whose click sends something to a model and comes back with
+   words, pictures or checks: Draft it for me, Write again, Ask for a
+   second look, Ask for a concept, Make it fit, the ✦ beside a field.
+   Buttons that only USE what came back (Use this, Keep) are ordinary.
+
+   NOT THE SAME AS ix-ai-badge
+   ix-ai-badge (light blue ↔ orange) marks a VALUE an engine filled in
+   (provenance). This file styles the BUTTON that asks for it. The two
+   are separate signals and keep separate colours.
+
+   MARKUP
+     <button type="button" class="ix-ai-btn">Draft three options</button>
+     <button type="button" class="ix-ai-btn ix-ai-btn--quiet">Ask for a second look</button>
+     <button type="button" class="ix-ai-icon" aria-label="Write with AI"></button>
+     Busy:   add  is-busy  (shimmer; also set disabled while the call runs)
+   The ✦ is drawn by CSS (::before), so the words in the markup stay
+   plain and a screen reader reads only them.
+
+   VARIANTS
+     .ix-ai-btn            filled purple, white words (the main AI action)
+     .ix-ai-btn--quiet     white with purple border and words (a secondary
+                           AI action beside a filled one, e.g. "Ask again")
+     .ix-ai-icon           a 28 px square ✦ button beside a field
+
+   COLOUR (from ix-tokens v1.0.6, which every page loads first)
+     --ix-ai-purple  #6A3FC4  white words on it measure 6.7:1
+     --ix-ai-purple-deep #55309F  hover / pressed (9.1:1)
+     --ix-ai-purple-ghost  the quiet variant's hover fill
+   Kept apart from --ps-purple (#7A4FD1), which marks workflow states on
+   the Ads board ("In Canva", the publisher's move). Same family, darker,
+   and only ever on a button with the ✦.
+
+   HARDCODING: HC-P-AMS6-11 the AI purple and the ✦ glyph (U+2726).
+   ============================================================ */
+
+.ix-ai-btn,
+section.publisher-wrapper .ix-ai-btn,
+.ix-btn.ix-ai-btn {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: var(--ix-ai-purple) !important;
+  border: 1px solid var(--ix-ai-purple) !important;
+  color: var(--ix-white) !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+  border-radius: 3px;
+  white-space: nowrap;
+  text-decoration: none !important;
+}
+.ix-ai-btn::before {
+  content: "\2726";
+  font-size: 1.05em;
+  line-height: 1;
+  color: inherit;
+}
+.ix-ai-btn:hover:not(:disabled),
+section.publisher-wrapper .ix-ai-btn:hover:not(:disabled) {
+  background: var(--ix-ai-purple-deep) !important;
+  border-color: var(--ix-ai-purple-deep) !important;
+}
+.ix-ai-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ix-ai-purple-ring) !important; }
+.ix-ai-btn:disabled,
+section.publisher-wrapper .ix-ai-btn:disabled { opacity: .55; cursor: default; }
+
+.ix-ai-btn--quiet,
+section.publisher-wrapper .ix-ai-btn--quiet {
+  background: var(--ix-white) !important;
+  color: var(--ix-ai-purple) !important;
+  border-color: var(--ix-ai-purple) !important;
+}
+.ix-ai-btn--quiet:hover:not(:disabled),
+section.publisher-wrapper .ix-ai-btn--quiet:hover:not(:disabled) {
+  background: var(--ix-ai-purple-ghost) !important;
+  color: var(--ix-ai-purple-deep) !important;
+}
+
+.ix-ai-btn.is-busy {
+  background-image: linear-gradient(90deg, transparent 0%, var(--ix-ai-purple-ghost) 50%, transparent 100%) !important;
+  background-size: 200% 100% !important;
+  animation: ix-ai-shim 1.1s linear infinite;
+}
+@keyframes ix-ai-shim { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
+.ix-ai-icon,
+section.publisher-wrapper .ix-ai-icon {
+  width: 28px; height: 28px; padding: 0 !important;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 3px; border: 1px solid var(--ix-ai-purple) !important;
+  background: var(--ix-ai-purple) !important; color: var(--ix-white) !important; cursor: pointer; flex: none;
+}
+.ix-ai-icon::before { content: "\2726"; font-size: var(--ix-fs-14); line-height: 1; }
+.ix-ai-icon:hover:not(:disabled) { background: var(--ix-ai-purple-deep) !important; }
+.ix-ai-icon:disabled { opacity: .55; cursor: default; }
+
+@media (prefers-reduced-motion: reduce) { .ix-ai-btn.is-busy { animation: none; } }
