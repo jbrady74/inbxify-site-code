@@ -1,7 +1,24 @@
-/* ta-asf-article-v1.0.21.js */
+/* ta-asf-article-v1.0.22.js */
 /* ============================================================
-   ta-asf-article-v1.0.21.js
+   ta-asf-article-v1.0.22.js
    INBXIFY TA Studio — the Article form of the ASF (create and edit)
+
+   v1.0.22 (28 Nov 2026, ASF Rethink A2, Test 3) — THE PREVIEW SURVIVES SWITCHING; ITS BUTTONS ARE ON THE RAIL. Needs
+   ta-asf-article-v1.0.18.css. Jeff, 28 Nov: switching Email and Web back and forth shrank the tiles (40%, then 12%, then
+   a grey column); the two buttons sat in a curious place, and belong in the save rail; the panel 40% wider.
+     1 · Switching keeps every frame: the email tile, the web tile and the article page head are each built once and
+         only shown or hidden, so nothing reloads on a switch.
+     2 · Each frame is measured by its own content (the frame is set to 1 px high for the reading, in the same moment),
+         not by its scrolled height, which could never get smaller once a frame had been made tall.
+     3 · The article page head is measured only once it is drawn and cut to its head; until then it says it is loading.
+     4 · "Preview: Email · Web" moves from under The words to the ink rail, left of Cancel changes. Pressing the lit one
+         again closes the preview.
+     5 · The panel is 784 px wide (was 560).
+     Nothing else changed.
+
+   v1.0.21 header follows.
+
+   ta-asf-article-v1.0.21.js
 
    v1.0.21 (28 Nov 2026, ASF Rethink A2 · The words) — METERS, BOXES THAT GROW DOWN, THE SHARE PHOTO LINE, THE LIVE
    PREVIEW. Needs ta-asf-article-v1.0.17.css, ix-issue-data v1.0.228 (the preview) and ix-perf-site v1.0.1 on the site
@@ -367,7 +384,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.0.21';
+  var VERSION = '1.0.22';
 
   /* ── HC · provisional hardcoding entries (doc-maintenance chat
         assigns real numbers). Each is a platform constant, never a
@@ -1171,7 +1188,7 @@
       '<div class="asf2-kind" data-a2-kind></div>' +
       chapterHTML(ch('where'), rowsHTML(FACT_GROUPS[0].fields.concat(FACT_GROUPS[1].fields)), 'asf2-ch--rows') +
       chapterHTML(ch('words'),
-        '<div class="asf2-ai" data-a2-ai-strip></div>' + rowsHTML(WORDS) + pvStripHTML(), 'asf2-ch--rows') +   // v1.0.21 preview strip
+        '<div class="asf2-ai" data-a2-ai-strip></div>' + rowsHTML(WORDS), 'asf2-ch--rows') +   // v1.0.22: the preview buttons are on the rail
       chapterHTML(ch('byline'), rowsHTML(FACT_GROUPS[2].fields), 'asf2-ch--rows') +
       chapterHTML(ch('pictures'),
         '<div class="asf2-lead" data-a2-lead></div>' +
@@ -1219,6 +1236,9 @@
             '<div class="asf2-fin-s"><button type="button" class="ix-revert" data-a2-act="left" aria-expanded="false">Show what\u2019s left</button></div></div>' +
         '</div>' +
         '<div class="asf2-fin-foot"><span class="asf2-dirtycount" data-a2-dirtycount></span><span class="asf2-issues" data-a2-issues></span><span data-a2-archmsg></span></div>' +
+        '<div class="asf2-rail-pv" role="group" aria-label="Preview"><span class="asf2-rail-pv-l">Preview</span>' +   // v1.0.22
+          '<button type="button" class="asf2-rbtn asf2-rbtn--pv" data-a2-pv-open="email" aria-pressed="false">Email</button>' +
+          '<button type="button" class="asf2-rbtn asf2-rbtn--pv" data-a2-pv-open="web" aria-pressed="false">Web</button></div>' +
         '<button type="button" class="asf2-rbtn asf2-rbtn--ghost asf2-fin-cancel" data-a2-act="cancel-all">Cancel changes</button>' +   // v1.0.16: own buttons on the ink rail
         '<button type="button" class="asf2-rbtn asf2-rbtn--save asf2-fin-save" data-a2-act="save">Save</button>' +
       '</div>' +
@@ -3199,9 +3219,6 @@
       var on = pvOn() && M.pv.surface === b.getAttribute('data-a2-pv-open');
       b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
-    var sn = q('[data-a2-pv-stripnote]');
-    var snt = pvOn() ? 'Open beside the form. It follows your typing; nothing in it is saved.' : 'Opens over the right of the form. The rows keep their full width.';
-    if (sn && sn.textContent !== snt) sn.textContent = snt;
     if (!host) return;
     host.hidden = !pvOn();
     if (!pvOn()) { host.querySelector('[data-a2-pv-stage]').innerHTML = ''; return; }
@@ -3226,7 +3243,7 @@
   // One tile frame per surface; the other surface's frame is taken out.
   function pvTile(stage, surface, html) {
     var other = stage.querySelector('[data-a2-pv-f="' + (surface === 'email' ? 'web' : 'email') + '"]');
-    if (other) { other.remove(); M.pv.shown[surface === 'email' ? 'web' : 'email'] = ''; }
+    if (other) other.hidden = true;   // v1.0.22: kept, only hidden
     var box = stage.querySelector('[data-a2-pv-f="' + surface + '"]');
     if (!box) {
       box = document.createElement('div');
@@ -3234,6 +3251,7 @@
       box.innerHTML = '<div class="asf2-pv-cap">' + (surface === 'email' ? 'Email tile' : 'Web issue tile') + '<span data-a2-pv-scale></span></div><div class="asf2-pv-clip"></div>';
       stage.insertBefore(box, stage.firstChild);
     }
+    box.hidden = false;
     if (M.pv.shown[surface] === html) return;
     M.pv.shown[surface] = html;
     var clip = box.querySelector('.asf2-pv-clip');
@@ -3292,7 +3310,8 @@
   function pvPage(stage) {
     var pv = M.pv, res = pv.res || {};
     var box = stage.querySelector('[data-a2-pv-page]');
-    if (pv.surface !== 'web') { if (box) box.remove(); pv.page = { url: '', state: '', el: null }; return; }
+    if (pv.surface !== 'web') { if (box) box.hidden = true; return; }   // v1.0.22: kept, only hidden
+    if (box) box.hidden = false;
     if (!box) {
       box = document.createElement('div');
       box.className = 'asf2-pv-box'; box.setAttribute('data-a2-pv-page', '');
@@ -3307,7 +3326,7 @@
       return;
     }
     if (pv.page.url === res.articleUrl && pv.page.el && clip.contains(pv.page.el)) return;
-    clip.innerHTML = '';
+    clip.innerHTML = '<p class="asf2-pv-msg asf2-pv-waitmsg">Loading the article page\u2026</p>';   // v1.0.22: shown until the head is ready
     var fr = document.createElement('iframe');
     fr.className = 'asf2-pv-if';
     fr.setAttribute('title', 'Article page head preview');
@@ -3379,24 +3398,41 @@
     }
     pvFit();
   }
-  // Each frame at the screen's real width, its height read from the page, then all of it scaled to fit the panel.
+  // Each frame at the screen's real width, its height read from its own content, then all of it scaled to fit.
+  // v1.0.22 — only the frames on show; each read with the frame set to 1 px, so a tall frame never reads tall again.
+  function contentH(fr) {
+    try {
+      var d = fr.contentDocument;
+      if (!d || !d.documentElement) return 0;
+      var keep = fr.style.height;
+      fr.style.height = '1px';
+      var h = Math.max(d.documentElement.scrollHeight, d.body ? d.body.scrollHeight : 0);
+      fr.style.height = keep;
+      return h;
+    } catch (e) { return 0; }
+  }
   function pvFit() {
     if (!pvOn()) return;
     var host = q('[data-a2-pv]'), stage = host && host.querySelector('[data-a2-pv-stage]');
     if (!stage) return;
-    var boxes = Array.prototype.slice.call(stage.querySelectorAll('.asf2-pv-box'));
+    var boxes = Array.prototype.slice.call(stage.querySelectorAll('.asf2-pv-box')).filter(function (b) { return !b.hidden; });
     var sw = stage.clientWidth, sh = stage.clientHeight, need = 0, wMax = 0, gap = 12, caps = 0, parts = [];
     boxes.forEach(function (b) {
+      var isPage = b.hasAttribute('data-a2-pv-page');
       var fr = b.querySelector('.asf2-pv-clip > iframe:not(.is-next)') || b.querySelector('.asf2-pv-clip > iframe');
-      var cap = b.querySelector('.asf2-pv-cap');
+      var cap = b.querySelector('.asf2-pv-cap'), clip = b.querySelector('.asf2-pv-clip');
       caps += (cap ? cap.offsetHeight : 0) + gap;
-      if (!fr) { var m = b.querySelector('.asf2-pv-clip'); caps += m ? m.offsetHeight : 0; return; }
-      var w = pvWidth(b.hasAttribute('data-a2-pv-page') ? 'web' : M.pv.surface, M.pv.screen);
+      var wait = isPage && fr && M.pv.page.state !== 'ready';
+      b.classList.toggle('is-wait', !!wait);
+      if (!fr || wait) {
+        if (clip) { clip.style.width = ''; clip.style.height = ''; }
+        caps += clip ? clip.offsetHeight : 0;
+        return;
+      }
+      var w = pvWidth(isPage ? 'web' : M.pv.surface, M.pv.screen);
       Array.prototype.forEach.call(b.querySelectorAll('iframe'), function (f) { if (f.style.width !== w + 'px') f.style.width = w + 'px'; });
-      var hh = 0;
-      try { var d = fr.contentDocument; hh = d ? Math.max(d.documentElement.scrollHeight, d.body ? d.body.scrollHeight : 0) : 0; } catch (e) { hh = 0; }
-      if (!hh) hh = 200;
-      parts.push({ b: b, fr: fr, w: w, h: hh });
+      var hh = contentH(fr) || 200;
+      parts.push({ b: b, w: w, h: hh });
       need += hh; wMax = Math.max(wMax, w);
     });
     if (!parts.length) return;
@@ -3406,7 +3442,7 @@
       var clip = p.b.querySelector('.asf2-pv-clip');
       clip.style.width = Math.round(p.w * s) + 'px'; clip.style.height = Math.round(p.h * s) + 'px';
       var sc = p.b.querySelector('[data-a2-pv-scale]');
-      var t = ' · ' + p.w + ' px wide, shown at ' + Math.round(s * 100) + '%';
+      var t = ' \u00b7 ' + p.w + ' px wide, shown at ' + Math.round(s * 100) + '%';
       if (sc && sc.textContent !== t) sc.textContent = t;
     });
   }
@@ -3428,12 +3464,6 @@
         '<button type="button" class="asf2-pv-x" data-a2-act="pv-close">Close preview</button></div>' +
       '<div class="asf2-pv-ctl" data-a2-pv-ctl></div>' +
       '<div class="asf2-pv-stage" data-a2-pv-stage></div></aside>';
-  }
-  function pvStripHTML() {
-    return '<div class="asf2-pv-strip"><span class="asf2-pv-strip-l">See it as readers will</span>' +
-      '<button type="button" class="asf2-pv-sb" data-a2-pv-open="email" aria-pressed="false">Email preview</button>' +
-      '<button type="button" class="asf2-pv-sb" data-a2-pv-open="web" aria-pressed="false">Web preview</button>' +
-      '<span class="asf2-pv-strip-n" data-a2-pv-stripnote></span></div>';
   }
 
   /* ════════════════════════════════════════════════════════════
