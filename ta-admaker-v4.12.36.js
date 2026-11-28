@@ -1,7 +1,10 @@
-/* ta-admaker-v4.12.35.js
+/* ta-admaker-v4.12.36.js
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
 
+   v4.12.36 (28 Nov 2026, Ad Maker Build S6) — THE ROW PICTURE IS THE AD ONLY, AND A LITTLE BIGGER. Jeff: "Businesses in The Find
+     paid to appear here" is not part of the ad, so the row's Find card leaves it out (the Write preview keeps it, as the
+     section's own footer). The picture slot grows to 160 × 88 (ix-ad-thumb v1.0.3, CSS v4.12.13).
    v4.12.35 (28 Nov 2026, Ad Maker Build S6) — A TEXT AD'S ROW PICTURE IS THE AD ITSELF. Jeff: the grey-bar card "is not
      a true thumbnail of the actual ad". The row now draws the same Find card the Write screen shows (txaCardHTML, one
      function for both), with the draft's own words, and ix-ad-thumb v1.0.2 scales it down whole into the slot. A job
@@ -1206,8 +1209,8 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.35', CSS_FILE = 'ta-admaker-v4.12.12.css';
-  var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.1 · ix-ad-thumb v1.0.2 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
+  var VERSION = '4.12.36', CSS_FILE = 'ta-admaker-v4.12.13.css';
+  var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.1 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
   var ADVICE_BIGGER = 1.25;   // HC-P-SSB8-25
@@ -5435,7 +5438,7 @@
     t = t || {}; var W2 = TXA_WORDS, id = function (k) { return live ? ' id="am-txa-pv' + k + '"' : ''; };
     return '<div class="am-txa-pv"><div class="eb">The Find</div><div class="row"><span class="dm" aria-hidden="true"></span><div class="bd">' +
       '<span class="biz">' + esc(biz || '') + '</span><b' + id('t') + '>' + esc(t.title || W2.pvTitle) + '</b><p' + id('x') + '>' + esc(t.text || W2.pvText) + '</p>' +
-      '<span class="meta"' + id('m') + '>' + esc(t.meta || W2.pvMeta) + '</span><span class="go">' + W2.pvGo + '</span></div></div><div class="paid">' + W2.pvPaid + '</div></div>';
+      '<span class="meta"' + id('m') + '>' + esc(t.meta || W2.pvMeta) + '</span><span class="go">' + W2.pvGo + '</span></div></div>' + (live ? '<div class="paid">' + W2.pvPaid + '</div>' : '') + '</div>';   // v4.12.36: the section's "paid to appear" line is not part of the ad, so the row picture leaves it out
   }
   function txaPreviewHTML() { var c = cust() || {}; return txaCardHTML(S.txa, c.name, true); }
   function vTxa() {

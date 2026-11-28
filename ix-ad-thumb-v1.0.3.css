@@ -1,7 +1,7 @@
-/* ix-ad-thumb-v1.0.2.css (v1.0.1 + the live card) — every ad thumbnail in its own shape, in one fixed slot (UX-030). Token values only.
-   The slot (132 × 72) equals SLOT in ix-ad-thumb-v1.0.0.js (HC-P-AMS6-13). */
+/* ix-ad-thumb-v1.0.3.css (v1.0.1 + the live card) — every ad thumbnail in its own shape, in one fixed slot (UX-030). Token values only.
+   The slot (160 × 88 since v1.0.3) equals SLOT in ix-ad-thumb-v1.0.0.js (HC-P-AMS6-13). */
 .ix-ad-thumb, .ix-ad-thumb * { box-sizing: border-box; }
-.ix-ad-thumb { width: 132px; height: 72px; flex: none; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; overflow: hidden; }
+.ix-ad-thumb { width: 160px; height: 88px; flex: none; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; overflow: hidden; }
 .ix-ad-thumb .ix-at-frame { position: relative; display: block; background: var(--ix-surface) !important; border: 1px solid var(--ix-border); overflow: hidden; }
 .ix-ad-thumb .ix-at-frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; background: var(--ix-surface) !important; }
 .ix-ad-thumb .ix-at-frame img:not([src]), .ix-ad-thumb .ix-at-frame img[src=""] { display: none; }
@@ -9,7 +9,7 @@
   border: 1px dashed var(--ix-border); font-family: var(--ix-font-body); font-size: var(--ix-fs-11); font-weight: 700; color: var(--ix-text-mid); }
 .ix-ad-thumb .ix-at-code small { font-size: var(--ix-fs-8); font-weight: 400; color: var(--ix-text-light); }
 /* text ad: a small Find card */
-.ix-ad-thumb.is-text .ix-at-card { width: 132px; height: 72px; display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; overflow: hidden;
+.ix-ad-thumb.is-text .ix-at-card { width: 160px; height: 88px; display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; overflow: hidden;
   background: var(--ix-surface) !important; border: 1px solid var(--ix-border); border-left: 3px solid var(--ix-gold); font-family: var(--ix-font-body); text-align: left; }
 .ix-ad-thumb.is-text .eb { font-size: var(--ix-fs-8); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--ix-text-light); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ix-ad-thumb.is-text b { font-size: var(--ix-fs-9-5); font-weight: 700; line-height: 1.2; color: var(--ix-text-dark); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

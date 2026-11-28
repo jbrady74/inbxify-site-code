@@ -1,5 +1,6 @@
-/* ix-ad-thumb-v1.0.2.js
+/* ix-ad-thumb-v1.0.3.js
    ─────────────────────────────────────────────────────────────────────────────
+   v1.0.3 (28 Nov 2026, Ad Maker Build S6) — THE SLOT GROWS to 160 × 88 (Jeff: "picture should grow a bit"). CSS v1.0.3 matches.
    v1.0.2 (28 Nov 2026, Ad Maker Build S6) — A TRUE THUMBNAIL OF THE AD (Jeff: grey bars are "unacceptable").
      A caller may pass the ad's own markup (o.live = { html, w }): the real card, drawn at its real width w and
      scaled down into the slot, so the thumbnail is the ad itself in miniature (Ad Maker passes the same Find card
@@ -25,15 +26,15 @@
      IxAdThumb.html({ shape: 'banner'|'sidebar'|'splash'|'text'|'', src: url, dims: { w, h },
                       text: { title, text, meta }, biz: 'Bfree Boutique', code: 'BA', alt: '' })
 
-   NEEDS: ix-ad-thumb-v1.0.2.css; ix-tokens v1.0.6.
-   HARDCODING (provisional, numbered at close): HC-P-AMS6-13 the slot size (132 × 72, in the CSS and SLOT below,
+   NEEDS: ix-ad-thumb-v1.0.3.css; ix-tokens v1.0.6.
+   HARDCODING (provisional, numbered at close): HC-P-AMS6-13 the slot size (160 × 88 since v1.0.3, in the CSS and SLOT below,
    kept equal) and the words "No shape" / "not made yet".
    ───────────────────────────────────────────────────────────────────────────── */
 (function () {
   'use strict';
   if (window.IxAdThumb) return;
-  var VERSION = '1.0.2';
-  var SLOT = { w: 132, h: 72 };   // HC-P-AMS6-13 · equal to .ix-ad-thumb in the CSS
+  var VERSION = '1.0.3';
+  var SLOT = { w: 160, h: 88 };   // HC-P-AMS6-13 · equal to .ix-ad-thumb in the CSS
   var WORDS = { noShape: 'No shape', notMade: 'not made yet' };
   var CODES = { banner: 'BA', sidebar: 'SB', splash: 'SPL', text: 'TXA' };
 
