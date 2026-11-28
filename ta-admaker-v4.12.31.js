@@ -1,7 +1,11 @@
-/* ta-admaker-v4.12.30.js
+/* ta-admaker-v4.12.31.js
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
 
+   v4.12.31 (28 Nov 2026, Ad Maker Build S6) — THE TEXT AD SAVE CHECKS AD TYPE CAME BACK.
+     · Jeff asked whether Scenario 104 maps Ad Type. It does (module 200 add-type from fields.addType), and all 74
+       Wyckoff ADS rows carry one. But txaSave never checked the echo for add-type the way the banner and sidebar
+       save does, so a lost Ad Type would have saved quietly. It now does, and names add-type if Webflow drops it.
    v4.12.30 (28 Nov 2026, Ad Maker Build S6) — AI BUTTONS ARE PURPLE; TEXT AD LIMITS STOP THE TYPING. CSS v4.12.11 (v4.12.10 with token values).
      Rulings (Jeff, 28 Nov): every button that asks AI is purple with the ✦ (hard rule, every surface), from the new
      shared ix-ai-assist-v1.0.0.css; every ruled character limit is enforced by not letting more be typed, with a
@@ -1179,7 +1183,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.30', CSS_FILE = 'ta-admaker-v4.12.11.css';
+  var VERSION = '4.12.31', CSS_FILE = 'ta-admaker-v4.12.11.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -5509,6 +5513,7 @@
           if (String(e['short-text'] || '').replace(/<[^>]+>/g, '').trim() !== fields.textAdText.replace(/\s+/g, ' ').trim() && String(e['short-text'] || '').trim() !== fields.textAdText) miss.push('short-text');
           if (fields.txaMeta && String(e['txa-meta'] || '').trim() !== fields.txaMeta) miss.push('txa-meta');
           if (String(e[SHAPE_SLUG.text.approval] || '') !== pend) miss.push(SHAPE_SLUG.text.approval);
+          if (String(e['add-type'] || '') !== addT) miss.push('add-type');   // v4.12.31
           if (miss.length) throw new Error('The row was created but Webflow did not keep ' + miss.join(', ') + '. Check Scenario 104 v3.21 is imported (it maps those fields).');
           if (!id) throw new Error('Scenario 104 created the row but answered no id, so it cannot be sent or approved from here. It is saved as ' + APPROVAL_WORDS.pending + '; use its card on the Task list.');
           row = { name: name, id: id, shape: sh, text: { title: fields.textAdTitle, body: fields.textAdText, meta: fields.txaMeta } }; S.saving.rows.push(row);
