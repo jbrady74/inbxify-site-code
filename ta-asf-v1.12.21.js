@@ -1,8 +1,15 @@
-/* ta-asf-v1.12.20.js
+/* ta-asf-v1.12.21.js
    ============================================================
-   ta-asf-v1.12.20.js
+   ta-asf-v1.12.21.js
    INBXIFY TA Studio — ASF (Asset Submission Form)
-   Pairs ta-asf-article v1.0.19 (+ ta-asf-article-v1.0.15.css).
+   Pairs ta-asf-article v1.0.22 (+ ta-asf-article-v1.0.18.css).
+
+   v1.12.21 (28 Nov 2026, ASF Rethink A2) — "LEAVE SITE?" WITH UNSAVED EDITS. Jeff, 28 Nov: the asset forms (Article, Ad,
+   Event, Real Estate) get the guard ruled for the IPP. Refreshing, closing the tab or leaving the page while a form holds
+   your own unsaved edits brings up Chrome's own "Leave site?" box. No box after the form's own Close form or a finished
+   Save (the form is closed, or nothing is unsaved). "Unsaved" is the same test Close form uses (attemptClose): a
+   changed field, or on the Article form anything its Save would write (captions, alt text, crops, ticks). Back was
+   already held while a form is open (v1.3.14) and is unchanged. Nothing else changed.
 
    v1.12.20 (28 Nov 2026, ASF Rethink A1) — THE COUNT GOES DOWN. Jeff, 28 Nov: "It should also count down from remaining
    in a visible way." Every character counter on the asset forms now reads what is left ("23 left"), turns gold in the
@@ -4488,7 +4495,7 @@
   //   hydrate field each for Main and OG; small MEDIA picker cards.
   // v1.12.6 (8 Nov, Inset Photo S3) — article saves stop sending mainImageAlt
   //   (Scenario G no longer writes alt-text-for-image; the alt lives on MEDIA).
-  var VERSION = '1.12.20';
+  var VERSION = '1.12.21';
   // v1.12.15 — this script's own address, so config/field-limits.json is read from the same commit.
   var SELF_SRC = (document.currentScript && document.currentScript.src) || '';
   // v1.11.14 — undo UTF-8-read-as-Windows-1252 ("Â®" → "®", "â€™" → "’").
@@ -17789,6 +17796,21 @@
   //  that ignore it (Safari back-gesture). SILENT: a Back event while
   //  open is simply re-trapped — the involuntary swipe does nothing.
   // ═══════════════════════════════════════════════════════════════
+  // v1.12.21 — Chrome's "Leave site?" box while an open form holds unsaved edits (Jeff, 28 Nov; the IPP's rule).
+  function asfHasUnsaved() {
+    if (!S.open) return false;
+    var AFc = articleModule();
+    var articlePending = S.assetType === 'article' && AFc && AFc.hasPending && AFc.hasPending();
+    return !!(hasDirty() || articlePending);
+  }
+  window.addEventListener('beforeunload', function (e) {
+    var on = false;
+    try { on = asfHasUnsaved(); } catch (x) { on = false; }
+    if (!on) return;
+    e.preventDefault();
+    e.returnValue = '';   // Chrome shows its own words; a page cannot set them
+    return '';
+  });
   var _asfNavGuard = null;
   function asfInstallNavGuard() {
     if (_asfNavGuard) return;
