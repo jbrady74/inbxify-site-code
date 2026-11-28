@@ -1,4 +1,23 @@
-// ix-issue-data-v1.0.228.js
+// ix-issue-data-v1.0.229.js
+// v1.0.229 (28 Nov 2026, ASF Rethink A3 · The byline, Jeff): NO BYLINE, RECENT WRITERS, THE BYLINE FACTS.
+//   1 · NO BYLINE (V3, Jeff 28 Nov). ARTICLES has a new switch, No Byline (slug no-byline, NO_BYLINE). When it is on,
+//       the article prints no byline anywhere, though its writer fields are kept:
+//         /assemble   f_author, f_authorTitle, f_coAuthor, f_coAuthorTitle and f_authorBusiness go empty, x_hasAuthor and
+//                     x_hasCoAuthor 0 (so the email and web issue tiles print no byline)
+//         EC_RULE     0, so x_isEC, the archives' expert flag and the cards' ec are off (the badge is part of the byline)
+//         /site       byline.writers [], expert false, showBusiness false, and byline.none true, which tells ix-article
+//                     v1.0.21+ not to fall back to the writer name Webflow binds on the page
+//         cards       out.noByline true, out.writer and out.writerTitle null
+//       The photo credit and the Sponsored line are not part of the byline and are unchanged.
+//   2 · /article-preview takes no-byline (PREVIEW_SLUGS, HC-P-A2-3) and answers byline facts for the form's read-only
+//       rows (V6): { customer, expert, expertOnClient, paid, label, labelFrom }. label is the publisher's Sponsored label,
+//       else the platform token (paidLabelOf, the same words the tiles print). Nothing is typed here.
+//   3 · GET /recent-writers?titleAdminId= (V4, Jeff 28 Nov). This title's writers, newest article first, each name once
+//       with the title it last had, eight at most (RECENT_WRITERS_MAX, HC-P-A3-4). Only articles whose TITLES reference
+//       is this title count, so no other title's or publisher's writers are ever offered. Co-writers count. Archived
+//       articles and No byline articles are left out. Read from the cached list (no Webflow call per form). Same origin
+//       rule as /article-issues. Answers { ok, writers: [{ name, title }], meta }.
+//   Nothing else changed.
 // v1.0.228 (28 Nov 2026, ASF Rethink A2 · The words, Jeff): THE ARTICLE FORM'S LIVE PREVIEW.
 //   POST /article-preview (same origin rule as /preview; the body is JSON sent as text/plain so the browser needs no
 //   pre-flight). The form sends its unsaved words, Section, byline, paid switch and Main photo as ARTICLES slugs
@@ -4571,7 +4590,7 @@
 const ARTICLE_FORMATS = { 'standard': 'standard', 'photo-essay': 'photo-essay', 'video': 'video' };
 // v1.0.106: the photo essay treatment when the article names none. HC-P-CB-20.
 const DEFAULT_TREATMENT = 'polaroid';
-const VERSION = '1.0.228';   // v1.0.228 (POST /article-preview);   // v1.0.227 (plan.saved.assets; /article-issues);   // v1.0.226 (the audience from PUBLISHERS Mailchimp Settings); v1.0.225 (the email tile prints the Email teaser);   // v1.0.224 (Send Settings: the title's tag in the publisher's audience);   // v1.0.223 (approval note to the inbxify Relationship Email);   // v1.0.222 (Test and Distribution: publish.send, /test-note, /vendor-send, /test-review, /test-answer);   // v1.0.221 (/domains: title domains from TITLES Site Domain);   // v1.0.220 (our own links go through the click link too);   // v1.0.219 (all live sponsor sales; kept pages keyed by version);   // v1.0.218 (site sponsor: the current sale only);   // v1.0.217 (site labels: one sponsor phrase);   // v1.0.216 (issue page title separator "·");   // v1.0.215 (paid label: PUBLISHERS settings-json labels.sponsored, else the platform token);   // v1.0.214 (ADS img-main only; one-time ADS routes gone);   // v1.0.213 (ADS img-main first; one splash picture per row; rename and backfill);   // v1.0.212 (/ads-image-backfill, read-only report);   // v1.0.211 (our click links on /email-html);   // v1.0.210 (revenue-done; section.franchiseId);   // v1.0.208 (Compile hold and PF backfill read the home tables from D1);   // v1.0.207 (REAL ESTATE read img-main only; /re-image-backfill removed);   // v1.0.206 (REAL ESTATE img-main read first; /re-image-backfill);   // v1.0.205 (EVENTS read img-main only; /event-image-backfill removed);   // v1.0.204 (a franchise is named by its PRODUCT LIBRARY Name everywhere on the site);   // v1.0.203 (comments: the email-art pair with newsletter-render);   // v1.0.202 (EVENTS img-main; /event-image-backfill);   // v1.0.201 (main-image no longer read);   // v1.0.200 (PF Backfill reads the saved pages); v1.0.199   // v1.0.199 (the headshot is cut as a circle);   // v1.0.198 (/assemble on the read switch); v1.0.197   // v1.0.197 (published-version rule: dates first); v1.0.196   // v1.0.196 (site compare: each side, probe);    // v1.0.195 (public pages on the read switch: "site");   // v1.0.194 (/quill-status and /article-print on the read switch);   // v1.0.193 (franchise sponsor from ix-sales /sponsors: /site-ads and /site?franchise=);   // v1.0.192 (every picture handed out is sized where it is shown);   // v1.0.191 (/plans counts a clone's items as the IPP rail does);   // v1.0.190   // v1.0.190 (/links, /greeting-context, /release-check on the read switch);   // v1.0.189 (/clone-rows on the read switch; compare covers it and reads sets as sets); v1.0.188 (open picture on /email-html);   // v1.0.187 (ad ids for the collector; sponsor link; RE tags; /site issue.id);   // v1.0.186 (/site-ads houses[]); v1.0.185 (franchises[]);   // v1.0.184 (contentHome.reads switch; one title per home read; /read-compare);   // v1.0.183 (lightBlock receives tagLink);   // v1.0.182 (no tracking tags on tel:, mailto: and other non-web links);   // v1.0.181 (blockFields names the greeting words)   // v1.0.180 (blockFields.designJson, allocFields, allocations[].version)   // v1.0.179 (blockFields names every field Layout writes)   // v1.0.177 (phone and email links count as working links on /links)   // v1.0.176 (D1 version on every NL-BLOCKS row of /plan-board)   // v1.0.175 (D1 copy for /plan-board and /plans; planner wait 20 s)   // v1.0.174 (article tile facts on /plan-board)   // v1.0.173 (paid from the article; pin in place)   // v1.0.172 (/customer-ads: staff login or key; customers=; archived=1; runLog); v1.0.171 (sent plans refuse at /release-check); v1.0.170 (IX_SERVICE_KEY, keyOk)   // v1.0.169 (planner reads wait 8 s at most; /plan-board NEWSLETTER from the plan);   // v1.0.168 (/release-check: plan's newsletter-item-id, no waits, 20 s budget; slot name);   // v1.0.167 (frames with a size; Wide; site cards from the Wide frame);   // v1.0.166 (positioned crops from MEDIA image-recipe; /media?photo=1);   // v1.0.165 (list design follows the count at read time);   // v1.0.164 (clone re-fits a list design to the kept count);   // v1.0.163 (nav never served from the page cache);   // v1.0.162 (/site sections[]; nav target sections);   // v1.0.161 (/archives articles[].expert);   // v1.0.160 (Find items carry title, text, business, hasLink);   // v1.0.159 (current rows carry title, text, link);   // v1.0.158 (/customer-ads returns the customer's switches);   // v1.0.157 (/current-ads-fill removed; /customer-ads without a customer gives the option lists);   // v1.0.156 (LBP Rich Text marks an LBP);   // v1.0.155 (fill dry run: inventory of every ad row's fields);   // v1.0.154 (email in-article ads read the current banner; LBP rows and Archived versions hold no shape; fill skip=);   // v1.0.153 (fill takes the newest live row of the shape; ADS status not read);   // v1.0.152 (ADS customer read as one id or the first of a list; fill report says why);   // v1.0.151 (current ad per shape on CUSTOMERS; /customer-ads; /current-ads-fill; site approval filter and companion chain retired);   // v1.0.150 (subscribe on /form; /site title.adminId and title.home);   // v1.0.149 (missed[] 4 to 6 weeks back);   // v1.0.148 (missed[] on /site?article=);   // v1.0.147 (/site title.favicon from TITLES);   // v1.0.146 (/archives sections[] with franchise pages; ad pictures sized; eyebrow optional);   // v1.0.145 (house button link and text as the email: house-button-link, else the token default);   // v1.0.144 (site banners only when Approved; no default-paid-ad fallback on the site);   // v1.0.143 (no competitor category on /site-ads or /site?article=);   // v1.0.142 (/site-ads, /site-ads-drop; customer ids on article sponsor and paid);   // v1.0.141 (byline switches on /assemble; business is the switch alone);   // v1.0.140 (/quill-status next);   // v1.0.139 (/quill-status);   // v1.0.138 (step labelled Release, release stamp only; /plans released);   // v1.0.137 (clone keeps the source's masthead-to-send gap);   // v1.0.136 (statusLabel, cloneOpen on /plans; PNAC no longer outranks the ticks; old "yes" is not a copied item);   // v1.0.135 (clone only from the first edition, compiled and current; /plans cloneFrom); v1.0.134 (clone only from a compiled issue; splash and sponsors always confirmed); v1.0.133 (publish.fields.clonePending; /assemble always fresh); v1.0.132 (clone copies everything, marks each copied item to confirm, copies the NEWSLETTER fields); v1.0.131 (franchise band fields on newsletter blocks); v1.0.129 (clean-up writes with its own temporary WEBFLOW_WRITE_TOKEN); v1.0.128 (clean-up alts: no file names, MEDIA found by photo, every alt listed); v1.0.127 (clean-up: report open, write behind CLEANUP_KEY); v1.0.126 (/image-fields-cleanup, one-time); v1.0.125 (/site?article= carries image); v1.0.124 (photo essay gallery sized: ASM.uc.gallery); v1.0.123 (article pictures sized at delivery: ucSized, ASM.uc.card, /article image); v1.0.122 (/changed: rebuild on publish); v1.0.121 (/warm reads every article of the title, offset); v1.0.120 (pages kept ready in KV, unversioned keys, one list read per run, /warm); v1.0.119 (Archives: one-day date run takes the date style); v1.0.118 (standing sponsor withdrawn: PRODUCT LIBRARY is shared across publishers); v1.0.117 (Week-of dates, weather from the send day, newsletter lookup kept, standing franchise sponsor);   // v1.0.116 (article franchise mascot, wordmark, band colour); v1.0.115 (franchise treatment 3: mascot, wordmark, band colour); v1.0.114 (franchise page v1.1: description, dek, year);   // v1.0.113 (byline switches: hide-writer-titles, show-business-in-byline);   // v1.0.112 (/site?franchise=, the franchise page);   // v1.0.111 (website slug contact-website on /directory);   // v1.0.110 (stale answers served while a rebuild runs);   // v1.0.109 (confirmed CUSTOMERS slugs on /directory);   // v1.0.108 (Page Header Font on /site);   // v1.0.107 (/directory);   // v1.0.106 (photo essay treatment);   // v1.0.105 (article format, paid, gallery);   // v1.0.104 (article byline);   // v1.0.103 (/site?article=<ARTICLES slug>);   // v1.0.102 (/site?issue=<NEWSLETTER slug>);   // v1.0.101 (nav {page:<collection>} links);   // v1.0.100   // v1.0.100 (/site, /form, Archives without current-issue articles);   // v1.0.99   // v1.0.99 (Archives: issue number from NEWSLETTER issue-no only);   // v1.0.98   // v1.0.98 (Archives: legacy-issue headlines; one current issue);   // v1.0.97   // v1.0.97 (Archives: date passed, not current; article edition falls back to associated-newsletter);   // v1.0.96   // v1.0.93 (asOf; 108 is the trigger);   // v1.0.92 (production rules: date passed; draft + live writes; /assemble pageFrame removed);   // v1.0.91 (older published issues count);   // v1.0.90 (test issues never count; /page-frame-backfill);   // v1.0.89 (/assemble pageFrame: issue date span, latest edition);   // v1.0.88 (real TITLES slugs for the three old colours; any CSS colour form on /splash);   // v1.0.87 (Title Design S1: context.title from TITLES, splash colours from TITLES);   // v1.0.86 (DESIGNS switch slug house-ad-2);   // v1.0.85 (/catalog house.why);   // v1.0.84 (house ads: kinds, versions, house designs, born-filled rows); v1.0.83 (lead photos whole, never cropped); v1.0.82 (lead item then rows: x_lead, photoLead, photoRow; plain teaser); v1.0.81 (Zillow default link for listings); v1.0.79 (hide-phase-tag clears the RE flag); v1.0.78 (/publish-state); v1.0.77 (fill-ins: article type and the one design; the Find's theme); v1.0.76 (sectors optional in the Setup step); v1.0.75 (Reserved Tiles: slot-note, holds, compile and write refusals, shelf usedArticleIds); v1.0.74 (word ranges on /plan-board, one table); v1.0.73 (/release-check: word ranges at the write, skip list); v1.0.72 (words in the compile basis);   // v1.0.71 (nlmeta gated except the stamp fields); v1.0.70 (/release-check reads a 124 batch); v1.0.69 (release lock: /release-check, plan.saved, publish.stamps); v1.0.68 (greeting-basis on the GR row; the content diff); v1.0.67 (greeting-done on the GR row; /greeting-context); v1.0.66 (slots[].updatedAt); v1.0.65 (sendAt on /plans); v1.0.64 (D15 designChoices full set; R13 Around Town refusal; customers[])
+const VERSION = '1.0.229';   // v1.0.229 (No byline; /recent-writers; byline facts on /article-preview);   // v1.0.228 (POST /article-preview);   // v1.0.227 (plan.saved.assets; /article-issues);   // v1.0.226 (the audience from PUBLISHERS Mailchimp Settings); v1.0.225 (the email tile prints the Email teaser);   // v1.0.224 (Send Settings: the title's tag in the publisher's audience);   // v1.0.223 (approval note to the inbxify Relationship Email);   // v1.0.222 (Test and Distribution: publish.send, /test-note, /vendor-send, /test-review, /test-answer);   // v1.0.221 (/domains: title domains from TITLES Site Domain);   // v1.0.220 (our own links go through the click link too);   // v1.0.219 (all live sponsor sales; kept pages keyed by version);   // v1.0.218 (site sponsor: the current sale only);   // v1.0.217 (site labels: one sponsor phrase);   // v1.0.216 (issue page title separator "·");   // v1.0.215 (paid label: PUBLISHERS settings-json labels.sponsored, else the platform token);   // v1.0.214 (ADS img-main only; one-time ADS routes gone);   // v1.0.213 (ADS img-main first; one splash picture per row; rename and backfill);   // v1.0.212 (/ads-image-backfill, read-only report);   // v1.0.211 (our click links on /email-html);   // v1.0.210 (revenue-done; section.franchiseId);   // v1.0.208 (Compile hold and PF backfill read the home tables from D1);   // v1.0.207 (REAL ESTATE read img-main only; /re-image-backfill removed);   // v1.0.206 (REAL ESTATE img-main read first; /re-image-backfill);   // v1.0.205 (EVENTS read img-main only; /event-image-backfill removed);   // v1.0.204 (a franchise is named by its PRODUCT LIBRARY Name everywhere on the site);   // v1.0.203 (comments: the email-art pair with newsletter-render);   // v1.0.202 (EVENTS img-main; /event-image-backfill);   // v1.0.201 (main-image no longer read);   // v1.0.200 (PF Backfill reads the saved pages); v1.0.199   // v1.0.199 (the headshot is cut as a circle);   // v1.0.198 (/assemble on the read switch); v1.0.197   // v1.0.197 (published-version rule: dates first); v1.0.196   // v1.0.196 (site compare: each side, probe);    // v1.0.195 (public pages on the read switch: "site");   // v1.0.194 (/quill-status and /article-print on the read switch);   // v1.0.193 (franchise sponsor from ix-sales /sponsors: /site-ads and /site?franchise=);   // v1.0.192 (every picture handed out is sized where it is shown);   // v1.0.191 (/plans counts a clone's items as the IPP rail does);   // v1.0.190   // v1.0.190 (/links, /greeting-context, /release-check on the read switch);   // v1.0.189 (/clone-rows on the read switch; compare covers it and reads sets as sets); v1.0.188 (open picture on /email-html);   // v1.0.187 (ad ids for the collector; sponsor link; RE tags; /site issue.id);   // v1.0.186 (/site-ads houses[]); v1.0.185 (franchises[]);   // v1.0.184 (contentHome.reads switch; one title per home read; /read-compare);   // v1.0.183 (lightBlock receives tagLink);   // v1.0.182 (no tracking tags on tel:, mailto: and other non-web links);   // v1.0.181 (blockFields names the greeting words)   // v1.0.180 (blockFields.designJson, allocFields, allocations[].version)   // v1.0.179 (blockFields names every field Layout writes)   // v1.0.177 (phone and email links count as working links on /links)   // v1.0.176 (D1 version on every NL-BLOCKS row of /plan-board)   // v1.0.175 (D1 copy for /plan-board and /plans; planner wait 20 s)   // v1.0.174 (article tile facts on /plan-board)   // v1.0.173 (paid from the article; pin in place)   // v1.0.172 (/customer-ads: staff login or key; customers=; archived=1; runLog); v1.0.171 (sent plans refuse at /release-check); v1.0.170 (IX_SERVICE_KEY, keyOk)   // v1.0.169 (planner reads wait 8 s at most; /plan-board NEWSLETTER from the plan);   // v1.0.168 (/release-check: plan's newsletter-item-id, no waits, 20 s budget; slot name);   // v1.0.167 (frames with a size; Wide; site cards from the Wide frame);   // v1.0.166 (positioned crops from MEDIA image-recipe; /media?photo=1);   // v1.0.165 (list design follows the count at read time);   // v1.0.164 (clone re-fits a list design to the kept count);   // v1.0.163 (nav never served from the page cache);   // v1.0.162 (/site sections[]; nav target sections);   // v1.0.161 (/archives articles[].expert);   // v1.0.160 (Find items carry title, text, business, hasLink);   // v1.0.159 (current rows carry title, text, link);   // v1.0.158 (/customer-ads returns the customer's switches);   // v1.0.157 (/current-ads-fill removed; /customer-ads without a customer gives the option lists);   // v1.0.156 (LBP Rich Text marks an LBP);   // v1.0.155 (fill dry run: inventory of every ad row's fields);   // v1.0.154 (email in-article ads read the current banner; LBP rows and Archived versions hold no shape; fill skip=);   // v1.0.153 (fill takes the newest live row of the shape; ADS status not read);   // v1.0.152 (ADS customer read as one id or the first of a list; fill report says why);   // v1.0.151 (current ad per shape on CUSTOMERS; /customer-ads; /current-ads-fill; site approval filter and companion chain retired);   // v1.0.150 (subscribe on /form; /site title.adminId and title.home);   // v1.0.149 (missed[] 4 to 6 weeks back);   // v1.0.148 (missed[] on /site?article=);   // v1.0.147 (/site title.favicon from TITLES);   // v1.0.146 (/archives sections[] with franchise pages; ad pictures sized; eyebrow optional);   // v1.0.145 (house button link and text as the email: house-button-link, else the token default);   // v1.0.144 (site banners only when Approved; no default-paid-ad fallback on the site);   // v1.0.143 (no competitor category on /site-ads or /site?article=);   // v1.0.142 (/site-ads, /site-ads-drop; customer ids on article sponsor and paid);   // v1.0.141 (byline switches on /assemble; business is the switch alone);   // v1.0.140 (/quill-status next);   // v1.0.139 (/quill-status);   // v1.0.138 (step labelled Release, release stamp only; /plans released);   // v1.0.137 (clone keeps the source's masthead-to-send gap);   // v1.0.136 (statusLabel, cloneOpen on /plans; PNAC no longer outranks the ticks; old "yes" is not a copied item);   // v1.0.135 (clone only from the first edition, compiled and current; /plans cloneFrom); v1.0.134 (clone only from a compiled issue; splash and sponsors always confirmed); v1.0.133 (publish.fields.clonePending; /assemble always fresh); v1.0.132 (clone copies everything, marks each copied item to confirm, copies the NEWSLETTER fields); v1.0.131 (franchise band fields on newsletter blocks); v1.0.129 (clean-up writes with its own temporary WEBFLOW_WRITE_TOKEN); v1.0.128 (clean-up alts: no file names, MEDIA found by photo, every alt listed); v1.0.127 (clean-up: report open, write behind CLEANUP_KEY); v1.0.126 (/image-fields-cleanup, one-time); v1.0.125 (/site?article= carries image); v1.0.124 (photo essay gallery sized: ASM.uc.gallery); v1.0.123 (article pictures sized at delivery: ucSized, ASM.uc.card, /article image); v1.0.122 (/changed: rebuild on publish); v1.0.121 (/warm reads every article of the title, offset); v1.0.120 (pages kept ready in KV, unversioned keys, one list read per run, /warm); v1.0.119 (Archives: one-day date run takes the date style); v1.0.118 (standing sponsor withdrawn: PRODUCT LIBRARY is shared across publishers); v1.0.117 (Week-of dates, weather from the send day, newsletter lookup kept, standing franchise sponsor);   // v1.0.116 (article franchise mascot, wordmark, band colour); v1.0.115 (franchise treatment 3: mascot, wordmark, band colour); v1.0.114 (franchise page v1.1: description, dek, year);   // v1.0.113 (byline switches: hide-writer-titles, show-business-in-byline);   // v1.0.112 (/site?franchise=, the franchise page);   // v1.0.111 (website slug contact-website on /directory);   // v1.0.110 (stale answers served while a rebuild runs);   // v1.0.109 (confirmed CUSTOMERS slugs on /directory);   // v1.0.108 (Page Header Font on /site);   // v1.0.107 (/directory);   // v1.0.106 (photo essay treatment);   // v1.0.105 (article format, paid, gallery);   // v1.0.104 (article byline);   // v1.0.103 (/site?article=<ARTICLES slug>);   // v1.0.102 (/site?issue=<NEWSLETTER slug>);   // v1.0.101 (nav {page:<collection>} links);   // v1.0.100   // v1.0.100 (/site, /form, Archives without current-issue articles);   // v1.0.99   // v1.0.99 (Archives: issue number from NEWSLETTER issue-no only);   // v1.0.98   // v1.0.98 (Archives: legacy-issue headlines; one current issue);   // v1.0.97   // v1.0.97 (Archives: date passed, not current; article edition falls back to associated-newsletter);   // v1.0.96   // v1.0.93 (asOf; 108 is the trigger);   // v1.0.92 (production rules: date passed; draft + live writes; /assemble pageFrame removed);   // v1.0.91 (older published issues count);   // v1.0.90 (test issues never count; /page-frame-backfill);   // v1.0.89 (/assemble pageFrame: issue date span, latest edition);   // v1.0.88 (real TITLES slugs for the three old colours; any CSS colour form on /splash);   // v1.0.87 (Title Design S1: context.title from TITLES, splash colours from TITLES);   // v1.0.86 (DESIGNS switch slug house-ad-2);   // v1.0.85 (/catalog house.why);   // v1.0.84 (house ads: kinds, versions, house designs, born-filled rows); v1.0.83 (lead photos whole, never cropped); v1.0.82 (lead item then rows: x_lead, photoLead, photoRow; plain teaser); v1.0.81 (Zillow default link for listings); v1.0.79 (hide-phase-tag clears the RE flag); v1.0.78 (/publish-state); v1.0.77 (fill-ins: article type and the one design; the Find's theme); v1.0.76 (sectors optional in the Setup step); v1.0.75 (Reserved Tiles: slot-note, holds, compile and write refusals, shelf usedArticleIds); v1.0.74 (word ranges on /plan-board, one table); v1.0.73 (/release-check: word ranges at the write, skip list); v1.0.72 (words in the compile basis);   // v1.0.71 (nlmeta gated except the stamp fields); v1.0.70 (/release-check reads a 124 batch); v1.0.69 (release lock: /release-check, plan.saved, publish.stamps); v1.0.68 (greeting-basis on the GR row; the content diff); v1.0.67 (greeting-done on the GR row; /greeting-context); v1.0.66 (slots[].updatedAt); v1.0.65 (sendAt on /plans); v1.0.64 (D15 designChoices full set; R13 Around Town refusal; customers[])
 // v1.0.170 — the X-IX-Key header against both secrets: IX_KEY (Make, 206) or IX_SERVICE_KEY (ix-content).
 function anyKey(env) { return !!(env.IX_KEY || env.IX_SERVICE_KEY); }
 function keyOk(env, request) {
@@ -4832,6 +4851,7 @@ export default {
     if (url.pathname === '/plan-board') return boardRoute(env, ctx, url, request);    // v1.0.9
     if (url.pathname === '/plans') return plansRoute(env, ctx, url, request);         // v1.0.13
     if (url.pathname === '/article-issues') return articleIssuesRoute(env, ctx, url, request);   // v1.0.227
+    if (url.pathname === '/recent-writers') return recentWritersRoute(env, ctx, url, request);   // v1.0.229
     if (url.pathname === '/read-compare') return readCompareRoute(env, ctx, url, request);   // v1.0.184
     if (url.pathname === '/quill-status') return quillStatusRoute(env, ctx, url, request);   // v1.0.139
     if (url.pathname === '/article-print') return articlePrintRoute(env, ctx, url, request);   // v1.0.20
@@ -5531,8 +5551,9 @@ async function buildBoard(run, planId) {
     if (kind === 'article') {                                                                 // v1.0.45: the EC badge
       const au = custBy.get(refId(Array.isArray(f[JOIN.article.author]) ? f[JOIN.article.author][0] : f[JOIN.article.author]));
       out.ec = EC_RULE(f, (au && au.fieldData) || {}) === 1;
-      out.writer = String(f.writername || '').trim() || null;                                 // the byline 206 prints as f_author
-      out.writerTitle = String(f.writertitle || '').trim() || null;                           // v1.0.174
+      out.noByline = noByline(f);                                                             // v1.0.229
+      out.writer = out.noByline ? null : (String(f.writername || '').trim() || null);         // the byline 206 prints as f_author
+      out.writerTitle = out.noByline ? null : (String(f.writertitle || '').trim() || null);   // v1.0.174
       out.customerId = refId(Array.isArray(f[JOIN.article.author]) ? f[JOIN.article.author][0] : f[JOIN.article.author]) || null;   // v1.0.174
       out.paid = f[JOIN.article.paid] === true;                                               // v1.0.174
       out.bylineBusiness = f['show-business-in-byline'] === true;                             // v1.0.174, slug as /assemble
@@ -8831,7 +8852,8 @@ async function buildArticlePage(run, slug) {
   }
   // v1.0.104: the byline.
   const tx = v => String(v == null ? '' : v).trim();
-  const writers = [[afd.writername, afd.writertitle], [afd['co-writername'], afd['co-writertitle']]]
+  const none = noByline(afd);                                                               // v1.0.229
+  const writers = none ? [] : [[afd.writername, afd.writertitle], [afd['co-writername'], afd['co-writertitle']]]
     .map(w => ({ name: tx(w[0]), title: tx(w[1]) })).filter(w => w.name);
   let business = null, expert = false;
   const auId = refId(Array.isArray(afd[JOIN.article.author]) ? afd[JOIN.article.author][0] : afd[JOIN.article.author]);
@@ -8844,8 +8866,8 @@ async function buildArticlePage(run, slug) {
     expert = !!au && EC_RULE(afd, ufd) === 1;
   }
   const showTitles = afd['hide-writer-titles'] !== true;                                   // v1.0.113
-  const showBusiness = afd['show-business-in-byline'] === true;                           // v1.0.141: the switch alone (was: or expert)
-  const byline = { writers, business, expert, showTitles, showBusiness, photoCredit: afd['show-photo-credits'] === true ? tx(afd.photographer) : '' };
+  const showBusiness = !none && afd['show-business-in-byline'] === true;                  // v1.0.141: the switch alone (was: or expert); v1.0.229 none
+  const byline = { writers, business, expert, showTitles, showBusiness, none, photoCredit: afd['show-photo-credits'] === true ? tx(afd.photographer) : '' };
 
   // v1.0.105: format, paid, gallery.
   const warnings = [];
@@ -11390,7 +11412,10 @@ const ASM = {
 // F-5 fixed (v1.0.40). Customer-determined: the article's business is a
 // CUSTOMERS record (JOIN.article.author = associated-business-coc, read
 // into b.author) with expert-contributor on. 206 v1.44 answered 1 always.
-const EC_RULE = (afd, au) => (len(afd[JOIN.article.author]) > 0 && au['expert-contributor'] === true) ? 1 : 0;
+const NO_BYLINE = 'no-byline';   // v1.0.229: ARTICLES switch, on = no byline prints anywhere (Jeff, 28 Nov, V3)
+const RECENT_WRITERS_MAX = 8;    // v1.0.229: HC-P-A3-4, recent writers offered on the article form (Jeff, 28 Nov, V4)
+const noByline = afd => !!afd && afd[NO_BYLINE] === true;
+const EC_RULE = (afd, au) => (!noByline(afd) && len(afd[JOIN.article.author]) > 0 && au['expert-contributor'] === true) ? 1 : 0;   // v1.0.229: none with No byline
 
 // Regexes exactly as written in 206's expressions, parsed the way Make
 // parses "/pattern/flags". The RE one is F-1: its doubled backslashes
@@ -11937,11 +11962,11 @@ function assemble(run, data, F) {
       f_photoSide: len(d.photoBase) > 0 ? ucCropped(d.photoBase, 'photoSide', d.recipe) : '',      // v1.0.167 web side-photo stories (Square frame)
       f_photoSmall: len(d.photoBase) > 0 ? ucCropped(d.photoBase, 'photoSmall', d.recipe) : '',    // v1.0.167 Around Town rows (Square frame)
       f_photoCredit: q(afd.photographer),
-      f_author: q(afd.writername),
-      f_authorTitle: afd['hide-writer-titles'] === true ? '' : q(afd.writertitle),                 // v1.0.141
-      f_coAuthor: q(afd['co-writername']),
-      f_coAuthorTitle: afd['hide-writer-titles'] === true ? '' : q(afd['co-writertitle']),       // v1.0.141
-      f_authorBusiness: afd['show-business-in-byline'] === true ? q(au.name) : '',              // v1.0.141: the switch alone
+      f_author: noByline(afd) ? '' : q(afd.writername),                                          // v1.0.229 No byline
+      f_authorTitle: (noByline(afd) || afd['hide-writer-titles'] === true) ? '' : q(afd.writertitle),                 // v1.0.141
+      f_coAuthor: noByline(afd) ? '' : q(afd['co-writername']),
+      f_coAuthorTitle: (noByline(afd) || afd['hide-writer-titles'] === true) ? '' : q(afd['co-writertitle']),       // v1.0.141
+      f_authorBusiness: (!noByline(afd) && afd['show-business-in-byline'] === true) ? q(au.name) : '',              // v1.0.141: the switch alone
       f_authorLogo: q(ucSized(au['logo-link'], ASM.uc.logo)),   // v1.0.192 sized
       f_rubric: q(fd.rubric),
       f_txaKicker: q(ifempty(dj.txaKicker, ifempty(gp(djI.types, 'txaKicker'), ifempty(djI.txaKicker,   // v1.0.77: the block's own theme first
@@ -11979,9 +12004,9 @@ function assemble(run, data, F) {
       f_reAgentLogo: q(ucSized(ag['business-logo-ulc-link'], ASM.uc.logo)),   // v1.0.192 sized
       x_sponsored: d.sponsored,
       x_hasPhoto: len(afd[JOIN.article.ogSrc]) > 0 ? 1 : 0,
-      x_hasAuthor: len(afd.writername) > 0 ? 1 : 0,
+      x_hasAuthor: (!noByline(afd) && len(afd.writername) > 0) ? 1 : 0,   // v1.0.229
       x_showPhotoCredit: afd['show-photo-credits'] === true ? 1 : 0,
-      x_hasCoAuthor: len(afd['co-writername']) > 0 ? 1 : 0,
+      x_hasCoAuthor: (!noByline(afd) && len(afd['co-writername']) > 0) ? 1 : 0,   // v1.0.229
       x_isEC: EC_RULE(afd, au),   // F-5 fixed (v1.0.40)
       x_hasREPhoto: rePhotoOf(re) ? 1 : 0,
       x_hasAgent: len(ag.name) > 0 ? 1 : 0,
@@ -12570,7 +12595,7 @@ async function previewRoute(env, ctx, url, request) {
 //           email: { html, error }, web: { html, error }, articleUrl, note }.
 const PREVIEW_SLUGS = ['name', 'sub-title', 'banner-statement', 'post-summary', 'short-article-summary',   // HC-P-A2-3
   'writername', 'writertitle', 'co-writername', 'co-writertitle', 'photographer', 'show-photo-credits',
-  'hide-writer-titles', 'show-business-in-byline', 'paid-article', 'cta-button-text', 'redirect-link',
+  'hide-writer-titles', 'show-business-in-byline', 'no-byline', 'paid-article', 'cta-button-text', 'redirect-link',   // v1.0.229 no-byline
   'main-image-ulc-link---1-1-ratio', 'main-image-media-id', 'section', 'associated-business-coc'];
 async function articlePreviewRoute(env, ctx, url, request) {
   const origin = request.headers.get('Origin') || '';
@@ -12632,6 +12657,8 @@ async function articlePreviewRoute(env, ctx, url, request) {
                    email: null, web: null, note: '',
                    articleUrl: (article && slug) ? ASM.urls.site + ASM.paths.article + slug : '' };
 
+    { const cu = refId(afd[JOIN.article.author]) ? (index(customers).get(refId(afd[JOIN.article.author])) || null) : null;   // v1.0.229: the facts even with no tile
+      await bylineFactsOn(base, afd, cu, (afd[JOIN.article.paid] === true && cu) ? cu : null, ta, publisher); }
     const F = await assemblerFacts(run);
     const section = byId(sections, refId(afd[JOIN.article.section]));
     base.sectionName = section ? String(fdOf(section).name || '').trim() : '';
@@ -12670,6 +12697,7 @@ async function articlePreviewRoute(env, ctx, url, request) {
     const custBy = index(customers);
     const author = refId(afd[JOIN.article.author]) ? (custBy.get(refId(afd[JOIN.article.author])) || null) : null;
     const payer = (afd[JOIN.article.paid] === true && author) ? author : null;
+    await bylineFactsOn(base, afd, author, payer, ta, publisher);   // v1.0.229
     let franchisePL = null;
     try {
       const secSchema = await run.cachedSchema('sections', C.sections);
@@ -12712,6 +12740,73 @@ async function articlePreviewRoute(env, ctx, url, request) {
     base.web = { html: rw.status === 200 ? rw.html : '', error: errOf(rw) };
     base.meta = run.meta(1);
     return out(base, 200);
+  } catch (e) {
+    return out({ ok: false, error: (e && e.message) || String(e), meta: run.meta(null) }, (e && e.status) || 502);
+  }
+}
+
+// v1.0.229 — the byline facts the article form shows read-only (V6). Never typed: the label is paidLabelOf's.
+async function bylineFactsOn(base, afd, author, payer, ta, publisher) {
+  const problems = [];
+  const lab = await paidLabelOf(fdOf(publisher), fdOf(ta)[JOIN.title.tokens], problems);
+  const cfd = fdOf(author);
+  base.byline = {
+    none: noByline(afd),
+    customer: author ? String(cfd.name || '').trim() : '',
+    expertOnClient: !!author && cfd['expert-contributor'] === true,
+    expert: !!author && EC_RULE(afd, cfd) === 1,
+    paid: payer ? String(fdOf(payer).name || '').trim() : '',
+    label: lab.words, labelFrom: lab.from, problems,
+  };
+}
+
+// v1.0.229 — GET /recent-writers?titleAdminId= : this title's writers, newest article first (V4).
+async function recentWritersRoute(env, ctx, url, request) {
+  const origin = request.headers.get('Origin') || '';
+  const cfg = await loadConfig(env, false);
+  const allowed = (cfg && Array.isArray(cfg.allowedOrigins)) ? cfg.allowedOrigins : [];
+  const ok = !!origin && allowed.includes(origin);
+  const out = (obj, status) => new Response(JSON.stringify(obj), {
+    status,
+    headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store',
+      'Vary': 'Origin' }, ok ? { 'Access-Control-Allow-Origin': origin } : {}),
+  });
+  if (!cfg) return out({ ok: false, error: 'IX_CONFIG is missing or is not valid JSON.' }, 500);
+  if (!ok) return out({ ok: false, error: 'This origin may not call /recent-writers.' }, 403);
+  if (!env.WEBFLOW_TOKEN) return out({ ok: false, error: 'WEBFLOW_TOKEN is not set on this Worker.' }, 500);
+  const C = cfg.collections || {};
+  const missing = ['articles', 'titles', 'titlesSite'].filter(k => !/^[0-9a-f]{24}$/.test(C[k] || ''));
+  if (missing.length) return out({ ok: false, error: 'IX_CONFIG.collections is missing: ' + missing.join(', ') + '.' }, 500);
+  const taId = (url.searchParams.get('titleAdminId') || '').trim();
+  if (!/^[0-9a-f]{24}$/.test(taId)) return out({ ok: false, error: 'Missing or malformed titleAdminId.' }, 400);
+  const run = new Run(env, ctx, cfg, false);
+  try {
+    const [titlesSite, arts, schema] = await Promise.all([
+      run.cachedList('titlesSite', C.titlesSite),
+      run.cachedList('articles', C.articles),
+      run.cachedSchema('ARTICLES', C.articles),
+    ]);
+    const sites = titlesSite.filter(t => refIds((t.fieldData || {})[JOIN.titleSite.titleAdmin]).includes(taId));
+    if (sites.length !== 1) return out({ ok: false, error: sites.length
+      ? 'More than one TITLES item points at this TITLES-ADMIN record.' : 'No TITLES item points at this TITLES-ADMIN record.' }, 422);
+    const tf = ((schema && schema.fields) || []).find(f => /reference/i.test(String(f.type || '')) && !/multi/i.test(String(f.type || '')) &&
+      f.validations && f.validations.collectionId === C.titlesSite);
+    if (!tf) return out({ ok: false, error: 'ARTICLES has no reference field to TITLES, so the title\'s articles cannot be found.' }, 500);
+    const siteId = sites[0].id, tx = v => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+    const mine = arts.filter(a => !a.isArchived && refId((a.fieldData || {})[tf.slug]) === siteId && !noByline(a.fieldData || {}))
+      .sort((a, b) => String(b.createdOn || '').localeCompare(String(a.createdOn || '')));
+    const seen = new Set(), writers = [];
+    for (const a of mine) {
+      const f = a.fieldData || {};
+      for (const w of [[f.writername, f.writertitle], [f['co-writername'], f['co-writertitle']]]) {
+        const name = tx(w[0]); if (!name) continue;
+        const k = name.toLowerCase(); if (seen.has(k)) continue;
+        seen.add(k); writers.push({ name, title: tx(w[1]) });
+        if (writers.length >= RECENT_WRITERS_MAX) break;
+      }
+      if (writers.length >= RECENT_WRITERS_MAX) break;
+    }
+    return out({ ok: true, writers, meta: run.meta(writers.length) }, 200);
   } catch (e) {
     return out({ ok: false, error: (e && e.message) || String(e), meta: run.meta(null) }, (e && e.status) || 502);
   }
