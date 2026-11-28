@@ -1,4 +1,4 @@
-/* ps-review-v1.0.8.css */
+/* ps-review-v1.0.9.css */
 /* ============================================================
    INBXIFY · the advertiser review page (/review?t=…)
    v1.0.0 (10 Nov 2026, Publisher Portal S8) — FIRST BUILD, from advertiser
@@ -155,9 +155,9 @@
 .ps-rv-stacts{display:inline-flex;align-items:center;gap:16px;margin-left:auto}
 .ps-rv-stacts .ps-rv-btn{min-width:110px}
 .ps-rv-staged + .ps-rv-err{margin-top:10px}
-/* v1.0.8: a text ad as its Find card */
+/* v1.0.9 (v1.0.8's rules with token sizes): a text ad as its Find card */
 .ps-rv-txa{background:var(--rv-paper);border:1px solid var(--rv-rule-soft);padding:16px 18px;max-width:520px;width:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:6px;text-align:left}
 .ps-rv-txa .biz{font-size:var(--ix-fs-12);font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--rv-muted)}
-.ps-rv-txa b{font-family:Newsreader,Georgia,serif;font-size:20px;line-height:1.25;color:var(--rv-ink)}
-.ps-rv-txa p{margin:0;font-size:15px;line-height:1.55;color:var(--rv-ink);white-space:pre-line}
+.ps-rv-txa b{font-family:Newsreader,Georgia,serif;font-size:var(--ix-fs-21);line-height:1.25;color:var(--rv-ink)}
+.ps-rv-txa p{margin:0;font-size:var(--ix-fs-15);line-height:1.55;color:var(--rv-ink);white-space:pre-line}
 .ps-rv-txa .meta{font-size:var(--ix-fs-13);color:var(--rv-muted)}

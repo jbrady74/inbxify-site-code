@@ -1,6 +1,17 @@
-/* ta-admaker-v4.12.29.js
+/* ta-admaker-v4.12.30.js
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
+
+   v4.12.30 (28 Nov 2026, Ad Maker Build S6) — AI BUTTONS ARE PURPLE; TEXT AD LIMITS STOP THE TYPING. CSS v4.12.11 (v4.12.10 with token values).
+     Rulings (Jeff, 28 Nov): every button that asks AI is purple with the ✦ (hard rule, every surface), from the new
+     shared ix-ai-assist-v1.0.0.css; every ruled character limit is enforced by not letting more be typed, with a
+     counter that counts down what is left.
+     · AI buttons take the ix-ai-btn look: Draft three options (filled), Ask for a concept (filled), Look at it as an
+       ad designer (filled), Ask for a second look on Check and on Save (quiet: white with purple edge). btn() gains
+       kind 'ai'.
+     · Text ad Title (60) and Blurb (300) carry maxlength; the counter reads "N left" and counts down. A drafted
+       option longer than the limit is shown with "N over"; Use this fills it, the counter shows the overage in red
+       and Save stays off until it is cut.
 
    v4.12.29 (28 Nov 2026, Ad Maker Build S6) — THE TEXT AD TOOL. JS + CSS v4.12.10.
      Rulings (Jeff, 28 Nov, mockup "Text ad tool · Ad Maker"): title up to 60 characters, blurb up to 300; the meta line
@@ -1168,8 +1179,8 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.29', CSS_FILE = 'ta-admaker-v4.12.10.css';
-  var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
+  var VERSION = '4.12.30', CSS_FILE = 'ta-admaker-v4.12.11.css';
+  var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
   var ADVICE_BIGGER = 1.25;   // HC-P-SSB8-25
@@ -1716,7 +1727,7 @@
   }
   window.addEventListener('resize', placeBar);
   function btn(act, label, kind, disabled, extra) {
-    return '<button type="button" class="ix-btn ix-btn--' + (kind || 'primary') + '" data-act="' + act + '"' + (disabled ? ' disabled' : '') + (extra || '') +
+    return '<button type="button" class="' + (kind === 'ai' ? 'ix-btn ix-ai-btn' : 'ix-btn ix-btn--' + (kind || 'primary')) + '" data-act="' + act + '"' + (disabled ? ' disabled' : '') + (extra || '') +
       ' style="height:34px !important;padding:0 16px !important;font-size:13px !important">' + label + '</button>';
   }
   function ghost(act, label, data) { return '<button type="button" class="am-ghost" data-act="' + act + '"' + (data || '') + '>' + label + '</button>'; }
@@ -3677,7 +3688,7 @@
   function adviceKey(x) { return x.id + ':' + JSON.stringify(x.sr).length; }
   function advHTML(x) {
     var a = S.adv && S.adv.id === x.id ? S.adv : null, open = a && a.list.filter(function (q) { return !q.done; });
-    return '<div class="am-ssec am-adv"><div class="am-advh"><button type="button" class="am-btn2 dark" data-act="advAsk"' + (a && a.busy ? ' disabled' : '') + ' title="Claude looks at the ad as it stands and suggests changes for reading online. Nothing changes on its own.">' + (a && a.busy ? 'Looking\u2026' : 'What do you think?') + '</button><span>Suggestions for reading it online</span></div>' +
+    return '<div class="am-ssec am-adv"><div class="am-advh"><button type="button" class="am-btn2 ix-ai-btn" data-act="advAsk"' + (a && a.busy ? ' disabled' : '') + ' title="Claude looks at the ad as it stands and suggests changes for reading online. Nothing changes on its own.">' + (a && a.busy ? 'Looking\u2026' : 'What do you think?') + '</button><span>Suggestions for reading it online</span></div>' +
       (a && a.err ? '<div class="am-err">' + esc(a.err) + '</div>' : '') +
       (a && !a.busy && !a.err ? (open.length ? '<div class="am-advlist">' + a.list.map(function (q, i) { if (q.done) return ''; return '<div class="am-advrow"><span class="tx">' + esc(q.text) + '</span>' + (q.act ? '<button type="button" class="am-btn2" data-act="advApply" data-v="' + i + '">' + (q.act.kind === 'remove' ? 'Take it out' : 'Make it bigger') + '</button>' : '') + '<a href="#" class="am-up" data-act="advIgnore" data-v="' + i + '">Ignore</a></div>'; }).join('') + '</div>' : '<div class="am-note">' + (a.list.length ? 'All done. Ask again after more changes.' : 'Nothing to suggest; it reads well.') + '</div>') : '') + '</div>';
   }
@@ -4412,7 +4423,7 @@
       (tg ? '<div class="am-asktarget">Changing <b>' + esc(tg.label) + '</b> \u00b7 the original stays. <a href="#" class="am-up" data-act="askClear">Make new concepts instead</a></div>' : '') +
       '<div class="am-askrow"><textarea id="am-askt" rows="2" placeholder="e.g. Keep her photo and the logo, drop the green box, use just one line from it"' + (a.busy ? ' disabled' : '') + '>' + esc(a.text) + '</textarea>' +
       '<button type="button" class="am-mic' + (a.listening ? ' on' : '') + '" data-act="askMic" title="Say it" aria-label="Say it">' + (a.listening ? '\u25a0' : '\ud83c\udf99') + '</button>' +
-      '<button type="button" class="am-btn2 dark" data-act="askGo"' + (a.busy || !a.text.trim() ? ' disabled' : '') + '>' + (a.busy ? 'Making\u2026' : tg ? 'Change it' : 'Make concepts') + '</button></div>' +
+      '<button type="button" class="am-btn2 ix-ai-btn" data-act="askGo"' + (a.busy || !a.text.trim() ? ' disabled' : '') + '>' + (a.busy ? 'Making\u2026' : tg ? 'Change it' : 'Make concepts') + '</button></div>' +
       (a.err ? '<div class="am-err" style="margin-top:8px">' + esc(a.err) + '</div>' : '') + '</div>';
   }
   var REC = null;
@@ -4867,7 +4878,7 @@
       if (!S.fc || S.fc.sig !== sig9) S.fc = { sig: sig9, ignored: (S.fc && S.fc.ignored) || {}, ai: {}, asked: false, busy: false, err: '', busyFix: '' };
       var nFlags = 0, fcRows = rows.map(function (r, i) { var fl = finalFlags(r.x, i); nFlags += fl.length; return fl; });
       var fcHead = '<div class="am-fch"><b>Final check</b><span>' + (nFlags ? nFlags + ' thing' + (nFlags > 1 ? 's' : '') + ' to look at \u00b7 Fix or Ignore each; nothing changes on its own' : 'Nothing flagged') + '</span>' +
-        (S.fc.busy ? '<span class="am-note">Asking for a second look\u2026</span>' : '<button type="button" class="am-btn2" data-act="fcAsk" title="Claude reads the finished ads for typos, crowding and anything hard to read on a phone">' + (S.fc.asked ? 'Ask again' : 'Ask for a second look') + '</button>') + '</div>' + (S.fc.err ? '<div class="am-err">' + esc(S.fc.err) + '</div>' : '') + (S.fc.asked && !S.fc.busy && !Object.keys(S.fc.ai).length ? '<div class="am-note" style="margin:-4px 0 8px">The second look found nothing.</div>' : '');
+        (S.fc.busy ? '<span class="am-note">Asking for a second look\u2026</span>' : '<button type="button" class="am-btn2 ix-ai-btn ix-ai-btn--quiet" data-act="fcAsk" title="Claude reads the finished ads for typos, crowding and anything hard to read on a phone">' + (S.fc.asked ? 'Ask again' : 'Ask for a second look') + '</button>') + '</div>' + (S.fc.err ? '<div class="am-err">' + esc(S.fc.err) + '</div>' : '') + (S.fc.asked && !S.fc.busy && !Object.keys(S.fc.ai).length ? '<div class="am-note" style="margin:-4px 0 8px">The second look found nothing.</div>' : '');
       var h0 = colh(W.whatSaveWrites, 'Press Save in the bar. Nothing is written until then.') + clickCardHTML() + '<div class="am-card am-sum">' + fcHead +   // v4.6.0: where a click goes, first
         rows.map(function (r, i) { var L = IxAdLayouts.LAYOUTS[r.x.sr.layout] || {}, fl = fcRows[i];
           return '<div class="am-sumrow big"><div class="pic" data-sumcv="' + i + '"></div><div class="am-sumr"><b>' + esc(shapeLabel(r.shape)) + '</b> \u00b7 ' + esc((r.x.label ? r.x.label + ' \u00b7 ' : '') + r.x.sr.layout + (L.name ? ' ' + L.name : '')) + '<div class="am-srcl">Saved as <b>' + esc(versionName(c, nthOfShape(rows, i), r.shape)) + '</b> \u00b7 ' + APPROVAL_WORDS.pending + '</div>' +
@@ -5128,7 +5139,7 @@
     if (!cv.fc) cv.fc = { asked: false, busy: false, err: '', issues: null };
     var fc = cv.fc;
     var fcHead = '<div class="am-fch"><b>Final check</b><span>' + (fc.issues ? (fc.issues.length ? fc.issues.length + ' thing' + (fc.issues.length > 1 ? 's' : '') + ' to look at' : 'The second look found nothing') : 'Look at it on a phone; ask for a second look if you like') + '</span>' +
-      (fc.busy ? '<span class="am-note">Asking for a second look…</span>' : '<button type="button" class="am-btn2" data-act="cvAsk">' + (fc.asked ? 'Ask again' : 'Ask for a second look') + '</button>') + '</div>' + (fc.err ? '<div class="am-err">' + esc(fc.err) + '</div>' : '') +
+      (fc.busy ? '<span class="am-note">Asking for a second look…</span>' : '<button type="button" class="am-btn2 ix-ai-btn ix-ai-btn--quiet" data-act="cvAsk">' + (fc.asked ? 'Ask again' : 'Ask for a second look') + '</button>') + '</div>' + (fc.err ? '<div class="am-err">' + esc(fc.err) + '</div>' : '') +
       (fc.issues && fc.issues.length ? '<div class="am-fclist">' + fc.issues.map(function (q) { return '<div class="am-fc"><span class="am-flag warn" style="background:#FBF3DF !important">Second look</span><span class="tx">' + esc(q) + '</span></div>'; }).join('') + '</div>' : '');
     var mid = colh(CANVA_WORDS.checkHead, (img ? img.naturalWidth + ' × ' + img.naturalHeight + ' px' : '') + ' · ' + CANVA_WORDS.checkSub2) +
       '<div class="am-card am-sum">' + fcHead + '<div class="am-sumrow big"><div class="pic" id="am-cvbig"></div><div class="am-sumr"><b>' + esc(shapeLabel(S.shape)) + '</b> · ' + (cv.existing ? 'saved' : 'made in Canva') + '<div class="am-srcl">' + checkNameLine(cv, c) + '</div>' +
@@ -5365,6 +5376,7 @@
     return { name: f.name || '', title: plain(f['short-title']), text: plain(f['short-text']), meta: plain(f['txa-meta']), when: rows[0].createdOn || '' };
   }
   function txaN(s) { return String(s || '').length; }
+  function txaLeft(n, max) { return n > max ? (n - max) + ' over \u00b7 cut to save' : (max - n) + ' left'; }   // v4.12.30: counts down
   function txaChecks() {
     var t = S.txa || {}, W2 = TXA_WORDS, nt = txaN(t.title), nx = txaN(t.text), third = !/\b(we|our|ours|us)\b/i.test(t.title + ' ' + t.text), m = String(t.meta || '').trim();
     return [
@@ -5392,18 +5404,18 @@
     var adder = t.adding ? '<div class="am-txa-add"><textarea class="am-inp am-txa-ta" id="am-txa-paste" rows="3" placeholder="' + esc(W2.addWords) + '"></textarea><div class="am-txa-addb">' +
       '<button type="button" class="am-btn2" data-act="txaPasteOk">' + W2.addOk + '</button><button type="button" class="am-btn2" data-act="txaPic">' + W2.addPic + '</button>' + revert('txaAddCancel') + '</div></div>' : '';
     var opts = t.opts ? '<div class="am-txa-opts">' + t.opts.map(function (o, i) { var on = t.used === i;
-      return '<div class="am-txa-opt' + (on ? ' on' : '') + '"><b>' + esc(o.title) + '</b><p>' + esc(o.text) + '</p><span class="meta">' + esc(o.meta || '') + '</span><span class="from">' + W2.from + ': ' + esc(o.from || '') + '</span>' +
+      return '<div class="am-txa-opt' + (on ? ' on' : '') + '"><b>' + esc(o.title) + '</b><p>' + esc(o.text) + '</p><span class="meta">' + esc(o.meta || '') + '</span>' + (txaN(o.title) > TXA.titleMax || txaN(o.text) > TXA.textMax ? '<span class="from" style="color:#B4541A !important">' + (txaN(o.title) > TXA.titleMax ? 'Title ' + (txaN(o.title) - TXA.titleMax) + ' over. ' : '') + (txaN(o.text) > TXA.textMax ? 'Blurb ' + (txaN(o.text) - TXA.textMax) + ' over.' : '') + '</span>' : '') + '<span class="from">' + W2.from + ': ' + esc(o.from || '') + '</span>' +
         '<button type="button" class="am-btn2' + (on ? ' dark' : '') + '" data-act="txaUse" data-v="' + i + '">' + (on ? W2.inAd : W2.use) + '</button></div>'; }).join('') + '</div>' : '';
     var fld = function (k, label, count, max, ph, area) {
-      return '<label class="am-txa-f"><span class="lbl"><span>' + label + '</span>' + (max ? '<span class="n" id="am-txa-n-' + k + '"' + (count > max ? ' style="color:#B4541A !important"' : '') + '>' + count + ' / ' + max + '</span>' : '') + '</span>' +
-        (area ? '<textarea class="am-inp am-txa-ta' + (chg(k) ? ' am-dirty' : '') + '" data-txa="' + k + '" rows="4" placeholder="' + esc(ph) + '">' + esc(t[k]) + '</textarea>'
-              : '<input class="am-inp' + (chg(k) ? ' am-dirty' : '') + '" data-txa="' + k + '" placeholder="' + esc(ph) + '" value="' + esc(t[k]) + '">') + '</label>';
+      return '<label class="am-txa-f"><span class="lbl"><span>' + label + '</span>' + (max ? '<span class="n" id="am-txa-n-' + k + '"' + (count > max ? ' style="color:#B4541A !important"' : '') + '>' + txaLeft(count, max) + '</span>' : '') + '</span>' +
+        (area ? '<textarea class="am-inp am-txa-ta' + (chg(k) ? ' am-dirty' : '') + '" data-txa="' + k + '"' + (max ? ' maxlength="' + max + '"' : '') + ' rows="4" placeholder="' + esc(ph) + '">' + esc(t[k]) + '</textarea>'
+              : '<input class="am-inp' + (chg(k) ? ' am-dirty' : '') + '" data-txa="' + k + '"' + (max ? ' maxlength="' + max + '"' : '') + ' placeholder="' + esc(ph) + '" value="' + esc(t[k]) + '">') + '</label>';
     };
     var mid = '<div class="am-card am-txa-draft"><div class="am-fch"><b>' + W2.draftH + '</b><span>' + W2.draftSub + '</span></div>' +
       '<div class="am-txa-srcs">' + src(t.useWeb && !!c.website, 'txaWeb', c.website ? W2.web + ' · ' + normWeb(c.website) : W2.noWeb, !c.website) +
         src(t.useOld && !!old, 'txaOldT', old ? W2.old + ' · ' + old.name : W2.noOld, !old) + pasted +
         (t.adding ? '' : '<button type="button" class="am-txa-src" data-act="txaAdd">' + W2.add + '</button>') + '</div>' + adder +
-      '<div class="am-txa-go">' + btn('txaDraft', t.busy ? W2.busy : t.opts ? W2.more : W2.go, 'primary', !!t.busy) + '<span class="am-srcl">' + (t.opts ? W2.notePick : W2.noteFirst) + '</span></div>' +
+      '<div class="am-txa-go">' + btn('txaDraft', t.busy ? W2.busy : t.opts ? W2.more : W2.go, 'ai', !!t.busy) + '<span class="am-srcl">' + (t.opts ? W2.notePick : W2.noteFirst) + '</span></div>' +
       (t.err ? '<div class="am-err">' + esc(t.err) + '</div>' : '') + (t.webErr ? '<div class="am-srcl">' + esc(t.webErr) + '</div>' : '') + opts + '</div>' +
       '<div class="am-card am-txa-fields"><div class="am-fch"><b>' + W2.fieldsH + '</b><span></span>' + (anyChg ? revert('txaCancel') : '') + '</div>' +
         fld('title', W2.title, txaN(t.title), TXA.titleMax, W2.titlePh) + fld('text', W2.text, txaN(t.text), TXA.textMax, W2.textPh, true) +
@@ -5417,7 +5429,7 @@
     var root = document.getElementById(MOUNT_ID); if (!root) return;
     var f = root.querySelector('[data-txa="' + k + '"]'); if (f) f.classList.toggle('am-dirty', t[k] !== t.base[k]);
     var max = k === 'title' ? TXA.titleMax : k === 'text' ? TXA.textMax : 0, n = root.querySelector('#am-txa-n-' + k);
-    if (n && max) { n.textContent = txaN(v) + ' / ' + max; n.style.setProperty('color', txaN(v) > max ? '#B4541A' : '', 'important'); }
+    if (n && max) { n.textContent = txaLeft(txaN(v), max); n.style.setProperty('color', txaN(v) > max ? '#B4541A' : '', 'important'); }
     var pv = root.querySelector(k === 'title' ? '#am-txa-pvt' : k === 'text' ? '#am-txa-pvx' : '#am-txa-pvm'); if (pv) pv.textContent = v || TXA_WORDS[k === 'title' ? 'pvTitle' : k === 'text' ? 'pvText' : 'pvMeta'];
     var ck = root.querySelector('#am-txa-checks'); if (ck) ck.innerHTML = txaChecksHTML();
     var sb = root.querySelector('.am-savebar [data-act="txaSave"]'); if (sb) sb.disabled = !whatCanBut();

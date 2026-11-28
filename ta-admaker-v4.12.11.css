@@ -1,4 +1,4 @@
-/* ta-admaker-v4.12.10.css */
+/* ta-admaker-v4.12.11.css */
 /* v4.12.8 CSS (27 Nov 2026, Ad Maker Build S5): "Remove from list" on an IN CANVA row and the "cancel" beside its question were drawn in the page's serif link font; they now use the body font (Sen) like every other word on the row. Nothing else changed. */
 /* v4.12.7 CSS (27 Nov 2026, preview v4.12.6 corrected: the panel bleeds 14px each side so the customer names sit on the task rows' left line, and the grid gap is 10px like the task rows so the buttons end on the same line) (27 Nov 2026, Ad Maker Build S5): the IN CANVA drafts get their own panel at the top of In progress (Jeff: "it gets lost"). Tinted panel with a purple rule down its left side; heading "In Canva · not saved to the site yet" with a count, at row-title size; rows shaped like the task rows below (name on the same left line, one muted line under it, picture to the right, a fixed purple "In Canva" pill, buttons lined up with the task rows' buttons). The older .ta-ads-dr rules are replaced by the block at the end. */
 /* v4.12.5 CSS (27 Nov 2026, Ad Maker Build S5): a ticked tile fills its circle. Jeff: on Set up, the Logo tile had the gold trim (ticked) but an empty circle. The circle was filled ink with a white tick, but a page rule turned its background white, so the white tick vanished. The ticked circle now holds ink, with the white tick, over any page rule. Checked on the live page: ticked circle rgb(30,42,58), unticked stays white. Nothing else changed. */
@@ -1173,43 +1173,43 @@ textarea.am-mailin, section.publisher-wrapper textarea.am-mailin { min-height: 1
 .ta-ads-asd .ta-ads-drrow .pill, section.publisher-wrapper .ta-ads-asd .ta-ads-drrow .pill { background: var(--ps-muted) !important; }
 .ta-ads-asd .ta-ads-drrow .cu, .ta-ads-asd .ta-ads-drrow .th img { opacity: 0.75; }
 
-/* v4.12.10 CSS (28 Nov 2026, Ad Maker Build S6): the text ad tool's Write step (ta-admaker v4.12.29). */
+/* v4.12.11 CSS (28 Nov 2026, Ad Maker Build S6): the text ad tool's Write step (ta-admaker v4.12.30); colours and sizes from ix-tokens. */
 .am-txa-draft, .am-txa-fields { margin-bottom: 14px; }
 .am-txa-srcs { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 10px; }
-.am-txa-src, section.publisher-wrapper .am-txa-src { display: inline-flex; align-items: center; gap: 6px; font: 600 12.5px/1 var(--am-body) !important; padding: 8px 11px !important; border: 1px solid var(--am-input) !important; border-radius: 3px !important; background: #fff !important; color: var(--am-ink) !important; cursor: pointer; }
-.am-txa-src.on, section.publisher-wrapper .am-txa-src.on { background: var(--am-ink) !important; border-color: var(--am-ink) !important; color: #fff !important; }
+.am-txa-src, section.publisher-wrapper .am-txa-src { display: inline-flex; align-items: center; gap: 6px; font: 600 var(--ix-fs-12-5)/1 var(--am-body) !important; padding: 8px 11px !important; border: 1px solid var(--am-input) !important; border-radius: 3px !important; background: var(--ix-white) !important; color: var(--am-ink) !important; cursor: pointer; }
+.am-txa-src.on, section.publisher-wrapper .am-txa-src.on { background: var(--am-ink) !important; border-color: var(--am-ink) !important; color: var(--ix-white) !important; }
 .am-txa-src.off, section.publisher-wrapper .am-txa-src.off { opacity: .55; cursor: default; }
-.am-txa-x, section.publisher-wrapper .am-txa-x { background: transparent !important; border: 0 !important; color: inherit !important; font-size: 14px !important; padding: 0 0 0 4px !important; cursor: pointer; line-height: 1; }
+.am-txa-x, section.publisher-wrapper .am-txa-x { background: transparent !important; border: 0 !important; color: inherit !important; font-size: var(--ix-fs-14) !important; padding: 0 0 0 4px !important; cursor: pointer; line-height: 1; }
 .am-txa-add { display: flex; flex-direction: column; gap: 8px; margin: 0 0 10px; }
 .am-txa-addb { display: flex; gap: 10px; align-items: center; }
-.am-txa-ta, section.publisher-wrapper .am-txa-ta { height: auto !important; min-height: 72px; padding: 8px 10px !important; font: 14px/1.45 var(--am-body) !important; resize: vertical; width: 100%; box-sizing: border-box; }
+.am-txa-ta, section.publisher-wrapper .am-txa-ta { height: auto !important; min-height: 72px; padding: 8px 10px !important; font: var(--ix-fs-14)/1.45 var(--am-body) !important; resize: vertical; width: 100%; box-sizing: border-box; }
 .am-txa-go { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; }
 .am-txa-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
-.am-txa-opt { border: 1px solid var(--am-border); border-radius: 3px; background: #fff; padding: 12px 14px; display: flex; flex-direction: column; gap: 5px; }
+.am-txa-opt { border: 1px solid var(--am-border); border-radius: 3px; background: var(--ix-white); padding: 12px 14px; display: flex; flex-direction: column; gap: 5px; }
 .am-txa-opt.on { border: 1.5px solid var(--am-ink); }
-.am-txa-opt b { font: 600 13.5px/1.3 var(--am-body); color: var(--am-ink); }
-.am-txa-opt p { margin: 0; font: 12.5px/1.45 var(--am-body); color: #3A3E46; }
-.am-txa-opt .meta { font-size: 12px; color: var(--am-mid); }
-.am-txa-opt .from { font-size: 11px; color: var(--am-light); }
+.am-txa-opt b { font: 600 var(--ix-fs-13-5)/1.3 var(--am-body); color: var(--am-ink); }
+.am-txa-opt p { margin: 0; font: var(--ix-fs-12-5)/1.45 var(--am-body); color: var(--ix-text-mid); }
+.am-txa-opt .meta { font-size: var(--ix-fs-12); color: var(--am-mid); }
+.am-txa-opt .from { font-size: var(--ix-fs-11); color: var(--am-light); }
 .am-txa-opt .am-btn2 { align-self: flex-start; margin-top: 4px; }
-.am-txa-f { display: flex; flex-direction: column; gap: 5px; margin: 10px 0 0; font: 600 13px/1.2 var(--am-body); color: var(--am-ink); }
+.am-txa-f { display: flex; flex-direction: column; gap: 5px; margin: 10px 0 0; font: 600 var(--ix-fs-13)/1.2 var(--am-body); color: var(--am-ink); }
 .am-txa-f .lbl { display: flex; justify-content: space-between; gap: 10px; }
 .am-txa-f .lbl i { font-style: normal; font-weight: 400; color: var(--am-mid); }
 .am-txa-f .n { font-weight: 400; color: var(--am-mid); }
-.am-txa-f .am-inp { width: 100%; box-sizing: border-box; height: 36px; font-size: 14px !important; }
+.am-txa-f .am-inp { width: 100%; box-sizing: border-box; height: 36px; font-size: var(--ix-fs-14) !important; }
 .am-txa-f .am-txa-ta { height: auto !important; }
-.am-txa-pv { background: #fff; border: 1px solid var(--am-border); padding: 18px 20px; }
-.am-txa-pv .eb { font: 700 10.5px/1 'Josefin Sans', var(--am-body); letter-spacing: 1.6px; text-transform: uppercase; color: var(--am-gold-ink); margin-bottom: 10px; }
+.am-txa-pv { background: var(--ix-white); border: 1px solid var(--am-border); padding: 18px 20px; }
+.am-txa-pv .eb { font: 700 var(--ix-fs-10-5)/1 'Josefin Sans', var(--am-body); letter-spacing: 1.6px; text-transform: uppercase; color: var(--am-gold-ink); margin-bottom: 10px; }
 .am-txa-pv .row { display: flex; gap: 12px; }
 .am-txa-pv .dm { width: 8px; height: 8px; background: var(--am-gold); transform: rotate(45deg); margin-top: 7px; flex: none; }
 .am-txa-pv .bd { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.am-txa-pv .biz { font: 700 11px/1.2 var(--am-body); letter-spacing: .6px; text-transform: uppercase; color: var(--am-mid); }
-.am-txa-pv b { font: 600 18px/1.25 Newsreader, Georgia, serif; color: var(--am-ink); }
-.am-txa-pv p { margin: 0; font: 14px/1.55 var(--am-body); color: #3A3E46; white-space: pre-line; overflow-wrap: anywhere; }
-.am-txa-pv .meta { font-size: 12.5px; color: var(--am-mid); }
-.am-txa-pv .go { font: 600 13px/1.4 var(--am-body); color: var(--am-ink); }
-.am-txa-pv .paid { font-size: 11.5px; color: var(--am-mid); border-top: 1px solid var(--am-border-soft); margin-top: 14px; padding-top: 9px; }
-.am-txa-ck { display: flex; gap: 8px; font-size: 12.5px; line-height: 1.4; margin: 0 0 6px; color: var(--am-ink); }
+.am-txa-pv .biz { font: 700 var(--ix-fs-11)/1.2 var(--am-body); letter-spacing: .6px; text-transform: uppercase; color: var(--am-mid); }
+.am-txa-pv b { font: 600 var(--ix-fs-18)/1.25 Newsreader, Georgia, serif; color: var(--am-ink); }
+.am-txa-pv p { margin: 0; font: var(--ix-fs-14)/1.55 var(--am-body); color: var(--ix-text-mid); white-space: pre-line; overflow-wrap: anywhere; }
+.am-txa-pv .meta { font-size: var(--ix-fs-12-5); color: var(--am-mid); }
+.am-txa-pv .go { font: 600 var(--ix-fs-13)/1.4 var(--am-body); color: var(--am-ink); }
+.am-txa-pv .paid { font-size: var(--ix-fs-11-5); color: var(--am-mid); border-top: 1px solid var(--am-border-soft); margin-top: 14px; padding-top: 9px; }
+.am-txa-ck { display: flex; gap: 8px; font-size: var(--ix-fs-12-5); line-height: 1.4; margin: 0 0 6px; color: var(--am-ink); }
 .am-txa-ck i { font-style: normal; font-weight: 700; width: 14px; flex: none; }
-.am-txa-ck.ok i { color: #2E7D4F; } .am-txa-ck.bad i { color: #B4541A; } .am-txa-ck.soft i { color: var(--am-gold-ink); }
+.am-txa-ck.ok i { color: var(--ix-ok); } .am-txa-ck.bad i { color: var(--ix-warn); } .am-txa-ck.soft i { color: var(--am-gold-ink); }
 .am-txa-right .am-what { margin-top: 14px; }
