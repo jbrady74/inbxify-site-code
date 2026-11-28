@@ -1,3 +1,9 @@
+/* ta-asf-article-v1.0.19.css
+   v1.0.19 (28 Nov 2026, ASF Rethink A2) — THE VIEW NOT SHOWN SITS OFF TO THE SIDE. Pairs ta-asf-article v1.0.23, which
+   builds the email and web views together so both are measured. The one not shown (.asf2-pv-box.is-off) is laid out
+   out of sight (absolute, far left, hidden), not removed from layout, so its size is known. The stage holds it
+   (position relative). Tokens only; no new contrast failures. Everything else is v1.0.18 unchanged.
+*/
 /* ta-asf-article-v1.0.18.css
    v1.0.18 (28 Nov 2026, ASF Rethink A2, Test 3) — THE PREVIEW BUTTONS ON THE RAIL; THE PANEL 40% WIDER. Pairs
    ta-asf-article v1.0.22. "Preview: Email · Web" sits on the ink rail left of Cancel changes: two fixed 96 px buttons,
@@ -899,3 +905,7 @@
 .asf2[class] .asf2-pv-box:not(.is-wait) .asf2-pv-waitmsg{display:none;}
 .asf2[class] .asf2-pv-box[hidden]{display:none;}
 @media (max-width:760px){.asf2[class] .asf2-rail .asf2-rail-pv-l{display:none;}.asf2[class] .asf2-rbtn--pv{width:auto;}}
+
+/* v1.0.19 — the view not shown is laid out out of sight, so it can be measured */
+.asf2[class] .asf2-pv-stage{position:relative;}
+.asf2[class] .asf2-pv-box.is-off{position:absolute;left:-20000px;top:0;visibility:hidden;pointer-events:none;}
