@@ -1,7 +1,27 @@
-/* ta-asf-article-v1.0.23.js */
+/* ta-asf-article-v1.0.24.js */
 /* ============================================================
-   ta-asf-article-v1.0.23.js
+   ta-asf-article-v1.0.24.js
    INBXIFY TA Studio — the Article form of the ASF (create and edit)
+
+   v1.0.24 (28 Nov 2026, ASF Rethink A2, Test 4) — THE TILE ALONE, FULL WIDTH; THE PANEL SCROLLS LIKE A PAGE. Pairs
+   ta-asf-article-v1.0.20.css. Jeff, 28 Nov: the sign-off ("Thanks for reading…") still showed, the fourth time; use the
+   width; the web width equals the email width; the article head centred, with no empty space where the site's ads sit.
+     1 · WHY THE SIGN-OFF STAYED. The email shell holds the blocks and the sign-off as rows of one table. Reading it, the
+         browser wraps the rows in a tbody and leaves the start marker outside it, so the cut kept the whole tbody,
+         sign-off included. Now everything before the start marker and after the end marker is hidden at every level
+         up to their common parent, and every sibling above that. Checked against the real email-shell-v1 and
+         web-shell-v6 templates, not hand-made samples.
+     2 · CROPPED TO THE BLOCK. Each tile is shown from the box the block itself takes on its page (the range between
+         its markers), not the shell around it; the page head from the article column (from its top band to above the
+         share row), not the page around it. No empty margins, no space where the site's ads sit.
+     3 · ONE FULL WIDTH. Every picture (email tile, web tile, page head) is scaled to the panel's full width, so the web
+         width equals the email width and both use the room. The panel scrolls up and down like a page when the
+         pictures are taller than it (Jeff, 28 Nov: yes); nothing scrolls inside a picture.
+     Nothing else changed.
+
+   v1.0.23 header follows.
+
+   ta-asf-article-v1.0.23.js
 
    v1.0.23 (28 Nov 2026, ASF Rethink A2, Test 3 passed) — THE PREVIEW USES THE WIDTH; EMAIL AND WEB THE SAME WIDTH.
    Pairs ta-asf-article-v1.0.19.css and ta-asf v1.12.21. Jeff, 28 Nov: widen the preview itself (about 15%)
@@ -399,7 +419,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.0.23';
+  var VERSION = '1.0.24';
 
   /* ── HC · provisional hardcoding entries (doc-maintenance chat
         assigns real numbers). Each is a platform constant, never a
@@ -3283,7 +3303,7 @@
     fr.style.width = pvWidth(surface, M.pv.screen) + 'px';
     fr.addEventListener('load', function () {
       var ok = false;
-      try { ok = isolateTile(fr.contentDocument); } catch (e) { ok = false; }
+      try { fr.__pvMarks = isolateTile(fr.contentDocument); ok = !!fr.__pvMarks; } catch (e) { ok = false; }
       if (!ok) B.warn('preview: the block markers were not found; showing the whole ' + surface + ' page');
       Array.prototype.forEach.call(clip.querySelectorAll('iframe'), function (o) { if (o !== fr) o.remove(); });
       fr.classList.remove('is-next');
@@ -3294,32 +3314,29 @@
     fr.srcdoc = html;
   }
   // Keep only what sits between <!--INBXIFY block:…--> and <!--INBXIFY /block-->, with its wrappers (widths, grounds).
+  // v1.0.24 — hides what comes before the start and after the end at every level up to their common parent (the browser
+  // wraps table rows in a tbody and leaves the start marker outside it), then every sibling above. Returns the markers.
   function isolateTile(doc) {
-    if (!doc || !doc.body) return false;
+    if (!doc || !doc.body) return null;
     var w = doc.createTreeWalker(doc.body, 128), n, a = null, z = null;   // 128 = NodeFilter.SHOW_COMMENT
     while ((n = w.nextNode())) {
       var v = n.nodeValue || '';
       if (!a && /^INBXIFY block:/.test(v)) a = n;
       else if (a && /^INBXIFY \/block/.test(v)) { z = n; break; }
     }
-    if (!a || !z) return false;
-    var keep = [], parent = a.parentNode;
-    if (z.parentNode === parent) {
-      for (var x = a.nextSibling; x && x !== z; x = x.nextSibling) keep.push(x);
-    } else {
-      var r = doc.createRange(); r.setStartAfter(a); r.setEndBefore(z);
-      parent = r.commonAncestorContainer;
-      if (parent.nodeType !== 1) parent = parent.parentNode;
-      // v1.0.23 — only what lies between the markers (the issue's closing note sat beside the block)
-      keep = Array.prototype.filter.call(parent.childNodes, function (c) { try { return r.intersectsNode(c); } catch (e) { return true; } });
-    }
-    Array.prototype.forEach.call(parent.children, function (c) { if (keep.indexOf(c) < 0) hideEl(c); });
-    for (var el = parent; el && el !== doc.body && el !== doc.documentElement; el = el.parentElement) {
+    if (!a || !z) return null;
+    var r = doc.createRange(); r.setStartAfter(a); r.setEndBefore(z);
+    var common = r.commonAncestorContainer;
+    if (common.nodeType !== 1) common = common.parentNode;
+    var x, p;
+    for (x = a; x && x !== common; x = x.parentNode) for (p = x.previousSibling; p; p = p.previousSibling) if (p.nodeType === 1) hideEl(p);
+    for (x = z; x && x !== common; x = x.parentNode) for (p = x.nextSibling; p; p = p.nextSibling) if (p.nodeType === 1) hideEl(p);
+    for (var el = common; el && el !== doc.body && el !== doc.documentElement; el = el.parentElement) {
       var up = el.parentElement;
       if (!up) break;
       Array.prototype.forEach.call(up.children, function (c) { if (c !== el) hideEl(c); });
     }
-    return true;
+    return { a: a, z: z };
   }
   function hideEl(c) {
     if (!c || !c.style || /^(STYLE|SCRIPT|LINK|META|TITLE|HEAD)$/.test(c.tagName)) return;
@@ -3428,55 +3445,56 @@
       return h;
     } catch (e) { return 0; }
   }
-  // v1.0.23 — one display width for every view: the most that lets each view (email; web tile plus page head) fit the
-  // panel's height, from each frame's last measured content, never wider than the panel.
+  // v1.0.24 — the box to show from each frame, in the frame's own pixels: a tile's block (the range between its
+  // markers); the article head (the article column, from its top band to above the share row). null = the whole page.
+  function cropOf(fr, isPage) {
+    var doc = null;
+    try { doc = fr.contentDocument; } catch (e) { return null; }
+    if (!doc || !doc.body) return null;
+    var rc = null;
+    if (isPage) {
+      var art = doc.querySelector('.ixr-art');
+      if (!art) return null;
+      var col = art.closest('.ixr-tile') || art, host = art.closest('.ixr') || col;
+      var cr = col.getBoundingClientRect(), hr = host.getBoundingClientRect();
+      var share = art.querySelector('.ixr-share');
+      var bottom = share ? share.getBoundingClientRect().top : cr.bottom;
+      rc = { x: cr.left, y: Math.min(hr.top, cr.top), w: cr.width, h: bottom - Math.min(hr.top, cr.top) };
+    } else {
+      var m = fr.__pvMarks;
+      if (!m || !m.a || !m.z || !m.a.parentNode) return null;
+      var r = doc.createRange(); r.setStartAfter(m.a); r.setEndBefore(m.z);
+      var br = r.getBoundingClientRect();
+      rc = { x: br.left, y: br.top, w: br.width, h: br.height };
+    }
+    if (!rc || !(rc.w > 20) || !(rc.h > 20)) return null;
+    return rc;
+  }
+  // Every picture at the panel's full width (so web equals email); the panel scrolls like a page when they are taller.
   function pvFit() {
     if (!pvOn()) return;
     var host = q('[data-a2-pv]'), stage = host && host.querySelector('[data-a2-pv-stage]');
     if (!stage) return;
-    var all = Array.prototype.slice.call(stage.querySelectorAll('.asf2-pv-box'));
-    var sw = stage.clientWidth, sh = stage.clientHeight, gap = 12, capH = 0, parts = [];
-    all.forEach(function (b) {
+    var cs = window.getComputedStyle(stage);
+    var D = Math.max(120, stage.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0));
+    Array.prototype.forEach.call(stage.querySelectorAll('.asf2-pv-box'), function (b) {
       var isPage = b.hasAttribute('data-a2-pv-page');
       var fr = b.querySelector('.asf2-pv-clip > iframe:not(.is-next)') || b.querySelector('.asf2-pv-clip > iframe');
       var clip = b.querySelector('.asf2-pv-clip');
       var wait = isPage && fr && M.pv.page.state !== 'ready';
       b.classList.toggle('is-wait', !!wait);
-      var cap = b.querySelector('.asf2-pv-cap');
-      if (cap && cap.offsetHeight && !b.classList.contains('is-off')) capH = Math.max(capH, cap.offsetHeight);
       if (!fr || wait) { if (clip) { clip.style.width = ''; clip.style.height = ''; } return; }
-      var w = pvWidth(isPage ? 'web' : M.pv.surface, M.pv.screen);
-      Array.prototype.forEach.call(b.querySelectorAll('iframe'), function (f) { if (f.style.width !== w + 'px') f.style.width = w + 'px'; });
-      var hh = contentH(fr) || 200;
-      b.__pvH = hh; b.__pvW = w; b.__pvScreen = M.pv.screen;   // remembered for the other view's width
-      parts.push({ b: b, w: w, h: hh });
-    });
-    if (!parts.length) return;
-    // each view's height per pixel of display width, from what has been measured on this screen
-    function view(boxes) {
-      var per = 0, n = 0, extra = 0;
-      boxes.forEach(function (b) {
-        if (!b || b.classList.contains('is-wait') || !b.__pvH || b.__pvScreen !== M.pv.screen) return;
-        per += b.__pvH / b.__pvW; n++;
-      });
-      boxes.forEach(function (b) { if (b && b.classList.contains('is-wait')) { var c = b.querySelector('.asf2-pv-clip'); extra += c ? c.offsetHeight : 0; } });
-      return n ? { per: per, n: n, extra: extra } : null;
-    }
-    var em = view([stage.querySelector('[data-a2-pv-f="email"]')]);
-    var wb = view([stage.querySelector('[data-a2-pv-f="web"]'), stage.querySelector('[data-a2-pv-page]')]);
-    var D = sw;
-    [em, wb].forEach(function (v) {
-      if (!v) return;
-      var room = sh - v.n * (capH + gap) - v.extra;
-      D = Math.min(D, Math.max(60, room / v.per));
-    });
-    parts.forEach(function (p) {
-      var s = D / p.w;
-      Array.prototype.forEach.call(p.b.querySelectorAll('iframe'), function (f) { f.style.height = p.h + 'px'; f.style.transform = 'scale(' + s + ')'; });
-      var clip = p.b.querySelector('.asf2-pv-clip');
-      clip.style.width = Math.round(D) + 'px'; clip.style.height = Math.round(p.h * s) + 'px';
-      var sc = p.b.querySelector('[data-a2-pv-scale]');
-      var t = ' \u00b7 ' + p.w + ' px wide, shown at ' + Math.round(s * 100) + '%';
+      var w = pvWidth(isPage ? 'web' : (b.getAttribute('data-a2-pv-f') || 'web'), M.pv.screen);
+      var frames = Array.prototype.slice.call(b.querySelectorAll('iframe'));
+      frames.forEach(function (f) { if (f.style.width !== w + 'px') f.style.width = w + 'px'; });
+      var full = contentH(fr) || 200;
+      frames.forEach(function (f) { f.style.height = full + 'px'; });
+      var rc = cropOf(fr, isPage) || { x: 0, y: 0, w: w, h: full };
+      var s = D / rc.w;
+      frames.forEach(function (f) { f.style.transform = 'scale(' + s + ') translate(' + (-rc.x) + 'px,' + (-rc.y) + 'px)'; });
+      clip.style.width = Math.round(D) + 'px'; clip.style.height = Math.round(rc.h * s) + 'px';
+      var sc = b.querySelector('[data-a2-pv-scale]');
+      var t = ' \u00b7 ' + w + ' px ' + (isPage ? 'page' : 'screen') + ', shown at ' + Math.round(s * 100) + '%';
       if (sc && sc.textContent !== t) sc.textContent = t;
     });
   }

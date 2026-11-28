@@ -1,3 +1,10 @@
+/* ta-asf-article-v1.0.20.css
+   v1.0.20 (28 Nov 2026, ASF Rethink A2, Test 4) — THE PANEL SCROLLS LIKE A PAGE. Pairs ta-asf-article v1.0.24, which
+   shows every picture at the panel's full width. The panel (.asf2-pv) scrolls up and down when the pictures are taller
+   than it (Jeff, 28 Nov: yes); the stage grows with them instead of being squeezed to the panel's height. The view not
+   shown is kept 1 px square out of sight, so it takes no room in that scroll. Tokens only; no new contrast failures.
+   Everything else is v1.0.19 unchanged.
+*/
 /* ta-asf-article-v1.0.19.css
    v1.0.19 (28 Nov 2026, ASF Rethink A2) — THE VIEW NOT SHOWN SITS OFF TO THE SIDE. Pairs ta-asf-article v1.0.23, which
    builds the email and web views together so both are measured. The one not shown (.asf2-pv-box.is-off) is laid out
@@ -909,3 +916,10 @@
 /* v1.0.19 — the view not shown is laid out out of sight, so it can be measured */
 .asf2[class] .asf2-pv-stage{position:relative;}
 .asf2[class] .asf2-pv-box.is-off{position:absolute;left:-20000px;top:0;visibility:hidden;pointer-events:none;}
+
+/* v1.0.20 — the panel scrolls like a page; the stage grows with the pictures */
+.asf2[class] .asf2-pv{overflow-y:auto;overscroll-behavior:contain;}
+.asf2[class] .asf2-pv-stage{flex:none;min-height:0;overflow:visible;}
+.asf2[class] .asf2-pv-box{width:100%;}
+.asf2[class] .asf2-pv-box.is-off{width:1px;height:1px;overflow:hidden;}
+.asf2[class] .asf2-pv-clip{max-width:none;}
