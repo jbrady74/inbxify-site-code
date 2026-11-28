@@ -1,3 +1,13 @@
+/* ta-asf-article-v1.0.23.css
+   v1.0.23 (28 Nov 2026, ASF Rethink A3, Test 1b) — THE REAL PREVIEWS PIN. Pairs ta-asf-article v1.0.28. Jeff, 28 Nov:
+   the email and web previews are what must stay in view.
+     · .asf2-by-bench is sticky under the form's header row (top = --a2-pin-top) while chapter 3 scrolls: the two
+       boxes (each now cut to the byline) and the facts column (.asf2-by-facts), on the cream-deep ground with a soft
+       shadow. Three columns: two equal boxes and a 280 px facts column.
+     · The pictures fill 90% of their box.
+     · .asf2-pc-rows: the photo credit row at the top of chapter 4.
+   Tokens only. Contrast: no new failures. Everything else is v1.0.22 unchanged (the marquee rules stay, unused).
+*/
 /* ta-asf-article-v1.0.22.css
    v1.0.22 (28 Nov 2026, ASF Rethink A3, Test 1) — THE BYLINE PINS; 20% SMALLER. Pairs ta-asf-article v1.0.27. Jeff,
    28 Nov: dial the ceremony back about 20%, and keep the byline in view while the settings under it scroll.
@@ -976,13 +986,18 @@
 .asf2[class] .asf2-by-fact.is-off span{color:var(--ix-text-light);}
 
 /* the live bench */
-.asf2[class] .asf2-by-bench{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--ix-sp-16);margin:var(--ix-sp-16) 0 var(--ix-sp-8);}
+.asf2[class] .asf2-by-bench{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 280px;gap:var(--ix-sp-12);align-items:start;margin:0 0 var(--ix-sp-8);
+  padding:var(--ix-sp-12);background:var(--ix-cream-deep) !important;border-radius:var(--ix-radius);
+  position:sticky;top:var(--a2-pin-top,0px);z-index:30;box-shadow:var(--ix-shadow-sm);}   /* v1.0.23: pinned */
+.asf2[class] .asf2-by-facts{display:flex;flex-direction:column;gap:var(--ix-sp-8);padding-top:26px;min-width:0;}
+.asf2[class] .asf2-by-fact.is-wrap{white-space:normal;align-items:flex-start;}
+.asf2[class] .asf2-pc-rows{margin:0 0 var(--ix-sp-16);border-bottom:1px solid var(--ix-border-soft);}
 .asf2[class] .asf2-by-bx{border:1px solid var(--ix-border-soft);border-radius:var(--ix-radius);background:var(--ix-cream) !important;padding:var(--ix-sp-12);min-width:0;}
 .asf2[class] .asf2-by-cap{display:flex;align-items:center;gap:var(--ix-sp-8);margin:0 0 var(--ix-sp-8);font-family:var(--ix-font-caps);font-size:var(--ix-fs-tiny);font-weight:700;
   letter-spacing:1.3px;text-transform:uppercase;color:var(--ix-text-mid);white-space:nowrap;min-width:0;}
 .asf2[class] .asf2-by-live{width:8px;height:8px;border-radius:50%;background:var(--ix-ok);flex:none;}
 .asf2[class] .asf2-by-capd{margin-left:auto;font-family:var(--ix-font-body);text-transform:none;letter-spacing:0;font-weight:400;color:var(--ix-text-light);overflow:hidden;text-overflow:ellipsis;min-width:0;}
-.asf2[class] .asf2-by-clip{position:relative;overflow:hidden;background:var(--ix-surface) !important;border-radius:var(--ix-radius-sm);width:80%;margin:0 auto;}   /* v1.0.22: 80% */
+.asf2[class] .asf2-by-clip{position:relative;overflow:hidden;background:var(--ix-surface) !important;border-radius:var(--ix-radius-sm);width:90%;margin:0 auto;}   /* v1.0.22: 80%; v1.0.23: 90% (the cut is short now) */
 .asf2[class] .asf2-by-clip:empty{display:none;}
 .asf2[class] .asf2-by-if{position:absolute;left:0;top:0;border:0;transform-origin:0 0;background:var(--ix-surface);}
 .asf2[class] .asf2-by-if.is-next{visibility:hidden;}
