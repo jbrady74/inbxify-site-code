@@ -1,7 +1,22 @@
-/* ta-asf-article-v1.0.22.js */
+/* ta-asf-article-v1.0.23.js */
 /* ============================================================
-   ta-asf-article-v1.0.22.js
+   ta-asf-article-v1.0.23.js
    INBXIFY TA Studio — the Article form of the ASF (create and edit)
+
+   v1.0.23 (28 Nov 2026, ASF Rethink A2, Test 3 passed) — THE PREVIEW USES THE WIDTH; EMAIL AND WEB THE SAME WIDTH.
+   Pairs ta-asf-article-v1.0.19.css and ta-asf v1.12.21. Jeff, 28 Nov: widen the preview itself (about 15%)
+   and show Email and Web at the same width.
+     1 · The tile is cut to the block alone. When the block markers sat under different parents, every child of their
+         common parent was kept, so the issue's closing note ("Thanks for reading…") came along and took height. Now
+         only what lies between the markers is kept.
+     2 · One display width for Email and Web: the most that lets every view fit the panel's height, never wider than
+         the panel. Both views are built and laid out at once (the one not shown sits off to the side, unseen), so both
+         are measured from the start and switching never changes the width.
+     Nothing else changed.
+
+   v1.0.22 header follows.
+
+   ta-asf-article-v1.0.22.js
 
    v1.0.22 (28 Nov 2026, ASF Rethink A2, Test 3) — THE PREVIEW SURVIVES SWITCHING; ITS BUTTONS ARE ON THE RAIL. Needs
    ta-asf-article-v1.0.18.css. Jeff, 28 Nov: switching Email and Web back and forth shrank the tiles (40%, then 12%, then
@@ -384,7 +399,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.0.22';
+  var VERSION = '1.0.23';
 
   /* ── HC · provisional hardcoding entries (doc-maintenance chat
         assigns real numbers). Each is a platform constant, never a
@@ -3236,22 +3251,25 @@
       return;
     }
     if (mEl) { stage.innerHTML = ''; pv.shown = { email: '', web: '' }; pv.page = { url: '', state: '', el: null }; }
-    pvTile(stage, pv.surface, surf.html);
+    // v1.0.23 — both views are built and laid out (the one not shown sits off to the side), so both are measured
+    ['email', 'web'].forEach(function (sf) { if (res[sf] && res[sf].html) pvTile(stage, sf, res[sf].html); });
     pvPage(stage);
+    Array.prototype.forEach.call(stage.querySelectorAll('.asf2-pv-box'), function (b) {
+      var on = b.hasAttribute('data-a2-pv-page') ? pv.surface === 'web' : b.getAttribute('data-a2-pv-f') === pv.surface;
+      b.classList.toggle('is-off', !on); b.hidden = false;
+    });
     pvFit();
   }
   // One tile frame per surface; the other surface's frame is taken out.
   function pvTile(stage, surface, html) {
-    var other = stage.querySelector('[data-a2-pv-f="' + (surface === 'email' ? 'web' : 'email') + '"]');
-    if (other) other.hidden = true;   // v1.0.22: kept, only hidden
     var box = stage.querySelector('[data-a2-pv-f="' + surface + '"]');
     if (!box) {
       box = document.createElement('div');
       box.className = 'asf2-pv-box'; box.setAttribute('data-a2-pv-f', surface);
       box.innerHTML = '<div class="asf2-pv-cap">' + (surface === 'email' ? 'Email tile' : 'Web issue tile') + '<span data-a2-pv-scale></span></div><div class="asf2-pv-clip"></div>';
-      stage.insertBefore(box, stage.firstChild);
+      var page = stage.querySelector('[data-a2-pv-page]');
+      stage.insertBefore(box, page || null);   // built email first, then web; the page head stays last. Never moved (a moved frame reloads)
     }
-    box.hidden = false;
     if (M.pv.shown[surface] === html) return;
     M.pv.shown[surface] = html;
     var clip = box.querySelector('.asf2-pv-clip');
@@ -3292,7 +3310,8 @@
       var r = doc.createRange(); r.setStartAfter(a); r.setEndBefore(z);
       parent = r.commonAncestorContainer;
       if (parent.nodeType !== 1) parent = parent.parentNode;
-      keep = Array.prototype.slice.call(parent.childNodes);
+      // v1.0.23 — only what lies between the markers (the issue's closing note sat beside the block)
+      keep = Array.prototype.filter.call(parent.childNodes, function (c) { try { return r.intersectsNode(c); } catch (e) { return true; } });
     }
     Array.prototype.forEach.call(parent.children, function (c) { if (keep.indexOf(c) < 0) hideEl(c); });
     for (var el = parent; el && el !== doc.body && el !== doc.documentElement; el = el.parentElement) {
@@ -3310,9 +3329,7 @@
   function pvPage(stage) {
     var pv = M.pv, res = pv.res || {};
     var box = stage.querySelector('[data-a2-pv-page]');
-    if (pv.surface !== 'web') { if (box) box.hidden = true; return; }   // v1.0.22: kept, only hidden
-    if (box) box.hidden = false;
-    if (!box) {
+    if (!box) {   // v1.0.23: built on either view; shown on Web
       box = document.createElement('div');
       box.className = 'asf2-pv-box'; box.setAttribute('data-a2-pv-page', '');
       box.innerHTML = '<div class="asf2-pv-cap">Article page head<span data-a2-pv-scale></span></div><div class="asf2-pv-clip"></div>';
@@ -3411,36 +3428,53 @@
       return h;
     } catch (e) { return 0; }
   }
+  // v1.0.23 — one display width for every view: the most that lets each view (email; web tile plus page head) fit the
+  // panel's height, from each frame's last measured content, never wider than the panel.
   function pvFit() {
     if (!pvOn()) return;
     var host = q('[data-a2-pv]'), stage = host && host.querySelector('[data-a2-pv-stage]');
     if (!stage) return;
-    var boxes = Array.prototype.slice.call(stage.querySelectorAll('.asf2-pv-box')).filter(function (b) { return !b.hidden; });
-    var sw = stage.clientWidth, sh = stage.clientHeight, need = 0, wMax = 0, gap = 12, caps = 0, parts = [];
-    boxes.forEach(function (b) {
+    var all = Array.prototype.slice.call(stage.querySelectorAll('.asf2-pv-box'));
+    var sw = stage.clientWidth, sh = stage.clientHeight, gap = 12, capH = 0, parts = [];
+    all.forEach(function (b) {
       var isPage = b.hasAttribute('data-a2-pv-page');
       var fr = b.querySelector('.asf2-pv-clip > iframe:not(.is-next)') || b.querySelector('.asf2-pv-clip > iframe');
-      var cap = b.querySelector('.asf2-pv-cap'), clip = b.querySelector('.asf2-pv-clip');
-      caps += (cap ? cap.offsetHeight : 0) + gap;
+      var clip = b.querySelector('.asf2-pv-clip');
       var wait = isPage && fr && M.pv.page.state !== 'ready';
       b.classList.toggle('is-wait', !!wait);
-      if (!fr || wait) {
-        if (clip) { clip.style.width = ''; clip.style.height = ''; }
-        caps += clip ? clip.offsetHeight : 0;
-        return;
-      }
+      var cap = b.querySelector('.asf2-pv-cap');
+      if (cap && cap.offsetHeight && !b.classList.contains('is-off')) capH = Math.max(capH, cap.offsetHeight);
+      if (!fr || wait) { if (clip) { clip.style.width = ''; clip.style.height = ''; } return; }
       var w = pvWidth(isPage ? 'web' : M.pv.surface, M.pv.screen);
       Array.prototype.forEach.call(b.querySelectorAll('iframe'), function (f) { if (f.style.width !== w + 'px') f.style.width = w + 'px'; });
       var hh = contentH(fr) || 200;
+      b.__pvH = hh; b.__pvW = w; b.__pvScreen = M.pv.screen;   // remembered for the other view's width
       parts.push({ b: b, w: w, h: hh });
-      need += hh; wMax = Math.max(wMax, w);
     });
     if (!parts.length) return;
-    var s = Math.min(1, sw / wMax, Math.max(0.1, (sh - caps) / need));
+    // each view's height per pixel of display width, from what has been measured on this screen
+    function view(boxes) {
+      var per = 0, n = 0, extra = 0;
+      boxes.forEach(function (b) {
+        if (!b || b.classList.contains('is-wait') || !b.__pvH || b.__pvScreen !== M.pv.screen) return;
+        per += b.__pvH / b.__pvW; n++;
+      });
+      boxes.forEach(function (b) { if (b && b.classList.contains('is-wait')) { var c = b.querySelector('.asf2-pv-clip'); extra += c ? c.offsetHeight : 0; } });
+      return n ? { per: per, n: n, extra: extra } : null;
+    }
+    var em = view([stage.querySelector('[data-a2-pv-f="email"]')]);
+    var wb = view([stage.querySelector('[data-a2-pv-f="web"]'), stage.querySelector('[data-a2-pv-page]')]);
+    var D = sw;
+    [em, wb].forEach(function (v) {
+      if (!v) return;
+      var room = sh - v.n * (capH + gap) - v.extra;
+      D = Math.min(D, Math.max(60, room / v.per));
+    });
     parts.forEach(function (p) {
+      var s = D / p.w;
       Array.prototype.forEach.call(p.b.querySelectorAll('iframe'), function (f) { f.style.height = p.h + 'px'; f.style.transform = 'scale(' + s + ')'; });
       var clip = p.b.querySelector('.asf2-pv-clip');
-      clip.style.width = Math.round(p.w * s) + 'px'; clip.style.height = Math.round(p.h * s) + 'px';
+      clip.style.width = Math.round(D) + 'px'; clip.style.height = Math.round(p.h * s) + 'px';
       var sc = p.b.querySelector('[data-a2-pv-scale]');
       var t = ' \u00b7 ' + p.w + ' px wide, shown at ' + Math.round(s * 100) + '%';
       if (sc && sc.textContent !== t) sc.textContent = t;
