@@ -1,0 +1,82 @@
+/* ix-save-rail-v1.0.0.css — the one save rail (rail A, ink; Jeff 28 Nov). Token values only.
+   Full width, fixed to the bottom of the window, above everything (UX-031). The page keeps room for it. */
+body:has(.ix-save-rail) { padding-bottom: 76px !important; }
+.ix-save-rail, .ix-save-rail * { box-sizing: border-box; }
+.ix-save-rail { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1000; background: var(--ix-teal-deep) !important; color: var(--ix-text-invert);
+  border-top: 1px solid var(--ix-ink-rule); font-family: var(--ix-font-body); font-size: var(--ix-fs-body); }
+.ix-save-rail .ix-sr-row { display: flex; align-items: center; gap: var(--ix-sp-24); height: 68px; padding: 0 var(--ix-sp-32); }
+
+/* left: the ring and the missing count */
+.ix-save-rail .ix-sr-ready { display: flex; align-items: center; gap: var(--ix-sp-12); flex: none; min-width: 0; }
+.ix-save-rail .ix-sr-ring { width: 36px; height: 36px; flex: none; }
+.ix-save-rail .ix-sr-ring circle { fill: none; stroke-width: 5; }
+.ix-save-rail .ix-sr-ring .bg { stroke: var(--ix-ink-lift); }
+.ix-save-rail .ix-sr-ring .v { stroke: var(--ix-gold); stroke-linecap: round; transition: stroke-dashoffset .3s ease; }
+.ix-save-rail .ix-sr-ring .v.is-done { stroke: var(--ix-rail-ok); }
+.ix-save-rail .ix-sr-rtx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ix-save-rail .ix-sr-rtx b { font-weight: 700; font-size: var(--ix-fs-row); white-space: nowrap; }
+.ix-save-rail .ix-sr-rtx b.is-missing { color: var(--ix-rail-bad); }
+.ix-save-rail .ix-sr-rtx b.is-complete { color: var(--ix-rail-ok); }
+.ix-save-rail .ix-sr-tog { all: unset; cursor: pointer; color: var(--ix-text-invert) !important; font-size: var(--ix-fs-small); text-decoration: underline; white-space: nowrap; }
+
+/* middle: what Save will do */
+.ix-save-rail .ix-sr-note { flex: 1; min-width: 0; color: var(--ix-ink-text); font-size: var(--ix-fs-small); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ix-save-rail .ix-sr-note b { color: var(--ix-text-invert); }
+.ix-save-rail .ix-sr-note .is-bad { color: var(--ix-rail-bad); }
+
+/* the choice (e.g. What happens): a button that opens its list upward */
+.ix-save-rail .ix-sr-choice { flex: none; display: inline-flex; align-items: center; gap: var(--ix-sp-8); height: 42px; padding: 0 var(--ix-sp-16);
+  background: transparent !important; color: var(--ix-text-invert); border: 1.5px solid var(--ix-ink-text); border-radius: var(--ix-radius-sm); cursor: pointer; font-family: var(--ix-font-body); }
+.ix-save-rail .ix-sr-choice .l { font-size: var(--ix-fs-small); color: var(--ix-ink-text); }
+.ix-save-rail .ix-sr-choice .v { font-size: var(--ix-fs-body); font-weight: 700; white-space: nowrap; }
+.ix-save-rail .ix-sr-choice .car { font-size: var(--ix-fs-small); color: var(--ix-ink-text); }
+.ix-save-rail .ix-sr-choice:hover { background: var(--ix-ink-hover) !important; }
+.ix-save-rail .ix-sr-choice.is-need { border-color: var(--ix-gold); }
+.ix-save-rail .ix-sr-choice.is-need .v { color: var(--ix-gold); }
+.ix-save-rail.is-choice .ix-sr-choice .car { transform: rotate(180deg); }
+
+/* right: the form's buttons, Cancel, Save. The prefix .ix-save-rail[class][data-ixsr] outranks the Portal look's
+   "html body .ix-btn.ix-btn--primary:not(.ix-btn--gold):not(.ix-btn--teal)" (and its :hover), checked in Chrome 28 Nov. */
+.ix-save-rail .ix-sr-acts { display: flex; align-items: center; gap: var(--ix-sp-12); flex: none; }
+.ix-save-rail[class][data-ixsr] .ix-sr-acts button { flex: none; min-width: 120px; height: 42px !important; padding: 0 var(--ix-sp-16) !important; margin: 0 !important;
+  border-radius: var(--ix-radius-sm) !important; font-family: var(--ix-font-body) !important; font-size: var(--ix-fs-body) !important; font-weight: 700 !important; letter-spacing: 0 !important;
+  cursor: pointer; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; text-decoration: none !important; text-transform: none !important; box-shadow: none !important; }
+.ix-save-rail[class][data-ixsr] .ix-sr-acts button.ix-sr-btn--ghost, .ix-save-rail[class][data-ixsr] .ix-sr-acts button.ix-sr-sec, .ix-save-rail[class][data-ixsr] .ix-sr-acts button.ix-btn.ix-btn--secondary,
+.ix-save-rail[class][data-ixsr] .ix-sr-acts button.ix-btn.ix-btn--ghost {
+  background: transparent !important; background-color: transparent !important; color: var(--ix-text-invert) !important; border: 1.5px solid var(--ix-text-invert) !important; }
+.ix-save-rail[class][data-ixsr] .ix-sr-acts button.ix-sr-btn--ghost:hover:not(:disabled), .ix-save-rail[class][data-ixsr] .ix-sr-acts button.ix-sr-sec:hover:not(:disabled),
+.ix-save-rail[class][data-ixsr] .ix-sr-acts button.ix-btn.ix-btn--secondary:hover:not(:disabled), .ix-save-rail[class][data-ixsr] .ix-sr-acts button.ix-btn.ix-btn--ghost:hover:not(:disabled) {
+  background: var(--ix-ink-hover) !important; background-color: var(--ix-ink-hover) !important; color: var(--ix-text-invert) !important; }
+.ix-save-rail[class][data-ixsr] .ix-sr-acts button.ix-sr-btn--save, .ix-save-rail[class][data-ixsr] .ix-sr-acts button.ix-btn.ix-btn--primary {
+  background: var(--ix-gold) !important; background-color: var(--ix-gold) !important; color: var(--ix-teal-deep) !important; border: 0 !important; }
+.ix-save-rail[class][data-ixsr] .ix-sr-acts button.ix-sr-btn--save:hover:not(:disabled), .ix-save-rail[class][data-ixsr] .ix-sr-acts button.ix-btn.ix-btn--primary:hover:not(:disabled) {
+  background: var(--ix-gold-bright) !important; background-color: var(--ix-gold-bright) !important; color: var(--ix-teal-deep) !important; }
+.ix-save-rail[class][data-ixsr] .ix-sr-acts button.ix-btn.ix-btn--danger { background: var(--ix-danger) !important; background-color: var(--ix-danger) !important; color: var(--ix-text-invert) !important; border: 0 !important; }
+.ix-save-rail[class][data-ixsr] .ix-sr-acts button:disabled { opacity: .45; cursor: default; }
+.ix-save-rail button:focus-visible { outline: 2px solid var(--ix-text-invert); outline-offset: 2px; }
+
+/* the pop-ups: white cards opening upward (what's left from the left end, the choice list from the right) */
+.ix-save-rail .ix-sr-pop { display: none; position: absolute; bottom: calc(100% + 8px); max-width: calc(100vw - 48px); max-height: min(60vh, 560px); overflow: auto;
+  background: var(--ix-surface) !important; color: var(--ix-text-dark); border: 1px solid var(--ix-border); border-radius: var(--ix-radius); box-shadow: var(--ix-shadow-lg); padding: var(--ix-sp-12) var(--ix-sp-16); }
+.ix-save-rail .ix-sr-leftpop { left: var(--ix-sp-24); width: 440px; }
+.ix-save-rail .ix-sr-choicepop { right: var(--ix-sp-24); width: 460px; }
+.ix-save-rail.is-left .ix-sr-leftpop, .ix-save-rail.is-choice .ix-sr-choicepop { display: block; }
+.ix-save-rail .ix-sr-li { all: unset; box-sizing: border-box; display: flex; width: 100%; align-items: center; gap: var(--ix-sp-8); padding: 6px 0; cursor: pointer;
+  font-size: var(--ix-fs-body); color: var(--ix-text-dark); }
+.ix-save-rail .ix-sr-li:disabled { cursor: default; }
+.ix-save-rail .ix-sr-li:not(:disabled):hover span { text-decoration: underline; }
+.ix-save-rail .ix-sr-li i { font-style: normal; font-weight: 700; width: 14px; text-align: center; flex: none; }
+.ix-save-rail .ix-sr-li.is-ok i { color: var(--ix-ok); }
+.ix-save-rail .ix-sr-li.is-ok span { color: var(--ix-text-mid); }
+.ix-save-rail .ix-sr-li.is-no i { color: var(--ix-danger); }
+.ix-save-rail .ix-sr-li.is-no span { font-weight: 600; }
+.ix-save-rail .ix-sr-li.is-soft i { color: var(--ix-text-light); }
+.ix-save-rail .ix-sr-li em { margin-left: auto; font-style: normal; font-size: var(--ix-fs-tiny); color: var(--ix-text-light); }
+.ix-save-rail .ix-sr-opt { all: unset; box-sizing: border-box; display: flex; width: 100%; gap: var(--ix-sp-12); padding: var(--ix-sp-8); border-radius: var(--ix-radius-sm); cursor: pointer; }
+.ix-save-rail .ix-sr-opt + .ix-sr-opt { margin-top: 2px; }
+.ix-save-rail .ix-sr-opt:hover { background: var(--ix-gold-light) !important; }
+.ix-save-rail .ix-sr-opt i { width: 14px; height: 14px; flex: none; margin-top: 2px; border: 1.5px solid var(--ix-text-mid); border-radius: 50%; }
+.ix-save-rail .ix-sr-opt.is-on i { border: 4px solid var(--ix-teal-deep); }
+.ix-save-rail .ix-sr-opt span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ix-save-rail .ix-sr-opt b { font-size: var(--ix-fs-row); color: var(--ix-text-dark); }
+.ix-save-rail .ix-sr-opt small { font-size: var(--ix-fs-small); color: var(--ix-text-mid); line-height: var(--ix-lh-body); white-space: normal; }
