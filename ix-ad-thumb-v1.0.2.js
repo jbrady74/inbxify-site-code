@@ -1,5 +1,10 @@
-/* ix-ad-thumb-v1.0.1.js
+/* ix-ad-thumb-v1.0.2.js
    ─────────────────────────────────────────────────────────────────────────────
+   v1.0.2 (28 Nov 2026, Ad Maker Build S6) — A TRUE THUMBNAIL OF THE AD (Jeff: grey bars are "unacceptable").
+     A caller may pass the ad's own markup (o.live = { html, w }): the real card, drawn at its real width w and
+     scaled down into the slot, so the thumbnail is the ad itself in miniature (Ad Maker passes the same Find card
+     the Write screen shows, with the draft's own words). The drawn text card and grey bars are only a fallback for
+     a caller that passes no markup. IxAdThumb.fit(root) then scales each card to show whole (call after insertion).
    v1.0.1 (28 Nov 2026, Ad Maker Build S6) — the thumbnail carries ix-own, so the T-A page's white wildcard
      (title-admin-page-design, section.publisher-wrapper *) leaves its grey bars and frames alone. CSS v1.0.1 = v1.0.0.
    v1.0.0 (28 Nov 2026, Ad Maker Build S6) — EVERY AD THUMBNAIL IN ITS OWN SHAPE, NEVER BLANK.
@@ -20,14 +25,14 @@
      IxAdThumb.html({ shape: 'banner'|'sidebar'|'splash'|'text'|'', src: url, dims: { w, h },
                       text: { title, text, meta }, biz: 'Bfree Boutique', code: 'BA', alt: '' })
 
-   NEEDS: ix-ad-thumb-v1.0.1.css; ix-tokens v1.0.6.
+   NEEDS: ix-ad-thumb-v1.0.2.css; ix-tokens v1.0.6.
    HARDCODING (provisional, numbered at close): HC-P-AMS6-13 the slot size (132 × 72, in the CSS and SLOT below,
    kept equal) and the words "No shape" / "not made yet".
    ───────────────────────────────────────────────────────────────────────────── */
 (function () {
   'use strict';
   if (window.IxAdThumb) return;
-  var VERSION = '1.0.1';
+  var VERSION = '1.0.2';
   var SLOT = { w: 132, h: 72 };   // HC-P-AMS6-13 · equal to .ix-ad-thumb in the CSS
   var WORDS = { noShape: 'No shape', notMade: 'not made yet' };
   var CODES = { banner: 'BA', sidebar: 'SB', splash: 'SPL', text: 'TXA' };
@@ -42,6 +47,10 @@
     o = o || {};
     var sh = o.shape || '', code = o.code || CODES[sh] || '';
     if (!sh && !o.src && !o.imgAttrs) return '<span class="ix-ad-thumb ix-own is-none"><span class="ix-at-empty">' + WORDS.noShape + '</span></span>';
+    if (o.live && o.live.html && o.live.w > 0) {   // v1.0.2: the ad's own markup, scaled down whole
+      var k = SLOT.w / o.live.w;
+      return '<span class="ix-ad-thumb ix-own is-live" data-shape="' + esc(sh) + '"><span class="ix-at-live" style="width:' + o.live.w + 'px;transform:scale(' + k.toFixed(4) + ')">' + o.live.html + '</span></span>';
+    }
     if (sh === 'text') {
       var t = o.text || {}, has = !!(t.title || t.text);
       return '<span class="ix-ad-thumb ix-own is-text" title="' + esc(t.title || o.alt || '') + '"><span class="ix-at-card">' +
@@ -58,5 +67,13 @@
       '<span class="ix-at-code">' + esc(code) + '<small>' + WORDS.notMade + '</small></span>' + img +
       '</span></span>';
   }
-  window.IxAdThumb = { VERSION: VERSION, html: html, slot: SLOT };
+  function fit(root) {   // v1.0.2: once on the page, scale each live card so the WHOLE card shows (a long blurb is taller), centred
+    var els = (root || document).querySelectorAll('.ix-ad-thumb.is-live .ix-at-live');
+    Array.prototype.forEach.call(els, function (el) {
+      var w = el.offsetWidth, h = el.offsetHeight; if (!w || !h) return;
+      var k = Math.min(SLOT.w / w, SLOT.h / h);
+      el.style.transform = 'scale(' + k.toFixed(4) + ')'; el.style.left = Math.max(0, Math.round((SLOT.w - w * k) / 2)) + 'px';
+    });
+  }
+  window.IxAdThumb = { VERSION: VERSION, html: html, fit: fit, slot: SLOT };
 })();

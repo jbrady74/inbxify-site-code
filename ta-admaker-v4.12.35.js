@@ -1,7 +1,11 @@
-/* ta-admaker-v4.12.34.js
+/* ta-admaker-v4.12.35.js
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
 
+   v4.12.35 (28 Nov 2026, Ad Maker Build S6) — A TEXT AD'S ROW PICTURE IS THE AD ITSELF. Jeff: the grey-bar card "is not
+     a true thumbnail of the actual ad". The row now draws the same Find card the Write screen shows (txaCardHTML, one
+     function for both), with the draft's own words, and ix-ad-thumb v1.0.2 scales it down whole into the slot. A job
+     with no words yet shows the card with the business and its placeholder words, exactly as the Write screen does.
    v4.12.34 (28 Nov 2026, Ad Maker Build S6) — the text ad's Back wears the rail's outlined look (v4.12.33 drew it as
      grey words with no edge, seen in Chrome: the Back passed beside Cancel skipped the rail styling).
    v4.12.33 (28 Nov 2026, Ad Maker Build S6) — BACK STAYS ON THE TEXT AD'S RAIL. v4.12.32 dropped Back from the text ad's
@@ -1202,8 +1206,8 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.34', CSS_FILE = 'ta-admaker-v4.12.12.css';
-  var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.1 · ix-ad-thumb v1.0.1 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
+  var VERSION = '4.12.35', CSS_FILE = 'ta-admaker-v4.12.12.css';
+  var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.1 · ix-ad-thumb v1.0.2 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
   var ADVICE_BIGGER = 1.25;   // HC-P-SSB8-25
@@ -5427,12 +5431,13 @@
   function txaChecksHTML() {
     return txaChecks().map(function (k) { return '<div class="am-txa-ck' + (k.ok ? ' ok' : k.soft ? ' soft' : ' bad') + '"><i>' + (k.ok ? '✓' : '!') + '</i><span>' + esc(k.text) + '</span></div>'; }).join('');
   }
-  function txaPreviewHTML() {
-    var t = S.txa || {}, c = cust() || {}, W2 = TXA_WORDS;
+  function txaCardHTML(t, biz, live) {   // v4.12.35: the Find card as readers see it; the Write preview (live ids) and the row thumbnail
+    t = t || {}; var W2 = TXA_WORDS, id = function (k) { return live ? ' id="am-txa-pv' + k + '"' : ''; };
     return '<div class="am-txa-pv"><div class="eb">The Find</div><div class="row"><span class="dm" aria-hidden="true"></span><div class="bd">' +
-      '<span class="biz">' + esc(c.name || '') + '</span><b id="am-txa-pvt">' + esc(t.title || W2.pvTitle) + '</b><p id="am-txa-pvx">' + esc(t.text || W2.pvText) + '</p>' +
-      '<span class="meta" id="am-txa-pvm">' + esc(t.meta || W2.pvMeta) + '</span><span class="go">' + W2.pvGo + '</span></div></div><div class="paid">' + W2.pvPaid + '</div></div>';
+      '<span class="biz">' + esc(biz || '') + '</span><b' + id('t') + '>' + esc(t.title || W2.pvTitle) + '</b><p' + id('x') + '>' + esc(t.text || W2.pvText) + '</p>' +
+      '<span class="meta"' + id('m') + '>' + esc(t.meta || W2.pvMeta) + '</span><span class="go">' + W2.pvGo + '</span></div></div><div class="paid">' + W2.pvPaid + '</div></div>';
   }
+  function txaPreviewHTML() { var c = cust() || {}; return txaCardHTML(S.txa, c.name, true); }
   function vTxa() {
     txaInit();
     var t = S.txa, c = cust() || {}, W2 = TXA_WORDS, old = txaOld(c.id), chg = function (k) { return t[k] !== t.base[k]; }, anyChg = chg('title') || chg('text') || chg('meta');
@@ -5987,9 +5992,12 @@
     if (j) { doClose(j); }   // doClose deletes its draft too
     asDel(key).then(function () { toast(AS_WORDS.gone, 'ok'); });
   }
+  function thumbFit(host) { if (window.IxAdThumb && IxAdThumb.fit) requestAnimationFrame(function () { IxAdThumb.fit(host); }); }   // v4.12.35: the whole card shows
+  var TXA_THUMB_W = 480;   // v4.12.35 · HC-P-AMS6-13: the width the Find card is drawn at before it is scaled into a row
   function rowThumb(o) {   // v4.12.32: every Task list row picture through ix-ad-thumb, in the shape's own proportions (never a blank box)
     if (!window.IxAdThumb) return o.src ? '<img src="' + esc(o.src) + '" alt="">' : '';
-    return IxAdThumb.html({ shape: o.shape, src: o.src, dims: o.shape && o.shape !== 'text' ? shapeDims(o.shape) : null, text: o.text, biz: o.biz, imgAttrs: o.imgAttrs });
+    if (o.shape === 'text') return IxAdThumb.html({ shape: 'text', live: { html: txaCardHTML(o.text, o.biz, false), w: TXA_THUMB_W } });   // v4.12.35: the ad itself, scaled
+    return IxAdThumb.html({ shape: o.shape, src: o.src, dims: o.shape ? shapeDims(o.shape) : null, biz: o.biz, imgAttrs: o.imgAttrs });
   }
   function asRowsHTML(list, dormant) {
     var DW = AS_WORDS;
@@ -6015,7 +6023,7 @@
     var host = adsDraftsNode();
     var D = A.drafts, DW = DRAFT_WORDS, n = D.list ? D.list.length : 0, nAll = n + asActiveCount();
     if (nAll !== A.draftsN) { A.draftsN = nAll; if (A.board && A.board.rerender) setTimeout(function () { A.board.rerender(); }, 0); }   // the stage's count (v4.12.23: In Canva plus In Ad Maker)
-    if (!D.err && (!D.list || !n)) { host.innerHTML = asPanelsHTML(); return; }   // nothing in Canva: only the autosaved jobs, if any
+    if (!D.err && (!D.list || !n)) { host.innerHTML = asPanelsHTML(); thumbFit(host); return; }   // nothing in Canva: only the autosaved jobs, if any
     var h = '<div class="ta-ads-dr"><div class="ta-ads-drh"><h3>' + DW.head + '</h3>' + (D.list ? '<span class="n">' + n + '</span>' : '') + '<span class="s">' + DW.sub + '</span></div>';
     if (D.err) h += '<div class="am-err">' + esc(D.err) + '</div>';
     else if (!D.list) h += '<div class="ta-ads-drnone">' + (D.loading ? DW.loading : '') + '</div>';
@@ -6027,7 +6035,7 @@
       var line = esc(sh ? shapeLabel(sh) : DW.noShape) + ' \u00b7 ' + (d.copiedFrom ? esc(DW.copy) + ' \u00b7 ' : '') + esc(fillW(DW.worked, { on: fmtDate(d.canvaUpdated || d.updated) })) + ' \u00b7 ' + esc(d.exportedAt ? fillW(DW.back, { on: fmtDate(d.exportedAt) }) : DW.notBack) + (A.drPngFail[d.designId] && !d.thumb ? ' \u00b7 <span class="np">' + esc(d.thumbError ? DW.noPic + ': ' + d.thumbError : DW.noPicYet) + '</span>' : '');   // v4.12.16: one line under the name
       return '<div class="ta-ads-drrow' + (D.ask === d.designId ? ' asking' : '') + '"><span class="tx"><span class="cu" title="' + esc(d.customer.name) + '">' + esc(d.customer.name) + '</span><span class="l2" title="' + esc(d.title || '') + '">' + line + '</span></span>' +
         '<span class="th">' + rowThumb({ shape: sh || '', src: A.drPng[drPngKey(d)] || (A.drPngFail[d.designId] && d.thumb) || '', imgAttrs: ' data-drpng="' + esc(d.designId) + '"', biz: d.customer.name }) + '</span><span class="pill">' + esc(DW.pill) + '</span><span class="ac">' + acts + '</span><span class="sp"></span></div>'; }).join('');
-    host.innerHTML = h + '</div>' + asPanelsHTML();   // v4.12.23: In Ad Maker and Dormant under In Canva
+    host.innerHTML = h + '</div>' + asPanelsHTML(); thumbFit(host);   // v4.12.23: In Ad Maker and Dormant under In Canva
     adsDraftPngs();
   }
   // v4.12.20 · the row's picture is the design as it last came back from Canva (ix-canva v0.3.5 GET /draft/png), not Canva's

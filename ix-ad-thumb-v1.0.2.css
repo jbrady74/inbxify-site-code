@@ -1,4 +1,4 @@
-/* ix-ad-thumb-v1.0.1.css (v1.0.0 unchanged; the JS adds .ix-own) — every ad thumbnail in its own shape, in one fixed slot (UX-030). Token values only.
+/* ix-ad-thumb-v1.0.2.css (v1.0.1 + the live card) — every ad thumbnail in its own shape, in one fixed slot (UX-030). Token values only.
    The slot (132 × 72) equals SLOT in ix-ad-thumb-v1.0.0.js (HC-P-AMS6-13). */
 .ix-ad-thumb, .ix-ad-thumb * { box-sizing: border-box; }
 .ix-ad-thumb { width: 132px; height: 72px; flex: none; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; overflow: hidden; }
@@ -19,3 +19,6 @@
 .ix-ad-thumb.is-text .bar.w1 { width: 80%; } .ix-ad-thumb.is-text .bar.w2 { width: 100%; } .ix-ad-thumb.is-text .bar.w3 { width: 55%; }
 .ix-ad-thumb.is-none { border: 1px dashed var(--ix-border); }
 .ix-ad-thumb .ix-at-empty { font-family: var(--ix-font-body); font-size: var(--ix-fs-9-5); color: var(--ix-text-light); }
+/* v1.0.2: the ad's own markup at its real width, scaled down into the slot from the top left */
+.ix-ad-thumb.is-live { position: relative; justify-content: flex-start; align-items: flex-start; background: var(--ix-surface) !important; border: 1px solid var(--ix-border); }
+.ix-ad-thumb .ix-at-live { position: absolute; top: 0; left: 0; transform-origin: top left; pointer-events: none; }
