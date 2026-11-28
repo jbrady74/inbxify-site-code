@@ -1,7 +1,23 @@
-/* ta-asf-article-v1.0.27.js */
+/* ta-asf-article-v1.0.28.js */
 /* ============================================================
-   ta-asf-article-v1.0.27.js
+   ta-asf-article-v1.0.28.js
    INBXIFY TA Studio — the Article form of the ASF (create and edit)
+
+   v1.0.28 (28 Nov 2026, ASF Rethink A3, Test 1b) — THE REAL PREVIEWS PIN, CUT TO THE BYLINE; PHOTO CREDIT TO
+   PICTURES. Pairs ta-asf-article-v1.0.23.css. Jeff, 28 Nov: what must stay in view is the email and the web as
+   readers see them ("that is what changes"), not the big drawn byline; and the photo credit belongs in chapter 4.
+     1 · The bench pins under the form's header row while chapter 3 scrolls, and leaves with the chapter. Each box is
+         now cut to the byline itself (the email's data-ix-cut="byline" cell, the page's .ixr-by), across its own
+         words and shown at its real size (never enlarged), centred. Not the headline:
+         the headline doesn't change in this chapter, and with it the pair would be taller than the screen.
+         When nothing prints, the box says why (No byline, or no writer yet).
+     2 · The drawn marquee is gone: the real previews replace it. Its facts stay, beside the two boxes in the pinned
+         strip: Badge and Sponsored.
+     3 · Photo credit (the photographer and Show/Hide) moves to chapter 4, Pictures, at the top, beside the photos
+         it prints under (Jeff, 28 Nov).
+     Nothing else changed.
+
+   v1.0.27 header follows.
 
    v1.0.27 (28 Nov 2026, ASF Rethink A3, Test 1 passed) — THE BYLINE STAYS IN VIEW; THE CEREMONY 20% SMALLER. Pairs
    ta-asf-article-v1.0.22.css. Jeff, 28 Nov: "dial it back" about 20%, and keep the byline fixed at the top while the
@@ -475,7 +491,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.0.27';
+  var VERSION = '1.0.28';
 
   /* ── HC · provisional hardcoding entries (doc-maintenance chat
         assigns real numbers). Each is a platform constant, never a
@@ -1291,6 +1307,7 @@
         '<div class="asf2-ai" data-a2-ai-strip></div>' + rowsHTML(WORDS), 'asf2-ch--rows') +   // v1.0.22: the preview buttons are on the rail
       chapterHTML(ch('byline'), bylineChapterHTML(), 'asf2-ch--rows asf2-ch--by') +   // v1.0.26
       chapterHTML(ch('pictures'),
+        '<div class="asf2-rows asf2-by-rows asf2-pc-rows">' + photoCreditRowHTML() + '</div>' +   // v1.0.28: moved from Byline
         '<div class="asf2-lead" data-a2-lead></div>' +
         '<div data-a2-gallery></div>' +
         '<div class="asf2-traybox" data-a2-traycol></div>') +
@@ -1818,7 +1835,7 @@
     return { t: 'Done', c: 'ok' };
   }
   var MORE_KEYS = { slug: 1, revenueType: 1, videoUrl: 1, audioUrl: 1 };   // v1.0.16: banner statement is in The words
-  var BYLINE_KEYS = { writerName: 1, writerTitle: 1, cowriterName: 1, cowriterTitle: 1, photographer: 1, noByline: 1 };
+  var BYLINE_KEYS = { writerName: 1, writerTitle: 1, cowriterName: 1, cowriterTitle: 1, noByline: 1 };   // v1.0.28: photographer is in Pictures
 
   function renderTicks() {
     var fin = q('[data-a2-finish]');
@@ -3746,14 +3763,18 @@
     return '<input type="text" class="ix-picker-input' + (big ? ' asf2-by-big' : '') + '" data-a2-f="' + key + '" autocomplete="off"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + '>';
   }
   function byRevert(key) { return '<button type="button" class="ix-revert" data-a2-revert="' + key + '" hidden>cancel</button>'; }
+  // v1.0.28 — the photo credit row, now in chapter 4
+  function photoCreditRowHTML() {
+    return byRow('photographer', 'Photo credit', 'prints under the Main photo', '<div class="asf2-by-inl">' + byText('photographer', false, 'Photographer\u2019s name') + bySeg('credit', 'Show', 'Hide') + '</div>',
+      { ai: true, tools: '<button type="button" class="ix-revert" data-a2-by="credit-cancel" hidden>cancel</button>' });
+  }
   function bylineChapterHTML() {
-    return '<div class="asf2-by-mq" data-a2-by-mq></div>' +
-      '<div class="asf2-by-bench" data-a2-by-bench>' +
+    return '<div class="asf2-by-bench" data-a2-by-bench>' +   // v1.0.28: pinned; the marquee is gone
         ['email', 'web'].map(function (s) {
           return '<div class="asf2-by-bx" data-a2-by-bx="' + s + '"><div class="asf2-by-cap"><i class="asf2-by-live" aria-hidden="true"></i>' +
             (s === 'email' ? 'Email · as it prints' : 'Web · the article page') + '<span class="asf2-by-capd" data-a2-by-capd="' + s + '"></span></div>' +
             '<div class="asf2-by-clip" data-a2-by-clip="' + s + '"></div><p class="asf2-by-msg" data-a2-by-msg="' + s + '" hidden></p></div>';
-        }).join('') + '</div>' +
+        }).join('') + '<div class="asf2-by-facts" data-a2-by-facts></div></div>' +
       '<div class="asf2-rows asf2-by-rows"><div class="asf2-row asf2-row--hd" aria-hidden="true"><span>Field</span><span>Value</span><span>Status</span><span>Tools</span></div>' +
         '<div class="asf2-by-sub"><b>A</b>Who wrote it<span>The name readers will trust</span></div>' +
         byRow('noByline', 'Byline', 'a choice, never a rule', bySeg('has', 'A byline', 'No byline') + '<div data-a2-by-chk="has"></div>', { tools: byRevert('noByline') }) +
@@ -3766,9 +3787,7 @@
             '<div class="asf2-by-tile" data-a2-by-tile="titles"><div class="asf2-by-tile-h">Titles</div><div class="asf2-by-smp" data-a2-by-smp="titles"></div>' + bySeg('titles', 'Show', 'Hide') + '<p class="asf2-by-tnote">One choice for both writers.</p></div>' +
             '<div class="asf2-by-tile" data-a2-by-tile="biz"><div class="asf2-by-tile-h">Business line</div><div class="asf2-by-smp" data-a2-by-smp="biz"></div>' + bySeg('biz', 'Show', 'Hide') + '<p class="asf2-by-tnote" data-a2-by-bnote></p></div>' +
           '</div><div data-a2-by-chk="tiles"></div>', { cls: 'asf2-by-r', tools: '<button type="button" class="ix-revert" data-a2-by="under-cancel" hidden>cancel</button>' }) +
-        '<div class="asf2-by-sub"><b>C</b>Also credited<span>Rides along with the byline</span></div>' +
-        byRow('photographer', 'Photo credit', 'under the Main photo', '<div class="asf2-by-inl">' + byText('photographer', false, 'Photographer’s name') + bySeg('credit', 'Show', 'Hide') + '</div>',
-          { ai: true, tools: '<button type="button" class="ix-revert" data-a2-by="credit-cancel" hidden>cancel</button>' }) +
+        '<div class="asf2-by-sub"><b>C</b>Also credited<span>Set elsewhere, shown here</span></div>' +
         byRow('_ec', 'Expert badge', 'read-only', '<div class="asf2-by-ro" data-a2-by-ro="ec"></div>') +
         byRow('_label', 'Sponsored label', 'read-only', '<div class="asf2-by-ro" data-a2-by-ro="label"></div>') +
       '</div>';
@@ -3789,7 +3808,7 @@
     if (r.style.getPropertyValue('--a2-pin-top') !== h) r.style.setProperty('--a2-pin-top', h);
   }
   function renderByline() {
-    if (!q('[data-a2-by-mq]')) return;
+    if (!q('[data-a2-by-bench]')) return;   // v1.0.28
     byPinTop();   // v1.0.27
     var a = A(), m = byModel(), f = byFacts(), ck = byChecks();
     // co-writer rows (built only when they change shape, so typing keeps focus)
@@ -3800,25 +3819,13 @@
       syncFields();
       if (fid === 'cowriterName') { var ci = q('[data-a2-f="cowriterName"]'); if (ci) ci.focus(); }
     }
-    // marquee
-    var mq = q('[data-a2-by-mq]'), h;
-    if (m.none) h = '<div class="asf2-by-mq-names"><div class="asf2-by-mq-none">No byline</div><div class="asf2-by-mq-why">Nothing prints under the headline, in the email or on the article page.</div></div>';
-    else if (!m.writers.length) h = '<div class="asf2-by-mq-names"><div class="asf2-by-mq-empty">Start with the writer’s name</div></div>';
-    else {
-      h = '<div class="asf2-by-mq-names">' + (m.expert ? '<div class="asf2-by-mq-ec">Expert Contributor</div>' : '') + '<div class="asf2-by-mq-by">By</div>' +
-        '<div class="asf2-by-mq-name">' + m.writers.map(function (w) { return esc(w.name); }).join('<span class="asf2-by-mq-amp">&amp;</span>') + '</div>';
-      var line = m.writers.map(function (w) { return w.title; }).filter(Boolean).join('  ·  ');
-      if (line) h += '<div class="asf2-by-mq-line">' + esc(line) + '</div>';
-      if (m.biz) h += '<div class="asf2-by-mq-biz">' + esc(m.biz) + '</div>';
-      h += '</div>';
-    }
+    // v1.0.28 — the facts beside the pinned previews (the marquee is gone)
+    var fx = q('[data-a2-by-facts]'), h;
     var lab = byLabel();
-    var spT = !m.paid ? 'Not paid' : !f ? 'Checking…' : lab ? lab + ' ' + m.paid : 'No Sponsored label found';
-    h += '<div class="asf2-by-mq-side">' +
-      '<div class="asf2-by-fact' + (m.expert ? '' : ' is-off') + '"><b>Badge</b><span>' + (!f && a.customerId ? 'Checking…' : m.expert ? 'Expert Contributor' : 'None') + '</span></div>' +
-      '<div class="asf2-by-fact' + (m.paid ? '' : ' is-off') + '"><b>Sponsored</b><span>' + esc(spT) + '</span></div>' +
-      '<div class="asf2-by-fact' + (m.credit ? '' : ' is-off') + '"><b>Photo</b><span>' + esc(m.credit || 'No credit shown') + '</span></div></div>';
-    if (mq.innerHTML !== h) mq.innerHTML = h;
+    var spT = !m.paid ? 'Not paid' : !f ? 'Checking\u2026' : lab ? lab + ' ' + m.paid : 'No Sponsored label found';
+    h = '<div class="asf2-by-fact' + (m.expert ? '' : ' is-off') + '"><b>Badge</b><span>' + (!f && a.customerId ? 'Checking\u2026' : m.expert ? 'Expert Contributor' : 'None') + '</span></div>' +
+      '<div class="asf2-by-fact is-wrap' + (m.paid ? '' : ' is-off') + '"><b>Sponsored</b><span>' + esc(spT) + '</span></div>';
+    if (fx && fx.innerHTML !== h) fx.innerHTML = h;
     // A · the choice
     byPaintSeg('has', m.none ? '0' : '1', own(S.dirtyFields || {}, 'noByline'), false);
     ['writerName', 'writerTitle', 'cowriterName', 'cowriterTitle', '_co', '_under'].forEach(function (k) {
@@ -4063,22 +4070,28 @@
     if (isPage) {
       var art = doc.querySelector('.ixr-art'); if (!art) return { err: 'column' };
       col = (art.closest('.ixr-tile') || art).getBoundingClientRect();
-      head = art.querySelector('.ixr-h');
-      end = art.querySelector('.ixr-by') || art.querySelector('.ixr-sub') || head;
-      if (!head) return { err: 'column' };
+      head = art.querySelector('.ixr-by');                     // v1.0.28: the byline only
+      if (!head) return { err: 'none' };
+      end = head;
     } else {
       var mk = fr.__pvMarks;
       if (!mk || !mk.a || !mk.z) return { err: 'block' };
       var r = doc.createRange(); r.setStartAfter(mk.a); r.setEndBefore(mk.z);
       col = r.getBoundingClientRect();
-      head = doc.querySelector('[' + HC.byMarks.attr + '="' + HC.byMarks.head + '"]');
-      if (!head) return { err: 'marks' };
-      end = doc.querySelector('[' + HC.byMarks.attr + '="' + HC.byMarks.byline + '"]') || doc.querySelector('[' + HC.byMarks.attr + '="' + HC.byMarks.sub + '"]') || head;
+      if (!doc.querySelector('[' + HC.byMarks.attr + '="' + HC.byMarks.head + '"]')) return { err: 'marks' };
+      head = doc.querySelector('[' + HC.byMarks.attr + '="' + HC.byMarks.byline + '"]');   // v1.0.28: the byline only
+      if (!head) return { err: 'none' };
+      end = head;
     }
     var hr = head.getBoundingClientRect(), er = end.getBoundingClientRect();
     var top = Math.max(col.top, hr.top - pad), bot = Math.min(col.bottom, Math.max(er.bottom, hr.bottom) + pad);
     if (!(col.width > 20) || !(bot - top > 10)) return null;
-    return { x: col.left, y: top, w: col.width, h: bot - top };
+    // v1.0.28 — across the byline's own words (not the whole tile), so it can show at its real size
+    var tr = null;
+    try { var rg = doc.createRange(); rg.selectNodeContents(head); tr = rg.getBoundingClientRect(); } catch (e) { tr = null; }
+    var x = col.left, w = col.width;
+    if (tr && tr.width > 20) { x = Math.max(col.left, tr.left - 3 * pad); w = Math.min(col.right, tr.right + 3 * pad) - x; }
+    return { x: x, y: top, w: w, h: bot - top };
   }
   function byFit() {
     if (!benchOn()) return;
@@ -4092,6 +4105,11 @@
       var rc = byCrop(fr, isPage);
       if (!rc || rc.err) {   // never the whole page instead: say so
         fr.style.visibility = 'hidden'; clip.style.height = '';
+        if (rc && rc.err === 'none') {   // v1.0.28: nothing prints, and that is the truth, not a fault
+          var bm = byModel();
+          byMsg(p[0], bm.none ? 'No byline prints.' : !bm.writers.length ? 'No writer yet, so no byline prints.' : 'Updating\u2026', false);
+          return;
+        }
         byMsg(p[0], !rc ? 'The byline could not be measured on this ' + (isPage ? 'page.' : 'tile.')
           : rc.err === 'marks' ? 'This email version has no byline marks yet, so the byline cannot be cut out. Point its DESIGNS row at the A3 template (email-… with data-ix-cut).'
           : rc.err === 'block' ? 'The tile’s block markers were not found, so the tile cannot be shown.'
@@ -4100,8 +4118,8 @@
       }
       byMsg(p[0], isPage ? M.by.pageNote : '', false);
       fr.style.visibility = '';
-      var D = clip.clientWidth || 300, s = D / rc.w;
-      fr.style.transform = 'scale(' + s + ') translate(' + (-rc.x) + 'px,' + (-rc.y) + 'px)';
+      var D = clip.clientWidth || 300, s = Math.min(1, D / rc.w), ox = Math.max(0, (D - rc.w * s) / 2);   // v1.0.28: real size, centred
+      fr.style.transform = 'translate(' + ox + 'px,0) scale(' + s + ') translate(' + (-rc.x) + 'px,' + (-rc.y) + 'px)';
       clip.style.height = Math.round(rc.h * s) + 'px';
     });
   }
