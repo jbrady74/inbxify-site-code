@@ -1,7 +1,9 @@
-/* ta-admaker-v4.12.36.js
+/* ta-admaker-v4.12.37.js
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
 
+   v4.12.37 (28 Nov 2026, Ad Maker Build S6) — needs ix-save-rail v1.0.2: the save rail is gold (Jeff: draw attention to it).
+     No change to Ad Maker itself. (v4.12.35–36 were not in PR #146 when it merged; they come in with this one.)
    v4.12.36 (28 Nov 2026, Ad Maker Build S6) — THE ROW PICTURE IS THE AD ONLY, AND A LITTLE BIGGER. Jeff: "Businesses in The Find
      paid to appear here" is not part of the ad, so the row's Find card leaves it out (the Write preview keeps it, as the
      section's own footer). The picture slot grows to 160 × 88 (ix-ad-thumb v1.0.3, CSS v4.12.13).
@@ -1209,8 +1211,8 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.36', CSS_FILE = 'ta-admaker-v4.12.13.css';
-  var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.1 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
+  var VERSION = '4.12.37', CSS_FILE = 'ta-admaker-v4.12.13.css';
+  var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.2 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
   var ADVICE_BIGGER = 1.25;   // HC-P-SSB8-25
