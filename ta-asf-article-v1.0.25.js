@@ -1,7 +1,24 @@
-/* ta-asf-article-v1.0.24.js */
+/* ta-asf-article-v1.0.25.js */
 /* ============================================================
-   ta-asf-article-v1.0.24.js
+   ta-asf-article-v1.0.25.js
    INBXIFY TA Studio — the Article form of the ASF (create and edit)
+
+   v1.0.25 (28 Nov 2026, ASF Rethink A2, Test 4) — THE WHOLE ARTICLE, ITS COLUMN ONLY. Pairs ta-asf-article-v1.0.20.css
+   (unchanged). Jeff, 28 Nov: the page head showed the whole page (grey strip where the ads sit, at 56%) and stopped at
+   the photo, so the article could not be read further.
+     1 · WHY. The head was measured to the top of the share row, which this file had already hidden; a hidden row
+         measures 0, the size came out below zero, and the preview fell back to the whole page without saying so.
+     2 · The share row, the story and everything else in the article column now stay. The picture is the article
+         column (.ixr-tile) from the top of the article area (its band and sponsor line, if any) to the column's end:
+         centred, at the panel's full width, the whole story. The panel scrolls down it like a page.
+     3 · Never a silent fall-back: when the column (or a tile's block) cannot be found, the picture's place says so.
+     4 · The pictures are measured again as late photos and ads arrive (each picture load in the frame, and at 0.5 s,
+         1.5 s and 4 s), so the bottom of the story is never cut.
+     Nothing else changed.
+
+   v1.0.24 header follows.
+
+   ta-asf-article-v1.0.24.js
 
    v1.0.24 (28 Nov 2026, ASF Rethink A2, Test 4) — THE TILE ALONE, FULL WIDTH; THE PANEL SCROLLS LIKE A PAGE. Pairs
    ta-asf-article-v1.0.20.css. Jeff, 28 Nov: the sign-off ("Thanks for reading…") still showed, the fourth time; use the
@@ -419,7 +436,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.0.24';
+  var VERSION = '1.0.25';
 
   /* ── HC · provisional hardcoding entries (doc-maintenance chat
         assigns real numbers). Each is a platform constant, never a
@@ -3307,8 +3324,7 @@
       if (!ok) B.warn('preview: the block markers were not found; showing the whole ' + surface + ' page');
       Array.prototype.forEach.call(clip.querySelectorAll('iframe'), function (o) { if (o !== fr) o.remove(); });
       fr.classList.remove('is-next');
-      pvFit();
-      setTimeout(pvFit, 400);   // pictures arriving late
+      pvRefits(fr);   // v1.0.25
     });
     clip.appendChild(fr);
     fr.srcdoc = html;
@@ -3382,8 +3398,7 @@
         isolateHead(doc, art);
         pv.page.state = 'ready';
         pvApplyHead();
-        pvFit();
-        setTimeout(pvFit, 500);
+        pvRefits(fr);   // v1.0.25
       })();
     });
     clip.appendChild(fr);
@@ -3401,9 +3416,7 @@
     var st = doc.createElement('style');
     st.textContent = 'body > :not([data-ixpv-keep]):not(script):not(style):not(link){display:none !important}';
     (doc.head || doc.documentElement).appendChild(st);
-    var share = art.querySelector('.ixr-share');
-    if (share) for (var x = share; x; x = x.nextElementSibling) hideEl(x);
-    var tail = host.querySelector('.ixr-tail'); if (tail) hideEl(tail);
+    // v1.0.25 — the share row, the story and the tail stay: the whole article column is shown
     doc.documentElement.style.setProperty('overflow', 'hidden', 'important');
   }
   // Swap the typed words and the Main photo into the page head. Instant: no Worker call.
@@ -3445,6 +3458,18 @@
       return h;
     } catch (e) { return 0; }
   }
+  // v1.0.25 — measure again as late photos and ads arrive, so the bottom is never cut
+  function pvRefits(fr) {
+    pvFit();
+    [500, 1500, 4000].forEach(function (ms) { setTimeout(function () { if (M && pvOn()) pvFit(); }, ms); });
+    try {
+      var d = fr.contentDocument, t = null;
+      if (d && !d.__a2pvLoads) {
+        d.__a2pvLoads = true;
+        d.addEventListener('load', function () { if (t) return; t = setTimeout(function () { t = null; if (M && pvOn()) pvFit(); }, 120); }, true);
+      }
+    } catch (e) {}
+  }
   // v1.0.24 — the box to show from each frame, in the frame's own pixels: a tile's block (the range between its
   // markers); the article head (the article column, from its top band to above the share row). null = the whole page.
   function cropOf(fr, isPage) {
@@ -3457,9 +3482,8 @@
       if (!art) return null;
       var col = art.closest('.ixr-tile') || art, host = art.closest('.ixr') || col;
       var cr = col.getBoundingClientRect(), hr = host.getBoundingClientRect();
-      var share = art.querySelector('.ixr-share');
-      var bottom = share ? share.getBoundingClientRect().top : cr.bottom;
-      rc = { x: cr.left, y: Math.min(hr.top, cr.top), w: cr.width, h: bottom - Math.min(hr.top, cr.top) };
+      var top = Math.min(hr.top, cr.top);   // v1.0.25: from the article area's top (band, sponsor line) to the column's end
+      rc = { x: cr.left, y: top, w: cr.width, h: cr.bottom - top };
     } else {
       var m = fr.__pvMarks;
       if (!m || !m.a || !m.z || !m.a.parentNode) return null;
@@ -3489,7 +3513,17 @@
       frames.forEach(function (f) { if (f.style.width !== w + 'px') f.style.width = w + 'px'; });
       var full = contentH(fr) || 200;
       frames.forEach(function (f) { f.style.height = full + 'px'; });
-      var rc = cropOf(fr, isPage) || { x: 0, y: 0, w: w, h: full };
+      var rc = cropOf(fr, isPage);
+      var miss = b.querySelector('.asf2-pv-miss');
+      if (!rc) {   // v1.0.25 — say so; never show the whole page instead
+        if (!miss) { miss = document.createElement('p'); miss.className = 'asf2-pv-msg is-bad asf2-pv-miss'; clip.appendChild(miss); }
+        miss.textContent = isPage ? 'The article column was not found on its page, so the head cannot be shown.' : 'The tile\u2019s block markers were not found, so the tile cannot be shown.';
+        frames.forEach(function (f) { f.style.visibility = 'hidden'; });
+        clip.style.width = ''; clip.style.height = '';
+        return;
+      }
+      if (miss) miss.remove();
+      frames.forEach(function (f) { if (!f.classList.contains('is-next')) f.style.visibility = ''; });
       var s = D / rc.w;
       frames.forEach(function (f) { f.style.transform = 'scale(' + s + ') translate(' + (-rc.x) + 'px,' + (-rc.y) + 'px)'; });
       clip.style.width = Math.round(D) + 'px'; clip.style.height = Math.round(rc.h * s) + 'px';
