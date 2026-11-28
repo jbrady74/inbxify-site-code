@@ -1,7 +1,22 @@
-/* ta-asf-v1.12.21.js
+/* ta-asf-v1.12.22.js
    ============================================================
-   ta-asf-v1.12.21.js
+   ta-asf-v1.12.22.js
    INBXIFY TA Studio — ASF (Asset Submission Form)
+
+   v1.12.22 (28 Nov 2026, ASF Rethink A3 · The byline) — NO BYLINE IS SAVED AND READ BACK; THE ⓘ LIST IS LIVE.
+   Pairs ta-asf-article v1.0.26 (+ ta-asf-article-v1.0.21.css). Needs Scenario G and Scenario 104 to map the new key
+   (A3 blueprints); until they do, an article saved with the No byline choice changed reports it did not persist.
+     1 · noByline (ARTICLES no-byline, Jeff added the switch 28 Nov) joins the article maps: hydrated from the
+         Workbench Read answer as a boolean, dirty-tracked in the credits section, sent on edit (updateAsset) and on
+         create, and checked by the save verifier like every other field.
+     2 · A new article now sends hideWriterTitles and showBusinessInByline too. Before this they were sent only on
+         an edit, so a new article's Titles and Business line choices were never written.
+     3 · The ⓘ list of files no longer goes stale: each stylesheet's version is read from the page (its link tag),
+         not typed. It named ta-asf-article-v1.0.10.css while the page loaded v1.0.20 (seed, "next ta-asf bump").
+         Scenario 120's note now says it hydrates article edits too.
+     Nothing else changed.
+
+   v1.12.21 header follows.
    Pairs ta-asf-article v1.0.22 (+ ta-asf-article-v1.0.18.css).
 
    v1.12.21 (28 Nov 2026, ASF Rethink A2) — "LEAVE SITE?" WITH UNSAVED EDITS. Jeff, 28 Nov: the asset forms (Article, Ad,
@@ -4495,7 +4510,7 @@
   //   hydrate field each for Main and OG; small MEDIA picker cards.
   // v1.12.6 (8 Nov, Inset Photo S3) — article saves stop sending mainImageAlt
   //   (Scenario G no longer writes alt-text-for-image; the alt lives on MEDIA).
-  var VERSION = '1.12.21';
+  var VERSION = '1.12.22';
   // v1.12.15 — this script's own address, so config/field-limits.json is read from the same commit.
   var SELF_SRC = (document.currentScript && document.currentScript.src) || '';
   // v1.11.14 — undo UTF-8-read-as-Windows-1252 ("Â®" → "®", "â€™" → "’").
@@ -4812,7 +4827,7 @@
     //   - status is derived display only
     sectionFields: {
       scheduling:  ['revenueType'],
-      credits:     ['photographer', 'showPhotoCredits', 'hideWriterTitles', 'showBusinessInByline'],   // v1.12.3
+      credits:     ['photographer', 'showPhotoCredits', 'hideWriterTitles', 'showBusinessInByline', 'noByline'],   // v1.12.3; v1.12.22 noByline
       ctaBanner:   ['bannerStatement', 'bannerStatementNA', 'ctaButton', 'ctaText', 'ctaUrl'],
       identifiers: ['printIssueSource'],
       mediaFlags:  ['videoUrl', 'audioUrl'],
@@ -4888,6 +4903,7 @@
       showPhotoCredits:   true,
       hideWriterTitles:     true,   // v1.12.3
       showBusinessInByline: true,   // v1.12.3
+      noByline:           true,     // v1.12.22
       bodyComplete:       true,
       photoEssay:         true,
       videoArticle:       true
@@ -5190,6 +5206,7 @@
     showPhotoCredits: 'show-photo-credits',
     hideWriterTitles:     'hide-writer-titles',       // v1.12.3
     showBusinessInByline: 'show-business-in-byline',  // v1.12.3
+    noByline:         'no-byline',                    // v1.12.22 (ASF Rethink A3)
     photoEssay:       'photo-essay-article',
     videoArticle:     'video-article',
     // v1.11.0 — Paid Article switch (ta-asf-article). Live 24 Sept; read
@@ -5371,6 +5388,7 @@
     showPhotoCredits: 1,
     hideWriterTitles:     1,   // v1.12.3
     showBusinessInByline: 1,   // v1.12.3
+    noByline:         1,   // v1.12.22
     photoEssay:       1,
     videoArticle:     1,
     isPaid:           1,   // v1.11.0
@@ -5880,6 +5898,7 @@
       // Photo / video flags + extras
       showPhotoCredits: showPhotoCredits,
       hideWriterTitles: hideWriterTitles, showBusinessInByline: showBusinessInByline,   // v1.12.3
+      noByline:         false,   // v1.12.22: the page list has no sentinel; the Workbench Read answer sets it
       photographer:     (d.articlePhotographer || '').trim(),
       photoEssay:       photoEssay,
       videoArticle:     videoArticle,
@@ -5965,6 +5984,7 @@
       // Photo / video flags + extras
       showPhotoCredits: false,
       hideWriterTitles: false, showBusinessInByline: false,   // v1.12.3
+      noByline:         false,   // v1.12.22
       photographer:     '',
       photoEssay:       false,
       videoArticle:     false,
@@ -6572,15 +6592,16 @@
     desc: 'Create or edit an Article, Ad, Event, or RE Listing. Opens from Intake ("Continue to Asset Form"), Components, or Transcribe.',
     files: [
       { name: 'ta-asf.js',                   ver: null },  // ver filled from VERSION at render
-      { name: 'ta-asf-v1.6.4.css',           ver: '1.6.4' },
-      { name: 'ta-asf-layout-v1.8.2.css',    ver: '1.8.2' },
+      // v1.12.22 — every stylesheet's version is read from the page's own link tag (cssVer), never typed
+      { name: 'ta-asf.css',                  ver: 'css:ta-asf' },
+      { name: 'ta-asf-layout.css',           ver: 'css:ta-asf-layout' },
       { name: 'ta-asf-article.js',           ver: 'article' },  // read live from the module
-      { name: 'ta-asf-article-v1.0.10.css',  ver: '1.0.10' },  // v1.12.12
+      { name: 'ta-asf-article.css',          ver: 'css:ta-asf-article' },
       { name: 'ix-photo-compose.js',         ver: 'compose' }, // v1.12.5: read live from the module
       { name: 'ix-print-photo.js',           ver: 'printphoto' }, // v1.12.7: read live from the module
-      { name: 'ix-form-controls-v1.2.0.css', ver: '1.2.0' },
-      { name: 'ix-buttons-v1.0.7.css',       ver: '1.0.7' },
-      { name: 'ix-modals-v1.0.3.css',        ver: '1.0.3' }
+      { name: 'ix-form-controls.css',        ver: 'css:ix-form-controls' },
+      { name: 'ix-buttons.css',              ver: 'css:ix-buttons' },
+      { name: 'ix-modals.css',               ver: 'css:ix-modals' }
     ],
     scenarios: [
       { name: 'Scenario 104 — Create Asset',    hook: 'makeCreateAsset',
@@ -6596,10 +6617,18 @@
       { name: 'Scenario L — Generated media', hook: 'makeGenerateMedia',
         note: 'Compare with print, Generate a similar one: Use this photo makes an Available MEDIA row (ix-print-photo).' },
       { name: 'Scenario 120 — Workbench Read',  hook: 'makeWorkbenchRead',
-        note: 'Edit-mode hydrate for Ad / Event / RE.' }
+        note: 'Edit-mode hydrate for Articles, Ads, Events and RE.' }
     ],
     open: [ { id: 'HC-16', note: 'newsletter list stub' } ]
   };
+
+  // v1.12.22 — a stylesheet's version as loaded on this page ("<module>-v1.2.3.css"), or NOT LOADED.
+  function cssVer(mod) {
+    var re = new RegExp('/' + mod.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '-v(\\d+(?:\\.\\d+)*)\\.css(?:[?#]|$)');
+    var links = document.querySelectorAll('link[rel="stylesheet"][href]'), out = '';
+    Array.prototype.forEach.call(links, function (l) { var m = re.exec(l.getAttribute('href') || ''); if (m) out = m[1]; });
+    return out || 'NOT LOADED';
+  }
 
   function renderProvenance() {
     if (!S.provOpen) return '';
@@ -6608,6 +6637,7 @@
             : f.ver === 'article' ? ((window.InbxASFArticle && window.InbxASFArticle.version) || 'NOT LOADED')
             : f.ver === 'compose' ? ((window.IxPhotoCompose && window.IxPhotoCompose.version) || 'NOT LOADED')   // v1.12.5
             : f.ver === 'printphoto' ? ((window.IxPrintPhoto && window.IxPrintPhoto.version) || 'NOT LOADED')   // v1.12.7
+            : /^css:/.test(String(f.ver)) ? cssVer(String(f.ver).slice(4))   // v1.12.22
             : f.ver;
       return '<div class="asf-prov-row"><code>' + esc(f.name) + '</code>' +
              '<span class="asf-prov-ver">' + esc(String(v)) + '</span></div>';
@@ -16199,6 +16229,9 @@
         cowriterTitle:     curVal('cowriterTitle'),
         photographer:      curVal('photographer'),
         showPhotoCredits:  curVal('showPhotoCredits'),
+        hideWriterTitles:     !!curVal('hideWriterTitles'),       // v1.12.22: was never sent on create
+        showBusinessInByline: !!curVal('showBusinessInByline'),   // v1.12.22: was never sent on create
+        noByline:             !!curVal('noByline'),               // v1.12.22 (ASF Rethink A3)
         // v1.5.56 — subTitleNA / bannerStatementNA / bodyComplete are no
         // longer written. Delete sub-title-na-2, the banner N/A field and
         // body-complete-2 from the CMS only AFTER this is live, or saves

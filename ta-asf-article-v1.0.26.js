@@ -1,7 +1,38 @@
-/* ta-asf-article-v1.0.25.js */
+/* ta-asf-article-v1.0.26.js */
 /* ============================================================
-   ta-asf-article-v1.0.25.js
+   ta-asf-article-v1.0.26.js
    INBXIFY TA Studio — the Article form of the ASF (create and edit)
+
+   v1.0.26 (28 Nov 2026, ASF Rethink A3 · The byline) — THE BYLINE CHAPTER. Pairs ta-asf-article-v1.0.21.css, ta-asf
+   v1.12.22 (No byline saved and read back), ix-issue-data v1.0.229 (No byline, the byline facts, /recent-writers),
+   ix-article v1.0.21 (its byline drawing for the preview) and the six A3 email templates (data-ix-cut marks). Jeff's
+   rulings: R1–R7 (25 Nov, Scoping v1.0) and mockup v0.2's V1–V7 (28 Nov, all accepted).
+     1 · ONE PATH, IN A1'S ROWS (V1, R4). Chapter 3 opens with the marquee, then the bench, then A · Who wrote it,
+         B · What prints under the name, C · Also credited, as rows like the other chapters.
+     2 · THE MARQUEE (R2). The byline at reading size, as it will print: the Expert badge, "By", the writers, their
+         titles and the business line, with three facts beside it (Badge, Sponsored, Photo). Form tokens, not the
+         title's look: the real look is in the bench under it.
+     3 · THE LIVE BENCH (R3, V2 option 2). Two boxes always on screen in the chapter: the real email tile (the title's
+         own template through /article-preview, the same answer panel B uses) and the real article page, each cut from
+         the top of the headline to the bottom of the byline (or the subtitle, or the headline, with No byline). The
+         email cut reads the A3 templates' marks (data-ix-cut="head" / "sub" / "byline", HC-P-A3-2); a template without them says so, never the whole tile instead. The
+         page box redraws the byline with ix-article's own code (V7). A new article has no page yet, and its box says so.
+     4 · NO BYLINE (R8, V3). "A byline | No byline" is the first row. No byline (ARTICLES no-byline) greys the writer
+         rows and the tiles, lifts Writer from the what's-left list (shown done: "not needed"), and prints nothing.
+         The Sponsored line still prints on a paid article, and a note says so.
+     5 · RECENT WRITERS (V4). This title's writers, newest first, eight at most, from the Data Worker. One click fills
+         the writer and the title.
+     6 · TITLES AND BUSINESS LINE (R5). Two equal tiles, each showing its exact words, struck through when hidden;
+         Business line is greyed with no Customer and says where to set one.
+     7 · CHECKS AT THE FIELD (R6, V5). Prints twice, a typed "By", all capitals (writer and co-writer), an uneven
+         two-writer stack, a badge with no business. Each under its field with one-click fixes; the chapter head
+         counts them; they never stop Save and are not on the what's-left list.
+     8 · READ-ONLY ROWS (R7, V6). The Expert badge (from the client record) and the Sponsored label (the publisher's
+         words, else the platform's, from the Data Worker; nothing typed here), each saying where it changes.
+     9 · Panel B's article page head follows byline edits too (V7).
+     Saves: ta-asf v1.12.22 sends noByline. Nothing else changed.
+
+   v1.0.25 header follows.
 
    v1.0.25 (28 Nov 2026, ASF Rethink A2, Test 4) — THE WHOLE ARTICLE, ITS COLUMN ONLY. Pairs ta-asf-article-v1.0.20.css
    (unchanged). Jeff, 28 Nov: the page head showed the whole page (grey strip where the ads sit, at 56%) and stopped at
@@ -436,7 +467,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.0.25';
+  var VERSION = '1.0.26';
 
   /* ── HC · provisional hardcoding entries (doc-maintenance chat
         assigns real numbers). Each is a platform constant, never a
@@ -465,7 +496,11 @@
     // on desktop and tablet, 390 on a phone.
     pvWidths: { email: { desktop: 640, tablet: 640, phone: 390 }, web: { desktop: 1280, tablet: 768, phone: 390 } },
     // HC-P-A2-5 · how long after the last keystroke the preview asks again (ms).
-    pvWaitMs: 600
+    pvWaitMs: 600,
+    // HC-P-A3-2 · §PAIR with the six A3 email templates: the marks the byline bench cuts the email tile by.
+    byMarks: { attr: 'data-ix-cut', head: 'head', sub: 'sub', byline: 'byline' },
+    // HC-P-A3-3 · the room kept above the headline and below the byline in the bench (frame px).
+    byPad: 10
   };
 
   var B = null;          // bridge from ta-asf
@@ -488,6 +523,7 @@
       { key: 'obligationId', label: 'Obligation', hint: 'needed when paid', kind: 'select', opts: 'obligation' }
     ]},
     { n: '3', title: 'People', fields: [
+      { key: 'noByline', label: 'Byline', hint: 'a choice, never a rule', kind: 'switch', text: 'No byline' },   // v1.0.26
       { key: 'writerName', label: 'Writer', hint: 'the \u201cBy\u201d line', kind: 'text', req: true },
       { key: 'writerTitle', label: 'Writer title', hint: 'under the name', kind: 'text' },
       { key: 'cowriterName', label: 'Co-writer', hint: 'second byline', kind: 'text' },
@@ -529,10 +565,11 @@
     'printIssueSource', 'sectionId', 'productId', 'mnlsId', 'customerId', 'isPaid', 'revenueType',
     'writerName', 'writerTitle', 'cowriterName', 'cowriterTitle',
     'photographer', 'showPhotoCredits', 'hideWriterTitles', 'showBusinessInByline',   // v1.0.10
+    'noByline',                                                                        // v1.0.26
     'ctaButton', 'ctaUrl', 'ctaText', 'slug', 'bannerStatement',
     'videoUrl', 'audioUrl', 'photoEssay', 'videoArticle', 'galleryMediaIds'
   ];
-  var BOOL_KEYS = { isPaid: 1, showPhotoCredits: 1, photoEssay: 1, videoArticle: 1, hideWriterTitles: 1, showBusinessInByline: 1 };   // v1.0.10
+  var BOOL_KEYS = { isPaid: 1, showPhotoCredits: 1, photoEssay: 1, videoArticle: 1, hideWriterTitles: 1, showBusinessInByline: 1, noByline: 1 };   // v1.0.10; v1.0.26 noByline
   var IMAGE_KEYS = ['mainImageSrc', 'mainImageMediaId', 'ogImageSrc', 'ogImageMediaId', 'mainImageAlt'];
   var NAME_KEYS = { sectionId: 'sectionName', productId: 'productName', customerId: 'customerName' };
   var NAME_LIST = { sectionId: 'section', productId: 'product', customerId: 'customer' };
@@ -544,6 +581,7 @@
     writerName: 'writer', writerTitle: 'writer title', cowriterName: 'co-writer',
     cowriterTitle: 'co-writer title', photographer: 'photographer', showPhotoCredits: 'credits',
     hideWriterTitles: 'hide writer titles', showBusinessInByline: 'show business in byline',   // v1.0.10
+    noByline: 'no byline',   // v1.0.26
     ctaButton: 'CTA label', ctaUrl: 'CTA URL', ctaText: 'CTA text', slug: 'address',
     bannerStatement: 'banner', videoUrl: 'video URL', audioUrl: 'audio URL',
     galleryMediaIds: 'gallery', bodyHtml: 'body'
@@ -602,7 +640,8 @@
       issues: null,        // v1.0.17 — { state, list } the issues this article is in (ruling D)
       issueAsk: false,     // v1.0.17 — Save is waiting for "Save anyway"
       issueOk: false,      // v1.0.17 — "Save anyway" was pressed on this open
-      pv: freshPv()        // v1.0.21 — the live preview
+      pv: freshPv(),       // v1.0.21 — the live preview
+      by: freshBy()        // v1.0.26 — the byline chapter
     };
   }
 
@@ -1230,7 +1269,8 @@
   function chapterHTML(c, body, cls) {
     return '<section class="asf2-ch' + (cls ? ' ' + cls : '') + '" data-a2-ch="' + c.id + '" aria-label="' + esc(c.title) + '">' +
       '<div class="asf2-ch-h"><span class="asf2-ch-n">' + c.n + '</span><h2 class="asf2-ch-t">' + esc(c.title) + '</h2>' +
-        '<span class="asf2-ch-q">' + esc(c.q) + '</span><span class="asf2-ch-s" data-a2-chs="' + c.id + '"></span></div>' +
+        '<span class="asf2-ch-q">' + esc(c.q) + '</span>' + (c.id === 'byline' ? '<span class="asf2-ch-c" data-a2-by-count></span>' : '') +   // v1.0.26
+        '<span class="asf2-ch-s" data-a2-chs="' + c.id + '"></span></div>' +
       '<div class="asf2-ch-b">' + body + '</div></section>';
   }
   function ch(id) { return CHAPTERS.filter(function (c) { return c.id === id; })[0]; }
@@ -1241,7 +1281,7 @@
       chapterHTML(ch('where'), rowsHTML(FACT_GROUPS[0].fields.concat(FACT_GROUPS[1].fields)), 'asf2-ch--rows') +
       chapterHTML(ch('words'),
         '<div class="asf2-ai" data-a2-ai-strip></div>' + rowsHTML(WORDS), 'asf2-ch--rows') +   // v1.0.22: the preview buttons are on the rail
-      chapterHTML(ch('byline'), rowsHTML(FACT_GROUPS[2].fields), 'asf2-ch--rows') +
+      chapterHTML(ch('byline'), bylineChapterHTML(), 'asf2-ch--rows asf2-ch--by') +   // v1.0.26
       chapterHTML(ch('pictures'),
         '<div class="asf2-lead" data-a2-lead></div>' +
         '<div data-a2-gallery></div>' +
@@ -1457,9 +1497,11 @@
     root.addEventListener('mousedown', onMouseDown);
     bindTrix();
     if (M.pv) { M.pv.shown = { email: '', web: '' }; M.pv.page = { url: '', state: '', el: null }; }   // v1.0.21: new markup, new frames
+    if (M.by) { M.by.shown = ''; M.by.fr = null; M.by.page = { url: '', state: '', el: null }; }        // v1.0.26: the same for the bench
     pvBind();
     patch(panel);
     pvPaint();
+    if (!pvOn()) { M.pv.sig = JSON.stringify(pvPayload()); pvAsk(); }   // v1.0.26: the bench asks once the form is built
     checkCss();
     if (A().isPaid && A().customerId) loadObligations();
   }
@@ -1486,6 +1528,7 @@
     renderLeadAndTray();
     renderKind();      // v1.0.14
     renderCta();       // v1.0.14
+    renderByline();    // v1.0.26
     renderTicks();
     renderBar();
     growAll();         // v1.0.14
@@ -1499,7 +1542,7 @@
     var g = q('[data-a2-finish]');   // v1.0.14: the finish bar is fixed only when the v1.0.11 CSS is on the page
     if (g && window.getComputedStyle(g).position !== 'fixed') {
       B.warn('ta-asf-article CSS is not on the page \u2014 the Article form will not lay out');
-      B.toast('Article form styles are missing \u2014 add ta-asf-article-v1.0.17.css, ix-photo-compose-v1.0.0.css and ix-form-controls-v1.2.0.css to the page', 'error');   // v1.0.21: names the current file
+      B.toast('Article form styles are missing \u2014 add ta-asf-article-v1.0.21.css, ix-photo-compose-v1.0.0.css and ix-form-controls-v1.2.0.css to the page', 'error');   // v1.0.21: names the current file
     }
   }
 
@@ -1654,7 +1697,7 @@
   // v1.0.16 — HC-P-A1-8: what a finished Standard article needs (Jeff, 28 Nov).
   function needed(k) {
     var a = A();
-    if (HC.needs[k]) return true;
+    if (HC.needs[k]) return !(k === 'writerName' && A().noByline);   // v1.0.26: No byline lifts Writer
     if (k === 'customerId' || k === 'obligationId') return !!a.isPaid;
     if (CTA_KEYS.indexOf(k) > -1) return !!M.ctaOn;
     return false;
@@ -1688,7 +1731,8 @@
         list.push({ ch: chapterOf(o.k), text: formLabel(o.k, o.label) + ' is ' + o.n + ' characters, ' + (o.n - o.max) + ' over its limit of ' + o.max, jump: 'f:' + o.k, ok: false });
       });
     }
-    need('byline', 'writerName', 'Add the writer');
+    if (a.noByline) list.push({ ch: 'byline', text: 'Writer: not needed (No byline)', jump: 'f:noByline', ok: true });   // v1.0.26
+    else need('byline', 'writerName', 'Add the writer');
     if (isPhotoEssay()) {
       list.push({ ch: 'pictures', text: 'Add photos to the gallery', jump: 'ch:pictures', ok: (a.galleryMediaIds || []).length > 0 });
     } else {
@@ -1747,6 +1791,15 @@
   function fieldStatus(k, over) {
     var a = A();
     if (k === '_cta') return M.ctaOn ? { t: 'On', c: 'opt' } : { t: 'Off', c: 'opt' };
+    // v1.0.26 — the byline chapter's rows
+    var NN = { t: 'Not needed', c: 'opt' };
+    if (k === 'noByline') return { t: a.noByline ? 'No byline' : 'Byline', c: 'opt' };
+    if (a.noByline && (k === 'writerName' || k === 'writerTitle' || k === 'cowriterName' || k === 'cowriterTitle' || k === '_co' || k === '_under')) return NN;
+    if (k === '_co') return { t: 'Optional', c: 'opt' };
+    if (k === '_under') { var bm = byModel(), ns = (bm.writers.some(function (w) { return w.title; }) ? 1 : 0) + (bm.biz ? 1 : 0); return { t: ns ? ns + ' shown' : 'None shown', c: 'opt' }; }
+    if (k === '_ec') return { t: byModel().expert ? 'Shown' : 'None', c: 'opt' };
+    if (k === '_label') return { t: byModel().paid ? 'Shown' : 'None', c: 'opt' };
+    if (k === 'photographer') return !valueOf(k) ? { t: 'Optional', c: 'opt' } : { t: a.showPhotoCredits ? 'Shown' : 'Hidden', c: 'opt' };
     if (BOOL_KEYS[k]) {
       var on = !!a[k];
       return k === 'isPaid' ? { t: on ? 'Paid' : 'Not paid', c: 'opt' } : { t: on ? 'On' : 'Off', c: 'opt' };
@@ -1757,7 +1810,7 @@
     return { t: 'Done', c: 'ok' };
   }
   var MORE_KEYS = { slug: 1, revenueType: 1, videoUrl: 1, audioUrl: 1 };   // v1.0.16: banner statement is in The words
-  var BYLINE_KEYS = { writerName: 1, writerTitle: 1, cowriterName: 1, cowriterTitle: 1, photographer: 1 };
+  var BYLINE_KEYS = { writerName: 1, writerTitle: 1, cowriterName: 1, cowriterTitle: 1, photographer: 1, noByline: 1 };
 
   function renderTicks() {
     var fin = q('[data-a2-finish]');
@@ -2506,6 +2559,7 @@
     reconcileKey(k);
     B.deriveDirtySections();
     syncFields();
+    renderByline();   // v1.0.26
     renderTicks();
     renderBar();
   }
@@ -2541,6 +2595,7 @@
     reconcileKey(k);
     B.deriveDirtySections();
     syncFields();
+    renderByline();   // v1.0.26
     renderTicks();
     renderBar();
     if (k === 'galleryMediaIds') B.render();
@@ -2892,7 +2947,7 @@
     }
 
     if (type === 'click') {
-      var el = t.closest('[data-a2-act],[data-a2-revert],[data-a2-revimg],[data-a2-role],[data-a2-tray],[data-a2-tick],[data-a2-insert],[data-a2-size],[data-a2-align],[data-a2-photo],[data-a2-revcrop],[data-a2-arch],[data-a2-jump],[data-a2-kind-pick],[data-a2-pv-open],[data-a2-pv-s],[data-a2-pv-w],[data-a2-pv-d]');
+      var el = t.closest('[data-a2-act],[data-a2-revert],[data-a2-revimg],[data-a2-role],[data-a2-tray],[data-a2-tick],[data-a2-insert],[data-a2-size],[data-a2-align],[data-a2-photo],[data-a2-revcrop],[data-a2-arch],[data-a2-jump],[data-a2-kind-pick],[data-a2-pv-open],[data-a2-pv-s],[data-a2-pv-w],[data-a2-pv-d],[data-a2-by]');
       if (M.popOpen && !t.closest('[data-a2-pop]') && !(el && el.getAttribute('data-a2-act') === 'imgpop')) setPop(false);
       if (!el || el.disabled) return false;
       var act = el.getAttribute('data-a2-act');
@@ -2905,6 +2960,16 @@
       if (el.hasAttribute('data-a2-pv-s')) { M.pv.surface = el.getAttribute('data-a2-pv-s'); pvPaint(); return true; }
       if (el.hasAttribute('data-a2-pv-w')) { M.pv.screen = el.getAttribute('data-a2-pv-w'); pvPaint(); return true; }
       if (el.hasAttribute('data-a2-pv-d')) { M.pv.designId = el.getAttribute('data-a2-pv-d'); clearTimeout(M.pv.timer); M.pv.sig = JSON.stringify(pvPayload()); pvPaintHead(); pvAsk(); return true; }
+      if (el.hasAttribute('data-a2-by')) {                                                     // v1.0.26 the byline chapter
+        var bya = el.getAttribute('data-a2-by'), byv = el.getAttribute('data-a2-v');
+        if (bya === 'has' || bya === 'titles' || bya === 'biz' || bya === 'credit') { bySet(bya, byv); return true; }
+        if (bya === 'rec') { byPickRecent(+byv); return true; }
+        if (bya === 'co-add') { M.by.coOpen = true; renderByline(); var cin = q('[data-a2-f="cowriterName"]'); if (cin) cin.focus(); return true; }
+        if (bya === 'co-remove') { M.by.coOpen = false; setField('cowriterName', ''); setField('cowriterTitle', ''); renderByline(); return true; }
+        if (bya === 'under-cancel') { revertKey('hideWriterTitles'); revertKey('showBusinessInByline'); return true; }
+        if (bya === 'credit-cancel') { revertKey('showPhotoCredits'); revertKey('photographer'); return true; }
+        return byFix(bya);
+      }
       if (act === 'cta') { setCta(el.checked); return true; }                                 // v1.0.14
       if (act === 'cta-cancel') { cancelCta(); return true; }                                 // v1.0.14
       if (act === 'left') { M.leftOpen = !M.leftOpen; renderTicks(); return true; }          // v1.0.14
@@ -3153,7 +3218,7 @@
     shortSummary: 'short-article-summary', writerName: 'writername', writerTitle: 'writertitle',
     cowriterName: 'co-writername', cowriterTitle: 'co-writertitle', photographer: 'photographer',
     showPhotoCredits: 'show-photo-credits', hideWriterTitles: 'hide-writer-titles',
-    showBusinessInByline: 'show-business-in-byline', isPaid: 'paid-article', ctaButton: 'cta-button-text',
+    showBusinessInByline: 'show-business-in-byline', noByline: 'no-byline', isPaid: 'paid-article', ctaButton: 'cta-button-text',   // v1.0.26 noByline
     mainImageSrc: 'main-image-ulc-link---1-1-ratio', mainImageMediaId: 'main-image-media-id',
     sectionId: 'section', customerId: 'associated-business-coc'
   };
@@ -3164,6 +3229,7 @@
              res: null, err: '', timer: null, shown: { email: '', web: '' }, page: { url: '', state: '', el: null } };
   }
   function pvOn() { return !!(M && M.pv && M.pv.open); }
+  function pvWanted() { return pvOn() || benchOn(); }   // v1.0.26: the byline bench reads the same answer
   function pvUrl() {
     var c = (B.cfg.tenant && B.cfg.tenant.cfg) ? (B.cfg.tenant.cfg() || {}) : {};
     return c.planList ? String(c.planList).replace(/\/plans(\?.*)?$/, '/article-preview') : '';
@@ -3187,8 +3253,9 @@
   }
   // Called after every edit. Asks again 0.6 s after the typing stops, only when what would be sent changed.
   function pvSchedule() {
-    if (!pvOn()) return;
+    if (!pvWanted()) return;
     pvApplyHead();
+    byApplyPage();   // v1.0.26
     var sig = JSON.stringify(pvPayload());
     if (sig === M.pv.sig) return;
     M.pv.sig = sig;
@@ -3196,9 +3263,9 @@
     M.pv.timer = setTimeout(pvAsk, HC.pvWaitMs);
   }
   function pvAsk() {
-    if (!pvOn()) return;
+    if (!pvWanted()) return;
     var url = pvUrl();
-    if (!url) { M.pv.err = 'TA_CONFIG.planList is not set, so the preview has no Data Worker to ask.'; pvPaint(); return; }
+    if (!url) { M.pv.err = 'TA_CONFIG.planList is not set, so the preview has no Data Worker to ask.'; pvPaint(); renderByline(); return; }
     var mine = M, seq = ++M.pv.seq, body = pvPayload();
     M.pv.busy = true; M.pv.asked = JSON.stringify(body); pvPaintHead();
     fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(body), credentials: 'omit' })
@@ -3214,11 +3281,14 @@
           M.pv.sig = JSON.stringify(pvPayload());   // designId may have been filled in
         }
         pvPaint();
+        renderByline();   // v1.0.26: the bench and the byline facts
+        renderTicks();    // v1.0.26: the badge and label pills read the facts
       })
       .catch(function (e) {
         if (M !== mine || seq !== M.pv.seq) return;
         M.pv.busy = false; M.pv.err = 'The preview could not be fetched (' + ((e && e.message) || e) + ').';
         pvPaint();
+        renderByline();   // v1.0.26
       });
   }
   function pvOpen(surface) {
@@ -3232,7 +3302,9 @@
   function pvClose() {
     if (!M || !M.pv) return;
     clearTimeout(M.pv.timer);
+    var keep = { res: M.pv.res, err: M.pv.err, designId: M.pv.designId, sig: M.pv.sig, seq: M.pv.seq };   // v1.0.26: the bench keeps the answer
     M.pv = freshPv();
+    Object.keys(keep).forEach(function (k) { M.pv[k] = keep[k]; });
     pvPaint();
   }
   function pvBtn(attr, val, on, label, cls) {
@@ -3428,11 +3500,8 @@
     var art = doc && doc.querySelector('.ixr-art');
     if (!art) return;
     var a = A();
-    var h = art.querySelector('.ixr-h');
-    if (h && h.textContent !== String(a.name || '')) h.textContent = String(a.name || '');
-    var subT = String(a.subtitle || '').trim(), sub = art.querySelector('.ixr-sub');
-    if (subT && !sub && h) { sub = doc.createElement('div'); sub.className = 'ixr-sub'; h.parentNode.insertBefore(sub, h.nextSibling); }
-    if (sub) { if (subT) { if (sub.textContent !== subT) sub.textContent = subT; sub.style.removeProperty('display'); } else hideEl(sub); }
+    applyWordsTo(doc, art);    // v1.0.26: shared with the bench
+    applyBylineTo(doc, art);   // v1.0.26 (V7): the byline follows too
     if (!isPhotoEssay() && mainChanged()) {
       var img = art.querySelector('.ixr-fig img, img.ixr-img');
       var src = thumbUrl(a.mainImageSrc || '');
@@ -3542,7 +3611,7 @@
   function pvBind() {
     var sc = scroller();
     if (sc && !sc.__a2pv) { sc.__a2pv = true; sc.addEventListener('scroll', function () { if (pvOn()) pvTop(); }, { passive: true }); }
-    if (!window.__a2pvResize) { window.__a2pvResize = true; window.addEventListener('resize', function () { if (M && pvOn()) { pvTop(); pvFit(); } }); }
+    if (!window.__a2pvResize) { window.__a2pvResize = true; window.addEventListener('resize', function () { if (M && pvOn()) { pvTop(); pvFit(); } if (M && benchOn()) byFit(); }); }   // v1.0.26 bench
   }
   function pvHTML() {
     return '<aside class="asf2-pv" data-a2-pv hidden aria-label="Preview">' +
@@ -3550,6 +3619,475 @@
         '<button type="button" class="asf2-pv-x" data-a2-act="pv-close">Close preview</button></div>' +
       '<div class="asf2-pv-ctl" data-a2-pv-ctl></div>' +
       '<div class="asf2-pv-stage" data-a2-pv-stage></div></aside>';
+  }
+
+  /* ════════════════════════════════════════════════════════════
+     v1.0.26 — THE BYLINE CHAPTER (ASF Rethink A3; Jeff, 28 Nov: R1–R7 and V1–V7, all accepted)
+     One path, top to bottom: the marquee (the byline at reading size, with the badge, the Sponsored line and the photo
+     credit beside it), the live bench (the real email tile and the real article page, each cut to the headline and
+     byline), then A · Who wrote it (A byline | No byline, writer, title, co-writer), B · What prints under the name
+     (the Titles and Business line tiles, each showing its exact words), C · Also credited (photo credit; the Expert
+     badge and the Sponsored label read-only). Checks sit under the field they are about, each with a one-click fix;
+     the chapter head counts them; they never stop Save. The bench shares the preview's one Data Worker answer
+     (M.pv.res); nothing here is written anywhere until Save.
+     ════════════════════════════════════════════════════════════ */
+  function freshBy() {
+    return { coOpen: null, shown: '', fr: null, page: { url: '', state: '', el: null }, pageNote: '',
+             recent: { state: '', list: [], err: '' } };
+  }
+  function byFacts() { return (M.pv && M.pv.res && M.pv.res.byline) || null; }
+  function byNone() { return !!A().noByline; }
+  function byCoShown() { var a = A(); return !byNone() && (!!M.by.coOpen || !!String(a.cowriterName || '').trim() || !!String(a.cowriterTitle || '').trim()); }
+  function byNorm(s) { return String(s || '').toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]/g, ''); }
+  function byTitleCase(s) { return String(s || '').toLowerCase().replace(/(^|[\s\-'.])([a-z])/g, function (m, p, c) { return p + c.toUpperCase(); }); }
+
+  // What prints, worked out once from the form; every surface on the form reads it.
+  function byModel() {
+    var a = A(), f = byFacts() || {}, none = byNone();
+    var tx = function (v) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); };
+    var titles = !a.hideWriterTitles;
+    var cust = a.customerId ? (tx(a.customerName) || tx(f.customer)) : '';
+    var writers = none ? [] : [[a.writerName, a.writerTitle], byCoShown() ? [a.cowriterName, a.cowriterTitle] : ['', '']]
+      .map(function (w) { return { name: tx(w[0]), title: titles ? tx(w[1]) : '' }; }).filter(function (w) { return w.name; });
+    return {
+      none: none, writers: writers, titles: titles, cust: cust,
+      biz: (!none && a.showBusinessInByline && cust) ? cust : '',
+      expert: !none && !!a.customerId && !!f.expertOnClient,
+      paid: (a.isPaid && cust) ? cust : '',
+      credit: (a.showPhotoCredits && tx(a.photographer)) ? tx(a.photographer) : ''
+    };
+  }
+  // The byline object ix-article draws (the Data Worker's /site shape), from the form's unsaved values.
+  function byForPage() {
+    var m = byModel();
+    return { none: m.none, writers: m.writers.map(function (w) { return { name: w.name, title: w.title }; }),
+             business: m.cust ? { name: m.cust } : null, expert: m.expert, showTitles: m.titles, showBusiness: !!m.biz };
+  }
+
+  /* ── V5 · the checks, at the field they are about. They warn; they never stop Save. ── */
+  function byChecks() {
+    var a = A(), m = byModel(), out = { name: [], co: [], title: [], tiles: [], has: [] };
+    if (m.none) {
+      if (m.paid) out.has.push({ k: 'info', t: 'No byline prints. “' + byLabel() + ' ' + m.paid + '” still prints at the foot of the story, with their ad.' });
+      return out;
+    }
+    function nameChecks(v, list, sfx) {
+      var n = String(v || '').trim();
+      if (/^by\s/i.test(n)) list.push({ k: 'warn', t: '“By” is added for you. As typed it prints “By By …”.', a: [['Remove “By”', 'fix-by' + sfx]] });
+      if (n.length > 3 && n === n.toUpperCase() && /[A-Z]/.test(n)) list.push({ k: 'info', t: 'Names print exactly as typed. This one is all capitals.', a: [['Fix capitals', 'fix-caps' + sfx]] });
+    }
+    nameChecks(a.writerName, out.name, '');
+    if (byCoShown()) nameChecks(a.cowriterName, out.co, '-co');
+    if (m.biz && m.titles) {
+      var b = byNorm(m.biz);
+      [['writerTitle', 'clear-title'], ['cowriterTitle', 'clear-cotitle']].forEach(function (p) {
+        var t = byNorm(a[p[0]]);
+        if (!t || (p[0] === 'cowriterTitle' && !byCoShown())) return;
+        if (t.indexOf(b) > -1 || b.indexOf(t) > -1)
+          out.title.push({ k: 'warn', t: 'This prints twice. The ' + (p[0] === 'writerTitle' ? 'writer’s' : 'co-writer’s') + ' title is the business name, and the business line is on.',
+                           a: [['Clear the title', p[1]], ['Hide business line', 'hide-biz']] });
+      });
+    }
+    if (byCoShown() && String(a.cowriterName || '').trim() && m.titles && !!String(a.writerTitle || '').trim() !== !!String(a.cowriterTitle || '').trim())
+      out.tiles.push({ k: 'info', t: 'Uneven stack: one writer shows a title, the other does not.', a: [['Hide all titles', 'hide-titles']] });
+    if (m.expert && !m.biz)
+      out.tiles.push({ k: 'info', t: 'The Expert Contributor badge prints with no business under the name, so readers see the badge but not who the expert works for.', a: [['Show business line', 'show-biz']] });
+    return out;
+  }
+  function byChecksHTML(list) {
+    return list.map(function (x) {
+      var acts = (x.a || []).map(function (b) { return '<button type="button" data-a2-by="' + b[1] + '">' + esc(b[0]) + '</button>'; }).join('');
+      return '<div class="asf2-by-chk is-' + x.k + '"><span class="asf2-by-chk-m">' + esc(x.t) + '</span>' + (acts ? '<span class="asf2-by-chk-a">' + acts + '</span>' : '') + '</div>';
+    }).join('');
+  }
+  function byFix(fx) {
+    var a = A();
+    if (fx === 'fix-by') setField('writerName', String(a.writerName || '').trim().replace(/^by\s+/i, ''));
+    else if (fx === 'fix-by-co') setField('cowriterName', String(a.cowriterName || '').trim().replace(/^by\s+/i, ''));
+    else if (fx === 'fix-caps') setField('writerName', byTitleCase(a.writerName));
+    else if (fx === 'fix-caps-co') setField('cowriterName', byTitleCase(a.cowriterName));
+    else if (fx === 'clear-title') setField('writerTitle', '');
+    else if (fx === 'clear-cotitle') setField('cowriterTitle', '');
+    else if (fx === 'hide-biz') setField('showBusinessInByline', false);
+    else if (fx === 'show-biz') setField('showBusinessInByline', true);
+    else if (fx === 'hide-titles') setField('hideWriterTitles', true);
+    else return false;
+    syncFields(); renderByline();
+    return true;
+  }
+  // The publisher's Sponsored label, from the Data Worker. Never typed here.
+  function byLabel() { var f = byFacts(); return (f && f.label) || ''; }
+
+  /* ── markup ── */
+  function byRow(key, label, hint, ctl, opts) {
+    opts = opts || {};
+    return '<div class="asf2-row' + (opts.cls ? ' ' + opts.cls : '') + '" data-a2-row="' + key + '">' +
+      '<div class="asf2-row-n"><div class="asf2-row-l">' + esc(label) + (opts.req ? ' <span class="ix-field-req">*</span>' : '') +
+        (opts.ai ? '<span data-a2-ai="' + key + '"></span>' : '') + '</div>' +
+        (hint ? '<div class="asf2-row-h">' + esc(hint) + '</div>' : '') + '</div>' +
+      '<div class="asf2-row-c">' + ctl + '</div>' +
+      '<div class="asf2-row-s"><span class="asf2-pill" data-a2-st="' + key + '"></span></div>' +
+      '<div class="asf2-row-t">' + (opts.tools || '') + '</div></div>';
+  }
+  function bySeg(name, a, b) {
+    return '<div class="asf2-by-seg" data-a2-by-seg="' + name + '" role="group">' +
+      '<button type="button" data-a2-by="' + name + '" data-a2-v="1">' + esc(a) + '</button>' +
+      '<button type="button" data-a2-by="' + name + '" data-a2-v="0">' + esc(b) + '</button></div>';
+  }
+  function byText(key, big, ph) {
+    return '<input type="text" class="ix-picker-input' + (big ? ' asf2-by-big' : '') + '" data-a2-f="' + key + '" autocomplete="off"' + (ph ? ' placeholder="' + esc(ph) + '"' : '') + '>';
+  }
+  function byRevert(key) { return '<button type="button" class="ix-revert" data-a2-revert="' + key + '" hidden>cancel</button>'; }
+  function bylineChapterHTML() {
+    return '<div class="asf2-by-mq" data-a2-by-mq></div>' +
+      '<div class="asf2-by-bench" data-a2-by-bench>' +
+        ['email', 'web'].map(function (s) {
+          return '<div class="asf2-by-bx" data-a2-by-bx="' + s + '"><div class="asf2-by-cap"><i class="asf2-by-live" aria-hidden="true"></i>' +
+            (s === 'email' ? 'Email · as it prints' : 'Web · the article page') + '<span class="asf2-by-capd" data-a2-by-capd="' + s + '"></span></div>' +
+            '<div class="asf2-by-clip" data-a2-by-clip="' + s + '"></div><p class="asf2-by-msg" data-a2-by-msg="' + s + '" hidden></p></div>';
+        }).join('') + '</div>' +
+      '<div class="asf2-rows asf2-by-rows"><div class="asf2-row asf2-row--hd" aria-hidden="true"><span>Field</span><span>Value</span><span>Status</span><span>Tools</span></div>' +
+        '<div class="asf2-by-sub"><b>A</b>Who wrote it<span>The name readers will trust</span></div>' +
+        byRow('noByline', 'Byline', 'a choice, never a rule', bySeg('has', 'A byline', 'No byline') + '<div data-a2-by-chk="has"></div>', { tools: byRevert('noByline') }) +
+        byRow('writerName', 'Writer', 'the name after “By”', byText('writerName', true) + '<div class="asf2-by-recent" data-a2-by-recent></div><div data-a2-by-chk="name"></div>', { req: true, ai: true, cls: 'asf2-by-r', tools: byRevert('writerName') }) +
+        byRow('writerTitle', 'Writer title', 'under the name', byText('writerTitle', false, 'Physician, Library Director…') + '<div data-a2-by-chk="title"></div>', { ai: true, cls: 'asf2-by-r', tools: byRevert('writerTitle') }) +
+        '<div data-a2-by-co></div>' +
+        '<div class="asf2-by-sub"><b>B</b>What prints under the name<span>Two lines, each your choice</span></div>' +
+        byRow('_under', 'Under the name', 'each tile shows its exact words',
+          '<div class="asf2-by-tiles">' +
+            '<div class="asf2-by-tile" data-a2-by-tile="titles"><div class="asf2-by-tile-h">Titles</div><div class="asf2-by-smp" data-a2-by-smp="titles"></div>' + bySeg('titles', 'Show', 'Hide') + '<p class="asf2-by-tnote">One choice for both writers.</p></div>' +
+            '<div class="asf2-by-tile" data-a2-by-tile="biz"><div class="asf2-by-tile-h">Business line</div><div class="asf2-by-smp" data-a2-by-smp="biz"></div>' + bySeg('biz', 'Show', 'Hide') + '<p class="asf2-by-tnote" data-a2-by-bnote></p></div>' +
+          '</div><div data-a2-by-chk="tiles"></div>', { cls: 'asf2-by-r', tools: '<button type="button" class="ix-revert" data-a2-by="under-cancel" hidden>cancel</button>' }) +
+        '<div class="asf2-by-sub"><b>C</b>Also credited<span>Rides along with the byline</span></div>' +
+        byRow('photographer', 'Photo credit', 'under the Main photo', '<div class="asf2-by-inl">' + byText('photographer', false, 'Photographer’s name') + bySeg('credit', 'Show', 'Hide') + '</div>',
+          { ai: true, tools: '<button type="button" class="ix-revert" data-a2-by="credit-cancel" hidden>cancel</button>' }) +
+        byRow('_ec', 'Expert badge', 'read-only', '<div class="asf2-by-ro" data-a2-by-ro="ec"></div>') +
+        byRow('_label', 'Sponsored label', 'read-only', '<div class="asf2-by-ro" data-a2-by-ro="label"></div>') +
+      '</div>';
+  }
+  function byCoHTML() {
+    if (!byCoShown()) return byRow('_co', 'Co-writer', 'a second byline', '<button type="button" class="asf2-by-add" data-a2-by="co-add"' + (byNone() ? ' disabled' : '') + '>+ Add a co-writer</button>', { cls: 'asf2-by-r' });
+    return byRow('cowriterName', 'Co-writer', 'a second byline', byText('cowriterName', true) + '<div data-a2-by-chk="co"></div>',
+        { ai: true, cls: 'asf2-by-r', tools: byRevert('cowriterName') + '<button type="button" class="ix-revert" data-a2-by="co-remove">Remove co-writer</button>' }) +
+      byRow('cowriterTitle', 'Co-writer title', 'under the co-writer', byText('cowriterTitle', false), { ai: true, cls: 'asf2-by-r', tools: byRevert('cowriterTitle') });
+  }
+
+  /* ── painting ── */
+  function renderByline() {
+    if (!q('[data-a2-by-mq]')) return;
+    var a = A(), m = byModel(), f = byFacts(), ck = byChecks();
+    // co-writer rows (built only when they change shape, so typing keeps focus)
+    var co = q('[data-a2-by-co]'), want = byCoShown() ? 'open' : (byNone() ? 'shut-none' : 'shut');
+    if (co && co.getAttribute('data-a2-state') !== want) {
+      var fid = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute('data-a2-f');
+      co.innerHTML = byCoHTML(); co.setAttribute('data-a2-state', want);
+      syncFields();
+      if (fid === 'cowriterName') { var ci = q('[data-a2-f="cowriterName"]'); if (ci) ci.focus(); }
+    }
+    // marquee
+    var mq = q('[data-a2-by-mq]'), h;
+    if (m.none) h = '<div class="asf2-by-mq-names"><div class="asf2-by-mq-none">No byline</div><div class="asf2-by-mq-why">Nothing prints under the headline, in the email or on the article page.</div></div>';
+    else if (!m.writers.length) h = '<div class="asf2-by-mq-names"><div class="asf2-by-mq-empty">Start with the writer’s name</div></div>';
+    else {
+      h = '<div class="asf2-by-mq-names">' + (m.expert ? '<div class="asf2-by-mq-ec">Expert Contributor</div>' : '') + '<div class="asf2-by-mq-by">By</div>' +
+        '<div class="asf2-by-mq-name">' + m.writers.map(function (w) { return esc(w.name); }).join('<span class="asf2-by-mq-amp">&amp;</span>') + '</div>';
+      var line = m.writers.map(function (w) { return w.title; }).filter(Boolean).join('  ·  ');
+      if (line) h += '<div class="asf2-by-mq-line">' + esc(line) + '</div>';
+      if (m.biz) h += '<div class="asf2-by-mq-biz">' + esc(m.biz) + '</div>';
+      h += '</div>';
+    }
+    var lab = byLabel();
+    var spT = !m.paid ? 'Not paid' : !f ? 'Checking…' : lab ? lab + ' ' + m.paid : 'No Sponsored label found';
+    h += '<div class="asf2-by-mq-side">' +
+      '<div class="asf2-by-fact' + (m.expert ? '' : ' is-off') + '"><b>Badge</b><span>' + (!f && a.customerId ? 'Checking…' : m.expert ? 'Expert Contributor' : 'None') + '</span></div>' +
+      '<div class="asf2-by-fact' + (m.paid ? '' : ' is-off') + '"><b>Sponsored</b><span>' + esc(spT) + '</span></div>' +
+      '<div class="asf2-by-fact' + (m.credit ? '' : ' is-off') + '"><b>Photo</b><span>' + esc(m.credit || 'No credit shown') + '</span></div></div>';
+    if (mq.innerHTML !== h) mq.innerHTML = h;
+    // A · the choice
+    byPaintSeg('has', m.none ? '0' : '1', own(S.dirtyFields || {}, 'noByline'), false);
+    ['writerName', 'writerTitle', 'cowriterName', 'cowriterTitle', '_co', '_under'].forEach(function (k) {
+      var r = q('[data-a2-row="' + k + '"]'); if (r) r.classList.toggle('is-off', m.none);
+    });
+    qa('.asf2-by-r input[data-a2-f]').forEach(function (el) { el.disabled = m.none; });
+    // recent writers
+    var rc = q('[data-a2-by-recent]');
+    if (rc) {
+      byLoadRecent();
+      var R = M.by.recent, rh = '';
+      if (!m.none) {
+        if (R.state === 'ready' && R.list.length) rh = '<span class="asf2-by-recent-l">Recent writers on this title</span>' + R.list.map(function (w, i) {
+            return '<button type="button" class="asf2-by-rp" data-a2-by="rec" data-a2-v="' + i + '" title="' + esc(w.name + (w.title ? ' · ' + w.title : '')) + '">' + esc(w.name) + (w.title ? ' <em>· ' + esc(w.title) + '</em>' : '') + '</button>';
+          }).join('');
+        else if (R.state === 'ready') rh = '<span class="asf2-by-recent-l">No writers on this title yet</span>';
+        else if (R.state === 'loading') rh = '<span class="asf2-by-recent-l">Reading this title’s recent writers…</span>';
+        else if (R.state === 'error') rh = '<span class="asf2-by-recent-l is-bad">Recent writers could not be read: ' + esc(R.err) + '</span>';
+      }
+      if (rc.innerHTML !== rh) rc.innerHTML = rh;
+    }
+    // B · the two tiles
+    var tw = [a.writerTitle, byCoShown() ? a.cowriterTitle : ''].map(function (x) { return String(x || '').trim(); }).filter(Boolean);
+    byPaintSmp('titles', tw.length ? '<span class="asf2-by-s1">' + esc(tw.join(' · ')) + '</span>' : '<span class="asf2-by-s0">No title typed</span>', !m.titles);
+    byPaintSmp('biz', m.cust ? '<span class="asf2-by-s2">' + esc(m.cust) + '</span>' : '<span class="asf2-by-s0">No Customer on this article</span>', !(a.showBusinessInByline && m.cust));
+    byPaintSeg('titles', m.titles ? '1' : '0', own(S.dirtyFields || {}, 'hideWriterTitles'), m.none);
+    byPaintSeg('biz', (a.showBusinessInByline && m.cust) ? '1' : '0', own(S.dirtyFields || {}, 'showBusinessInByline'), m.none || !m.cust);
+    var tt = q('[data-a2-by-tile="titles"]'), tb = q('[data-a2-by-tile="biz"]');
+    if (tt) tt.classList.toggle('is-changed', own(S.dirtyFields || {}, 'hideWriterTitles'));
+    if (tb) { tb.classList.toggle('is-changed', own(S.dirtyFields || {}, 'showBusinessInByline')); tb.classList.toggle('is-dis', !m.cust); }
+    var bn = q('[data-a2-by-bnote]'), bt = m.cust ? 'The article’s Customer, from chapter 1.' : 'Set a Customer in chapter 1 to use this.';
+    if (bn && bn.textContent !== bt) bn.textContent = bt;
+    var uc = q('[data-a2-by="under-cancel"]'); if (uc) uc.hidden = !(own(S.dirtyFields || {}, 'hideWriterTitles') || own(S.dirtyFields || {}, 'showBusinessInByline'));
+    // C · photo credit, badge, label
+    byPaintSeg('credit', a.showPhotoCredits ? '1' : '0', own(S.dirtyFields || {}, 'showPhotoCredits'), false);
+    var pc = q('[data-a2-by="credit-cancel"]'); if (pc) pc.hidden = !(own(S.dirtyFields || {}, 'showPhotoCredits') || own(S.dirtyFields || {}, 'photographer'));
+    var ec = q('[data-a2-by-ro="ec"]'), eh;
+    if (!a.customerId) eh = '<span class="asf2-by-rov is-off">None · no Customer on this article</span>';
+    else if (!f) eh = '<span class="asf2-by-rov is-off">Checking the client…</span>';
+    else if (!f.expertOnClient) eh = '<span class="asf2-by-rov is-off">None · ' + esc(m.cust) + ' is not an Expert Contributor</span>';
+    else eh = '<span class="asf2-by-rov">' + (m.none ? 'Off · No byline, so no badge prints' : 'Expert Contributor') + '</span><span class="asf2-by-where">Set on ' + esc(m.cust) + '’s client record (Clients tab, Expert Contributor)</span>';
+    if (ec && ec.innerHTML !== eh) ec.innerHTML = eh;
+    var lb = q('[data-a2-by-ro="label"]'), lh;
+    if (!a.isPaid) lh = '<span class="asf2-by-rov is-off">Not a paid article</span><button type="button" class="asf2-by-lnk" data-a2-jump="f:isPaid">Paid is set in chapter 1</button>';
+    else if (!m.cust) lh = '<span class="asf2-by-rov is-off">Paid, but no Customer yet</span><button type="button" class="asf2-by-lnk" data-a2-jump="f:customerId">Choose the Customer in chapter 1</button>';
+    else if (!f) lh = '<span class="asf2-by-rov is-off">Checking the label…</span>';
+    else if (!lab) lh = '<span class="asf2-by-rov is-bad">No Sponsored label found' + (f.problems && f.problems.length ? ': ' + esc(f.problems[0]) : '') + '</span>';
+    else lh = '<span class="asf2-by-rov">' + esc(lab + ' ' + m.cust) + '</span><span class="asf2-by-where">' + (f.labelFrom === 'publisher' ? 'The publisher’s own words' : 'The platform words; the publisher has none of its own') + '</span>' +
+      '<button type="button" class="asf2-by-lnk" data-a2-jump="f:isPaid">Who pays (chapter 1)</button>';
+    if (lb && lb.innerHTML !== lh) lb.innerHTML = lh;
+    // the checks, at their fields, and the count in the chapter head
+    [['has', ck.has], ['name', ck.name], ['co', ck.co], ['title', ck.title], ['tiles', ck.tiles]].forEach(function (p) {
+      var box = q('[data-a2-by-chk="' + p[0] + '"]'); if (!box) return;
+      var hh = byChecksHTML(p[1]); if (box.innerHTML !== hh) box.innerHTML = hh;
+    });
+    var n = ck.name.length + ck.co.length + ck.title.length + ck.tiles.length;
+    var cc = q('[data-a2-by-count]'), ct = n ? n + (n === 1 ? ' check to look at' : ' checks to look at') : 'No checks';
+    if (cc) { if (cc.textContent !== ct) cc.textContent = ct; cc.classList.toggle('is-on', !!n); }
+    byPaintBench();
+  }
+  function byPaintSeg(name, v, changed, dis) {
+    var g = q('[data-a2-by-seg="' + name + '"]'); if (!g) return;
+    g.classList.toggle('is-changed', !!changed);
+    Array.prototype.forEach.call(g.querySelectorAll('button'), function (b) {
+      var on = b.getAttribute('data-a2-v') === v;
+      b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.disabled = !!dis;
+    });
+  }
+  function byPaintSmp(name, html, struck) {
+    var s = q('[data-a2-by-smp="' + name + '"]'); if (!s) return;
+    if (s.innerHTML !== html) s.innerHTML = html;
+    s.classList.toggle('is-struck', !!struck);
+  }
+  function bySet(name, v) {
+    if (name === 'has') setField('noByline', v === '0');
+    else if (name === 'titles') setField('hideWriterTitles', v === '0');
+    else if (name === 'biz') setField('showBusinessInByline', v === '1');
+    else if (name === 'credit') setField('showPhotoCredits', v === '1');
+    renderByline();
+  }
+
+  /* ── V4 · recent writers on this title (ix-issue-data v1.0.229 GET /recent-writers) ── */
+  function byRecentUrl() {
+    var c = (B.cfg.tenant && B.cfg.tenant.cfg) ? (B.cfg.tenant.cfg() || {}) : {};
+    var ta = (B.cfg.tenant && B.cfg.tenant.taItemId) ? B.cfg.tenant.taItemId() : (c.taItemId || '');
+    if (!c.planList || !ta) return '';
+    return String(c.planList).replace(/\/plans(\?.*)?$/, '/recent-writers') + '?titleAdminId=' + encodeURIComponent(ta);
+  }
+  function byLoadRecent() {
+    var R = M.by.recent;
+    if (R.state) return;
+    var url = byRecentUrl();
+    if (!url) { R.state = 'error'; R.err = 'TA_CONFIG.planList or the title id is not set'; return; }
+    R.state = 'loading';
+    var mine = M;
+    fetch(url, { method: 'GET', credentials: 'omit' })
+      .then(function (r) { return r.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) {} return { r: r, j: j }; }); })
+      .then(function (x) {
+        if (M !== mine) return;
+        if (x.j && x.j.ok && Array.isArray(x.j.writers)) { R.state = 'ready'; R.list = x.j.writers; }
+        else { R.state = 'error'; R.err = (x.j && x.j.error) || ('the Data Worker answered ' + x.r.status + (x.r.status === 404 ? '; it needs ix-issue-data v1.0.229' : '')); }
+        renderByline();
+      })
+      .catch(function (e) { if (M !== mine) return; R.state = 'error'; R.err = (e && e.message) || String(e); renderByline(); });
+  }
+  function byPickRecent(i) {
+    var w = (M.by.recent.list || [])[i]; if (!w) return;
+    setField('writerName', w.name); setField('writerTitle', w.title || '');
+    syncFields(); renderByline();
+  }
+
+  /* ── V2 · the live bench: the real email tile and the real article page, cut to the headline and byline ── */
+  function benchOn() { return !!q('[data-a2-by-bench]'); }
+  function byMsg(s, t, bad) {
+    var p = q('[data-a2-by-msg="' + s + '"]'); if (!p) return;
+    p.hidden = !t; if (p.textContent !== (t || '')) p.textContent = t || '';
+    p.classList.toggle('is-bad', !!bad);
+  }
+  function byPaintBench() {
+    if (!benchOn()) return;
+    var pv = M.pv, res = pv.res;
+    // the caption: the version, and the issue it runs in
+    var cd = q('[data-a2-by-capd="email"]');
+    if (cd) {
+      var d = res && (res.designs || []).filter(function (x) { return x.id === (pv.designId || res.designId); })[0];
+      var t = d ? d.name + (res.issueDesign && res.issueDesign.designId === d.id ? ' · in ' + (res.issueDesign.issue || 'its issue') : '') : '';
+      if (cd.textContent !== t) cd.textContent = t;
+    }
+    // email
+    var clip = q('[data-a2-by-clip="email"]');
+    var msg = pv.err ? pv.err : !res ? 'Drawing the email tile…' : (res.note || '');
+    var surf = res && res.email;
+    if (!msg && (!surf || !surf.html)) msg = surf && surf.error ? 'The email tile could not be drawn: ' + surf.error : 'Nothing came back for the email tile.';
+    if (msg) { byMsg('email', msg, !!pv.err || !!(surf && surf.error)); if (clip) { clip.innerHTML = ''; clip.style.height = ''; } M.by.shown = ''; M.by.fr = null; }
+    else if (clip && M.by.shown !== surf.html) {
+      M.by.shown = surf.html;
+      var fr = document.createElement('iframe');
+      fr.className = 'asf2-by-if is-next'; fr.name = 'ix-preview';
+      fr.setAttribute('title', 'Email byline preview'); fr.setAttribute('sandbox', 'allow-same-origin');
+      fr.setAttribute('scrolling', 'no'); fr.setAttribute('tabindex', '-1');
+      fr.style.width = HC.pvWidths.email.desktop + 'px';
+      fr.addEventListener('load', function () {
+        try { fr.__pvMarks = isolateTile(fr.contentDocument); } catch (e) { fr.__pvMarks = null; }
+        Array.prototype.forEach.call(clip.querySelectorAll('iframe'), function (o) { if (o !== fr) o.remove(); });
+        fr.classList.remove('is-next'); M.by.fr = fr;
+        byRefits(fr);
+      });
+      clip.appendChild(fr);
+      fr.srcdoc = surf.html;
+    }
+    // web: the article page head
+    var wclip = q('[data-a2-by-clip="web"]');
+    if (wclip) {
+      if (!res) { byMsg('web', pv.err ? '' : 'Waiting for the preview…', false); }
+      else if (!res.articleUrl) { byMsg('web', 'The article page exists once the article is saved. Until then only the email shows here.', false); wclip.innerHTML = ''; wclip.style.height = ''; M.by.page = { url: '', state: 'none', el: null }; }
+      else if (M.by.page.url !== res.articleUrl || !M.by.page.el || !wclip.contains(M.by.page.el)) byLoadPage(wclip, res.articleUrl);
+    }
+    byApplyPage();
+    byFit();
+  }
+  function byLoadPage(wclip, url) {
+    wclip.innerHTML = '';
+    byMsg('web', 'Loading the article page…', false);
+    var fr = document.createElement('iframe');
+    fr.className = 'asf2-by-if'; fr.name = 'ix-preview';   // ix-perf-site v1.0.1 counts nothing in a frame of this name
+    fr.setAttribute('title', 'Article page byline preview'); fr.setAttribute('scrolling', 'no'); fr.setAttribute('tabindex', '-1');
+    fr.style.width = HC.pvWidths.web.desktop + 'px';
+    M.by.page = { url: url, state: 'loading', el: fr };
+    var mine = M;
+    fr.addEventListener('load', function () {
+      var tries = 0;
+      (function wait() {
+        if (M !== mine || M.by.page.el !== fr) return;
+        var doc = null;
+        try { doc = fr.contentDocument; } catch (e) { doc = null; }
+        if (!doc) { M.by.page.state = 'blocked'; byMsg('web', 'The article page is on another address, so it cannot be shown here.', true); return; }
+        var art = doc.querySelector('.ixr-art');
+        if (!art) { if (++tries < 40) { setTimeout(wait, 250); return; } M.by.page.state = 'missing'; byMsg('web', 'The article page did not draw its head (ix-article not found on it).', true); return; }
+        isolateHead(doc, art);
+        M.by.page.state = 'ready';
+        byMsg('web', '', false);
+        byApplyPage();
+        byRefits(fr);
+      })();
+    });
+    wclip.appendChild(fr);
+    fr.src = url;
+  }
+  // V7 · the page's own byline drawing (ix-article v1.0.21 window.IXArticle.byline), fed the form's unsaved byline.
+  function applyBylineTo(doc, art) {
+    var win = doc && doc.defaultView, X = win && win.IXArticle;
+    if (!X || typeof X.byline !== 'function') return 'The article page needs ix-article v1.0.21 to follow byline edits; until then it shows the saved byline.';
+    var bl = byForPage(), sig = JSON.stringify(bl);
+    if (art.__a2bySig === sig) return '';
+    art.__a2bySig = sig;
+    var old = art.querySelector('.ixr-by'), el = X.byline(bl);
+    if (old && el) old.parentNode.replaceChild(el, old);
+    else if (old) old.remove();
+    else if (el) {
+      var after = art.querySelector('.ixr-sub') || art.querySelector('.ixr-h');
+      if (after) after.parentNode.insertBefore(el, after.nextSibling); else art.insertBefore(el, art.firstChild);
+    }
+    return '';
+  }
+  function applyWordsTo(doc, art) {
+    var a = A();
+    var h = art.querySelector('.ixr-h');
+    if (h && h.textContent !== String(a.name || '')) h.textContent = String(a.name || '');
+    var subT = String(a.subtitle || '').trim(), sub = art.querySelector('.ixr-sub');
+    if (subT && !sub && h) { sub = doc.createElement('div'); sub.className = 'ixr-sub'; h.parentNode.insertBefore(sub, h.nextSibling); }
+    if (sub) { if (subT) { if (sub.textContent !== subT) sub.textContent = subT; sub.style.removeProperty('display'); } else hideEl(sub); }
+  }
+  function byApplyPage() {
+    var p = M.by.page;
+    if (!p || p.state !== 'ready' || !p.el) return;
+    var doc = null;
+    try { doc = p.el.contentDocument; } catch (e) { return; }
+    var art = doc && doc.querySelector('.ixr-art');
+    if (!art) return;
+    applyWordsTo(doc, art);
+    M.by.pageNote = applyBylineTo(doc, art);
+    byMsg('web', M.by.pageNote, false);
+  }
+  function byRefits(fr) {
+    byFit();
+    [500, 1500, 4000].forEach(function (ms) { setTimeout(function () { if (M && benchOn()) byFit(); }, ms); });
+    try {
+      var d = fr.contentDocument, t = null;
+      if (d && !d.__a2byLoads) {
+        d.__a2byLoads = true;
+        d.addEventListener('load', function () { if (t) return; t = setTimeout(function () { t = null; if (M && benchOn()) byFit(); }, 120); }, true);
+      }
+    } catch (e) {}
+  }
+  // The band to show from each frame: from the top of the headline to the bottom of the byline (or of the
+  // subtitle / headline when no byline prints), across the tile or the article column. In the frame's own pixels.
+  function byCrop(fr, isPage) {
+    var doc = null;
+    try { doc = fr.contentDocument; } catch (e) { return { err: 'blocked' }; }
+    if (!doc || !doc.body) return null;
+    var pad = HC.byPad, head, end, col;
+    if (isPage) {
+      var art = doc.querySelector('.ixr-art'); if (!art) return { err: 'column' };
+      col = (art.closest('.ixr-tile') || art).getBoundingClientRect();
+      head = art.querySelector('.ixr-h');
+      end = art.querySelector('.ixr-by') || art.querySelector('.ixr-sub') || head;
+      if (!head) return { err: 'column' };
+    } else {
+      var mk = fr.__pvMarks;
+      if (!mk || !mk.a || !mk.z) return { err: 'block' };
+      var r = doc.createRange(); r.setStartAfter(mk.a); r.setEndBefore(mk.z);
+      col = r.getBoundingClientRect();
+      head = doc.querySelector('[' + HC.byMarks.attr + '="' + HC.byMarks.head + '"]');
+      if (!head) return { err: 'marks' };
+      end = doc.querySelector('[' + HC.byMarks.attr + '="' + HC.byMarks.byline + '"]') || doc.querySelector('[' + HC.byMarks.attr + '="' + HC.byMarks.sub + '"]') || head;
+    }
+    var hr = head.getBoundingClientRect(), er = end.getBoundingClientRect();
+    var top = Math.max(col.top, hr.top - pad), bot = Math.min(col.bottom, Math.max(er.bottom, hr.bottom) + pad);
+    if (!(col.width > 20) || !(bot - top > 10)) return null;
+    return { x: col.left, y: top, w: col.width, h: bot - top };
+  }
+  function byFit() {
+    if (!benchOn()) return;
+    [['email', M.by.fr], ['web', M.by.page.state === 'ready' ? M.by.page.el : null]].forEach(function (p) {
+      var clip = q('[data-a2-by-clip="' + p[0] + '"]'), fr = p[1];
+      if (!clip || !fr || !clip.contains(fr)) return;
+      var isPage = p[0] === 'web';
+      var w = isPage ? HC.pvWidths.web.desktop : HC.pvWidths.email.desktop;
+      if (fr.style.width !== w + 'px') fr.style.width = w + 'px';
+      fr.style.height = (contentH(fr) || 200) + 'px';
+      var rc = byCrop(fr, isPage);
+      if (!rc || rc.err) {   // never the whole page instead: say so
+        fr.style.visibility = 'hidden'; clip.style.height = '';
+        byMsg(p[0], !rc ? 'The byline could not be measured on this ' + (isPage ? 'page.' : 'tile.')
+          : rc.err === 'marks' ? 'This email version has no byline marks yet, so the byline cannot be cut out. Point its DESIGNS row at the A3 template (email-… with data-ix-cut).'
+          : rc.err === 'block' ? 'The tile’s block markers were not found, so the tile cannot be shown.'
+          : 'The article column was not found on its page.', true);
+        return;
+      }
+      byMsg(p[0], isPage ? M.by.pageNote : '', false);
+      fr.style.visibility = '';
+      var D = clip.clientWidth || 300, s = D / rc.w;
+      fr.style.transform = 'scale(' + s + ') translate(' + (-rc.x) + 'px,' + (-rc.y) + 'px)';
+      clip.style.height = Math.round(rc.h * s) + 'px';
+    });
   }
 
   /* ════════════════════════════════════════════════════════════
