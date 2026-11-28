@@ -1,7 +1,15 @@
-/* ta-asf-article-v1.0.26.js */
+/* ta-asf-article-v1.0.27.js */
 /* ============================================================
-   ta-asf-article-v1.0.26.js
+   ta-asf-article-v1.0.27.js
    INBXIFY TA Studio — the Article form of the ASF (create and edit)
+
+   v1.0.27 (28 Nov 2026, ASF Rethink A3, Test 1 passed) — THE BYLINE STAYS IN VIEW; THE CEREMONY 20% SMALLER. Pairs
+   ta-asf-article-v1.0.22.css. Jeff, 28 Nov: "dial it back" about 20%, and keep the byline fixed at the top while the
+   settings under it scroll. The marquee pins under the form's header row while chapter 3 scrolls, and leaves with the
+   chapter. This file measures the header row (byPinTop) so the pinned byline sits just under it. The sizes are CSS.
+   Nothing else changed.
+
+   v1.0.26 header follows.
 
    v1.0.26 (28 Nov 2026, ASF Rethink A3 · The byline) — THE BYLINE CHAPTER. Pairs ta-asf-article-v1.0.21.css, ta-asf
    v1.12.22 (No byline saved and read back), ix-issue-data v1.0.229 (No byline, the byline facts, /recent-writers),
@@ -467,7 +475,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.0.26';
+  var VERSION = '1.0.27';
 
   /* ── HC · provisional hardcoding entries (doc-maintenance chat
         assigns real numbers). Each is a platform constant, never a
@@ -3611,7 +3619,7 @@
   function pvBind() {
     var sc = scroller();
     if (sc && !sc.__a2pv) { sc.__a2pv = true; sc.addEventListener('scroll', function () { if (pvOn()) pvTop(); }, { passive: true }); }
-    if (!window.__a2pvResize) { window.__a2pvResize = true; window.addEventListener('resize', function () { if (M && pvOn()) { pvTop(); pvFit(); } if (M && benchOn()) byFit(); }); }   // v1.0.26 bench
+    if (!window.__a2pvResize) { window.__a2pvResize = true; window.addEventListener('resize', function () { if (M && pvOn()) { pvTop(); pvFit(); } if (M && benchOn()) { byPinTop(); byFit(); } }); }   // v1.0.26 bench; v1.0.27 pin
   }
   function pvHTML() {
     return '<aside class="asf2-pv" data-a2-pv hidden aria-label="Preview">' +
@@ -3773,8 +3781,16 @@
   }
 
   /* ── painting ── */
+  // v1.0.27 — the pinned byline sits just under the form's header row (its height varies with the title's name).
+  function byPinTop() {
+    var cx = S.overlay && S.overlay.querySelector('[data-a2-cx]'), r = rootEl();
+    if (!cx || !r) return;
+    var h = Math.round(cx.getBoundingClientRect().height) + 'px';
+    if (r.style.getPropertyValue('--a2-pin-top') !== h) r.style.setProperty('--a2-pin-top', h);
+  }
   function renderByline() {
     if (!q('[data-a2-by-mq]')) return;
+    byPinTop();   // v1.0.27
     var a = A(), m = byModel(), f = byFacts(), ck = byChecks();
     // co-writer rows (built only when they change shape, so typing keeps focus)
     var co = q('[data-a2-by-co]'), want = byCoShown() ? 'open' : (byNone() ? 'shut-none' : 'shut');

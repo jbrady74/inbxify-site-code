@@ -1,3 +1,12 @@
+/* ta-asf-article-v1.0.22.css
+   v1.0.22 (28 Nov 2026, ASF Rethink A3, Test 1) — THE BYLINE PINS; 20% SMALLER. Pairs ta-asf-article v1.0.27. Jeff,
+   28 Nov: dial the ceremony back about 20%, and keep the byline in view while the settings under it scroll.
+     · .asf2-by-mq is sticky: it stays under the form's header row (top = --a2-pin-top, set by the JS) while chapter 3
+       scrolls, then leaves with the chapter. A soft shadow under it marks the edge.
+     · Marquee about 20% smaller: name 40 → 32 px token, padding, height, side facts 380 → 352 px.
+     · The bench's pictures are 80% of their box, centred (the box keeps its width).
+   Tokens only. Contrast: no new failures. Everything else is v1.0.21 unchanged.
+*/
 /* ta-asf-article-v1.0.21.css
    v1.0.21 (28 Nov 2026, ASF Rethink A3 · The byline) — THE BYLINE CHAPTER. Pairs ta-asf-article v1.0.26. Section
    "A3 · THE BYLINE" at the end of the file:
@@ -945,22 +954,23 @@
 .asf2[class] .asf2-ch--by .asf2-ch-b{padding-top:var(--ix-sp-16);}
 
 /* the marquee */
-.asf2[class] .asf2-by-mq{display:flex;align-items:center;gap:var(--ix-sp-32);background:var(--ix-cream-deep) !important;border-radius:var(--ix-radius);
-  padding:var(--ix-sp-24) var(--ix-sp-32);min-height:140px;box-sizing:border-box;}
+.asf2[class] .asf2-by-mq{display:flex;align-items:center;gap:var(--ix-sp-24);background:var(--ix-cream-deep) !important;border-radius:var(--ix-radius);
+  padding:var(--ix-sp-16) var(--ix-sp-24);min-height:112px;box-sizing:border-box;
+  position:sticky;top:var(--a2-pin-top,0px);z-index:30;box-shadow:var(--ix-shadow-sm);}   /* v1.0.22: pinned */
 .asf2[class] .asf2-by-mq-names{flex:1;min-width:0;}
 .asf2[class] .asf2-by-mq-ec{display:inline-block;border:1px solid var(--ix-gold);color:var(--ix-warn);background:var(--ix-surface) !important;border-radius:var(--ix-radius-sm);
   font-family:var(--ix-font-caps);font-size:var(--ix-fs-tiny);font-weight:700;letter-spacing:1.4px;text-transform:uppercase;padding:4px 9px;margin-bottom:var(--ix-sp-8);}
 .asf2[class] .asf2-by-mq-by{font-family:var(--ix-font-caps);font-size:var(--ix-fs-label);font-weight:700;letter-spacing:2.2px;text-transform:uppercase;color:var(--ix-text-light);}
-.asf2[class] .asf2-by-mq-name{font-family:var(--ix-font-display);font-size:var(--ix-fs-40);font-weight:600;line-height:1.08;color:var(--ix-text-dark);overflow-wrap:anywhere;}
+.asf2[class] .asf2-by-mq-name{font-family:var(--ix-font-display);font-size:var(--ix-fs-32);font-weight:600;line-height:1.08;color:var(--ix-text-dark);overflow-wrap:anywhere;}
 .asf2[class] .asf2-by-mq-amp{color:var(--ix-warn);padding:0 var(--ix-sp-8);font-weight:400;}
-.asf2[class] .asf2-by-mq-line{font-size:var(--ix-fs-row);color:var(--ix-text-mid);margin-top:var(--ix-sp-8);}
+.asf2[class] .asf2-by-mq-line{font-size:var(--ix-fs-body);color:var(--ix-text-mid);margin-top:var(--ix-sp-4);}
 .asf2[class] .asf2-by-mq-biz{font-family:var(--ix-font-caps);font-size:var(--ix-fs-small);font-weight:700;letter-spacing:1.8px;text-transform:uppercase;color:var(--ix-text-dark);margin-top:var(--ix-sp-8);}
-.asf2[class] .asf2-by-mq-empty{font-family:var(--ix-font-display);font-size:var(--ix-fs-32);color:var(--ix-text-light);font-style:italic;}
-.asf2[class] .asf2-by-mq-none{font-family:var(--ix-font-display);font-size:var(--ix-fs-32);color:var(--ix-text-dark);}
+.asf2[class] .asf2-by-mq-empty{font-family:var(--ix-font-display);font-size:var(--ix-fs-24);color:var(--ix-text-light);font-style:italic;}
+.asf2[class] .asf2-by-mq-none{font-family:var(--ix-font-display);font-size:var(--ix-fs-24);color:var(--ix-text-dark);}
 .asf2[class] .asf2-by-mq-why{font-size:var(--ix-fs-body);color:var(--ix-text-mid);margin-top:var(--ix-sp-4);}
-.asf2[class] .asf2-by-mq-side{flex:none;width:380px;display:flex;flex-direction:column;gap:var(--ix-sp-8);}
+.asf2[class] .asf2-by-mq-side{flex:none;width:352px;display:flex;flex-direction:column;gap:var(--ix-sp-4);}
 .asf2[class] .asf2-by-fact{display:flex;align-items:center;gap:var(--ix-sp-12);background:var(--ix-surface) !important;border:1px solid var(--ix-border);border-radius:var(--ix-radius-sm);
-  padding:var(--ix-sp-8) var(--ix-sp-12);font-size:var(--ix-fs-cell);color:var(--ix-text-dark);white-space:nowrap;min-width:0;}
+  padding:var(--ix-sp-4) var(--ix-sp-12);font-size:var(--ix-fs-small);color:var(--ix-text-dark);white-space:nowrap;min-width:0;}
 .asf2[class] .asf2-by-fact b{flex:none;width:84px;font-family:var(--ix-font-caps);font-size:var(--ix-fs-tiny);letter-spacing:1.3px;text-transform:uppercase;color:var(--ix-text-mid);}
 .asf2[class] .asf2-by-fact span{overflow:hidden;text-overflow:ellipsis;min-width:0;}
 .asf2[class] .asf2-by-fact.is-off span{color:var(--ix-text-light);}
@@ -972,7 +982,7 @@
   letter-spacing:1.3px;text-transform:uppercase;color:var(--ix-text-mid);white-space:nowrap;min-width:0;}
 .asf2[class] .asf2-by-live{width:8px;height:8px;border-radius:50%;background:var(--ix-ok);flex:none;}
 .asf2[class] .asf2-by-capd{margin-left:auto;font-family:var(--ix-font-body);text-transform:none;letter-spacing:0;font-weight:400;color:var(--ix-text-light);overflow:hidden;text-overflow:ellipsis;min-width:0;}
-.asf2[class] .asf2-by-clip{position:relative;overflow:hidden;background:var(--ix-surface) !important;border-radius:var(--ix-radius-sm);width:100%;}
+.asf2[class] .asf2-by-clip{position:relative;overflow:hidden;background:var(--ix-surface) !important;border-radius:var(--ix-radius-sm);width:80%;margin:0 auto;}   /* v1.0.22: 80% */
 .asf2[class] .asf2-by-clip:empty{display:none;}
 .asf2[class] .asf2-by-if{position:absolute;left:0;top:0;border:0;transform-origin:0 0;background:var(--ix-surface);}
 .asf2[class] .asf2-by-if.is-next{visibility:hidden;}
@@ -1050,5 +1060,5 @@
   font-family:var(--ix-font-body);font-size:var(--ix-fs-small);font-weight:700;cursor:pointer;white-space:nowrap;}
 
 @media (max-width:1180px){
-  .asf2[class] .asf2-by-mq-side{width:260px;}
+  .asf2[class] .asf2-by-mq-side{width:240px;}
 }
