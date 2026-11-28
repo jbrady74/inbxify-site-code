@@ -1,5 +1,7 @@
-/* ix-ad-thumb-v1.0.0.js
+/* ix-ad-thumb-v1.0.1.js
    ─────────────────────────────────────────────────────────────────────────────
+   v1.0.1 (28 Nov 2026, Ad Maker Build S6) — the thumbnail carries ix-own, so the T-A page's white wildcard
+     (title-admin-page-design, section.publisher-wrapper *) leaves its grey bars and frames alone. CSS v1.0.1 = v1.0.0.
    v1.0.0 (28 Nov 2026, Ad Maker Build S6) — EVERY AD THUMBNAIL IN ITS OWN SHAPE, NEVER BLANK.
 
    Jeff (28 Nov): the small picture on a Task list row must show the ad as what it is — a text ad as a text ad, a
@@ -18,14 +20,14 @@
      IxAdThumb.html({ shape: 'banner'|'sidebar'|'splash'|'text'|'', src: url, dims: { w, h },
                       text: { title, text, meta }, biz: 'Bfree Boutique', code: 'BA', alt: '' })
 
-   NEEDS: ix-ad-thumb-v1.0.0.css; ix-tokens v1.0.6.
+   NEEDS: ix-ad-thumb-v1.0.1.css; ix-tokens v1.0.6.
    HARDCODING (provisional, numbered at close): HC-P-AMS6-13 the slot size (132 × 72, in the CSS and SLOT below,
    kept equal) and the words "No shape" / "not made yet".
    ───────────────────────────────────────────────────────────────────────────── */
 (function () {
   'use strict';
   if (window.IxAdThumb) return;
-  var VERSION = '1.0.0';
+  var VERSION = '1.0.1';
   var SLOT = { w: 132, h: 72 };   // HC-P-AMS6-13 · equal to .ix-ad-thumb in the CSS
   var WORDS = { noShape: 'No shape', notMade: 'not made yet' };
   var CODES = { banner: 'BA', sidebar: 'SB', splash: 'SPL', text: 'TXA' };
@@ -39,10 +41,10 @@
   function html(o) {
     o = o || {};
     var sh = o.shape || '', code = o.code || CODES[sh] || '';
-    if (!sh && !o.src && !o.imgAttrs) return '<span class="ix-ad-thumb is-none"><span class="ix-at-empty">' + WORDS.noShape + '</span></span>';
+    if (!sh && !o.src && !o.imgAttrs) return '<span class="ix-ad-thumb ix-own is-none"><span class="ix-at-empty">' + WORDS.noShape + '</span></span>';
     if (sh === 'text') {
       var t = o.text || {}, has = !!(t.title || t.text);
-      return '<span class="ix-ad-thumb is-text" title="' + esc(t.title || o.alt || '') + '"><span class="ix-at-card">' +
+      return '<span class="ix-ad-thumb ix-own is-text" title="' + esc(t.title || o.alt || '') + '"><span class="ix-at-card">' +
         '<span class="eb">' + esc(o.biz || code) + '</span>' +
         (has ? '<b>' + esc(t.title || '') + '</b><span class="tx">' + esc(t.text || '') + '</span>' + (t.meta ? '<span class="mt">' + esc(t.meta) + '</span>' : '')
              : '<span class="bar w1"></span><span class="bar w2"></span><span class="bar w3"></span>') +
@@ -52,7 +54,7 @@
     // o.imgAttrs: a caller that fills the picture later (e.g. In Canva rows, ix-canva PNG) passes its own attributes;
     // until the picture arrives (or if it never does) the shape code shows in the frame, never a blank box.
     var img = (o.src || o.imgAttrs) ? '<img' + (o.src ? ' src="' + esc(o.src) + '"' : '') + ' alt="' + esc(o.alt || '') + '"' + (o.imgAttrs || '') + '>' : '';
-    return '<span class="ix-ad-thumb is-' + esc(sh) + '"><span class="ix-at-frame"' + st + '>' +
+    return '<span class="ix-ad-thumb ix-own is-' + esc(sh) + '"><span class="ix-at-frame"' + st + '>' +
       '<span class="ix-at-code">' + esc(code) + '<small>' + WORDS.notMade + '</small></span>' + img +
       '</span></span>';
   }

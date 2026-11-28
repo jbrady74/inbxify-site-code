@@ -1,4 +1,4 @@
-/* ix-ad-thumb-v1.0.0.css — every ad thumbnail in its own shape, in one fixed slot (UX-030). Token values only.
+/* ix-ad-thumb-v1.0.1.css (v1.0.0 unchanged; the JS adds .ix-own) — every ad thumbnail in its own shape, in one fixed slot (UX-030). Token values only.
    The slot (132 × 72) equals SLOT in ix-ad-thumb-v1.0.0.js (HC-P-AMS6-13). */
 .ix-ad-thumb, .ix-ad-thumb * { box-sizing: border-box; }
 .ix-ad-thumb { width: 132px; height: 72px; flex: none; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; overflow: hidden; }

@@ -1,4 +1,4 @@
-/* ix-save-rail-v1.0.0.css — the one save rail (rail A, ink; Jeff 28 Nov). Token values only.
+/* ix-save-rail-v1.0.1.css (v1.0.0 unchanged; the JS adds .ix-own) — the one save rail (rail A, ink; Jeff 28 Nov). Token values only.
    Full width, fixed to the bottom of the window, above everything (UX-031). The page keeps room for it. */
 body:has(.ix-save-rail) { padding-bottom: 76px !important; }
 .ix-save-rail, .ix-save-rail * { box-sizing: border-box; }

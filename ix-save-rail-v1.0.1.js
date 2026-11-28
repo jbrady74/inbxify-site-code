@@ -1,5 +1,8 @@
-/* ix-save-rail-v1.0.0.js
+/* ix-save-rail-v1.0.1.js
    ─────────────────────────────────────────────────────────────────────────────
+   v1.0.1 (28 Nov 2026, Ad Maker Build S6) — THE RAIL CARRIES ix-own. On the T-A page, title-admin-page-design paints
+     everything inside section.publisher-wrapper white unless it is .ix-own (UX-015's opt-out), so v1.0.0's rail came
+     out white there (seen in Chrome on the branch preview). The rail and its pop-ups now opt out. CSS v1.0.1 is v1.0.0.
    v1.0.0 (28 Nov 2026, Ad Maker Build S6) — ONE SAVE RAIL FOR EVERY FORM.
 
    Jeff's ruling (28 Nov, ASF Rethink A1, "rail A, ink"): every form ends with one full-width ink bar fixed to the
@@ -31,14 +34,14 @@
 
    Missing items stop Save only if the form says so (save.disabled); the count never includes done items.
 
-   NEEDS: ix-save-rail-v1.0.0.css; ix-tokens v1.0.6 (+ portal look) for the ink colours.
+   NEEDS: ix-save-rail-v1.0.1.css; ix-tokens v1.0.6 (+ portal look) for the ink colours.
    HARDCODING (provisional, numbered at close): HC-P-AMS6-12 the rail's words "missing", "Complete",
    "Show what's left", "Hide what's left", "Optional".
    ───────────────────────────────────────────────────────────────────────────── */
 (function () {
   'use strict';
   if (window.IxSaveRail) return;
-  var VERSION = '1.0.0';
+  var VERSION = '1.0.1';
   var WORDS = { missing: '{n} missing', complete: '✓ Complete', show: 'Show what’s left', hide: 'Hide what’s left', optional: 'Optional', pick: 'Pick one' };   // HC-P-AMS6-12
   var RING_C = 106.8;   // 2πr, r = 17
   var ST = {};          // key → 'left' | 'choice' | ''
@@ -53,7 +56,7 @@
     var items = (o.ready && o.ready.items) || [], hard = items.filter(function (i) { return !i.soft; }), done = hard.filter(function (i) { return i.ok; }).length, miss = hard.length - done;
     if (!o.ready || !items.length) open = open === 'left' ? '' : open;
     if (!o.choice) open = open === 'choice' ? '' : open;
-    h += '<div class="ix-save-rail' + (open ? ' is-' + open : '') + '" data-ixsr="' + esc(key) + '" role="region" aria-label="Save">';
+    h += '<div class="ix-save-rail ix-own' + (open ? ' is-' + open : '') + '" data-ixsr="' + esc(key) + '" role="region" aria-label="Save">';
     // pop-ups, opening upward
     if (o.ready && items.length) {
       h += '<div class="ix-sr-pop ix-sr-leftpop">' + items.map(function (i) {
