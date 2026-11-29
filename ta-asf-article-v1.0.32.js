@@ -1,7 +1,17 @@
-/* ta-asf-article-v1.0.31.js */
+/* ta-asf-article-v1.0.32.js */
 /* ============================================================
-   ta-asf-article-v1.0.31.js
+   ta-asf-article-v1.0.32.js
    INBXIFY TA Studio — the Article form of the ASF (create and edit)
+
+   v1.0.32 (29 Nov 2026, ASF Rethink A3, Jeff) — "SECTION", AND CANCEL CHANGES THAT ALWAYS CANCELS. Same CSS
+   (ta-asf-article-v1.0.23.css). Pairs ix-issue-data v1.0.230, as v1.0.31 did.
+     1 · The form's words say "Section 1", not "chapter 1" (Jeff: change the word "Chapter" to "Section").
+     2 · Cancel changes put the form's values back but could leave a box showing the old typing: a field that still had
+         the focus was skipped by the repaint (it never rewrites the box you are typing in), so its words stayed on
+         screen and the next key made the change again. Cancel now takes the focus out of the form first and repaints
+         every box. Also: the body editor's reloaded text is taken as the saved body, so reloading it no longer counts
+         as a change; an opened co-writer row that holds nothing closes again.
+   v1.0.31 header follows.
 
    v1.0.31 (29 Nov 2026, ASF Rethink A3, Jeff "now") — EVERY PHOTO OF THE ARTICLE. Same CSS (ta-asf-article-v1.0.23.css).
    Pairs ix-issue-data v1.0.230. "This article's photos" was built from the MEDIA list Webflow prints on the page, which
@@ -2506,6 +2516,8 @@
     if (M.lastBodyFromTrix === null || want === M.lastBodyFromTrix) return;
     M.lastBodyFromTrix = want;
     try { t.editor.loadHTML(want); } catch (err) { B.warn('body reload failed', err); }
+    // v1.0.32 — back to the saved body (Cancel changes): the editor's own form of it is the saved body.
+    if (want === (M.base.bodyHtml || '')) M.trixBaseline = t.innerHTML;
   }
 
   function onMouseDown(e) {
@@ -2727,6 +2739,9 @@
   }
 
   function cancelAll() {
+    // v1.0.32 — a box that keeps the focus is never repainted, so take the focus out of the form first.
+    var ae = document.activeElement, root = rootEl();
+    if (ae && root && root.contains(ae) && ae.blur) { try { ae.blur(); } catch (e) {} }
     var a = A();
     FIELD_KEYS.forEach(function (k) { a[k] = clone(M.base[k]); });
     ['sectionName', 'productName', 'mnlsName', 'customerName'].forEach(function (k) { a[k] = M.base[k] || ''; });
@@ -2744,6 +2759,7 @@
     M.trayPref = null;
     M.kindOpen = false;   // v1.0.14
     M.ctaOn = M.ctaBase;  // v1.0.14
+    if (M.by && !(M.base.cowriterName || M.base.cowriterTitle)) M.by.coOpen = false;   // v1.0.32
     B.render();
     B.toast(S.mode === 'create' ? 'Back to how this form opened' : 'Reverted to the saved version', 'info');
   }
@@ -3956,7 +3972,7 @@
     var tt = q('[data-a2-by-tile="titles"]'), tb = q('[data-a2-by-tile="biz"]');
     if (tt) tt.classList.toggle('is-changed', own(S.dirtyFields || {}, 'hideWriterTitles'));
     if (tb) { tb.classList.toggle('is-changed', own(S.dirtyFields || {}, 'showBusinessInByline')); tb.classList.toggle('is-dis', !m.cust); }
-    var bn = q('[data-a2-by-bnote]'), bt = m.cust ? 'The article’s Customer, from chapter 1.' : 'Set a Customer in chapter 1 to use this.';
+    var bn = q('[data-a2-by-bnote]'), bt = m.cust ? 'The article’s Customer, from Section 1.' : 'Set a Customer in Section 1 to use this.';
     if (bn && bn.textContent !== bt) bn.textContent = bt;
     var uc = q('[data-a2-by="under-cancel"]'); if (uc) uc.hidden = !(own(S.dirtyFields || {}, 'hideWriterTitles') || own(S.dirtyFields || {}, 'showBusinessInByline'));
     // C · photo credit, badge, label
@@ -3969,12 +3985,12 @@
     else eh = '<span class="asf2-by-rov">' + (m.none ? 'Off · No byline, so no badge prints' : 'Expert Contributor') + '</span><span class="asf2-by-where">Set on ' + esc(m.cust) + '’s client record (Clients tab, Expert Contributor)</span>';
     if (ec && ec.innerHTML !== eh) ec.innerHTML = eh;
     var lb = q('[data-a2-by-ro="label"]'), lh;
-    if (!a.isPaid) lh = '<span class="asf2-by-rov is-off">Not a paid article</span><button type="button" class="asf2-by-lnk" data-a2-jump="f:isPaid">Paid is set in chapter 1</button>';
-    else if (!m.cust) lh = '<span class="asf2-by-rov is-off">Paid, but no Customer yet</span><button type="button" class="asf2-by-lnk" data-a2-jump="f:customerId">Choose the Customer in chapter 1</button>';
+    if (!a.isPaid) lh = '<span class="asf2-by-rov is-off">Not a paid article</span><button type="button" class="asf2-by-lnk" data-a2-jump="f:isPaid">Paid is set in Section 1</button>';
+    else if (!m.cust) lh = '<span class="asf2-by-rov is-off">Paid, but no Customer yet</span><button type="button" class="asf2-by-lnk" data-a2-jump="f:customerId">Choose the Customer in Section 1</button>';
     else if (!f) lh = '<span class="asf2-by-rov is-off">Checking the label…</span>';
     else if (!lab) lh = '<span class="asf2-by-rov is-bad">No Sponsored label found' + (f.problems && f.problems.length ? ': ' + esc(f.problems[0]) : '') + '</span>';
     else lh = '<span class="asf2-by-rov">' + esc(lab + ' ' + m.cust) + '</span><span class="asf2-by-where">' + (f.labelFrom === 'publisher' ? 'The publisher’s own words' : 'The platform words; the publisher has none of its own') + '</span>' +
-      '<button type="button" class="asf2-by-lnk" data-a2-jump="f:isPaid">Who pays (chapter 1)</button>';
+      '<button type="button" class="asf2-by-lnk" data-a2-jump="f:isPaid">Who pays (Section 1)</button>';
     if (lb && lb.innerHTML !== lh) lb.innerHTML = lh;
     // the checks, at their fields, and the count in the chapter head
     [['has', ck.has], ['name', ck.name], ['co', ck.co], ['title', ck.title], ['tiles', ck.tiles]].forEach(function (p) {
