@@ -1,7 +1,17 @@
-/* ta-asf-article-v1.0.33.js */
+/* ta-asf-article-v1.0.34.js */
 /* ============================================================
-   ta-asf-article-v1.0.33.js
+   ta-asf-article-v1.0.34.js
    INBXIFY TA Studio — the Article form of the ASF (create and edit)
+
+   v1.0.34 (29 Nov 2026, ASF Rethink A3) — THE ⓘ SHOWS THE RUNNING VERSION; THE LIT PREVIEW BUTTON STAYS READABLE.
+   Pairs ta-asf-article-v1.0.25.css.
+     1 · VERSION was a typed '1.0.30' that v1.0.31 to v1.0.33 never bumped, so the ⓘ said 1.0.30 while 1.0.33 ran
+         (Jeff's screenshot, 29 Nov). It is now read from this file's own name as the page loaded it; the typed value
+         is only the fall-back, and is this version.
+     2 · CSS v1.0.25: under the mouse, the lit rail button (Email or Web) took the dark hover fill with its dark words,
+         so it read as blank. A lit button keeps its white fill.
+   Nothing else changed.
+   v1.0.33 header follows.
 
    v1.0.33 (29 Nov 2026, ASF Rethink A3, Jeff "fix Preview panel") — THE FORM MAKES ROOM FOR THE PREVIEW PANEL.
    Pairs ta-asf-article-v1.0.24.css. The Preview panel (A2's panel B, 784 px, fixed at the right) lay over the form, so
@@ -536,7 +546,15 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.0.30';
+  // v1.0.34 — read from this file's name (…/ta-asf-article-vX.Y.Z.js); the typed value is only the fall-back.
+  var VERSION = (function () {
+    try {
+      var src = (document.currentScript && document.currentScript.src) || '';
+      var m = /ta-asf-article-v(\d+\.\d+\.\d+)\.js/.exec(src);
+      if (m) return m[1];
+    } catch (e) {}
+    return '1.0.34';
+  })();
 
   /* ── HC · provisional hardcoding entries (doc-maintenance chat
         assigns real numbers). Each is a platform constant, never a

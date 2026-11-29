@@ -1,4 +1,4 @@
-/* ta-asf-article-v1.0.24.css
+/* ta-asf-article-v1.0.25.css
    v1.0.23 (28 Nov 2026, ASF Rethink A3, Test 1b) — THE REAL PREVIEWS PIN. Pairs ta-asf-article v1.0.28. Jeff, 28 Nov:
    the email and web previews are what must stay in view.
      · .asf2-by-bench is sticky under the form's header row (top = --a2-pin-top) while chapter 3 scrolls: the two
@@ -938,7 +938,7 @@
 .asf2[class] .asf2-rail .asf2-rail-pv{display:flex;align-items:center;gap:var(--ix-sp-8);flex:none;}
 .asf2[class] .asf2-rail .asf2-rail-pv-l{font-size:var(--ix-fs-small);font-weight:700;color:var(--ix-ink-text);margin-right:var(--ix-sp-4);}
 .asf2[class] .asf2-rbtn--pv{width:96px;background:transparent !important;color:var(--ix-text-invert);border:1.5px solid var(--ix-ink-text);}
-.asf2[class] .asf2-rbtn--pv:hover:not(:disabled){background:var(--ix-ink-hover) !important;}
+.asf2[class] .asf2-rbtn--pv:hover:not(:disabled):not(.is-on){background:var(--ix-ink-hover) !important;}   /* v1.0.25: a lit button keeps its white fill */
 .asf2[class] .asf2-rbtn--pv.is-on{background:var(--ix-text-invert) !important;color:var(--ix-teal-deep);border-color:var(--ix-text-invert);}
 /* the article page head while it loads: one line, no frame */
 .asf2[class] .asf2-pv-box.is-wait .asf2-pv-if{visibility:hidden;}
@@ -1084,3 +1084,6 @@
 @media (min-width:1600px){
   .asf2.asf2-shell.ix-surface-scope.asf2--pv[class]{padding-right:calc(784px + var(--ix-sp-16));}
 }
+
+/* v1.0.25 (29 Nov 2026, ASF Rethink A3) — pairs ta-asf-article-v1.0.34.js. The lit rail preview button (Email or Web)
+   keeps its white fill under the mouse; the hover fill gave it dark words on dark (above, .asf2-rbtn--pv:hover). */
