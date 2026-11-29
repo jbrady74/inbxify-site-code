@@ -1,7 +1,14 @@
-/* ta-asf-article-v1.0.29.js */
+/* ta-asf-article-v1.0.30.js */
 /* ============================================================
-   ta-asf-article-v1.0.29.js
+   ta-asf-article-v1.0.30.js
    INBXIFY TA Studio — the Article form of the ASF (create and edit)
+
+   v1.0.30 (28 Nov 2026, ASF Rethink A3, Test 1c passed) — THE EMAIL AND WEB BOXES ARE ONE HEIGHT. Same CSS
+   (ta-asf-article-v1.0.23.css). Jeff, 28 Nov: "make the two email and web the same height". Both white areas take
+   the taller one's height, each byline centred in its own; when a box shows a message instead (No byline, loading),
+   the two boxes still match. Nothing else changed.
+
+   v1.0.29 header follows.
 
    v1.0.29 (28 Nov 2026, ASF Rethink A3, Test 1c) — ONLY THE BYLINE BAND SHOWS. Same CSS (ta-asf-article-v1.0.23.css).
    Jeff's screenshot, 28 Nov: grey bars beside the pinned email and web previews. The cut hid what was above and below
@@ -500,7 +507,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.0.29';
+  var VERSION = '1.0.30';
 
   /* ── HC · provisional hardcoding entries (doc-maintenance chat
         assigns real numbers). Each is a platform constant, never a
@@ -4104,6 +4111,7 @@
   }
   function byFit() {
     if (!benchOn()) return;
+    var shown = [];   // v1.0.30: { clip, fr, h, t } for each box that shows a band, made one height below
     [['email', M.by.fr], ['web', M.by.page.state === 'ready' ? M.by.page.el : null]].forEach(function (p) {
       var clip = q('[data-a2-by-clip="' + p[0] + '"]'), fr = p[1];
       if (!clip || !fr || !clip.contains(fr)) return;
@@ -4130,11 +4138,25 @@
       var box = clip.parentNode, D = Math.round(((box && box.clientWidth) || 330) * 0.9) || 300;           // v1.0.29: 90% of the box at most
       var s = Math.min(1, D / rc.w), ox = 0;                                                                      // v1.0.28: real size
       clip.style.width = Math.round(rc.w * s) + 'px';                                                             // v1.0.29: the clip is as wide as what it shows, centred by CSS
-      fr.style.transform = 'translate(' + ox + 'px,0) scale(' + s + ') translate(' + (-rc.x) + 'px,' + (-rc.y) + 'px)';
+      var t = 'scale(' + s + ') translate(' + (-rc.x) + 'px,' + (-rc.y) + 'px)';
       var fw = parseFloat(fr.style.width) || w, fh = parseFloat(fr.style.height) || 0;   // v1.0.29: nothing beside the band shows
       fr.style.clipPath = 'inset(' + Math.max(0, rc.y) + 'px ' + Math.max(0, fw - rc.x - rc.w) + 'px ' + Math.max(0, fh - rc.y - rc.h) + 'px ' + Math.max(0, rc.x) + 'px)';
-      clip.style.height = Math.round(rc.h * s) + 'px';
+      shown.push({ clip: clip, fr: fr, h: Math.round(rc.h * s), t: t });
     });
+    // v1.0.30 — one height for both white areas, each band centred in its own
+    var H = 0;
+    shown.forEach(function (x) { H = Math.max(H, x.h); });
+    shown.forEach(function (x) {
+      var oy = Math.round((H - x.h) / 2);
+      x.fr.style.transform = 'translate(0,' + oy + 'px) ' + x.t;
+      x.clip.style.height = H + 'px';
+    });
+    // and the two boxes match even when one shows a message instead of a band
+    var bx = qa('[data-a2-by-bx]');
+    bx.forEach(function (b) { b.style.minHeight = ''; });
+    var BH = 0;
+    bx.forEach(function (b) { BH = Math.max(BH, b.offsetHeight); });
+    if (BH) bx.forEach(function (b) { b.style.minHeight = BH + 'px'; });
   }
 
   /* ════════════════════════════════════════════════════════════
