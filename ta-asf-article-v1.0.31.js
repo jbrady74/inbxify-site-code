@@ -1,7 +1,34 @@
-/* ta-asf-article-v1.0.28.js */
+/* ta-asf-article-v1.0.31.js */
 /* ============================================================
-   ta-asf-article-v1.0.28.js
+   ta-asf-article-v1.0.31.js
    INBXIFY TA Studio — the Article form of the ASF (create and edit)
+
+   v1.0.31 (29 Nov 2026, ASF Rethink A3, Jeff "now") — EVERY PHOTO OF THE ARTICLE. Same CSS (ta-asf-article-v1.0.23.css).
+   Pairs ix-issue-data v1.0.230. "This article's photos" was built from the MEDIA list Webflow prints on the page, which
+   holds 100 rows at most (Jeff's console, 29 Nov: "MEDIA on page: 100"), so an article's older photos were left off
+   without a word. On open the form now asks the Data Worker (GET /media?photo=1&article=) for every photo of the
+   article: Main, the body's photos, the gallery, every MEDIA row linked to the article, and the photos its inset photos
+   were made from. They join the tray with their captions, alt text and crops. A photo the article points at that
+   MEDIA does not hold (or holds archived) is named under the tray head with where it is used, never dropped quietly;
+   so is a failed read. A new article has only the photos added in this visit. Nothing else changed.
+
+   v1.0.30 header follows.
+
+   v1.0.30 (28 Nov 2026, ASF Rethink A3, Test 1c passed) — THE EMAIL AND WEB BOXES ARE ONE HEIGHT. Same CSS
+   (ta-asf-article-v1.0.23.css). Jeff, 28 Nov: "make the two email and web the same height". Both white areas take
+   the taller one's height, each byline centred in its own; when a box shows a message instead (No byline, loading),
+   the two boxes still match. Nothing else changed.
+
+   v1.0.29 header follows.
+
+   v1.0.29 (28 Nov 2026, ASF Rethink A3, Test 1c) — ONLY THE BYLINE BAND SHOWS. Same CSS (ta-asf-article-v1.0.23.css).
+   Jeff's screenshot, 28 Nov: grey bars beside the pinned email and web previews. The cut hid what was above and below
+   the byline but not what was beside it (the email shell's margins, the page's columns). Each frame is now clipped to
+   the band itself (clip-path), across the tile or the article column, shown at real size (never enlarged), and the
+   white box around it is exactly as wide as the band, centred on the cream ground.
+   Nothing else changed.
+
+   v1.0.28 header follows.
 
    v1.0.28 (28 Nov 2026, ASF Rethink A3, Test 1b) — THE REAL PREVIEWS PIN, CUT TO THE BYLINE; PHOTO CREDIT TO
    PICTURES. Pairs ta-asf-article-v1.0.23.css. Jeff, 28 Nov: what must stay in view is the email and the web as
@@ -491,7 +518,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.0.28';
+  var VERSION = '1.0.30';
 
   /* ── HC · provisional hardcoding entries (doc-maintenance chat
         assigns real numbers). Each is a platform constant, never a
@@ -651,6 +678,7 @@
       modalOpen: false,
       // v1.0.11 — photo facts from the Data Worker, and crop recipes.
       photo: { facts: null, asked: '', loading: false, err: '' },
+      artPhotos: { state: '', ids: [], where: {}, missing: [], err: '' },   // v1.0.31 — every photo of the article (Data Worker)
       recBase: {},         // mediaId -> recipe as opened / last saved (object or null)
       recCur: {},          // mediaId -> recipe now (object or null)
       ogAtBase: null,      // the OG crop position the article opened with (null = not yet known)
@@ -728,6 +756,16 @@
         printMatch: m.printMatch || prev.printMatch || null,
         captionFromPrint: !!(m.captionFromPrint || prev.captionFromPrint)
       };
+    });
+    // v1.0.31 — photos the Data Worker found that the page's MEDIA list (100 rows at most) does not hold.
+    var fi = (M.photo.facts && M.photo.facts.items) || {};
+    (M.artPhotos.ids || []).forEach(function (id) {
+      var it = fi[id];
+      if (!it || !it.found || !it.url) return;
+      var prev = map[id];
+      if (prev) { prev.url = prev.url || it.url; prev.fn = prev.fn || it.name || '';
+        prev.caption = prev.caption || it.caption || ''; prev.alt = prev.alt || it.alt || ''; return; }
+      map[id] = { id: id, fn: it.name || '', url: it.url, caption: it.caption || '', alt: it.alt || '', role: '' };
     });
     var a = A(), b = M.base;
     [[b.mainImageMediaId, b.mainImageSrc], [b.ogImageMediaId, b.ogImageSrc],
@@ -830,13 +868,8 @@
     var seq = M.seq;
     PC().facts({ ids: ids, label: 'Photo facts' }).then(function (f) {
       if (!M || M.seq !== seq) return;
-      M.photo.loading = false; M.photo.err = ''; M.photo.facts = mergeFacts(M.photo.facts, f);
-      Object.keys(f.items || {}).forEach(function (id) {
-        var it = f.items[id];
-        if (!it.found || own(M.recBase, id)) return;
-        M.recBase[id] = it.recipe ? clone(it.recipe) : null;
-        M.recCur[id] = it.recipe ? clone(it.recipe) : null;
-      });
+      M.photo.loading = false; M.photo.err = '';
+      takeFacts(f);
       // A source of a newly read inset photo may still be unread.
       var again = false;
       Object.keys(M.recCur).forEach(function (id) {
@@ -852,6 +885,72 @@
       M.photo.loading = false; M.photo.err = (e && e.message) || String(e);
       B.render();
     });
+  }
+  // v1.0.31 — the facts answer joins what the form knows; recipes are read once per photo.
+  function takeFacts(f) {
+    M.photo.facts = mergeFacts(M.photo.facts, f);
+    Object.keys(f.items || {}).forEach(function (id) {
+      var it = f.items[id];
+      if (!it.found || own(M.recBase, id)) return;
+      M.recBase[id] = it.recipe ? clone(it.recipe) : null;
+      M.recCur[id] = it.recipe ? clone(it.recipe) : null;
+    });
+  }
+  // v1.0.31 — every photo of the article, from the Data Worker (ix-issue-data v1.0.230), since the page's MEDIA list
+  // stops at 100 rows. Read once per open; a new article has no photos stored yet.
+  function artPhotosUrl() {
+    var c = (B.cfg.tenant && B.cfg.tenant.cfg) ? (B.cfg.tenant.cfg() || {}) : {};
+    var ta = (B.cfg.tenant && B.cfg.tenant.taItemId) ? B.cfg.tenant.taItemId() : (c.taItemId || '');
+    if (!c.planList || !ta) return '';
+    return String(c.planList).replace(/\/plans(\?.*)?$/, '/media') + '?taId=' + encodeURIComponent(ta) +
+      '&photo=1&article=' + encodeURIComponent(A().id || '');
+  }
+  function loadArticlePhotos() {
+    var P = M.artPhotos;
+    if (P.state) return;
+    if (!A().id) { P.state = 'new'; return; }
+    var url = artPhotosUrl();
+    if (!url) { P.state = 'error'; P.err = 'TA_CONFIG.planList or the title id is not set'; return; }
+    P.state = 'loading';
+    var mine = M;
+    fetch(url, { method: 'GET', credentials: 'omit' })
+      .then(function (r) { return r.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) {} return { r: r, j: j }; }); })
+      .then(function (x) {
+        if (M !== mine) return;
+        var j = x.j, ar = j && j.article;
+        if (!j || !j.ok) { P.state = 'error'; P.err = (j && j.error) || ('the Data Worker answered ' + x.r.status); B.render(); return; }
+        if (!ar) { P.state = 'error'; P.err = 'the Data Worker did not answer the article\u2019s photos; it needs ix-issue-data v1.0.230'; B.render(); return; }
+        if (ar.error) { P.state = 'error'; P.err = ar.error; B.render(); return; }
+        takeFacts(j);
+        // A photo shown before this answer (Main from the article's own link) opened with no caption or alt: fill the
+        // empty, untouched ones from MEDIA.
+        Object.keys(j.items || {}).forEach(function (id) {
+          var it = j.items[id];
+          if (!it.found || !own(M.imgBase, id)) return;
+          ['caption', 'alt'].forEach(function (k) {
+            if (!M.imgBase[id][k] && !imgChanged(id, k) && it[k]) { M.imgBase[id][k] = it[k]; M.imgText[id][k] = it[k]; }
+          });
+        });
+        P.state = 'ready'; P.ids = ar.ids || []; P.where = ar.where || {}; P.missing = ar.missing || [];
+        if (!Array.isArray(S.bundleImageIds)) S.bundleImageIds = [];
+        P.ids.forEach(function (id) { if (S.bundleImageIds.indexOf(id) === -1) S.bundleImageIds.push(id); });
+        IDX = null;
+        if (M.ogAtBase === null) M.ogAtBase = ogAtOpened();
+        loadPhotoFacts(false);
+        B.render();
+      })
+      .catch(function (e) { if (M !== mine) return; P.state = 'error'; P.err = (e && e.message) || String(e); B.render(); });
+  }
+  // The line under the tray head: still reading, could not read, or the photos the article points at that MEDIA lacks.
+  function artPhotosNoteHTML() {
+    var P = M.artPhotos, out = '';
+    if (P.state === 'loading') out = '<p class="asf2-note">Finding every photo of this article\u2026</p>';
+    else if (P.state === 'error') out = '<p class="asf2-tnote">Not every photo of this article may be shown: ' + esc(P.err) + '.</p>';
+    (P.missing || []).forEach(function (x) {
+      out += '<p class="asf2-tnote">A photo this article uses (' + esc((x.where || []).join(', ')) + ') is not shown: ' + esc(x.why) +
+        '. MEDIA id ' + esc(x.id) + '.</p>';
+    });
+    return out;
   }
   function mergeFacts(prev, f) {
     if (!prev) return f;
@@ -1515,6 +1614,7 @@
     seedTray();
     if (M.photo.facts && M.ogAtBase === null) M.ogAtBase = ogAtOpened();   // v1.0.11
     loadPhotoFacts(false);
+    loadArticlePhotos();   // v1.0.31
     panel.classList.add('asf2-panel--full');   // v1.0.14 — full width for this form
     panel.classList.add('asf2-panel--article'); // v1.0.15 — its header row stays at the top
     panel.innerHTML = '<div data-a2-cx>' + B.renderContextBar() + '</div>' + rootHTML();
@@ -2109,7 +2209,7 @@
     var pc = placedCount();
     var html;
     if (shut) {
-      html = '<button type="button" class="asf2-tray-line" data-a2-tray="open" aria-expanded="false">' + pc.total + (pc.total === 1 ? ' photo' : ' photos') + ', all placed \u00B7 <u>Show the photos</u></button>';
+      html = '<button type="button" class="asf2-tray-line" data-a2-tray="open" aria-expanded="false">' + pc.total + (pc.total === 1 ? ' photo' : ' photos') + ', all placed \u00B7 <u>Show the photos</u></button>' + artPhotosNoteHTML();   // v1.0.31
     } else {
       html = trayOpenHTML(ids, idx, pc);
     }
@@ -2132,7 +2232,7 @@
     var html = '<div class="asf2-group">' +   // v1.0.14: inside the Pictures chapter, no group head of its own
       '<div class="asf2-tray-head"><span class="asf2-tray-title">This article\u2019s photos</span><span class="asf2-tray-sum">' + pc.total + ' \u00B7 ' + pc.placed + ' placed' +
       (pc.unused ? ' \u00B7 <span class="bad">' + pc.unused + ' unused</span>' : '') + '</span>' +
-      '</div>' +
+      '</div>' + artPhotosNoteHTML() +   // v1.0.31
       '<div class="asf2-tlist">';
     ids.forEach(function (id) {
       var rec = idx[id], tx = M.imgText[id];
@@ -4089,12 +4189,13 @@
     // v1.0.28 — across the byline's own words (not the whole tile), so it can show at its real size
     var tr = null;
     try { var rg = doc.createRange(); rg.selectNodeContents(head); tr = rg.getBoundingClientRect(); } catch (e) { tr = null; }
-    var x = col.left, w = col.width;
-    if (tr && tr.width > 20) { x = Math.max(col.left, tr.left - 3 * pad); w = Math.min(col.right, tr.right + 3 * pad) - x; }
+    var x = col.left, w = col.width;   // v1.0.29: the whole tile or column wide; the clip below hides what is beside it
+    if (tr && tr.width > 20 && tr.width + 6 * pad < w) { var cx = tr.left + tr.width / 2; x = Math.max(col.left, cx - w / 2); }
     return { x: x, y: top, w: w, h: bot - top };
   }
   function byFit() {
     if (!benchOn()) return;
+    var shown = [];   // v1.0.30: { clip, fr, h, t } for each box that shows a band, made one height below
     [['email', M.by.fr], ['web', M.by.page.state === 'ready' ? M.by.page.el : null]].forEach(function (p) {
       var clip = q('[data-a2-by-clip="' + p[0] + '"]'), fr = p[1];
       if (!clip || !fr || !clip.contains(fr)) return;
@@ -4118,10 +4219,28 @@
       }
       byMsg(p[0], isPage ? M.by.pageNote : '', false);
       fr.style.visibility = '';
-      var D = clip.clientWidth || 300, s = Math.min(1, D / rc.w), ox = Math.max(0, (D - rc.w * s) / 2);   // v1.0.28: real size, centred
-      fr.style.transform = 'translate(' + ox + 'px,0) scale(' + s + ') translate(' + (-rc.x) + 'px,' + (-rc.y) + 'px)';
-      clip.style.height = Math.round(rc.h * s) + 'px';
+      var box = clip.parentNode, D = Math.round(((box && box.clientWidth) || 330) * 0.9) || 300;           // v1.0.29: 90% of the box at most
+      var s = Math.min(1, D / rc.w), ox = 0;                                                                      // v1.0.28: real size
+      clip.style.width = Math.round(rc.w * s) + 'px';                                                             // v1.0.29: the clip is as wide as what it shows, centred by CSS
+      var t = 'scale(' + s + ') translate(' + (-rc.x) + 'px,' + (-rc.y) + 'px)';
+      var fw = parseFloat(fr.style.width) || w, fh = parseFloat(fr.style.height) || 0;   // v1.0.29: nothing beside the band shows
+      fr.style.clipPath = 'inset(' + Math.max(0, rc.y) + 'px ' + Math.max(0, fw - rc.x - rc.w) + 'px ' + Math.max(0, fh - rc.y - rc.h) + 'px ' + Math.max(0, rc.x) + 'px)';
+      shown.push({ clip: clip, fr: fr, h: Math.round(rc.h * s), t: t });
     });
+    // v1.0.30 — one height for both white areas, each band centred in its own
+    var H = 0;
+    shown.forEach(function (x) { H = Math.max(H, x.h); });
+    shown.forEach(function (x) {
+      var oy = Math.round((H - x.h) / 2);
+      x.fr.style.transform = 'translate(0,' + oy + 'px) ' + x.t;
+      x.clip.style.height = H + 'px';
+    });
+    // and the two boxes match even when one shows a message instead of a band
+    var bx = qa('[data-a2-by-bx]');
+    bx.forEach(function (b) { b.style.minHeight = ''; });
+    var BH = 0;
+    bx.forEach(function (b) { BH = Math.max(BH, b.offsetHeight); });
+    if (BH) bx.forEach(function (b) { b.style.minHeight = BH + 'px'; });
   }
 
   /* ════════════════════════════════════════════════════════════
