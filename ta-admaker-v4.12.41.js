@@ -1,7 +1,9 @@
-/* ta-admaker-v4.12.40.js
+/* ta-admaker-v4.12.41.js
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
 
+   v4.12.41 (29 Nov 2026, Ad Maker Build S6) — v4.12.40's read never ran: a fresh job starts with needs marked "loading", and
+     the guard returned on that. It now reads once with the board, whatever the job's state (seen in Chrome).
    v4.12.40 (29 Nov 2026, Ad Maker Build S6) — the Not started queue is read when the Task list first loads (v4.12.39 read it only
      once the Ad Maker tab had been opened, so Not started showed 0 until then; seen in Chrome).
    v4.12.39 (29 Nov 2026, Ad Maker Build S6) — ONE LIST (THE TASK LIST); THE TAB'S × ONLY CLOSES THE TAB; THE OPEN TAB STANDS OUT.
@@ -1229,7 +1231,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.40', CSS_FILE = 'ta-admaker-v4.12.14.css';
+  var VERSION = '4.12.41', CSS_FILE = 'ta-admaker-v4.12.14.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.2 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -5875,7 +5877,7 @@
     A.tab = 'maker'; adsShowTab();
     setTimeout(function () { if (!mount()) return; openJob(it, it.kind === 'sent' ? function () { openFix(it); } : null); }, 0);
   }
-  function adsNeedsBoot() { if (A.needsBooted) return; A.needsBooted = true; if (S.loading && S.loading.needs === true) return; loadNeeds().then(adsNeedsRefresh); }   // v4.12.40: read with the board, not only when Ad Maker opens
+  function adsNeedsBoot() { if (A.needsBooted) return; A.needsBooted = true; loadNeeds().then(adsNeedsRefresh); }   // v4.12.40: read with the board, not only when Ad Maker opens
   function adsNeedsRefresh() { adsNeedsRender(); if (A.board && A.board.rerender) A.board.rerender(); }
   function adsDraftsNode() { if (!A.draftsEl) { A.draftsEl = document.createElement('div'); A.draftsEl.id = 'ta-ads-drafts'; } return A.draftsEl; }   // v4.12.2: kept across board renders
   // ── v4.12.23 · AUTOSAVE OF OPEN JOBS (Ad Maker Build S6, step 2; rulings 28 Nov) ──────────────────────────────────
