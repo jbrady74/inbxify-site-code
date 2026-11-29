@@ -1,4 +1,4 @@
-/* ta-asf-article-v1.0.23.css
+/* ta-asf-article-v1.0.24.css
    v1.0.23 (28 Nov 2026, ASF Rethink A3, Test 1b) — THE REAL PREVIEWS PIN. Pairs ta-asf-article v1.0.28. Jeff, 28 Nov:
    the email and web previews are what must stay in view.
      · .asf2-by-bench is sticky under the form's header row (top = --a2-pin-top) while chapter 3 scrolls: the two
@@ -1076,4 +1076,11 @@
 
 @media (max-width:1180px){
   .asf2[class] .asf2-by-mq-side{width:240px;}
+}
+
+/* v1.0.24 (29 Nov 2026, ASF Rethink A3, Jeff "fix Preview panel") — pairs ta-asf-article-v1.0.33.js.
+   While the Preview panel is open the form narrows beside it instead of lying under it. Only where the window holds
+   the 784 px panel and a usable form (HC-P-A3-10: 1600 px); below that the panel lies over the form, as before. */
+@media (min-width:1600px){
+  .asf2.asf2-shell.ix-surface-scope.asf2--pv[class]{padding-right:calc(784px + var(--ix-sp-16));}
 }

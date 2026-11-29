@@ -1,7 +1,15 @@
-/* ta-asf-article-v1.0.32.js */
+/* ta-asf-article-v1.0.33.js */
 /* ============================================================
-   ta-asf-article-v1.0.32.js
+   ta-asf-article-v1.0.33.js
    INBXIFY TA Studio — the Article form of the ASF (create and edit)
+
+   v1.0.33 (29 Nov 2026, ASF Rethink A3, Jeff "fix Preview panel") — THE FORM MAKES ROOM FOR THE PREVIEW PANEL.
+   Pairs ta-asf-article-v1.0.24.css. The Preview panel (A2's panel B, 784 px, fixed at the right) lay over the form, so
+   it hid the right of the pinned byline boxes and the Status and Tools columns. While it is open the form now carries
+   asf2--pv and the CSS narrows the form beside it; the pinned boxes and the panel are measured again for the new
+   width. On a window too narrow to fit both (HC-P-A3-10) the panel still lies over the form, as before. Pairs
+   ix-issue-data v1.0.230+, as v1.0.31 did.
+   v1.0.32 header follows.
 
    v1.0.32 (29 Nov 2026, ASF Rethink A3, Jeff) — "SECTION", AND CANCEL CHANGES THAT ALWAYS CANCELS. Same CSS
    (ta-asf-article-v1.0.23.css). Pairs ix-issue-data v1.0.230, as v1.0.31 did.
@@ -3478,6 +3486,12 @@
     if (ctl.innerHTML !== h) ctl.innerHTML = h;
   }
   function pvPaint() {
+    // v1.0.33 — the form makes room for the panel; when that changes the form's width, measure again.
+    var root = rootEl();
+    if (root && root.classList.contains('asf2--pv') !== pvOn()) {
+      root.classList.toggle('asf2--pv', pvOn());
+      setTimeout(function () { if (!M) return; if (pvOn()) pvFit(); if (benchOn()) { byPinTop(); byFit(); } }, 0);
+    }
     var host = q('[data-a2-pv]');
     var strip = qa('[data-a2-pv-open]');
     strip.forEach(function (b) {
