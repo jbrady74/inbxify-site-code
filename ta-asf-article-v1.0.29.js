@@ -1,7 +1,16 @@
-/* ta-asf-article-v1.0.28.js */
+/* ta-asf-article-v1.0.29.js */
 /* ============================================================
-   ta-asf-article-v1.0.28.js
+   ta-asf-article-v1.0.29.js
    INBXIFY TA Studio — the Article form of the ASF (create and edit)
+
+   v1.0.29 (28 Nov 2026, ASF Rethink A3, Test 1c) — ONLY THE BYLINE BAND SHOWS. Same CSS (ta-asf-article-v1.0.23.css).
+   Jeff's screenshot, 28 Nov: grey bars beside the pinned email and web previews. The cut hid what was above and below
+   the byline but not what was beside it (the email shell's margins, the page's columns). Each frame is now clipped to
+   the band itself (clip-path), across the tile or the article column, shown at real size (never enlarged), and the
+   white box around it is exactly as wide as the band, centred on the cream ground.
+   Nothing else changed.
+
+   v1.0.28 header follows.
 
    v1.0.28 (28 Nov 2026, ASF Rethink A3, Test 1b) — THE REAL PREVIEWS PIN, CUT TO THE BYLINE; PHOTO CREDIT TO
    PICTURES. Pairs ta-asf-article-v1.0.23.css. Jeff, 28 Nov: what must stay in view is the email and the web as
@@ -491,7 +500,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.0.28';
+  var VERSION = '1.0.29';
 
   /* ── HC · provisional hardcoding entries (doc-maintenance chat
         assigns real numbers). Each is a platform constant, never a
@@ -4089,8 +4098,8 @@
     // v1.0.28 — across the byline's own words (not the whole tile), so it can show at its real size
     var tr = null;
     try { var rg = doc.createRange(); rg.selectNodeContents(head); tr = rg.getBoundingClientRect(); } catch (e) { tr = null; }
-    var x = col.left, w = col.width;
-    if (tr && tr.width > 20) { x = Math.max(col.left, tr.left - 3 * pad); w = Math.min(col.right, tr.right + 3 * pad) - x; }
+    var x = col.left, w = col.width;   // v1.0.29: the whole tile or column wide; the clip below hides what is beside it
+    if (tr && tr.width > 20 && tr.width + 6 * pad < w) { var cx = tr.left + tr.width / 2; x = Math.max(col.left, cx - w / 2); }
     return { x: x, y: top, w: w, h: bot - top };
   }
   function byFit() {
@@ -4118,8 +4127,12 @@
       }
       byMsg(p[0], isPage ? M.by.pageNote : '', false);
       fr.style.visibility = '';
-      var D = clip.clientWidth || 300, s = Math.min(1, D / rc.w), ox = Math.max(0, (D - rc.w * s) / 2);   // v1.0.28: real size, centred
+      var box = clip.parentNode, D = Math.round(((box && box.clientWidth) || 330) * 0.9) || 300;           // v1.0.29: 90% of the box at most
+      var s = Math.min(1, D / rc.w), ox = 0;                                                                      // v1.0.28: real size
+      clip.style.width = Math.round(rc.w * s) + 'px';                                                             // v1.0.29: the clip is as wide as what it shows, centred by CSS
       fr.style.transform = 'translate(' + ox + 'px,0) scale(' + s + ') translate(' + (-rc.x) + 'px,' + (-rc.y) + 'px)';
+      var fw = parseFloat(fr.style.width) || w, fh = parseFloat(fr.style.height) || 0;   // v1.0.29: nothing beside the band shows
+      fr.style.clipPath = 'inset(' + Math.max(0, rc.y) + 'px ' + Math.max(0, fw - rc.x - rc.w) + 'px ' + Math.max(0, fh - rc.y - rc.h) + 'px ' + Math.max(0, rc.x) + 'px)';
       clip.style.height = Math.round(rc.h * s) + 'px';
     });
   }
