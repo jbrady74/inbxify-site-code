@@ -1,0 +1,48 @@
+{
+  "about": "The AI studio's platform defaults (ASF Rethink B1, HC-P-B1-1 to HC-P-B1-4). Read by ix-ai-studio from the same commit as the script. A title overrides a field's standing instruction in ix-content (D1 table ai_standing); everything else here is platform-wide. Change a value by editing this file in a PR; no code changes.",
+  "model": "claude-sonnet-4-6",
+  "maxTokens": 3000,
+  "attemptsPerCall": 2,
+  "house": [
+    "Use only facts that are in the article. Never invent a name, number, date, price, place or quote.",
+    "American English. Plain words a neighbor would use.",
+    "No em dashes. No exclamation marks. No emoji.",
+    "Count characters including spaces, and stay inside the range you are given."
+  ],
+  "steering": [
+    { "label": "Shorter", "ask": "Make it shorter." },
+    { "label": "Warmer", "ask": "Make it warmer and friendlier." },
+    { "label": "More local", "ask": "Make it more local: name the town, the neighborhood or the business when the article gives one." },
+    { "label": "Less salesy", "ask": "Make it less salesy: tell the reader something, do not sell to them." },
+    { "label": "Lead with the offer", "ask": "Lead with the offer or the reason to act, when the article has one." }
+  ],
+  "fields": {
+    "article": {
+      "name": {
+        "label": "Headline",
+        "job": "the article's headline. It shows on every newsletter tile and at the top of the article page.",
+        "standing": "Clear and specific. Say what the story is about in plain words. No puns and no clickbait."
+      },
+      "subtitle": {
+        "label": "Subtitle",
+        "job": "the subtitle that sits under the headline on the article page.",
+        "standing": "Add one fact the headline leaves out. Never repeat the headline's words."
+      },
+      "bannerStatement": {
+        "label": "Banner statement",
+        "job": "the banner statement, the small flag that sits above the headline. A reader takes it in at a glance.",
+        "standing": "A few words a reader scans in a second, like a section flag."
+      },
+      "teaser": {
+        "label": "Web teaser",
+        "job": "the web teaser, shown on the web issue tile and in the archive under the headline.",
+        "standing": "Two or three complete sentences that make a reader want the whole article."
+      },
+      "shortSummary": {
+        "label": "Email teaser",
+        "job": "the email teaser, printed in full on the email tile. It is one complete thought and is never cut off.",
+        "standing": "One complete thought that makes a reader want to click."
+      }
+    }
+  }
+}
