@@ -43,6 +43,10 @@
   --ix-cta-radius: 8px;         /* HC-P-LNK-3 */
   --ix-cta-pad: 13px 24px;      /* HC-P-LNK-3 */
   --ix-cta-size: 16px;          /* HC-P-LNK-3 */
+  --ix-cta-text: white;         /* HC-P-LNK-3: the Button's words */
+  /* Heading sizes: the published ARTICLES page's (ix-article CSS v1_0_13), named once here */
+  --ixab-h1: 34px; --ixab-h2: 28px; --ixab-h3: 23px; --ixab-h4: 20px; --ixab-h5: 18px;
+  --ixab-cap: 14px;
 }
 
 .ix-article-body{
@@ -77,11 +81,11 @@
   font-family: var(--ix-t-font-display) !important; font-weight: 600 !important; color: var(--ixab-main) !important;
   text-transform: none !important; letter-spacing: normal !important; text-align: left !important;
 }
-.ix-article-body h1{ font-size: 34px !important; line-height: 1.18 !important; margin: 40px 0 16px !important; }
-.ix-article-body h2{ font-size: 28px !important; line-height: 1.22 !important; margin: 40px 0 14px !important; }
-.ix-article-body h3{ font-size: 23px !important; line-height: 1.3 !important; margin: 28px 0 10px !important; }
-.ix-article-body h4{ font-size: 20px !important; line-height: 1.35 !important; margin: 24px 0 8px !important; }
-.ix-article-body h5, .ix-article-body h6{ font-size: 18px !important; line-height: 1.4 !important; margin: 20px 0 8px !important; }
+.ix-article-body h1{ font-size: var(--ixab-h1) !important; line-height: 1.18 !important; margin: 40px 0 16px !important; }
+.ix-article-body h2{ font-size: var(--ixab-h2) !important; line-height: 1.22 !important; margin: 40px 0 14px !important; }
+.ix-article-body h3{ font-size: var(--ixab-h3) !important; line-height: 1.3 !important; margin: 28px 0 10px !important; }
+.ix-article-body h4{ font-size: var(--ixab-h4) !important; line-height: 1.35 !important; margin: 24px 0 8px !important; }
+.ix-article-body h5, .ix-article-body h6{ font-size: var(--ixab-h5) !important; line-height: 1.4 !important; margin: 20px 0 8px !important; }
 .ix-article-body figure + h2, .ix-article-body figure + h3, .ix-article-body blockquote + h2, .ix-article-body blockquote + h3{ margin-top: 24px !important; }
 .ix-article-body > :first-child, .ix-article-body > :first-child > :first-child{ margin-top: 0 !important; }
 
@@ -104,7 +108,7 @@
 .ix-article-body figure.rte-inserted-image[data-img-size="full"]{ max-width: 100% !important; }
 .ix-article-body figure.rte-inserted-image[data-img-align="left"]{ margin-left: 0 !important; margin-right: auto !important; }
 .ix-article-body figure.rte-inserted-image[data-img-align="right"]{ margin-left: auto !important; margin-right: 0 !important; }
-.ix-article-body figcaption{ padding: 8px 10px 0 !important; font: italic 400 14px/1.4 var(--ix-t-font-body) !important; text-align: center !important; color: var(--ixab-mute) !important; }
+.ix-article-body figcaption{ padding: 8px 10px 0 !important; font-family: var(--ix-t-font-body) !important; font-style: italic !important; font-weight: 400 !important; font-size: var(--ixab-cap) !important; line-height: 1.4 !important; text-align: center !important; color: var(--ixab-mute) !important; }
 
 /* Links: R3 colour, R4 2px always visible, R5 hover. Webflow's site-wide
    link font and colour never reach these (the editor's old HC-P-RTE-2). */
@@ -129,7 +133,7 @@
   background: var(--ix-t-link) !important;
   background-color: var(--ix-t-link) !important;
   border: 2px solid var(--ix-t-link) !important;
-  color: #fff !important;
+  color: var(--ix-cta-text) !important;
   font: 600 var(--ix-cta-size)/1.2 var(--ix-t-font-body) !important;
   text-decoration: none !important;
   margin: 6px 0 !important;
@@ -137,7 +141,7 @@
 }
 .ix-article-body.ix-article-body.ix-article-body a.ix-cta:hover, .ix-article-body.ix-article-body.ix-article-body a.ix-cta:focus-visible,
 .ix-article-body.ix-article-body.ix-article-body a:hover ins, .ix-article-body.ix-article-body.ix-article-body ins:has(a):hover{
-  background: var(--ix-t-link-hover) !important; background-color: var(--ix-t-link-hover) !important; border-color: var(--ix-t-link-hover) !important; color: #fff !important;
+  background: var(--ix-t-link-hover) !important; background-color: var(--ix-t-link-hover) !important; border-color: var(--ix-t-link-hover) !important; color: var(--ix-cta-text) !important;
 }
 .ix-article-body a.ix-cta *, .ix-article-body a ins *, .ix-article-body ins a{ color: inherit !important; font: inherit !important; text-decoration: none !important; }
 .ix-article-body a:has(> ins){ text-decoration: none !important; }
@@ -145,9 +149,10 @@
 /* Phone and tablet: the page's own breakpoints (HC-P-CB-3) */
 @media (max-width: 991px){
   .ix-article-body{ --ixab-size: 17px; --ixab-lh: 1.7; --ixab-gap: 18px; }
-  .ix-article-body h1{ font-size: 28px !important; margin: 32px 0 14px !important; }
-  .ix-article-body h2{ font-size: 24px !important; margin: 32px 0 12px !important; }
-  .ix-article-body h3{ font-size: 20px !important; margin: 24px 0 10px !important; }
+  .ix-article-body{ --ixab-h1: 28px; --ixab-h2: 24px; --ixab-h3: 20px; }
+  .ix-article-body h1{ margin: 32px 0 14px !important; }
+  .ix-article-body h2{ margin: 32px 0 12px !important; }
+  .ix-article-body h3{ margin: 24px 0 10px !important; }
   .ix-article-body figure.rte-inserted-image[data-img-size="small"]{ max-width: 60% !important; }
   .ix-article-body figure.rte-inserted-image[data-img-size="medium"]{ max-width: 80% !important; }
 }
