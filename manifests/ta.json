@@ -27,6 +27,7 @@
     "ix-table-v1.1.0.css",
     "ta-obligations-v1.0.1.css",
     "ix-ads-board-v1.0.17.css",
+    "ix-print-ads-v1.0.1.css",
     "ix-approval-mail-v1.0.4.css",
     "ta-print-review-v1.3.6.css",
     "ta-create-from-print-v1.1.0.css",
@@ -63,6 +64,7 @@
     "ta-obligations-v1.0.2.js",
     "ix-lightbox-v1.1.0.js",
     "ix-pdf-pager-v1.1.0.js",
+    "ix-print-ads-v1.0.3.js",
     "ta-print-review-v1.5.4.js",
     "ix-collection-fetch-v1.0.0.js",
     "ix-title-design-v1.0.0.js",
@@ -73,7 +75,7 @@
     "ta-converter-v1.0.11.js",
     "ix-return-v1.0.1.js",
     "issues-tab-v1.0.64.js",
-    "client-manager-v1.4.15.js",
+    "client-manager-v1.4.16.js",
     "content-library-v1.0.96.js",
     "ta-asset-workbench-v0.8.14.js",
     "newsletters-tab-v1.0.9.js",
@@ -83,7 +85,7 @@
     "ix-save-rail-v1.0.2.js",
     "ix-ad-thumb-v1.0.3.js",
     "ix-ads-board-v1.0.16.js",
-    "ta-admaker-v4.12.43.js",
+    "ta-admaker-v4.12.45.js",
     "ix-print-photo-v1.0.1.js",
     "ix-ai-v1.5.0.js",
     "ix-ai-studio-v1.0.2.js",
@@ -102,7 +104,7 @@
     "ta-image-gen-v1.0.9.js",
     "ta-performance-v0.7.3.js",
     "ta-print-issues-v3.9.3.js",
-    "ta-cadence-board-v0.7.42.js",
+    "ta-cadence-board-v0.7.43.js",
     "ix-success-toast-v1.0.1.js"
   ]
 }
