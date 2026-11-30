@@ -1,4 +1,10 @@
-/* ta-cadence-board-v0.7.43.js
+/* ta-cadence-board-v0.7.44.js
+   ── v0.7.44 (30 Nov 2026) — PRINT ADS GET THEIR OWN TABLE ──
+   Jeff, on v0.7.43: the print ads sat under the newsletter table's headers (PubPlan Assignment, Asset exists, Hide)
+   that do not apply to them, the name showed twice, and only part of the row opened it. With ix-print-ads on the
+   page, live print-ad rows leave the main table and ix-print-ads draws them in a table of their own under it
+   (IxPrintAds.alloc.table: Pg · Customer · tag · Checked · chevron; the whole row opens it). House ads and hidden print
+   ads stay in the main table as before. HARDCODING: none. Includes all of v0.7.43.
    ── v0.7.43 (30 Nov 2026, Ad Maker Build S6) — PRINT ADS GO INTO THE CUSTOMER'S INVENTORY ──
    Ruled (Jeff, 30 Nov, mockup "Print ads into inventory" v0.1): each print-ad row on the Allocator is checked once.
    Its right-hand cell shows the customer (best guess, Matched / Best guess / New) and whether it is checked; a click
@@ -2386,7 +2392,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.7.43';
+  var VERSION = '0.7.44';
   var TAG = '[cadence-board v' + VERSION + ']';
 
   var RAIL_PX = 44;           // D-CB-3 — matches the mockup lock
@@ -5207,6 +5213,7 @@
   /* v0.7.1 - the page number opens that page. No stored PDF: plain text. */
   /* v0.7.43 - ix-print-ads on the page (the print ads inventory) */
   function printAdsOn() { return !!(window.IxPrintAds && window.IxPrintAds.alloc); }
+  function paOwn(r) { return printAdsOn() && !!window.IxPrintAds.alloc.table && rowType(r) === 'print-ad' && !slateBand(r); }   /* v0.7.44 */
   function printAdRows() {
     if (!S.slate) return [];
     return S.slate.filter(function (r) { return rowType(r) === 'print-ad' && !slateBand(r); })
@@ -5237,6 +5244,7 @@
     for (var q = 0; q < S.slate.length; q++) {
       if (!slateMatch(S.slate[q], S.slateFilter)) continue;
       if (slateBand(S.slate[q])) continue;
+      if (paOwn(S.slate[q])) continue;   /* v0.7.44 */
       var gk = slateGroupOf(S.slate[q]);
       if (!gc[gk]) gKinds++;
       gc[gk] = (gc[gk] || 0) + 1;
@@ -5250,6 +5258,7 @@
     for (var x = 0; x < ord.length; x++) {
       var r = ord[x].r;
       if (!slateMatch(r, S.slateFilter)) continue;
+      if (paOwn(r)) continue;   /* v0.7.44 - ix-print-ads draws it in its own table */
       shown++;
 
       var band = slateBand(r), dv = rowDisp(r);
@@ -5280,7 +5289,7 @@
       if (isAdRow(r)) {
         /* v0.7.7 - Pg, Type, Title. No note; no whole-row click.
            v0.7.43 - a print ad's last cell is ix-print-ads' customer and check; open, its panel follows. */
-        var PA = printAdsOn() && rowType(r) === 'print-ad';
+        var PA = false;   /* v0.7.44 - live print ads are in ix-print-ads' own table */
         rows +=
           '<tr class="ixcb-sl-row ixcb-r--none ixcb-r--ad">' +
             '<td class="ixcb-st"><span class="ixcb-rail ixcb-rail--none"></span></td>' +
@@ -5840,7 +5849,7 @@
         listingsBtn() +       /* v0.7.29 */
         eventsBtn() +         /* v0.7.32 */
         (nAds ? '<span class="ixcb-sl-src">' + nAds + ' ad' + (nAds === 1 ? '' : 's') + '</span>' : '') +
-        (printAdsOn() ? window.IxPrintAds.alloc.progressHtml() : '') +   /* v0.7.43 */
+
         '<span class="ixcb-sl-sp"></span>' +
         '<div class="ixcb-sl-chips">' + chips + '</div>' +
       '</div>' +
@@ -5866,6 +5875,7 @@
           '<th class="ixcb-term">Hide</th>' +
         '</tr></thead><tbody>' + slateRows() + '</tbody>' +
       '</table></div>' +
+      (printAdsOn() && window.IxPrintAds.alloc.table ? window.IxPrintAds.alloc.table(printAdRows()) : '') +   /* v0.7.44 */
       slateDeleteModal() +
     '</div>';
   }
