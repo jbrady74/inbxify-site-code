@@ -1,8 +1,14 @@
-// ta-performance-v0.7.1.js
+// ta-performance-v0.7.2.js
 /* ============================================================
-   ta-performance-v0.7.1.js
+   ta-performance-v0.7.2.js
    INBXIFY — Performance tab (T-A)
 
+   v0.7.2 (30 Nov 2026, from Jeff's Test 2 screenshot):
+     • Send time: NEWSLETTERS holds it as a date and time, so the row printed e.g. "2026-12-31T13:00:00.000Z".
+       sendTimeText() shows just the time, in the browser's time zone ("8:00 AM"), in the row and the report's
+       send-time box. A plain "10:00 AM" value shows as it is.
+     • An empty section's line ("No newsletter has reported yet.") is plain text in the body font (.perf-empty),
+       not the old dash style.
    v0.7.1 (29 Nov 2026): v0.7.0 as a new file name, so the CDN serves the CSS fix below (v0.7.0 never reached main).
    v0.7.0 (29 Nov 2026, TA Reskin S5 · sections): THE SHARED TITLE ROW, THE SHARED TAB ROW, TWO SECTIONS.
      Jeff, 27 Nov: yes to canvas "One look", page S4d Sections: today vs suggested (Performance).
@@ -285,6 +291,17 @@
 
   function fmt(n) { return (n == null) ? '\u2014' : n.toLocaleString('en-US'); }
   function pct(x) { return (x == null) ? '\u2014' : (x * 100).toFixed(1) + '%'; }
+  // v0.7.2: the send time as words. NEWSLETTERS holds a date and time; a typed "10:00 AM" passes through.
+  function sendTimeText(v) {
+    v = (v || '').trim();
+    if (!v) return DEFAULT_SEND_TIME;
+    if (/^\d{4}-\d{2}-\d{2}T/.test(v)) {
+      var d = new Date(v);
+      if (!isNaN(d)) return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    }
+    return v;
+  }
+
   function dash(html) { return '<span class="perf-dash">' + (html || '\u2014') + '</span>'; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   // MM/DD/YYYY from the report face. Parsed explicitly rather than via
@@ -476,7 +493,7 @@
       + '<div><div class="nlmodal-eyebrow">' + esc(titleName()) + (titleName() ? ' \u00b7 ' : '') + 'NEWSLETTER PERFORMANCE</div>'
       + '<div class="nlmodal-title">' + esc(nl.name || ('#' + nl.issue)) + '</div>'
       + '<div class="nlmodal-date">Sent ' + esc(dLong(nl.date))
-      + ' \u00b7 <input class="nlm-sendtime" data-perf-sendtime value="' + esc(nl.sendTime || DEFAULT_SEND_TIME) + '" data-orig="' + esc(nl.sendTime || DEFAULT_SEND_TIME) + '"><span data-perf-sendtime-actions></span>'
+      + ' \u00b7 <input class="nlm-sendtime" data-perf-sendtime value="' + esc(sendTimeText(nl.sendTime)) + '" data-orig="' + esc(sendTimeText(nl.sendTime)) + '"><span data-perf-sendtime-actions></span>'
       + bcast
       + (nl.updated ? ' \u00b7 data updated ' + esc(dShort(nl.updated)) : '') + '</div></div>'
       + '<div class="nlmodal-spacer"></div>'
@@ -714,7 +731,7 @@
       + '<td class="perf-datecell">' + nlCell + '</td>'
       + '<td class="perf-datecell">' + sdCell + '</td>'
       + '<td>' + status + '</td>'
-      + '<td class="perf-sendtime-cell">' + esc(nl.sendTime || DEFAULT_SEND_TIME) + '</td>'
+      + '<td class="perf-sendtime-cell">' + esc(sendTimeText(nl.sendTime)) + '</td>'
       + '<td class="num">' + (wait ? dash() : fmt(t.sends)) + '</td>'
       + '<td class="num">' + (wait ? dash() : fmt(t.opens)) + '</td>'
       + '<td class="num">' + (wait ? dash() : pct(t.openRate)) + '</td>'
@@ -1023,7 +1040,7 @@
     return best;
   }
 
-  var VERSION = '0.7.1';
+  var VERSION = '0.7.2';
   var CHANNELS = [ { key: 'nl', label: 'By newsletter' }, { key: 'adv', label: 'By advertiser' } ];
   // HC-P-RS5-2: the two By newsletter sections and their words
   var NL_SECTIONS = [
@@ -1086,7 +1103,7 @@
       + '<th class="num">Open rate</th><th class="num">Clicks ' + iCircle(TIPS.clicks) + '</th>'
       + '<th class="num">CTR</th><th class="num">CTOR</th>'
       + '<th class="num">Factor</th></tr></thead><tbody>'
-      + (rowsHtml || '<tr><td colspan="14">' + dash(esc(empty)) + '</td></tr>')
+      + (rowsHtml || '<tr><td class="perf-empty" colspan="14">' + esc(empty) + '</td></tr>')
       + '</tbody></table></div>';
   }
 
@@ -1168,4 +1185,4 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
-/* End of ta-performance-v0.7.1.js */
+/* End of ta-performance-v0.7.2.js */
