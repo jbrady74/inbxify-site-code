@@ -1,8 +1,9 @@
-// ta-performance-v0.7.2.js
+// ta-performance-v0.7.3.js
 /* ============================================================
-   ta-performance-v0.7.2.js
+   ta-performance-v0.7.3.js
    INBXIFY — Performance tab (T-A)
 
+   v0.7.3 (30 Nov 2026): v0.7.2 under a new file name; its CSS rule now uses tokens (the CDN may hold v0.7.2).
    v0.7.2 (30 Nov 2026, from Jeff's Test 2 screenshot):
      • Send time: NEWSLETTERS holds it as a date and time, so the row printed e.g. "2026-12-31T13:00:00.000Z".
        sendTimeText() shows just the time, in the browser's time zone ("8:00 AM"), in the row and the report's
@@ -1040,7 +1041,7 @@
     return best;
   }
 
-  var VERSION = '0.7.2';
+  var VERSION = '0.7.3';
   var CHANNELS = [ { key: 'nl', label: 'By newsletter' }, { key: 'adv', label: 'By advertiser' } ];
   // HC-P-RS5-2: the two By newsletter sections and their words
   var NL_SECTIONS = [
@@ -1185,4 +1186,4 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
-/* End of ta-performance-v0.7.2.js */
+/* End of ta-performance-v0.7.3.js */
