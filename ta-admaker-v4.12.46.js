@@ -1,6 +1,10 @@
-/* ta-admaker-v4.12.45.js
+/* ta-admaker-v4.12.46.js
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
+
+   v4.12.46 (30 Nov 2026) — claude-sonnet-4-5 was retired by Anthropic on 30 Nov 2026 (every call answers 404). The
+     Fine-tune check (CHECK_MODEL, HC-P-SSB8-22) and Ask for ideas (ASK_MODEL, HC-P-SSB8-11) now use claude-sonnet-5-5.
+     Ad Maker's Read is the ix-adreformat Worker: v1.2.1 makes the same change there.
 
    v4.12.45 (30 Nov 2026) — seen in Chrome: "Make an ad from this" opened a job with no customer ("Choose a customer")
      when Ad Maker had not been opened yet, because its customer list fills from the Ads board. makeFrom now waits for
@@ -1262,16 +1266,16 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.45', CSS_FILE = 'ta-admaker-v4.12.14.css';
+  var VERSION = '4.12.46', CSS_FILE = 'ta-admaker-v4.12.14.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.2 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
   var ADVICE_BIGGER = 1.25;   // HC-P-SSB8-25
-  var PHONE_W = 343, PHONE_MIN_PX = 9, CHECK_MODEL = 'claude-sonnet-4-5';   // HC-P-SSB8-22
+  var PHONE_W = 343, PHONE_MIN_PX = 9, CHECK_MODEL = 'claude-sonnet-5-5';   // v4.12.46: claude-sonnet-4-5 retired 30 Nov 2026   // HC-P-SSB8-22
   var TILE_ROLES = [['headline', 'Headline'], ['headline2', 'Second headline'], ['supporting', 'Supporting line'], ['button', 'Call to action'], ['phone', 'Phone'], ['website', 'Website'], ['small_print', 'Small print'], ['business', 'Business name'], ['none', 'Not used']], TILE_MULTI = { supporting: 1, none: 1 };   // HC-P-SSB8-23
   var TILE_FONTS = 'https://fonts.googleapis.com/css2?family=Sen:wght@400;500;700&family=Fraunces:opsz,wght@9..144,600&display=swap';   // HC-P-SSB8-24
   var SUGGEST_WORDS = 14, SUGGEST_PX = 11, LARGER_STEP = 1.5;   // HC-P-SSB8-13
-  var ASK_MODEL = 'claude-sonnet-4-5', ASK_MAX = 3;   // HC-P-SSB8-11
+  var ASK_MODEL = 'claude-sonnet-5-5', ASK_MAX = 3;   // v4.12.46: claude-sonnet-4-5 retired   // HC-P-SSB8-11
   var ASK_HINTS = ['Keep the photo and the logo; drop the busy box; use only its first line.', 'Use the darkest colour as the background and the brightest for the button.', 'Make the phone bigger and put the headline on a white panel.', 'Only the headline, the phone and the website \u2014 nothing else.', 'Round photo, logo top left, words on the right.', 'Resize only: keep this ad as it is and fit it to the new shape (best once the reader finds where each piece sits).'];
   var IMPROVE_SCALE = 2, IMPROVE_POLL_MS = 1500, IMPROVE_CAP_MS = 180000;   // HC-P-SSB8-10
   var SNAP_PX = 6, SAFE_PX = 12;   // HC-P-SSB8-8

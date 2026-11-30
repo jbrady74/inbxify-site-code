@@ -1,4 +1,11 @@
-/* ix-print-ads-v1.0.1.css · INBXIFY ix series · the print ads inventory (Allocator panel, client page tab)
+/* ix-print-ads-v1.0.4.css · v1.0.4 (30 Nov 2026) — seen in Chrome: inside the Allocator its cells came out as blocks (one per line);
+   the print ads table forces table cells.
+   ix-print-ads-v1.0.3.css · v1.0.3 (30 Nov 2026) — the print ads table of their own on the Allocator (ix-print-ads v1.0.4):
+   Pg · Customer · tag · Checked · chevron, the whole row a click target.
+   ix-print-ads-v1.0.2.css · v1.0.2 (30 Nov 2026) — Jeff: the row's customer, pill and status wandered ("hodgepodgey").
+   The cell is now a grid of fixed columns, as in the mockup: customer name | pill | status | arrow, so every pill and
+   every status lines up down the list.
+   ix-print-ads-v1.0.1.css · INBXIFY ix series · the print ads inventory (Allocator panel, client page tab)
    v1.0.1 (30 Nov 2026) — every background wins over the Allocator's reset (ix-tokens `.ix-surface-scope[class] *`,
    transparent !important, specificity 0,2,0): background rules repeat their class three times and are !important.
    Seen in Chrome: the panel and the Submit button had no background inside the Allocator.
@@ -6,13 +13,14 @@
    Layout px is allowed. .ix-own opts out of the T-A page's white paint (UX-015). */
 
 /* ── the row's cell ── */
-.ixpa-cell.ixpa-cell.ixpa-cell { display: flex; align-items: center; gap: 10px; width: 100%; background: transparent !important; border: 0; padding: 4px 2px; cursor: pointer; text-align: left; font: inherit; color: var(--ix-text-dark); }
+.ixpa-cell.ixpa-cell.ixpa-cell { display: grid; grid-template-columns: minmax(0, 1fr) 120px 190px 16px; align-items: center; column-gap: 14px; width: 100%; background: transparent !important; border: 0; padding: 4px 2px; cursor: pointer; text-align: left; font: inherit; color: var(--ix-text-dark); }
 .ixpa-cell:hover .ixpa-cn { text-decoration: underline; }
-.ixpa-cn { font-size: var(--ix-fs-13); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
-.ixpa-st { margin-left: auto; font-size: var(--ix-fs-12); font-weight: 700; color: var(--ix-text-light); white-space: nowrap; }
+.ixpa-cn { font-size: var(--ix-fs-13); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ixpa-cell .ixpa-chip { justify-self: start; }
+.ixpa-st { justify-self: start; font-size: var(--ix-fs-12); font-weight: 700; color: var(--ix-text-light); white-space: nowrap; }
 .ixpa-st--done { color: var(--ix-ok); }
 .ixpa-st--open { color: var(--ix-blue-deep); }
-.ixpa-chev { font-size: var(--ix-fs-12); color: var(--ix-text-mid); }
+.ixpa-chev { justify-self: end; font-size: var(--ix-fs-12); color: var(--ix-text-mid); }
 .ixpa-prog { font-size: var(--ix-fs-12); font-weight: 700; color: var(--ix-ok); }
 .ixpa-chip { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: var(--ix-fs-11); font-weight: 700; white-space: nowrap; }
 .ixpa-chip--ok.ixpa-chip--ok.ixpa-chip--ok { background: var(--ix-ok-pale, var(--ix-teal-soft)) !important; color: var(--ix-ok); }
@@ -84,3 +92,29 @@
 .ixpa-pic.ixpa-pic.ixpa-pic { height: 240px; background: var(--ix-cream-deep) !important; border: 1px solid var(--ix-border-input); border-radius: 6px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
 .ixpa-pic img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .ixpa-card .ixpa-btn2 { align-self: flex-start; }
+
+/* ── v1.0.3 · the print ads table of their own ── */
+.ixpa-tw.ixpa-tw.ixpa-tw { margin-top: 18px; background: var(--ix-surface) !important; border: 1px solid var(--ix-border); border-radius: 10px; overflow: hidden; }
+.ixpa-twh.ixpa-twh.ixpa-twh { display: flex; align-items: center; gap: 12px; padding: 12px 14px; background: var(--ix-cream-deep) !important; border-bottom: 1px solid var(--ix-border); }
+.ixpa-twh b { font-family: var(--ix-font-display); font-size: var(--ix-fs-16); color: var(--ix-text-dark); }
+.ixpa-t { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.ixpa-t col.ixpa-c-pg { width: 64px; }
+.ixpa-t col.ixpa-c-tg { width: 140px; }
+.ixpa-t col.ixpa-c-ck { width: 96px; }
+.ixpa-t col.ixpa-c-cv { width: 44px; }
+.ixpa-t th { text-align: left; padding: 8px 14px; font-size: var(--ix-fs-11); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ix-text-mid); border-bottom: 1px solid var(--ix-border); }
+.ixpa-t th.ixpa-ckh, .ixpa-t td.ixpa-ckc { text-align: center; }
+.ixpa-t td { padding: 11px 14px; border-bottom: 1px solid var(--ix-border-soft); font-size: var(--ix-fs-13); color: var(--ix-text-dark); vertical-align: middle; }
+.ixpa-row { cursor: pointer; }
+.ixpa-row.ixpa-row.ixpa-row:hover td { background: var(--ix-cream-warm) !important; }
+.ixpa-row.ixpa-row.on td { background: var(--ix-cream-deep) !important; }
+.ixpa-row:focus-visible { outline: 2px solid var(--ix-blue); outline-offset: -2px; }
+.ixpa-pgc { font-weight: 700; }
+.ixpa-cuc .ixpa-cn { display: block; max-width: none; }
+.ixpa-cvc { text-align: right; color: var(--ix-text-mid); }
+
+/* v1.0.4 · table cells stay table cells inside the Allocator */
+.ixpa-t.ixpa-t.ixpa-t th, .ixpa-t.ixpa-t.ixpa-t td { display: table-cell !important; }
+.ixpa-t.ixpa-t.ixpa-t tr { display: table-row !important; }
+.ixpa-t.ixpa-t.ixpa-t thead { display: table-header-group !important; }
+.ixpa-t.ixpa-t.ixpa-t tbody { display: table-row-group !important; }

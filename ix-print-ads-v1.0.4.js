@@ -1,6 +1,16 @@
-/* ix-print-ads-v1.0.3.js
+/* ix-print-ads-v1.0.4.js
    ════════════════════════════════════════════════════════════════
    INBXIFY ix series — PRINT ADS INVENTORY (shared)
+
+   v1.0.4 (30 Nov 2026) — Jeff on the Allocator rows, and a retired model:
+     · Print ads have a table of their own (alloc.table, drawn by ta-cadence-board v0.7.44 under the main table):
+       Pg · Customer · tag · Checked · chevron. The whole row opens it. The customer shows once (the name intake read
+       when it is New); what intake read is inside the opened row. No "Open" / "To check" words: an empty Checked cell,
+       then the same green check as the Asset exists column once Submitted.
+     · Every print ad starts with a box: the AI's, else one sized from the ad's size (full, half, third, quarter,
+       eighth) in the middle of the page, to drag into place. HC-P-AMS6-21 those sizes.
+     · The box finder's model: claude-sonnet-4-5 was retired on 30 Nov 2026 (every call answered 404); now
+       claude-sonnet-5-5, which found the Got Rubbish quarter-page ad on the test title exactly (HC-P-AMS6-19).
 
    v1.0.3 (30 Nov 2026) — seen in Chrome: Ad Maker v4.12.45 stopped with "IxPrintAds.thumb is not a function" when it
    listed the customer's print ads; thumb (a picture of a tile's boxed ad) and label (the issues it ran in) are now exposed.
@@ -41,10 +51,10 @@
 (function () {
   'use strict';
   if (window.IxPrintAds) return;
-  var VERSION = '1.0.3', TAG = '[ix-print-ads v' + VERSION + ']';
+  var VERSION = '1.0.4', TAG = '[ix-print-ads v' + VERSION + ']';
   var FP_SAME = 10, FP_ASK = 20;                                         // HC-P-AMS6-17
   var TASK_SHAPES = ['banner', 'sidebar'];                               // HC-P-AMS6-18
-  var BOX_MODEL = 'claude-sonnet-4-5';                                   // HC-P-AMS6-19
+  var BOX_MODEL = 'claude-sonnet-5-5';   // v1.0.4: claude-sonnet-4-5 retired 30 Nov 2026                                   // HC-P-AMS6-19
   var PAGE_W = 900, TILE_W = 420;
   var W = {                                                              // HC-P-AMS6-20
     toCheck: 'To check', open: 'Open', checked: '\u2713 Submitted', kept: 'kept', task: 'task made', notCust: 'Not a customer',
@@ -60,7 +70,8 @@
     taskDone: 'Task already made ({d})', submit: 'Submit and open the next', submitting: 'Saving\u2026', cancel: 'cancel',
     submitNote: 'Submit saves this row only.', pageWait: 'Opening the page\u2026', boxAi: 'Finding the ad on the page\u2026',
     boxHint: 'Drag the box or its corners to fit the ad, or draw a new one.', boxNone: 'Draw a box round the ad.',
-    boxBy: { ai: 'Suggested box', size: 'Suggested box', you: 'Your box', saved: 'Saved box' },
+    boxBy: { ai: 'Suggested box', size: 'Suggested box', guess: 'Move me onto the ad', you: 'Your box', saved: 'Saved box' },
+    readAt: 'Read at intake:', colPg: 'Pg', colCust: 'Customer', colChk: 'Checked', title: 'Print ads', titleSub: 'in page order \u00b7 open one to box it and settle the customer',
     progress: '{d} of {n} print ads checked', noNext: 'All print ads on this issue are checked.',
     tabTitle: 'Print ads', tabSub: 'one tile per ad, newest first \u00b7 when the same ad runs again, its issue is added to the tile',
     tabNone: 'No print ads kept for this customer yet. They are kept from the Allocator on the Print Issues tab.',
@@ -203,6 +214,8 @@
 
   // ── the suggested box ─────────────────────────────────────────
   var SIZE_BOX = { full: { x: 0.02, y: 0.02, w: 0.96, h: 0.96 } };
+  var SIZE_WH = { half: [0.94, 0.47], third: [0.62, 0.47], quarter: [0.47, 0.47], eighth: [0.47, 0.24], sixth: [0.31, 0.47] };   // HC-P-AMS6-21
+  function sizeGuess(sz) { var wh = SIZE_WH[sz] || [0.5, 0.5]; return { x: (1 - wh[0]) / 2, y: (1 - wh[1]) / 2, w: wh[0], h: wh[1] }; }
   function aiBox(dataUrl, read, size) {
     var proxy = cfg().anthropicProxy; if (!proxy) return Promise.resolve(null);
     var b64 = String(dataUrl).split(',')[1] || '';
@@ -289,6 +302,27 @@
       '<span class="ixpa-st' + (c ? ' ixpa-st--done' : open ? ' ixpa-st--open' : '') + '">' + esc(st) + '</span>' +
       '<span class="ixpa-chev">' + (open ? '\u25B4' : '\u25BE') + '</span></button>';
   }
+  // v1.0.4 · the print ads' own table (the board puts it under its main table)
+  function table(rows) {
+    if (!A.loaded) loadAlloc();
+    A.rows = rows || A.rows;
+    var h = '<div class="ixpa-tw ix-own"><div class="ixpa-twh"><b>' + esc(W.title) + '</b><span class="ixpa-note">' + esc(W.titleSub) + '</span><span class="ixpa-sp"></span>' + progressHtml() + '</div>';
+    if (A.err) h += '<div class="ixpa-err" style="padding:8px 14px">' + esc(A.err) + '</div>';
+    h += '<table class="ixpa-t"><colgroup><col class="ixpa-c-pg"><col class="ixpa-c-cu"><col class="ixpa-c-tg"><col class="ixpa-c-ck"><col class="ixpa-c-cv"></colgroup>' +
+      '<thead><tr><th>' + esc(W.colPg) + '</th><th>' + esc(W.colCust) + '</th><th></th><th class="ixpa-ckh">' + esc(W.colChk) + '</th><th></th></tr></thead><tbody>';
+    A.rows.forEach(function (r) {
+      var e = editOf(r), ch = chipOf(e), c = A.checks[r.id], open = A.open === r.id;
+      var name = e.cust ? (custName(e.cust) || (c && c.customerName) || '') : (r.customer || r.name || '');
+      h += '<tr class="ixpa-row' + (open ? ' on' : '') + '" data-ixpa="toggle" data-id="' + esc(r.id) + '" tabindex="0" aria-expanded="' + open + '">' +
+        '<td class="ixpa-pgc">' + esc(r.page == null ? '' : r.page) + '</td>' +
+        '<td class="ixpa-cuc"><span class="ixpa-cn">' + esc(name || '\u2014') + '</span></td>' +
+        '<td><span class="ixpa-chip ixpa-chip--' + ch[0] + '">' + esc(ch[1]) + '</span></td>' +
+        '<td class="ixpa-ckc">' + (c ? '<span class="ixcb-ax-dot ixpa-dot" role="img" aria-label="Checked" title="Checked' + (c.keep ? ', kept on the customer' : '') + '">\u2713</span>' : '') + '</td>' +
+        '<td class="ixpa-cvc">' + (open ? '\u25B4' : '\u25BE') + '</td></tr>';
+      if (open) h += '<tr class="ixpa-tr"><td colspan="5"><div class="ixpa-panel ix-own" data-ixpa-panel="' + esc(r.id) + '"></div></td></tr>';
+    });
+    return h + '</tbody></table></div>';
+  }
   function isOpen(id) { return A.open === id; }
   function panelRow(r, span) {
     return '<tr class="ixpa-tr"><td colspan="' + span + '"><div class="ixpa-panel ix-own" data-ixpa-panel="' + esc(r.id) + '"></div></td></tr>';
@@ -331,6 +365,7 @@
     aiBox(e.pageSrc, r.customer || r.name, sz).then(function (b) {
       e.aiBusy = false;
       if (b && e.boxBy !== 'you') { e.box = b; e.boxBy = 'ai'; }
+      else if (!e.box) { e.box = sizeGuess(sz); e.boxBy = 'guess'; }   // v1.0.4: every ad starts with a box
       afterBox(r, e); repaint(r.id);
     });
   }
@@ -369,7 +404,8 @@
 
     // right: customer, same ad, keep, task, submit
     var ch = chipOf(e), newName = r.customer || r.name;
-    h += '<div class="ixpa-r"><div class="ixpa-f"><span class="ixpa-lbl">' + esc(W.custLabel) + '</span><div class="ixpa-row">';
+    h += '<div class="ixpa-r"><div class="ixpa-note">' + esc(W.readAt) + ' <b>' + esc(r.customer || r.name || '') + '</b>' + (r.adSize ? ' \u00b7 ' + esc(sizeWord(r.adSize)) : '') + ' \u00b7 page ' + esc(r.page == null ? '' : r.page) + '</div>';
+    h += '<div class="ixpa-f"><span class="ixpa-lbl">' + esc(W.custLabel) + '</span><div class="ixpa-row">';
     h += '<select class="ixpa-sel' + (e.changed.cust ? ' ixpa-dirty' : '') + '" data-ixpa-in="cust" data-id="' + esc(r.id) + '" aria-label="Customer for page ' + esc(r.page || '') + '">';
     h += '<option value="">' + esc(W.notCust) + '</option>';
     cs.forEach(function (x) { h += '<option value="' + esc(x.id) + '"' + (x.id === e.cust ? ' selected' : '') + '>' + esc(x.name) + '</option>'; });
@@ -518,6 +554,11 @@
     if (act === 'submit') { submit(r, e); return; }
     if (act === 'open-page' && window.IxPdfPager) { IxPdfPager.open({ url: r.pdfUrl, page: r.pdfPage || r.page || 1, title: issueOf(r) }); }
   });
+  document.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    var t = ev.target; if (!t || !t.classList || !t.classList.contains('ixpa-row')) return;
+    ev.preventDefault(); t.click();
+  });
   document.addEventListener('change', function (ev) {
     var t = ev.target; if (!t || !t.getAttribute) return;
     var k = t.getAttribute('data-ixpa-in'); if (!k) return;
@@ -603,7 +644,7 @@
 
   window.IxPrintAds = {
     VERSION: VERSION,
-    alloc: { cell: cell, isOpen: isOpen, panelRow: panelRow, after: after, progressHtml: progressHtml, reload: function () { A.loaded = false; loadAlloc(); } },
+    alloc: { table: table, cell: cell, isOpen: isOpen, panelRow: panelRow, after: after, progressHtml: progressHtml, reload: function () { A.loaded = false; loadAlloc(); } },
     tab: { mount: mountTab, count: tabCount },
     thumb: function (t, w) { var r = t && t.runs && t.runs[0]; if (!r || !r.pdfUrl || !r.box) return Promise.reject(new Error('This tile has no boxed page.')); return crop(r.pdfUrl, r.pdfPage || r.page || 1, r.box, w || 224); },
     label: tileLabel,
