@@ -1,6 +1,9 @@
-/* ix-print-ads-v1.0.2.js
+/* ix-print-ads-v1.0.3.js
    ════════════════════════════════════════════════════════════════
    INBXIFY ix series — PRINT ADS INVENTORY (shared)
+
+   v1.0.3 (30 Nov 2026) — seen in Chrome: Ad Maker v4.12.45 stopped with "IxPrintAds.thumb is not a function" when it
+   listed the customer's print ads; thumb (a picture of a tile's boxed ad) and label (the issues it ran in) are now exposed.
 
    v1.0.2 (30 Nov 2026) — seen in Chrome: a Submitted row's label said "Matched" even when you had picked the customer;
    it now says "Saved". Sizes read "full page", "quarter page" (intake writes "full", "quarter") on the tiles and in the task note.
@@ -38,7 +41,7 @@
 (function () {
   'use strict';
   if (window.IxPrintAds) return;
-  var VERSION = '1.0.2', TAG = '[ix-print-ads v' + VERSION + ']';
+  var VERSION = '1.0.3', TAG = '[ix-print-ads v' + VERSION + ']';
   var FP_SAME = 10, FP_ASK = 20;                                         // HC-P-AMS6-17
   var TASK_SHAPES = ['banner', 'sidebar'];                               // HC-P-AMS6-18
   var BOX_MODEL = 'claude-sonnet-4-5';                                   // HC-P-AMS6-19
@@ -602,6 +605,8 @@
     VERSION: VERSION,
     alloc: { cell: cell, isOpen: isOpen, panelRow: panelRow, after: after, progressHtml: progressHtml, reload: function () { A.loaded = false; loadAlloc(); } },
     tab: { mount: mountTab, count: tabCount },
+    thumb: function (t, w) { var r = t && t.runs && t.runs[0]; if (!r || !r.pdfUrl || !r.box) return Promise.reject(new Error('This tile has no boxed page.')); return crop(r.pdfUrl, r.pdfPage || r.page || 1, r.box, w || 224); },
+    label: tileLabel,
     tilesFor: function (customerId) { return api('/print-ads?customerId=' + encodeURIComponent(customerId)).then(function (j) { return j.tiles || []; }); },
     _t: { guessCustomer: guessCustomer, fpDist: fpDist, clampBox: clampBox }
   };
