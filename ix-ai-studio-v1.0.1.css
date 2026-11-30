@@ -1,0 +1,177 @@
+/* ix-ai-studio-v1.0.1.css
+   v1.0.1 (30 Nov 2026, Jeff in Test 3): attempts first, the draft only when opened. Adds the "Ask for more" card
+   (.ixst-steercard, the same frame as the draft card), Use this on each attempt card (ink, fixed width), the right end
+   of the attempts head (Write my own, Side by side) and Clear draft. Companion of ix-ai-studio-v1.0.1.js.
+   ============================================================
+   INBXIFY · ix component series — THE AI STUDIO (ASF Rethink B1, P17b)
+   Companion of ix-ai-studio-v1.0.1.js. Mockup: "ASF AI Studio mockups v0.1 · B1", boards 2 to 4 (approved 29 Nov).
+   Tokens only (ix-tokens v1.0.6 + the Portal look). The purple buttons are ix-ai-assist's (.ix-ai-btn); this file
+   sizes them. The bottom bar is ix-save-rail's when that file is on the page.
+   Contrast: every text colour here is text-dark, text-light, text-mid, ai-purple-deep, ok, danger or warn on white,
+   cream or the purple ghost; each passes 4.5:1.
+   ============================================================ */
+html.ixst-lock, html.ixst-lock body { overflow: hidden !important; }
+
+.ixst { position: fixed; inset: 0; z-index: 100100; background: var(--ix-scrim); opacity: 0; transition: opacity var(--ix-ease); font-family: var(--ix-font-body); color: var(--ix-text-dark); }
+.ixst.is-open { opacity: 1; }
+.ixst *, .ixst *::before, .ixst *::after { box-sizing: border-box; }
+.ixst .ixst-dlg { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--ix-canvas); }
+
+/* header: title flush left */
+.ixst .ixst-head { flex: none; display: flex; align-items: center; gap: var(--ix-sp-16); padding: var(--ix-sp-16) var(--ix-sp-32); background: var(--ix-surface); border-bottom: 1px solid var(--ix-border-soft); }
+.ixst .ixst-mark[class] { width: 40px; height: 40px; border-radius: var(--ix-radius-sm); cursor: default; }
+.ixst .ixst-mark::before { font-size: var(--ix-fs-18); }
+.ixst .ixst-eyebrow { font-size: var(--ix-fs-11-5); font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--ix-ai-purple-deep); }
+.ixst .ixst-h { margin: 0; font-family: var(--ix-font-display); font-size: var(--ix-fs-30); font-weight: var(--ix-fw-section); line-height: 1.1; color: var(--ix-text-dark); }
+.ixst .ixst-ctx { padding-top: 14px; font-size: var(--ix-fs-13); color: var(--ix-text-light); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ixst .ixst-closebtn { margin-left: auto; flex: none; width: 150px; height: 40px; border: 0; border-radius: var(--ix-radius-sm); background: var(--ix-teal-deep); color: var(--ix-text-invert); font: 700 var(--ix-fs-14) var(--ix-font-body); cursor: pointer; }
+.ixst .ixst-closebtn:hover { background: var(--ix-rule-ink); }
+
+/* the standing instruction strip */
+.ixst .ixst-stand { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: var(--ix-sp-8) var(--ix-sp-16); padding: var(--ix-sp-12) var(--ix-sp-32); background: var(--ix-surface); background-image: linear-gradient(var(--ix-ai-purple-ghost), var(--ix-ai-purple-ghost)); border-bottom: 1px solid var(--ix-border-soft); font-size: var(--ix-fs-13-5); }
+.ixst .ixst-stand-k { color: var(--ix-ai-purple-deep); white-space: nowrap; }
+.ixst .ixst-stand-v { color: var(--ix-text-dark); }
+.ixst .ixst-stand-tag { font-size: var(--ix-fs-11-5); font-weight: 700; color: var(--ix-text-light); border: 1px solid var(--ix-border); border-radius: var(--ix-radius-pill); padding: 1px 8px; background: var(--ix-surface); white-space: nowrap; }
+.ixst .ixst-stand-flash { font-size: var(--ix-fs-12-5); font-weight: 700; color: var(--ix-ok); }
+.ixst .ixst-stand .ixst-link { margin-left: auto; }
+.ixst .ixst-stand-ed { flex: 1 1 520px; min-height: 44px; resize: none; border: 1px solid var(--ix-border-input); border-radius: var(--ix-radius-sm); padding: 8px 12px; font: var(--ix-fs-14) var(--ix-font-body); color: var(--ix-text-dark); background: var(--ix-surface); }
+.ixst .ixst-stand-acts { display: flex; gap: var(--ix-sp-8); }
+
+/* the scrolling body: the page grows, the browser scrolls (no inner scroll boxes) */
+.ixst .ixst-body { flex: 1 1 auto; overflow-y: auto; padding: var(--ix-sp-24) var(--ix-sp-32) 120px; display: flex; flex-direction: column; gap: var(--ix-sp-24); }
+
+/* buttons */
+.ixst .ixst-btn { flex: none; height: 44px; padding: 0 var(--ix-sp-16); border-radius: var(--ix-radius-sm); font: 700 var(--ix-fs-14) var(--ix-font-body); cursor: pointer; white-space: nowrap; }
+.ixst .ixst-btn:disabled { opacity: .5; cursor: default; }
+.ixst .ixst-btn--ai[class], .ixst .ixst-btn--ai-q[class] { width: 210px; height: 44px; border-radius: var(--ix-radius-sm); font-size: var(--ix-fs-14); font-weight: 700 !important; }
+.ixst .ixst-btn--wide[class] { width: 260px; }
+.ixst .ixst-btn--ink { min-width: 170px; border: 0; background: var(--ix-teal-deep); color: var(--ix-text-invert); }
+.ixst .ixst-btn--ink:hover:not(:disabled) { background: var(--ix-rule-ink); }
+.ixst .ixst-btn--line { min-width: 130px; border: 1.5px solid var(--ix-teal-deep); background: var(--ix-surface); color: var(--ix-teal-deep); }
+.ixst .ixst-btn--line:hover:not(:disabled) { background: var(--ix-row-hover); }
+.ixst .ixst-btn--ghost { min-width: 110px; border: 1.5px solid var(--ix-border); background: var(--ix-surface); color: var(--ix-text-mid); }
+.ixst .ixst-link { border: 0; background: none; padding: 0; font: 700 var(--ix-fs-13) var(--ix-font-body); color: var(--ix-ai-purple-deep); text-decoration: underline; cursor: pointer; }
+.ixst .ixst-row { display: flex; gap: var(--ix-sp-8); flex-wrap: wrap; }
+
+/* the working draft */
+.ixst .ixst-draftcard, .ixst .ixst-steercard { background: var(--ix-surface); border: 1px solid var(--ix-border); border-radius: var(--ix-radius); padding: var(--ix-sp-24); display: flex; flex-direction: column; gap: 14px; }
+.ixst .ixst-dh { display: flex; align-items: baseline; gap: var(--ix-sp-12); }
+.ixst .ixst-h2 { margin: 0; font-family: var(--ix-font-display); font-size: var(--ix-fs-21); font-weight: var(--ix-fw-section); color: var(--ix-text-dark); }
+.ixst .ixst-h2--big { font-size: var(--ix-fs-24); }
+.ixst .ixst-sub { font-size: var(--ix-fs-12-5); color: var(--ix-text-light); }
+.ixst .ixst-cur { margin-left: auto; font-size: var(--ix-fs-13); color: var(--ix-text-light); text-align: right; }
+.ixst .ixst-cur b { color: var(--ix-text-dark); }
+.ixst .ixst-draft { width: 100%; resize: none; overflow: hidden; border: 2px solid var(--ix-teal-deep); border-radius: 10px; padding: 10px 16px; background: var(--ix-surface); color: var(--ix-text-dark); font-family: var(--ix-font-display); font-size: var(--ix-fs-34); font-weight: var(--ix-fw-section); line-height: 1.3; caret-color: var(--ix-ai-purple); }
+.ixst .ixst-draft.is-long { font-family: var(--ix-font-body); font-size: var(--ix-fs-17); font-weight: 400; line-height: 1.55; }
+.ixst .ixst-draft:focus { outline: none; box-shadow: var(--ix-shadow-gold); }
+.ixst .ixst-draft::placeholder { color: var(--ix-text-faint); font-weight: 400; }
+
+/* meters (same reading as the form's: count and aim left, what is left right) */
+.ixst .ixst-meter .ixst-bar { position: relative; height: 4px; background: var(--ix-border-soft); border-radius: 2px; overflow: hidden; }
+.ixst .ixst-meter .ixst-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ix-hair); border-radius: 2px; }
+.ixst .ixst-meter .ixst-aim { position: absolute; top: 0; bottom: 0; right: 0; background: var(--ix-ok-pale); }
+.ixst .ixst-meter.is-ok .ixst-fill { background: var(--ix-ok); }
+.ixst .ixst-meter.is-short .ixst-fill { background: var(--ix-gold); }
+.ixst .ixst-meter.is-bad .ixst-fill { background: var(--ix-danger); }
+.ixst .ixst-mw { display: flex; justify-content: space-between; gap: var(--ix-sp-12); margin-top: 4px; font-size: var(--ix-fs-12); color: var(--ix-text-light); }
+
+/* steering */
+.ixst .ixst-steer { display: flex; gap: 10px; align-items: center; }
+.ixst .ixst-steerbox { flex: 1; display: flex; }
+.ixst .ixst-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.ixst .ixst-in { width: 100%; height: 44px; border: 1px solid var(--ix-border-input); border-radius: var(--ix-radius-sm); padding: 0 12px; font: var(--ix-fs-14) var(--ix-font-body); color: var(--ix-text-dark); background: var(--ix-surface); }
+.ixst .ixst-in:focus { outline: none; border-color: var(--ix-ai-purple); box-shadow: 0 0 0 3px var(--ix-ai-purple-ring); }
+.ixst .ixst-mic { flex: none; width: 44px; height: 44px; border: 1px solid var(--ix-border-input); border-radius: var(--ix-radius-sm); background: var(--ix-surface); color: var(--ix-text-dark); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.ixst .ixst-mic.is-on { background: var(--ix-teal-deep); border-color: var(--ix-teal-deep); }
+.ixst .ixst-stop { width: 14px; height: 14px; border-radius: 2px; background: var(--ix-gold-bright); }
+.ixst .ixst-listen { font-size: var(--ix-fs-13); font-weight: 700; color: var(--ix-ai-purple-deep); }
+.ixst .ixst-chips { display: flex; gap: 10px; flex-wrap: wrap; }
+.ixst .ixst-chip { flex: none; width: 170px; height: 38px; border: 1px solid var(--ix-border); border-radius: var(--ix-radius-pill); background: var(--ix-surface); font: 600 var(--ix-fs-13) var(--ix-font-body); color: var(--ix-text-dark); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ixst .ixst-chip:hover { border-color: var(--ix-teal-deep); }
+.ixst .ixst-chip.is-on { background: var(--ix-teal-deep); border-color: var(--ix-teal-deep); color: var(--ix-text-invert); }
+.ixst .ixst-asks { font-size: var(--ix-fs-12-5); color: var(--ix-text-light); }
+.ixst .ixst-acts { display: flex; align-items: center; gap: var(--ix-sp-12); padding-top: 14px; border-top: 1px solid var(--ix-border-soft); }
+.ixst .ixst-busy { font-size: var(--ix-fs-13); font-weight: 700; color: var(--ix-ai-purple-deep); }
+.ixst .ixst-err { padding: 10px 14px; border-radius: var(--ix-radius-sm); background: var(--ix-danger-pale); color: var(--ix-danger-deep); font-size: var(--ix-fs-13-5); font-weight: 600; }
+
+/* the asked-twice offer and Start over */
+.ixst .ixst-offer { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--ix-border-soft); border-radius: var(--ix-radius); background: var(--ix-surface); background-image: linear-gradient(var(--ix-ai-purple-ghost), var(--ix-ai-purple-ghost)); font-size: var(--ix-fs-13-5); line-height: 1.5; }
+.ixst .ixst-offer > b { font-size: var(--ix-fs-14); }
+.ixst .ixst-offer-v { font-size: var(--ix-fs-13); color: var(--ix-text-mid); }
+.ixst .ixst-lab { font-size: var(--ix-fs-12-5); font-weight: 700; color: var(--ix-text-mid); }
+
+/* attempts: one row of equal cards, three across; every card the same anatomy and height */
+.ixst .ixst-atts { display: flex; flex-direction: column; gap: var(--ix-sp-12); }
+.ixst .ixst-ah { display: flex; align-items: center; gap: var(--ix-sp-12); }
+.ixst .ixst-ah-r { margin-left: auto; display: flex; gap: var(--ix-sp-8); flex: none; }
+.ixst .ixst-sbs { width: 170px; height: 38px; }
+.ixst .ixst-clear { margin-left: var(--ix-sp-16); }
+.ixst .ixst-none { margin: 0; font-size: var(--ix-fs-13); color: var(--ix-text-light); }
+.ixst .ixst-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ix-sp-16); }
+.ixst .ixst-card { position: relative; height: 214px; background: var(--ix-surface); border: 1px solid var(--ix-border); border-radius: var(--ix-radius); padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.ixst .ixst-grid.is-long .ixst-card { height: 330px; }
+.ixst .ixst-card.is-cmp { border: 2px solid var(--ix-teal-deep); padding: 13px 15px; }
+.ixst .ixst-card-h { display: flex; align-items: center; gap: var(--ix-sp-8); font-size: var(--ix-fs-13-5); }
+.ixst .ixst-cmp { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: var(--ix-fs-12-5); color: var(--ix-text-mid); cursor: pointer; }
+.ixst .ixst-card-l { font-size: var(--ix-fs-12-5); color: var(--ix-text-light); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ixst .ixst-card-l.is-ai { color: var(--ix-ai-purple-deep); white-space: normal; }
+.ixst .ixst-card-t { flex: 1 1 auto; min-height: 0; overflow: hidden; font-family: var(--ix-font-display); font-size: var(--ix-fs-22); font-weight: var(--ix-fw-section); line-height: 1.25; color: var(--ix-text-dark); cursor: text; user-select: text; }
+.ixst .ixst-grid.is-long .ixst-card-t { font-family: var(--ix-font-body); font-size: var(--ix-fs-14); font-weight: 400; line-height: 1.5; }
+.ixst .ixst-card-t::selection, .ixst .ixst-cmpt::selection { background: var(--ix-gold-bright); }
+.ixst .ixst-fit { font-size: var(--ix-fs-12); font-weight: 700; }
+.ixst .ixst-fit.is-ok { color: var(--ix-ok); }
+.ixst .ixst-fit.is-short { color: var(--ix-warn); }
+.ixst .ixst-fit.is-bad { color: var(--ix-danger-deep); }
+.ixst .ixst-card-a { display: flex; gap: var(--ix-sp-8); margin-top: auto; }
+.ixst .ixst-card-a .ixst-btn { height: 34px; font-size: var(--ix-fs-12-5); }
+.ixst .ixst-card-a .ixst-btn--line { min-width: 0; width: 110px; }
+.ixst .ixst-card-a .ixst-btn--take { min-width: 0; width: 110px; }
+.ixst .ixst-card-a .ixst-btn--ai-q[class] { width: 150px; height: 34px; font-size: var(--ix-fs-12-5); }
+.ixst .ixst-card.is-wait { border: 1.5px dashed var(--ix-ai-purple-ring); background: var(--ix-surface); background-image: linear-gradient(var(--ix-ai-purple-ghost), var(--ix-ai-purple-ghost)); }
+.ixst .ixst-shim { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.ixst .ixst-shim i { display: block; height: 12px; border-radius: 6px; background: var(--ix-ai-purple-ring); animation: ixst-pulse 1.2s ease-in-out infinite; }
+.ixst .ixst-shim i:nth-child(1) { width: 90%; } .ixst .ixst-shim i:nth-child(2) { width: 70%; animation-delay: .15s; } .ixst .ixst-shim i:nth-child(3) { width: 45%; animation-delay: .3s; }
+@keyframes ixst-pulse { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
+
+/* the Keep bar over a selection */
+.ixst .ixst-keep { position: absolute; z-index: 5; display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 12px; border-radius: var(--ix-radius-sm); background: var(--ix-teal-deep); color: var(--ix-text-invert); font-size: var(--ix-fs-12); box-shadow: var(--ix-shadow-md); }
+.ixst .ixst-keep[hidden] { display: none; }
+.ixst .ixst-keep button { height: 30px; width: 110px; border: 0; border-radius: 6px; background: var(--ix-gold-bright); color: var(--ix-teal-deep); font: 700 var(--ix-fs-12-5) var(--ix-font-body); cursor: pointer; }
+.ixst .ixst-keep-h { color: var(--ix-ink-text); }
+
+/* side by side */
+.ixst .ixst-cmphead { display: flex; align-items: flex-end; gap: var(--ix-sp-12); }
+.ixst .ixst-cmphead .ixst-back { display: block; margin-bottom: 2px; font-size: var(--ix-fs-12-5); }
+.ixst .ixst-cmphead > .ixst-h2 { margin-right: var(--ix-sp-8); }
+.ixst .ixst-cmphead { flex-wrap: wrap; }
+.ixst .ixst-cmphead .ixst-back { flex-basis: 100%; text-align: left; }
+.ixst .ixst-cmpgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.ixst .ixst-cmpcol { background: var(--ix-surface); border: 1px solid var(--ix-border); border-radius: var(--ix-radius); padding: 20px 24px; display: flex; flex-direction: column; gap: 10px; min-height: 330px; }
+.ixst .ixst-cmpn { font-size: var(--ix-fs-14); }
+.ixst .ixst-cmpt { font-family: var(--ix-font-display); font-size: var(--ix-fs-34); font-weight: var(--ix-fw-section); line-height: 1.3; color: var(--ix-text-dark); user-select: text; }
+.ixst .ixst-cmpt.is-long { font-family: var(--ix-font-body); font-size: var(--ix-fs-17); font-weight: 400; line-height: 1.55; }
+.ixst .ixst-cmpt u { text-decoration-color: var(--ix-gold); text-decoration-thickness: 3px; text-underline-offset: 6px; }
+.ixst .ixst-cmpcol .ixst-card-a .ixst-btn--line, .ixst .ixst-cmpcol .ixst-card-a .ixst-btn--take { width: 130px; height: 38px; }
+.ixst .ixst-cmpcol .ixst-card-a .ixst-btn--ai-q[class] { width: 160px; height: 38px; }
+.ixst .ixst-cmpdraft { display: flex; align-items: center; gap: var(--ix-sp-16); background: var(--ix-surface); border: 2px solid var(--ix-teal-deep); border-radius: var(--ix-radius); padding: 14px 20px; }
+.ixst .ixst-cmpdraft > b { font-size: var(--ix-fs-13); white-space: nowrap; }
+.ixst .ixst-cmpdraft-v { font-family: var(--ix-font-display); font-size: var(--ix-fs-24); font-weight: var(--ix-fw-section); }
+.ixst .ixst-cmpdraft-v.is-long { font-family: var(--ix-font-body); font-size: var(--ix-fs-15); font-weight: 400; }
+.ixst .ixst-cmpdraft-v.is-none { color: var(--ix-text-light); font-family: var(--ix-font-body); font-size: var(--ix-fs-14); font-weight: 400; }
+.ixst .ixst-cmpdraft-n { margin-left: auto; font-size: var(--ix-fs-12-5); font-weight: 700; color: var(--ix-ok); white-space: nowrap; }
+
+/* close with an unused draft */
+.ixst .ixst-confirm { position: absolute; inset: 0; z-index: 10; background: var(--ix-scrim); display: flex; align-items: center; justify-content: center; }
+.ixst .ixst-confirm[hidden] { display: none; }
+.ixst .ixst-cbox { width: 560px; max-width: calc(100vw - 48px); background: var(--ix-surface); border-radius: var(--ix-radius); padding: 22px 24px; display: flex; flex-direction: column; gap: 12px; box-shadow: var(--ix-shadow-lg); }
+.ixst .ixst-cbox p { margin: 0; font-size: var(--ix-fs-14); line-height: 1.5; color: var(--ix-text-dark); }
+
+/* the bottom bar: ix-save-rail sits fixed at the bottom of the studio (the studio is its own layer) */
+.ixst .ixst-rail .ix-save-rail { z-index: 4; }
+.ixst .ixst-rail .ix-sr-note b { margin-right: 4px; }
+.ixst .ixst-ownrail { position: absolute; left: 0; right: 0; bottom: 0; height: 68px; display: flex; align-items: center; gap: var(--ix-sp-12); padding: 0 var(--ix-sp-32); background: var(--ix-gold); color: var(--ix-teal-deep); border-top: 1px solid var(--ix-teal-deep); }
+.ixst .ixst-ownrail-n { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--ix-fs-13); }
+.ixst .ixst-btn--ghostgold { min-width: 190px; border: 1.5px solid var(--ix-teal-deep); background: transparent; color: var(--ix-teal-deep); }
+.ixst .ixst-btn--save { min-width: 170px; border: 0; background: var(--ix-teal-deep); color: var(--ix-gold-bright); }
+
+@media (prefers-reduced-motion: reduce) { .ixst, .ixst .ixst-shim i { transition: none; animation: none; } }
