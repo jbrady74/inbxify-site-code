@@ -1,6 +1,11 @@
-/* ix-print-ads-v1.0.0.js
+/* ix-print-ads-v1.0.1.js
    ════════════════════════════════════════════════════════════════
    INBXIFY ix series — PRINT ADS INVENTORY (shared)
+
+   v1.0.1 (30 Nov 2026) — seen in Chrome on the test title: the page's hidden customer list held one row with no id, so
+   the Customer list offered only "Not a customer". The customers now come from ix-sales GET /customers?publisher=
+   (the publisher's customers, the list the Ads board uses), joined with any on the page. The publisher is read as Ad
+   Maker reads it: TA_CONFIG.publisherId, else #title-admin-id[data-pub], else the customer list. CSS v1.0.1.
 
    v1.0.0 (30 Nov 2026, Ad Maker Build S6) — rulings (Jeff, 30 Nov, mockup "Print ads into inventory" v0.1):
      · ALLOCATOR. Each print ad row (type print-ad) opens underneath: the page with a suggested box round the ad (drag
@@ -30,7 +35,7 @@
 (function () {
   'use strict';
   if (window.IxPrintAds) return;
-  var VERSION = '1.0.0', TAG = '[ix-print-ads v' + VERSION + ']';
+  var VERSION = '1.0.1', TAG = '[ix-print-ads v' + VERSION + ']';
   var FP_SAME = 10, FP_ASK = 20;                                         // HC-P-AMS6-17
   var TASK_SHAPES = ['banner', 'sidebar'];                               // HC-P-AMS6-18
   var BOX_MODEL = 'claude-sonnet-4-5';                                   // HC-P-AMS6-19
@@ -101,10 +106,22 @@
     });
   }
 
-  // ── customers (the page's list, plus any made here) ───────────
-  var MADE = [];
+  // ── customers (ix-sales' list for the publisher, the page's list, and any made here) ───────────
+  var MADE = [], SALES_CUST = null, SALES_CUST_ERR = '';
+  function loadSalesCustomers() {
+    if (SALES_CUST || SALES_CUST === 'wait') return;
+    var u = String(cfg().salesUrl || '').replace(/\/+$/, ''), pub = publisherId();
+    if (!u || !pub) { SALES_CUST = []; return; }
+    SALES_CUST = 'wait';
+    token().then(function (t) { return fetch(u + '/customers?publisher=' + encodeURIComponent(pub), { headers: { Authorization: 'Bearer ' + t }, credentials: 'omit', ixQuiet: true }); })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { SALES_CUST = (j && j.customers) || []; if (!j || j.ok === false) SALES_CUST_ERR = (j && j.error) || 'ix-sales did not list the customers.'; Object.keys(A.E).forEach(function (k) { var e = A.E[k]; if (e && !Object.keys(e.changed || {}).length && !e.made && !e.saving) delete A.E[k]; }); if (A.rerender) A.rerender(); })
+      .catch(function (e) { SALES_CUST = []; SALES_CUST_ERR = (e && e.message) || String(e); });
+  }
   function customers() {
     var out = [], seen = {};
+    loadSalesCustomers();
+    if (Array.isArray(SALES_CUST)) SALES_CUST.forEach(function (c) { if (/^[0-9a-f]{24}$/.test(c.id || '') && !seen[c.id]) { seen[c.id] = 1; out.push({ id: c.id, name: String(c.name || '').trim() }); } });
     Array.prototype.forEach.call(document.querySelectorAll('.customers-wrapper'), function (el) {
       var id = el.getAttribute('data-id') || '', name = el.getAttribute('data-name') || '';
       if (!/^[0-9a-f]{24}$/.test(id) || seen[id]) return; seen[id] = 1;
@@ -114,8 +131,11 @@
     return out.sort(function (a, b) { return a.name.localeCompare(b.name); });
   }
   function publisherId() {
-    var el = document.querySelector('.customers-wrapper[data-publisher-id]');
-    return (el && el.getAttribute('data-publisher-id')) || cfg().publisherId || '';
+    if (cfg().publisherId) return String(cfg().publisherId);
+    var tae = document.querySelector('#title-admin-id[data-pub]'), tp = tae ? String(tae.getAttribute('data-pub') || '').trim() : '';
+    if (/^[0-9a-f]{24}$/.test(tp)) return tp;
+    var el = document.querySelector('.customers-wrapper[data-publisher-id]'), p = el ? String(el.getAttribute('data-publisher-id') || '').trim() : '';
+    return /^[0-9a-f]{24}$/.test(p) ? p : '';
   }
   function custName(id) { var c = customers().filter(function (x) { return x.id === id; })[0]; return c ? c.name : ''; }
   // Matched: the same name once folded. Best guess: one name starts the other, or most of the words agree. Else New.
