@@ -1,6 +1,10 @@
-/* ix-print-ads-v1.0.5.js
+/* ix-print-ads-v1.0.6.js
    ════════════════════════════════════════════════════════════════
    INBXIFY ix series — PRINT ADS INVENTORY (shared)
+
+   v1.0.6 (30 Nov 2026) — seen in Chrome: a Submitted row whose tile had since been removed from the customer's tab
+     tried to save onto that removed tile ("That tile is no longer on the customer's Print ads tab"). It now starts
+     as A new ad. The button says "Submit" (it no longer opens the next row).
 
    v1.0.5 (30 Nov 2026) — Jeff, Test 20 on Wyckoff:
      · Submit no longer opens the next row ("I had to go back. That's not a good look"). The row stays open, says
@@ -57,7 +61,7 @@
 (function () {
   'use strict';
   if (window.IxPrintAds) return;
-  var VERSION = '1.0.5', TAG = '[ix-print-ads v' + VERSION + ']';
+  var VERSION = '1.0.6', TAG = '[ix-print-ads v' + VERSION + ']';
   var FP_SAME = 10, FP_ASK = 20;                                         // HC-P-AMS6-17
   var TASK_SHAPES = ['banner', 'sidebar'];                               // HC-P-AMS6-18
   var BOX_MODEL = 'claude-sonnet-5-5';   // v1.0.4: claude-sonnet-4-5 retired 30 Nov 2026                                   // HC-P-AMS6-19
@@ -74,7 +78,7 @@
     keep: 'Keep on the customer\u2019s Print ads tab', keepAdd: 'Adds {i} to the {t} tile', keepNew: 'A new tile: {i}, page {p}',
     keepNoCust: 'No customer picked', keepCreate: 'Create the customer first', keepNoBox: 'Draw the box round the ad first',
     task: 'Make a task: banner, then sidebar', taskSub: 'Two jobs in 01 Not started, with this page as the source',
-    taskDone: 'Task already made ({d})', submit: 'Submit and open the next', submitting: 'Saving\u2026', cancel: 'cancel',
+    taskDone: 'Task already made ({d})', submit: 'Submit', submitting: 'Saving\u2026', cancel: 'cancel',
     submitNote: 'Submit saves this row only.', pageWait: 'Opening the page\u2026', boxAi: 'Finding the ad on the page\u2026',
     boxHint: 'Drag the box or its corners to fit the ad, or draw a new one.', boxNone: 'Draw a box round the ad.',
     boxBy: { ai: 'Suggested box', size: 'Suggested box', guess: 'Move me onto the ad', you: 'Your box', saved: 'Saved box' },
@@ -279,7 +283,7 @@
     var e = A.E[r.id]; if (e) return e;
     var c = A.checks[r.id];
     if (c) e = { cust: c.customerId || '', how: c.customerId ? 'saved' : 'none', keep: !!c.keep, task: !!(c.task && c.task.requestIds && c.task.requestIds.length),
-      taskDone: !!(c.task && c.task.requestIds && c.task.requestIds.length), same: c.keep ? (c.adId || '') : null, box: c.box || null, boxBy: c.box ? 'saved' : '', fromCheck: true };
+      taskDone: !!(c.task && c.task.requestIds && c.task.requestIds.length), same: c.keep && c.adId && A.tiles.some(function (t) { return t.id === c.adId; }) ? c.adId : (c.keep ? '' : null), box: c.box || null, boxBy: c.box ? 'saved' : '', fromCheck: true };
     else {
       var g = guessCustomer(r.customer || r.name);
       e = { cust: g.id, how: g.how, keep: false, task: false, same: null, box: null, boxBy: '' };
