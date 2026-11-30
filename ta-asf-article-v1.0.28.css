@@ -1,3 +1,10 @@
+/* ta-asf-article-v1.0.28.css
+   v1.0.28 (29 Nov 2026, ASF Rethink B1 · Test 1 screenshot): THE TOOLS COLUMN LINES UP. When a words row had two
+   buttons (the Email teaser: Make it fit and Write from web teaser), the second wrapped under the ✦ square. Now the
+   Tools column is a small grid: the ✦ square on the left, every button in one column beside it, stacked. Every button
+   on every words row starts at the same left edge. Carries v1.0.27 (the Body row's Add section headers keeps its
+   place). Replaces v1.0.27, which never went live. CSS only; pairs ta-asf-article v1.0.35 unchanged.
+*/
 /* ta-asf-article-v1.0.27.css
    v1.0.27 (29 Nov 2026, ASF Rethink B1 · defect seen on Test Living, test-article-001): THE BODY'S "Add section headers"
    BUTTON KEEPS ITS PLACE. In v1.0.26 the "cancel body" link appeared after it in the Body row and pushed it in from the
@@ -1159,3 +1166,9 @@
 .asf2[class] .asf2-bodyrow{flex-wrap:nowrap;}
 .asf2[class] .asf2-bodyrow > .ix-revert{order:1;flex:none;}
 .asf2[class] .asf2-bodyrow > .asf2-hdrs{order:2;flex:none;flex-direction:row-reverse;}
+
+/* ── v1.0.28: the Tools column as a grid, ✦ left, buttons stacked in one column ── */
+.asf2[class] .asf2-aitools{display:grid;grid-template-columns:36px 190px;column-gap:10px;row-gap:var(--ix-sp-8);align-items:center;justify-items:start;}
+.asf2[class] .asf2-aitools > .asf2-ai-open{grid-column:1;grid-row:1;}
+.asf2[class] .asf2-aitools > .asf2-aibtn{grid-column:2;}
+@media (max-width:1180px){ .asf2[class] .asf2-aitools{grid-template-columns:36px 150px;} }
