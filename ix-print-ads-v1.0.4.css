@@ -1,4 +1,6 @@
-/* ix-print-ads-v1.0.3.css · v1.0.3 (30 Nov 2026) — the print ads table of their own on the Allocator (ix-print-ads v1.0.4):
+/* ix-print-ads-v1.0.4.css · v1.0.4 (30 Nov 2026) — seen in Chrome: inside the Allocator its cells came out as blocks (one per line);
+   the print ads table forces table cells.
+   ix-print-ads-v1.0.3.css · v1.0.3 (30 Nov 2026) — the print ads table of their own on the Allocator (ix-print-ads v1.0.4):
    Pg · Customer · tag · Checked · chevron, the whole row a click target.
    ix-print-ads-v1.0.2.css · v1.0.2 (30 Nov 2026) — Jeff: the row's customer, pill and status wandered ("hodgepodgey").
    The cell is now a grid of fixed columns, as in the mockup: customer name | pill | status | arrow, so every pill and
@@ -110,3 +112,9 @@
 .ixpa-pgc { font-weight: 700; }
 .ixpa-cuc .ixpa-cn { display: block; max-width: none; }
 .ixpa-cvc { text-align: right; color: var(--ix-text-mid); }
+
+/* v1.0.4 · table cells stay table cells inside the Allocator */
+.ixpa-t.ixpa-t.ixpa-t th, .ixpa-t.ixpa-t.ixpa-t td { display: table-cell !important; }
+.ixpa-t.ixpa-t.ixpa-t tr { display: table-row !important; }
+.ixpa-t.ixpa-t.ixpa-t thead { display: table-header-group !important; }
+.ixpa-t.ixpa-t.ixpa-t tbody { display: table-row-group !important; }
