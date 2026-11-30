@@ -1,0 +1,83 @@
+/* ix-print-ads-v1.0.0.css · INBXIFY ix series · the print ads inventory (Allocator panel, client page tab)
+   v1.0.0 (30 Nov 2026, Ad Maker Build S6). Token colours and sizes only (ix-tokens, ix-tokens-portal-look).
+   Layout px is allowed. .ix-own opts out of the T-A page's white paint (UX-015). */
+
+/* ── the row's cell ── */
+.ixpa-cell { display: flex; align-items: center; gap: 10px; width: 100%; background: transparent; border: 0; padding: 4px 2px; cursor: pointer; text-align: left; font: inherit; color: var(--ix-text-dark); }
+.ixpa-cell:hover .ixpa-cn { text-decoration: underline; }
+.ixpa-cn { font-size: var(--ix-fs-13); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
+.ixpa-st { margin-left: auto; font-size: var(--ix-fs-12); font-weight: 700; color: var(--ix-text-light); white-space: nowrap; }
+.ixpa-st--done { color: var(--ix-ok); }
+.ixpa-st--open { color: var(--ix-blue-deep); }
+.ixpa-chev { font-size: var(--ix-fs-12); color: var(--ix-text-mid); }
+.ixpa-prog { font-size: var(--ix-fs-12); font-weight: 700; color: var(--ix-ok); }
+.ixpa-chip { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: var(--ix-fs-11); font-weight: 700; white-space: nowrap; }
+.ixpa-chip--ok { background: var(--ix-ok-pale, var(--ix-teal-soft)); color: var(--ix-ok); }
+.ixpa-chip--gold { background: var(--ix-gold-glow); color: var(--ix-gold-ink); }
+.ixpa-chip--new { background: var(--ix-salmon-soft); color: var(--ix-salmon-ink); }
+.ixpa-chip--plain { background: var(--ix-cream-deep); color: var(--ix-text-mid); }
+
+/* ── the panel under an open row ── */
+.ixpa-tr > td { padding: 0 !important; }
+.ixpa-panel { display: flex; gap: 28px; padding: 18px 18px 22px; background: var(--ix-cream-warm); border-top: 1px solid var(--ix-border-soft); border-bottom: 2px solid var(--ix-border); }
+.ixpa-l { flex: none; width: 360px; display: flex; flex-direction: column; gap: 8px; }
+.ixpa-r { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.ixpa-pg { position: relative; width: 360px; background: var(--ix-cream-deep); border: 1px solid var(--ix-border-input); border-radius: 4px; overflow: hidden; cursor: crosshair; user-select: none; }
+.ixpa-pg img { display: block; width: 100%; height: auto; pointer-events: none; }
+.ixpa-pg--wait { height: 460px; display: flex; align-items: center; justify-content: center; font-size: var(--ix-fs-13); color: var(--ix-text-mid); cursor: default; }
+.ixpa-bx { position: absolute; border: 2px dashed var(--ix-blue); background: var(--ix-blue-ghost); cursor: move; box-sizing: border-box; }
+.ixpa-bx.you { border-style: solid; }
+.ixpa-bx i { position: absolute; width: 10px; height: 10px; background: var(--ix-blue); }
+.ixpa-bx i[data-h="nw"] { left: -6px; top: -6px; cursor: nwse-resize; }
+.ixpa-bx i[data-h="ne"] { right: -6px; top: -6px; cursor: nesw-resize; }
+.ixpa-bx i[data-h="sw"] { left: -6px; bottom: -6px; cursor: nesw-resize; }
+.ixpa-bx i[data-h="se"] { right: -6px; bottom: -6px; cursor: nwse-resize; }
+.ixpa-bx span { position: absolute; left: 6px; top: 6px; font-size: var(--ix-fs-11); font-weight: 700; color: var(--ix-blue-deep); background: var(--ix-surface); padding: 2px 6px; border-radius: 4px; pointer-events: none; }
+.ixpa-f { display: flex; flex-direction: column; gap: 6px; }
+.ixpa-lbl { font-size: var(--ix-fs-11); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ix-text-mid); }
+.ixpa-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ixpa-sel { height: 38px; min-width: 300px; max-width: 420px; border: 1px solid var(--ix-border-input); border-radius: 6px; padding: 0 8px; background: var(--ix-surface); font: inherit; font-size: var(--ix-fs-14); color: var(--ix-text-dark); }
+.ixpa-dirty, select.ixpa-dirty { border: 2px solid var(--ix-gold) !important; }
+.ixpa-note { font-size: var(--ix-fs-12); color: var(--ix-text-mid); }
+.ixpa-err { font-size: var(--ix-fs-13); color: var(--ix-danger); }
+.ixpa-tiles { display: flex; gap: 10px; flex-wrap: wrap; }
+.ixpa-tile { display: flex; gap: 10px; align-items: center; padding: 8px 12px 8px 8px; border-radius: 8px; background: var(--ix-surface); border: 1px solid var(--ix-border); margin: 1px; cursor: pointer; text-align: left; font: inherit; color: var(--ix-text-dark); }
+.ixpa-tile.near { border-style: dashed; border-color: var(--ix-gold); }
+.ixpa-tile.on { border: 2px solid var(--ix-gold); margin: 0; }
+.ixpa-th { width: 54px; height: 66px; flex: none; background: var(--ix-cream-deep); border: 1px solid var(--ix-border-input); border-radius: 3px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.ixpa-th img { width: 100%; height: 100%; object-fit: contain; }
+.ixpa-th--new { font-size: var(--ix-fs-22); color: var(--ix-text-mid); }
+.ixpa-tt { display: flex; flex-direction: column; gap: 2px; }
+.ixpa-tt b { font-size: var(--ix-fs-13); }
+.ixpa-tt small { font-size: var(--ix-fs-12); color: var(--ix-text-mid); }
+.ixpa-tick { display: flex; align-items: flex-start; gap: 10px; border: 1px solid var(--ix-border); background: var(--ix-surface); border-radius: 8px; padding: 11px 13px; margin: 1px; cursor: pointer; }
+.ixpa-tick.ixpa-dirty { margin: 0; padding: 10px 12px; }
+.ixpa-tick.off { opacity: .55; cursor: default; }
+.ixpa-tick input { width: 18px; height: 18px; accent-color: var(--ix-teal); margin: 1px 0 0; }
+.ixpa-tick span { display: flex; flex-direction: column; gap: 2px; }
+.ixpa-tick b { font-size: var(--ix-fs-14); color: var(--ix-text-dark); }
+.ixpa-tick small { font-size: var(--ix-fs-12); color: var(--ix-text-mid); }
+.ixpa-act { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.ixpa-btn { height: 40px; padding: 0 22px; border-radius: 8px; border: 0; background: var(--ix-teal-deep); color: var(--ix-gold-bright); font: inherit; font-weight: 700; font-size: var(--ix-fs-14); cursor: pointer; }
+.ixpa-btn[disabled] { opacity: .6; cursor: default; }
+.ixpa-btn--danger { background: var(--ix-danger); color: var(--ix-text-invert); }
+.ixpa-btn2 { font: inherit; font-size: var(--ix-fs-12); font-weight: 700; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--ix-teal); background: var(--ix-surface); color: var(--ix-teal); cursor: pointer; }
+.ixpa-btn2[disabled] { border-color: var(--ix-border-input); color: var(--ix-text-light); cursor: default; }
+.ixpa-btn2--danger { border-color: var(--ix-danger); color: var(--ix-danger); }
+.ixpa-lk { background: none; border: 0; padding: 0; font: inherit; font-size: var(--ix-fs-12); color: var(--ix-text-mid); text-decoration: underline; cursor: pointer; }
+
+/* ── the client page's Print ads tab ── */
+.ixpa-tab { display: flex; flex-direction: column; gap: 14px; }
+.ixpa-tabh { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.ixpa-tabh h3 { margin: 0; font-family: var(--ix-font-display); font-size: var(--ix-fs-21); font-weight: 600; color: var(--ix-text-dark); }
+.ixpa-sp { flex: 1; }
+.ixpa-empty { padding: 22px; border: 1px dashed var(--ix-border-input); border-radius: 10px; font-size: var(--ix-fs-13); color: var(--ix-text-mid); }
+.ixpa-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; }
+.ixpa-card { display: flex; flex-direction: column; gap: 10px; background: var(--ix-surface); border: 1px solid var(--ix-border); border-radius: 12px; padding: 14px; margin: 1px; }
+.ixpa-card.on { border: 2px solid var(--ix-gold); margin: 0; }
+.ixpa-card b { font-size: var(--ix-fs-14); color: var(--ix-text-dark); }
+.ixpa-sel-row { display: flex; align-items: center; gap: 8px; font-size: var(--ix-fs-13); color: var(--ix-text-mid); }
+.ixpa-sel-row input { width: 18px; height: 18px; accent-color: var(--ix-teal); }
+.ixpa-pic { height: 240px; background: var(--ix-cream-deep); border: 1px solid var(--ix-border-input); border-radius: 6px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.ixpa-pic img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.ixpa-card .ixpa-btn2 { align-self: flex-start; }
