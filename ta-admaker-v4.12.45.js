@@ -1,6 +1,10 @@
-/* ta-admaker-v4.12.44.js
+/* ta-admaker-v4.12.45.js
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
+
+   v4.12.45 (30 Nov 2026) — seen in Chrome: "Make an ad from this" opened a job with no customer ("Choose a customer")
+     when Ad Maker had not been opened yet, because its customer list fills from the Ads board. makeFrom now waits for
+     the board's list (up to 6 s) and, failing that, adds the customer by the name on the tile.
 
    v4.12.44 (30 Nov 2026, Ad Maker Build S6) — THE PRINT ADS INVENTORY AS A SOURCE.
      · Start → From what → Print issue opens with "<customer> · Print ads on file": the tiles kept from the Allocator
@@ -1258,7 +1262,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.44', CSS_FILE = 'ta-admaker-v4.12.14.css';
+  var VERSION = '4.12.45', CSS_FILE = 'ta-admaker-v4.12.14.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.2 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -6199,6 +6203,18 @@
   // v4.12.44 · the client page's "Make an ad from this": the Ads tab, Ad Maker, a job for the customer with the tile as its source
   function makeFrom(custId, tileId) {
     var lk = document.querySelector('.w-tab-link[data-w-tab="Ads"]'); if (lk) lk.click();
+    var n0 = 0;
+    (function waitCust() {   // v4.12.45: the customer list fills from the Ads board once it has read
+      if (!custById(custId) && n0++ < 40) { setTimeout(waitCust, 150); return; }
+      if (custById(custId)) { makeFromGo(custId, tileId); return; }
+      (window.IxPrintAds ? IxPrintAds.tilesFor(custId) : Promise.resolve([])).then(function (ts) {
+        var t = (ts || []).filter(function (x) { return x.id === tileId; })[0] || (ts || [])[0];
+        if (!custById(custId)) CUST.push({ id: custId, name: (t && t.customerName) || 'Customer', logo: '', logoLight: '', main: '', accent: '', fontHead: '', fontBody: '', website: '', email: '', phone: '', socials: {}, booking: '', defaultLink: '', publisherId: A.pubId || '' });
+        makeFromGo(custId, tileId);
+      }, function () { makeFromGo(custId, tileId); });
+    })();
+  }
+  function makeFromGo(custId, tileId) {
     var c = custById(custId), nm = c ? c.name : '';
     A.tab = 'maker'; adsShowTab();
     var it = { kind: 'needed', id: 'inv-' + custId + '-' + (tileId || '') + '-' + Date.now(), custId: custId, shape: '', title: nm, what: 'From a print ad', m: 'From the Print ads tab', q: '', coming: false };

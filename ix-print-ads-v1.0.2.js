@@ -1,6 +1,9 @@
-/* ix-print-ads-v1.0.1.js
+/* ix-print-ads-v1.0.2.js
    ════════════════════════════════════════════════════════════════
    INBXIFY ix series — PRINT ADS INVENTORY (shared)
+
+   v1.0.2 (30 Nov 2026) — seen in Chrome: a Submitted row's label said "Matched" even when you had picked the customer;
+   it now says "Saved". Sizes read "full page", "quarter page" (intake writes "full", "quarter") on the tiles and in the task note.
 
    v1.0.1 (30 Nov 2026) — seen in Chrome on the test title: the page's hidden customer list held one row with no id, so
    the Customer list offered only "Not a customer". The customers now come from ix-sales GET /customers?publisher=
@@ -35,14 +38,14 @@
 (function () {
   'use strict';
   if (window.IxPrintAds) return;
-  var VERSION = '1.0.1', TAG = '[ix-print-ads v' + VERSION + ']';
+  var VERSION = '1.0.2', TAG = '[ix-print-ads v' + VERSION + ']';
   var FP_SAME = 10, FP_ASK = 20;                                         // HC-P-AMS6-17
   var TASK_SHAPES = ['banner', 'sidebar'];                               // HC-P-AMS6-18
   var BOX_MODEL = 'claude-sonnet-4-5';                                   // HC-P-AMS6-19
   var PAGE_W = 900, TILE_W = 420;
   var W = {                                                              // HC-P-AMS6-20
     toCheck: 'To check', open: 'Open', checked: '\u2713 Submitted', kept: 'kept', task: 'task made', notCust: 'Not a customer',
-    matched: 'Matched', guess: 'Best guess', isNew: 'New', created: 'New \u00b7 created', picked: 'You picked',
+    matched: 'Matched', saved: 'Saved', guess: 'Best guess', isNew: 'New', created: 'New \u00b7 created', picked: 'You picked',
     custLabel: 'Customer', newCust: 'New customer\u2026', create: 'Create \u201c{n}\u201d', creating: 'Creating {n}\u2026',
     sameQ: 'Same ad as one already on file?', sameSure: 'Looks the same as the tile picked below. Pick another if not.',
     sameAsk: 'Not sure: it looks close to a tile below, but not the same. Pick one, or A new ad.',
@@ -246,6 +249,8 @@
     (t.runs || []).slice().reverse().forEach(function (r) { var n = r.issueName || r.issueKey || ''; if (n && !seen[n]) { seen[n] = 1; names.push(n); } });
     return names.join(' \u00b7 ') || 'On file';
   }
+  var SIZE_W = { full: 'full page', half: 'half page', third: 'third page', quarter: 'quarter page', eighth: 'eighth page' };
+  function sizeWord(s) { s = String(s || '').toLowerCase(); return SIZE_W[s] || s; }
   function issueOf(r) { return r.issueName || r.source || 'this issue'; }
   function editOf(r) {
     var e = A.E[r.id]; if (e) return e;
@@ -264,7 +269,8 @@
   function chipOf(e) {
     if (e.made) return ['ok', W.created];
     if (e.changed.cust) return e.cust ? ['ok', W.picked] : ['plain', W.notCust];
-    if (e.how === 'matched' || e.how === 'saved') return e.cust ? ['ok', W.matched] : ['plain', W.notCust];
+    if (e.how === 'saved') return e.cust ? ['ok', W.saved] : ['plain', W.notCust];
+    if (e.how === 'matched') return e.cust ? ['ok', W.matched] : ['plain', W.notCust];
     if (e.how === 'guess') return ['gold', W.guess];
     if (e.how === 'new') return e.cust ? ['ok', W.picked] : ['new', W.isNew];
     return ['plain', W.notCust];
@@ -472,7 +478,7 @@
     var cname = custName(e.cust) || (c && c.customerName) || '';
     var taskP = e.task && e.cust && !taskDone
       ? salesApi('/ads/request', { publisher: pub, customer: e.cust, shapes: TASK_SHAPES,
-          note: 'From the print ad: ' + issueOf(r) + ', page ' + (r.page || '') + (r.adSize ? ' (' + r.adSize + ')' : '') + '. Made on the Allocator.' })
+          note: 'From the print ad: ' + issueOf(r) + ', page ' + (r.page || '') + (r.adSize ? ' (' + sizeWord(r.adSize) + ')' : '') + '. Made on the Allocator.' })
           .then(function (j) { return { shapes: TASK_SHAPES, requestIds: (j.requests || []).map(function (x) { return x.id; }), at: new Date().toISOString() }; })
       : Promise.resolve(taskDone ? c.task : null);
     taskP.then(function (task) {
@@ -563,7 +569,7 @@
         h += '<div class="ixpa-card' + (on ? ' on' : '') + '"><label class="ixpa-sel-row"><input type="checkbox" data-ixpa-tab="pick" data-v="' + esc(t.id) + '"' + (on ? ' checked' : '') + '> ' + esc(W.select) + '</label>' +
           '<div class="ixpa-pic">' + (t._big && t._big.indexOf('data:') === 0 ? '<img src="' + t._big + '" alt="">' : '') + '</div>' +
           '<b>' + esc(fill(W.ranIn, { i: tileLabel(t) })) + '</b>' +
-          '<span class="ixpa-note">' + esc(run ? ((run.size || '') + (run.page ? ' \u00b7 first seen p. ' + (t.runs[t.runs.length - 1].page || run.page) : '')) : '') + '</span>' +
+          '<span class="ixpa-note">' + esc(run ? (sizeWord(run.size) + (run.page ? ' \u00b7 first seen p. ' + (t.runs[t.runs.length - 1].page || run.page) : '')) : '') + '</span>' +
           '<button type="button" class="ixpa-btn2" data-ixpa="tab-make" data-v="' + esc(t.id) + '">' + esc(W.makeAd) + '</button></div>';
       });
       h += '</div>';
