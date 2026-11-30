@@ -1,5 +1,14 @@
+/* ta-performance-v0.7.3.css */
 /* ============================================================
-   ta-performance-v0.6.9.css
+   ta-performance-v0.7.3.css
+   v0.7.3 (30 Nov 2026): v0.7.2's .perf-empty rule in tokens (font size, padding), under a new file name.
+   v0.7.2 (30 Nov 2026): .perf-empty, an empty section's one line, in the body font.
+   v0.7.1 (29 Nov 2026): the Awaiting data pill fix below, under a new file name (the CDN had cached v0.7.0).
+   v0.7.0 (29 Nov 2026, TA Reskin S5): the old head (.ta-perf__head/__eyebrow/__title), the channel bar
+   (.ta-perf__channels), .perf-asof and .perf-refresh rules removed: the shared title row, tab row and
+   section heading (ix-header) draw those now. Room under the tab row for By advertiser. The Awaiting data pill
+   takes the shared warn colours (--ix-warn on --ix-warn-pale). Nothing else changed.
+   ------------------------------------------------------------
    INBXIFY — Performance tab (T-A) — DATA
    v0.3.0 (from v0.2.0 base). KEEPS all v0.1.0 shell styles
    (head, channels, card, tables) — reproduced here so this file
@@ -14,10 +23,9 @@
    ============================================================ */
 
 /* ── v0.1.0 base (unchanged) ── */
-.ta-perf__head{ margin-bottom:16px; }
-.ta-perf__eyebrow{ font-family:var(--ix-font-mono); font-size:9px; letter-spacing:.1em; text-transform:uppercase; color:var(--ix-text-light); font-weight:500; margin-bottom:4px; }
-.ta-perf__title{ font-family:var(--ix-font-display); font-size:22px; font-weight:700; color:var(--ix-teal); line-height:1.15; }
-.ta-perf__channels{ margin-bottom:16px; }
+/* v0.7.0: By advertiser has no section heading, so its first block needs its own room under the tab row */
+.ta-perf [data-perf-view] > .perf-back:first-child,
+.ta-perf [data-perf-view] > .perf-adv-card:first-child{ margin-top:24px; }
 .ta-perf__card{ background:var(--ix-white); border:1px solid var(--ix-border-soft); border-radius:var(--ix-radius); overflow:hidden; box-shadow:var(--ix-shadow-md); }
 .ta-perf__card table{ width:100%; border-collapse:collapse; }
 .ta-perf__card thead th{ font-family:var(--ix-font-mono); font-size:9px; letter-spacing:.06em; text-transform:uppercase; color:var(--ix-text-light); font-weight:500; text-align:left; padding:11px 18px; background:var(--ix-surface); border-bottom:1px solid var(--ix-border-soft); white-space:nowrap; }
@@ -33,7 +41,7 @@
 /* ── v0.3.0: status pills ── */
 .ta-perf .perf-status{ font-family:var(--ix-font-mono); font-size:9px; letter-spacing:.05em; text-transform:uppercase; padding:3px 8px; border-radius:20px; white-space:nowrap; }
 .ta-perf .perf-status--live{ background:rgba(39,174,96,.1); color:var(--ix-ok); }
-.ta-perf .perf-status--wait{ background:var(--ix-gold-glow); color:var(--ix-gold); }
+.ta-perf .perf-status--wait{ background:var(--ix-warn-pale); color:var(--ix-warn); }   /* v0.7.0: was gold on gold glow (2.19:1, and gold means unsaved); the shared warn pair, as ix-table's warn pill */
 
 /* ── v0.3.0: rows + expand ── */
 .ta-perf .perf-row{ cursor:pointer; }
@@ -72,19 +80,6 @@ th.perf-sort-asc::after{ content:'\2191'; opacity:1; color:var(--ix-blue); }
 th.perf-sort-desc::after{ content:'\2193'; opacity:1; color:var(--ix-blue); }
 th.perf-sortable.num::after{ margin-left:4px; }
 
-/* ── v0.5.1 refresh control (channel bar, both tabs) ────── */
-.ta-perf .perf-asof{
-  font-family:var(--ix-font-mono); font-size:10px; letter-spacing:.04em;
-  color:var(--ix-text-light); margin-right:12px; white-space:nowrap; align-self:center;
-}
-.ta-perf .perf-refresh{
-  font-family:var(--ix-font-body); font-size:11px; font-weight:600;
-  color:var(--ix-text-mid); background:var(--ix-white);
-  border:1px solid var(--ix-border-input); border-radius:6px;
-  padding:5px 12px; cursor:pointer; white-space:nowrap; align-self:center;
-}
-.ta-perf .perf-refresh:hover{ color:var(--ix-blue); border-color:var(--ix-blue); }
-.ta-perf .perf-refresh:disabled{ opacity:.6; cursor:default; }
 
 .ta-perf .perf-save{ font-family:var(--ix-font-body); font-size:11px; font-weight:600; color:#fff; background:var(--ix-blue); border:none; border-radius:6px; padding:5px 12px; cursor:pointer; margin-left:8px; }
 .ta-perf .perf-save:hover{ background:var(--ix-blue-deep); }
@@ -96,6 +91,7 @@ th.perf-sortable.num::after{ margin-left:4px; }
 /* ── v0.3.0: semantic text ── */
 .ta-perf .perf-est{ color:var(--ix-text-mid); }
 .ta-perf .perf-dash{ color:var(--ix-text-tiny); }
+.ta-perf .perf-nl-card td.perf-empty{ font-family:var(--ix-font-body); font-size:var(--ix-fs-body); color:var(--ix-text-mid); padding:var(--ix-sp-12) var(--ix-sp-16); }   /* v0.7.2 */
 /* v0.5.3: UNSCOPED on purpose. The newsletter modal is appended to
    document.body, so it sits outside #ta-perf and any '.ta-perf .x'
    descendant rule silently fails there. Same convention as nlm-*. */

@@ -1,6 +1,33 @@
+// ta-performance-v0.7.3.js
 /* ============================================================
-   ta-performance-v0.6.9.js
+   ta-performance-v0.7.3.js
    INBXIFY — Performance tab (T-A)
+
+   v0.7.3 (30 Nov 2026): v0.7.2 under a new file name; its CSS rule now uses tokens (the CDN may hold v0.7.2).
+   v0.7.2 (30 Nov 2026, from Jeff's Test 2 screenshot):
+     • Send time: NEWSLETTERS holds it as a date and time, so the row printed e.g. "2026-12-31T13:00:00.000Z".
+       sendTimeText() shows just the time, in the browser's time zone ("8:00 AM"), in the row and the report's
+       send-time box. A plain "10:00 AM" value shows as it is.
+     • An empty section's line ("No newsletter has reported yet.") is plain text in the body font (.perf-empty),
+       not the old dash style.
+   v0.7.1 (29 Nov 2026): v0.7.0 as a new file name, so the CDN serves the CSS fix below (v0.7.0 never reached main).
+   v0.7.0 (29 Nov 2026, TA Reskin S5 · sections): THE SHARED TITLE ROW, THE SHARED TAB ROW, TWO SECTIONS.
+     Jeff, 27 Nov: yes to canvas "One look", page S4d Sections: today vs suggested (Performance).
+     1. The shared title row (IxHeader.titleRow): "Performance", the ⓘ badge, "Data as of <date>" as its status,
+        Refresh last. The old eyebrow (title name), the teal title and the "↻ Refresh" button go.
+        Refresh still saves the open view and the open T-A tab, then reloads the page (Scenario 132 writes to
+        Webflow and cannot tell the browser); the shared button shows "Refreshing… Ns" until the reload.
+     2. By newsletter / By advertiser move onto the shared level 1 tab row (IxTabs.l1, Josefin capitals,
+        coral underline). The old blue .ix-channel buttons go.
+     3. By newsletter is split into two plain sections with the shared heading (.ix-sec-h):
+          NO NUMBERS YET · Waiting for data   every newsletter with no report in yet (incl. JSON errors)
+          NUMBERS IN · Reported                every newsletter with a report
+        Same table and columns in both, so they line up; each heading carries its count; an empty section
+        keeps its heading and one line in its table. Rows, sorting, the newsletter modal and By advertiser
+        are unchanged.
+     4. The root carries ix-own (the T-A standing rule for script-drawn surfaces), so the page's white wildcard
+        no longer reaches the section count chips. The cards and tables already set their own backgrounds.
+     CSS v0.7.0 drops the rules for the old head, channel bar, as-of line and refresh button.
    v0.4.0 (from v0.3.7):
      • Inline row expand REMOVED. Clicking a Reported row opens a
        FULL-SCREEN newsletter detail modal (M4): header band with
@@ -265,6 +292,17 @@
 
   function fmt(n) { return (n == null) ? '\u2014' : n.toLocaleString('en-US'); }
   function pct(x) { return (x == null) ? '\u2014' : (x * 100).toFixed(1) + '%'; }
+  // v0.7.2: the send time as words. NEWSLETTERS holds a date and time; a typed "10:00 AM" passes through.
+  function sendTimeText(v) {
+    v = (v || '').trim();
+    if (!v) return DEFAULT_SEND_TIME;
+    if (/^\d{4}-\d{2}-\d{2}T/.test(v)) {
+      var d = new Date(v);
+      if (!isNaN(d)) return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    }
+    return v;
+  }
+
   function dash(html) { return '<span class="perf-dash">' + (html || '\u2014') + '</span>'; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   // MM/DD/YYYY from the report face. Parsed explicitly rather than via
@@ -456,7 +494,7 @@
       + '<div><div class="nlmodal-eyebrow">' + esc(titleName()) + (titleName() ? ' \u00b7 ' : '') + 'NEWSLETTER PERFORMANCE</div>'
       + '<div class="nlmodal-title">' + esc(nl.name || ('#' + nl.issue)) + '</div>'
       + '<div class="nlmodal-date">Sent ' + esc(dLong(nl.date))
-      + ' \u00b7 <input class="nlm-sendtime" data-perf-sendtime value="' + esc(nl.sendTime || DEFAULT_SEND_TIME) + '" data-orig="' + esc(nl.sendTime || DEFAULT_SEND_TIME) + '"><span data-perf-sendtime-actions></span>'
+      + ' \u00b7 <input class="nlm-sendtime" data-perf-sendtime value="' + esc(sendTimeText(nl.sendTime)) + '" data-orig="' + esc(sendTimeText(nl.sendTime)) + '"><span data-perf-sendtime-actions></span>'
       + bcast
       + (nl.updated ? ' \u00b7 data updated ' + esc(dShort(nl.updated)) : '') + '</div></div>'
       + '<div class="nlmodal-spacer"></div>'
@@ -694,7 +732,7 @@
       + '<td class="perf-datecell">' + nlCell + '</td>'
       + '<td class="perf-datecell">' + sdCell + '</td>'
       + '<td>' + status + '</td>'
-      + '<td class="perf-sendtime-cell">' + esc(nl.sendTime || DEFAULT_SEND_TIME) + '</td>'
+      + '<td class="perf-sendtime-cell">' + esc(sendTimeText(nl.sendTime)) + '</td>'
       + '<td class="num">' + (wait ? dash() : fmt(t.sends)) + '</td>'
       + '<td class="num">' + (wait ? dash() : fmt(t.opens)) + '</td>'
       + '<td class="num">' + (wait ? dash() : pct(t.openRate)) + '</td>'
@@ -1003,26 +1041,82 @@
     return best;
   }
 
+  var VERSION = '0.7.3';
+  var CHANNELS = [ { key: 'nl', label: 'By newsletter' }, { key: 'adv', label: 'By advertiser' } ];
+  // HC-P-RS5-2: the two By newsletter sections and their words
+  var NL_SECTIONS = [
+    { key: 'wait', eyebrow: 'No numbers yet', title: 'Waiting for data', empty: 'Every newsletter has reported.' },
+    { key: 'rep',  eyebrow: 'Numbers in',     title: 'Reported',         empty: 'No newsletter has reported yet.' }
+  ];
+
+  function infoPayload() {
+    return {
+      file: 'ta-performance-v' + VERSION + '.js', version: VERSION, title: 'Performance',
+      blurb: 'By newsletter: every newsletter of this title. Waiting for data holds those with no report in yet; ' +
+             'Reported holds those with numbers. Click a reported row for its full report.\n\n' +
+             'By advertiser: clicks and estimated views per sponsoring customer, with a drill-in per customer.\n\n' +
+             'Numbers arrive when Scenario 132 ingests a report into the NEWSLETTERS record. Refresh reloads the page ' +
+             'to pick them up and returns you to the same view.',
+      scenarios: ['132 · ingest performance reports'],
+      companions: 'ta-performance-v' + VERSION + '.css · ix-header v1.1.1 (title row, IxTabs.l1 tab row) · ix-header v1.1.4 CSS (section heading) · ' +
+                  'source: .newsletter-wrapper / .perfnl-json (hidden list on the TITLES-ADMIN Template)'
+    };
+  }
+
+  var hasTitleRow = !!(window.IxHeader && typeof IxHeader.titleRow === 'function');
+
+  function tabsHTML() {
+    if (window.IxTabs && typeof IxTabs.l1 === 'function') return IxTabs.l1(CHANNELS, STATE.channel, 'data-perf-channel');
+    return '<div class="ix-channels" role="tablist">' + CHANNELS.map(function (c) {
+      return '<button class="ix-channel' + (c.key === STATE.channel ? ' active' : '') + '" data-perf-channel="' + c.key + '">' + c.label + '</button>';
+    }).join('') + '</div>';
+  }
+
   function shellHTML() {
-    return '<div class="ta-perf" id="ta-perf">'
-      + '<div class="ta-perf__head"><div class="ta-perf__eyebrow" data-perf-title-name></div>'
-      + '<div class="ta-perf__title">Performance</div></div>'
-      + '<div class="ix-channels ta-perf__channels" role="tablist">'
-      + '<button class="ix-channel" data-perf-channel="nl">By newsletter</button>'
-      + '<button class="ix-channel" data-perf-channel="adv">By advertiser</button>'
-      + '<div class="ix-channel-spacer"></div>'
-      + '<span class="perf-asof" data-perf-asof></span>'
-      + '<button class="perf-refresh" data-perf-refresh title="Re-read the page after an ingest run">\u21bb Refresh</button>'
-      + '</div>'
+    var head = hasTitleRow
+      ? IxHeader.titleRow({ title: 'Performance', info: infoPayload(), statusHtml: '<span data-perf-asof></span>', refresh: 'performance' })
+      : '<h1>Performance</h1><span data-perf-asof></span> <button data-perf-refresh>Refresh</button>';
+    return '<div class="ta-perf ix-own" id="ta-perf">' + head
+      + '<div data-perf-tabs></div>'
       + '<div data-perf-view></div></div>';
+  }
+
+  // Refresh = save where the user is, then reload (Scenario 132 cannot notify the browser).
+  function reloadKeepingPlace() {
+    rememberChannel(STATE.channel);   // survive the reload
+    var wtab = currentWTab();
+    tabLog('saving', wtab);
+    try { sessionStorage.setItem(TAB_KEY, wtab); } catch (e) { /* non-fatal */ }
+    location.reload();
+    return new Promise(function () {});   // the shared button keeps "Refreshing…" until the page goes
+  }
+
+  function sectionHead(sec, n) {
+    return '<header class="ix-sec-h"><div class="ix-sec-tx"><span class="ix-sec-eb">' + esc(sec.eyebrow) + '</span>'
+      + '<h2 class="ix-sec-t">' + esc(sec.title) + ' <span class="ix-sec-n">' + n + '</span></h2></div></header>';
+  }
+
+  function nlTable(rowsHtml, empty) {
+    return '<div class="ta-perf__card perf-nl-card"><table>'
+      + '<thead><tr><th style="width:26px"></th><th>Newsletter</th><th>Slug</th>'
+      + '<th>NL date</th><th>Send date</th><th>Status</th><th>Send time</th>'
+      + '<th class="num">Sends</th><th class="num">Opens ' + iCircle(TIPS.opens) + '</th>'
+      + '<th class="num">Open rate</th><th class="num">Clicks ' + iCircle(TIPS.clicks) + '</th>'
+      + '<th class="num">CTR</th><th class="num">CTOR</th>'
+      + '<th class="num">Factor</th></tr></thead><tbody>'
+      + (rowsHtml || '<tr><td class="perf-empty" colspan="14">' + esc(empty) + '</td></tr>')
+      + '</tbody></table></div>';
+  }
+
+  function isReported(nl) {
+    return !!(nl.stats && !nl.stats._parseError && nlTotals(nl.stats).any);
   }
 
   function render() {
     var root = document.getElementById('ta-perf');
     if (!root) return;
-    root.querySelectorAll('[data-perf-channel]').forEach(function (b) {
-      b.classList.toggle('active', b.getAttribute('data-perf-channel') === STATE.channel);
-    });
+    var tabs = root.querySelector('[data-perf-tabs]');
+    if (tabs) tabs.innerHTML = tabsHTML();
     var asof = root.querySelector('[data-perf-asof]');
     if (asof) {
       var f = freshest();
@@ -1034,31 +1128,23 @@
       view.innerHTML = STATE.drill ? viewDrill(STATE.drill) : viewAdv();
       return;
     }
-    view.innerHTML = '<div class="ta-perf__card perf-nl-card"><table>'
-      + '<thead><tr><th style="width:26px"></th><th>Newsletter</th><th>Slug</th>'
-      + '<th>NL date</th><th>Send date</th><th>Status</th><th>Send time</th>'
-      + '<th class="num">Sends</th><th class="num">Opens ' + iCircle(TIPS.opens) + '</th>'
-      + '<th class="num">Open rate</th><th class="num">Clicks ' + iCircle(TIPS.clicks) + '</th>'
-      + '<th class="num">CTR</th><th class="num">CTOR</th>'
-      + '<th class="num">Factor</th></tr></thead><tbody>'
-      + (NLS.map(rowNl).join('') || '<tr><td colspan="14">' + dash('no newsletters found \u2014 is the newsletter-wrapper list on the page?') + '</td></tr>')
-      + '</tbody></table></div>';
+    if (!NLS.length) {
+      view.innerHTML = nlTable('', 'no newsletters found \u2014 is the newsletter-wrapper list on the page?');
+      return;
+    }
+    // Row index stays the index into NLS, so a click still opens the right newsletter.
+    var groups = { wait: [], rep: [] };
+    NLS.forEach(function (nl, i) { groups[isReported(nl) ? 'rep' : 'wait'].push(rowNl(nl, i)); });
+    view.innerHTML = NL_SECTIONS.map(function (sec) {
+      return '<section class="perf-sec" data-perf-sec="' + sec.key + '">'
+        + sectionHead(sec, groups[sec.key].length) + nlTable(groups[sec.key].join(''), sec.empty) + '</section>';
+    }).join('');
   }
 
   function wire(root) {
     root.addEventListener('click', function (e) {
-      var rf = e.target.closest && e.target.closest('[data-perf-refresh]');
-      if (rf) {
-        // Webflow publish propagates to the CDN on a lag; a reload within a few
-        // seconds of an ingest run can still serve the previous build.
-        rf.disabled = true; rf.textContent = 'REFRESHING\u2026';
-        rememberChannel(STATE.channel);   // survive the reload
-        var wtab = currentWTab();
-        tabLog('saving', wtab);
-        try { sessionStorage.setItem(TAB_KEY, wtab); } catch (e) { /* non-fatal */ }
-        location.reload();
-        return;
-      }
+      var rf = e.target.closest && e.target.closest('[data-perf-refresh]');   // only without the shared title row
+      if (rf) { rf.disabled = true; reloadKeepingPlace(); return; }
       var chan = e.target.closest && e.target.closest('[data-perf-channel]');
       if (chan) {
         STATE.channel = chan.getAttribute('data-perf-channel');
@@ -1091,6 +1177,7 @@
     readArticles();
     readNewsletters();
     mount.innerHTML = shellHTML();
+    if (hasTitleRow && typeof IxHeader.onRefresh === 'function') IxHeader.onRefresh('performance', reloadKeepingPlace);
     wire(document.getElementById('ta-perf'));
     render();
     restoreWTab();   // put the user back on the T-A tab they refreshed from
@@ -1099,4 +1186,4 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
-/* End of ta-performance-v0.4.3.js */
+/* End of ta-performance-v0.7.3.js */
