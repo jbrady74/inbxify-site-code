@@ -1,6 +1,11 @@
-/* ix-print-ads-v1.0.13.js
+/* ix-print-ads-v1.0.14.js
    ════════════════════════════════════════════════════════════════
    INBXIFY ix series — PRINT ADS INVENTORY (shared)
+   v1.0.14 (1 Dec 2026, Jeff ruled C): NO HEADSHOTS CUT FROM PRINT. Print headshots are small, often circles, and carry
+     backgrounds; a real one from the customer is better (asked for through the publisher: Ask-the-Publisher-Scoping
+     v0.1). The Headshot line, Adjust and the faces in the AI answer are gone from the Allocator, and so is the summary
+     line. v1.0.13's headshot code is left switched off (HEADSHOTS = false) rather than torn out, so the page is unchanged
+     if the ruling changes. ix-content v1.5.1's /customers/headshot routes stay; a headshot the publisher sends can use them.
    v1.0.13 (1 Dec 2026, Jeff approved the headshot mockup: "build"; "why not also 'both'?"): A HEADSHOT FROM THE AD.
      · The box-finding AI call also answers faces: each person's photo inside the ad. When there is one, a Headshot line
        sits under Make a task: the cut picture, "Save as the customer's headshot" (ticked when the customer has none),
@@ -107,13 +112,14 @@
 (function () {
   'use strict';
   if (window.IxPrintAds) return;
-  var VERSION = '1.0.13', TAG = '[ix-print-ads v' + VERSION + ']';
+  var VERSION = '1.0.14', TAG = '[ix-print-ads v' + VERSION + ']';
   var FP_SAME = 10, FP_ASK = 20;                                         // HC-P-AMS6-17
   var TASK_SHAPES = ['banner', 'sidebar'];                               // HC-P-AMS6-18: the guess for a display ad
   var SHAPES = [['banner', 'Banner'], ['sidebar', 'Sidebar'], ['text', 'Text ad']];   // v1.0.10: the chips (ix-sales /ads/request shapes)
   var TEXT_HINT = /expert|contributor|directory|listing|classified|text\b|business card|professional/i;   // v1.0.10 · HC-P-AMS6-23
   var BOX_MODEL = 'claude-sonnet-5-5';   // v1.0.4: claude-sonnet-4-5 retired 30 Nov 2026                                   // HC-P-AMS6-19
   var PAGE_W = 900, TILE_W = 420, HS_PAGE_W = 3200, HS_MAX = 1200;   // v1.0.13 · HC-P-AMS6-25
+  var HEADSHOTS = false;   // v1.0.14: Jeff ruled C, 1 Dec 2026 (no headshots cut from print)
   var W = {                                                              // HC-P-AMS6-20
     toCheck: 'To check', open: 'Open', checked: '\u2713 Submitted', kept: 'kept', taskMade: 'task made', notCust: 'Not a customer',
     matched: 'Matched', saved: 'Saved', guess: 'Best guess', isNew: 'New', created: 'New \u00b7 created', picked: 'You picked',
@@ -299,8 +305,8 @@
     var proxy = cfg().anthropicProxy; if (!proxy) return Promise.resolve(null);
     var b64 = String(dataUrl).split(',')[1] || '';
     var ask = 'This is one page of a printed local magazine. Find the advertisement for "' + read + '"' + (size ? ' (a ' + size + ' ad)' : '') +
-      '. Answer ONLY with JSON {"x":0.0,"y":0.0,"w":0.0,"h":0.0,"found":true,"kind":"display","faces":[{"x":0.0,"y":0.0,"w":0.0,"h":0.0}]}: the ad\u2019s outer edge as fractions of the page width and height, ' +
-      'x and y from the top left. faces lists each person\u2019s photo (head and shoulders) inside that ad only, as fractions of the page; [] when there is no person. ' +
+      '. Answer ONLY with JSON ' + (HEADSHOTS ? '{"x":0.0,"y":0.0,"w":0.0,"h":0.0,"found":true,"kind":"display","faces":[{"x":0.0,"y":0.0,"w":0.0,"h":0.0}]}' : '{"x":0.0,"y":0.0,"w":0.0,"h":0.0,"found":true,"kind":"display"}') + ': the ad\u2019s outer edge as fractions of the page width and height, ' +
+      'x and y from the top left. ' + (HEADSHOTS ? 'faces lists each person\u2019s photo (head and shoulders) inside that ad only, as fractions of the page; [] when there is no person. ' : '') +
       'x and y from the top left. kind is "text" when the ad is mostly words (an expert column, an advice piece, a listing or business-card block), ' +
       'else "display" (pictures, logo, an offer). If no such ad is on the page, answer {"found":false}.';
     return fetch(proxy, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: BOX_MODEL, max_tokens: 400,
@@ -471,7 +477,7 @@
     aiBox(e.pageSrc, r.customer || r.name, sz).then(function (b) {
       e.aiBusy = false;
       if (b && b.kind) { var kd = b.kind; delete b.kind; e.kindAi = kd; }   // v1.0.11
-      if (b && b.faces) { var fs = b.faces; delete b.faces; if (fs.length && !e.hsBox) { e.faces = fs; hsPick(r, e, fs.length > 1 ? 'all' : 0); } }   // v1.0.13
+      if (b && b.faces && HEADSHOTS) { var fs = b.faces; delete b.faces; if (fs.length && !e.hsBox) { e.faces = fs; hsPick(r, e, fs.length > 1 ? 'all' : 0); } }   // v1.0.13
       guessDone(r, e);   // v1.0.12
       if (b && e.boxBy !== 'you') { e.box = b; e.boxBy = 'ai'; }
       else if (!e.box) { e.box = sizeGuess(sz); e.boxBy = 'guess'; }   // v1.0.4: every ad starts with a box
@@ -540,7 +546,7 @@
     h += '<label class="ixpa-tick' + (e.changed.task ? ' ixpa-dirty' : '') + (canKeep && !taskDone ? '' : ' off') + '"><input type="checkbox" data-ixpa-in="task" data-id="' + esc(r.id) + '"' +
       ((e.task || taskDone) && canKeep ? ' checked' : '') + (canKeep && !taskDone ? '' : ' disabled') + '><span><b>' + esc(W.task) + '</b><small>' +
       esc(taskDone ? fill(W.taskDone, { d: String(c.task.at || c.checkedAt || '').slice(0, 10) }) + ': ' + shapeWords(c.task.shapes || TASK_SHAPES) : W.taskSub) + '</small></span></label>';
-    h += hsHtml(r, e);   // v1.0.13
+    if (HEADSHOTS) h += hsHtml(r, e);   // v1.0.13; off in v1.0.14
     if (canKeep && !taskDone) h += '<div class="ixpa-tasks">' + chipsHtml(r, e, false) + (e.shapesGuess ? '<div class="ixpa-note">' + esc(e.shapesWait ? W.guessWait : (e.kindAi ? e.kindAi === 'text' : isTextAd(r)) ? W.guessText : W.guessDisplay) + '</div>' : '') + '</div>';   // v1.0.10
 
     h += '<div class="ixpa-act"><button type="button" class="ixpa-btn" data-ixpa="submit" data-id="' + esc(r.id) + '"' + (e.saving ? ' disabled' : '') + '>' +
@@ -753,7 +759,7 @@
     } else
     h += '<dt>' + esc(W.sumTask) + '</dt><dd>' + esc(tk ? fill(W.sumTaskMade, { d: String(tk.at || '').slice(0, 10), s: shapeWords(tk.shapes) }) : W.sumNoTask) + '</dd><dd class="ixpa-sa">' +
       (tk || !c.customerId ? '' : '<button type="button" class="ixpa-lk" data-ixpa="task-open" data-id="' + esc(r.id) + '">' + esc(W.makeTask) + '</button>') + '</dd>';
-    if (c.customerId) {   // v1.0.13: the headshot on the customer
+    if (HEADSHOTS && c.customerId) {   // v1.0.13: the headshot on the customer (off in v1.0.14)
       var hon = hsOf(c.customerId, function () { repaint(r.id); }), hhas = hon && hon !== 'wait' && hon !== 'err';
       h += '<dt>' + esc(W.sumHs) + '</dt><dd>' + (hhas ? '<span class="ixpa-hsp ixpa-hsp--s"><img src="' + esc(hon) + '-/scale_crop/80x80/" alt=""></span> ' + esc(W.sumHsOn) : esc(hon === 'wait' ? W.sumHsWait : W.sumHsNone)) + '</dd><dd class="ixpa-sa">' +
         (hon === 'wait' ? '' : '<button type="button" class="ixpa-lk" data-ixpa="hs-add" data-id="' + esc(r.id) + '">' + esc(hhas ? W.change : W.sumHsAdd) + '</button>') + '</dd>';
