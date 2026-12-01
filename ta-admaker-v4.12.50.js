@@ -1,6 +1,8 @@
-/* ta-admaker-v4.12.49.js
+/* ta-admaker-v4.12.50.js
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
+   v4.12.50 (1 Dec 2026, seen in Chrome): one click on Task list read the board twice. boardReread() reads it at most
+     once in 3 seconds.
    v4.12.49 (1 Dec 2026, seen in Chrome): the "in print" cards cut their line short ("page 21 · full page · cut…").
      The line is now "p. 21 · cut on file" / "p. 30 · not cut yet" (the size shows in the picture).
    v4.12.48 (1 Dec 2026, seen in Chrome on WLN) — newest first by the issue's month, not its file name: "Wyckoff
@@ -1278,7 +1280,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.49', CSS_FILE = 'ta-admaker-v4.12.14.css';
+  var VERSION = '4.12.50', CSS_FILE = 'ta-admaker-v4.12.14.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.2 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -5789,10 +5791,14 @@
       adsRender(); return Promise.resolve();
     });
   }
+  function boardReread() {   // v4.12.50: at most once in 3 seconds
+    if (!A.board || !A.board.refresh || Date.now() - (A.rereadAt || 0) < 3000) return;
+    A.rereadAt = Date.now(); A.board.refresh();
+  }
   function adsShowTab() {
     var el = adsEl(); if (!el) return;
     if (A.tab === 'maker' && A.lastTab && A.lastTab !== 'maker') A.prevTab = A.lastTab; else if (A.tab !== 'maker') A.prevTab = '';   // v4.12.12: Back on Start returns here
-    if (A.tab === 'all' && A.lastTab && A.lastTab !== 'all' && A.lastTab !== 'advs' && A.board && A.board.refresh) A.board.refresh();   // v4.12.47: back to the Task list reads it again (its onLoad reloads In Canva)
+    if (A.tab === 'all' && A.lastTab && A.lastTab !== 'all' && A.lastTab !== 'advs' && A.board && A.board.refresh) boardReread();   // v4.12.47: back to the Task list reads it again (its onLoad reloads In Canva)
     else if (A.tab === 'all' && A.lastTab !== 'all' && A.draftCusts && !A.drafts.loading) adsDraftsLoad(A.draftCusts);   // v4.12.25: In Canva read again on each visit (tab click, Back, Back to Task list)
     A.lastTab = A.tab;
     el.querySelectorAll('.ta-ads-pane').forEach(function (p) { p.hidden = p.getAttribute('data-pane') !== A.tab; });
@@ -6199,7 +6205,7 @@
   }
   function adsMount() {
     var el = adsEl(); if (!el) return false;
-    if (A.mounted) { adsShowTab(); if ((A.tab === 'all' || A.tab === 'advs') && A.board && A.board.refresh) A.board.refresh();   // v4.12.47: read again on each visit
+    if (A.mounted) { adsShowTab(); if (A.tab === 'all' || A.tab === 'advs') boardReread();   // v4.12.47: read again on each visit
       return true; }
     A.mounted = true; A.pubId = adsPublisher().id; setTimeout(asBoot, 0);   // v4.12.23
     el.addEventListener('click', adsOnClick);
