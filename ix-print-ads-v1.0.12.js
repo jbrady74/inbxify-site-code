@@ -1,6 +1,10 @@
-/* ix-print-ads-v1.0.11.js
+/* ix-print-ads-v1.0.12.js
    ════════════════════════════════════════════════════════════════
    INBXIFY ix series — PRINT ADS INVENTORY (shared)
+   v1.0.12 (1 Dec 2026, Jeff: "I don't like how it first displays ... Banner and Sidebar already gold, then after a few
+     seconds ... Text Ad. I'd rather it just be nothing gold to start"): a row that has not been saved opens with no chip
+     picked and "Reading the ad to guess the shapes…". The guess is put in once, when the AI answers (or from the name if
+     the AI cannot answer or the page cannot be read). A chip picked while it reads is kept; the guess does not replace it.
    v1.0.11 (1 Dec 2026, seen in Chrome on WLN p.7, an "Ask an Expert!" column): the name-only guess called it a display ad.
      The box-finding AI call now also answers kind: "display" or "text" (mostly words: expert columns, listings, business
      cards). Until you touch a chip, its answer sets the guess: text → Text ad; display → Banner and Sidebar. The name
@@ -91,7 +95,7 @@
 (function () {
   'use strict';
   if (window.IxPrintAds) return;
-  var VERSION = '1.0.11', TAG = '[ix-print-ads v' + VERSION + ']';
+  var VERSION = '1.0.12', TAG = '[ix-print-ads v' + VERSION + ']';
   var FP_SAME = 10, FP_ASK = 20;                                         // HC-P-AMS6-17
   var TASK_SHAPES = ['banner', 'sidebar'];                               // HC-P-AMS6-18: the guess for a display ad
   var SHAPES = [['banner', 'Banner'], ['sidebar', 'Sidebar'], ['text', 'Text ad']];   // v1.0.10: the chips (ix-sales /ads/request shapes)
@@ -111,7 +115,7 @@
     keepNoCust: 'No customer picked', keepCreate: 'Create the customer first', keepNoBox: 'Draw the box round the ad first',
     task: 'Make a task', taskSub: 'Jobs in 01 Not started, with this page as the source',
     guessDisplay: 'My guess: a display ad, so a banner and a sidebar. Change the chips if not.',
-    guessText: 'My guess: mostly words, so a text ad for The Find. Change the chips if not.',
+    guessText: 'My guess: mostly words, so a text ad for The Find. Change the chips if not.', guessWait: 'Reading the ad to guess the shapes\u2026',
     pickShape: 'Pick at least one shape for the task, or untick Make a task.', makeN: 'Make {n} job{s}',
     taskDone: 'Task already made ({d})', submit: 'Submit', submitting: 'Saving\u2026', cancel: 'cancel',
     submitNote: 'Submit saves this row only.', pageWait: 'Opening the page\u2026', boxAi: 'Finding the ad on the page\u2026',
@@ -348,7 +352,8 @@
       e = { cust: g.id, how: g.how, keep: false, task: false, same: null, box: null, boxBy: '' };
       e.keep = !!g.id;
     }
-    e.shapes = c && c.task && c.task.shapes && c.task.shapes.length ? c.task.shapes.slice() : guessShapes(r); e.shapesGuess = !(c && c.task && c.task.shapes);   // v1.0.10
+    e.shapes = c && c.task && c.task.shapes && c.task.shapes.length ? c.task.shapes.slice() : (c ? guessShapes(r) : []); e.shapesGuess = !(c && c.task && c.task.shapes);   // v1.0.10
+    e.shapesWait = !c;   // v1.0.12: a new row waits for the AI's guess before any chip is picked
     e.orig = JSON.stringify({ cust: e.cust, keep: e.keep, task: e.task, same: e.same, box: e.box });
     e.changed = {};
     A.E[r.id] = e; return e;
@@ -419,7 +424,7 @@
       pageImg(pdf, pg, PAGE_W).then(function (src) {
         e.pageSrc = src; e.pageState = 'ok';
         return loadImg(src).then(function (img) { e.img = img; if (!e.box) suggest(r, e); else afterBox(r, e); });
-      }).catch(function (err) { e.pageState = 'err'; e.pageErr = (err && err.message) || String(err); }).then(function () { repaint(r.id); });
+      }).catch(function (err) { e.pageState = 'err'; e.pageErr = (err && err.message) || String(err); guessDone(r, e); }).then(function () { repaint(r.id); });
     }
     if (A.checks[r.id] && !e.editing) { el.innerHTML = summaryHtml(r, e); return; }   // v1.0.8
     el.innerHTML = panelHtml(r, e);
@@ -430,13 +435,18 @@
     var el = A.root.querySelector('[data-ixpa-panel="' + cssEsc(id) + '"]');
     if (el) paintPanel(el, rowOf(id));
   }
+  function guessDone(r, e) {   // v1.0.12: the guess goes in once
+    if (!e.shapesWait) return; e.shapesWait = false;
+    if (e.shapesGuess) e.shapes = e.kindAi ? (e.kindAi === 'text' ? ['text'] : TASK_SHAPES.slice()) : guessShapes(r);
+  }
   function suggest(r, e) {
     var sz = String(r.adSize || '').toLowerCase();
     if (SIZE_BOX[sz]) { e.box = Object.assign({}, SIZE_BOX[sz]); e.boxBy = 'size'; }
     e.aiBusy = true; repaint(r.id);
     aiBox(e.pageSrc, r.customer || r.name, sz).then(function (b) {
       e.aiBusy = false;
-      if (b && b.kind) { var kd = b.kind; delete b.kind; e.kindAi = kd; if (e.shapesGuess) e.shapes = kd === 'text' ? ['text'] : TASK_SHAPES.slice(); }   // v1.0.11
+      if (b && b.kind) { var kd = b.kind; delete b.kind; e.kindAi = kd; }   // v1.0.11
+      guessDone(r, e);   // v1.0.12
       if (b && e.boxBy !== 'you') { e.box = b; e.boxBy = 'ai'; }
       else if (!e.box) { e.box = sizeGuess(sz); e.boxBy = 'guess'; }   // v1.0.4: every ad starts with a box
       afterBox(r, e); repaint(r.id);
@@ -503,7 +513,7 @@
     h += '<label class="ixpa-tick' + (e.changed.task ? ' ixpa-dirty' : '') + (canKeep && !taskDone ? '' : ' off') + '"><input type="checkbox" data-ixpa-in="task" data-id="' + esc(r.id) + '"' +
       ((e.task || taskDone) && canKeep ? ' checked' : '') + (canKeep && !taskDone ? '' : ' disabled') + '><span><b>' + esc(W.task) + '</b><small>' +
       esc(taskDone ? fill(W.taskDone, { d: String(c.task.at || c.checkedAt || '').slice(0, 10) }) + ': ' + shapeWords(c.task.shapes || TASK_SHAPES) : W.taskSub) + '</small></span></label>';
-    if (canKeep && !taskDone) h += '<div class="ixpa-tasks">' + chipsHtml(r, e, false) + (e.shapesGuess ? '<div class="ixpa-note">' + esc((e.kindAi ? e.kindAi === 'text' : isTextAd(r)) ? W.guessText : W.guessDisplay) + '</div>' : '') + '</div>';   // v1.0.10
+    if (canKeep && !taskDone) h += '<div class="ixpa-tasks">' + chipsHtml(r, e, false) + (e.shapesGuess ? '<div class="ixpa-note">' + esc(e.shapesWait ? W.guessWait : (e.kindAi ? e.kindAi === 'text' : isTextAd(r)) ? W.guessText : W.guessDisplay) + '</div>' : '') + '</div>';   // v1.0.10
 
     h += '<div class="ixpa-act"><button type="button" class="ixpa-btn" data-ixpa="submit" data-id="' + esc(r.id) + '"' + (e.saving ? ' disabled' : '') + '>' +
       esc(e.saving ? W.submitting : W.submit) + '</button><button type="button" class="ixpa-lk" data-ixpa="cancel" data-id="' + esc(r.id) + '">' + esc(W.cancel) + '</button>' +
