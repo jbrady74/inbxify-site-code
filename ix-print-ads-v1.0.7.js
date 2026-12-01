@@ -1,6 +1,13 @@
-/* ix-print-ads-v1.0.6.js
+/* ix-print-ads-v1.0.7.js
    ════════════════════════════════════════════════════════════════
    INBXIFY ix series — PRINT ADS INVENTORY (shared)
+
+   v1.0.7 (30 Nov 2026) — CREATE MAKES A USABLE CUSTOMER. Jeff: does Create mine a website and make a real record?
+     It sent only the name. Now Create (1) reads the boxed ad, cut from the page at print sharpness, for the business
+     name, website, phone, email, address and city/state/zip (one call to the page's Anthropic proxy, claude-sonnet-5-5),
+     then (2) runs the Clients tab's own Add client path without its form (client-manager v1.4.17, CmQuickCreate): the
+     website read, the logo and brand colours, Scenario 111, Scenario 114. The row then says what was filled and what
+     did not happen. Without client-manager v1.4.17 it falls back to the name-only create. HC-P-AMS6-22 the read prompt.
 
    v1.0.6 (30 Nov 2026) — seen in Chrome: a Submitted row whose tile had since been removed from the customer's tab
      tried to save onto that removed tile ("That tile is no longer on the customer's Print ads tab"). It now starts
@@ -61,7 +68,7 @@
 (function () {
   'use strict';
   if (window.IxPrintAds) return;
-  var VERSION = '1.0.6', TAG = '[ix-print-ads v' + VERSION + ']';
+  var VERSION = '1.0.7', TAG = '[ix-print-ads v' + VERSION + ']';
   var FP_SAME = 10, FP_ASK = 20;                                         // HC-P-AMS6-17
   var TASK_SHAPES = ['banner', 'sidebar'];                               // HC-P-AMS6-18
   var BOX_MODEL = 'claude-sonnet-5-5';   // v1.0.4: claude-sonnet-4-5 retired 30 Nov 2026                                   // HC-P-AMS6-19
@@ -424,10 +431,10 @@
     h += '<option value="__new"' + (!e.cust && e.how === 'new' ? ' selected' : '') + '>' + esc(W.newCust) + '</option></select>';
     h += '<span class="ixpa-chip ixpa-chip--' + ch[0] + '">' + esc(ch[1]) + '</span>';
     if (!e.cust && e.how === 'new') {
-      h += e.creating ? '<span class="ixpa-note">' + esc(fill(W.creating, { n: newName })) + '</span>'
+      h += e.creating ? ''
         : '<button type="button" class="ixpa-btn2" data-ixpa="create" data-id="' + esc(r.id) + '">' + esc(fill(W.create, { n: newName })) + '</button>';
     }
-    h += '</div>' + (e.custErr ? '<div class="ixpa-err">' + esc(e.custErr) + '</div>' : '') + '</div>';
+    h += '</div>' + (e.createNote ? '<div class="ixpa-note">' + esc(e.createNote) + '</div>' : '') + (e.custErr ? '<div class="ixpa-err">' + esc(e.custErr) + '</div>' : '') + '</div>';
 
     var ts = e.cust ? tilesOf(e.cust) : [];
     if (ts.length) {
@@ -504,8 +511,38 @@
   }
   function toast(msg, kind) { if (window.IxToast && IxToast.show) IxToast.show(msg, kind); else console.log(TAG, msg); }
 
+  // v1.0.7 · the business details printed in the boxed ad (HC-P-AMS6-22)
+  function readAdDetails(r, e) {
+    var proxy = cfg().anthropicProxy; if (!proxy || !e.box) return Promise.resolve({});
+    return pageImg(r.pdfUrl, r.pdfPage || r.page || 1, 2000).then(loadImg).then(function (img) {
+      var b64 = cropCanvas(img, e.box, 1600).toDataURL('image/jpeg', 0.9).split(',')[1];
+      var ask = 'This is one print advertisement, cut from a local magazine. Read what it prints about the business and answer ONLY with JSON: ' +
+        '{"name":"","website":"","phone":"","email":"","address":"","cityStZip":""}. name = the business name as printed (no "LLC" unless it is part of the brand). ' +
+        'website = the domain or URL printed in the ad (no invented ones). address = street line only; cityStZip like "Wyckoff, NJ 07481". Empty string for anything not printed.';
+      return fetch(proxy, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: BOX_MODEL, max_tokens: 400,
+        system: 'You read business details off print advertisements. You answer ONLY with JSON, no prose, no code fences. You never invent details that are not printed.',
+        messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } }, { type: 'text', text: ask }] }] }) });
+    }).then(function (res) { return res.json(); }).then(function (j) {
+      var t = j && j.content && j.content[0] && j.content[0].text || '', m = t.match(/\{[\s\S]*\}/);
+      return m ? JSON.parse(m[0]) : {};
+    }).catch(function (x) { console.warn(TAG, 'ad read:', x && x.message); return {}; });
+  }
   function createCustomer(r, e) {
-    var url = cfg().clientManagerWebhook, name = String(r.customer || r.name || '').trim();
+    var name = String(r.customer || r.name || '').trim();
+    if (window.CmQuickCreate) {
+      e.creating = true; e.custErr = ''; e.createNote = 'Reading the ad\u2026'; repaint(r.id);
+      readAdDetails(r, e).then(function (d) {
+        e.createNote = d.website ? 'Reading ' + d.website + ' for the logo, colours and details\u2026' : 'Creating the customer\u2026'; repaint(r.id);
+        return window.CmQuickCreate({ name: d.name || name, website: d.website, phone: d.phone, email: d.email, address: d.address, cityStZip: d.cityStZip });
+      }).then(function (c) {
+        MADE.push({ id: c.id, name: c.name || name });
+        e.creating = false; e.cust = c.id; e.made = true; e.keep = true; e.changed.cust = true; e.same = null;
+        e.createNote = 'Created ' + (c.name || name) + '. Filled: ' + (c.filled.length ? c.filled.join(', ') : 'the name only') + '.' + (c.notes.length ? ' ' + c.notes.join(' ') : '');
+        toast('Customer created: ' + (c.name || name) + '.', 'ok'); repaint(r.id); if (A.rerender) A.rerender();
+      }).catch(function (x) { e.creating = false; e.createNote = ''; e.custErr = 'The customer was not created: ' + ((x && x.message) || x); repaint(r.id); });
+      return;
+    }
+    var url = cfg().clientManagerWebhook;
     if (!url) { e.custErr = 'TA_CONFIG.clientManagerWebhook is not on this page, so a customer cannot be created here. Create it on the Clients tab, then pick it.'; repaint(r.id); return; }
     e.creating = true; e.custErr = ''; repaint(r.id);
     fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ titleSlug: cfg().titleSlug || '', publish: false, name: name }) })
