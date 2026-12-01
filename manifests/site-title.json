@@ -1,0 +1,7 @@
+{
+  "page": "site-title",
+  "webflowPage": "TITLES Template (title home: forwards to the current issue)",
+  "confirmed": true,
+  "head": [ "ix-shell-v1_0_23.css" ],
+  "body": [ "ix-title-design-v1.0.0.js", "ix-shell-v1_0_31.js" ]
+}
