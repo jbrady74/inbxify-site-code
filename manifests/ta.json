@@ -50,7 +50,7 @@
     "ta-bundles-v1.2.1.css",
     "ta-default-layout-v1.0.17.css",
     "ta-intake-manager-v3.0.10.css",
-    "ta-performance-v0.7.3.css",
+    "ta-performance-v0.7.4.css",
     "ta-print-issues-v3.2.0.css",
     "ta-cadence-board-v0.6.43.css",
     "ta-print-parse-v1.2.0.css",
@@ -104,7 +104,7 @@
     "ta-generate-v1.1.4.js",
     "ta-default-layout-v1.0.22.js",
     "ta-image-gen-v1.0.9.js",
-    "ta-performance-v0.7.3.js",
+    "ta-performance-v0.7.4.js",
     "ta-print-issues-v3.9.3.js",
     "ta-cadence-board-v0.7.44.js",
     "ix-success-toast-v1.0.1.js"
