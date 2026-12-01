@@ -1,8 +1,11 @@
-// ta-performance-v0.7.3.js
+// ta-performance-v0.7.4.js
 /* ============================================================
-   ta-performance-v0.7.3.js
+   ta-performance-v0.7.4.js
    INBXIFY — Performance tab (T-A)
 
+   v0.7.4 (1 Dec 2026, Jeff after Test 2b): the Slug column goes from the By newsletter tables (the name says
+     which newsletter; the slug is still in the report). The By advertiser and drill-in empty lines are plain body text
+     (.perf-empty), like the By newsletter ones.
    v0.7.3 (30 Nov 2026): v0.7.2 under a new file name; its CSS rule now uses tokens (the CDN may hold v0.7.2).
    v0.7.2 (30 Nov 2026, from Jeff's Test 2 screenshot):
      • Send time: NEWSLETTERS holds it as a date and time, so the row printed e.g. "2026-12-31T13:00:00.000Z".
@@ -727,8 +730,6 @@
     return '<tr class="perf-row' + (wait ? ' perf-row--wait' : '') + '" data-perf-nl="' + idx + '">'
       + '<td><span class="perf-chev">\u25b6</span></td>'
       + '<td>' + (wait ? label : '<strong>' + label + '</strong>') + '</td>'
-      + '<td class="perf-slug-cell" title="' + esc(nl.slug || '') + '">'
-      + (nl.slug ? esc(nl.slug) : dash()) + '</td>'
       + '<td class="perf-datecell">' + nlCell + '</td>'
       + '<td class="perf-datecell">' + sdCell + '</td>'
       + '<td>' + status + '</td>'
@@ -899,7 +900,7 @@
       + '<th class="num">Clicks ' + iCircle(TIPS.advclicks) + '</th>'
       + '<th class="num">Views (est.) ' + iCircle(TIPS.advsawit) + '</th>'
       + '<th class="num">Last ran</th></tr></thead><tbody>'
-      + (rows || '<tr><td colspan="5">' + dash('no ingested issues yet \u2014 drop a report in the folder') + '</td></tr>')
+      + (rows || '<tr><td class="perf-empty" colspan="5">No customer placements reported yet.</td></tr>')
       + '</tbody></table>'
       + '<div class="perf-meta">Rows drill in \u00b7 sums cover ingested issues only (' + ingested + ' of ' + NLS.length + ')</div></div>';
   }
@@ -942,7 +943,7 @@
       + '<thead><tr><th>Issue</th><th>Date</th><th>Slot</th><th>Kind</th><th>Title</th>'
       + '<th class="num">Position ' + iCircle(TIPS.pos) + '</th>'
       + '<th class="num">Clicks</th><th class="num">Views (est.)</th><th class="num">On site</th></tr></thead>'
-      + '<tbody>' + (issueRows || '<tr><td colspan="9">' + dash('no ingested placements') + '</td></tr>') + '</tbody></table>'
+      + '<tbody>' + (issueRows || '<tr><td class="perf-empty" colspan="9">No placements reported yet.</td></tr>') + '</tbody></table>'
       + '<div class="perf-meta">Skeleton of the future advertiser report \u00b7 Saw-it always est., never summed with On-site</div></div>';
     function tot(l, v) { return '<div class="perf-total"><div class="l">' + l + '</div><div class="v">' + v + '</div></div>'; }
   }
@@ -1041,7 +1042,7 @@
     return best;
   }
 
-  var VERSION = '0.7.3';
+  var VERSION = '0.7.4';
   var CHANNELS = [ { key: 'nl', label: 'By newsletter' }, { key: 'adv', label: 'By advertiser' } ];
   // HC-P-RS5-2: the two By newsletter sections and their words
   var NL_SECTIONS = [
@@ -1098,13 +1099,13 @@
 
   function nlTable(rowsHtml, empty) {
     return '<div class="ta-perf__card perf-nl-card"><table>'
-      + '<thead><tr><th style="width:26px"></th><th>Newsletter</th><th>Slug</th>'
+      + '<thead><tr><th style="width:26px"></th><th>Newsletter</th>'
       + '<th>NL date</th><th>Send date</th><th>Status</th><th>Send time</th>'
       + '<th class="num">Sends</th><th class="num">Opens ' + iCircle(TIPS.opens) + '</th>'
       + '<th class="num">Open rate</th><th class="num">Clicks ' + iCircle(TIPS.clicks) + '</th>'
       + '<th class="num">CTR</th><th class="num">CTOR</th>'
       + '<th class="num">Factor</th></tr></thead><tbody>'
-      + (rowsHtml || '<tr><td class="perf-empty" colspan="14">' + esc(empty) + '</td></tr>')
+      + (rowsHtml || '<tr><td class="perf-empty" colspan="13">' + esc(empty) + '</td></tr>')
       + '</tbody></table></div>';
   }
 
@@ -1186,4 +1187,4 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
-/* End of ta-performance-v0.7.3.js */
+/* End of ta-performance-v0.7.4.js */
