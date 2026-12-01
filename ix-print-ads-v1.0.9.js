@@ -1,4 +1,4 @@
-/* ix-print-ads-v1.0.8.js
+/* ix-print-ads-v1.0.9.js
    ════════════════════════════════════════════════════════════════
    INBXIFY ix series — PRINT ADS INVENTORY (shared)
 
@@ -65,7 +65,9 @@
    ad); HC-P-AMS6-18 the task's shapes (banner, then sidebar) and its note; HC-P-AMS6-19 the AI model and prompt for the
    suggested box; HC-P-AMS6-20 the words on both surfaces.
    ════════════════════════════════════════════════════════════════ */
-/* v1.0.8 (30 Nov 2026, Jeff on NJ Antiques p.20: "it still makes it look like you should submit again ... I don't really
+/* v1.0.9 (1 Dec 2026, seen in Chrome): Edit this row on a saved row said "Already on its tile" twice (the same-ad line and
+   the Keep tick). The same-ad line is left out when the row is already on its own tile; nothing else changed.
+   v1.0.8 (30 Nov 2026, Jeff on NJ Antiques p.20: "it still makes it look like you should submit again ... I don't really
    know what these two different pictures are"): A SAVED ROW SHOWS WHAT WAS SAVED, NOT THE FORM.
    · After Submit, and whenever a saved row is opened, the panel is a summary: the page with the saved box (no handles),
      then Customer, Ad (which tile, and how many issues it has run in) and Task, each with its own link. No Submit, no
@@ -78,7 +80,7 @@
 (function () {
   'use strict';
   if (window.IxPrintAds) return;
-  var VERSION = '1.0.8', TAG = '[ix-print-ads v' + VERSION + ']';
+  var VERSION = '1.0.9', TAG = '[ix-print-ads v' + VERSION + ']';
   var FP_SAME = 10, FP_ASK = 20;                                         // HC-P-AMS6-17
   var TASK_SHAPES = ['banner', 'sidebar'];                               // HC-P-AMS6-18
   var BOX_MODEL = 'claude-sonnet-5-5';   // v1.0.4: claude-sonnet-4-5 retired 30 Nov 2026                                   // HC-P-AMS6-19
@@ -538,6 +540,7 @@
         '<button type="button" class="ixpa-btn2" data-ixpa="compare" data-id="' + esc(r.id) + '">' + esc(W.compare) + '</button></div></div>';
     }
     var st = e.same ? byId(e.same) : null;
+    if (st && tileHas(st, r.id)) return '';   // v1.0.9: the Keep tick already says it
     h += '<span class="ixpa-note">' + esc(st ? (tileHas(st, r.id) ? fill(W.keepOwn, { t: tileLabel(st) }) : fill(W.autoSame, { t: tileLabel(st), i: issueOf(r) })) : ts.length ? W.autoNew : W.autoNone) + '</span>';
     if (ts.length) h += ' <button type="button" class="ixpa-lk" data-ixpa="compare" data-id="' + esc(r.id) + '">' + esc(W.compare) + '</button>';
     return h + '</div>';
