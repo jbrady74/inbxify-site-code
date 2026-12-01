@@ -1,6 +1,7 @@
-/* ta-performance-v0.7.3.css */
+/* ta-performance-v0.7.4.css */
 /* ============================================================
-   ta-performance-v0.7.3.css
+   ta-performance-v0.7.4.css
+   v0.7.4 (1 Dec 2026): .perf-empty also on the By advertiser and drill-in tables. No Slug column (JS).
    v0.7.3 (30 Nov 2026): v0.7.2's .perf-empty rule in tokens (font size, padding), under a new file name.
    v0.7.2 (30 Nov 2026): .perf-empty, an empty section's one line, in the body font.
    v0.7.1 (29 Nov 2026): the Awaiting data pill fix below, under a new file name (the CDN had cached v0.7.0).
@@ -91,7 +92,7 @@ th.perf-sortable.num::after{ margin-left:4px; }
 /* ── v0.3.0: semantic text ── */
 .ta-perf .perf-est{ color:var(--ix-text-mid); }
 .ta-perf .perf-dash{ color:var(--ix-text-tiny); }
-.ta-perf .perf-nl-card td.perf-empty{ font-family:var(--ix-font-body); font-size:var(--ix-fs-body); color:var(--ix-text-mid); padding:var(--ix-sp-12) var(--ix-sp-16); }   /* v0.7.2 */
+.ta-perf .ta-perf__card td.perf-empty{ font-family:var(--ix-font-body); font-size:var(--ix-fs-body); color:var(--ix-text-mid); padding:var(--ix-sp-12) var(--ix-sp-16); }   /* v0.7.2 */
 /* v0.5.3: UNSCOPED on purpose. The newsletter modal is appended to
    document.body, so it sits outside #ta-perf and any '.ta-perf .x'
    descendant rule silently fails there. Same convention as nlm-*. */
@@ -340,26 +341,20 @@ th.perf-sortable.num::after{ margin-left:4px; }
 
 .ta-perf .perf-nl-card > table thead th:nth-child(1){ width:24px; }
 .ta-perf .perf-nl-card > table thead th:nth-child(2){ width:88px; }
-.ta-perf .perf-nl-card > table thead th:nth-child(3){ width:180px; }
-.ta-perf .perf-nl-card > table thead th:nth-child(4){ width:60px; }
-.ta-perf .perf-nl-card > table thead th:nth-child(5){ width:68px; }
-.ta-perf .perf-nl-card > table thead th:nth-child(6){ width:94px; }
-.ta-perf .perf-nl-card > table thead th:nth-child(7){ width:64px; }
-.ta-perf .perf-nl-card > table thead th:nth-child(8){ width:52px; }
-.ta-perf .perf-nl-card > table thead th:nth-child(9){ width:56px; }
-.ta-perf .perf-nl-card > table thead th:nth-child(10){ width:68px; }
-.ta-perf .perf-nl-card > table thead th:nth-child(11){ width:54px; }
-.ta-perf .perf-nl-card > table thead th:nth-child(12){ width:50px; }
+.ta-perf .perf-nl-card > table thead th:nth-child(3){ width:60px; }
+.ta-perf .perf-nl-card > table thead th:nth-child(4){ width:68px; }
+.ta-perf .perf-nl-card > table thead th:nth-child(5){ width:94px; }
+.ta-perf .perf-nl-card > table thead th:nth-child(6){ width:64px; }
+.ta-perf .perf-nl-card > table thead th:nth-child(7){ width:52px; }
+.ta-perf .perf-nl-card > table thead th:nth-child(8){ width:56px; }
+.ta-perf .perf-nl-card > table thead th:nth-child(9){ width:68px; }
+.ta-perf .perf-nl-card > table thead th:nth-child(10){ width:54px; }
+.ta-perf .perf-nl-card > table thead th:nth-child(11){ width:50px; }
+.ta-perf .perf-nl-card > table thead th:nth-child(12){ width:56px; }
 .ta-perf .perf-nl-card > table thead th:nth-child(13){ width:56px; }
-.ta-perf .perf-nl-card > table thead th:nth-child(14){ width:56px; }
 
 .ta-perf .perf-datecell{ white-space:nowrap; }
 
-.ta-perf .perf-slug-cell{
-  font-family:var(--ix-font-mono); color:var(--ix-text-light);
-  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:212px;
-}
-.ta-perf .perf-row:hover .perf-slug-cell{ color:var(--ix-text-mid); }
 
 @media print{
   .nlmodal{ max-width:none; box-shadow:none; }
