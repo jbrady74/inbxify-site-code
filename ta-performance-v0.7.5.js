@@ -1,8 +1,16 @@
-// ta-performance-v0.7.4.js
+// ta-performance-v0.7.5.js
 /* ============================================================
-   ta-performance-v0.7.4.js
+   ta-performance-v0.7.5.js
    INBXIFY — Performance tab (T-A)
 
+   v0.7.5 (1 Dec 2026, Jeff: yes to canvas page S4d, artboard "Performance · By advertiser, every customer"):
+     By advertiser lists EVERY customer of the title (the page's hidden CUSTOMERS list), in two plain sections:
+       NUMBERS IN · Has run                 customers with a counted placement in an ingested report; most views first,
+                                            as before; each row opens that customer's placements and Generate report.
+       NO REPORTED PLACEMENTS · Not run yet  every other customer, A to Z, dashes in the same columns, no drill-in.
+     Same columns in both tables so they line up; the expand chevron sits at the far right of rows that open.
+     "Has run" can only count issues whose report is in: a customer whose placement ran in an issue with no report
+     yet sits under Not run yet until it comes in (said in the ⓘ and the line under the table).
    v0.7.4 (1 Dec 2026, Jeff after Test 2b): the Slug column goes from the By newsletter tables (the name says
      which newsletter; the slug is still in the report). The By advertiser and drill-in empty lines are plain body text
      (.perf-empty), like the By newsletter ones.
@@ -884,25 +892,56 @@
     });
   }
 
+  // v0.7.5 · HC-P-RS5-3: the two By advertiser sections and their words
+  var ADV_SECTIONS = [
+    { key: 'ran', eyebrow: 'Numbers in',             title: 'Has run',     empty: 'No customer placements reported yet.' },
+    { key: 'not', eyebrow: 'No reported placements', title: 'Not run yet', empty: 'Every customer has a reported placement.' }
+  ];
+
+  function advTable(rowsHtml, empty, foot) {
+    return '<div class="ta-perf__card perf-adv-card"><table>'
+      + '<thead><tr><th>Advertiser</th><th class="num">Issues</th>'
+      + '<th class="num">Clicks ' + iCircle(TIPS.advclicks) + '</th>'
+      + '<th class="num">Views (est.) ' + iCircle(TIPS.advsawit) + '</th>'
+      + '<th class="num">Last ran</th><th class="perf-adv-chev"></th></tr></thead><tbody>'
+      + (rowsHtml || '<tr><td class="perf-empty" colspan="6">' + esc(empty) + '</td></tr>')
+      + '</tbody></table>'
+      + (foot ? '<div class="perf-meta">' + foot + '</div>' : '')
+      + '</div>';
+  }
+
   function viewAdv() {
     var list = advIndex();
-    var rows = list.map(function (a) {
+    var ran = {};
+    var ranRows = list.map(function (a) {
+      ran[a.id] = 1;
       return '<tr class="perf-row" data-perf-cust="' + esc(a.id) + '">'
         + '<td><strong>' + esc(a.name) + '</strong></td>'
         + '<td class="num">' + Object.keys(a.issues).length + '</td>'
         + '<td class="num">' + fmt(a.clicks) + '</td>'
         + '<td class="num">' + (a.sawItKnown ? '<span class="perf-est">' + fmt(a.sawIt) + '</span>' : dash()) + '</td>'
-        + '<td class="num">' + (a.lastDate ? dShort(a.lastDate) : dash()) + '</td></tr>';
+        + '<td class="num">' + (a.lastDate ? dShort(a.lastDate) : dash()) + '</td>'
+        + '<td class="perf-adv-chev"><span class="perf-chev">\u25b6</span></td></tr>';
+    }).join('');
+    var notRun = Object.keys(CUSTOMERS).filter(function (id) { return !ran[id]; })
+      .map(function (id) { return CUSTOMERS[id]; })
+      .sort(function (x, y) { return String(x.name).localeCompare(String(y.name)); });
+    var notRows = notRun.map(function (c) {
+      return '<tr class="perf-row perf-row--none">'
+        + '<td>' + esc(c.name) + '</td>'
+        + '<td class="num">' + dash() + '</td><td class="num">' + dash() + '</td>'
+        + '<td class="num">' + dash() + '</td><td class="num">' + dash() + '</td>'
+        + '<td class="perf-adv-chev"></td></tr>';
     }).join('');
     var ingested = NLS.filter(function (n) { return n.stats; }).length;
-    return '<div class="ta-perf__card perf-adv-card"><table>'
-      + '<thead><tr><th>Advertiser</th><th class="num">Issues</th>'
-      + '<th class="num">Clicks ' + iCircle(TIPS.advclicks) + '</th>'
-      + '<th class="num">Views (est.) ' + iCircle(TIPS.advsawit) + '</th>'
-      + '<th class="num">Last ran</th></tr></thead><tbody>'
-      + (rows || '<tr><td class="perf-empty" colspan="5">No customer placements reported yet.</td></tr>')
-      + '</tbody></table>'
-      + '<div class="perf-meta">Rows drill in \u00b7 sums cover ingested issues only (' + ingested + ' of ' + NLS.length + ')</div></div>';
+    var foot = 'Click a row for that customer\u2019s placements and Generate report \u00b7 sums cover reported issues only ('
+      + ingested + ' of ' + NLS.length + ')';
+    var counts = { ran: list.length, not: notRun.length };
+    var bodies = { ran: advTable(ranRows, ADV_SECTIONS[0].empty, foot), not: advTable(notRows, ADV_SECTIONS[1].empty, '') };
+    return ADV_SECTIONS.map(function (sec) {
+      return '<section class="perf-sec" data-perf-adv-sec="' + sec.key + '">'
+        + sectionHead(sec, counts[sec.key]) + bodies[sec.key] + '</section>';
+    }).join('');
   }
 
   function viewDrill(custId) {
@@ -1042,7 +1081,7 @@
     return best;
   }
 
-  var VERSION = '0.7.4';
+  var VERSION = '0.7.5';
   var CHANNELS = [ { key: 'nl', label: 'By newsletter' }, { key: 'adv', label: 'By advertiser' } ];
   // HC-P-RS5-2: the two By newsletter sections and their words
   var NL_SECTIONS = [
@@ -1055,7 +1094,9 @@
       file: 'ta-performance-v' + VERSION + '.js', version: VERSION, title: 'Performance',
       blurb: 'By newsletter: every newsletter of this title. Waiting for data holds those with no report in yet; ' +
              'Reported holds those with numbers. Click a reported row for its full report.\n\n' +
-             'By advertiser: clicks and estimated views per sponsoring customer, with a drill-in per customer.\n\n' +
+             'By advertiser: every customer of this title. Has run: customers with a placement counted in an ingested report, ' +
+             'with clicks and estimated views; click a row for its placements and Generate report. Not run yet: every other ' +
+             'customer. Has run only counts issues whose report is in.\n\n' +
              'Numbers arrive when Scenario 132 ingests a report into the NEWSLETTERS record. Refresh reloads the page ' +
              'to pick them up and returns you to the same view.',
       scenarios: ['132 · ingest performance reports'],
@@ -1187,4 +1228,4 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
-/* End of ta-performance-v0.7.4.js */
+/* End of ta-performance-v0.7.5.js */
