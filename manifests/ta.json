@@ -58,6 +58,7 @@
   ],
   "body": [
     "ix-refresh-helper-v1.1.0.js",
+    "ix-intake-read-v1.0.0.js",
     "ix-uc-v1.0.0.js",
     "ix-info-v1.0.2.js",
     "ix-header-v1.1.1.js",
@@ -91,14 +92,14 @@
     "ix-ai-v1.5.0.js",
     "ix-ai-studio-v1.0.2.js",
     "ta-asf-v1.12.24.js",
-    "ta-create-from-print-v1.2.15.js",
+    "ta-create-from-print-v1.2.16.js",
     "ta-create-listings-v1.0.11.js",
     "ta-create-events-v1.0.14.js",
     "ix-photo-compose-v1.0.2.js",
     "ix-media-library-v1.0.0.js",
     "ta-asf-article-v1.0.41.js",
-    "ta-canvas-v0.1.1.js",
-    "ta-intake-manager-v3.0.5.js",
+    "ta-canvas-v0.1.2.js",
+    "ta-intake-manager-v3.0.6.js",
     "ta-chrome-v1.0.16.js",
     "ta-components-tab-v1.0.15.js",
     "ta-generate-v1.1.4.js",
@@ -106,7 +107,7 @@
     "ta-image-gen-v1.0.9.js",
     "ta-performance-v0.7.4.js",
     "ta-print-issues-v3.9.3.js",
-    "ta-cadence-board-v0.7.44.js",
+    "ta-cadence-board-v0.7.45.js",
     "ix-success-toast-v1.0.1.js"
   ]
 }
