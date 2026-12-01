@@ -1,4 +1,4 @@
-/* ix-print-ads-v1.0.7.js
+/* ix-print-ads-v1.0.9.js
    ════════════════════════════════════════════════════════════════
    INBXIFY ix series — PRINT ADS INVENTORY (shared)
 
@@ -65,10 +65,22 @@
    ad); HC-P-AMS6-18 the task's shapes (banner, then sidebar) and its note; HC-P-AMS6-19 the AI model and prompt for the
    suggested box; HC-P-AMS6-20 the words on both surfaces.
    ════════════════════════════════════════════════════════════════ */
+/* v1.0.9 (1 Dec 2026, seen in Chrome): Edit this row on a saved row said "Already on its tile" twice (the same-ad line and
+   the Keep tick). The same-ad line is left out when the row is already on its own tile; nothing else changed.
+   v1.0.8 (30 Nov 2026, Jeff on NJ Antiques p.20: "it still makes it look like you should submit again ... I don't really
+   know what these two different pictures are"): A SAVED ROW SHOWS WHAT WAS SAVED, NOT THE FORM.
+   · After Submit, and whenever a saved row is opened, the panel is a summary: the page with the saved box (no handles),
+     then Customer, Ad (which tile, and how many issues it has run in) and Task, each with its own link. No Submit, no
+     tick boxes. "Edit this row" opens the form with the saved answers and a cancel that goes back to the summary.
+   · Same ad is decided quietly (Jeff: "match it automatically and only ask when I'm unsure"): close to a tile on file
+     (FP_SAME) adds the issue to it; far from all (over FP_ASK) starts a new tile; in between the form asks, with
+     Compare, a full-screen viewer of this ad beside the tile on file, and Same ad / A new ad.
+   · "Make a task" in the summary makes the banner and sidebar jobs on its own, without sending the row again.
+   The two pictures in v1.0.7 were the same-ad choice: the row's own tile and "A new ad". They are gone. */
 (function () {
   'use strict';
   if (window.IxPrintAds) return;
-  var VERSION = '1.0.7', TAG = '[ix-print-ads v' + VERSION + ']';
+  var VERSION = '1.0.9', TAG = '[ix-print-ads v' + VERSION + ']';
   var FP_SAME = 10, FP_ASK = 20;                                         // HC-P-AMS6-17
   var TASK_SHAPES = ['banner', 'sidebar'];                               // HC-P-AMS6-18
   var BOX_MODEL = 'claude-sonnet-5-5';   // v1.0.4: claude-sonnet-4-5 retired 30 Nov 2026                                   // HC-P-AMS6-19
@@ -95,7 +107,19 @@
     tabNone: 'No print ads kept for this customer yet. They are kept from the Allocator on the Print Issues tab.',
     ranIn: 'Ran in: {i}', remove: 'Remove {n} from the inventory', removeOff: 'Remove selected', removeAsk: 'Remove {n}? It stays in the print issue.',
     yes: 'Remove', makeAd: 'Make an ad from this', select: 'Select', loading: 'Reading the print ads\u2026',
-    noStore: 'TA_CONFIG.contentUrl is not on this page, so the print ads inventory cannot be read.'
+    noStore: 'TA_CONFIG.contentUrl is not on this page, so the print ads inventory cannot be read.',
+    // v1.0.8 · the saved summary and the quiet same-ad decision
+    sumSavedNow: '\u2713 Saved at {t}', sumSaved: '\u2713 Saved {d}', sumCust: 'Customer', sumAd: 'Ad', sumTask: 'Task',
+    sumNotCust: 'Not a customer', sumNotKept: 'Not kept on a Print ads tab', sumNewTile: 'A new tile on the Print ads tab',
+    sumSameTile: 'Same ad as one on file: added to its tile', sumRan: 'Ran in {n}: {i}', sumNoTask: 'None made',
+    sumTaskMade: 'Made {d}: {s}', sumEdit: 'Edit this row', sumEditNote: 'Nothing else to do on this row.', change: 'Change',
+    viewPage: 'See the page larger', makeTask: 'Make a task: banner, then sidebar', makingTask: 'Making the task\u2026',
+    autoSame: 'Same ad as the {t} tile: {i} is added to it.', autoNew: 'A new ad: it starts a new tile.',
+    autoNone: 'The first print ad kept for this customer: it starts their first tile.',
+    askQ: 'Is this the same ad as one on file?', askSub: 'It looks close to the {t} tile, but not the same.',
+    compare: 'Compare', sameBtn: 'Same ad', newBtn: 'A new ad', askNeed: 'Compare first, then pick Same ad or A new ad.',
+    cmpTitle: 'Same ad?', cmpThis: 'This ad: {i}, page {p}', cmpFile: 'On file: {t}', cmpWait: 'Cutting the ad at full size\u2026',
+    pickedSay: { same: 'You said: same ad as the {t} tile.', 'new': 'You said: a new ad.' }, editCancel: 'cancel'
   };
 
   // ── small helpers ─────────────────────────────────────────────
@@ -368,6 +392,7 @@
         return loadImg(src).then(function (img) { e.img = img; if (!e.box) suggest(r, e); else afterBox(r, e); });
       }).catch(function (err) { e.pageState = 'err'; e.pageErr = (err && err.message) || String(err); }).then(function () { repaint(r.id); });
     }
+    if (A.checks[r.id] && !e.editing) { el.innerHTML = summaryHtml(r, e); return; }   // v1.0.8
     el.innerHTML = panelHtml(r, e);
     wireBox(el, r, e);
   }
@@ -392,6 +417,7 @@
     if (!e.img || !e.box) return;
     try { e.fp = fingerprint(e.img, e.box); } catch (x) { e.fp = null; }
     if (e.changed.same || e.fromCheck) return;
+    e.sameNear = null;   // v1.0.8: a moved box asks afresh
     var ts = e.cust ? tilesOf(e.cust) : [];
     var best = null, bd = 99;
     ts.forEach(function (t) { var d = fpDist(e.fp, t.fp); if (d < bd) { bd = d; best = t; } });
@@ -437,21 +463,7 @@
     h += '</div>' + (e.createNote ? '<div class="ixpa-note">' + esc(e.createNote) + '</div>' : '') + (e.custErr ? '<div class="ixpa-err">' + esc(e.custErr) + '</div>' : '') + '</div>';
 
     var ts = e.cust ? tilesOf(e.cust) : [];
-    if (ts.length) {
-      h += '<div class="ixpa-f"><span class="ixpa-lbl">' + esc(W.sameQ) + '</span>';
-      h += '<span class="ixpa-note">' + esc(!e.box ? W.keepNoBox : e.fp == null && e.img ? W.sameWait : (e.changed.same ? '' : (e.sameNote || ''))) + '</span><div class="ixpa-tiles">';
-      ts.forEach(function (t) {
-        tileThumb(t, function () { repaint(r.id); });
-        var on = e.same === t.id, own = tileHas(t, r.id);
-        h += '<button type="button" class="ixpa-tile' + (on ? ' on' : '') + (e.sameNear === t.id && !on ? ' near' : '') + '" data-ixpa="same" data-id="' + esc(r.id) + '" data-v="' + esc(t.id) + '">' +
-          '<span class="ixpa-th">' + (t._thumb && t._thumb.indexOf('data:') === 0 ? '<img src="' + t._thumb + '" alt="">' : '') + '</span>' +
-          '<span class="ixpa-tt"><b>' + esc(own ? W.ownTile : tileLabel(t)) + '</b><small>' + esc(own ? W.ownSub + ' \u00b7 ' + tileLabel(t) : fill(W.sameSub, { i: issueOf(r) })) + '</small></span></button>';
-      });
-      h += '<button type="button" class="ixpa-tile' + (e.same === '' ? ' on' : '') + '" data-ixpa="same" data-id="' + esc(r.id) + '" data-v="">' +
-        '<span class="ixpa-th ixpa-th--new">+</span><span class="ixpa-tt"><b>' + esc(W.newAd) + '</b><small>' + esc(W.newAdSub) + '</small></span></button>';
-      h += '</div></div>';
-    }
-
+    if (e.cust && e.keep) h += sameHtml(r, e, ts);   // v1.0.8: decided quietly; asks only when unsure
     var canKeep = !!e.cust, keepWhy = !e.cust ? (e.how === 'new' ? W.keepCreate : W.keepNoCust) : !e.box ? W.keepNoBox : '';
     var sameT = e.same ? ts.filter(function (t) { return t.id === e.same; })[0] : null;
     var keepSub = keepWhy || (sameT && tileHas(sameT, r.id) ? fill(W.keepOwn, { t: tileLabel(sameT) }) : sameT ? fill(W.keepAdd, { i: issueOf(r), t: tileLabel(sameT) }) : fill(W.keepNew, { i: issueOf(r), p: r.page || '' }));
@@ -509,6 +521,118 @@
     for (var j = 0; j < i; j++) if (!A.checks[A.rows[j].id]) return A.rows[j].id;
     return null;
   }
+  // ── v1.0.8 · the same-ad line in the form ─────────────────────
+  function sameHtml(r, e, ts) {
+    var h = '<div class="ixpa-f">';
+    if (!e.box) return h + '<span class="ixpa-note">' + esc(W.keepNoBox) + '</span></div>';
+    if (e.img && e.fp == null && ts.length) return h + '<span class="ixpa-note">' + esc(W.sameWait) + '</span></div>';
+    var byId = function (id) { return ts.filter(function (t) { return t.id === id; })[0] || null; };
+    if (e.changed.same) {
+      var pt = e.same ? byId(e.same) : null;
+      h += '<span class="ixpa-note">' + esc(pt ? fill(W.pickedSay.same, { t: tileLabel(pt) }) : W.pickedSay['new']) + '</span>';
+      if (ts.length) h += ' <button type="button" class="ixpa-lk" data-ixpa="compare" data-id="' + esc(r.id) + '">' + esc(W.compare) + '</button>';
+      return h + '</div>';
+    }
+    if (e.sameNear) {
+      var nt = byId(e.sameNear); if (nt) tileThumb(nt, function () { repaint(r.id); });
+      return h + '<div class="ixpa-ask"><span class="ixpa-th">' + (nt && nt._thumb && nt._thumb.indexOf('data:') === 0 ? '<img src="' + nt._thumb + '" alt="">' : '') + '</span>' +
+        '<span class="ixpa-tt"><b>' + esc(W.askQ) + '</b><small>' + esc(fill(W.askSub, { t: nt ? tileLabel(nt) : '' })) + '</small></span>' +
+        '<button type="button" class="ixpa-btn2" data-ixpa="compare" data-id="' + esc(r.id) + '">' + esc(W.compare) + '</button></div></div>';
+    }
+    var st = e.same ? byId(e.same) : null;
+    if (st && tileHas(st, r.id)) return '';   // v1.0.9: the Keep tick already says it
+    h += '<span class="ixpa-note">' + esc(st ? (tileHas(st, r.id) ? fill(W.keepOwn, { t: tileLabel(st) }) : fill(W.autoSame, { t: tileLabel(st), i: issueOf(r) })) : ts.length ? W.autoNew : W.autoNone) + '</span>';
+    if (ts.length) h += ' <button type="button" class="ixpa-lk" data-ixpa="compare" data-id="' + esc(r.id) + '">' + esc(W.compare) + '</button>';
+    return h + '</div>';
+  }
+  // ── v1.0.8 · the full-screen Compare viewer ───────────────────
+  var CMP = null;
+  function closeCompare() { if (CMP && CMP.el) CMP.el.remove(); CMP = null; document.removeEventListener('keydown', cmpKey); }
+  function cmpKey(ev) { if (ev.key === 'Escape') closeCompare(); }
+  function openCompare(r, e) {
+    if (!e.box) return;
+    var ts = tilesOf(e.cust); if (!ts.length) return;
+    var pick = e.sameNear || e.same || ts[0].id;
+    closeCompare();
+    var el = document.createElement('div'); el.className = 'ix-overlay ixpa-cmpo';
+    CMP = { el: el, r: r, e: e, tile: pick };
+    document.body.appendChild(el); document.addEventListener('keydown', cmpKey);
+    el.addEventListener('click', function (ev) { if (ev.target === el) closeCompare(); });
+    var mine = '', theirs = {};
+    function draw() {
+      if (!CMP || CMP.el !== el) return;
+      var t = ts.filter(function (x) { return x.id === CMP.tile; })[0] || ts[0], tr = t.runs && t.runs[0];
+      var h = '<div class="ix-modal ixpa-cmp" role="dialog" aria-modal="true" aria-label="' + esc(W.cmpTitle) + '"><div class="ix-modal-head"><div class="ix-modal-title-block"><div class="ix-modal-title">' + esc(W.cmpTitle) + '</div>' +
+        '<div class="ix-modal-sub">' + esc(custName(e.cust)) + '</div></div><button type="button" class="ix-btn ix-btn--ghost ix-btn--icon ixpa-cmpx" aria-label="Close">\u00d7</button></div>' +
+        '<div class="ix-modal-body"><div class="ixpa-cmpg"><figure><figcaption>' + esc(fill(W.cmpThis, { i: issueOf(r), p: r.page || '' })) + '</figcaption>' +
+        (mine ? '<img src="' + mine + '" alt="This ad">' : '<div class="ixpa-note">' + esc(W.cmpWait) + '</div>') + '</figure>' +
+        '<figure><figcaption>' + esc(fill(W.cmpFile, { t: tileLabel(t) })) + '</figcaption>' +
+        (theirs[t.id] ? '<img src="' + theirs[t.id] + '" alt="The ad on file">' : '<div class="ixpa-note">' + esc(tr && tr.box ? W.cmpWait : 'This tile has no saved picture.') + '</div>') + '</figure></div>';
+      if (ts.length > 1) {
+        h += '<div class="ixpa-cmpts">';
+        ts.forEach(function (x) { h += '<button type="button" class="ixpa-tile' + (x.id === t.id ? ' on' : '') + '" data-cmp-tile="' + esc(x.id) + '"><span class="ixpa-th">' + (x._thumb && x._thumb.indexOf('data:') === 0 ? '<img src="' + x._thumb + '" alt="">' : '') + '</span><span class="ixpa-tt"><b>' + esc(tileLabel(x)) + '</b></span></button>'; });
+        h += '</div>';
+      }
+      h += '</div><div class="ix-modal-footer"><button type="button" class="ix-btn ix-btn--ghost ixpa-cmpx">' + esc(W.cancel) + '</button><div class="ix-modal-footer-right">' +
+        '<button type="button" class="ix-btn ix-btn--secondary" data-ixpa="same" data-id="' + esc(r.id) + '" data-v="">' + esc(W.newBtn) + '</button>' +
+        '<button type="button" class="ix-btn ix-btn--primary" data-ixpa="same" data-id="' + esc(r.id) + '" data-v="' + esc(t.id) + '">' + esc(W.sameBtn) + '</button></div></div></div>';
+      el.innerHTML = h;
+      Array.prototype.forEach.call(el.querySelectorAll('.ixpa-cmpx'), function (b) { b.addEventListener('click', closeCompare); });
+      Array.prototype.forEach.call(el.querySelectorAll('[data-cmp-tile]'), function (b) { b.addEventListener('click', function () { CMP.tile = b.getAttribute('data-cmp-tile'); load(); draw(); }); });
+    }
+    function load() {
+      var t = ts.filter(function (x) { return x.id === CMP.tile; })[0], tr = t && t.runs && t.runs[0];
+      if (t && tr && tr.pdfUrl && tr.box && !theirs[t.id]) crop(tr.pdfUrl, tr.pdfPage || tr.page || 1, tr.box, 1400).then(function (src) { theirs[t.id] = src; draw(); }).catch(function () {});
+    }
+    draw(); load();
+    pageImg(r.pdfUrl, r.pdfPage || r.page || 1, 2000).then(loadImg).then(function (img) { mine = cropCanvas(img, e.box, 1400).toDataURL('image/jpeg', 0.9); draw(); }).catch(function () {});
+  }
+  // ── v1.0.8 · the saved summary ────────────────────────────────
+  function summaryHtml(r, e) {
+    var c = A.checks[r.id], h = '<div class="ixpa-l">';
+    if (e.pageState === 'ok') {
+      h += '<div class="ixpa-pg ixpa-pg--ro"><img src="' + e.pageSrc + '" alt="Page ' + esc(r.page || '') + '" draggable="false">';
+      if (c.box) h += '<div class="ixpa-bx ixpa-bx--ro" style="left:' + (c.box.x * 100) + '%;top:' + (c.box.y * 100) + '%;width:' + (c.box.w * 100) + '%;height:' + (c.box.h * 100) + '%"></div>';
+      h += '</div><div class="ixpa-note"><button type="button" class="ixpa-lk" data-ixpa="open-page" data-id="' + esc(r.id) + '">' + esc(W.viewPage) + '</button></div>';
+    } else if (e.pageState === 'err') h += '<div class="ixpa-err">' + esc(e.pageErr) + '</div>';
+    else h += '<div class="ixpa-pg ixpa-pg--wait">' + esc(W.pageWait) + '</div>';
+    h += '</div><div class="ixpa-r">';
+    h += '<div class="ixpa-ok">' + esc(e.savedAt ? fill(W.sumSavedNow, { t: e.savedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) })
+      : fill(W.sumSaved, { d: String(c.checkedAt || '').slice(0, 10) })) + '</div>';
+    var name = c.customerId ? (custName(c.customerId) || c.customerName || '') : '';
+    var t = c.adId ? A.tiles.filter(function (x) { return x.id === c.adId; })[0] : null;
+    var issues = t ? tileLabel(t) : '', n = t ? (function () { var seen = {}, k = 0; (t.runs || []).forEach(function (x) { var q = x.issueName || x.issueKey || x.allocId; if (!seen[q]) { seen[q] = 1; k++; } }); return k; })() : 0;
+    var adLine = !c.keep || !c.customerId ? W.sumNotKept : (t && (t.runs || []).length > 1 ? W.sumSameTile : W.sumNewTile);
+    var tk = c.task && c.task.requestIds && c.task.requestIds.length ? c.task : null;
+    h += '<dl class="ixpa-sum">';
+    h += '<dt>' + esc(W.sumCust) + '</dt><dd>' + esc(name || W.sumNotCust) + '</dd><dd class="ixpa-sa"><button type="button" class="ixpa-lk" data-ixpa="edit" data-id="' + esc(r.id) + '">' + esc(W.change) + '</button></dd>';
+    h += '<dt>' + esc(W.sumAd) + '</dt><dd>' + esc(adLine) + (t ? '<small>' + esc(fill(W.sumRan, { n: n + (n === 1 ? ' issue' : ' issues'), i: issues })) + '</small>' : '') + '</dd>' +
+      '<dd class="ixpa-sa"><button type="button" class="ixpa-lk" data-ixpa="edit" data-id="' + esc(r.id) + '">' + esc(W.change) + '</button></dd>';
+    h += '<dt>' + esc(W.sumTask) + '</dt><dd>' + esc(tk ? fill(W.sumTaskMade, { d: String(tk.at || '').slice(0, 10), s: (tk.shapes || []).join(', ') }) : W.sumNoTask) + '</dd><dd class="ixpa-sa">' +
+      (tk || !c.customerId ? '' : e.tasking ? '<span class="ixpa-note">' + esc(W.makingTask) + '</span>' : '<button type="button" class="ixpa-lk" data-ixpa="task-now" data-id="' + esc(r.id) + '">' + esc(W.makeTask) + '</button>') + '</dd>';
+    h += '</dl>';
+    if (e.err) h += '<div class="ixpa-err">' + esc(e.err) + '</div>';
+    h += '<div class="ixpa-note ixpa-sumf">' + esc(W.sumEditNote) + ' <button type="button" class="ixpa-lk" data-ixpa="edit" data-id="' + esc(r.id) + '">' + esc(W.sumEdit) + '</button></div>';
+    return h + '</div>';
+  }
+  // ── v1.0.8 · Make a task from the summary, without sending the row's answers again ──
+  function makeTask(r, e) {
+    var c = A.checks[r.id], pub = publisherId();
+    if (!c || !c.customerId || e.tasking) return;
+    if (!pub) { e.err = 'This page has no publisher id on its customer list, so the task cannot be made.'; repaint(r.id); return; }
+    e.tasking = true; e.err = ''; repaint(r.id);
+    salesApi('/ads/request', { publisher: pub, customer: c.customerId, shapes: TASK_SHAPES,
+      note: 'From the print ad: ' + issueOf(r) + ', page ' + (r.page || '') + (r.adSize ? ' (' + sizeWord(r.adSize) + ')' : '') + '. Made on the Allocator.' })
+      .then(function (j) {
+        var task = { shapes: TASK_SHAPES, requestIds: (j.requests || []).map(function (x) { return x.id; }), at: new Date().toISOString() };
+        return api('/print-ads/submit', { taId: cfg().taItemId, publisherId: pub, allocId: r.id, issue: { key: c.issueKey || r.source || '', name: c.issueName || r.issueName || '', pdfUrl: c.pdfUrl || r.pdfUrl || '' },
+          pdfPage: c.pdfPage || r.pdfPage || r.page || null, page: c.page == null ? (r.page == null ? null : r.page) : c.page, size: c.size || r.adSize || '', readName: c.readName || r.customer || r.name || '',
+          box: c.box, customerId: c.customerId, customerName: c.customerName || custName(c.customerId), keep: !!c.keep, sameAs: c.keep && c.adId ? c.adId : '', fp: '', task: task });
+      }).then(function (j) {
+        A.checks[r.id] = j.check; e.tasking = false;
+        toast('Task made: banner, then sidebar, in 01 Not started.', 'ok'); repaint(r.id); if (A.rerender) A.rerender();
+      }).catch(function (x) { e.tasking = false; e.err = 'The task was not made: ' + ((x && x.message) || x); repaint(r.id); });
+  }
   function toast(msg, kind) { if (window.IxToast && IxToast.show) IxToast.show(msg, kind); else console.log(TAG, msg); }
 
   // v1.0.7 · the business details printed in the boxed ad (HC-P-AMS6-22)
@@ -561,6 +685,7 @@
     var c = A.checks[r.id], taskDone = c && c.task && c.task.requestIds && c.task.requestIds.length;
     if (!e.cust && e.how === 'new' && (e.keep || e.task)) { e.err = 'Create the customer first, or pick Not a customer.'; repaint(r.id); return; }
     if (e.keep && !e.box) { e.err = W.keepNoBox + '.'; repaint(r.id); return; }
+    if (e.keep && e.sameNear && !e.changed.same) { e.err = W.askNeed; repaint(r.id); return; }   // v1.0.8
     var pub = publisherId(); if (e.keep && !pub) { e.err = 'This page has no publisher id on its customer list, so the ad cannot be kept.'; repaint(r.id); return; }
     e.saving = true; e.err = ''; repaint(r.id);
     var cname = custName(e.cust) || (c && c.customerName) || '';
@@ -596,9 +721,12 @@
     ev.preventDefault();
     if (act === 'toggle') { A.open = A.open === id ? null : id; if (A.rerender) A.rerender(); return; }
     var e = editOf(r);
-    if (act === 'cancel') { delete A.E[r.id]; A.open = null; if (A.rerender) A.rerender(); return; }
+    if (act === 'cancel') { var back = A.checks[r.id] && e.editing; delete A.E[r.id]; if (!back) A.open = null; if (A.rerender) A.rerender(); return; }   // v1.0.8: editing a saved row goes back to its summary
+    if (act === 'edit') { e.editing = true; e.savedAt = null; repaint(r.id); return; }
+    if (act === 'compare') { openCompare(r, e); return; }
+    if (act === 'task-now') { makeTask(r, e); return; }
     if (act === 'create') { createCustomer(r, e); return; }
-    if (act === 'same') { e.same = t.getAttribute('data-v') || ''; e.changed.same = true; repaint(r.id); return; }
+    if (act === 'same') { e.same = t.getAttribute('data-v') || ''; e.changed.same = true; e.err = ''; closeCompare(); repaint(r.id); return; }
     if (act === 'submit') { submit(r, e); return; }
     if (act === 'open-page' && window.IxPdfPager) { IxPdfPager.open({ url: r.pdfUrl, page: r.pdfPage || r.page || 1, title: issueOf(r) }); }
   });
