@@ -1,6 +1,8 @@
-/* ta-admaker-v4.12.48.js
+/* ta-admaker-v4.12.49.js
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
+   v4.12.49 (1 Dec 2026, seen in Chrome): the "in print" cards cut their line short ("page 21 · full page · cut…").
+     The line is now "p. 21 · cut on file" / "p. 30 · not cut yet" (the size shows in the picture).
    v4.12.48 (1 Dec 2026, seen in Chrome on WLN) — newest first by the issue's month, not its file name: "Wyckoff
      Living_Dec26" sorted after "…_Nov26", so November came first in "<customer> in print" and in All issues.
      issueTime() reads the issue name ("December 2026"); the file name breaks a tie.
@@ -1276,7 +1278,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.48', CSS_FILE = 'ta-admaker-v4.12.14.css';
+  var VERSION = '4.12.49', CSS_FILE = 'ta-admaker-v4.12.14.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.2 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -6681,7 +6683,7 @@
     });
     mine.forEach(function (m) {
       if (covered[pkey(m.issue.pdf, m.page)]) return;
-      cards.push({ sort: issueTime(m.issue.name, m.issue.key), html: pageCard(m.issue, m.page, PRINT_W.page + ' ' + m.page + (PRINT_W.size[m.size] ? ' \u00b7 ' + PRINT_W.size[m.size] : '') + ' \u00b7 not cut yet') });
+      cards.push({ sort: issueTime(m.issue.name, m.issue.key), html: pageCard(m.issue, m.page, 'p. ' + m.page + ' \u00b7 not cut yet') });
     });
     cards.sort(function (a, b) { return b.sort - a.sort; });
     if (useInv && INV.tiles == null) h += '<div class="am-srcl">Reading the print ads on file\u2026</div>';
@@ -6695,7 +6697,7 @@
     if (!th) { INV.thumbs[t.id] = 'wait'; IxPrintAds.thumb(t, 224).then(function (u) { INV.thumbs[t.id] = u; render(); }).catch(function () { INV.thumbs[t.id] = 'err'; }); }
     var r0 = runs[0], names = {}; runs.forEach(function (r) { names[r.issueName || r.issueKey || r.allocId] = 1; });
     var n = Object.keys(names).length, sz = PRINT_W.size[String(r0.size || '').toLowerCase()] || r0.size || '';
-    var meta = (r0.page ? PRINT_W.page + ' ' + r0.page : '') + (sz ? ' \u00b7 ' + sz : '') + ' \u00b7 cut on file' + (n > 1 ? ' \u00b7 ran in ' + n + ' issues' : '');
+    var meta = (r0.page ? 'p. ' + r0.page + ' \u00b7 ' : '') + (n > 1 ? 'cut \u00b7 ' + n + ' issues' : 'cut on file'); void sz;
     return '<button type="button" class="am-st' + (on ? ' on' : '') + '" data-act="invOpen" data-v="' + esc(t.id) + '"><span class="ck">' + (on ? '\u2713' : '') + '</span><span class="bx">' +
       (th && th.indexOf('data:') === 0 ? '<img src="' + th + '" alt="">' : '<i></i>') + '</span><b>' + esc(r0.issueName || r0.issueKey || IxPrintAds.label(t)) + '</b><small>' + esc(meta) + '</small></button>';
   }
