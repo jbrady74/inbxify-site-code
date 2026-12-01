@@ -1,6 +1,18 @@
-/* ix-print-ads-v1.0.12.js
+/* ix-print-ads-v1.0.13.js
    ════════════════════════════════════════════════════════════════
    INBXIFY ix series — PRINT ADS INVENTORY (shared)
+   v1.0.13 (1 Dec 2026, Jeff approved the headshot mockup: "build"; "why not also 'both'?"): A HEADSHOT FROM THE AD.
+     · The box-finding AI call also answers faces: each person's photo inside the ad. When there is one, a Headshot line
+       sits under Make a task: the cut picture, "Save as the customer's headshot" (ticked when the customer has none),
+       or "Replace the headshot on file" beside the one on file (unticked). Two or more people: Person 1, Person 2 …
+       and Both (All for three or more), one picture holding them all; Both is picked first.
+     · Adjust: draw a box round the face on the page instead (a green box; the ad's box is left alone).
+     · The cut is square, with room round the face, from the page drawn 3200 px wide (HS_PAGE_W, HC-P-AMS6-25).
+     · On Submit, after the row is saved: the picture goes to Uploadcare, then ix-content v1.5.1 writes it to
+       CUSTOMERS · headshot and reads it back. A failed headshot leaves the row saved and says so.
+     · The saved summary has a Headshot line: the one on file, or "None on the customer" with Add a headshot, which
+       opens the form ready to draw the box.
+     Needs ix-content v1.5.1 (GET/POST /customers/headshot) and TA_CONFIG.uploadcarePublicKey.
    v1.0.12 (1 Dec 2026, Jeff: "I don't like how it first displays ... Banner and Sidebar already gold, then after a few
      seconds ... Text Ad. I'd rather it just be nothing gold to start"): a row that has not been saved opens with no chip
      picked and "Reading the ad to guess the shapes…". The guess is put in once, when the AI answers (or from the name if
@@ -95,13 +107,13 @@
 (function () {
   'use strict';
   if (window.IxPrintAds) return;
-  var VERSION = '1.0.12', TAG = '[ix-print-ads v' + VERSION + ']';
+  var VERSION = '1.0.13', TAG = '[ix-print-ads v' + VERSION + ']';
   var FP_SAME = 10, FP_ASK = 20;                                         // HC-P-AMS6-17
   var TASK_SHAPES = ['banner', 'sidebar'];                               // HC-P-AMS6-18: the guess for a display ad
   var SHAPES = [['banner', 'Banner'], ['sidebar', 'Sidebar'], ['text', 'Text ad']];   // v1.0.10: the chips (ix-sales /ads/request shapes)
   var TEXT_HINT = /expert|contributor|directory|listing|classified|text\b|business card|professional/i;   // v1.0.10 · HC-P-AMS6-23
   var BOX_MODEL = 'claude-sonnet-5-5';   // v1.0.4: claude-sonnet-4-5 retired 30 Nov 2026                                   // HC-P-AMS6-19
-  var PAGE_W = 900, TILE_W = 420;
+  var PAGE_W = 900, TILE_W = 420, HS_PAGE_W = 3200, HS_MAX = 1200;   // v1.0.13 · HC-P-AMS6-25
   var W = {                                                              // HC-P-AMS6-20
     toCheck: 'To check', open: 'Open', checked: '\u2713 Submitted', kept: 'kept', taskMade: 'task made', notCust: 'Not a customer',
     matched: 'Matched', saved: 'Saved', guess: 'Best guess', isNew: 'New', created: 'New \u00b7 created', picked: 'You picked',
@@ -117,6 +129,11 @@
     guessDisplay: 'My guess: a display ad, so a banner and a sidebar. Change the chips if not.',
     guessText: 'My guess: mostly words, so a text ad for The Find. Change the chips if not.', guessWait: 'Reading the ad to guess the shapes\u2026',
     pickShape: 'Pick at least one shape for the task, or untick Make a task.', makeN: 'Make {n} job{s}',
+    hsSave: 'Save as the customer\u2019s headshot', hsReplace: 'Replace the headshot on file', hsSub: 'Found in the ad \u00b7 cut at full size, {w} \u00d7 {h}',
+    hsReplaceSub: 'Left as it is unless you tick this', hsAdjust: 'Adjust', hsDrawing: 'Draw a box round the face on the page.', hsCutting: 'Cutting the headshot\u2026',
+    hsOnFile: 'On file', hsThis: 'This ad', hsPerson: 'Person {n}', hsBoth: 'Both', hsAll: 'All', hsYours: 'Your box',
+    sumHs: 'Headshot', sumHsOn: 'On the customer', sumHsNone: 'None on the customer', sumHsAdd: 'Add a headshot', sumHsWait: 'Reading\u2026',
+    hsSaved: 'Headshot saved to the customer.', hsFail: 'The row is saved, but the headshot was not: {m}', hsSaving: 'Saving the headshot\u2026',
     taskDone: 'Task already made ({d})', submit: 'Submit', submitting: 'Saving\u2026', cancel: 'cancel',
     submitNote: 'Submit saves this row only.', pageWait: 'Opening the page\u2026', boxAi: 'Finding the ad on the page\u2026',
     boxHint: 'Drag the box or its corners to fit the ad, or draw a new one.', boxNone: 'Draw a box round the ad.',
@@ -282,10 +299,11 @@
     var proxy = cfg().anthropicProxy; if (!proxy) return Promise.resolve(null);
     var b64 = String(dataUrl).split(',')[1] || '';
     var ask = 'This is one page of a printed local magazine. Find the advertisement for "' + read + '"' + (size ? ' (a ' + size + ' ad)' : '') +
-      '. Answer ONLY with JSON {"x":0.0,"y":0.0,"w":0.0,"h":0.0,"found":true,"kind":"display"}: the ad\u2019s outer edge as fractions of the page width and height, ' +
+      '. Answer ONLY with JSON {"x":0.0,"y":0.0,"w":0.0,"h":0.0,"found":true,"kind":"display","faces":[{"x":0.0,"y":0.0,"w":0.0,"h":0.0}]}: the ad\u2019s outer edge as fractions of the page width and height, ' +
+      'x and y from the top left. faces lists each person\u2019s photo (head and shoulders) inside that ad only, as fractions of the page; [] when there is no person. ' +
       'x and y from the top left. kind is "text" when the ad is mostly words (an expert column, an advice piece, a listing or business-card block), ' +
       'else "display" (pictures, logo, an offer). If no such ad is on the page, answer {"found":false}.';
-    return fetch(proxy, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: BOX_MODEL, max_tokens: 240,
+    return fetch(proxy, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: BOX_MODEL, max_tokens: 400,
       system: 'You locate advertisements on magazine pages. You answer ONLY with JSON, no prose, no code fences.',
       messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } }, { type: 'text', text: ask }] }] }) })
       .then(function (r) { return r.json(); })
@@ -294,8 +312,15 @@
         var m = t.match(/\{[\s\S]*\}/); if (!m) return null;
         var o = JSON.parse(m[0]); if (!o || o.found === false) return null;
         var bx = clampBox(o); if (bx && (o.kind === 'text' || o.kind === 'display')) bx.kind = o.kind;   // v1.0.11
+        if (bx) bx.faces = (Array.isArray(o.faces) ? o.faces : []).map(function (q) { return clampFace(q); }).filter(Boolean).slice(0, 6);   // v1.0.13
         return bx;
       }).catch(function (e) { console.warn(TAG, 'suggested box:', e && e.message); return null; });
+  }
+  function clampFace(q) {   // v1.0.13: a face may be small
+    var x = +(q && q.x), y = +(q && q.y), w = +(q && q.w), h = +(q && q.h);
+    if (![x, y, w, h].every(isFinite) || w < 0.01 || h < 0.01) return null;
+    x = Math.max(0, Math.min(0.99, x)); y = Math.max(0, Math.min(0.99, y));
+    return { x: x, y: y, w: Math.min(w, 1 - x), h: Math.min(h, 1 - y) };
   }
   function clampBox(o) {
     var x = +o.x, y = +o.y, w = +o.w, h = +o.h;
@@ -446,6 +471,7 @@
     aiBox(e.pageSrc, r.customer || r.name, sz).then(function (b) {
       e.aiBusy = false;
       if (b && b.kind) { var kd = b.kind; delete b.kind; e.kindAi = kd; }   // v1.0.11
+      if (b && b.faces) { var fs = b.faces; delete b.faces; if (fs.length && !e.hsBox) { e.faces = fs; hsPick(r, e, fs.length > 1 ? 'all' : 0); } }   // v1.0.13
       guessDone(r, e);   // v1.0.12
       if (b && e.boxBy !== 'you') { e.box = b; e.boxBy = 'ai'; }
       else if (!e.box) { e.box = sizeGuess(sz); e.boxBy = 'guess'; }   // v1.0.4: every ad starts with a box
@@ -479,7 +505,8 @@
     // left: the page and the box
     h += '<div class="ixpa-l">';
     if (e.pageState === 'ok') {
-      h += '<div class="ixpa-pg" data-ixpa-pg><img src="' + e.pageSrc + '" alt="Page ' + esc(r.page || '') + '" draggable="false">';
+      h += '<div class="ixpa-pg' + (e.hsDraw ? ' ixpa-pg--hs' : '') + '" data-ixpa-pg><img src="' + e.pageSrc + '" alt="Page ' + esc(r.page || '') + '" draggable="false">';
+      if (e.hsBox && !e.hsDraw) h += '<div class="ixpa-hsb" style="left:' + (e.hsBox.x * 100) + '%;top:' + (e.hsBox.y * 100) + '%;width:' + (e.hsBox.w * 100) + '%;height:' + (e.hsBox.h * 100) + '%"></div>';   // v1.0.13
       if (e.box) h += '<div class="ixpa-bx' + (e.boxBy === 'you' ? ' you' : '') + '" style="left:' + (e.box.x * 100) + '%;top:' + (e.box.y * 100) + '%;width:' + (e.box.w * 100) + '%;height:' + (e.box.h * 100) + '%">' +
         '<i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i><span>' + esc(W.boxBy[e.boxBy] || W.boxBy.ai) + '</span></div>';
       h += '</div><div class="ixpa-note">' + esc(e.aiBusy ? W.boxAi : e.box ? W.boxHint : W.boxNone) + ' <button type="button" class="ixpa-lk" data-ixpa="open-page" data-id="' + esc(r.id) + '">See the page larger</button></div>';
@@ -513,6 +540,7 @@
     h += '<label class="ixpa-tick' + (e.changed.task ? ' ixpa-dirty' : '') + (canKeep && !taskDone ? '' : ' off') + '"><input type="checkbox" data-ixpa-in="task" data-id="' + esc(r.id) + '"' +
       ((e.task || taskDone) && canKeep ? ' checked' : '') + (canKeep && !taskDone ? '' : ' disabled') + '><span><b>' + esc(W.task) + '</b><small>' +
       esc(taskDone ? fill(W.taskDone, { d: String(c.task.at || c.checkedAt || '').slice(0, 10) }) + ': ' + shapeWords(c.task.shapes || TASK_SHAPES) : W.taskSub) + '</small></span></label>';
+    h += hsHtml(r, e);   // v1.0.13
     if (canKeep && !taskDone) h += '<div class="ixpa-tasks">' + chipsHtml(r, e, false) + (e.shapesGuess ? '<div class="ixpa-note">' + esc(e.shapesWait ? W.guessWait : (e.kindAi ? e.kindAi === 'text' : isTextAd(r)) ? W.guessText : W.guessDisplay) + '</div>' : '') + '</div>';   // v1.0.10
 
     h += '<div class="ixpa-act"><button type="button" class="ixpa-btn" data-ixpa="submit" data-id="' + esc(r.id) + '"' + (e.saving ? ' disabled' : '') + '>' +
@@ -530,9 +558,10 @@
       if (ev.button !== 0) return; ev.preventDefault();
       var R = pg.getBoundingClientRect(), fx = function (x) { return Math.max(0, Math.min(1, (x - R.left) / R.width)); }, fy = function (y) { return Math.max(0, Math.min(1, (y - R.top) / R.height)); };
       var hnd = ev.target.getAttribute && ev.target.getAttribute('data-h'), inBox = ev.target.closest && ev.target.closest('.ixpa-bx');
-      var x0 = fx(ev.clientX), y0 = fy(ev.clientY), b0 = e.box ? Object.assign({}, e.box) : null, mode = hnd ? 'h' : inBox && b0 ? 'm' : 'd';
-      var bx = pg.querySelector('.ixpa-bx');
-      if (mode === 'd') { if (bx) bx.remove(); bx = document.createElement('div'); bx.className = 'ixpa-bx you'; pg.appendChild(bx); }
+      var hsMode = !!e.hsDraw;   // v1.0.13: drawing the headshot box leaves the ad's box alone
+      var x0 = fx(ev.clientX), y0 = fy(ev.clientY), b0 = e.box && !hsMode ? Object.assign({}, e.box) : null, mode = hsMode ? 'd' : hnd ? 'h' : inBox && b0 ? 'm' : 'd';
+      var bx = hsMode ? null : pg.querySelector('.ixpa-bx');
+      if (mode === 'd') { if (bx) bx.remove(); bx = document.createElement('div'); bx.className = hsMode ? 'ixpa-hsb' : 'ixpa-bx you'; pg.appendChild(bx); }
       function draw(b) { bx.style.left = b.x * 100 + '%'; bx.style.top = b.y * 100 + '%'; bx.style.width = b.w * 100 + '%'; bx.style.height = b.h * 100 + '%'; }
       var cur = b0;
       function mv(m) {
@@ -549,6 +578,7 @@
       }
       function up() {
         document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up);
+        if (hsMode) { if (cur && cur.w >= 0.01 && cur.h >= 0.01) { e.hsDraw = false; e.hsBox = cur; e.hsWhich = 'you'; e.hsSave = null; hsCut(r, e); } else repaint(r.id); return; }   // v1.0.13
         if (!cur || cur.w < 0.02 || cur.h < 0.02) { repaint(r.id); return; }
         e.box = cur; e.boxBy = 'you'; e.changed.box = true; afterBox(r, e); repaint(r.id);
       }
@@ -561,6 +591,73 @@
     for (var k = i + 1; k < A.rows.length; k++) if (!A.checks[A.rows[k].id]) return A.rows[k].id;
     for (var j = 0; j < i; j++) if (!A.checks[A.rows[j].id]) return A.rows[j].id;
     return null;
+  }
+  // ── v1.0.13 · the headshot ────────────────────────────────────
+  var HS = {};   // customer id → '<url>' | '' | 'wait' | 'err'
+  function hsOf(cust, cb) {
+    if (!cust) return '';
+    if (HS[cust] == null) { HS[cust] = 'wait'; api('/customers/headshot?id=' + encodeURIComponent(cust)).then(function (j) { HS[cust] = j.headshot || ''; if (cb) cb(); }).catch(function () { HS[cust] = 'err'; if (cb) cb(); }); }
+    return HS[cust];
+  }
+  function unionBox(list) {
+    var L = 1, T = 1, R = 0, B = 0; list.forEach(function (q) { L = Math.min(L, q.x); T = Math.min(T, q.y); R = Math.max(R, q.x + q.w); B = Math.max(B, q.y + q.h); });
+    return { x: L, y: T, w: R - L, h: B - T };
+  }
+  function squareOf(b, img) {   // square, with room round the face (30%), kept on the page
+    var W0 = img.naturalWidth, H0 = img.naturalHeight, cx = (b.x + b.w / 2) * W0, cy = (b.y + b.h / 2) * H0;
+    var side = Math.min(Math.max(b.w * W0, b.h * H0) * 1.3, W0, H0), x = Math.max(0, Math.min(W0 - side, cx - side / 2)), y = Math.max(0, Math.min(H0 - side, cy - side / 2));
+    return { x: x / W0, y: y / H0, w: side / W0, h: side / H0 };
+  }
+  function hsPick(r, e, which) {
+    e.hsWhich = which;
+    e.hsBox = which === 'all' ? unionBox(e.faces || []) : which === 'you' ? e.hsBox : (e.faces || [])[which] || null;
+    hsCut(r, e);
+  }
+  function hsCut(r, e) {
+    if (!e.hsBox) return;
+    var seq = (e.hsSeq || 0) + 1; e.hsSeq = seq; e.hsSrc = ''; e.hsCutting = true; repaint(r.id);
+    pageImg(r.pdfUrl, r.pdfPage || r.page || 1, HS_PAGE_W).then(loadImg).then(function (img) {
+      if (e.hsSeq !== seq) return;
+      var cv = cropCanvas(img, squareOf(e.hsBox, img), HS_MAX);
+      e.hsSrc = cv.toDataURL('image/jpeg', 0.92); e.hsSize = cv.width + ' \u00d7 ' + cv.height; e.hsCutting = false;
+      if (e.hsSave == null) { var on = hsOf(e.cust, function () { if (e.hsSave == null) { e.hsSave = !HS[e.cust]; } repaint(r.id); }); if (on !== 'wait') e.hsSave = !on; }
+      repaint(r.id);
+    }).catch(function (x) { if (e.hsSeq !== seq) return; e.hsCutting = false; e.hsErr = (x && x.message) || String(x); repaint(r.id); });
+  }
+  function hsHtml(r, e) {
+    if (!e.cust || !(e.hsBox || e.hsDraw)) return '';
+    var on = hsOf(e.cust, function () { repaint(r.id); }), has = on && on !== 'wait' && on !== 'err';
+    var h = '<div class="ixpa-hs' + (e.hsSave ? ' ixpa-dirty' : '') + '">';
+    if (e.hsDraw) return h + '<span class="ixpa-note">' + esc(W.hsDrawing) + '</span> <button type="button" class="ixpa-lk" data-ixpa="hs-cancel" data-id="' + esc(r.id) + '">' + esc(W.cancel) + '</button></div>';
+    if (has) h += '<span class="ixpa-hsp"><img src="' + esc(on) + '-/scale_crop/112x112/" alt=""><small>' + esc(W.hsOnFile) + '</small></span><span class="ixpa-hsar">\u2192</span>';
+    h += '<span class="ixpa-hsp">' + (e.hsSrc ? '<img src="' + e.hsSrc + '" alt="">' : '<i></i>') + (has ? '<small>' + esc(W.hsThis) + '</small>' : '') + '</span>';
+    h += '<label class="ixpa-hst"><input type="checkbox" data-ixpa-in="hs" data-id="' + esc(r.id) + '"' + (e.hsSave ? ' checked' : '') + (e.hsSrc ? '' : ' disabled') + '><span><b>' + esc(has ? W.hsReplace : W.hsSave) + '</b><small>' +
+      esc(e.hsCutting ? W.hsCutting : e.hsErr ? e.hsErr : has ? W.hsReplaceSub : fill(W.hsSub, { w: (e.hsSize || '').split(' ')[0], h: (e.hsSize || '').split(' ').pop() })) + '</small></span></label>';
+    h += '<button type="button" class="ixpa-lk" data-ixpa="hs-adjust" data-id="' + esc(r.id) + '">' + esc(W.hsAdjust) + '</button>';
+    var fs = e.faces || [];
+    if (fs.length > 1 || e.hsWhich === 'you') {
+      h += '<div class="ixpa-chips ixpa-hsc">';
+      fs.forEach(function (q, i) { h += '<button type="button" class="ixpa-chipx' + (e.hsWhich === i ? ' on' : '') + '" data-ixpa="hs-pick" data-v="' + i + '" data-id="' + esc(r.id) + '">' + esc(fill(W.hsPerson, { n: i + 1 })) + '</button>'; });
+      if (fs.length > 1) h += '<button type="button" class="ixpa-chipx' + (e.hsWhich === 'all' ? ' on' : '') + '" data-ixpa="hs-pick" data-v="all" data-id="' + esc(r.id) + '">' + esc(fs.length > 2 ? W.hsAll : W.hsBoth) + '</button>';
+      if (e.hsWhich === 'you') h += '<button type="button" class="ixpa-chipx on" disabled>' + esc(W.hsYours) + '</button>';
+      h += '</div>';
+    }
+    return h + '</div>';
+  }
+  function hsUpload(dataUrl, name) {
+    var key = cfg().uploadcarePublicKey || cfg().uploadcareKey; if (!key) return Promise.reject(new Error('TA_CONFIG.uploadcarePublicKey is missing.'));
+    return fetch(dataUrl).then(function (x) { return x.blob(); }).then(function (blob) {
+      var fd = new FormData(); fd.append('UPLOADCARE_PUB_KEY', key); fd.append('UPLOADCARE_STORE', '1'); fd.append('file', blob, name);
+      return fetch('https://upload.uploadcare.com/base/', { method: 'POST', body: fd });
+    }).then(function (x) { if (!x.ok) throw new Error('Uploadcare answered ' + x.status + '.'); return x.json(); })
+      .then(function (d) { if (!d || !d.file) throw new Error('Uploadcare returned no file.'); return (cfg().uploadcareBase || 'https://ucarecdn.com').replace(/\/$/, '') + '/' + d.file + '/'; });
+  }
+  function hsSaveNow(r, e, cust) {   // after the row is saved
+    if (!e.hsSave || !e.hsSrc || !cust) return Promise.resolve(null);
+    var name = ((custName(cust) || 'customer') + ' headshot.jpg').replace(/[^A-Za-z0-9._ -]+/g, '-');
+    return hsUpload(e.hsSrc, name).then(function (u) { return api('/customers/headshot', { customerId: cust, url: u }); })
+      .then(function (j) { HS[cust] = j.headshot; return { ok: true }; })
+      .catch(function (x) { return { ok: false, msg: (x && x.message) || String(x) }; });
   }
   // ── v1.0.8 · the same-ad line in the form ─────────────────────
   function sameHtml(r, e, ts) {
@@ -656,6 +753,11 @@
     } else
     h += '<dt>' + esc(W.sumTask) + '</dt><dd>' + esc(tk ? fill(W.sumTaskMade, { d: String(tk.at || '').slice(0, 10), s: shapeWords(tk.shapes) }) : W.sumNoTask) + '</dd><dd class="ixpa-sa">' +
       (tk || !c.customerId ? '' : '<button type="button" class="ixpa-lk" data-ixpa="task-open" data-id="' + esc(r.id) + '">' + esc(W.makeTask) + '</button>') + '</dd>';
+    if (c.customerId) {   // v1.0.13: the headshot on the customer
+      var hon = hsOf(c.customerId, function () { repaint(r.id); }), hhas = hon && hon !== 'wait' && hon !== 'err';
+      h += '<dt>' + esc(W.sumHs) + '</dt><dd>' + (hhas ? '<span class="ixpa-hsp ixpa-hsp--s"><img src="' + esc(hon) + '-/scale_crop/80x80/" alt=""></span> ' + esc(W.sumHsOn) : esc(hon === 'wait' ? W.sumHsWait : W.sumHsNone)) + '</dd><dd class="ixpa-sa">' +
+        (hon === 'wait' ? '' : '<button type="button" class="ixpa-lk" data-ixpa="hs-add" data-id="' + esc(r.id) + '">' + esc(hhas ? W.change : W.sumHsAdd) + '</button>') + '</dd>';
+    }
     h += '</dl>';
     if (e.err) h += '<div class="ixpa-err">' + esc(e.err) + '</div>';
     h += '<div class="ixpa-note ixpa-sumf">' + esc(W.sumEditNote) + ' <button type="button" class="ixpa-lk" data-ixpa="edit" data-id="' + esc(r.id) + '">' + esc(W.sumEdit) + '</button></div>';
@@ -749,8 +851,12 @@
       A.checks[r.id] = j.check;
       return pub ? api('/print-ads?publisherId=' + encodeURIComponent(pub)).then(function (t) { A.tiles = t.tiles || []; }) : null;
     }).then(function () {
+      if (e.hsSave && e.hsSrc && e.cust) { e.saveNote = W.hsSaving; repaint(r.id); }
+      return hsSaveNow(r, e, e.cust);   // v1.0.13
+    }).then(function (hs) {
       delete A.E[r.id];
       var ne = editOf(r); ne.savedAt = new Date();   // v1.0.5: stay on this row and say it saved
+      if (hs && !hs.ok) ne.err = fill(W.hsFail, { m: hs.msg }); else if (hs) toast(W.hsSaved, 'ok');
       toast('Saved: ' + (cname || r.customer || r.name || 'print ad') + ', page ' + (r.page || '') + '.', 'ok');
       if (A.rerender) A.rerender();
     }).catch(function (x) { e.saving = false; e.err = 'Not saved: ' + ((x && x.message) || x); repaint(r.id); });
@@ -772,6 +878,10 @@
     if (act === 'edit') { e.editing = true; e.savedAt = null; repaint(r.id); return; }
     if (act === 'compare') { openCompare(r, e); return; }
     if (act === 'task-now') { makeTask(r, e); return; }
+    if (act === 'hs-adjust') { e.hsDraw = true; repaint(r.id); return; }   // v1.0.13
+    if (act === 'hs-cancel') { e.hsDraw = false; repaint(r.id); return; }
+    if (act === 'hs-pick') { var hv = t.getAttribute('data-v'); hsPick(r, e, hv === 'all' ? 'all' : +hv); e.hsSave = null; return; }
+    if (act === 'hs-add') { e.editing = true; e.savedAt = null; e.hsDraw = true; repaint(r.id); return; }
     if (act === 'task-open') { e.taskOpen = true; e.err = ''; repaint(r.id); return; }   // v1.0.10
     if (act === 'task-cancel') { e.taskOpen = false; e.shapes = e.kindAi ? (e.kindAi === 'text' ? ['text'] : TASK_SHAPES.slice()) : guessShapes(r); e.err = ''; repaint(r.id); return; }
     if (act === 'shape') { var sv = t.getAttribute('data-v'), at = e.shapes.indexOf(sv); if (at > -1) e.shapes.splice(at, 1); else e.shapes.push(sv);
@@ -799,6 +909,7 @@
     }
     if (k === 'keep') { e.keep = !!t.checked; e.changed.keep = true; }
     if (k === 'task') { e.task = !!t.checked; e.changed.task = true; }
+    if (k === 'hs') { e.hsSave = !!t.checked; }   // v1.0.13
     repaint(r.id);
     if (A.rerender && k === 'cust') A.rerender();
   });
