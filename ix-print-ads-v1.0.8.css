@@ -1,4 +1,5 @@
-/* ix-print-ads-v1.0.7.css · v1.0.7 (1 Dec 2026) — the task shape chips, Banner · Sidebar · Text ad (ix-print-ads v1.0.10).
+/* ix-print-ads-v1.0.8.css · v1.0.8 (1 Dec 2026) — the headshot line and the green headshot box (ix-print-ads v1.0.13).
+   ix-print-ads-v1.0.7.css · v1.0.7 (1 Dec 2026) — the task shape chips, Banner · Sidebar · Text ad (ix-print-ads v1.0.10).
    ix-print-ads-v1.0.6.css · v1.0.6 (30 Nov 2026) — the saved summary, the same-ad question and the full-screen Compare (ix-print-ads v1.0.8).
    ix-print-ads-v1.0.5.css · v1.0.5 (30 Nov 2026) — the "Saved" line a row shows after Submit (ix-print-ads v1.0.5).
    ix-print-ads-v1.0.4.css · v1.0.4 (30 Nov 2026) — seen in Chrome: inside the Allocator its cells came out as blocks (one per line);
@@ -155,3 +156,18 @@
 .ixpa-chipx.ixpa-chipx.ixpa-chipx { font: inherit; font-size: var(--ix-fs-13); padding: 5px 12px; border-radius: 6px; border: 1px solid var(--ix-border-input); background: var(--ix-surface) !important; color: var(--ix-text-mid); cursor: pointer; }
 .ixpa-chipx.on.ixpa-chipx.ixpa-chipx { border: 2px solid var(--ix-gold); padding: 4px 11px; color: var(--ix-text-dark); font-weight: 700; }
 .ixpa-chipx[disabled] { cursor: default; opacity: .6; }
+
+/* ── v1.0.8 · headshot ── */
+.ixpa-hs.ixpa-hs.ixpa-hs { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--ix-border-soft); border-radius: 8px; background: var(--ix-surface) !important; }
+.ixpa-hs.ixpa-dirty.ixpa-hs.ixpa-hs { border: 2px solid var(--ix-gold); padding: 11px 13px; }
+.ixpa-hsp { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; }
+.ixpa-hsp img, .ixpa-hsp i { display: block; width: 72px; height: 72px; object-fit: cover; border-radius: 6px; border: 1px solid var(--ix-border); background: var(--ix-cream) !important; }
+.ixpa-hsp small { font-size: var(--ix-fs-11); color: var(--ix-text-mid); }
+.ixpa-hsp--s img { width: 40px; height: 40px; display: inline-block; vertical-align: middle; }
+.ixpa-hsar { color: var(--ix-text-mid); }
+.ixpa-hst { flex: 1; min-width: 220px; display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.ixpa-hst span { display: flex; flex-direction: column; gap: 2px; font-size: var(--ix-fs-14); }
+.ixpa-hst small { font-size: var(--ix-fs-12); color: var(--ix-text-mid); }
+.ixpa-hsc { flex-basis: 100%; }
+.ixpa-hsb { position: absolute; border: 2px dashed var(--ix-teal); pointer-events: none; }
+.ixpa-pg--hs.ixpa-pg--hs { cursor: crosshair; outline: 2px solid var(--ix-teal); }
