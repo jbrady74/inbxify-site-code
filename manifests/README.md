@@ -11,6 +11,7 @@ The two loader tags on the Webflow page never change. **Going live is committing
 | `ipp.json` | PUBLICATION PLAN Template (the IPP) | `data-ix-page="ipp"` |
 | `review.json` | review (static page, /review) | `data-ix-page="review"` |
 | `site-article.json` | ARTICLES Template (public article pages) | `data-ix-page="site-article"` |
+| `site-issue.json` | NEWSLETTERS Template (public issue pages) | `data-ix-page="site-issue"` |
 
 How it works: `ix-load-v1.0.0.js` (the tag on the page) reads `loaders/ix-load-<page>-<slot>.js`, a small stub that never changes. The stub reads the real list, `ix-load-<page>-<slot>.list.js`, which `tools/build-loaders.mjs` generates from the manifest.
 

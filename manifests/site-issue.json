@@ -1,0 +1,16 @@
+{
+  "page": "site-issue",
+  "webflowPage": "NEWSLETTERS Template (public issue pages)",
+  "confirmed": true,
+  "head": [
+    "ix-shell-v1_0_23.css",
+    "ix-site-ads-v1_0_8.css"
+  ],
+  "body": [
+    "ix-title-design-v1.0.0.js",
+    "ix-shell-v1_0_31.js",
+    "ix-site-ads-v1_0_16.js",
+    "ix-perf-site-v1.0.1.js",
+    "ix-ba-rotate-v1.0.2.js"
+  ]
+}
