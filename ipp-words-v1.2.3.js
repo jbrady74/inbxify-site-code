@@ -1,4 +1,8 @@
-/* ipp-words-v1.2.2.js */
+/* ipp-words-v1.2.3.js */
+/* v1.2.3 (30 Nov 2026, Jeff on WLN-910A: "DONT SEE PURPLE"): the Words tab's AI buttons take the shared AI look
+   (ix-ai-assist v1.0.0, ruled in Ad Maker Build S6: every AI button is purple with ✦). Write the words and Write them
+   again are .ix-ai-btn (filled purple); each card's Write is .ix-ai-btn--quiet (purple outline). Their ✨ goes: the
+   ✦ comes from ix-ai-assist. manifests/ipp.json now loads ix-ai-assist-v1.0.0.css. Nothing else changed. */
 /* v1.2.2 (22 Nov 2026, Jeff on WLN-124B: "Words clears entries at some point ... only some of the Words are cleared"): A
    NEWSLETTER THAT DID NOT LOAD IS NEVER SHOWN AS "NOT WRITTEN". The subject line, preview text and closing live on the
    NEWSLETTER item; the title, short greeting and paragraph live on the Greeting block. When one plan read came back without
@@ -316,7 +320,7 @@
    ============================================================ */
 (function () {
   'use strict';
-  var VERSION = '1.2.2', FILE = 'ipp-words-v1.2.2.js', VIEW = 'words', MOUNTED = 'data-words-mounted';
+  var VERSION = '1.2.3', FILE = 'ipp-words-v1.2.3.js', VIEW = 'words', MOUNTED = 'data-words-mounted';
 
   // ── constants ───────────────────────────────────────────────
   var GR = 'GR';                                                            // the Greeting block type (HC-P-S16-1 class)
@@ -906,7 +910,7 @@
       ? '<div class="ipp-wd-row2">' + fieldHtml('title') + fieldHtml('supershort') + fieldHtml('paragraph', 'is-wide') + '</div>'
       : '<div class="ipp-wd-row1">' + fieldHtml('closing') + '</div>';
     return '<section class="ipp-wd-card" data-wd-card="' + g + '">' +
-      '<div class="ipp-wd-gh"><span class="ipp-wd-gw">' + esc(GROUP_WORD[g]) + '</span><span class="ipp-wd-gt">' + esc(GROUP_WHAT[g]) + '</span><span class="ipp-wd-sp"></span><span class="ipp-wd-gs" data-wd-state="' + g + '"></span><button type="button" class="ix-btn ix-btn--secondary ix-btn--sm ipp-wd-gai" data-wd-gai="' + g + '"><span aria-hidden="true">\u2728</span> Write</button><button type="button" class="ix-revert" data-wd-edit="' + g + '">Edit</button></div>' +
+      '<div class="ipp-wd-gh"><span class="ipp-wd-gw">' + esc(GROUP_WORD[g]) + '</span><span class="ipp-wd-gt">' + esc(GROUP_WHAT[g]) + '</span><span class="ipp-wd-sp"></span><span class="ipp-wd-gs" data-wd-state="' + g + '"></span><button type="button" class="ix-btn ix-btn--sm ix-ai-btn ix-ai-btn--quiet ipp-wd-gai" data-wd-gai="' + g + '">Write</button><button type="button" class="ix-revert" data-wd-edit="' + g + '">Edit</button></div>' +
       '<div class="ipp-wd-gb">' +
         '<p class="ipp-wd-msg" data-wd-msg="' + g + '" hidden></p>' +
         body +
@@ -928,11 +932,11 @@
           '<div class="ipp-wd-acts" data-wd-acts>' +   // v1.1.3: the Words actions live on the one card
             '<button type="button" class="ix-btn ix-btn--primary ipp-wd-keepw" data-wd-keepw hidden>Keep as written</button>' +   // v1.1.4
             '<button type="button" class="ix-revert" data-wd-undo hidden>Undo AI</button>' +
-            '<button type="button" class="ix-btn ix-btn--primary ipp-wd-ai" data-wd-ai><span class="ipp-wd-spark" aria-hidden="true">\u2728</span><span data-wd-ai-label>Write the words</span></button>' +
+            '<button type="button" class="ix-btn ix-ai-btn ipp-wd-ai" data-wd-ai><span data-wd-ai-label>Write the words</span></button>' +
             '<button type="button" class="ix-revert" data-wd-type>Type them by hand</button>' +
           '</div></div>' +
         '<div class="ipp-wd-diff" data-wd-diff hidden><span class="ipp-wd-dk">Changed since</span><span class="ipp-wd-chips" data-wd-chips></span>' +
-          '<div class="ipp-wd-dacts"><button type="button" class="ix-btn ix-btn--secondary ipp-wd-keep" data-wd-keep>Keep as written</button><button type="button" class="ix-btn ix-btn--primary ipp-wd-again" data-wd-again><span aria-hidden="true">\u2728</span> Write them again</button></div></div>' +
+          '<div class="ipp-wd-dacts"><button type="button" class="ix-btn ix-btn--secondary ipp-wd-keep" data-wd-keep>Keep as written</button><button type="button" class="ix-btn ix-ai-btn ipp-wd-again" data-wd-again>Write them again</button></div></div>' +
       '</section>' +
       // the band: one for the whole set
       '<section class="ipp-wd-band" data-wd-band>' +
@@ -1012,7 +1016,7 @@
     if (sub) { sub.textContent = f.nlFail ? NL_FAIL : !f.gs ? 'This plan has no Greeting block.' : !f.nl ? 'No newsletter linked to this plan.' : f.empty ? 'Not written' : 'Written \u00b7 ' + f.written.length + ' of ' + KEYS.length + (f.stale ? ' \u00b7 older than the issue' : f.problems.length ? ' \u00b7 ' + f.problems.map(function (x) { return x.text; }).join('; ') : (!f.noBasis && f.written.length === KEYS.length && f.basis && f.basis.stored) ? ' \u00b7 fits the issue' : ''); sub.classList.toggle('is-bad', f.nlFail || (!f.empty && (f.stale || f.problems.length > 0))); }   // v1.0.2; v1.2.2 nlFail
     var g = gate(f);
     var ai = p.querySelector('[data-wd-ai]'), aiL = p.querySelector('[data-wd-ai-label]');
-    if (ai) { ai.hidden = f.locked; ai.disabled = !!g || busy; ai.title = g || 'Offers a spread for all six parts, written from the issue'; ai.className = 'ix-btn ' + (f.empty || f.stale ? 'ix-btn--primary' : 'ix-btn--secondary') + ' ipp-wd-ai'; }
+    if (ai) { ai.hidden = f.locked; ai.disabled = !!g || busy; ai.title = g || 'Offers a spread for all six parts, written from the issue'; ai.className = 'ix-btn ix-ai-btn' + (f.empty || f.stale ? '' : ' ix-ai-btn--quiet') + ' ipp-wd-ai'; if (f.locked) ai.style.setProperty('display', 'none', 'important'); else ai.style.removeProperty('display'); }   // v1.2.3: AI purple (filled when nothing is written yet, outlined after); hidden beats the AI look's display
     if (aiL) aiL.textContent = W.aiBusy ? 'Writing\u2026' : f.empty ? 'Write the words' : 'Write them again';
     var ty = p.querySelector('[data-wd-type]'); if (ty) { ty.hidden = f.locked || !f.empty; ty.disabled = waiting || busy; ty.textContent = 'Type them by hand'; }   // v1.1.3: once written, each card's Edit is the way in
     var acts = p.querySelector('[data-wd-acts]'); if (acts) acts.hidden = f.locked || (waiting && !pinkN) || f.stale || !f.gs || !f.nl;   // v1.1.3: stale uses Keep / Write them again in the chips row; v1.1.4: open for Keep as written
