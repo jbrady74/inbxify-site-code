@@ -1,6 +1,15 @@
-/* client-manager-v1.4.16.js
+/* client-manager-v1.4.17.js
    ============================================================
-   client-manager-v1.4.16.js
+   client-manager-v1.4.17.js
+
+   v1.4.17 (30 Nov 2026, Ad Maker Build S6) — ADD CLIENT WITHOUT THE FORM, FOR THE ALLOCATOR.
+     Jeff asked whether Create on the Allocator makes a usable customer: it sent only the name to Scenario 111.
+     window.CmQuickCreate(prefill) runs this page's own Add client path without showing it: the fields read off the
+     print ad (name, website, phone, email, address, city/state/zip), then the website read (extract-client: tagline,
+     description, services, socials, category, neighbourhood, logo initials, short code), then the brand colours and
+     fonts (brandFind), then Create (Scenario 111) and the finish (Scenario 114), exactly as Add client does. Answers
+     a Promise of { id, name, filled: [labels], notes: [what did not happen] }. The Clients tab is left as it was (no
+     record opens). ix-print-ads v1.0.7 calls it. Nothing else changed.
 
    v1.4.16 (30 Nov 2026, Ad Maker Build S6) — A PRINT ADS TAB.
      Ruled (Jeff, 30 Nov, mockup "Print ads into inventory" v0.1): the client page gains "Print ads", the print ads
@@ -867,7 +876,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var PUBLISHER_NAME = firstCustEl?.dataset?.publisherName || '';
   var PUBLISHER_ID = firstCustEl?.dataset?.publisherId || '';
 
-  var CM_VERSION = '1.4.16';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
+  var CM_VERSION = '1.4.17';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
 
   var CUSTOMERS = [];
   document.querySelectorAll('.customers-wrapper').forEach(function (el) {
@@ -3362,6 +3371,49 @@ document.addEventListener('DOMContentLoaded', function () {
     'current-text-ad':                   'currentTextAd'
   };
 
+  // v1.4.17 · Add client without the form (the Allocator's Create). Same path as the form, step by step.
+  window.CmQuickCreate = function (pre) {
+    pre = pre || {};
+    var wait = function (test, ms) { return new Promise(function (res) { var t0 = Date.now(); (function tick() { if (test() || Date.now() - t0 > ms) { res(); return; } setTimeout(tick, 200); })(); }); };
+    var notes = [];
+    if (MODAL && MODAL.mode !== 'add' && dirtyCount() > 0) return Promise.reject(new Error('A client on the Clients tab has unsaved changes. Save or cancel them first.'));
+    MODAL = null;
+    window.cmAddClient();
+    var M = MODAL; if (!M) return Promise.reject(new Error('The Add client form could not be opened.'));
+    M.quick = true;
+    var put = function (slug, v) { v = String(v == null ? '' : v).trim(); if (v) M.edit[slug] = v; };
+    put('name', pre.name); put('business-website', pre.website); put('business-phone', pre.phone); put('business-email', pre.email);
+    put('address', pre.address); put('city-st-zip', pre.cityStZip);
+    var site = String(pre.website || '').trim();
+    var step = Promise.resolve();
+    if (site && CFG.extractClientUrl) {
+      M.scrapeUrl = /^https?:\/\//i.test(site) ? site : 'https://' + site;
+      renderModal();
+      step = step.then(function () {
+        window.cmScrapeClient();
+        return wait(function () { return MODAL !== M || M.scrapeState !== 'loading'; }, 60000);
+      }).then(function () {
+        if (M.scrapeState === 'error') notes.push('The website read failed: ' + (M.scrapeError || 'no answer') + '.');
+        return wait(function () { return MODAL !== M || !M.brand || M.brand.state !== 'finding'; }, 60000);
+      });
+    } else notes.push(site ? 'TA_CONFIG.extractClientUrl is not set, so the website was not read.' : 'No website was found on the ad, so only what the ad shows was filled.');
+    return step.then(function () {
+      if (MODAL !== M) throw new Error('The Add client form was closed while it was being filled.');
+      if (pre.name && !M.edit.name) M.edit.name = pre.name;
+      window.cmDoCreate();
+      return wait(function () { return MODAL !== M || M.createState === 'done' || M.createState === 'error'; }, 90000);
+    }).then(function () {
+      if (M.createState === 'error') throw new Error(M.createError || 'Create failed.');
+      if (M.createState !== 'done' || !M.newId) throw new Error('Scenario 111 did not return the new customer in time. Check the Clients tab before trying again.');
+      if (M.brandSaveErr) notes.push(M.brandSaveErr);
+      var filled = ALL_FIELDS.filter(function (fx) { var v = M.edit[fx.s]; return v !== '' && v !== false && v != null && ['publisher', 'titles-admin'].indexOf(fx.s) < 0; }).map(function (fx) { return fx.l; });
+      if (M.brandSaved) filled.push('brand colours');
+      var out = { id: M.newId, name: M.createName || M.edit.name || pre.name || '', filled: filled, notes: notes };
+      if (MODAL === M) { MODAL = null; try { render(); } catch (x) {} }
+      return out;
+    }, function (e) { if (MODAL === M) { MODAL = null; try { render(); } catch (x) {} } throw e; });
+  };
+
   window.cmDoCreate = function () {
     if (!MODAL || MODAL.mode !== 'add') return;
     if (MODAL.createState === 'creating' || MODAL.createState === 'colours') return;  // guard double-click
@@ -3460,7 +3512,7 @@ document.addEventListener('DOMContentLoaded', function () {
         // v1.4.10 — stay on the Clients tab and open the new client's record (ruled 6 Nov).
         var nid = MODAL.newId;
         if (nid && CUSTOMERS.some(function (x) { return x.id === nid; })) {
-          setTimeout(function () { MODAL = null; window.cmEdit(nid); }, 700);   // brief beat so the success state is seen
+          if (!MODAL.quick) setTimeout(function () { MODAL = null; window.cmEdit(nid); }, 700);   // brief beat so the success state is seen (v1.4.17: not for CmQuickCreate)
         }
       })
       .catch(function (err) {
