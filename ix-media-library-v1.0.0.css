@@ -1,0 +1,63 @@
+/* ix-media-library-v1.0.0.css
+   INBXIFY · ix-media-library · the photo library and the photo viewer, full screen (ASF Rethink A4, 30 Nov 2026).
+   Pairs with ix-media-library-v1.0.0.js. Portal look tokens (ix-tokens v1.0.6 + portal look v1.0.6), with fallbacks.
+   Every rule is scoped to .ixml-host so the T-A wildcard and the asset form's rules never reach it; the host also
+   carries ix-own (TA page design §29). Tiles are 160 px, equal, never sized by their words (P18). */
+
+.ixml-host{position:fixed;inset:0;pointer-events:none;font-family:var(--ix-font-body,Sen,system-ui,sans-serif);color:var(--ix-text-dark,#22252B);}
+.ixml-host:empty{display:none;}
+.ixml-host *{box-sizing:border-box;}
+.ixml-host .ixml-back,.ixml-host .ixml-vback{position:fixed;inset:0;pointer-events:auto;background:rgba(22,24,29,.58);display:flex;padding:18px;}
+
+/* ── the library ── */
+.ixml-host .ixml-panel{flex:1;display:flex;flex-direction:column;min-height:0;background:#fff;border-radius:8px;box-shadow:0 18px 60px rgba(0,0,0,.28);}
+.ixml-host .ixml-head{display:flex;align-items:center;gap:14px;padding:16px 22px;border-bottom:1px solid var(--ix-border-soft,#ECE6DA);}
+.ixml-host .ixml-title{margin:0;font-family:var(--ix-font-display,Newsreader,Georgia,serif);font-weight:500;font-size:24px;line-height:1.2;color:var(--ix-text-dark,#22252B);}
+.ixml-host .ixml-subline{font-size:12px;color:var(--ix-text-light,#5A5E66);margin-top:2px;}
+.ixml-host .ixml-close{margin-left:auto;height:34px;padding:0 14px;font:inherit;font-size:12px;font-weight:700;border:0;border-radius:6px;background:var(--ix-teal,#22252B);color:#fff;cursor:pointer;}
+.ixml-host .ixml-tools{display:flex;align-items:center;gap:12px;padding:12px 22px;}
+.ixml-host .ixml-search{width:320px;height:32px;border:1px solid var(--ix-border-input,#D9D2C3);border-radius:4px;font:inherit;font-size:12px;padding:0 10px;background:#fff;color:inherit;}
+.ixml-host .ixml-seg{display:inline-flex;}
+.ixml-host .ixml-seg button{height:32px;width:112px;font:inherit;font-size:12px;font-weight:600;border:1px solid var(--ix-border-input,#D9D2C3);background:#fff;color:var(--ix-text-mid,#3A3E46);cursor:pointer;}
+.ixml-host .ixml-seg button:first-child{border-radius:4px 0 0 4px;}
+.ixml-host .ixml-seg button:last-child{border-radius:0 4px 4px 0;border-left:0;}
+.ixml-host .ixml-seg button[aria-pressed="true"]{background:var(--ix-teal,#22252B);border-color:var(--ix-teal,#22252B);color:#fff;}
+.ixml-host .ixml-hint{margin-left:auto;font-size:11px;color:var(--ix-text-light,#5A5E66);}
+.ixml-host .ixml-body{flex:1;min-height:0;overflow:auto;padding:6px 22px 18px;}
+.ixml-host .ixml-grid{display:grid;grid-template-columns:repeat(auto-fill,160px);gap:16px 18px;}
+.ixml-host .ixml-tile{width:160px;padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left;display:flex;flex-direction:column;gap:4px;cursor:pointer;}
+.ixml-host .ixml-tile.is-off{opacity:.5;cursor:default;}
+.ixml-host .ixml-pic{position:relative;display:block;width:160px;height:160px;border-radius:4px;overflow:hidden;background:var(--ix-cream-deep,#F1ECE2);}
+.ixml-host .ixml-pic img{width:100%;height:100%;object-fit:cover;display:block;}
+.ixml-host .ixml-tile.is-on .ixml-pic{outline:3px solid var(--ix-gold,#C4A35A);outline-offset:-3px;}
+.ixml-host .ixml-tick{position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:50%;background:var(--ix-gold,#C4A35A);color:#22252B;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center;}
+.ixml-host .ixml-nm{display:block;font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.ixml-host .ixml-sub{display:block;font-size:10px;color:var(--ix-text-light,#5A5E66);white-space:nowrap;}
+.ixml-host .ixml-msg{font-size:13px;color:var(--ix-text-mid,#3A3E46);margin:24px 0;}
+.ixml-host .ixml-msg.is-bad{color:var(--ix-salmon-ink,#C0432B);}
+.ixml-host .ixml-link{font:inherit;font-weight:700;background:none;border:0;padding:0;text-decoration:underline;color:inherit;cursor:pointer;}
+.ixml-host .ixml-foot{display:flex;align-items:center;gap:10px;padding:12px 22px;border-top:1px solid var(--ix-border-soft,#ECE6DA);background:var(--ix-cream,#FAF6EE);border-radius:0 0 8px 8px;}
+.ixml-host .ixml-count{font-size:12px;font-weight:700;width:110px;}
+.ixml-host .ixml-note{font-size:11px;color:var(--ix-text-light,#5A5E66);}
+.ixml-host .ixml-btn{height:34px;padding:0 14px;font:inherit;font-size:12px;font-weight:600;border:1px solid var(--ix-border-input,#D9D2C3);background:#fff;color:var(--ix-text-dark,#22252B);border-radius:6px;cursor:pointer;}
+.ixml-host .ixml-btn:first-of-type{margin-left:auto;}
+.ixml-host .ixml-btn--go{min-width:190px;border:0;background:var(--ix-teal,#22252B);color:var(--ix-gold,#C4A35A);font-weight:700;}
+.ixml-host .ixml-btn:disabled{opacity:.45;cursor:default;}
+
+/* ── the viewer ── */
+.ixml-host .ixml-vback{background:rgba(16,17,20,.96) !important;}
+.ixml-host .ixml-viewer{flex:1;display:flex;flex-direction:column;gap:12px;min-height:0;color:#fff;}
+.ixml-host .ixml-vhead{display:flex;align-items:center;gap:12px;}
+.ixml-host .ixml-vname{font-size:16px;font-weight:700;}
+.ixml-host .ixml-vsub{font-size:12px;color:#D9D2C3;}
+.ixml-host .ixml-vhead .ixml-vb{margin-left:auto;}
+.ixml-host .ixml-vstage{flex:1;min-height:0;display:flex;align-items:center;gap:12px;}
+.ixml-host .ixml-vpic{flex:1;height:100%;min-height:0;display:flex;align-items:center;justify-content:center;}
+.ixml-host .ixml-vpic img{max-width:100%;max-height:100%;object-fit:contain;display:block;border-radius:2px;}
+.ixml-host .ixml-vacts{display:flex;align-items:center;gap:8px;}
+.ixml-host .ixml-vhint{margin-left:auto;font-size:12px;color:#D9D2C3;}
+.ixml-host .ixml-vb{height:34px;min-width:120px;padding:0 14px;font:inherit;font-size:12px;font-weight:600;border-radius:999px;border:1px solid rgba(255,255,255,.4);background:transparent;color:#fff;cursor:pointer;}
+.ixml-host .ixml-vb.ixml-vnav{min-width:44px;width:44px;height:44px;padding:0;font-size:22px;}
+.ixml-host .ixml-vb:disabled{opacity:.4;cursor:default;}
+.ixml-host .ixml-vb--main.is-on{background:var(--ix-gold,#C4A35A);border-color:var(--ix-gold,#C4A35A);color:#22252B;}
+.ixml-host .ixml-vb--og.is-on{background:#fff;border-color:#fff;color:#22252B;}
