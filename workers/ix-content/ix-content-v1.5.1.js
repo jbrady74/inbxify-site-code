@@ -1,4 +1,14 @@
-// ix-content-v1.5.0.js
+// ix-content-v1.5.1.js
+//
+// v1.5.1 (1 Dec 2026, Ad Maker Build S6) — A CUSTOMER'S HEADSHOT, READ AND WRITTEN HERE (no Make credits).
+//   Ruled (Jeff, 1 Dec): "headshots go on the customer in Webflow"; the headshot line on the Allocator ("build").
+//   Jeff added CUSTOMERS · Headshot (Link, slug headshot) on 1 Dec.
+//     GET  /customers/headshot?id=<CUSTOMERS id>        { ok, customerId, headshot: '<url>' | '' }        printads.read
+//     POST /customers/headshot { customerId, url }       { ok, customerId, headshot }                      printads.write
+//   The write sets fieldData.headshot on the live item (PATCH …/items/<id>/live), or on the staged item when the
+//   customer has never been published, then reads the item back: ok only when Webflow holds the new link.
+//   The link must be an https Uploadcare (ucarecdn) address. The CUSTOMERS collection is found by its slug in the
+//   collections table (HC-P-AMS6-24: slug "customers"; field slug "headshot").
 //
 // v1.5.0 (30 Nov 2026, Ad Maker Build S6) — THE PRINT ADS INVENTORY.
 //   Ruled (Jeff, 30 Nov, mockup "Print ads into inventory" v0.1): on the Allocator each print ad is checked once: a box
@@ -349,7 +359,7 @@
 //   (HOME_TABLES, code: a table name is how code reaches D1); HC-P-CH3-2 batch size cap 50 ops (BATCH_MAX);
 //   HC-P-CH3-3 burst 429 wait cap 20 s (DEFAULTS.burst). Field slugs and create defaults live in KV, not code.
 
-const VERSION = '1.5.0';
+const VERSION = '1.5.1';
 const WF = 'https://api.webflow.com/v2';                         // HC-P-CH1-8
 const PAGE = 100;                                                // HC-P-CH1-8 · Webflow lists at most 100 a request
 const KV_KEYS = {                                                // HC-P-CH1-7
@@ -411,6 +421,8 @@ export default {
       if (p === '/print-ads' && m === 'GET') return json(await paTilesGet(request, env, url), 200, cors);           // v1.5.0
       if (p === '/print-ads/submit' && m === 'POST') return json(await paSubmit(request, env), 200, cors);         // v1.5.0
       if (p === '/print-ads/remove' && m === 'POST') return json(await paRemove(request, env), 200, cors);         // v1.5.0
+      if (p === '/customers/headshot' && m === 'GET') return json(await headshotGet(request, env, url), 200, cors);   // v1.5.1
+      if (p === '/customers/headshot' && m === 'POST') return json(await headshotPost(request, env), 200, cors);     // v1.5.1
       if (p === '/nl-blocks' && m === 'GET') return json(await homeListRoute(request, env, url, 'nl_blocks'), 200, cors);   // v1.2.0
       if ((p === '/allocations/batch' || p === '/nl-blocks/batch') && m === 'POST') {
         if (origin && !allowed.includes(origin)) return json({ ok: false, error: 'This origin may not call ix-content.' }, 403, cors);
@@ -2942,6 +2954,43 @@ async function paTiles(db, where, bind) {
   tiles.forEach(t => t.runs.sort((a, b) => key(b).localeCompare(key(a))));
   tiles.sort((a, b) => key(b.runs[0] || { checkedAt: b.createdAt }).localeCompare(key(a.runs[0] || { checkedAt: a.createdAt })));
   return tiles;
+}
+// ── v1.5.1 · a customer's headshot ─────────────────────────────
+const HEADSHOT_FIELD = 'headshot', CUSTOMERS_SLUG = 'customers';   // HC-P-AMS6-24
+async function customersCid(db) {
+  const r = await db.prepare('SELECT collection_id FROM collections WHERE lower(slug)=? OR lower(display_name)=? LIMIT 1').bind(CUSTOMERS_SLUG, CUSTOMERS_SLUG).first();
+  if (!r || !r.collection_id) throw httpErr(500, 'The CUSTOMERS collection is not in ix-content\'s collections list yet. Run a sync, then try again.');
+  return r.collection_id;
+}
+function linkOf(v) { return v && typeof v === 'object' ? String(v.url || '') : String(v || ''); }
+async function headshotGet(request, env, url) {
+  await aiGate(request, env, 'printads.read');
+  const id = url.searchParams.get('id') || '';
+  if (!ID24.test(id)) throw httpErr(400, 'id (a CUSTOMERS id) is required.');
+  const cfg = await loadConfig(env), db = needDb(env), cid = await customersCid(db);
+  const pacer = new Pacer(env, cfg.s, { maxCalls: 3 });
+  const r = await pacer.call('/collections/' + cid + '/items/' + id);
+  if (!r.data) throw httpErr(404, 'No CUSTOMERS item ' + id + '.');
+  return { ok: true, customerId: id, headshot: linkOf((r.data.fieldData || {})[HEADSHOT_FIELD]), meta: { version: VERSION } };
+}
+async function headshotPost(request, env) {
+  await aiGate(request, env, 'printads.write');
+  const b = await request.json().catch(() => null);
+  if (!b) throw httpErr(400, 'Send JSON: { customerId, url }.');
+  const id = String(b.customerId || ''), link = String(b.url || '');
+  if (!ID24.test(id)) throw httpErr(400, 'customerId (a CUSTOMERS id) is required.');
+  if (!/^https:\/\/([a-z0-9-]+\.)*ucarecdn\.com\/[^\s]+$/i.test(link)) throw httpErr(400, 'url must be an https Uploadcare (ucarecdn.com) link.');
+  const cfg = await loadConfig(env), db = needDb(env), cid = await customersCid(db);
+  const pacer = new Pacer(env, cfg.s, { burst: true, maxCalls: 6 });
+  const body = { fieldData: { [HEADSHOT_FIELD]: link } };
+  let where = 'live';
+  try { const lv = await pacer.call('/collections/' + cid + '/items/' + id + '/live', { method: 'PATCH', body }); if (lv.status === 404) where = 'staged'; }
+  catch (e) { if (!e || !(e.wfStatus === 409 || e.wfStatus === 400)) throw e; where = 'staged'; }   // never published: write the staged item
+  if (where === 'staged') await pacer.call('/collections/' + cid + '/items/' + id, { method: 'PATCH', body });
+  const back = await pacer.call('/collections/' + cid + '/items/' + id + (where === 'live' ? '/live' : ''));
+  const got = back.data ? linkOf((back.data.fieldData || {})[HEADSHOT_FIELD]) : '';
+  if (got !== link) throw httpErr(502, 'Webflow did not keep the headshot on CUSTOMERS ' + id + ' (it reads back ' + (got || 'empty') + '). Check the CUSTOMERS field slug is "headshot".');
+  return { ok: true, customerId: id, headshot: got, where, meta: { version: VERSION, webflow: pacer.meta() } };
 }
 async function paTilesGet(request, env, url) {
   await aiGate(request, env, 'printads.read');
