@@ -1,6 +1,12 @@
-/* client-manager-v1.4.17.js
+/* client-manager-v1.4.18.js
    ============================================================
-   client-manager-v1.4.17.js
+   client-manager-v1.4.18.js
+
+   v1.4.18 (30 Nov 2026) — A WEBSITE WITHOUT https:// NO LONGER FAILS THE CREATE. Scenario 111 run 17d9522b (Jeff,
+     30 Nov 7:11 pm): "Invalid URL in parameter 'contact-website'" for "www.Got-Rubbish.co", so Webflow refused the
+     whole create and Make answered the page with a non-JSON failure. Add client (the form and CmQuickCreate) now puts
+     https:// in front of any link field that has no scheme before sending (website and the social links alike).
+     The create's error now says what Make answered when it is not JSON. HARDCODING: none.
 
    v1.4.17 (30 Nov 2026, Ad Maker Build S6) — ADD CLIENT WITHOUT THE FORM, FOR THE ALLOCATOR.
      Jeff asked whether Create on the Allocator makes a usable customer: it sent only the name to Scenario 111.
@@ -876,7 +882,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var PUBLISHER_NAME = firstCustEl?.dataset?.publisherName || '';
   var PUBLISHER_ID = firstCustEl?.dataset?.publisherId || '';
 
-  var CM_VERSION = '1.4.17';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
+  var CM_VERSION = '1.4.18';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
 
   var CUSTOMERS = [];
   document.querySelectorAll('.customers-wrapper').forEach(function (el) {
@@ -3456,6 +3462,8 @@ document.addEventListener('DOMContentLoaded', function () {
       if (v === undefined || v === null) return;
       if (typeof v === 'boolean') { body[wireKey] = v; return; }
       v = String(v).trim();
+      var fdef = ALL_FIELDS.filter(function (x) { return x.s === slug; })[0];   // v1.4.18: link fields need a full address
+      if (v !== '' && fdef && fdef.t === 'link' && !/^[a-z][a-z0-9+.-]*:/i.test(v)) v = 'https://' + v.replace(/^\/+/, '');
       if (v !== '') body[wireKey] = v;
     });
     // v1.4.8 — colours are written by 114 after the create, never by 111.
@@ -3480,7 +3488,7 @@ document.addEventListener('DOMContentLoaded', function () {
       body: JSON.stringify(body)
     })
       .then(function (res) {
-        return res.json().catch(function () { throw new Error('Server returned a non-JSON response.'); });
+        return res.text().then(function (t) { try { return JSON.parse(t); } catch (e) { throw new Error('Scenario 111 did not create the client. It answered: "' + String(t || '').slice(0, 160) + '". See its history in Make.'); } });   // v1.4.18
       })
       .then(function (data) {
         if (!data || !data.ok) throw new Error((data && data.error) || 'Create failed. Please try again.');
