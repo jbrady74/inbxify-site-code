@@ -1,4 +1,5 @@
-/* ix-print-ads-v1.0.5.css · v1.0.5 (30 Nov 2026) — the "Saved" line a row shows after Submit (ix-print-ads v1.0.5).
+/* ix-print-ads-v1.0.6.css · v1.0.6 (30 Nov 2026) — the saved summary, the same-ad question and the full-screen Compare (ix-print-ads v1.0.8).
+   ix-print-ads-v1.0.5.css · v1.0.5 (30 Nov 2026) — the "Saved" line a row shows after Submit (ix-print-ads v1.0.5).
    ix-print-ads-v1.0.4.css · v1.0.4 (30 Nov 2026) — seen in Chrome: inside the Allocator its cells came out as blocks (one per line);
    the print ads table forces table cells.
    ix-print-ads-v1.0.3.css · v1.0.3 (30 Nov 2026) — the print ads table of their own on the Allocator (ix-print-ads v1.0.4):
@@ -122,3 +123,27 @@
 
 /* v1.0.5 · the saved line */
 .ixpa-ok.ixpa-ok.ixpa-ok { padding: 8px 12px; border-radius: 8px; background: var(--ix-ok-pale, var(--ix-teal-soft)) !important; color: var(--ix-ok); font-size: var(--ix-fs-13); font-weight: 700; }
+
+/* ── v1.0.6 · the saved summary ── */
+.ixpa-pg--ro.ixpa-pg--ro.ixpa-pg--ro { cursor: default; }
+.ixpa-bx--ro.ixpa-bx--ro.ixpa-bx--ro { border-style: solid; cursor: default; background: transparent !important; }
+.ixpa-sum { display: grid; grid-template-columns: 110px minmax(0, 1fr) auto; gap: 12px 16px; margin: 0; align-items: baseline; font-size: var(--ix-fs-14); color: var(--ix-text-dark); }
+.ixpa-sum dt { font-size: var(--ix-fs-11); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ix-text-mid); }
+.ixpa-sum dd { margin: 0; min-width: 0; }
+.ixpa-sum dd small { display: block; margin-top: 3px; font-size: var(--ix-fs-12); color: var(--ix-text-mid); }
+.ixpa-sa { justify-self: end; white-space: nowrap; }
+.ixpa-sumf { border-top: 1px solid var(--ix-border-soft); padding-top: 12px; }
+.ixpa-lk.ixpa-lk.ixpa-lk { background: transparent !important; border: 0; padding: 0; font: inherit; font-size: var(--ix-fs-13); color: var(--ix-teal); text-decoration: underline; cursor: pointer; }
+
+/* ── v1.0.6 · same ad: asked only when unsure ── */
+.ixpa-ask.ixpa-ask.ixpa-ask { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px dashed var(--ix-gold); border-radius: 8px; background: var(--ix-surface) !important; }
+.ixpa-ask .ixpa-tt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+
+/* ── v1.0.6 · Compare, full screen ── */
+.ix-modal.ixpa-cmp { max-width: 96vw !important; width: 96vw !important; height: 92vh !important; }
+.ix-modal.ixpa-cmp > .ix-modal-body { flex-basis: 0 !important; }
+.ixpa-cmpg { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; height: 100%; min-height: 0; }
+.ixpa-cmpg figure { margin: 0; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.ixpa-cmpg figcaption { font-size: var(--ix-fs-13); font-weight: 700; color: var(--ix-text-mid); }
+.ixpa-cmpg img { flex: 1; min-height: 0; width: 100%; height: 100%; object-fit: contain; border: 1px solid var(--ix-border); border-radius: 4px; }
+.ixpa-cmpts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
