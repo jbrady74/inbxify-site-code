@@ -3,14 +3,14 @@
   "webflowPage": "ARTICLES Template (public article pages)",
   "confirmed": true,
   "head": [
-    "ix-shell-v1_0_24.css",
+    "ix-shell-v1_0_25.css",
     "ix-article-v1_0_14.css",
     "ix-article-body-v1.0.1.css",
     "ix-site-ads-v1_0_8.css"
   ],
   "body": [
     "ix-title-design-v1.0.0.js",
-    "ix-shell-v1_0_33.js",
+    "ix-shell-v1_0_34.js",
     "ix-site-ads-v1_0_16.js",
     "ix-perf-site-v1.0.1.js",
     "ix-article-v1_0_22.js"
