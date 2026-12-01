@@ -1,6 +1,9 @@
-/* ta-admaker-v4.12.47.js
+/* ta-admaker-v4.12.48.js
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
+   v4.12.48 (1 Dec 2026, seen in Chrome on WLN) — newest first by the issue's month, not its file name: "Wyckoff
+     Living_Dec26" sorted after "…_Nov26", so November came first in "<customer> in print" and in All issues.
+     issueTime() reads the issue name ("December 2026"); the file name breaks a tie.
    v4.12.47 (1 Dec 2026, Jeff: "I don't like seeing duplicate ... why that's 2 different rows"; then "merge") —
      · Print issue: "<customer> · Print ads on file" and "<customer> in print" are one row, "<customer> in print": one card
        per time the customer ran. A page with an ad kept on the Allocator shows the cut ad and is read from the cut
@@ -1273,7 +1276,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.47', CSS_FILE = 'ta-admaker-v4.12.14.css';
+  var VERSION = '4.12.48', CSS_FILE = 'ta-admaker-v4.12.14.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.2 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -6635,7 +6638,13 @@
       }
     });
     return order.map(function (k) { return by[k]; }).filter(function (I) { return I.pdf; })
-      .sort(function (a, b) { return a.key < b.key ? 1 : a.key > b.key ? -1 : 0; });   // file names carry the date: newest first
+      .sort(function (a, b) { return issueTime(b.name, b.key) - issueTime(a.name, a.key) || (a.key < b.key ? 1 : a.key > b.key ? -1 : 0); });   // v4.12.48: newest month first
+  }
+  function issueTime(name, key) {   // v4.12.48: "December 2026" (the issue name), else a month and year in the file name ("_Dec26")
+    var t = Date.parse(String(name || '').replace(/\s*[-\u2013\u00b7]\s*\w+$/, '')); if (!isNaN(t)) return t;
+    var m = /(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s_-]*(\d{2,4})/i.exec(String(key || '') + ' ' + String(name || ''));
+    if (m) { var y = +m[2]; if (y < 100) y += 2000; t = Date.parse(m[1] + ' 1, ' + y); if (!isNaN(t)) return t; }
+    return 0;
   }
   function nameKey(x) { return String(x || '').toLowerCase().replace(/&/g, ' and ').replace(/\b(llc|inc|co|the|corp|ltd)\b/g, ' ').replace(/[^a-z0-9]+/g, ''); }
   function sameCust(a, b) { var x = nameKey(a), y = nameKey(b); if (!x || !y) return false; if (x === y) return true; var s0 = x.length < y.length ? x : y, l0 = s0 === x ? y : x; return s0.length >= 6 && l0.indexOf(s0) === 0; }
@@ -6666,15 +6675,15 @@
     var tiles = useInv && INV.tiles && !INV.err ? INV.tiles : [], covered = {}, cards = [];
     var pkey = function (pdf, page) { return String(pdf || '') + '|' + (page || 0); };
     tiles.forEach(function (t) {
-      var runs = (t.runs || []).slice().sort(function (a, b) { return String(b.issueKey || '').localeCompare(String(a.issueKey || '')); });
+      var runs = (t.runs || []).slice().sort(function (a, b) { return issueTime(b.issueName, b.issueKey) - issueTime(a.issueName, a.issueKey); });   // v4.12.48
       runs.forEach(function (r) { covered[pkey(r.pdfUrl, r.pdfPage || r.page)] = 1; });
-      if (runs.length) cards.push({ sort: String(runs[0].issueKey || ''), html: invCard(t, runs) });
+      if (runs.length) cards.push({ sort: issueTime(runs[0].issueName, runs[0].issueKey), html: invCard(t, runs) });
     });
     mine.forEach(function (m) {
       if (covered[pkey(m.issue.pdf, m.page)]) return;
-      cards.push({ sort: String(m.issue.key || ''), html: pageCard(m.issue, m.page, PRINT_W.page + ' ' + m.page + (PRINT_W.size[m.size] ? ' \u00b7 ' + PRINT_W.size[m.size] : '') + ' \u00b7 not cut yet') });
+      cards.push({ sort: issueTime(m.issue.name, m.issue.key), html: pageCard(m.issue, m.page, PRINT_W.page + ' ' + m.page + (PRINT_W.size[m.size] ? ' \u00b7 ' + PRINT_W.size[m.size] : '') + ' \u00b7 not cut yet') });
     });
-    cards.sort(function (a, b) { return b.sort.localeCompare(a.sort); });
+    cards.sort(function (a, b) { return b.sort - a.sort; });
     if (useInv && INV.tiles == null) h += '<div class="am-srcl">Reading the print ads on file\u2026</div>';
     else if (useInv && INV.err) h += '<div class="am-srcl">The print ads on file could not be read: ' + esc(INV.err) + '</div>';
     if (cards.length) h += '<div class="am-strip">' + cards.map(function (x) { return x.html; }).join('') + '</div>';
