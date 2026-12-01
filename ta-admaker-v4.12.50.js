@@ -1,6 +1,20 @@
-/* ta-admaker-v4.12.46.js
+/* ta-admaker-v4.12.50.js
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
+   v4.12.50 (1 Dec 2026, seen in Chrome): one click on Task list read the board twice. boardReread() reads it at most
+     once in 3 seconds.
+   v4.12.49 (1 Dec 2026, seen in Chrome): the "in print" cards cut their line short ("page 21 · full page · cut…").
+     The line is now "p. 21 · cut on file" / "p. 30 · not cut yet" (the size shows in the picture).
+   v4.12.48 (1 Dec 2026, seen in Chrome on WLN) — newest first by the issue's month, not its file name: "Wyckoff
+     Living_Dec26" sorted after "…_Nov26", so November came first in "<customer> in print" and in All issues.
+     issueTime() reads the issue name ("December 2026"); the file name breaks a tie.
+   v4.12.47 (1 Dec 2026, Jeff: "I don't like seeing duplicate ... why that's 2 different rows"; then "merge") —
+     · Print issue: "<customer> · Print ads on file" and "<customer> in print" are one row, "<customer> in print": one card
+       per time the customer ran. A page with an ad kept on the Allocator shows the cut ad and is read from the cut
+       ("cut on file"); a page not cut yet shows the page ("not cut yet"). An ad kept from several issues is one card,
+       under its newest issue, saying how many it ran in. All issues is unchanged.
+     · Ads → Task list reads the board again each time it is shown (the Ads rail tab, or its Task list tab), so a task
+       made on the Allocator shows without Refresh (Jeff: "I had to refresh ... it did not refresh on tab load").
 
    v4.12.46 (30 Nov 2026) — claude-sonnet-4-5 was retired by Anthropic on 30 Nov 2026 (every call answers 404). The
      Fine-tune check (CHECK_MODEL, HC-P-SSB8-22) and Ask for ideas (ASK_MODEL, HC-P-SSB8-11) now use claude-sonnet-5-5.
@@ -1266,7 +1280,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.46', CSS_FILE = 'ta-admaker-v4.12.14.css';
+  var VERSION = '4.12.50', CSS_FILE = 'ta-admaker-v4.12.14.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.2 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -5777,10 +5791,15 @@
       adsRender(); return Promise.resolve();
     });
   }
+  function boardReread() {   // v4.12.50: at most once in 3 seconds
+    if (!A.board || !A.board.refresh || Date.now() - (A.rereadAt || 0) < 3000) return;
+    A.rereadAt = Date.now(); A.board.refresh();
+  }
   function adsShowTab() {
     var el = adsEl(); if (!el) return;
     if (A.tab === 'maker' && A.lastTab && A.lastTab !== 'maker') A.prevTab = A.lastTab; else if (A.tab !== 'maker') A.prevTab = '';   // v4.12.12: Back on Start returns here
-    if (A.tab === 'all' && A.lastTab !== 'all' && A.draftCusts && !A.drafts.loading) adsDraftsLoad(A.draftCusts);   // v4.12.25: In Canva read again on each visit (tab click, Back, Back to Task list)
+    if (A.tab === 'all' && A.lastTab && A.lastTab !== 'all' && A.lastTab !== 'advs' && A.board && A.board.refresh) boardReread();   // v4.12.47: back to the Task list reads it again (its onLoad reloads In Canva)
+    else if (A.tab === 'all' && A.lastTab !== 'all' && A.draftCusts && !A.drafts.loading) adsDraftsLoad(A.draftCusts);   // v4.12.25: In Canva read again on each visit (tab click, Back, Back to Task list)
     A.lastTab = A.tab;
     el.querySelectorAll('.ta-ads-pane').forEach(function (p) { p.hidden = p.getAttribute('data-pane') !== A.tab; });
     el.querySelectorAll('.ta-ads-strip .ix-tab-l1').forEach(function (b) { var on = b.getAttribute('data-v') === A.tab; b.classList.toggle('is-active', on); b.setAttribute('aria-selected', on); });
@@ -6186,7 +6205,8 @@
   }
   function adsMount() {
     var el = adsEl(); if (!el) return false;
-    if (A.mounted) { adsShowTab(); return true; }
+    if (A.mounted) { adsShowTab(); if (A.tab === 'all' || A.tab === 'advs') boardReread();   // v4.12.47: read again on each visit
+      return true; }
     A.mounted = true; A.pubId = adsPublisher().id; setTimeout(asBoot, 0);   // v4.12.23
     el.addEventListener('click', adsOnClick);
     var q = {}; try { new URLSearchParams(location.search).forEach(function (v, k) { q[k] = v; }); } catch (e) {}
@@ -6626,7 +6646,13 @@
       }
     });
     return order.map(function (k) { return by[k]; }).filter(function (I) { return I.pdf; })
-      .sort(function (a, b) { return a.key < b.key ? 1 : a.key > b.key ? -1 : 0; });   // file names carry the date: newest first
+      .sort(function (a, b) { return issueTime(b.name, b.key) - issueTime(a.name, a.key) || (a.key < b.key ? 1 : a.key > b.key ? -1 : 0); });   // v4.12.48: newest month first
+  }
+  function issueTime(name, key) {   // v4.12.48: "December 2026" (the issue name), else a month and year in the file name ("_Dec26")
+    var t = Date.parse(String(name || '').replace(/\s*[-\u2013\u00b7]\s*\w+$/, '')); if (!isNaN(t)) return t;
+    var m = /(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s_-]*(\d{2,4})/i.exec(String(key || '') + ' ' + String(name || ''));
+    if (m) { var y = +m[2]; if (y < 100) y += 2000; t = Date.parse(m[1] + ' 1, ' + y); if (!isNaN(t)) return t; }
+    return 0;
   }
   function nameKey(x) { return String(x || '').toLowerCase().replace(/&/g, ' and ').replace(/\b(llc|inc|co|the|corp|ltd)\b/g, ' ').replace(/[^a-z0-9]+/g, ''); }
   function sameCust(a, b) { var x = nameKey(a), y = nameKey(b); if (!x || !y) return false; if (x === y) return true; var s0 = x.length < y.length ? x : y, l0 = s0 === x ? y : x; return s0.length >= 6 && l0.indexOf(s0) === 0; }
@@ -6644,13 +6670,42 @@
       var on = printPicked(I, page);
       return '<button type="button" class="am-st' + (on ? ' on' : '') + '" data-act="printOpen" data-v="' + esc(I.key) + '" data-p="' + page + '" title="' + esc(I.name || I.key) + '"><span class="ck">' + (on ? '\u2713' : '') + '</span><span class="bx">' + (I.cover ? '<img src="' + esc(I.cover) + '" alt="">' : '<i></i>') + '</span><b>' + esc(I.name || I.key) + '</b><small>' + esc(meta) + '</small></button>';
     };
-    h += invStrip(c);   // v4.12.44
-    h += '<div class="am-srcl" style="margin:2px 0 6px"><b>' + esc(c.name) + PRINT_W.mine + '</b></div>';
-    h += mine.length ? '<div class="am-strip">' + mine.map(function (m) { return t(m.issue, m.page, PRINT_W.page + ' ' + m.page + (PRINT_W.size[m.size] ? ' \u00b7 ' + PRINT_W.size[m.size] : '')); }).join('') + '</div>' : '<div class="am-srcl">' + PRINT_W.mineNone + '</div>';
+    h += inPrintStrip(c, mine, t);   // v4.12.47: one row (was invStrip + the pages row)
     h += '<div class="am-srcl" style="margin:10px 0 6px"><b>' + PRINT_W.all + '</b></div>';
     h += '<div class="am-strip">' + iss.map(function (I) { return t(I, 1, (I.pages ? I.pages + ' ' + PRINT_W.pages : '') + (I.ads.length ? ' \u00b7 ' + I.ads.length + ' print ads' : '')); }).join('') + '</div>';
     if (S.drop && S.drop.print) h += '<div class="am-srcl" style="margin-top:6px">' + PRINT_W.opening + '</div>';
     return h;
+  }
+  // v4.12.47 · one card per time the customer ran: the cut ad when the Allocator kept it, else the page
+  function inPrintStrip(c, mine, pageCard) {
+    var h = '<div class="am-srcl" style="margin:2px 0 6px"><b>' + esc(c.name) + PRINT_W.mine + '</b></div>';
+    var useInv = !!(window.IxPrintAds && c); if (useInv) invLoad(c.id);
+    var tiles = useInv && INV.tiles && !INV.err ? INV.tiles : [], covered = {}, cards = [];
+    var pkey = function (pdf, page) { return String(pdf || '') + '|' + (page || 0); };
+    tiles.forEach(function (t) {
+      var runs = (t.runs || []).slice().sort(function (a, b) { return issueTime(b.issueName, b.issueKey) - issueTime(a.issueName, a.issueKey); });   // v4.12.48
+      runs.forEach(function (r) { covered[pkey(r.pdfUrl, r.pdfPage || r.page)] = 1; });
+      if (runs.length) cards.push({ sort: issueTime(runs[0].issueName, runs[0].issueKey), html: invCard(t, runs) });
+    });
+    mine.forEach(function (m) {
+      if (covered[pkey(m.issue.pdf, m.page)]) return;
+      cards.push({ sort: issueTime(m.issue.name, m.issue.key), html: pageCard(m.issue, m.page, 'p. ' + m.page + ' \u00b7 not cut yet') });
+    });
+    cards.sort(function (a, b) { return b.sort - a.sort; });
+    if (useInv && INV.tiles == null) h += '<div class="am-srcl">Reading the print ads on file\u2026</div>';
+    else if (useInv && INV.err) h += '<div class="am-srcl">The print ads on file could not be read: ' + esc(INV.err) + '</div>';
+    if (cards.length) h += '<div class="am-strip">' + cards.map(function (x) { return x.html; }).join('') + '</div>';
+    else if (!(useInv && INV.tiles == null)) h += '<div class="am-srcl">' + PRINT_W.mineNone + '</div>';
+    return h;
+  }
+  function invCard(t, runs) {
+    var on = (S.srcs || []).some(function (r) { return r.invTile === t.id; }), th = INV.thumbs[t.id];
+    if (!th) { INV.thumbs[t.id] = 'wait'; IxPrintAds.thumb(t, 224).then(function (u) { INV.thumbs[t.id] = u; render(); }).catch(function () { INV.thumbs[t.id] = 'err'; }); }
+    var r0 = runs[0], names = {}; runs.forEach(function (r) { names[r.issueName || r.issueKey || r.allocId] = 1; });
+    var n = Object.keys(names).length, sz = PRINT_W.size[String(r0.size || '').toLowerCase()] || r0.size || '';
+    var meta = (r0.page ? 'p. ' + r0.page + ' \u00b7 ' : '') + (n > 1 ? 'cut \u00b7 ' + n + ' issues' : 'cut on file'); void sz;
+    return '<button type="button" class="am-st' + (on ? ' on' : '') + '" data-act="invOpen" data-v="' + esc(t.id) + '"><span class="ck">' + (on ? '\u2713' : '') + '</span><span class="bx">' +
+      (th && th.indexOf('data:') === 0 ? '<img src="' + th + '" alt="">' : '<i></i>') + '</span><b>' + esc(r0.issueName || r0.issueKey || IxPrintAds.label(t)) + '</b><small>' + esc(meta) + '</small></button>';
   }
   // v4.12.44 · the customer's Print ads inventory (ix-print-ads), boxed by the Allocator
   var INV = { cust: '', tiles: null, err: '', thumbs: {} };
