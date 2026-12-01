@@ -3,6 +3,9 @@
 // INBXIFY · the Checks Action, part 2: open the changed pages on the test title, on main and on the branch
 // (Agent Groundwork G2, scoping §3 points 1 to 4). Runs in GitHub's cloud with Playwright.
 //
+// v1.0.5 (1 Dec 2026, Local Domains S2b) — a page whose job is to move on (the TITLES title home, which forwards to the
+//   current issue) carries "moves": true in checks/pages.json: landing on another page is then expected, not a stop.
+//   The six public title pages (site-*) are checked on Wyckoff's pages (Jeff, 1 Dec: a few robot visits are fine).
 // v1.0.4 (23 Nov 2026, Agent Groundwork G3) — compares main (files at @<sha>, from GitHub Pages lists) and branch (files at @branch) by file
 //   name, not address, so an error or failed request is not blamed on the branch because the address differs.
 // v1.0.3 (22 Nov 2026, TA Reskin S1) — three fixes from the reskin's first runs:
@@ -245,7 +248,7 @@ async function pass(ctx, name, cfg, which, width) {
   const address = `${SITE}${cfg.path}?ixbranch=${which === 'main' ? 'off' : encodeURIComponent(BRANCH)}`;
   try {
     await page.goto(address, { waitUntil: 'load', timeout: 60000 });
-    if (new URL(page.url()).pathname.replace(/\/$/, '') !== cfg.path.replace(/\/$/, '')) {
+    if (!cfg.moves && new URL(page.url()).pathname.replace(/\/$/, '') !== cfg.path.replace(/\/$/, '')) {   // v1.0.5 moves
       log.stops.push(`asked for ${cfg.path} and was sent to ${new URL(page.url()).pathname}. ${cfg.login ? 'The agent member cannot open this page.' : ''}`);
       await record('first view', 0);
       return log;
@@ -263,7 +266,7 @@ async function pass(ctx, name, cfg, which, width) {
     }
     await quiet(page);
     const here = new URL(page.url()).pathname.replace(/\/$/, '');
-    if (here !== cfg.path.replace(/\/$/, '')) {
+    if (!cfg.moves && here !== cfg.path.replace(/\/$/, '')) {   // v1.0.5 moves
       log.stops.push(`the page opened, then sent the member to ${here || '/'}. ${cfg.login ? 'The agent member is not allowed on this page (check its Memberstack plan).' : ''}`);
       await sawWhat();
       await record('first view', 0);
