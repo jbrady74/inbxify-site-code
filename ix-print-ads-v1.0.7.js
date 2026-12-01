@@ -5,7 +5,7 @@
    v1.0.7 (30 Nov 2026) — CREATE MAKES A USABLE CUSTOMER. Jeff: does Create mine a website and make a real record?
      It sent only the name. Now Create (1) reads the boxed ad, cut from the page at print sharpness, for the business
      name, website, phone, email, address and city/state/zip (one call to the page's Anthropic proxy, claude-sonnet-5-5),
-     then (2) runs the Clients tab's own Add client path without its form (client-manager v1.4.17+, CmQuickCreate): the
+     then (2) runs the Clients tab's own Add client path without its form (client-manager v1.4.17, CmQuickCreate): the
      website read, the logo and brand colours, Scenario 111, Scenario 114. The row then says what was filled and what
      did not happen. Without client-manager v1.4.17 it falls back to the name-only create. HC-P-AMS6-22 the read prompt.
 
