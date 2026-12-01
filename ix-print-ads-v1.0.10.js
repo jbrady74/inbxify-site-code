@@ -1,6 +1,13 @@
-/* ix-print-ads-v1.0.9.js
+/* ix-print-ads-v1.0.10.js
    ════════════════════════════════════════════════════════════════
    INBXIFY ix series — PRINT ADS INVENTORY (shared)
+   v1.0.10 (1 Dec 2026, Jeff approved the task-ticks mockup: "build"): MAKE A TASK PICKS ITS SHAPES.
+     · Under "Make a task" sit three chips, Banner · Sidebar · Text ad; any mix. A picked chip has the gold "will save"
+       border. My guess is picked in advance with a one-line reason: a display ad gets Banner and Sidebar; a block that
+       is mostly words (Expert Contributors and the like, TEXT_HINT, HC-P-AMS6-23) gets Text ad. Picking a chip ticks
+       Make a task; Submit needs at least one chip when it is ticked.
+     · The saved summary's "Make a task" opens the same chips with "Make N jobs" and cancel, and makes only those jobs.
+     · The summary and the row say which shapes the task made.
 
    v1.0.7 (30 Nov 2026) — CREATE MAKES A USABLE CUSTOMER. Jeff: does Create mine a website and make a real record?
      It sent only the name. Now Create (1) reads the boxed ad, cut from the page at print sharpness, for the business
@@ -80,13 +87,15 @@
 (function () {
   'use strict';
   if (window.IxPrintAds) return;
-  var VERSION = '1.0.9', TAG = '[ix-print-ads v' + VERSION + ']';
+  var VERSION = '1.0.10', TAG = '[ix-print-ads v' + VERSION + ']';
   var FP_SAME = 10, FP_ASK = 20;                                         // HC-P-AMS6-17
-  var TASK_SHAPES = ['banner', 'sidebar'];                               // HC-P-AMS6-18
+  var TASK_SHAPES = ['banner', 'sidebar'];                               // HC-P-AMS6-18: the guess for a display ad
+  var SHAPES = [['banner', 'Banner'], ['sidebar', 'Sidebar'], ['text', 'Text ad']];   // v1.0.10: the chips (ix-sales /ads/request shapes)
+  var TEXT_HINT = /expert|contributor|directory|listing|classified|text\b|business card|professional/i;   // v1.0.10 · HC-P-AMS6-23
   var BOX_MODEL = 'claude-sonnet-5-5';   // v1.0.4: claude-sonnet-4-5 retired 30 Nov 2026                                   // HC-P-AMS6-19
   var PAGE_W = 900, TILE_W = 420;
   var W = {                                                              // HC-P-AMS6-20
-    toCheck: 'To check', open: 'Open', checked: '\u2713 Submitted', kept: 'kept', task: 'task made', notCust: 'Not a customer',
+    toCheck: 'To check', open: 'Open', checked: '\u2713 Submitted', kept: 'kept', taskMade: 'task made', notCust: 'Not a customer',
     matched: 'Matched', saved: 'Saved', guess: 'Best guess', isNew: 'New', created: 'New \u00b7 created', picked: 'You picked',
     custLabel: 'Customer', newCust: 'New customer\u2026', create: 'Create \u201c{n}\u201d', creating: 'Creating {n}\u2026',
     sameQ: 'Same ad as one already on file?', sameSure: 'Looks the same as the tile picked below. Pick another if not.',
@@ -96,7 +105,10 @@
     newAd: 'A new ad', newAdSub: 'Starts a new tile', sameSub: 'Same ad: add {i}',
     keep: 'Keep on the customer\u2019s Print ads tab', keepAdd: 'Adds {i} to the {t} tile', keepNew: 'A new tile: {i}, page {p}',
     keepNoCust: 'No customer picked', keepCreate: 'Create the customer first', keepNoBox: 'Draw the box round the ad first',
-    task: 'Make a task: banner, then sidebar', taskSub: 'Two jobs in 01 Not started, with this page as the source',
+    task: 'Make a task', taskSub: 'Jobs in 01 Not started, with this page as the source',
+    guessDisplay: 'My guess: a display ad, so a banner and a sidebar. Change the chips if not.',
+    guessText: 'My guess: mostly words, so a text ad for The Find. Change the chips if not.',
+    pickShape: 'Pick at least one shape for the task, or untick Make a task.', makeN: 'Make {n} job{s}',
     taskDone: 'Task already made ({d})', submit: 'Submit', submitting: 'Saving\u2026', cancel: 'cancel',
     submitNote: 'Submit saves this row only.', pageWait: 'Opening the page\u2026', boxAi: 'Finding the ad on the page\u2026',
     boxHint: 'Drag the box or its corners to fit the ad, or draw a new one.', boxNone: 'Draw a box round the ad.',
@@ -113,7 +125,7 @@
     sumNotCust: 'Not a customer', sumNotKept: 'Not kept on a Print ads tab', sumNewTile: 'A new tile on the Print ads tab',
     sumSameTile: 'Same ad as one on file: added to its tile', sumRan: 'Ran in {n}: {i}', sumNoTask: 'None made',
     sumTaskMade: 'Made {d}: {s}', sumEdit: 'Edit this row', sumEditNote: 'Nothing else to do on this row.', change: 'Change',
-    viewPage: 'See the page larger', makeTask: 'Make a task: banner, then sidebar', makingTask: 'Making the task\u2026',
+    viewPage: 'See the page larger', makeTask: 'Make a task', makingTask: 'Making the task\u2026',
     autoSame: 'Same ad as the {t} tile: {i} is added to it.', autoNew: 'A new ad: it starts a new tile.',
     autoNone: 'The first print ad kept for this customer: it starts their first tile.',
     askQ: 'Is this the same ad as one on file?', askSub: 'It looks close to the {t} tile, but not the same.',
@@ -310,6 +322,16 @@
   var SIZE_W = { full: 'full page', half: 'half page', third: 'third page', quarter: 'quarter page', eighth: 'eighth page' };
   function sizeWord(s) { s = String(s || '').toLowerCase(); return SIZE_W[s] || s; }
   function issueOf(r) { return r.issueName || r.source || 'this issue'; }
+  function isTextAd(r) { return TEXT_HINT.test([r.customer, r.name, r.adSize, r.kind, r.type].join(' ')); }   // v1.0.10
+  function guessShapes(r) { return isTextAd(r) ? ['text'] : TASK_SHAPES.slice(); }
+  function shapeWords(list) { return (list || []).map(function (k) { var x = SHAPES.filter(function (p) { return p[0] === k; })[0]; return x ? x[1].toLowerCase() : k; }).join(', '); }
+  function chipsHtml(r, e, dis) {   // v1.0.10: Banner · Sidebar · Text ad
+    return '<div class="ixpa-chips">' + SHAPES.map(function (p) {
+      var on = e.shapes.indexOf(p[0]) > -1;
+      return '<button type="button" class="ixpa-chipx' + (on ? ' on' : '') + '" data-ixpa="shape" data-v="' + p[0] + '" data-id="' + esc(r.id) + '" aria-pressed="' + on + '"' + (dis ? ' disabled' : '') + '>' + (on ? '\u2713 ' : '') + esc(p[1]) + '</button>';
+    }).join('') + '</div>';
+  }
+  function taskNote(r, shapes) { return 'From the print ad: ' + issueOf(r) + ', page ' + (r.page || '') + (r.adSize ? ' (' + sizeWord(r.adSize) + ')' : '') + '. Made on the Allocator.' + (shapes.indexOf('text') > -1 ? ' Text ad: its words are on that page.' : ''); }
   function editOf(r) {
     var e = A.E[r.id]; if (e) return e;
     var c = A.checks[r.id];
@@ -320,6 +342,7 @@
       e = { cust: g.id, how: g.how, keep: false, task: false, same: null, box: null, boxBy: '' };
       e.keep = !!g.id;
     }
+    e.shapes = c && c.task && c.task.shapes && c.task.shapes.length ? c.task.shapes.slice() : guessShapes(r); e.shapesGuess = !(c && c.task && c.task.shapes);   // v1.0.10
     e.orig = JSON.stringify({ cust: e.cust, keep: e.keep, task: e.task, same: e.same, box: e.box });
     e.changed = {};
     A.E[r.id] = e; return e;
@@ -338,7 +361,7 @@
     if (!A.loaded) loadAlloc();
     var e = editOf(r), ch = chipOf(e), c = A.checks[r.id], open = A.open === r.id;
     var name = e.cust ? custName(e.cust) || (c && c.customerName) || '' : (e.how === 'new' && !e.made ? (r.customer || r.name) : '');
-    var st = c ? W.checked + (c.keep ? ' \u00b7 ' + W.kept : '') + (c.task && c.task.requestIds && c.task.requestIds.length ? ' \u00b7 ' + W.task : '') : (open ? W.open : W.toCheck);
+    var st = c ? W.checked + (c.keep ? ' \u00b7 ' + W.kept : '') + (c.task && c.task.requestIds && c.task.requestIds.length ? ' \u00b7 ' + W.taskMade : '') : (open ? W.open : W.toCheck);
     return '<button type="button" class="ixpa-cell ix-own' + (open ? ' on' : '') + '" data-ixpa="toggle" data-id="' + esc(r.id) + '" aria-expanded="' + open + '">' +
       '<span class="ixpa-cn">' + esc(name || '\u2014') + '</span><span class="ixpa-chip ixpa-chip--' + ch[0] + '">' + esc(ch[1]) + '</span>' +
       '<span class="ixpa-st' + (c ? ' ixpa-st--done' : open ? ' ixpa-st--open' : '') + '">' + esc(st) + '</span>' +
@@ -472,7 +495,8 @@
     var taskDone = c && c.task && c.task.requestIds && c.task.requestIds.length;
     h += '<label class="ixpa-tick' + (e.changed.task ? ' ixpa-dirty' : '') + (canKeep && !taskDone ? '' : ' off') + '"><input type="checkbox" data-ixpa-in="task" data-id="' + esc(r.id) + '"' +
       ((e.task || taskDone) && canKeep ? ' checked' : '') + (canKeep && !taskDone ? '' : ' disabled') + '><span><b>' + esc(W.task) + '</b><small>' +
-      esc(taskDone ? fill(W.taskDone, { d: String(c.task.at || c.checkedAt || '').slice(0, 10) }) : W.taskSub) + '</small></span></label>';
+      esc(taskDone ? fill(W.taskDone, { d: String(c.task.at || c.checkedAt || '').slice(0, 10) }) + ': ' + shapeWords(c.task.shapes || TASK_SHAPES) : W.taskSub) + '</small></span></label>';
+    if (canKeep && !taskDone) h += '<div class="ixpa-tasks">' + chipsHtml(r, e, false) + (e.shapesGuess ? '<div class="ixpa-note">' + esc(isTextAd(r) ? W.guessText : W.guessDisplay) + '</div>' : '') + '</div>';   // v1.0.10
 
     h += '<div class="ixpa-act"><button type="button" class="ixpa-btn" data-ixpa="submit" data-id="' + esc(r.id) + '"' + (e.saving ? ' disabled' : '') + '>' +
       esc(e.saving ? W.submitting : W.submit) + '</button><button type="button" class="ixpa-lk" data-ixpa="cancel" data-id="' + esc(r.id) + '">' + esc(W.cancel) + '</button>' +
@@ -608,8 +632,13 @@
     h += '<dt>' + esc(W.sumCust) + '</dt><dd>' + esc(name || W.sumNotCust) + '</dd><dd class="ixpa-sa"><button type="button" class="ixpa-lk" data-ixpa="edit" data-id="' + esc(r.id) + '">' + esc(W.change) + '</button></dd>';
     h += '<dt>' + esc(W.sumAd) + '</dt><dd>' + esc(adLine) + (t ? '<small>' + esc(fill(W.sumRan, { n: n + (n === 1 ? ' issue' : ' issues'), i: issues })) + '</small>' : '') + '</dd>' +
       '<dd class="ixpa-sa"><button type="button" class="ixpa-lk" data-ixpa="edit" data-id="' + esc(r.id) + '">' + esc(W.change) + '</button></dd>';
-    h += '<dt>' + esc(W.sumTask) + '</dt><dd>' + esc(tk ? fill(W.sumTaskMade, { d: String(tk.at || '').slice(0, 10), s: (tk.shapes || []).join(', ') }) : W.sumNoTask) + '</dd><dd class="ixpa-sa">' +
-      (tk || !c.customerId ? '' : e.tasking ? '<span class="ixpa-note">' + esc(W.makingTask) + '</span>' : '<button type="button" class="ixpa-lk" data-ixpa="task-now" data-id="' + esc(r.id) + '">' + esc(W.makeTask) + '</button>') + '</dd>';
+    if (!tk && e.taskOpen && c.customerId) {   // v1.0.10: the chips, then Make N jobs
+      var nn = e.shapes.length;
+      h += '<dt>' + esc(W.sumTask) + '</dt><dd>' + chipsHtml(r, e, !!e.tasking) + '</dd><dd class="ixpa-sa">' + (e.tasking ? '<span class="ixpa-note">' + esc(W.makingTask) + '</span>' :
+        '<button type="button" class="ixpa-btn2" data-ixpa="task-now" data-id="' + esc(r.id) + '"' + (nn ? '' : ' disabled') + '>' + esc(fill(W.makeN, { n: nn, s: nn === 1 ? '' : 's' })) + '</button> <button type="button" class="ixpa-lk" data-ixpa="task-cancel" data-id="' + esc(r.id) + '">' + esc(W.cancel) + '</button>') + '</dd>';
+    } else
+    h += '<dt>' + esc(W.sumTask) + '</dt><dd>' + esc(tk ? fill(W.sumTaskMade, { d: String(tk.at || '').slice(0, 10), s: shapeWords(tk.shapes) }) : W.sumNoTask) + '</dd><dd class="ixpa-sa">' +
+      (tk || !c.customerId ? '' : '<button type="button" class="ixpa-lk" data-ixpa="task-open" data-id="' + esc(r.id) + '">' + esc(W.makeTask) + '</button>') + '</dd>';
     h += '</dl>';
     if (e.err) h += '<div class="ixpa-err">' + esc(e.err) + '</div>';
     h += '<div class="ixpa-note ixpa-sumf">' + esc(W.sumEditNote) + ' <button type="button" class="ixpa-lk" data-ixpa="edit" data-id="' + esc(r.id) + '">' + esc(W.sumEdit) + '</button></div>';
@@ -619,17 +648,18 @@
   function makeTask(r, e) {
     var c = A.checks[r.id], pub = publisherId();
     if (!c || !c.customerId || e.tasking) return;
+    if (!e.shapes.length) { e.err = W.pickShape; repaint(r.id); return; }   // v1.0.10
+    var shapes = e.shapes.slice();
     if (!pub) { e.err = 'This page has no publisher id on its customer list, so the task cannot be made.'; repaint(r.id); return; }
     e.tasking = true; e.err = ''; repaint(r.id);
-    salesApi('/ads/request', { publisher: pub, customer: c.customerId, shapes: TASK_SHAPES,
-      note: 'From the print ad: ' + issueOf(r) + ', page ' + (r.page || '') + (r.adSize ? ' (' + sizeWord(r.adSize) + ')' : '') + '. Made on the Allocator.' })
+    salesApi('/ads/request', { publisher: pub, customer: c.customerId, shapes: shapes, note: taskNote(r, shapes) })
       .then(function (j) {
-        var task = { shapes: TASK_SHAPES, requestIds: (j.requests || []).map(function (x) { return x.id; }), at: new Date().toISOString() };
+        var task = { shapes: shapes, requestIds: (j.requests || []).map(function (x) { return x.id; }), at: new Date().toISOString() };
         return api('/print-ads/submit', { taId: cfg().taItemId, publisherId: pub, allocId: r.id, issue: { key: c.issueKey || r.source || '', name: c.issueName || r.issueName || '', pdfUrl: c.pdfUrl || r.pdfUrl || '' },
           pdfPage: c.pdfPage || r.pdfPage || r.page || null, page: c.page == null ? (r.page == null ? null : r.page) : c.page, size: c.size || r.adSize || '', readName: c.readName || r.customer || r.name || '',
           box: c.box, customerId: c.customerId, customerName: c.customerName || custName(c.customerId), keep: !!c.keep, sameAs: c.keep && c.adId ? c.adId : '', fp: '', task: task });
       }).then(function (j) {
-        A.checks[r.id] = j.check; e.tasking = false;
+        A.checks[r.id] = j.check; e.tasking = false; e.taskOpen = false;
         toast('Task made: banner, then sidebar, in 01 Not started.', 'ok'); repaint(r.id); if (A.rerender) A.rerender();
       }).catch(function (x) { e.tasking = false; e.err = 'The task was not made: ' + ((x && x.message) || x); repaint(r.id); });
   }
@@ -685,14 +715,14 @@
     var c = A.checks[r.id], taskDone = c && c.task && c.task.requestIds && c.task.requestIds.length;
     if (!e.cust && e.how === 'new' && (e.keep || e.task)) { e.err = 'Create the customer first, or pick Not a customer.'; repaint(r.id); return; }
     if (e.keep && !e.box) { e.err = W.keepNoBox + '.'; repaint(r.id); return; }
+    if (e.task && !taskDone && !e.shapes.length) { e.err = W.pickShape; repaint(r.id); return; }   // v1.0.10
     if (e.keep && e.sameNear && !e.changed.same) { e.err = W.askNeed; repaint(r.id); return; }   // v1.0.8
     var pub = publisherId(); if (e.keep && !pub) { e.err = 'This page has no publisher id on its customer list, so the ad cannot be kept.'; repaint(r.id); return; }
     e.saving = true; e.err = ''; repaint(r.id);
     var cname = custName(e.cust) || (c && c.customerName) || '';
     var taskP = e.task && e.cust && !taskDone
-      ? salesApi('/ads/request', { publisher: pub, customer: e.cust, shapes: TASK_SHAPES,
-          note: 'From the print ad: ' + issueOf(r) + ', page ' + (r.page || '') + (r.adSize ? ' (' + sizeWord(r.adSize) + ')' : '') + '. Made on the Allocator.' })
-          .then(function (j) { return { shapes: TASK_SHAPES, requestIds: (j.requests || []).map(function (x) { return x.id; }), at: new Date().toISOString() }; })
+      ? salesApi('/ads/request', { publisher: pub, customer: e.cust, shapes: e.shapes.slice(), note: taskNote(r, e.shapes) })
+          .then(function (j) { return { shapes: e.shapes.slice(), requestIds: (j.requests || []).map(function (x) { return x.id; }), at: new Date().toISOString() }; })
       : Promise.resolve(taskDone ? c.task : null);
     taskP.then(function (task) {
       return api('/print-ads/submit', { taId: cfg().taItemId, publisherId: pub, allocId: r.id, issue: { key: r.source || '', name: r.issueName || '', pdfUrl: r.pdfUrl || '' },
@@ -725,6 +755,11 @@
     if (act === 'edit') { e.editing = true; e.savedAt = null; repaint(r.id); return; }
     if (act === 'compare') { openCompare(r, e); return; }
     if (act === 'task-now') { makeTask(r, e); return; }
+    if (act === 'task-open') { e.taskOpen = true; e.err = ''; repaint(r.id); return; }   // v1.0.10
+    if (act === 'task-cancel') { e.taskOpen = false; e.shapes = guessShapes(r); e.err = ''; repaint(r.id); return; }
+    if (act === 'shape') { var sv = t.getAttribute('data-v'), at = e.shapes.indexOf(sv); if (at > -1) e.shapes.splice(at, 1); else e.shapes.push(sv);
+      e.shapes.sort(function (a, b) { return SHAPES.map(function (p) { return p[0]; }).indexOf(a) - SHAPES.map(function (p) { return p[0]; }).indexOf(b); });
+      e.shapesGuess = false; e.err = ''; if (!e.taskOpen && e.shapes.length) { e.task = true; e.changed.task = true; } repaint(r.id); return; }
     if (act === 'create') { createCustomer(r, e); return; }
     if (act === 'same') { e.same = t.getAttribute('data-v') || ''; e.changed.same = true; e.err = ''; closeCompare(); repaint(r.id); return; }
     if (act === 'submit') { submit(r, e); return; }
