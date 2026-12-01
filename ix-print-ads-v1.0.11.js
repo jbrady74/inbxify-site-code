@@ -1,6 +1,10 @@
-/* ix-print-ads-v1.0.10.js
+/* ix-print-ads-v1.0.11.js
    ════════════════════════════════════════════════════════════════
    INBXIFY ix series — PRINT ADS INVENTORY (shared)
+   v1.0.11 (1 Dec 2026, seen in Chrome on WLN p.7, an "Ask an Expert!" column): the name-only guess called it a display ad.
+     The box-finding AI call now also answers kind: "display" or "text" (mostly words: expert columns, listings, business
+     cards). Until you touch a chip, its answer sets the guess: text → Text ad; display → Banner and Sidebar. The name
+     check (TEXT_HINT) stays as the first guess while the AI reads.
    v1.0.10 (1 Dec 2026, Jeff approved the task-ticks mockup: "build"): MAKE A TASK PICKS ITS SHAPES.
      · Under "Make a task" sit three chips, Banner · Sidebar · Text ad; any mix. A picked chip has the gold "will save"
        border. My guess is picked in advance with a one-line reason: a display ad gets Banner and Sidebar; a block that
@@ -87,7 +91,7 @@
 (function () {
   'use strict';
   if (window.IxPrintAds) return;
-  var VERSION = '1.0.10', TAG = '[ix-print-ads v' + VERSION + ']';
+  var VERSION = '1.0.11', TAG = '[ix-print-ads v' + VERSION + ']';
   var FP_SAME = 10, FP_ASK = 20;                                         // HC-P-AMS6-17
   var TASK_SHAPES = ['banner', 'sidebar'];                               // HC-P-AMS6-18: the guess for a display ad
   var SHAPES = [['banner', 'Banner'], ['sidebar', 'Sidebar'], ['text', 'Text ad']];   // v1.0.10: the chips (ix-sales /ads/request shapes)
@@ -274,9 +278,10 @@
     var proxy = cfg().anthropicProxy; if (!proxy) return Promise.resolve(null);
     var b64 = String(dataUrl).split(',')[1] || '';
     var ask = 'This is one page of a printed local magazine. Find the advertisement for "' + read + '"' + (size ? ' (a ' + size + ' ad)' : '') +
-      '. Answer ONLY with JSON {"x":0.0,"y":0.0,"w":0.0,"h":0.0,"found":true}: the ad\u2019s outer edge as fractions of the page width and height, ' +
-      'x and y from the top left. If no such ad is on the page, answer {"found":false}.';
-    return fetch(proxy, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: BOX_MODEL, max_tokens: 200,
+      '. Answer ONLY with JSON {"x":0.0,"y":0.0,"w":0.0,"h":0.0,"found":true,"kind":"display"}: the ad\u2019s outer edge as fractions of the page width and height, ' +
+      'x and y from the top left. kind is "text" when the ad is mostly words (an expert column, an advice piece, a listing or business-card block), ' +
+      'else "display" (pictures, logo, an offer). If no such ad is on the page, answer {"found":false}.';
+    return fetch(proxy, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: BOX_MODEL, max_tokens: 240,
       system: 'You locate advertisements on magazine pages. You answer ONLY with JSON, no prose, no code fences.',
       messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } }, { type: 'text', text: ask }] }] }) })
       .then(function (r) { return r.json(); })
@@ -284,7 +289,8 @@
         var t = j && j.content && j.content[0] && j.content[0].text || '';
         var m = t.match(/\{[\s\S]*\}/); if (!m) return null;
         var o = JSON.parse(m[0]); if (!o || o.found === false) return null;
-        return clampBox(o);
+        var bx = clampBox(o); if (bx && (o.kind === 'text' || o.kind === 'display')) bx.kind = o.kind;   // v1.0.11
+        return bx;
       }).catch(function (e) { console.warn(TAG, 'suggested box:', e && e.message); return null; });
   }
   function clampBox(o) {
@@ -430,6 +436,7 @@
     e.aiBusy = true; repaint(r.id);
     aiBox(e.pageSrc, r.customer || r.name, sz).then(function (b) {
       e.aiBusy = false;
+      if (b && b.kind) { var kd = b.kind; delete b.kind; e.kindAi = kd; if (e.shapesGuess) e.shapes = kd === 'text' ? ['text'] : TASK_SHAPES.slice(); }   // v1.0.11
       if (b && e.boxBy !== 'you') { e.box = b; e.boxBy = 'ai'; }
       else if (!e.box) { e.box = sizeGuess(sz); e.boxBy = 'guess'; }   // v1.0.4: every ad starts with a box
       afterBox(r, e); repaint(r.id);
@@ -496,7 +503,7 @@
     h += '<label class="ixpa-tick' + (e.changed.task ? ' ixpa-dirty' : '') + (canKeep && !taskDone ? '' : ' off') + '"><input type="checkbox" data-ixpa-in="task" data-id="' + esc(r.id) + '"' +
       ((e.task || taskDone) && canKeep ? ' checked' : '') + (canKeep && !taskDone ? '' : ' disabled') + '><span><b>' + esc(W.task) + '</b><small>' +
       esc(taskDone ? fill(W.taskDone, { d: String(c.task.at || c.checkedAt || '').slice(0, 10) }) + ': ' + shapeWords(c.task.shapes || TASK_SHAPES) : W.taskSub) + '</small></span></label>';
-    if (canKeep && !taskDone) h += '<div class="ixpa-tasks">' + chipsHtml(r, e, false) + (e.shapesGuess ? '<div class="ixpa-note">' + esc(isTextAd(r) ? W.guessText : W.guessDisplay) + '</div>' : '') + '</div>';   // v1.0.10
+    if (canKeep && !taskDone) h += '<div class="ixpa-tasks">' + chipsHtml(r, e, false) + (e.shapesGuess ? '<div class="ixpa-note">' + esc((e.kindAi ? e.kindAi === 'text' : isTextAd(r)) ? W.guessText : W.guessDisplay) + '</div>' : '') + '</div>';   // v1.0.10
 
     h += '<div class="ixpa-act"><button type="button" class="ixpa-btn" data-ixpa="submit" data-id="' + esc(r.id) + '"' + (e.saving ? ' disabled' : '') + '>' +
       esc(e.saving ? W.submitting : W.submit) + '</button><button type="button" class="ixpa-lk" data-ixpa="cancel" data-id="' + esc(r.id) + '">' + esc(W.cancel) + '</button>' +
@@ -756,7 +763,7 @@
     if (act === 'compare') { openCompare(r, e); return; }
     if (act === 'task-now') { makeTask(r, e); return; }
     if (act === 'task-open') { e.taskOpen = true; e.err = ''; repaint(r.id); return; }   // v1.0.10
-    if (act === 'task-cancel') { e.taskOpen = false; e.shapes = guessShapes(r); e.err = ''; repaint(r.id); return; }
+    if (act === 'task-cancel') { e.taskOpen = false; e.shapes = e.kindAi ? (e.kindAi === 'text' ? ['text'] : TASK_SHAPES.slice()) : guessShapes(r); e.err = ''; repaint(r.id); return; }
     if (act === 'shape') { var sv = t.getAttribute('data-v'), at = e.shapes.indexOf(sv); if (at > -1) e.shapes.splice(at, 1); else e.shapes.push(sv);
       e.shapes.sort(function (a, b) { return SHAPES.map(function (p) { return p[0]; }).indexOf(a) - SHAPES.map(function (p) { return p[0]; }).indexOf(b); });
       e.shapesGuess = false; e.err = ''; if (!e.taskOpen && e.shapes.length) { e.task = true; e.changed.task = true; } repaint(r.id); return; }
