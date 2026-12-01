@@ -1,4 +1,5 @@
-/* ix-print-ads-v1.0.6.css · v1.0.6 (30 Nov 2026) — the saved summary, the same-ad question and the full-screen Compare (ix-print-ads v1.0.8).
+/* ix-print-ads-v1.0.7.css · v1.0.7 (1 Dec 2026) — the task shape chips, Banner · Sidebar · Text ad (ix-print-ads v1.0.10).
+   ix-print-ads-v1.0.6.css · v1.0.6 (30 Nov 2026) — the saved summary, the same-ad question and the full-screen Compare (ix-print-ads v1.0.8).
    ix-print-ads-v1.0.5.css · v1.0.5 (30 Nov 2026) — the "Saved" line a row shows after Submit (ix-print-ads v1.0.5).
    ix-print-ads-v1.0.4.css · v1.0.4 (30 Nov 2026) — seen in Chrome: inside the Allocator its cells came out as blocks (one per line);
    the print ads table forces table cells.
@@ -147,3 +148,10 @@
 .ixpa-cmpg figcaption { font-size: var(--ix-fs-13); font-weight: 700; color: var(--ix-text-mid); }
 .ixpa-cmpg img { flex: 1; min-height: 0; width: 100%; height: 100%; object-fit: contain; border: 1px solid var(--ix-border); border-radius: 4px; }
 .ixpa-cmpts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+
+/* ── v1.0.7 · task shape chips ── */
+.ixpa-tasks { display: flex; flex-direction: column; gap: 6px; margin: -6px 0 0 42px; }
+.ixpa-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ixpa-chipx.ixpa-chipx.ixpa-chipx { font: inherit; font-size: var(--ix-fs-13); padding: 5px 12px; border-radius: 6px; border: 1px solid var(--ix-border-input); background: var(--ix-surface) !important; color: var(--ix-text-mid); cursor: pointer; }
+.ixpa-chipx.on.ixpa-chipx.ixpa-chipx { border: 2px solid var(--ix-gold); padding: 4px 11px; color: var(--ix-text-dark); font-weight: 700; }
+.ixpa-chipx[disabled] { cursor: default; opacity: .6; }
