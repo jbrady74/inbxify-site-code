@@ -3,6 +3,11 @@
 // INBXIFY · purge the version lists on jsDelivr and prove the CDN serves the new copy
 // (Agent Groundwork G1, Part A). Run by .github/workflows/loaders.yml after the build.
 //
+// v1.3.0 (1 Dec 2026, Make Credits · Worker Moves S2) — THIS CHECK NO LONGER HOLDS THE LOADERS QUEUE.
+//   loaders.yml now queues only the publish job; this check runs beside later merges. So a newer run may publish while
+//   this one is still checking: when a newer Loaders run on the branch exists (not cancelled), the Pages step is skipped
+//   and reported as superseded instead of failing. Asked of the GitHub API with GH_TOKEN and RUN_NUMBER (the workflow
+//   passes both). Everything else is v1.2.0.
 // v1.2.0 (23 Nov 2026, Agent Groundwork G3) — MAIN NO LONGER WAITS ON A jsDelivr PURGE.
 //   With build-loaders v1.1.0 the live lists come from GitHub Pages, pinned to the commit (env PAGES_DIR, SHA).
 //   On main this file now: (a) checks GitHub Pages serves every pinned list (the go-live; fails if not);
@@ -67,16 +72,35 @@ async function purge(file) {
 const failures = [];
 const lists = fs.readdirSync('loaders').filter((f) => /^ix-load-.*\.js$/.test(f)).sort().map((f) => `loaders/${f}`);
 
+// v1.3.0 — is a newer Loaders run on this branch (not cancelled)? Then it publishes everything this one would, and this
+// run's lists are no longer meant to be on Pages. Needs GH_TOKEN and RUN_NUMBER (the workflow passes both); without them
+// the answer is "no", which is the v1.2.0 behaviour.
+async function newerRun() {
+  const tok = process.env.GH_TOKEN, n = Number(process.env.RUN_NUMBER || 0);
+  if (!tok || !n) return 0;
+  try {
+    const r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/loaders.yml/runs?branch=${encodeURIComponent(REF)}&event=push&per_page=20`,
+      { headers: { Authorization: `Bearer ${tok}`, Accept: 'application/vnd.github+json' } });
+    if (!r.ok) return 0;
+    const j = await r.json();
+    return (j.workflow_runs || []).filter((w) => w.run_number > n && w.conclusion !== 'cancelled').length;
+  } catch { return 0; }
+}
+
 // 0 (main only): GitHub Pages serves the pinned lists. This is the go-live.
+let superseded = 0;
 if (LIVE) {
-  for (const name of fs.readdirSync(PAGES_DIR).filter((f) => /\.list\.js$/.test(f)).sort()) {
+  superseded = await newerRun();
+  if (superseded) console.log(`SKIP Pages: ${superseded} newer Loaders run(s) on ${REF} publish the live lists; this run's lists were superseded.`);
+  for (const name of superseded ? [] : fs.readdirSync(PAGES_DIR).filter((f) => /\.list\.js$/.test(f)).sort()) {
     const want = sha(fs.readFileSync(path.join(PAGES_DIR, name)));
     let r, ok = false;
-    for (let i = 0; i < WAIT_TRIES && !ok; i++) {
+    for (let i = 0; i < WAIT_TRIES && !ok && !superseded; i++) {
       r = await get(`${PAGES_BASE}${name}?t=${Date.now()}`);
       ok = r.status === 200 && sha(r.body) === want;
-      if (!ok) await sleep(WAIT_MS);
+      if (!ok) { await sleep(WAIT_MS); if (i % 3 === 2) superseded = await newerRun(); }
     }
+    if (superseded && !ok) { console.log(`SKIP Pages ${name}: a newer Loaders run published while this check waited (superseded).`); continue; }
     console.log(`${ok ? 'OK  ' : 'FAIL'} Pages ${name} ${want.slice(0, 12)}${ok ? '' : ' (answers ' + r.status + ', not the new copy)'}`);
     if (!ok) failures.push(`GitHub Pages does not serve the new ${name}. Is Pages switched on (Settings, Pages, Source: GitHub Actions) and did the deploy job pass?`);
   }
@@ -136,4 +160,4 @@ if (failures.length) {
   console.error('\nCDN CHECK FAILED. Pages may still be on the old lists.\n' + failures.map((x) => '  - ' + x).join('\n'));
   process.exit(1);
 }
-console.log(`\nCDN check passed for ${REPO}@${REF}${LIVE ? ' (live lists on GitHub Pages, files at ' + PIN.slice(0, 7) + ')' : ''}: ${lists.length} loader files, ${need.size} files.`);
+console.log(`\nCDN check passed for ${REPO}@${REF}${LIVE ? (superseded ? ' (superseded on GitHub Pages by a newer run; files at ' + PIN.slice(0, 7) + ' checked)' : ' (live lists on GitHub Pages, files at ' + PIN.slice(0, 7) + ')') : ''}: ${lists.length} loader files, ${need.size} files.`);
