@@ -1,6 +1,16 @@
-/* ix-print-ads-v1.0.4.js
+/* ix-print-ads-v1.0.6.js
    ════════════════════════════════════════════════════════════════
    INBXIFY ix series — PRINT ADS INVENTORY (shared)
+
+   v1.0.6 (30 Nov 2026) — seen in Chrome: a Submitted row whose tile had since been removed from the customer's tab
+     tried to save onto that removed tile ("That tile is no longer on the customer's Print ads tab"). It now starts
+     as A new ad. The button says "Submit" (it no longer opens the next row).
+
+   v1.0.5 (30 Nov 2026) — Jeff, Test 20 on Wyckoff:
+     · Submit no longer opens the next row ("I had to go back. That's not a good look"). The row stays open, says
+       "\u2713 Saved" with the time, and its Checked cell shows the tick.
+     · A Submitted row opened again no longer offers its own tile as "Same ad: add <this issue>". Its tile is shown as
+       "This ad, on file" and picked; Keep says it is already on that tile.
 
    v1.0.4 (30 Nov 2026) — Jeff on the Allocator rows, and a retired model:
      · Print ads have a table of their own (alloc.table, drawn by ta-cadence-board v0.7.44 under the main table):
@@ -51,7 +61,7 @@
 (function () {
   'use strict';
   if (window.IxPrintAds) return;
-  var VERSION = '1.0.4', TAG = '[ix-print-ads v' + VERSION + ']';
+  var VERSION = '1.0.6', TAG = '[ix-print-ads v' + VERSION + ']';
   var FP_SAME = 10, FP_ASK = 20;                                         // HC-P-AMS6-17
   var TASK_SHAPES = ['banner', 'sidebar'];                               // HC-P-AMS6-18
   var BOX_MODEL = 'claude-sonnet-5-5';   // v1.0.4: claude-sonnet-4-5 retired 30 Nov 2026                                   // HC-P-AMS6-19
@@ -63,11 +73,12 @@
     sameQ: 'Same ad as one already on file?', sameSure: 'Looks the same as the tile picked below. Pick another if not.',
     sameAsk: 'Not sure: it looks close to a tile below, but not the same. Pick one, or A new ad.',
     sameNone: 'Does not look like any ad on file. Pick a tile if it is one.', sameWait: 'Comparing with the ads on file\u2026',
+    savedNow: '\u2713 Saved at {t}. It stays here; open another row when you are ready.', ownTile: 'This ad, on file', ownSub: 'Saved from this row', keepOwn: 'Already on its tile ({t})',
     newAd: 'A new ad', newAdSub: 'Starts a new tile', sameSub: 'Same ad: add {i}',
     keep: 'Keep on the customer\u2019s Print ads tab', keepAdd: 'Adds {i} to the {t} tile', keepNew: 'A new tile: {i}, page {p}',
     keepNoCust: 'No customer picked', keepCreate: 'Create the customer first', keepNoBox: 'Draw the box round the ad first',
     task: 'Make a task: banner, then sidebar', taskSub: 'Two jobs in 01 Not started, with this page as the source',
-    taskDone: 'Task already made ({d})', submit: 'Submit and open the next', submitting: 'Saving\u2026', cancel: 'cancel',
+    taskDone: 'Task already made ({d})', submit: 'Submit', submitting: 'Saving\u2026', cancel: 'cancel',
     submitNote: 'Submit saves this row only.', pageWait: 'Opening the page\u2026', boxAi: 'Finding the ad on the page\u2026',
     boxHint: 'Drag the box or its corners to fit the ad, or draw a new one.', boxNone: 'Draw a box round the ad.',
     boxBy: { ai: 'Suggested box', size: 'Suggested box', guess: 'Move me onto the ad', you: 'Your box', saved: 'Saved box' },
@@ -272,7 +283,7 @@
     var e = A.E[r.id]; if (e) return e;
     var c = A.checks[r.id];
     if (c) e = { cust: c.customerId || '', how: c.customerId ? 'saved' : 'none', keep: !!c.keep, task: !!(c.task && c.task.requestIds && c.task.requestIds.length),
-      taskDone: !!(c.task && c.task.requestIds && c.task.requestIds.length), same: c.keep ? (c.adId || '') : null, box: c.box || null, boxBy: c.box ? 'saved' : '', fromCheck: true };
+      taskDone: !!(c.task && c.task.requestIds && c.task.requestIds.length), same: c.keep && c.adId && A.tiles.some(function (t) { return t.id === c.adId; }) ? c.adId : (c.keep ? '' : null), box: c.box || null, boxBy: c.box ? 'saved' : '', fromCheck: true };
     else {
       var g = guessCustomer(r.customer || r.name);
       e = { cust: g.id, how: g.how, keep: false, task: false, same: null, box: null, boxBy: '' };
@@ -382,6 +393,7 @@
     e.sameNote = !ts.length ? '' : bd <= FP_SAME ? W.sameSure : bd <= FP_ASK ? W.sameAsk : W.sameNone;
     if (best && bd > FP_SAME && bd <= FP_ASK) e.sameNear = best.id;
   }
+  function tileHas(t, allocId) { return (t.runs || []).some(function (x) { return x.allocId === allocId; }); }
   function tileThumb(t, cb) {
     var r = t.runs && t.runs[0]; if (!r || !r.pdfUrl || !r.box) return;
     if (t._thumb) return;
@@ -404,7 +416,7 @@
 
     // right: customer, same ad, keep, task, submit
     var ch = chipOf(e), newName = r.customer || r.name;
-    h += '<div class="ixpa-r"><div class="ixpa-note">' + esc(W.readAt) + ' <b>' + esc(r.customer || r.name || '') + '</b>' + (r.adSize ? ' \u00b7 ' + esc(sizeWord(r.adSize)) : '') + ' \u00b7 page ' + esc(r.page == null ? '' : r.page) + '</div>';
+    h += '<div class="ixpa-r">' + (e.savedAt ? '<div class="ixpa-ok">' + esc(fill(W.savedNow, { t: e.savedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) })) + '</div>' : '') + '<div class="ixpa-note">' + esc(W.readAt) + ' <b>' + esc(r.customer || r.name || '') + '</b>' + (r.adSize ? ' \u00b7 ' + esc(sizeWord(r.adSize)) : '') + ' \u00b7 page ' + esc(r.page == null ? '' : r.page) + '</div>';
     h += '<div class="ixpa-f"><span class="ixpa-lbl">' + esc(W.custLabel) + '</span><div class="ixpa-row">';
     h += '<select class="ixpa-sel' + (e.changed.cust ? ' ixpa-dirty' : '') + '" data-ixpa-in="cust" data-id="' + esc(r.id) + '" aria-label="Customer for page ' + esc(r.page || '') + '">';
     h += '<option value="">' + esc(W.notCust) + '</option>';
@@ -423,10 +435,10 @@
       h += '<span class="ixpa-note">' + esc(!e.box ? W.keepNoBox : e.fp == null && e.img ? W.sameWait : (e.changed.same ? '' : (e.sameNote || ''))) + '</span><div class="ixpa-tiles">';
       ts.forEach(function (t) {
         tileThumb(t, function () { repaint(r.id); });
-        var on = e.same === t.id;
+        var on = e.same === t.id, own = tileHas(t, r.id);
         h += '<button type="button" class="ixpa-tile' + (on ? ' on' : '') + (e.sameNear === t.id && !on ? ' near' : '') + '" data-ixpa="same" data-id="' + esc(r.id) + '" data-v="' + esc(t.id) + '">' +
           '<span class="ixpa-th">' + (t._thumb && t._thumb.indexOf('data:') === 0 ? '<img src="' + t._thumb + '" alt="">' : '') + '</span>' +
-          '<span class="ixpa-tt"><b>' + esc(tileLabel(t)) + '</b><small>' + esc(fill(W.sameSub, { i: issueOf(r) })) + '</small></span></button>';
+          '<span class="ixpa-tt"><b>' + esc(own ? W.ownTile : tileLabel(t)) + '</b><small>' + esc(own ? W.ownSub + ' \u00b7 ' + tileLabel(t) : fill(W.sameSub, { i: issueOf(r) })) + '</small></span></button>';
       });
       h += '<button type="button" class="ixpa-tile' + (e.same === '' ? ' on' : '') + '" data-ixpa="same" data-id="' + esc(r.id) + '" data-v="">' +
         '<span class="ixpa-th ixpa-th--new">+</span><span class="ixpa-tt"><b>' + esc(W.newAd) + '</b><small>' + esc(W.newAdSub) + '</small></span></button>';
@@ -435,7 +447,7 @@
 
     var canKeep = !!e.cust, keepWhy = !e.cust ? (e.how === 'new' ? W.keepCreate : W.keepNoCust) : !e.box ? W.keepNoBox : '';
     var sameT = e.same ? ts.filter(function (t) { return t.id === e.same; })[0] : null;
-    var keepSub = keepWhy || (sameT ? fill(W.keepAdd, { i: issueOf(r), t: tileLabel(sameT) }) : fill(W.keepNew, { i: issueOf(r), p: r.page || '' }));
+    var keepSub = keepWhy || (sameT && tileHas(sameT, r.id) ? fill(W.keepOwn, { t: tileLabel(sameT) }) : sameT ? fill(W.keepAdd, { i: issueOf(r), t: tileLabel(sameT) }) : fill(W.keepNew, { i: issueOf(r), p: r.page || '' }));
     h += '<label class="ixpa-tick' + (e.changed.keep ? ' ixpa-dirty' : '') + (canKeep ? '' : ' off') + '"><input type="checkbox" data-ixpa-in="keep" data-id="' + esc(r.id) + '"' +
       (e.keep && canKeep ? ' checked' : '') + (canKeep ? '' : ' disabled') + '><span><b>' + esc(W.keep) + '</b><small>' + esc(keepSub) + '</small></span></label>';
     var taskDone = c && c.task && c.task.requestIds && c.task.requestIds.length;
@@ -529,10 +541,9 @@
       return pub ? api('/print-ads?publisherId=' + encodeURIComponent(pub)).then(function (t) { A.tiles = t.tiles || []; }) : null;
     }).then(function () {
       delete A.E[r.id];
-      A.open = nextOpen(r.id);
-      if (!A.open) toast(W.noNext, 'ok');
+      var ne = editOf(r); ne.savedAt = new Date();   // v1.0.5: stay on this row and say it saved
+      toast('Saved: ' + (cname || r.customer || r.name || 'print ad') + ', page ' + (r.page || '') + '.', 'ok');
       if (A.rerender) A.rerender();
-      scrollToOpen();
     }).catch(function (x) { e.saving = false; e.err = 'Not saved: ' + ((x && x.message) || x); repaint(r.id); });
   }
   function scrollToOpen() {
@@ -563,7 +574,7 @@
     var t = ev.target; if (!t || !t.getAttribute) return;
     var k = t.getAttribute('data-ixpa-in'); if (!k) return;
     var r = rowOf(t.getAttribute('data-id')); if (!r) return;
-    var e = editOf(r);
+    var e = editOf(r); e.savedAt = null;
     if (k === 'cust') {
       var v = t.value;
       if (v === '__new') { e.cust = ''; e.how = 'new'; } else { e.cust = v; if (!v) e.how = 'none'; }
