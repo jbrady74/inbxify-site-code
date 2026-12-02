@@ -1,0 +1,1075 @@
+/* ix-print-compare-v1.0.0.js */
+/* ============================================================
+   ix-print-compare-v1.0.0.js
+   INBXIFY · ix component series · COMPARE WITH PRINT (full screen)
+
+   v1.0.0 (2 Dec 2026, ASF Rethink A5b · Compare with Print) — NEW.
+   SPEC: canvas "ASF Start Screen mockups v0.1 · A5", board 5 · Compare
+   (approved by Jeff, 2 Dec). Seed: claude/SEED-ASF-Rethink-A5b-v0_1.md.
+   Replaces the old Compare with print panel (ta-asf renderPrintPanel),
+   which the Article form stops calling in ta-asf-article v1.0.51.
+
+   WHAT IT SHOWS
+     · A full-screen layer over the form. Left: the printed page, drawn
+       from the PDF, with page turn and the article's pages as chips.
+       Right: the article as it will run (headline, deck, byline, Main
+       photo, body with its photos), or its Email tile.
+     · WORDS. The printed words are compared with the headline and the
+       body. Words cut from print are struck through in red; words not in
+       print are underlined in blue. The printed words come from the PDF's
+       own text (free, exact). "Re-read from print" has the Transcriber
+       read the pages instead (one AI read), for a PDF with no usable
+       text or a layout the PDF holds out of order.
+     · Each difference has "Use printed words" (ruled 2 Dec). Using it is
+       a normal change on the form: the body or headline gets the gold
+       edge and its cancel, and Save writes it. This screen also says how
+       many changes were made here, with one cancel for all of them.
+     · PHOTOS (ruled 2 Dec). The photo boxes come from the PDF itself
+       (ix-pdf-pager v1.2.0 images(): where each picture is placed; no
+       AI). Each box is matched by look with the photos picked for the
+       article and tagged Used (with its card: "Main · Photo 1", "In body
+       · Photo 2") or Not used. Click a tag to change it; the tags live on
+       this screen only and are not saved. A Not used box has "Add to
+       article": the box is cut from the page and ix-print-photo's tools
+       open (Find the source, Generate a similar one, Save the crop), as
+       Grab from print does. A page that is one picture (a scan) has no
+       boxes: "Draw a box" works there.
+     · Closing ("Back to the form", or Escape with no menu open) returns
+       to the form with nothing changed except what was used here.
+
+   API
+     IxPrintCompare.open({
+       source:   { pdfUrl, pdfPage, page, issuePages, issueName, printTitle, plain },
+       startPage: 20,                 // optional: the PDF page to open on
+       grab:     false,               // true: open ready to draw a photo box
+       get:      function () {},      // -> { name, subtitle, writerName, cowriterName,
+                                      //      bodyHtml, headlineMax,
+                                      //      photos: [{ id, url, role: 'main'|'inline', n }] }
+       set:      function (key, v) {},// key 'name' | 'bodyHtml': a normal form change
+       addPhoto: function (media) {}, // a photo made from the print (ix-print-photo onUsed)
+       preview:  function () {},      // -> Promise<{ html, err }> the Email tile (optional)
+       isolate:  function (doc) {},   // keeps only the tile inside the preview frame (optional)
+       sourceTag: 'ta-asf-article-v1.0.51',
+       onClose:  function () {}
+     }) -> true when it opened
+     IxPrintCompare.isOpen(), .close(), .refresh()
+
+   PAGE RESET GUARD (A5 closure §3.1): the layer is appended to <body>,
+   outside every form root; every rule is written [data-ixpc] and every
+   background is !important. State colours are explicit; no orange.
+
+   HARDCODING (provisional ids)
+     HC-PC-1  page drawn at 1400 px for the screen and matching, 2000 px
+              for a crop
+     HC-PC-2  a look score of 0.55 counts as the same photo
+     HC-PC-3  body type is within 0.85 to 1.18 of the matched words' size;
+              a run of more than 60 printed words with no match is
+              another story; "continued on/from page" lines are left out
+     HC-PC-4  an uploaded PDF is compared over its first 6 pages
+     HC-PC-5  the words on this screen (labels, notes, the legend)
+
+   Companions: ix-pdf-pager v1.2.0 (images, words), ix-print-photo
+   v1.0.2 (cutFrom), ix-transcribe v1.1.x (Re-read). Pathways: none of
+   its own; Re-read uses TA_CONFIG.anthropicProxy through ix-transcribe.
+   No Make read, no write: the host's set() and addPhoto() do the work.
+   ============================================================ */
+(function () {
+  'use strict';
+  if (window.IxPrintCompare) return;
+
+  var VERSION = '1.0.0';
+  var FILE = 'ix-print-compare-v1.0.0.js';
+  var TAG = '[ix-print-compare v' + VERSION + ']';
+
+  var HC = {
+    pageW: 1400, cropW: 2000,                 // HC-PC-1
+    match: 0.55,                              // HC-PC-2
+    band: [0.85, 1.18], longRun: 60,          // HC-PC-3
+    contRe: /^continued (on|from) (page|p\.?)\s*\d+/i,
+    uploadedPages: 6                          // HC-PC-4
+  };
+
+  var C = null;   // the open screen
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function P() { return window.IxPdfPager; }
+  // The form's toasts sit under this layer, so it shows its own while open.
+  function toast(msg, tone) {
+    if (C && C.root) {
+      var el = C.root.querySelector('[data-pc-toast]');
+      if (el) {
+        el.textContent = String(msg);
+        el.className = 'ixpc-toast is-' + (tone || 'info');
+        el.hidden = false;
+        clearTimeout(C.toastT);
+        C.toastT = setTimeout(function () { if (el) el.hidden = true; }, tone === 'error' ? 9000 : 5000);
+        return;
+      }
+    }
+    var I = window.InbxASF && window.InbxASF._internal;
+    if (I && typeof I.toast === 'function') { try { I.toast(msg, tone); return; } catch (e) {} }
+    console.log(TAG, msg);
+  }
+
+  /* ── pages ─────────────────────────────────────────────── */
+  function printedList(page) {   // "20" · "20-21" · "20, 23" · "20-21 & 46" -> [20, 21, 23 …]
+    var out = [];
+    String(page == null ? '' : page).split(/[,;&]|\band\b/).forEach(function (part) {
+      var m = part.match(/(\d+)\s*(?:[-–—]\s*(\d+))?/);
+      if (!m) return;
+      var a = Number(m[1]), b = m[2] ? Number(m[2]) : a;
+      if (b < a || b - a > 12) b = a;
+      for (var i = a; i <= b; i++) if (out.indexOf(i) < 0) out.push(i);
+    });
+    return out;
+  }
+  function pageModel(src) {
+    var pr = printedList(src.page), start = Number(src.pdfPage) || 0;
+    var offset = (pr.length && start) ? start - pr[0] : 0;
+    var known = !!(pr.length && start);
+    var pages = known ? pr.map(function (p) { return p + offset; }) : (start ? [start] : (pr.length ? pr.slice() : [1]));
+    return { known: known, offset: offset, pages: pages };
+  }
+  function printedOf(n) { return (C.model.known && !C.src.plain) ? n - C.model.offset : 0; }
+  function pageLabel(n) { var p = printedOf(n); return p > 0 ? 'p.' + p : 'page ' + n; }
+
+  /* ── words ─────────────────────────────────────────────── */
+  function normW(w) { return String(w || '').toLowerCase().replace(/[‘’]/g, "'").replace(/[^a-z0-9À-ɏ]/g, ''); }
+
+  // The PDF's words, page after page, as tokens { s, n, h, page }.
+  function printTokens(pages) {
+    var toks = [];
+    pages.forEach(function (pn) {
+      var pg = C.pg[pn];
+      if (!pg || !pg.words || pg.words.method !== 'pdf') return;
+      var asp = pg.words.aspect || 1.3, prev = null;
+      pg.words.words.forEach(function (it) {
+        var pieces = it.str.split(/\s+/).filter(Boolean);
+        if (!pieces.length) return;
+        var glue = false;
+        if (prev && toks.length) {
+          var sameLine = Math.abs(it.y - prev.y) < 0.5 * Math.max(it.h, prev.h);
+          var gap = it.x - (prev.x + prev.w);
+          glue = sameLine && gap < 0.15 * it.h * asp && !/\s$/.test(prev.str) && !/^\s/.test(it.str);
+        }
+        pieces.forEach(function (pc, i) {
+          if (i === 0 && glue) toks[toks.length - 1].s += pc;
+          else toks.push({ s: pc, h: it.h, page: pn });
+        });
+        prev = it;
+      });
+    });
+    return finishTokens(toks);
+  }
+  // The Transcriber's body (HTML), as tokens.
+  function readTokens(html) {
+    var d = document.createElement('div');
+    d.innerHTML = String(html || '').replace(/<\/(p|h[1-6]|li|div)>/gi, ' </$1>');
+    var toks = [];
+    (d.textContent || '').split(/\s+/).filter(Boolean).forEach(function (s) { toks.push({ s: s, h: 0, page: 0 }); });
+    return finishTokens(toks);
+  }
+  function finishTokens(toks) {
+    for (var i = 0; i < toks.length - 1; i++) {   // hyphen at a line end
+      var t = toks[i], nx = toks[i + 1];
+      if (/[A-Za-z][-­]$/.test(t.s) && /^[a-z]/.test(nx.s)) { t.s = t.s.replace(/[-­]$/, '') + nx.s; toks.splice(i + 1, 1); i--; }
+    }
+    var out = [];
+    toks.forEach(function (t) {
+      t.n = normW(t.s);
+      if (!t.n) { if (out.length) out[out.length - 1].s += ' ' + t.s; return; }
+      out.push(t);
+    });
+    return out;
+  }
+  // The article's words, where they sit in the DOM: { node, start, end, s, n }.
+  function domTokens(root) {
+    var out = [], w = document.createTreeWalker(root, 4, null), node;   // 4 = SHOW_TEXT
+    while ((node = w.nextNode())) {
+      var p = node.parentNode;
+      if (p && /^(SCRIPT|STYLE)$/.test(p.nodeName)) continue;
+      var re = /\S+/g, m, data = node.data;
+      while ((m = re.exec(data))) {
+        var n = normW(m[0]);
+        if (n) out.push({ node: node, start: m.index, end: m.index + m[0].length, s: m[0], n: n });
+      }
+    }
+    return out;
+  }
+  function plainTokens(text) {
+    return String(text || '').split(/\s+/).filter(Boolean).map(function (s) { return { s: s, n: normW(s) }; }).filter(function (t) { return t.n; });
+  }
+
+  /* ── the diff: unique anchors, then LCS in the gaps ─────── */
+  function diff(a, b) {   // a: print n[], b: article n[] -> ops [{t:'=',p,a}|{t:'-',p}|{t:'+',a}]
+    var ops = [];
+    function lcs(a0, a1, b0, b1) {
+      var n = a1 - a0, m = b1 - b0, i, j;
+      if (n * m > 4000000) { for (i = a0; i < a1; i++) ops.push({ t: '-', p: i }); for (j = b0; j < b1; j++) ops.push({ t: '+', a: j }); return; }
+      var W = m + 1, T = new Uint16Array((n + 1) * W);
+      for (i = n - 1; i >= 0; i--) for (j = m - 1; j >= 0; j--) {
+        T[i * W + j] = a[a0 + i] === b[b0 + j] ? T[(i + 1) * W + j + 1] + 1 : Math.max(T[(i + 1) * W + j], T[i * W + j + 1]);
+      }
+      i = 0; j = 0;
+      while (i < n && j < m) {
+        if (a[a0 + i] === b[b0 + j]) { ops.push({ t: '=', p: a0 + i, a: b0 + j }); i++; j++; }
+        else if (T[(i + 1) * W + j] >= T[i * W + j + 1]) { ops.push({ t: '-', p: a0 + i }); i++; }
+        else { ops.push({ t: '+', a: b0 + j }); j++; }
+      }
+      for (; i < n; i++) ops.push({ t: '-', p: a0 + i });
+      for (; j < m; j++) ops.push({ t: '+', a: b0 + j });
+    }
+    function run(a0, a1, b0, b1) {
+      while (a0 < a1 && b0 < b1 && a[a0] === b[b0]) { ops.push({ t: '=', p: a0, a: b0 }); a0++; b0++; }
+      var tail = [];
+      while (a1 > a0 && b1 > b0 && a[a1 - 1] === b[b1 - 1]) { a1--; b1--; tail.unshift({ t: '=', p: a1, a: b1 }); }
+      if (a0 === a1 || b0 === b1 || (a1 - a0) * (b1 - b0) <= 250000) { lcs(a0, a1, b0, b1); ops.push.apply(ops, tail); return; }
+      var ca = {}, cb = {}, i;
+      for (i = a0; i < a1; i++) { var x = ca[a[i]]; ca[a[i]] = x ? { c: x.c + 1, i: x.i } : { c: 1, i: i }; }
+      for (i = b0; i < b1; i++) { var y = cb[b[i]]; cb[b[i]] = y ? { c: y.c + 1, i: y.i } : { c: 1, i: i }; }
+      var pairs = [];
+      for (i = a0; i < a1; i++) { var k = a[i]; if (ca[k].c === 1 && cb[k] && cb[k].c === 1) pairs.push([i, cb[k].i]); }
+      // longest increasing run of article positions (patience)
+      var piles = [], back = [];
+      pairs.forEach(function (pr, idx) {
+        var lo = 0, hi = piles.length;
+        while (lo < hi) { var mid = (lo + hi) >> 1; if (pairs[piles[mid]][1] < pr[1]) lo = mid + 1; else hi = mid; }
+        back[idx] = lo > 0 ? piles[lo - 1] : -1;
+        piles[lo] = idx;
+      });
+      var chain = [], at = piles.length ? piles[piles.length - 1] : -1;
+      while (at >= 0) { chain.unshift(pairs[at]); at = back[at]; }
+      if (!chain.length) { lcs(a0, a1, b0, b1); ops.push.apply(ops, tail); return; }
+      var pa = a0, pb = b0;
+      chain.forEach(function (c) { run(pa, c[0], pb, c[1]); ops.push({ t: '=', p: c[0], a: c[1] }); pa = c[0] + 1; pb = c[1] + 1; });
+      run(pa, a1, pb, b1);
+      ops.push.apply(ops, tail);
+    }
+    run(0, a.length, 0, b.length);
+    return ops;
+  }
+
+  // Ops -> changes. A run of printed words is shown as cut only when it sits inside the matched text, is not
+  // long (another story), is body-sized (not a caption, headline or folio) and is not a "continued" line.
+  function changesOf(ops, pt, artLen, useSize) {
+    var eqH = [];
+    ops.forEach(function (o) { if (o.t === '=' && pt[o.p].h) eqH.push(pt[o.p].h); });
+    eqH.sort(function (x, y) { return x - y; });
+    var bodyH = eqH.length ? eqH[eqH.length >> 1] : 0;
+    var firstEq = -1, lastEq = -1;
+    ops.forEach(function (o, i) { if (o.t === '=') { if (firstEq < 0) firstEq = i; lastEq = i; } });
+    var out = [], hidden = 0, i = 0, nextA = 0;
+    while (i < ops.length) {
+      if (ops[i].t === '=') { nextA = ops[i].a + 1; i++; continue; }
+      var cuts = [], adds = [], start = i;
+      while (i < ops.length && ops[i].t !== '=') { if (ops[i].t === '-') cuts.push(ops[i].p); else adds.push(ops[i].a); i++; }
+      var anchor = i < ops.length ? ops[i].a : artLen;
+      var show = cuts.length > 0;
+      if (show && (firstEq < 0 || start < firstEq || start > lastEq)) show = false;
+      if (show && cuts.length > HC.longRun) show = false;
+      if (show && useSize && bodyH) {
+        var hs = cuts.map(function (p) { return pt[p].h; }).sort(function (x, y) { return x - y; });
+        var hm = hs[hs.length >> 1];
+        if (hm < bodyH * HC.band[0] || hm > bodyH * HC.band[1]) show = false;
+      }
+      var words = cuts.map(function (p) { return pt[p].s; }).join(' ');
+      if (show && HC.contRe.test(words)) show = false;
+      if (!show) { hidden += cuts.length; cuts = []; words = ''; }
+      if (cuts.length || adds.length) out.push({ id: 'c' + (out.length + 1), cuts: cuts, words: words, adds: adds, anchor: adds.length ? adds[0] : anchor, after: anchor });
+    }
+    return { list: out, hidden: hidden, matched: eqH.length || ops.filter(function (o) { return o.t === '='; }).length };
+  }
+
+  /* ── compare: headline and body ──────────────────────────── */
+  function headlineTokens() {
+    if (C.mode === 'read') return C.read && C.read.title ? plainTokens(C.read.title) : [];
+    var pn = C.pages[0], pg = C.pg[pn];
+    if (!pg || !pg.words || pg.words.method !== 'pdf') return [];
+    var ws = pg.words.words.filter(function (w) { return /[A-Za-z]{2}/.test(w.str); });
+    if (!ws.length) return [];
+    var max = Math.max.apply(null, ws.map(function (w) { return w.h; }));
+    var big = ws.filter(function (w) { return w.h >= max * 0.8; });
+    return plainTokens(big.map(function (w) { return w.str; }).join(' '));
+  }
+  function compute() {
+    var art = C.o.get() || {};
+    C.art = art;
+    var pt = C.mode === 'read' ? (C.read && C.read.body ? readTokens(C.read.body) : []) : printTokens(C.pages);
+    var noWords = C.mode === 'pdf' && C.pages.filter(function (n) { var pg = C.pg[n]; return !(pg && pg.words && pg.words.method === 'pdf'); });
+    var root = document.createElement('div');
+    root.innerHTML = art.bodyHtml || '';
+    var at = domTokens(root);
+    var ops = pt.length ? diff(pt.map(function (t) { return t.n; }), at.map(function (t) { return t.n; })) : [];
+    var ch = pt.length ? changesOf(ops, pt, at.length, C.mode === 'pdf') : { list: [], hidden: 0, matched: 0 };
+    // the headline: its own small compare
+    var ht = headlineTokens(), nt = plainTokens(art.name || '');
+    var hops = ht.length ? diff(ht.map(function (t) { return t.n; }), nt.map(function (t) { return t.n; })) : [];
+    var hdiff = hops.some(function (o) { return o.t !== '='; });
+    C.cmp = {
+      pt: pt, at: at, ops: ops, changes: ch.list, hidden: ch.hidden, matched: ch.matched,
+      noWords: noWords || [], head: { print: ht.map(function (t) { return t.s; }).join(' '), ops: hops, nt: nt, ht: ht, differs: hdiff }
+    };
+  }
+
+  /* ── Use printed words ───────────────────────────────────── */
+  function applyChange(id) {
+    var c = C.cmp && C.cmp.changes.filter(function (x) { return x.id === id; })[0];
+    if (!c) return;
+    var root = document.createElement('div');
+    root.innerHTML = (C.o.get() || {}).bodyHtml || '';
+    var at = domTokens(root);
+    if (at.length !== C.cmp.at.length) { compute(); paint(); toast('The body changed while this screen was open. The differences were read again: try once more.', 'info'); return; }
+    var words = c.words;
+    // First (it sits later in the text): the next matching word takes the print's own spelling, a capital after a
+    // removed word, say. Done before the main edit so the main edit's positions still hold.
+    var nx = C.cmp.ops.filter(function (o) { return o.t === '=' && o.a === c.after; })[0];
+    if (nx && c.after < at.length) {
+      var tk = at[c.after], ps = C.cmp.pt[nx.p].s.replace(/^[^A-Za-z0-9\u00c0-\u024f]+|[^A-Za-z0-9\u00c0-\u024f]+$/g, '');
+      var core = tk.s.replace(/^[^A-Za-z0-9\u00c0-\u024f]+|[^A-Za-z0-9\u00c0-\u024f]+$/g, '');
+      if (ps && core && ps !== core && normW(ps) === normW(core)) {
+        var lead = tk.s.indexOf(core);
+        tk.node.data = tk.node.data.slice(0, tk.start + lead) + ps + tk.node.data.slice(tk.start + lead + core.length);
+      }
+    }
+    if (c.adds.length) {
+      var f = at[c.adds[0]], l = at[c.adds[c.adds.length - 1]];
+      var pre = f.node.data.slice(0, f.start), post = l.node.data.slice(l.end);
+      if (f.node === l.node) f.node.data = join(pre, words, post);
+      else {
+        f.node.data = join(pre, words, '');
+        var inside = false;
+        at.forEach(function (t) { if (t.node === f.node) inside = true; else if (t.node === l.node) inside = false; else if (inside) t.node.data = ''; });
+        l.node.data = post.replace(/^\s+/, ' ');
+      }
+    } else if (c.after < at.length) {
+      var t = at[c.after];
+      t.node.data = t.node.data.slice(0, t.start) + words + ' ' + t.node.data.slice(t.start);
+    } else if (at.length) {
+      var z = at[at.length - 1];
+      z.node.data = z.node.data.slice(0, z.end) + ' ' + words + z.node.data.slice(z.end);
+    } else return;
+    C.o.set('bodyHtml', root.innerHTML);
+    C.applied++;
+    compute(); paint();
+  }
+  function join(pre, words, post) {
+    if (words) return pre + words + post;
+    var a = pre.replace(/\s+$/, ''), b = post.replace(/^\s+/, '');
+    if (!a) return b;
+    if (!b || /^[.,;:!?)\]’”'"]/.test(b)) return a + b;
+    return a + ' ' + b;
+  }
+  function applyHead() {
+    var h = C.cmp && C.cmp.head; if (!h || !h.print) return;
+    var max = Number((C.art || {}).headlineMax) || 0;
+    if (max && h.print.length > max) { toast('The printed headline is ' + h.print.length + ' characters, over the ' + max + ' limit, so it was not used.', 'error'); return; }
+    C.o.set('name', h.print);
+    C.applied++;
+    compute(); paint();
+  }
+  function cancelAll() {
+    var art = C.o.get() || {};
+    if ((art.bodyHtml || '') !== C.base.bodyHtml) C.o.set('bodyHtml', C.base.bodyHtml);
+    if ((art.name || '') !== C.base.name) C.o.set('name', C.base.name);
+    C.applied = 0;
+    compute(); paint();
+  }
+
+  /* ── photos: boxes, look-match, tags ─────────────────────── */
+  function loadImg(url) {
+    return new Promise(function (res, rej) {
+      var im = new Image();
+      if (!/^data:/i.test(url)) im.crossOrigin = 'anonymous';
+      im.onload = function () { res(im); };
+      im.onerror = function () { rej(new Error('a picture could not be loaded')); };
+      im.src = url;
+    });
+  }
+  function smallUrl(u) {
+    var m = String(u || '').match(/^(https:\/\/ucarecdn\.com\/[0-9a-f-]{36})\/?/i);
+    return m ? m[1] + '/-/preview/400x400/' : u;
+  }
+  var SIG_N = 24;
+  function sig(im, sx, sy, sw, sh) {
+    var cv = document.createElement('canvas'); cv.width = SIG_N; cv.height = SIG_N;
+    var cx = cv.getContext('2d');
+    cx.drawImage(im, sx, sy, sw, sh, 0, 0, SIG_N, SIG_N);
+    var d = cx.getImageData(0, 0, SIG_N, SIG_N).data;   // throws when the picture has no CORS
+    var g = new Float32Array(SIG_N * SIG_N), col = new Float32Array(48), cn = new Float32Array(16), sum = 0, sq = 0;
+    for (var i = 0; i < SIG_N * SIG_N; i++) {
+      var r = d[i * 4], gg = d[i * 4 + 1], b = d[i * 4 + 2];
+      var v = 0.299 * r + 0.587 * gg + 0.114 * b; g[i] = v; sum += v; sq += v * v;
+      var cell = ((i / SIG_N / 6) | 0) * 4 + ((i % SIG_N) / 6 | 0);
+      col[cell * 3] += r; col[cell * 3 + 1] += gg; col[cell * 3 + 2] += b; cn[cell]++;
+    }
+    var mean = sum / g.length, sd = Math.sqrt(Math.max(1e-6, sq / g.length - mean * mean));
+    for (i = 0; i < g.length; i++) g[i] = (g[i] - mean) / sd;
+    for (i = 0; i < 16; i++) { col[i * 3] /= cn[i]; col[i * 3 + 1] /= cn[i]; col[i * 3 + 2] /= cn[i]; }
+    return { g: g, c: col };
+  }
+  function score(a, b) {
+    var ncc = 0; for (var i = 0; i < a.g.length; i++) ncc += a.g[i] * b.g[i];
+    ncc /= a.g.length;
+    var cd = 0; for (i = 0; i < 48; i++) cd += Math.abs(a.c[i] - b.c[i]);
+    cd /= 48;
+    return 0.65 * Math.max(0, ncc) + 0.35 * Math.max(0, 1 - cd / 90);
+  }
+  function photoSigs(im, ar) {   // the photo cut to the box's shape, at a few places and sizes
+    var W = im.naturalWidth, H = im.naturalHeight, out = [];
+    var cw = W / H > ar ? H * ar : W, ch = W / H > ar ? H : W / ar;
+    [1, 0.82].forEach(function (s) {
+      [0, 0.5, 1].forEach(function (fx) { [0, 0.5, 1].forEach(function (fy) {
+        var w = cw * s, h = ch * s;
+        out.push(sig(im, (W - w) * fx, (H - h) * fy, w, h));
+      }); });
+    });
+    return out;
+  }
+  function photos() { return ((C.art || C.o.get() || {}).photos || []).filter(function (p) { return p && p.id && p.url; }); }
+  function boxKey(n, id) { return n + ':' + id; }
+  function allBoxes() {
+    var out = [];
+    C.pages.forEach(function (n) { var pg = C.pg[n]; if (pg && pg.boxes) pg.boxes.forEach(function (b) { out.push({ n: n, b: b, k: boxKey(n, b.id) }); }); });
+    return out;
+  }
+  function photoById(id) { return photos().filter(function (p) { return p.id === id; })[0] || null; }
+  function cardWords(p) { return p ? (p.role === 'main' ? 'Main' : 'In body') + ' · Photo ' + p.n : ''; }
+
+  function runMatch() {
+    var ph = photos(), bx = allBoxes();
+    var sig0 = ph.map(function (p) { return p.id; }).join('|') + '#' + bx.map(function (x) { return x.k; }).join('|');
+    if (C.match.sig === sig0 || C.match.busy) return;
+    if (!bx.length || !ph.length) { C.match = { sig: sig0, busy: false, state: 'done', blocked: false }; autoTags({}); paint(); return; }
+    C.match.busy = true;
+    var mine = C;
+    Promise.all([
+      Promise.all(ph.map(function (p) { return loadImg(smallUrl(p.url)).catch(function () { return null; }); })),
+      Promise.all(C.pages.map(function (n) { return C.pg[n] && C.pg[n].img ? loadImg(C.pg[n].img).catch(function () { return null; }) : null; }))
+    ]).then(function (r) {
+      if (C !== mine) return;
+      var phIm = r[0], pgIm = {}, blocked = false, pairs = [];
+      C.pages.forEach(function (n, i) { pgIm[n] = r[1][i]; });
+      bx.forEach(function (x) {
+        var im = pgIm[x.n]; if (!im) return;
+        var W = im.naturalWidth, H = im.naturalHeight, bs;
+        try { bs = sig(im, x.b.x * W, x.b.y * H, x.b.w * W, x.b.h * H); } catch (e) { return; }
+        var ar = (x.b.w * W) / Math.max(1, x.b.h * H);
+        ph.forEach(function (p, j) {
+          if (!phIm[j]) return;
+          var best = 0;
+          try { photoSigs(phIm[j], ar).forEach(function (s) { best = Math.max(best, score(bs, s)); }); } catch (e) { blocked = true; return; }
+          pairs.push({ k: x.k, id: p.id, s: best });
+        });
+      });
+      pairs.sort(function (a, b) { return b.s - a.s; });
+      var byBox = {}, usedPh = {};
+      Object.keys(C.tags).forEach(function (k) { var t = C.tags[k]; if (!t.auto && t.photo) usedPh[t.photo] = 1; });
+      pairs.forEach(function (pr) {
+        if (pr.s < HC.match || byBox[pr.k] || usedPh[pr.id]) return;
+        var t = C.tags[pr.k]; if (t && !t.auto) return;
+        byBox[pr.k] = pr.id; usedPh[pr.id] = 1;
+      });
+      C.match = { sig: sig0, busy: false, state: 'done', blocked: blocked };
+      autoTags(byBox);
+      paint();
+    });
+  }
+  function autoTags(byBox) {
+    allBoxes().forEach(function (x) {
+      var t = C.tags[x.k];
+      if (t && !t.auto) return;
+      C.tags[x.k] = { photo: byBox[x.k] || null, auto: true, hidden: false };
+    });
+  }
+  function tagOf(k) { return C.tags[k] || { photo: null, auto: true, hidden: false }; }
+  function setTag(k, v) {
+    if (v === 'hide') C.tags[k] = { photo: null, auto: false, hidden: true };
+    else if (v === 'none') C.tags[k] = { photo: null, auto: false, hidden: false };
+    else {
+      Object.keys(C.tags).forEach(function (o) { if (o !== k && C.tags[o].photo === v) C.tags[o] = { photo: null, auto: false, hidden: C.tags[o].hidden }; });
+      C.tags[k] = { photo: v, auto: false, hidden: false };
+    }
+    C.menu = null; paint();
+  }
+  function boxOfPhoto(id) {
+    var hit = null;
+    Object.keys(C.tags).forEach(function (k) { if (C.tags[k].photo === id && !C.tags[k].hidden) hit = k; });
+    return hit;
+  }
+
+  /* ── the photo tools (ix-print-photo) ───────────────────── */
+  function pp() {
+    if (C.pp) return C.pp;
+    if (!window.IxPrintPhoto || typeof window.IxPrintPhoto.session !== 'function') return null;
+    var mine = C;
+    C.pp = window.IxPrintPhoto.session({
+      onChange: function () { if (C === mine) paint(); },
+      cropSource: function () { return P().render(C.src.pdfUrl, C.cur, HC.cropW); },
+      context: function () { return { title: (C.art && C.art.name) || C.src.printTitle || '', issueName: C.src.issueName || '', page: printedOf(C.cur) || C.cur }; },
+      sourceTag: C.o.sourceTag || FILE,
+      onUsed: function (media) {
+        if (C !== mine) return;
+        var ok = false;
+        try { ok = C.o.addPhoto(media) !== false; } catch (e) { console.warn(TAG, 'addPhoto failed', e); }
+        if (ok && C.addFor) C.tags[C.addFor] = { photo: media.mediaId, auto: false, hidden: false };
+        C.addFor = null;
+        if (C.pp) C.pp.reset();
+        toast(ok ? 'The photo was added to the article\u2019s Images. Save on the form writes it.' : 'The photo was made but the form did not take it. It is in the library: add it from there.', ok ? 'success' : 'error');
+        setTimeout(function () { if (C === mine) { compute(); runMatch(); paint(); } }, 150);
+      }
+    });
+    return C.pp;
+  }
+  function addFromBox(k) {
+    var s = pp(); if (!s || !s.cutFrom) { toast('Add to article needs ix-print-photo v1.0.2 on this page.', 'error'); return; }
+    var n = Number(k.split(':')[0]), pg = C.pg[n], b = pg && pg.boxes.filter(function (x) { return boxKey(n, x.id) === k; })[0];
+    if (!b) return;
+    C.addFor = k; C.menu = null;
+    if (C.cur !== n) go(n);
+    s.cutFrom(P().render(C.src.pdfUrl, n, HC.cropW), b);
+    setTimeout(function () { var u = C && C.root.querySelector('.ixpc-under'); if (u) { try { u.scrollIntoView({ behavior: 'smooth', block: 'end' }); } catch (e) {} } }, 60);
+  }
+
+  /* ── loading ─────────────────────────────────────────────── */
+  function loadPage(n) {
+    if (C.pg[n] && (C.pg[n].loading || C.pg[n].done)) return C.pg[n].p;
+    var mine = C, pg = C.pg[n] = { loading: true, done: false, img: '', err: '', boxes: null, flat: false, words: null };
+    var url = C.src.pdfUrl;
+    pg.p = P().render(url, n, HC.pageW).then(function (img) { pg.img = img; if (C === mine) paint(); })
+      .catch(function (e) { pg.err = 'PDF page ' + n + ' could not be drawn: ' + ((e && e.message) || e) + '.'; })
+      .then(function () {
+        return typeof P().images === 'function' ? P().images(url, n).then(function (r) { pg.boxes = r.boxes; pg.flat = r.flat; })
+          .catch(function (e) { pg.boxes = []; pg.boxErr = (e && e.message) || String(e); }) : (pg.boxes = [], pg.boxErr = 'ix-pdf-pager v1.2.0 is not on this page');
+      })
+      .then(function () {
+        return typeof P().words === 'function' ? P().words(url, n).then(function (r) { pg.words = r; })
+          .catch(function () { pg.words = { method: 'none', reason: 'error', words: [] }; }) : (pg.words = { method: 'none', reason: 'old-pager', words: [] });
+      })
+      .then(function () {
+        pg.loading = false; pg.done = true;
+        if (C !== mine) return;
+        if (C.pages.indexOf(n) >= 0) { compute(); runMatch(); }
+        paint();
+      });
+    return pg.p;
+  }
+  function go(n) {
+    if (n < 1 || (C.max && n > C.max)) return;
+    C.cur = n; C.menu = null;
+    if (C.pp && C.pp.mode === 'select') C.pp.reset();
+    loadPage(n); paint();
+  }
+  function togglePage(n) {
+    var i = C.pages.indexOf(n);
+    if (i >= 0) { if (C.pages.length > 1) C.pages.splice(i, 1); }
+    else { C.pages.push(n); C.pages.sort(function (a, b) { return a - b; }); }
+    if (C.mode === 'read') { C.mode = 'pdf'; C.read = null; }
+    C.match.sig = '';
+    Promise.resolve(loadPage(n)).then(function () { if (C) { compute(); runMatch(); paint(); } });
+    compute(); paint();
+  }
+  function reRead() {
+    var T = window.IxTranscribe;
+    if (!T || typeof T.readPdf !== 'function') { toast('Re-read needs the Transcriber (ix-transcribe) on this page.', 'error'); return; }
+    var mine = C;
+    C.read = { busy: true, err: '' }; paint();
+    T.readPdf({ url: C.src.pdfUrl, pages: C.pages.slice(), rules: { kind: 'auto', headers: 'print', fields: 'all' }, focus: (C.art && C.art.name) || C.src.printTitle || '' })
+      .then(function (r) {
+        if (C !== mine) return;
+        if (!String(r.body || '').replace(/<[^>]*>/g, '').trim()) { C.read = { busy: false, err: 'The Transcriber found no article text on ' + pagesWords() + '.' }; paint(); return; }
+        C.read = { busy: false, err: '', body: r.body, title: r.title || '', continues: !!r.continues, truncated: !!r.truncated };
+        C.mode = 'read'; compute(); paint();
+      })
+      .catch(function (e) { if (C !== mine) return; C.read = { busy: false, err: 'Could not re-read from print: ' + ((e && e.message) || e) + '. Nothing changed.' }; paint(); });
+  }
+  function pagesWords() {
+    var l = C.pages.map(function (n) { return printedOf(n) || n; });
+    return (C.model.known && !C.src.plain ? 'printed page' : 'PDF page') + (l.length > 1 ? 's ' + l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : ' ' + l[0]);
+  }
+
+  /* ── drawing ─────────────────────────────────────────────── */
+  function paint() {
+    if (!C || !C.root) return;
+    C.art = C.o.get() || {};
+    put('[data-pc-top]', topHtml());
+    put('[data-pc-left]', leftHtml());
+    var right = C.root.querySelector('[data-pc-right]');
+    if (C.view === 'email') {
+      put('[data-pc-rhead]', rightHeadHtml());
+      emailPaint();
+    } else {
+      put('[data-pc-rhead]', rightHeadHtml());
+      var sc = right ? right.scrollTop : 0;
+      put('[data-pc-right]', articleHtml());
+      if (right) right.scrollTop = sc;
+    }
+    if (right) right.classList.toggle('is-changed', C.applied > 0);
+    put('[data-pc-foot]', footHtml());
+  }
+  function put(sel, h) {
+    var el = C.root.querySelector(sel);
+    if (el && el.__ixh !== h) { el.innerHTML = h; el.__ixh = h; }
+  }
+
+  function topHtml() {
+    var n = C.cur, mx = C.max, pr = printedOf(n);
+    var chips = C.pages.map(function (p) {
+      var on = p === n;
+      return '<button type="button" class="ixpc-chip' + (on ? ' is-on' : '') + '" data-pc-go="' + p + '">' + esc(printedOf(p) || p) + '</button>';
+    }).join('<span class="ixpc-dot" aria-hidden="true">·</span>');
+    var inList = C.pages.indexOf(n) >= 0;
+    var tog = inList ? (C.pages.length > 1 ? '<button type="button" class="ixpc-link" data-pc-page="' + n + '">take this page out</button>' : '')
+      : '<button type="button" class="ixpc-link ixpc-link--strong" data-pc-page="' + n + '">+ compare this page too</button>';
+    var where = C.src.plain ? 'Your PDF' : (C.src.issueName || 'Print');
+    return '' +
+      '<div class="ixpc-ttl"><span class="ixpc-eb">Compare with print · ' + esc(where) + '</span><span class="ixpc-h">' + esc(C.art.name || C.src.printTitle || 'Untitled article') + '</span></div>' +
+      '<span class="ixpc-nav">' +
+        '<button type="button" class="ixpc-btn ixpc-btn--icon" data-pc-prev' + (n <= 1 ? ' disabled' : '') + ' aria-label="Previous page">‹</button>' +
+        '<span>PDF page ' + n + (mx ? ' of ' + mx : '') + (pr > 0 ? ' · printed p.' + pr : '') + '</span>' +
+        '<button type="button" class="ixpc-btn ixpc-btn--icon" data-pc-next' + (mx && n >= mx ? ' disabled' : '') + ' aria-label="Next page">›</button>' +
+      '</span>' +
+      '<span class="ixpc-pages">Pages of this article: ' + chips + ' ' + tog + '</span>' +
+      '<span class="ixpc-legend"><span class="ixpc-cut">cut from print</span><span class="ixpc-add">not in print</span></span>' +
+      (C.read && C.read.busy ? '<button type="button" class="ixpc-btn" disabled>Reading…</button>'
+        : C.mode === 'read' ? '<button type="button" class="ixpc-btn" data-pc-pdfwords>Use the PDF’s words</button>'
+        : '<button type="button" class="ixpc-btn" data-pc-reread>Re-read from print</button>') +
+      '<button type="button" class="ixpc-btn ixpc-btn--dark" data-pc-close>Back to the form</button>';
+  }
+
+  function leftHtml() {
+    var n = C.cur, pg = C.pg[n] || {}, s = pp();
+    var selecting = !!(s && s.mode === 'select');
+    var page;
+    if (pg.err) page = '<div class="ixpc-msg is-bad">' + esc(pg.err) + '</div>';
+    else if (!pg.img) page = '<div class="ixpc-msg"><span class="ixpc-dots" aria-hidden="true"><i></i><i></i><i></i></span> Drawing PDF page ' + n + '…</div>';
+    else {
+      var boxes = (pg.boxes || []).map(function (b) { return boxHtml(n, b, selecting); }).join('');
+      page = '<div class="ixpc-pagewrap' + (s ? s.pageClass() : '') + '">' +
+        '<img class="ixpc-pageimg" src="' + pg.img + '" alt="Printed page, PDF page ' + n + '"' + (selecting ? s.imgAttrs() : ' draggable="false"') + '>' +
+        (selecting ? '' : boxes) +
+      '</div>';
+    }
+    var note = '';
+    if (pg.done) {
+      if (pg.flat) note = 'This page is one picture (a scan), so its photo boxes cannot be found. Draw a box around a photo to add it.';
+      else if (pg.boxErr) note = 'The photo boxes could not be found: ' + pg.boxErr + '.';
+      else if (!(pg.boxes || []).length) note = 'No photos are placed on this page.';
+      else if (C.pages.indexOf(n) < 0) note = 'This page is not one of the article’s pages. Its photos are not counted.';
+      else note = C.match.busy ? 'Matching the photos by look…'
+        : (C.match.blocked ? 'Some photos could not be compared by look. Click a tag to set it. ' : '') + 'Click a tag to change it. Tags show here only; they are not saved.';
+    }
+    var tools = s ? (s.mode === 'idle' && pg.img ? '<button type="button" class="ixpc-btn ixpc-btn--light" data-pc-draw>Draw a box around a photo</button>' : '') +
+      s.panelHtml({ fileName: 'print-photo-p' + (printedOf(n) || n) + '.jpg', usedNote: 'The photo was added to the article’s Images. Save on the form writes it.' })
+      : '<span class="ixpc-note">Photo tools need ix-print-photo on this page.</span>';
+    return '<div class="ixpc-colh"><span>The printed page</span></div>' +
+      '<div class="ixpc-paper">' + page + '</div>' +
+      '<div class="ixpc-under">' + (note ? '<span class="ixpc-note">' + esc(note) + '</span>' : '') + tools + '</div>';
+  }
+  function boxHtml(n, b, selecting) {
+    var k = boxKey(n, b.id), t = tagOf(k), ph = t.photo ? photoById(t.photo) : null;
+    var counted = C.pages.indexOf(n) >= 0;
+    var cls = t.hidden ? 'is-hidden' : ph ? (ph.role === 'main' ? 'is-main' : 'is-body') : (C.match.state === 'done' || !t.auto ? 'is-none' : 'is-wait');
+    if (!counted && !ph && !t.hidden) cls = 'is-other';
+    var label = t.hidden ? 'Not this article' : ph ? cardWords(ph) : (cls === 'is-wait' ? 'Matching…' : cls === 'is-other' ? 'Photo' : 'Not used');
+    var st = 'left:' + (b.x * 100) + '%;top:' + (b.y * 100) + '%;width:' + (b.w * 100) + '%;height:' + (b.h * 100) + '%';
+    var open = C.menu === k;
+    var menu = open ? '<div class="ixpc-menu" role="menu" aria-label="Tag this photo">' +
+      photos().map(function (p) {
+        var on = t.photo === p.id;
+        return '<button type="button" role="menuitem" class="ixpc-mi' + (on ? ' is-on' : '') + '" data-pc-tag="' + esc(k) + '" data-pc-v="' + esc(p.id) + '"><i aria-hidden="true">' + (on ? '✓' : '') + '</i>Used · ' + esc(cardWords(p)) + '</button>';
+      }).join('') +
+      '<button type="button" role="menuitem" class="ixpc-mi' + (!t.photo && !t.hidden ? ' is-on' : '') + '" data-pc-tag="' + esc(k) + '" data-pc-v="none"><i aria-hidden="true">' + (!t.photo && !t.hidden ? '✓' : '') + '</i>Not used</button>' +
+      '<button type="button" role="menuitem" class="ixpc-mi' + (t.hidden ? ' is-on' : '') + '" data-pc-tag="' + esc(k) + '" data-pc-v="hide"><i aria-hidden="true">' + (t.hidden ? '✓' : '') + '</i>Not part of this article</button>' +
+      '</div>' : '';
+    var add = (!ph && !t.hidden && counted && cls === 'is-none') ? '<button type="button" class="ixpc-addbtn" data-pc-add="' + esc(k) + '">Add to article</button>' : '';
+    return '<div class="ixpc-box ' + cls + (open ? ' is-open' : '') + '" style="' + st + '">' +
+      '<button type="button" class="ixpc-tag" data-pc-box="' + esc(k) + '" aria-haspopup="menu" aria-expanded="' + open + '">' + esc(label) + '<span class="ixpc-chev" aria-hidden="true"></span></button>' +
+      add + menu + '</div>';
+  }
+
+  function rightHeadHtml() {
+    var pv = C.view;
+    return '<span>The article as it will run</span>' +
+      '<span class="ixpc-seg">' +
+        '<button type="button" class="ixpc-segb' + (pv === 'page' ? ' is-on' : '') + '" data-pc-view="page" aria-pressed="' + (pv === 'page') + '">Article page</button>' +
+        (C.o.preview ? '<button type="button" class="ixpc-segb' + (pv === 'email' ? ' is-on' : '') + '" data-pc-view="email" aria-pressed="' + (pv === 'email') + '">Email tile</button>' : '') +
+      '</span>';
+  }
+
+  function headHtml() {
+    var h = C.cmp && C.cmp.head, name = C.art.name || '';
+    if (!h || !h.ht.length || !h.differs) return '<h1 class="ixpc-a-h">' + esc(name || 'No headline yet') + '</h1>';
+    var out = [], ops = h.ops;
+    ops.forEach(function (o) {
+      if (o.t === '=') out.push(esc(h.nt[o.a].s));
+      else if (o.t === '-') out.push('<span class="ixpc-cut">' + esc(h.ht[o.p].s) + '</span>');
+      else out.push('<span class="ixpc-add">' + esc(h.nt[o.a].s) + '</span>');
+    });
+    var max = Number(C.art.headlineMax) || 0, over = max && h.print.length > max;
+    return '<h1 class="ixpc-a-h" data-pc-ch="head">' + out.join(' ') + '</h1>' +
+      '<div class="ixpc-a-hnote">Printed: “' + esc(h.print) + '” ' +
+      (over ? '<span class="ixpc-note">(over the ' + max + '-character limit, so it can’t be used)</span>'
+            : '<button type="button" class="ixpc-use" data-pc-usehead>Use the printed headline</button>') + '</div>';
+  }
+  function photoFig(p, img) {
+    var k = boxOfPhoto(p.id), where = '';
+    if (k) where = ' · ' + pageLabel(Number(k.split(':')[0]));
+    else if (C.match.state === 'done') where = ' · not found in print';
+    return '<div class="ixpc-fig ' + (p.role === 'main' ? 'is-main' : 'is-body') + '">' + img +
+      '<span class="ixpc-ftag">' + esc(cardWords(p) + where) + '</span></div>';
+  }
+  function articleHtml() {
+    var a = C.art, ph = photos();
+    var main = ph.filter(function (p) { return p.role === 'main'; })[0];
+    var by = [a.writerName, a.cowriterName].filter(Boolean).join(' and ');
+    var body = markedBody();
+    var mainHtml = main ? photoFig(main, '<img src="' + esc(main.url) + '" alt="">') : '';
+    var warn = '';
+    if (C.mode === 'pdf' && C.cmp && C.cmp.noWords.length) {
+      warn = '<div class="ixpc-banner">' + esc((C.cmp.noWords.length === C.pages.length ? 'The PDF has no usable words' : 'Some pages have no usable words in the PDF') + ' (' + C.cmp.noWords.map(pageLabel).join(', ') + '), so the words are not compared there. ') +
+        '<button type="button" class="ixpc-use" data-pc-reread>Re-read from print</button></div>';
+    }
+    if (C.read && C.read.err) warn += '<div class="ixpc-banner is-bad">' + esc(C.read.err) + '</div>';
+    if (C.mode === 'read' && C.read && C.read.truncated) warn += '<div class="ixpc-banner">The reader ran out of room before the end of the article, so the end is not compared.</div>';
+    if (C.mode === 'read' && C.read && C.read.continues) warn += '<div class="ixpc-banner">The article goes on past ' + esc(pagesWords()) + '. Turn to the page it continues on and click “+ compare this page too”.</div>';
+    return warn +
+      headHtml() +
+      (a.subtitle ? '<p class="ixpc-a-sub">' + esc(a.subtitle) + '</p>' : '') +
+      (by ? '<p class="ixpc-a-by">By ' + esc(by) + '</p>' : '') +
+      mainHtml +
+      '<div class="ixpc-a-body">' + (body || '<p class="ixpc-note">The body is empty.</p>') + '</div>';
+  }
+  function markedBody() {
+    var root = document.createElement('div');
+    root.innerHTML = C.art.bodyHtml || '';
+    Array.prototype.forEach.call(root.querySelectorAll('script,style,iframe,object,embed'), function (el) { el.parentNode.removeChild(el); });
+    Array.prototype.forEach.call(root.querySelectorAll('*'), function (el) {
+      Array.prototype.slice.call(el.attributes).forEach(function (at) { if (/^on/i.test(at.name)) el.removeAttribute(at.name); });
+    });
+    var cm = C.cmp, at = domTokens(root);
+    if (cm && cm.at.length === at.length && cm.changes.length) {
+      var addOf = {}, cutAt = {}, endOf = {};
+      cm.changes.forEach(function (c) {
+        c.adds.forEach(function (i) { addOf[i] = c.id; });
+        if (c.cuts.length) (cutAt[c.after] = cutAt[c.after] || []).push(c);
+        endOf[c.adds.length ? c.adds[c.adds.length - 1] : 'cut:' + c.id] = c;
+      });
+      var useBtn = function (c) { return '<button type="button" class="ixpc-use" data-pc-use="' + c.id + '">Use printed words</button>'; };
+      var cutSpan = function (c) { return '<span class="ixpc-cut" data-pc-ch="' + c.id + '">' + esc(c.words) + '</span>' + (c.adds.length ? '' : useBtn(c)); };
+      var byNode = [];
+      at.forEach(function (t, i) { if (!byNode.length || byNode[byNode.length - 1].node !== t.node) byNode.push({ node: t.node, toks: [] }); byNode[byNode.length - 1].toks.push(i); });
+      byNode.forEach(function (g) {
+        var data = g.node.data, h = '', pos = 0;
+        g.toks.forEach(function (i) {
+          var t = at[i];
+          h += esc(data.slice(pos, t.start));
+          (cutAt[i] || []).forEach(function (c) { h += cutSpan(c) + ' '; });
+          h += addOf[i] ? '<span class="ixpc-add"' + (cm.changes.filter(function (c) { return c.id === addOf[i] && c.adds[0] === i && !c.cuts.length; }).length ? ' data-pc-ch="' + addOf[i] + '"' : '') + '>' + esc(t.s) + '</span>' : esc(t.s);
+          if (endOf[i]) h += useBtn(endOf[i]);
+          pos = t.end;
+        });
+        h += esc(data.slice(pos));
+        var span = document.createElement('span');
+        span.innerHTML = h;
+        g.node.parentNode.replaceChild(span, g.node);
+      });
+      (cutAt[at.length] || []).forEach(function (c) { var sp = document.createElement('span'); sp.innerHTML = ' ' + cutSpan(c); root.appendChild(sp); });
+    }
+    var n = 0, ph = photos();
+    Array.prototype.forEach.call(root.querySelectorAll('img'), function (img) {
+      var id = (img.getAttribute('data-media-id') || '').trim();
+      var p = ph.filter(function (x) { return x.id === id && x.role === 'inline'; })[0];
+      n++;
+      var wrap = document.createElement('span');
+      wrap.innerHTML = p ? photoFig(p, '') : '<div class="ixpc-fig is-body"><span class="ixpc-ftag">Photo in the body</span></div>';
+      var fig = wrap.firstChild;
+      img.parentNode.insertBefore(fig, img);
+      fig.insertBefore(img, fig.firstChild);
+    });
+    return root.innerHTML;
+  }
+
+  function emailPaint() {
+    var host = C.root.querySelector('[data-pc-right]');
+    if (!host) return;
+    var pv = C.pv;
+    if (!pv.asked) {
+      pv.asked = true; pv.busy = true;
+      var mine = C;
+      Promise.resolve(C.o.preview()).then(function (r) {
+        if (C !== mine) return;
+        pv.busy = false; pv.html = (r && r.html) || ''; pv.err = (r && r.err) || (pv.html ? '' : 'Nothing came back for the Email tile.');
+        paint();
+      }).catch(function (e) { if (C !== mine) return; pv.busy = false; pv.err = 'The Email tile could not be drawn (' + ((e && e.message) || e) + ').'; paint(); });
+    }
+    if (pv.busy || pv.err || !pv.html) {
+      var m = '<p class="ixpc-msg' + (pv.err ? ' is-bad' : '') + '">' + esc(pv.busy ? 'Drawing the Email tile…' : pv.err) + '</p>';
+      host.innerHTML = m; host.__ixh = m; pv.shown = '';
+      return;
+    }
+    if (pv.shown === pv.html && host.querySelector('iframe')) return;
+    pv.shown = pv.html;
+    host.innerHTML = '<p class="ixpc-note">The Email tile as it is now. Word differences are marked on the Article page view.</p>';
+    host.__ixh = null;
+    var fr = document.createElement('iframe');
+    fr.className = 'ixpc-mail';
+    fr.setAttribute('title', 'Email tile preview');
+    fr.setAttribute('sandbox', 'allow-same-origin');
+    fr.name = 'ix-preview';   // ix-perf-site counts nothing in a frame of this name
+    fr.addEventListener('load', function () {
+      try { if (C.o.isolate) C.o.isolate(fr.contentDocument); } catch (e) {}
+      try { fr.style.height = Math.max(200, fr.contentDocument.documentElement.scrollHeight) + 'px'; } catch (e) {}
+    });
+    host.appendChild(fr);
+    fr.srcdoc = pv.html;
+  }
+
+  function footHtml() {
+    var cm = C.cmp || { changes: [] }, n = cm.changes.length + (cm.head && cm.head.differs ? 1 : 0);
+    var notUsed = allBoxes().filter(function (x) { var t = tagOf(x.k); return !t.hidden && !t.photo; }).length;
+    var loading = C.pages.some(function (p) { return !(C.pg[p] && C.pg[p].done); });
+    var src = C.mode === 'read' ? 'Words read by the Transcriber' : 'Words from the PDF';
+    var parts = [
+      loading ? '<b>Reading the pages…</b>' : '<b>' + (n === 0 ? 'No word changes from print' : n + ' word change' + (n === 1 ? '' : 's') + ' from print') + '</b>',
+      C.match.state === 'done' ? '<b>' + (notUsed === 0 ? 'Every print photo is used' : notUsed + ' print photo' + (notUsed === 1 ? '' : 's') + ' not used') + '</b>' : '<span>Matching photos…</span>',
+      '<span>' + esc((C.pages.length > 1 ? 'Pages read: ' : 'Page read: ') + C.pages.map(function (p) { return printedOf(p) || p; }).join(' and ')) + '</span>',
+      '<span>' + esc(src) + '</span>'
+    ];
+    if (cm.hidden) parts.push('<span title="Captions, other stories and page lines on these pages">' + cm.hidden + ' other printed words left out</span>');
+    var made = C.applied ? '<span class="ixpc-made">' + C.applied + (C.applied === 1 ? ' change' : ' changes') + ' made here · Save on the form writes ' + (C.applied === 1 ? 'it' : 'them') + ' <button type="button" class="ixpc-link" data-pc-cancel>cancel</button></span>' : '';
+    return parts.join('<span aria-hidden="true">·</span>') + made +
+      (n ? '<button type="button" class="ixpc-link ixpc-next" data-pc-nextch>Next change ↓</button>' : '');
+  }
+
+  function nextChange() {
+    var right = C.root.querySelector('[data-pc-right]');
+    if (C.view !== 'page') { C.view = 'page'; paint(); }
+    var els = right ? right.querySelectorAll('[data-pc-ch]') : [];
+    if (!els.length) return;
+    C.nextIdx = (C.nextIdx + 1) % els.length;
+    var el = els[C.nextIdx];
+    try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { el.scrollIntoView(); }
+    el.classList.remove('is-flash'); void el.offsetWidth; el.classList.add('is-flash');
+  }
+
+  /* ── events ──────────────────────────────────────────────── */
+  function onClick(e) {
+    var t = e.target; if (!t || !t.closest) return;
+    var s = C.pp;
+    if (s && s.handleClick(e)) { e.preventDefault(); return; }
+    var el;
+    if (C.menu && !t.closest('.ixpc-menu') && !t.closest('[data-pc-box]')) { C.menu = null; paint(); }
+    if (t.closest('[data-pc-close]')) { close(); return; }
+    if (t.closest('[data-pc-prev]')) { go(C.cur - 1); return; }
+    if (t.closest('[data-pc-next]')) { go(C.cur + 1); return; }
+    if ((el = t.closest('[data-pc-go]'))) { go(Number(el.getAttribute('data-pc-go'))); return; }
+    if ((el = t.closest('[data-pc-page]'))) { togglePage(Number(el.getAttribute('data-pc-page'))); return; }
+    if (t.closest('[data-pc-reread]')) { reRead(); return; }
+    if (t.closest('[data-pc-pdfwords]')) { C.mode = 'pdf'; C.read = null; compute(); paint(); return; }
+    if ((el = t.closest('[data-pc-view]'))) { C.view = el.getAttribute('data-pc-view'); var r = C.root.querySelector('[data-pc-right]'); if (r) { r.innerHTML = ''; r.__ixh = null; } C.pv.shown = ''; paint(); return; }
+    if ((el = t.closest('[data-pc-box]'))) { var k = el.getAttribute('data-pc-box'); C.menu = C.menu === k ? null : k; paint(); return; }
+    if ((el = t.closest('[data-pc-tag]'))) { setTag(el.getAttribute('data-pc-tag'), el.getAttribute('data-pc-v')); return; }
+    if ((el = t.closest('[data-pc-add]'))) { addFromBox(el.getAttribute('data-pc-add')); return; }
+    if (t.closest('[data-pc-draw]')) { var sp = pp(); if (sp) { C.addFor = null; sp.startSelect(); } return; }
+    if ((el = t.closest('[data-pc-use]'))) { applyChange(el.getAttribute('data-pc-use')); return; }
+    if (t.closest('[data-pc-usehead]')) { applyHead(); return; }
+    if (t.closest('[data-pc-cancel]')) { cancelAll(); return; }
+    if (t.closest('[data-pc-nextch]')) { e.preventDefault(); nextChange(); return; }
+  }
+  function onMouseDown(e) { if (C && C.pp && C.pp.mode === 'select') C.pp.handleMouseDown(e); }
+  function onKey(e) {
+    if (!C || (e.key !== 'Escape' && e.keyCode !== 27)) return;
+    if (C.pp && C.pp.gm) return;   // the Generate window closes itself
+    e.preventDefault(); e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+    if (C.menu) { C.menu = null; paint(); return; }
+    if (C.pp && C.pp.mode !== 'idle') { C.pp.reset(); return; }
+    close();
+  }
+
+  /* ── open and close ─────────────────────────────────────── */
+  function open(o) {
+    o = o || {};
+    var src = o.source || {};
+    if (!src.pdfUrl) { toast('This article has no print to compare with.', 'error'); return false; }
+    if (!P() || typeof P().render !== 'function') { toast('Compare with print needs the PDF viewer (ix-pdf-pager) on this page.', 'error'); return false; }
+    if (typeof o.get !== 'function' || typeof o.set !== 'function') { console.warn(TAG, 'open() needs get and set'); return false; }
+    if (C) close();
+    css();
+    var art = o.get() || {};
+    C = {
+      o: o, src: src, model: pageModel(src), pg: {}, max: Number(src.issuePages) || 0,
+      mode: 'pdf', read: null, tags: {}, match: { sig: '', busy: false, state: 'idle', blocked: false },
+      view: 'page', pv: { asked: false, busy: false, html: '', err: '', shown: '' },
+      menu: null, addFor: null, pp: null, applied: 0, nextIdx: -1, cmp: null, art: art,
+      base: { name: art.name || '', bodyHtml: art.bodyHtml || '' }
+    };
+    C.pages = C.model.pages.slice();
+    C.cur = Number(o.startPage) || C.pages[0] || 1;
+    var root = document.createElement('div');
+    root.className = 'ixpc';
+    root.setAttribute('data-ixpc', '');
+    root.setAttribute('role', 'dialog');
+    root.setAttribute('aria-modal', 'true');
+    root.setAttribute('aria-label', 'Compare with print');
+    root.innerHTML =
+      '<div class="ixpc-top" data-pc-top></div>' +
+      '<div class="ixpc-grid">' +
+        '<div class="ixpc-col ixpc-left" data-pc-left></div>' +
+        '<div class="ixpc-col"><div class="ixpc-colh" data-pc-rhead></div><div class="ixpc-art" data-pc-right></div></div>' +
+      '</div>' +
+      '<div class="ixpc-foot" data-pc-foot></div>' +
+      '<div class="ixpc-toast" data-pc-toast role="status" aria-live="polite" hidden></div>';
+    document.body.appendChild(root);
+    C.root = root;
+    C.prevOverflow = document.documentElement.style.overflow;
+    document.documentElement.style.overflow = 'hidden';
+    root.addEventListener('click', onClick);
+    root.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('keydown', onKey, true);
+    var mine = C;
+    P().pages(src.pdfUrl).then(function (k) {
+      if (C !== mine) return;
+      C.max = k;
+      if (src.plain && !C.model.known) { C.pages = []; for (var i = 1; i <= Math.min(k, HC.uploadedPages); i++) C.pages.push(i); }
+      C.pages = C.pages.filter(function (n) { return n >= 1 && n <= k; });
+      if (!C.pages.length) C.pages = [Math.min(Math.max(1, C.cur), k)];
+      if (C.cur > k) C.cur = C.pages[0];
+      C.pages.forEach(loadPage);
+      loadPage(C.cur);
+      paint();
+    }).catch(function (e) {
+      if (C !== mine) return;
+      C.pg[C.cur] = { done: true, err: 'The PDF could not be opened: ' + ((e && e.message) || e) + '.' };
+      paint();
+    });
+    compute();
+    paint();
+    if (o.grab) {
+      var s = pp();
+      if (s) Promise.resolve(loadPage(C.cur)).then(function () { if (C === mine && s.mode === 'idle') s.startSelect(); });
+    }
+    try { root.querySelector('[data-pc-close]').focus(); } catch (e) {}
+    console.log(TAG, 'open', { pages: C.pages, cur: C.cur });
+    return true;
+  }
+  function close() {
+    if (!C) return;
+    var c = C; C = null;
+    window.removeEventListener('keydown', onKey, true);
+    if (c.pp) { try { c.pp.destroy(); } catch (e) {} }
+    if (c.root && c.root.parentNode) c.root.parentNode.removeChild(c.root);
+    document.documentElement.style.overflow = c.prevOverflow || '';
+    if (typeof c.o.onClose === 'function') { try { c.o.onClose({ applied: c.applied }); } catch (e) { console.warn(TAG, 'onClose failed', e); } }
+  }
+
+  /* ── styles: every rule [data-ixpc], every background !important ── */
+  function css() {
+    if (document.getElementById('ixpc-css')) return;
+    var s = document.createElement('style'); s.id = 'ixpc-css';
+    var R = '.ixpc[data-ixpc]';
+    var rules = [
+      '{position:fixed;inset:0;z-index:20000;display:flex;flex-direction:column;background:#2A2D33;color:#22252B;font-family:var(--ix-font-body,Sen,system-ui,sans-serif);font-size:13px;line-height:1.45;text-align:left}',
+      ' *{box-sizing:border-box}',
+      ' button{font:inherit;cursor:pointer}',
+      ' .ixpc-top{display:flex;align-items:center;gap:12px;flex-wrap:nowrap;padding:10px 24px;background:#FFFFFF;border-bottom:1px solid #D9D2C3}',
+      ' .ixpc-ttl{display:flex;flex-direction:column;min-width:120px;max-width:320px;flex:0 1 320px}',
+      ' .ixpc-eb{font-size:10px;font-weight:700;color:#5A5E66;letter-spacing:.04em;text-transform:uppercase}',
+      ' .ixpc-h{font-family:var(--ix-font-display,Newsreader,Georgia,serif);font-size:21px;line-height:1.2;color:#22252B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      ' .ixpc-nav{display:flex;gap:6px;align-items:center;font-size:13px;color:#22252B;white-space:nowrap}',
+      ' .ixpc-pages{display:flex;gap:4px;align-items:center;font-size:12px;color:#3A3E46;flex-wrap:wrap}',
+      ' .ixpc-chip{border:0;padding:2px 4px;color:#22252B;background:transparent;font-size:12px;border-radius:4px}',
+      ' .ixpc-chip.is-on{font-weight:700;text-decoration:underline;text-underline-offset:3px}',
+      ' .ixpc-dot{color:#75706A}',
+      ' .ixpc-legend{margin-left:auto;display:flex;gap:10px;align-items:center;font-size:12px;white-space:nowrap}',
+      ' .ixpc-top .ixpc-btn{flex:none}',
+      ' .ixpc-btn{height:34px;padding:0 14px;font-size:12px;font-weight:700;border-radius:6px;border:1px solid #D9D2C3;background:#FFFFFF;color:#22252B}',
+      ' .ixpc-btn:hover{border-color:#22252B}',
+      ' .ixpc-btn[disabled]{opacity:.5;cursor:default}',
+      ' .ixpc-btn--icon{width:34px;padding:0;font-size:16px}',
+      ' .ixpc-btn--dark{background:#1A3A3A;border-color:#1A3A3A;color:#FFFFFF}',
+      ' .ixpc-btn--light{height:30px}',
+      ' .ixpc-link{border:0;padding:0;background:transparent;color:#22252B;font-size:12px;text-decoration:underline;text-underline-offset:2px}',
+      ' .ixpc-link--strong{font-weight:700;color:#1F4E66}',
+      ' .ixpc-grid{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;padding:16px 24px;min-height:0}',
+      ' .ixpc-col{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}',
+      ' .ixpc-left{overflow:auto}',
+      ' .ixpc-colh{display:flex;align-items:center;gap:10px;color:#E8E3D8;font-size:12px;font-weight:700;min-height:30px}',
+      ' .ixpc-paper{background:#FDFBF6;padding:8px}',
+      ' .ixpc-pagewrap{position:relative;line-height:0}',
+      ' .ixpc-pageimg{display:block;width:100%;height:auto;user-select:none}',
+      ' .ixpc-box{position:absolute;border:3px solid #C4A35A;line-height:1.3}',
+      ' .ixpc-box.is-body{border-color:#2E6B8A}',
+      ' .ixpc-box.is-none{border:3px dashed #C0432B}',
+      ' .ixpc-box.is-wait,' + R + ' .ixpc-box.is-other{border:2px dashed #75706A}',
+      ' .ixpc-box.is-hidden{border:2px dotted #A9A49B;opacity:.7}',
+      ' .ixpc-box.is-open{z-index:3}',
+      ' .ixpc-tag{position:absolute;left:6px;top:6px;display:inline-flex;align-items:center;gap:6px;border:0;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:#C4A35A;color:#22252B;white-space:nowrap}',
+      ' .is-body>.ixpc-tag{background:#E4EEF4;color:#1F4E66}',
+      ' .is-none>.ixpc-tag{background:#FDECE8;color:#A8322D}',
+      ' .is-wait>.ixpc-tag,' + R + ' .is-other>.ixpc-tag,' + R + ' .is-hidden>.ixpc-tag{background:#F1EEE8;color:#3A3E46}',
+      ' .ixpc-chev{width:6px;height:6px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg) translateY(-2px)}',
+      ' .ixpc-addbtn{position:absolute;left:6px;bottom:6px;border:1px solid #22252B;font-size:11px;font-weight:700;padding:3px 9px;border-radius:6px;background:#FFFFFF;color:#22252B}',
+      ' .ixpc-menu{position:absolute;left:6px;top:32px;min-width:220px;padding:4px;border-radius:6px;background:#22252B;box-shadow:0 8px 24px rgba(0,0,0,.35);display:flex;flex-direction:column}',
+      ' .ixpc-mi{display:flex;gap:8px;align-items:center;border:0;text-align:left;padding:7px 10px;border-radius:4px;background:transparent;color:#FFFFFF;font-size:12px}',
+      ' .ixpc-mi:hover,' + R + ' .ixpc-mi:focus{background:#3A3E46}',
+      ' .ixpc-mi i{width:12px;font-style:normal;color:#C4A35A}',
+      ' .ixpc-mi.is-on{font-weight:700}',
+      ' .ixpc-under{display:flex;flex-direction:column;gap:8px;align-items:flex-start;color:#E8E3D8}',
+      ' .ixpc-under .ixpp-panel{background:#FFFFFF;color:#22252B;width:100%}',
+      ' .ixpc-note{font-size:12px;color:#75706A}',
+      ' .ixpc-under .ixpc-note{color:#C9C3B7}',
+      ' .ixpc-msg{padding:24px;font-size:13px;color:#3A3E46;line-height:1.5}',
+      ' .ixpc-msg.is-bad{color:#A8322D}',
+      ' .ixpc-dots i{display:inline-block;width:6px;height:6px;margin-right:3px;border-radius:50%;background:#C4A35A;animation:ixpcDot 1s infinite}',
+      ' .ixpc-dots i:nth-child(2){animation-delay:.15s}',
+      ' .ixpc-dots i:nth-child(3){animation-delay:.3s}',
+      ' .ixpc-seg{margin-left:auto;display:flex}',
+      ' .ixpc-segb{height:30px;padding:0 12px;font-size:12px;font-weight:700;border:1px solid #D9D2C3;background:#FFFFFF;color:#22252B}',
+      ' .ixpc-segb:first-child{border-radius:6px 0 0 6px}',
+      ' .ixpc-segb:last-child{border-radius:0 6px 6px 0}',
+      ' .ixpc-segb.is-on{background:#22252B;border-color:#22252B;color:#FFFFFF}',
+      ' .ixpc-art{flex:1;overflow:auto;background:#FFFFFF;padding:24px 30px;border:2px solid transparent}',
+      ' .ixpc-art.is-changed{border-color:#C4A35A;box-shadow:0 0 0 4px rgba(196,163,90,.25)}',
+      ' .ixpc-a-h{margin:0 0 8px;font-family:var(--ix-font-display,Newsreader,Georgia,serif);font-weight:500;font-size:30px;line-height:1.12;color:#22252B}',
+      ' .ixpc-a-hnote{margin:-2px 0 12px;font-size:12px;color:#3A3E46}',
+      ' .ixpc-a-sub{margin:0 0 6px;font-size:15px;color:#3A3E46}',
+      ' .ixpc-a-by{margin:0 0 14px;font-size:12px;color:#5A5E66}',
+      ' .ixpc-a-body{font-family:Georgia,"Times New Roman",serif;font-size:15px;line-height:1.75;color:#22252B}',
+      ' .ixpc-a-body p{margin:0 0 12px}',
+      ' .ixpc-a-body h2,' + R + ' .ixpc-a-body h3{font-family:var(--ix-font-display,Georgia,serif);margin:18px 0 8px;line-height:1.25}',
+      ' .ixpc-fig{position:relative;display:block;margin:0 0 14px;line-height:0}',
+      ' .ixpc-fig img{display:block;max-width:100%;height:auto}',
+      ' .ixpc-fig.is-main img{width:100%}',
+      ' .ixpc-ftag{position:absolute;left:8px;top:8px;font-family:var(--ix-font-body,Sen,sans-serif);font-size:11px;line-height:1.3;font-weight:700;padding:3px 9px;border-radius:999px;background:#C4A35A;color:#22252B}',
+      ' .ixpc-fig.is-body .ixpc-ftag{background:#E4EEF4;color:#1F4E66}',
+      ' .ixpc-cut{text-decoration:line-through;text-decoration-color:#A8322D;color:#A8322D;background:#FBE6E4}',
+      ' .ixpc-add{text-decoration:underline;text-decoration-color:#2E6B8A;text-decoration-thickness:2px;color:#1F4E66;background:#E4EEF4}',
+      ' .is-flash{outline:3px solid #C4A35A;outline-offset:2px}',
+      ' .ixpc-use{margin-left:4px;border:1px solid #22252B;border-radius:999px;padding:0 8px;font-family:var(--ix-font-body,Sen,sans-serif);font-size:11px;line-height:18px;font-weight:700;vertical-align:1px;background:#FFFFFF;color:#22252B}',
+      ' .ixpc-use:hover{background:#22252B;color:#FFFFFF}',
+      ' .ixpc-banner{margin:0 0 12px;padding:8px 12px;border-radius:6px;font-size:12px;background:#F4EFE5;color:#22252B}',
+      ' .ixpc-banner.is-bad{background:#FDECE8;color:#A8322D}',
+      ' .ixpc-mail{width:100%;border:0;background:#FFFFFF}',
+      ' .ixpc-foot{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 24px;min-height:52px;background:#C4A35A;color:#22252B;font-size:13px}',
+      ' .ixpc-made{padding:2px 10px;border-radius:999px;background:#FFFFFF;font-size:12px}',
+      ' .ixpc-next{margin-left:auto;font-size:13px;font-weight:700}',
+      ' .ixpc-toast{position:fixed;left:50%;bottom:72px;transform:translateX(-50%);max-width:640px;padding:10px 16px;border-radius:6px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.35);background:#22252B;color:#FFFFFF;z-index:2}',
+      ' .ixpc-toast.is-success{background:#0F5C3F}',
+      ' .ixpc-toast.is-error{background:#A8322D}',
+      ' .ixpc-toast[hidden]{display:none}'
+    ];
+    var txt = rules.map(function (r) { return R + r; }).join('\n') + '\n@keyframes ixpcDot{0%,80%,100%{opacity:.25}40%{opacity:1}}';
+    s.textContent = txt.replace(/(background(?:-color)?:[^;}]+)(?=[;}])/g, '$1 !important');
+    document.head.appendChild(s);
+  }
+
+  window.IxPrintCompare = {
+    version: VERSION, file: FILE,
+    open: open, close: close,
+    isOpen: function () { return !!C; },
+    refresh: function () { if (C) { compute(); runMatch(); paint(); } },
+    // for tests: the word compare on its own
+    _diff: diff, _changesOf: changesOf, _norm: normW
+  };
+  console.log(TAG, 'loaded');
+})();
