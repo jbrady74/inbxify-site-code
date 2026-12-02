@@ -1,6 +1,20 @@
-/* ta-admaker-v4.12.52.js
+/* ta-admaker-v4.12.53.js
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
+   v4.12.53 (2 Dec 2026, Ad Maker Build S7 · Jeff: five look-alike "Effective Construction Home Remodeling · Banner · at
+     Start" rows under In Ad Maker; "build" on the four changes) — ONE JOB PER CUSTOMER AND SHAPE. JS only; CSS stays v4.12.16.
+     · Make <shape> on the board (and Quill's link with a shape) opens the customer's unsaved job of that shape if there
+       is one: its tab, or its In Ad Maker draft. It no longer starts a second job each click (the job id carried the
+       click's time, so every click made a new one). Edit in Ad Maker on a version reuses that version's job the same
+       way. + New still starts a new job, for a second ad of the same shape.
+     · A job is kept in the browser only once it has been worked on: a click or typing inside it (S.touched), gone past
+       Start, or a text ad with words. A job that came from the board with its customer and shape picked, and was
+       never touched, is not kept; closing its tab just closes it. A kept job that turns out untouched is taken off.
+     · On load, In Ad Maker drafts still at Start, never touched, with no source of their own (only saved ads picked)
+       and no words are removed (the S6 drafts never recorded touched).
+     · Each In Ad Maker row says what is in the job and when it was started: "Banner · at Fine-tune · from WLN
+       December 2026 p. 12 · started Dec 2, 6:41 am · last worked 7:02 am"; a text ad shows the start of its Title.
+     HARDCODING: HC-P-AMS6-6 AS_WORDS gains line/dLine with {what} and {start}.
    v4.12.52 (2 Dec 2026, Ad Maker Build S7, after Test 27): names CSS v4.12.16, where a finished step stays dark green
      with its check mark (Jeff: "when you're on write, both the 1 and the 2 are green"). JS otherwise as v4.12.51
      (never merged; same branch, PR #228).
@@ -1304,7 +1318,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.52', CSS_FILE = 'ta-admaker-v4.12.16.css';
+  var VERSION = '4.12.53', CSS_FILE = 'ta-admaker-v4.12.16.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.2 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -5649,7 +5663,7 @@
   function printRun(r) { return r ? { pdfUrl: r.pdfUrl || '', pdfPage: r.pdfPage || r.page || 1, page: r.page || r.pdfPage || '', box: r.box || null, size: r.size || '', issue: r.issueName || r.issueKey || r.issue || '' } : null; }
   function printWhere(r, short) { if (!r) return ''; var sz = PRINT_W.size[String(r.size || '').toLowerCase()] || ''; return (r.issue || 'Print issue') + (r.page ? (short ? ' p. ' : ' · page ') + r.page : '') + (!short && sz ? ' · ' + sz : ''); }
   function adsTextJob(c, v, rq, kind) {   // the board's Make text ad / Edit in Ad Maker on a text ad: a job straight on Write
-    var it = { kind: 'needed', id: 'board-' + c.id + '-text-' + (v ? v.id : 'new') + '-' + Date.now(), custId: c.id, shape: 'text', title: c.name, what: shapeLabel('text'), m: kind === 'make' ? 'From the Ads board' : 'Edit in Ad Maker', q: '', coming: false };
+    var it = { kind: 'needed', id: 'board-' + c.id + '-text-' + (v ? v.id : 'new'), custId: c.id, shape: 'text', title: c.name, what: shapeLabel('text'), m: kind === 'make' ? 'From the Ads board' : 'Edit in Ad Maker', q: '', coming: false };
     openJob(it, function () {
       S.shape = 'text'; S.shapeLock = 'text'; S.startNote = '';
       if (rq) S.req = rq;
@@ -6004,9 +6018,10 @@
   function adsAction(a) {
     var c = a.customer, sh = a.shape, v = a.version, rq = a.request || null;   // v4.12.0: a request row passes its request
     if (!(sh === 'banner' || sh === 'sidebar' || sh === 'splash' || sh === 'text')) { toast(shapeLabel(sh) + ' ads are made in a tool that is coming.', 'err'); return; }
+    if (reuseJob(c.id, sh, v ? 'board-' + c.id + '-' + sh + '-' + v.id : '', rq)) return;   // v4.12.53: one job per customer and shape
     A.tab = 'maker'; adsShowTab();
     if (sh === 'text') { adsTextJob(c, v, rq, a.kind); return; }   // v4.12.51
-    var it = { kind: 'needed', id: 'board-' + c.id + '-' + sh + '-' + (v ? v.id : 'new') + '-' + Date.now(), custId: c.id, shape: sh, title: c.name, what: shapeLabel(sh), m: a.kind === 'make' ? 'From the Ads board' : 'Edit in Ad Maker', q: '', coming: false };
+    var it = { kind: 'needed', id: 'board-' + c.id + '-' + sh + '-' + (v ? v.id : 'new'), custId: c.id, shape: sh, title: c.name, what: shapeLabel(sh), m: a.kind === 'make' ? 'From the Ads board' : 'Edit in Ad Maker', q: '', coming: false };
     openJob(it, function () {
       S.shape = sh; S.mode = 'canva'; S.srcChip = 'saved'; S.srcs = [];
       var vs = versionsOf(c.id), cur = null;
@@ -6104,7 +6119,7 @@
   var AS_WORDS = {   // HC-P-AMS6-6 · shared words (ASF Rethink, 28 Nov): Drafts, Finish, Discard draft
     head: 'In Ad Maker', sub: 'not in Canva yet · kept in this browser', pill: 'In Ad Maker', dHead: 'Dormant', dSub: 'untouched for 60 days · deleted 180 days later', dPill: 'Dormant',
     finish: 'Finish this ad', discard: 'Discard draft', ask: 'Discard this draft?', yes: 'Yes, discard', no: 'Keep it', gone: 'Draft discarded.',
-    line: '{shape} · at {step} · last worked on {on}', dLine: '{shape} · at {step} · last worked on {on} · deleted after {end}', noShape: 'No shape yet', old: 'Saved by an older Ad Maker; it cannot be reopened.',
+    line: '{shape} · at {step}{what} · started {start} · last worked {on}', dLine: '{shape} · at {step}{what} · started {start} · last worked {on} · deleted after {end}',   // v4.12.53 noShape: 'No shape yet', old: 'Saved by an older Ad Maker; it cannot be reopened.',
     noIdb: 'This browser cannot keep Ad Maker jobs (no IndexedDB), so a reload loses them.'
   };
   function asOpen() {
@@ -6157,14 +6172,50 @@
   function asImg(src) { return new Promise(function (ok) { var i = new Image(); i.crossOrigin = /^https?:/i.test(src) ? 'anonymous' : null; i.onload = function () { ok(i); }; i.onerror = function () { ok(null); }; i.src = src; }); }
   // ── which jobs are kept ──
   function asKeyOf(s) { if (!s.asKey) s.asKey = 'j' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); return s.asKey; }
-  function asWorth(s) { return !!(s && s.sel && (s.custId || (s.srcs && s.srcs.length) || s.shape)); }
+  function asWorth(s) { return !!(s && s.sel && (s.touched || (s.screen && s.screen !== 'start' && s.shape !== 'text') || (s.txa && (s.txa.title || s.txa.text || s.txa.meta)))); }   // v4.12.53: worked on, not merely opened
   function asPast(s) { return !!(s && ((s.canva && s.canva.job) || s.screen === 'canva' || s.screen === 'check' || s.screen === 'fixdone' || (s.saving && s.saving.done && !s.saving.err))); }   // reached Canva, or saved
   function asSchedule() { if (AS.restoring) return; clearTimeout(AS.timer); AS.timer = setTimeout(function () { asSaveJob(S); }, 1200); }
+  // v4.12.53 · telling kept jobs apart, and leaving untouched ones out
+  function asStarted(r) { var m = /^j([0-9a-z]{8})/.exec((r && r.key) || ''), t = m ? parseInt(m[1], 36) : NaN; return isNaN(t) ? (r && r.savedAt) || '' : new Date(t).toISOString(); }   // the key carries the time it was first kept
+  function asWhen(v, sameDayAs) {   // "Dec 2, 6:41 am"; only the time when it is the same day as sameDayAs
+    var d = new Date(v || ''); if (isNaN(d)) return '';
+    var tm = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }).toLowerCase(), b = new Date(sameDayAs || '');
+    return !isNaN(b) && b.toDateString() === d.toDateString() ? tm : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ', ' + tm;
+  }
+  function asWhat(s) {   // what is in the job, in a few words
+    if (s.shape === 'text') { var tt = s.txa && String(s.txa.title || '').trim(); return tt ? '“' + (tt.length > 40 ? tt.slice(0, 38) + '…' : tt) + '”' : ''; }
+    var src = (s.srcs || []).filter(Boolean)[0]; if (!src || !src.name) return s.drop && s.drop.name ? 'from ' + s.drop.name : '';
+    var n = (s.srcs || []).filter(Boolean).length; return 'from ' + src.name + (n > 1 ? ' +' + (n - 1) : '');
+  }
+  function asUntouched(r) {   // a kept job that is still at Start, never touched, with nothing of its own added
+    if (!r || r.fmt !== AS.fmt) return false;
+    var d = r.data || {}, st = r.step || '';
+    if (d.touched) return false;
+    if (st && st !== STEP_NAMES[0] && st !== TXA_WORDS.steps[0]) return false;
+    if (r.txa && (r.txa.title || r.txa.text || r.txa.meta)) return false;
+    if (d.drop) return false;
+    return !(d.srcs || []).some(function (x) { return x && x.kind && x.kind !== 'version'; });
+  }
+  // v4.12.53 · one job per customer and shape: Make on the board opens the one already started
+  function sameJob(custId, sh, sel) {
+    var i, j; for (i = 0; i < JOBS.length; i++) { j = JOBS[i]; if (sel ? j.sel === sel : (j.custId === custId && j.shape === sh && !asPast(j) && !/^board-.*-(?!new$)[0-9a-f]{24}$/.test(j.sel || ''))) return { job: j }; }
+    var L = AS.list || [];
+    for (i = 0; i < L.length; i++) { var r = L[i]; if (r.fmt !== AS.fmt) continue; if (sel ? r.sel === sel : (r.custId === custId && r.shape === sh && !/^board-.*-(?!new$)[0-9a-f]{24}$/.test(r.sel || ''))) return { key: r.key }; }
+    return null;
+  }
+  function reuseJob(custId, sh, sel, rq) {   // true when an existing job was opened
+    var f = sameJob(custId, sh, sel); if (!f) return false;
+    var attach = function (j) { if (rq && j && !j.req) { j.req = rq; render(); } };
+    A.tab = 'maker'; adsShowTab();
+    if (f.job) { setTimeout(function () { if (!mount()) return; railOpen = false; switchTo(f.job); attach(f.job); }, 0); }
+    else asFinish(f.key, attach);
+    return true;
+  }
   function asSaveJob(s) {
     if (!s || !s.sel || AS.restoring) return Promise.resolve();
     if (asPast(s)) return s.asKey ? asDel(s.asKey) : Promise.resolve();
     if (s.asKey && AS.gone[s.asKey]) s.asKey = '';   // v4.12.24: taken off earlier, back before Canva: a new key
-    if (!asWorth(s)) return Promise.resolve();
+    if (!asWorth(s)) return s.asKey ? asDel(s.asKey) : Promise.resolve();   // v4.12.53: an untouched job is not kept
     if (busyWord(s) || (s.saving && !s.saving.done)) { asSchedule(); return Promise.resolve(); }   // wait until the job is quiet
     var key = asKeyOf(s), blobs = { fresh: [], refs: [] }, data = {};
     Object.keys(s).forEach(function (k) { if (SHARED_KEYS.indexOf(k) > -1 || AS_SKIP[k]) return; var e = asEnc(s[k], key, blobs, []); if (e !== undefined) data[k] = e; });
@@ -6175,7 +6226,7 @@
       .then(function (r) {
         if (AS.gone[key] || asPast(s)) return;   // v4.12.24: taken off (or reached Canva) while this save was being made
         var pairs = r[0].filter(function (p) { return p[1]; });
-        var rec = { key: key, fmt: AS.fmt, pub: pg.pub, ta: pg.ta, sel: s.sel || '', custId: s.custId || '', custName: c ? c.name : '', shape: s.shape || '', step: stepWordOf(s), savedAt: now, front: s === S, open: JOBS.indexOf(s) > -1, thumb: s.shape === 'text' ? '' : (r[1] || ''), txa: s.shape === 'text' && s.txa ? { title: s.txa.title || '', text: s.txa.text || '', meta: s.txa.meta || '' } : null, blobIds: blobs.refs.filter(function (id, i, a) { return a.indexOf(id) === i; }), data: data };
+        var rec = { key: key, fmt: AS.fmt, pub: pg.pub, ta: pg.ta, sel: s.sel || '', custId: s.custId || '', custName: c ? c.name : '', shape: s.shape || '', step: stepWordOf(s), savedAt: now, front: s === S, open: JOBS.indexOf(s) > -1, thumb: s.shape === 'text' ? '' : (r[1] || ''), txa: s.shape === 'text' && s.txa ? { title: s.txa.title || '', text: s.txa.text || '', meta: s.txa.meta || '' } : null, what: asWhat(s), blobIds: blobs.refs.filter(function (id, i, a) { return a.indexOf(id) === i; }), data: data };
         return asTx(['jobs', 'blobs'], 'readwrite', function (t) {
           var bs = t.objectStore('blobs'); pairs.forEach(function (p) { bs.put(p[1], p[0]); });
           var js = t.objectStore('jobs'), g = js.get(key);
@@ -6212,6 +6263,7 @@
         if (asAge(r) > AS.activeDays + AS.dormantDays) { asDel(r.key); return; }   // 60 days active, then 180 dormant
         if (r.pub && pg.pub && r.pub !== pg.pub) return;   // another publisher's page
         if (r.ta && pg.ta && r.ta !== pg.ta) return;
+        if (asUntouched(r)) { asDel(r.key); return; }   // v4.12.53: opened, never worked on
         var m = Object.assign({}, r); delete m.data; mine.push(m);
       });
       AS.list = mine; adsDraftsRender(); if (A.board && A.board.rerender) A.board.rerender();
@@ -6239,11 +6291,11 @@
       }, function (e) { AS.restoring = false; throw e; });
   }
   // ── Task list actions ──
-  function asFinish(key) {
+  function asFinish(key, then) {   // v4.12.53: then(job) once it is open
     var r = (AS.list || []).filter(function (x) { return x.key === key; })[0]; if (!r) return;
     if (r.fmt !== AS.fmt) { toast(AS_WORDS.old, 'err'); return; }
     A.tab = 'maker'; adsShowTab();
-    var go = function (j) { if (!mount()) return; railOpen = false; switchTo(j); asSaveJob(j); };   // saving it again wakes a dormant job
+    var go = function (j) { if (!mount()) return; railOpen = false; switchTo(j); asSaveJob(j); if (then) then(j); };   // saving it again wakes a dormant job
     var j = asJobByKey(key); if (j) { go(j); return; }
     asAllRecs().then(function (recs) { var rec = recs.filter(function (x) { return x.key === key; })[0]; if (!rec) throw new Error('The draft is no longer in this browser.'); return asRestore(rec, true); })
       .then(go).catch(function (e) { toast('The draft did not open: ' + ((e && e.message) || e), 'err'); });
@@ -6264,7 +6316,7 @@
     var DW = AS_WORDS;
     return list.map(function (r) {
       var k = esc(r.key), old = r.fmt !== AS.fmt, end = new Date(new Date(r.savedAt).getTime() + (AS.activeDays + AS.dormantDays) * 86400000);
-      var line = old ? esc(DW.old) : esc(fillW(dormant ? DW.dLine : DW.line, { shape: r.shape ? shapeLabel(r.shape) : DW.noShape, step: r.step || 'Start', on: fmtDate(r.savedAt), end: fmtDate(end) }));
+      var line = old ? esc(DW.old) : esc(fillW(dormant ? DW.dLine : DW.line, { shape: r.shape ? shapeLabel(r.shape) : DW.noShape, step: r.step || 'Start', what: r.what ? ' \u00b7 ' + r.what : '', start: asWhen(asStarted(r)), on: asWhen(r.savedAt, asStarted(r)), end: fmtDate(end) }));   // v4.12.53
       var acts = AS.ask === r.key ? '<span class="q">' + DW.ask + '</span><button type="button" class="ix-btn ix-btn--danger ta-ads-drbtn" data-ads="asDiscardYes" data-v="' + k + '">' + DW.yes + '</button><a href="#" class="ta-ads-drx" data-ads="asDiscardNo">' + DW.no + '</a>'
         : (old ? '' : '<button type="button" class="ix-btn ix-btn--secondary ta-ads-drbtn" data-ads="asFinish" data-v="' + k + '">' + DW.finish + '</button>') + '<a href="#" class="ta-ads-drx" data-ads="asDiscard" data-v="' + k + '">' + DW.discard + '</a>';
       return '<div class="ta-ads-drrow' + (AS.ask === r.key ? ' asking' : '') + '"><span class="tx"><span class="cu" title="' + esc(r.custName || '') + '">' + esc(r.custName || W.newC) + '</span><span class="l2">' + line + '</span></span>' +
@@ -6366,7 +6418,7 @@
     if (q.admaker === 'open' && /^[0-9a-f]{24}$/.test(q.request || '')) A.deepReq = q.request;
     adsRender();
     if (q.admaker === 'open' && q.customer && !A.deepReq) setTimeout(function () {   // v4.12.0: a request link opens its request instead (adsDeepReq)
-      var c0 = custById(q.customer); if (c0) openJob({ kind: 'needed', id: 'deep-' + Date.now(), custId: c0.id, shape: q.shape || '', title: c0.name, what: q.shape ? shapeLabel(q.shape) : 'Ad', m: 'Opened from Quill', q: '', coming: false }); }, 400);
+      var c0 = custById(q.customer); if (c0 && q.shape && reuseJob(c0.id, q.shape, '', null)) return; if (c0) openJob({ kind: 'needed', id: 'deep-' + c0.id + '-' + (q.shape || 'any'), custId: c0.id, shape: q.shape || '', title: c0.name, what: q.shape ? shapeLabel(q.shape) : 'Ad', m: 'Opened from Quill', q: '', coming: false }); }, 400);
     return true;
   }
   function adsWire() {
@@ -6492,6 +6544,7 @@
     var act = t.getAttribute('data-act');
     if (t.hasAttribute('data-na')) { var it = needsAll().all.filter(function (x) { return x.id === t.getAttribute('data-na'); })[0]; if (!it) return; if (it.err) { loadNeeds().then(render); render(); return; }   // v4.10.5: a Could-not-read row reads again
       openJob(it, it.kind === 'sent' ? function () { openFix(it); } : null); return; }   // v2.8.0
+    if (S.sel) S.touched = true;   // v4.12.53: worked on (kept in the browser from now on)
     if (t.hasAttribute('data-shape')) { changeShape(t.getAttribute('data-shape')); return; }   // v2.8.3
     if (t.hasAttribute('data-fw')) { var fw = itemById(+t.getAttribute('data-fw')); if (fw) setForward(fw); render(); return; }
     if (t.hasAttribute('data-src')) { S.src = t.getAttribute('data-src'); S.drop = null; S.box = null; S.boxed = false; S.fromVersion = ''; render(); return; }
@@ -7025,6 +7078,7 @@
   }
   function onInput(e) {
     var t = e.target;
+    if (S.sel) S.touched = true;   // v4.12.53
     if (t.matches('[data-txa]')) { txaLive(t.getAttribute('data-txa'), t.value); return; }   // v4.12.29: the text ad's fields
     if (t.matches('[data-mt]')) { var mfx = S.ed && forward(), mm = magicEl(mfx, t.getAttribute('data-mt')); if (mm) { if (!t._hist) { pushHist(); t._hist = true; } if (!mm.live) makeLive(mfx, mm); mm.txt = t.value; repaint(mfx); } return; }   // v4.10.0: undoable · v4.10.1: printed words become type
     if (t.matches('[data-mtbox]')) {   // v4.10.1: a box's lines, one per row
@@ -7065,6 +7119,7 @@
   }
   function onChange(e) {
     var t = e.target;
+    if (S.sel) S.touched = true;   // v4.12.53
     if (t.id === 'am-cust') { S.custId = t.value; S.src = ''; S.changeCust = false; S.col = { main: '', accent: '' }; S.logoNewUrl = ''; S.logoNewImg = null; S.logoSwap = false; S.logoSwapKeep = false; render(); return; }
     if (t.id === 'am-srctype') { S.srcType = t.value; render(); return; }   // v2.7.1
     if (t.matches('[data-tile]')) { var tl = tileById(t.getAttribute('data-tile')); if (tl) { setTileRole(tl, t.value); applyTiles(); } render(); return; }   // v4.2.0
