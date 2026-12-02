@@ -1,4 +1,7 @@
-/* ta-cadence-board-v0.7.46.js
+/* ta-cadence-board-v0.7.47.js
+   ── v0.7.47 (2 Dec 2026, Ad Maker Build S7 · Step 3, after Test 33) — CSS v0.6.44: the Hide · Done column holds
+      Cancel and both ticks on one line (a staged row stacked them, pushing Hide under). JS otherwise as v0.7.46
+      (never merged; same branch, PR #240).
    ── v0.7.46 (2 Dec 2026, Ad Maker Build S7 · Step 3) — DONE WITH THIS, PER ROW ──
    Ruled (Jeff, S6 30 Nov: "it should close the item, not the page"; S7 2 Dec, canvas artboard "Step 3 · Allocator:
    Done with this, per row": "design is fine"). Every row, of any type, gets a Done tick beside Hide:
@@ -2414,7 +2417,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.7.46';
+  var VERSION = '0.7.47';
   var TAG = '[cadence-board v' + VERSION + ']';
 
   var RAIL_PX = 44;           // D-CB-3 — matches the mockup lock
