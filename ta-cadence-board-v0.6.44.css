@@ -1,4 +1,5 @@
-/* ta-cadence-board-v0.6.43.css */
+/* ta-cadence-board-v0.6.44.css */
+/* v0.6.44 (2 Dec 2026, Ad Maker Build S7 · Step 3, Jeff after Test 33: "when you click done, the hide gets pushed underneath"): the Hide · Done column is wide enough for Cancel and both ticks on one line (was 76px, which stacked a staged row into a column). With ta-cadence-board v0.7.47. Token values only; nothing else changed. */
 /* ============================================================
    ta-cadence-board-v0.6.43.css
    INBXIFY T-A — Print Issue Allocator · LAYOUT ONLY
@@ -2034,3 +2035,9 @@
   text-decoration: line-through; opacity: .75;
 }
 .ixcb-root .ixcb-saved--wrap .ixcb-cx { align-self: center; margin-left: 4px; }
+
+/* v0.6.44 · Hide · Done: Cancel and both ticks on one line */
+.ixcb-root .ixcb-sl-tbl col.ixcb-c-term { width: 176px !important; }
+.ixcb-root td.ixcb-term .ixcb-tbox, .ixcb-root td.ixcb-term .ixcb-tbox:has(.ixcb-cx) { flex-direction: row; flex-wrap: nowrap; align-items: center; justify-content: flex-end; gap: 10px; white-space: nowrap; }
+.ixcb-root td.ixcb-term .ixcb-tbox .ixcb-cx { margin-right: 0; }
+.ixcb-root .ixcb-sl-tbl th.ixcb-term { white-space: nowrap; }

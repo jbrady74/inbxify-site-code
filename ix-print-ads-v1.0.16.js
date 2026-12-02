@@ -1,4 +1,8 @@
-/* ix-print-ads-v1.0.15.js
+/* ix-print-ads-v1.0.16.js
+   v1.0.16 (2 Dec 2026, Ad Maker Build S7 · Step 3): THE PRINT ADS TABLE GETS A DONE COLUMN. JS + CSS v1.0.9.
+     · table(rows, { done }) — the board (ta-cadence-board v0.7.46) passes done(row) → the Done cell (its own tick,
+       staged and saved by the board like Hide). The column sits before the chevron. A click on that cell does not
+       open the row. A saved Done print ad leaves this table for the board's Done band.
    ════════════════════════════════════════════════════════════════
    INBXIFY ix series — PRINT ADS INVENTORY (shared)
    v1.0.15 (2 Dec 2026, Ad Maker Build S7 · Step 1, Jeff: "build" on the canvas "Ad Maker S7 · Text ads from print"):
@@ -120,7 +124,7 @@
 (function () {
   'use strict';
   if (window.IxPrintAds) return;
-  var VERSION = '1.0.15', TAG = '[ix-print-ads v' + VERSION + ']';
+  var VERSION = '1.0.16', TAG = '[ix-print-ads v' + VERSION + ']';
   var FP_SAME = 10, FP_ASK = 20;                                         // HC-P-AMS6-17
   var TASK_SHAPES = ['banner', 'sidebar'];                               // HC-P-AMS6-18: the guess for a display ad
   var SHAPES = [['banner', 'Banner'], ['sidebar', 'Sidebar'], ['text', 'Text ad']];   // v1.0.10: the chips (ix-sales /ads/request shapes)
@@ -152,7 +156,7 @@
     submitNote: 'Submit saves this row only.', pageWait: 'Opening the page\u2026', boxAi: 'Finding the ad on the page\u2026',
     boxHint: 'Drag the box or its corners to fit the ad, or draw a new one.', boxNone: 'Draw a box round the ad.',
     boxBy: { ai: 'Suggested box', size: 'Suggested box', guess: 'Move me onto the ad', you: 'Your box', saved: 'Saved box' },
-    readAt: 'Read at intake:', colPg: 'Pg', colCust: 'Customer', colChk: 'Checked', title: 'Print ads', titleSub: 'in page order \u00b7 open one to box it and settle the customer',
+    readAt: 'Read at intake:', colPg: 'Pg', colCust: 'Customer', colChk: 'Checked', colDone: 'Done', title: 'Print ads', titleSub: 'in page order \u00b7 open one to box it and settle the customer',
     progress: '{d} of {n} print ads checked', noNext: 'All print ads on this issue are checked.',
     tabTitle: 'Print ads', tabSub: 'one tile per ad, newest first \u00b7 when the same ad runs again, its issue is added to the tile',
     tabNone: 'No print ads kept for this customer yet. They are kept from the Allocator on the Print Issues tab.',
@@ -418,13 +422,13 @@
       '<span class="ixpa-chev">' + (open ? '\u25B4' : '\u25BE') + '</span></button>';
   }
   // v1.0.4 · the print ads' own table (the board puts it under its main table)
-  function table(rows) {
+  function table(rows, o) {   // v1.0.16: o.done(row) → the board's Done cell
     if (!A.loaded) loadAlloc();
-    A.rows = rows || A.rows;
+    A.rows = rows || A.rows; var dn = o && typeof o.done === 'function' ? o.done : null, cols = dn ? 6 : 5;
     var h = '<div class="ixpa-tw ix-own"><div class="ixpa-twh"><b>' + esc(W.title) + '</b><span class="ixpa-note">' + esc(W.titleSub) + '</span><span class="ixpa-sp"></span>' + progressHtml() + '</div>';
     if (A.err) h += '<div class="ixpa-err" style="padding:8px 14px">' + esc(A.err) + '</div>';
-    h += '<table class="ixpa-t"><colgroup><col class="ixpa-c-pg"><col class="ixpa-c-cu"><col class="ixpa-c-tg"><col class="ixpa-c-ck"><col class="ixpa-c-cv"></colgroup>' +
-      '<thead><tr><th>' + esc(W.colPg) + '</th><th>' + esc(W.colCust) + '</th><th></th><th class="ixpa-ckh">' + esc(W.colChk) + '</th><th></th></tr></thead><tbody>';
+    h += '<table class="ixpa-t"><colgroup><col class="ixpa-c-pg"><col class="ixpa-c-cu"><col class="ixpa-c-tg"><col class="ixpa-c-ck">' + (dn ? '<col class="ixpa-c-dn">' : '') + '<col class="ixpa-c-cv"></colgroup>' +
+      '<thead><tr><th>' + esc(W.colPg) + '</th><th>' + esc(W.colCust) + '</th><th></th><th class="ixpa-ckh">' + esc(W.colChk) + '</th>' + (dn ? '<th class="ixpa-dnh">' + esc(W.colDone) + '</th>' : '') + '<th></th></tr></thead><tbody>';
     A.rows.forEach(function (r) {
       var e = editOf(r), ch = chipOf(e), c = A.checks[r.id], open = A.open === r.id;
       var name = e.cust ? (custName(e.cust) || (c && c.customerName) || '') : (r.customer || r.name || '');
@@ -433,8 +437,9 @@
         '<td class="ixpa-cuc"><span class="ixpa-cn">' + esc(name || '\u2014') + '</span></td>' +
         '<td><span class="ixpa-chip ixpa-chip--' + ch[0] + '">' + esc(ch[1]) + '</span></td>' +
         '<td class="ixpa-ckc">' + (c ? '<span class="ixcb-ax-dot ixpa-dot" role="img" aria-label="Checked" title="Checked' + (c.keep ? ', kept on the customer' : '') + '">\u2713</span>' : '') + '</td>' +
+        (dn ? '<td class="ixpa-dnc ixpa-dn">' + dn(r) + '</td>' : '') +
         '<td class="ixpa-cvc">' + (open ? '\u25B4' : '\u25BE') + '</td></tr>';
-      if (open) h += '<tr class="ixpa-tr"><td colspan="5"><div class="ixpa-panel ix-own" data-ixpa-panel="' + esc(r.id) + '"></div></td></tr>';
+      if (open) h += '<tr class="ixpa-tr"><td colspan="' + cols + '"><div class="ixpa-panel ix-own" data-ixpa-panel="' + esc(r.id) + '"></div></td></tr>';
     });
     return h + '</tbody></table></div>';
   }
@@ -881,6 +886,7 @@
   }
 
   document.addEventListener('click', function (ev) {
+    if (ev.target.closest && ev.target.closest('.ixpa-dn')) return;   // v1.0.16: the Done cell is the board's
     var t = ev.target.closest && ev.target.closest('[data-ixpa]'); if (!t) return;
     var act = t.getAttribute('data-ixpa'), id = t.getAttribute('data-id');
     if (act.indexOf('tab-') === 0) return;   // the client page's tab handles its own
