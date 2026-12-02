@@ -12,6 +12,8 @@
        60 / 300 characters; one second ask if an answer runs over). The words land in the fields with the gold edge;
        Cancel changes empties them. "Read the print ad again" replaces them. If the fields already hold words (an edit,
        or a job brought back by autosave), the ad is shown but not read until "Read the print ad" is clicked.
+     · Every text ad job gets the card: from the board straight on Write, and from Start (+ New, a Not started queue
+       row) when Next: write the text ad is clicked.
      · No print ad linked (a Portal request, a sold space, + New): the card lists the customer's print ads on file
        (ix-print-ads tilesFor); a pick is read at once. None on file: no card, Write as before.
      · A linked print ad that cannot be opened: the card says why, and still lists the customer's other print ads.
@@ -5662,14 +5664,13 @@
   function txaPrintFind() {
     var t = S.txa, P = t && t.print; if (!P || PRINT_BUSY.get(P)) return;
     if (!window.IxPrintAds || !IxPrintAds.checks || !IxPrintAds.cut) { P.state = 'hidden'; render(); return; }   // ix-print-ads v1.0.15 is not on the page
-    var cid = S.custId; PRINT_BUSY.set(P, 'find'); P.state = 'find'; P.err = ''; render();
+    var cid = S.custId, job = S; PRINT_BUSY.set(P, 'find'); P.state = 'find'; P.err = ''; render();
     (P.reqId ? IxPrintAds.checks().then(function (rows) { return (rows || []).filter(function (r) { return r.task && (r.task.requestIds || []).indexOf(P.reqId) > -1 && r.box && r.pdfUrl; })[0] || null; }) : Promise.resolve(null))
       .then(function (row) {
-        PRINT_BUSY.delete(P);
-        if (row) { P.run = printRun(row); txaPrintCut(true); return; }
-        txaPrintTiles(cid, function (n) { P.state = n ? 'pick' : 'hidden'; });
+        if (row) { PRINT_BUSY.delete(P); P.run = printRun(row); withS(job, function () { txaPrintCut(true); }); return; }
+        withS(job, function () { txaPrintTiles(cid, function (n) { PRINT_BUSY.delete(P); P.state = n ? 'pick' : 'hidden'; }); });   // still busy until the tiles answer
       })
-      .catch(function (e) { PRINT_BUSY.delete(P); P.state = 'err'; P.err = fillW(PRINT_WORDS.cantOpen, { msg: (e && e.message) || String(e) }); txaPrintTiles(cid); render(); });
+      .catch(function (e) { PRINT_BUSY.delete(P); P.state = 'err'; P.err = fillW(PRINT_WORDS.cantOpen, { msg: (e && e.message) || String(e) }); withS(job, function () { txaPrintTiles(cid); }); render(); });
   }
   function txaPrintTiles(cid, then) {   // the customer's print ads on file, each with a boxed page
     var P = S.txa && S.txa.print; if (!P) return;
@@ -5683,13 +5684,13 @@
   }
   function txaPrintCut(thenRead) {
     var t = S.txa, P = t && t.print; if (!P || !P.run || PRINT_BUSY.get(P)) return;
-    var cid = S.custId; PRINT_BUSY.set(P, 'cut'); P.state = 'cut'; P.err = ''; render();
+    var cid = S.custId, job = S; PRINT_BUSY.set(P, 'cut'); P.state = 'cut'; P.err = ''; render();
     IxPrintAds.cut(P.run, PRINT_CUT_W).then(function (img) {
       PRINT_BUSY.delete(P); P.img = img;
       var has = !!(t.title || t.text || t.meta);
-      if (thenRead && !has) { txaPrintRead(); return; }
+      if (thenRead && !has) { withS(job, txaPrintRead); return; }
       P.state = 'ready'; render();
-    }, function (e) { PRINT_BUSY.delete(P); P.state = 'err'; P.err = fillW(PRINT_WORDS.cantOpen, { msg: (e && e.message) || String(e) }); P.img = ''; if (!P.tiles) txaPrintTiles(cid); render(); });
+    }, function (e) { PRINT_BUSY.delete(P); P.state = 'err'; P.err = fillW(PRINT_WORDS.cantOpen, { msg: (e && e.message) || String(e) }); P.img = ''; if (!P.tiles) withS(job, function () { txaPrintTiles(cid); }); render(); });
   }
   function txaPrintPick(i) {
     var P = S.txa && S.txa.print, x = P && P.tiles && P.tiles[i]; if (!x || PRINT_BUSY.get(P)) return;
@@ -6515,7 +6516,7 @@
       case 'srcCancel': S.src = ''; S.drop = null; S.box = null; S.fromVersion = ''; S.fromPiece = ''; render(); break;
       case 'clients': var lk = document.querySelector('.w-tab-link[data-w-tab="Clients"]'); if (lk) lk.click(); break;
       case 'toRead':
-        if (textMode()) { txaInit(); go('txa'); break; }   // v4.12.29
+        if (textMode()) { txaInit(); var nP = !S.txa.print; if (nP) S.txa.print = { reqId: S.req ? S.req.id : '', state: 'find', run: null, img: '', tiles: null, err: '', use: true, at: '' }; go('txa'); if (nP) txaPrintFind(); break; }   // v4.12.29 · v4.12.51: the print card on every text job
         absorbDrop();
         if (S.readKey && S.readKey === srcsKey() && !S.err && !S.reading) { go('read'); break; }   // v3.1.0: same sources: no second read
         S.readKey = srcsKey(); S.srcs.forEach(function (r) { r.snap = null; }); S.pool = null; S.srcAt = 0; useSource(S.srcs[0]);
