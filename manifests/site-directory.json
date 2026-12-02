@@ -2,6 +2,6 @@
   "page": "site-directory",
   "webflowPage": "DIRECTORIES Template (Directory)",
   "confirmed": true,
-  "head": [ "ix-shell-v1_0_25.css", "ix-directory-v1_1_6.css", "ix-site-ads-v1_0_8.css" ],
-  "body": [ "ix-title-design-v1.0.1.js", "ix-shell-v1_0_35.js", "ix-site-ads-v1_0_16.js", "ix-perf-site-v1.0.1.js", "ix-directory-v1_1_7.js" ]
+  "head": [ "ix-shell-v1_0_26.css", "ix-directory-v1_1_6.css", "ix-site-ads-v1_0_8.css" ],
+  "body": [ "ix-title-design-v1.0.1.js", "ix-shell-v1_0_36.js", "ix-site-ads-v1_0_16.js", "ix-perf-site-v1.0.1.js", "ix-directory-v1_1_7.js" ]
 }

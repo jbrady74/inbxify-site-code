@@ -1,4 +1,14 @@
-/* ix-shell-v1_0_25.css
+/* ix-shell-v1_0_26.css
+   v1.0.26 (2 Dec 2026, Local Domains S3): THE TITLE SWITCHER (pairs with ix-shell v1.0.36).
+     .ixs-tsw: the publisher strip above the nav (A); not .ixs-strip, which is the publisher strip inside the windows. Pale ground (Paper with 18% Main), Main words; the publisher's
+       name left in small capitals, the titles right, this one bold with a 3px Accent underline. 34px; it scrolls away
+       and the sticky nav stays. Phones (991px and narrower): 36px, the name and an "Our titles" toggle; the list
+       opens in place under the row (.ixs-open), 48px rows, this title marked with an Accent dot.
+     .ixs-more: "More from <publisher>" at the top of the footer (C): equal cards (112px, 96px on phones), three to a
+       row, left first; the name in the display face, the description cut to two lines; stacked on phones.
+     Everything else as v1.0.25.
+
+   ix-shell-v1_0_25.css
    v1.0.25 (1 Dec 2026, Local Domains S2b): ON A PHONE A WINDOW IS A PLAIN PAGE (pairs with ix-shell v1.0.34).
      Phones (max-width 991px): while a window is open (html.ixs-sheet) the rest of the site is hidden and the window
      sits in the page as normal content that scrolls with the page; its heading with the X stays at the top
@@ -635,3 +645,38 @@ html:not(.ixs-on) body > :not(#ix-root){ visibility: hidden; animation: ixs-reve
 /* v1.0.22 · footer sign in / log out: small text on the base line */
 #ix-root .ixs-fsign{ padding: 0; border: 0; background: transparent; font: inherit; color: rgba(255,255,255,.6); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 #ix-root .ixs-fsign:hover{ color: #fff; }
+
+/* ── v1.0.36 · the title switcher (Local Domains S3) ── */
+#ix-root .ixs-tsw{ flex: 0 0 auto; background: color-mix(in srgb, var(--ix-t-paper) 82%, var(--ix-t-main)); border-bottom: 1px solid color-mix(in srgb, var(--ix-t-main) 18%, transparent); }
+#ix-root .ixs-tsw-in{ width: min(var(--ixs-col), calc(100% - 40px)); height: 34px; margin: 0 auto; display: flex; align-items: center; gap: 28px; }
+#ix-root .ixs-tsw-p{ min-width: 0; font: 600 11px/1 var(--ixs-ui); letter-spacing: .22em; text-transform: uppercase; color: var(--ix-t-main); opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ix-root .ixs-tsw-l{ margin-left: auto; display: flex; gap: 28px; height: 100%; }
+#ix-root .ixs-tsw-l a{ position: relative; display: inline-flex; align-items: center; height: 100%; font: 500 13px/1 var(--ixs-ui); letter-spacing: .04em; color: var(--ix-t-main); white-space: nowrap; text-decoration: none; }
+#ix-root .ixs-tsw-l a:hover{ text-decoration: underline; text-underline-offset: 4px; }
+#ix-root .ixs-tsw-l a.ixs-here{ font-weight: 600; }
+#ix-root .ixs-tsw-l a.ixs-here::after{ content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--ix-t-accent); }
+#ix-root .ixs-tsw-l .ixs-ring{ border-color: var(--ix-t-main); border-right-color: transparent; }
+#ix-root .ixs-stog, #ix-root .ixs-spane{ display: none; }
+#ix-root .ixs-more{ width: min(var(--ixs-col), 100%); margin: 0 auto 32px; padding-bottom: 28px; border-bottom: 1px solid rgba(255,255,255,.14); }
+#ix-root .ixs-more-g{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+#ix-root .ixs-card{ height: 112px; display: flex; flex-direction: column; padding: 16px 18px; border-radius: var(--ixs-r); background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2); color: #fff; text-decoration: none; overflow: hidden; }
+#ix-root .ixs-card:hover{ background: rgba(255,255,255,.16); border-color: var(--ix-t-accent); }
+#ix-root .ixs-card b{ display: block; font: 600 21px/1.15 var(--ixs-display); color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ix-root .ixs-card span{ margin-top: 6px; font: 400 13.5px/1.45 var(--ixs-body); color: rgba(255,255,255,.8); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+#ix-root .ixs-card .ixs-ring{ border-color: var(--ix-t-accent); border-right-color: transparent; }
+@media (max-width: 991px){
+  #ix-root .ixs-tsw-in{ width: auto; height: 36px; padding: 0 18px; justify-content: space-between; gap: 12px; }
+  #ix-root .ixs-tsw-l{ display: none; }
+  #ix-root .ixs-stog{ display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; height: 100%; padding: 0; border: 0; background: transparent; font: 600 11px/1 var(--ixs-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--ix-t-main); white-space: nowrap; }
+  #ix-root .ixs-stog svg{ width: 13px; height: 13px; transition: transform .15s; }
+  #ix-root .ixs-tsw.ixs-open .ixs-stog svg{ transform: rotate(180deg); }
+  #ix-root .ixs-tsw.ixs-open .ixs-spane{ display: block; }
+  #ix-root .ixs-spane a{ display: flex; align-items: center; height: 48px; padding: 0 18px; border-top: 1px solid color-mix(in srgb, var(--ix-t-main) 12%, transparent); font: 500 15px/1 var(--ixs-ui); color: var(--ix-t-main); text-decoration: none; }
+  #ix-root .ixs-spane a.ixs-here{ font-weight: 600; }
+  #ix-root .ixs-spane a.ixs-here::before{ content: ""; flex: 0 0 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--ix-t-accent); margin-right: 12px; }
+  #ix-root .ixs-tsw:not([hidden]) + .ixs-nav.ixs-open .ixs-dim{ position: absolute; top: 100%; bottom: auto; height: 100vh; }   /* the dim starts under the nav, wherever the strip left it */
+  #ix-root .ixs-more{ width: auto; margin: 0 0 24px; padding-bottom: 22px; }
+  #ix-root .ixs-more-g{ grid-template-columns: 1fr; gap: 12px; }
+  #ix-root .ixs-card{ height: 96px; padding: 12px 14px; }
+  #ix-root .ixs-card b{ font-size: 19px; }
+}
