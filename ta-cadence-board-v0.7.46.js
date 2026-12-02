@@ -1,4 +1,16 @@
-/* ta-cadence-board-v0.7.45.js
+/* ta-cadence-board-v0.7.46.js
+   ── v0.7.46 (2 Dec 2026, Ad Maker Build S7 · Step 3) — DONE WITH THIS, PER ROW ──
+   Ruled (Jeff, S6 30 Nov: "it should close the item, not the page"; S7 2 Dec, canvas artboard "Step 3 · Allocator:
+   Done with this, per row": "design is fine"). Every row, of any type, gets a Done tick beside Hide:
+     · Hide stays as it was (Held: not now, can come back). Done means settled: taken what is needed, or nothing to
+       take. Done is a fifth Disposition on the ALLOCATIONS row, option "Done" (added by Jeff, 2 Dec), an operator
+       choice like Held (SLATE_MANUAL), so it does not follow assignment, and a Done row keeps its PubPlan assignment.
+     · Staged like Hide (gold edge, Cancel), saved with Save. The two ticks clear each other.
+     · Saved Done rows drop into one Done band at the very bottom, collapsed (S.slateDoneOpen); unticking a row in it
+       reopens it. The Hidden band and the Hidden filter cover Held and Not for NL only.
+     · Ad rows (house ads, and print ads once Done) carry the Done tick too. Live print ads are in ix-print-ads' own
+       table: this board hands it the Done cell (IxPrintAds.alloc.table(rows, { done })), ix-print-ads v1.0.16.
+   HARDCODING: HC-P-AMS7-7 the words "Done", "Done · N items · untick Done to reopen one".
    ── v0.7.45 (1 Dec 2026) — SCENARIO I THROUGH IxIntakeRead ──
    A headless test browser reloading the live TA Studio burned ~1,000 Make
    credits in half an hour; the Allocator's load was one of the two calls
@@ -2402,7 +2414,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.7.45';
+  var VERSION = '0.7.46';
   var TAG = '[cadence-board v' + VERSION + ']';
 
   var RAIL_PX = 44;           // D-CB-3 — matches the mockup lock
@@ -2453,6 +2465,7 @@
     slate:     [],       // harvested SLATE rows (Overview)
     slateFilter: 'all',  // 'all' | 'short' | 'unassigned' | 'hidden'
     slateHiddenOpen: false,  // v0.7.7 - the Hidden band, collapsed
+    slateDoneOpen: false,    // v0.7.46 - the Done band, collapsed
     slateEdits: {},      // row id -> { plans:[ids], disp, type } pending only
     slatePop:  null,     // { id, kind } open picker, kind = iss|typ|disp
     slateDel:  null,     // row id awaiting delete confirmation
@@ -4408,7 +4421,7 @@
     /* v0.7.0 - ads are never outstanding work */
     /* v0.7.7 - Hide is Park. A hidden row is not outstanding work. */
     if (f === 'unassigned') return !isAdRow(r) && !slateBand(r) && !rowPlans(r).length;
-    if (f === 'hidden')     return !isAdRow(r) && !!slateBand(r);
+    if (f === 'hidden')     return !isAdRow(r) && slateBand(r) > 0 && slateBand(r) < 3;   /* v0.7.46: Done is not Hidden */
     return true;
   }
 
@@ -4433,12 +4446,13 @@
     { v: 'undecided',          l: 'Undecided' },
     { v: 'intended',           l: 'Intended' },
     { v: 'held',               l: 'Held' },
-    { v: 'not-for-newsletter', l: 'Not for NL' }
+    { v: 'not-for-newsletter', l: 'Not for NL' },
+    { v: 'done',               l: 'Done' }   /* v0.7.46 */
   ];
 
   /* The only two an operator actually chooses. The other two are
      consequences of assignment and are written by the surface. */
-  var SLATE_MANUAL = { 'held': 1, 'not-for-newsletter': 1 };
+  var SLATE_MANUAL = { 'held': 1, 'not-for-newsletter': 1, 'done': 1 };   /* v0.7.46: Done is an operator choice */
 
   /* ── GROUPS (v0.7.14) ──
      Built from IX_CONFIG.sections (via the Worker) for the rows that can
@@ -4527,6 +4541,7 @@
   /* v0.7.7 - the SAVED disposition, for the same reason. */
   function slateBand(r) {
     var d = r.disp || 'undecided';
+    if (d === 'done')               return 3;   /* v0.7.46: the Done band, last */
     if (d === 'not-for-newsletter') return 2;
     if (d === 'held')               return 1;
     return 0;
@@ -4726,6 +4741,7 @@
      Disposition first because it is the decision; build state second
      because it is the consequence. */
   function nextStep(r) {
+    if (r.disp === 'done')               return { t: 'Done with this', tone: 'mute' };   /* v0.7.46 */
     if (r.disp === 'not-for-newsletter') return { t: 'Not running', tone: 'mute' };
     if (r.disp === 'held')               return { t: r.hold ? 'Held \u2014 ' + r.hold : 'Held', tone: 'warn' };
     if (!r.plans.length)                 return { t: 'Assign an issue', tone: 'now' };
@@ -5198,7 +5214,7 @@
     var d = rowDispRaw(r), pend = !!(edit(r.id) && edit(r.id).disp);
     var on = (d === 'held' || d === 'not-for-newsletter');
     /* A hidden row is never locked: it must always be unhideable. */
-    var lock = !on && rowLocked(r);
+    var lock = !on && d !== 'done' && rowLocked(r);
     return '<div class="ixcb-tbox">' +
       (pend ? '<button type="button" class="ix-revert ixcb-cx" data-ixcb="slate-revert" data-id="' +
               esc(r.id) + '" data-kind="disp">Cancel</button>' : '') +
@@ -5206,7 +5222,19 @@
         (lock ? ' ixcb-hide--lock" title="Assigned to a PubPlan. Remove the assignment to hide it.' : '') + '">' +
         '<input type="checkbox" data-ixcb-term="' + esc(r.id) + '" data-v="held"' +
         (on ? ' checked' : '') + (lock ? ' disabled' : '') + '>Hide</label>' +
+      slateDoneTick(r) +
     '</div>';
+  }
+  /* v0.7.46 - Done with this: one tick, any row type, never locked (an assigned row keeps its assignment). */
+  function slateDoneTick(r) {
+    var d = rowDispRaw(r), pend = !!(edit(r.id) && edit(r.id).disp), on = d === 'done';
+    return '<label class="ixcb-tck ixcb-done' + (on ? ' is-ixcb-on' : '') + (pend ? ' is-ixcb-pend' : '') + '" title="Done with this: settled, moves to the Done band on Save">' +
+      '<input type="checkbox" data-ixcb-term="' + esc(r.id) + '" data-v="done"' + (on ? ' checked' : '') + '>Done</label>';
+  }
+  /* v0.7.46 - the Done cell for an ad row, and for ix-print-ads' own table */
+  function slateDoneCell(r) {
+    var pend = !!(edit(r.id) && edit(r.id).disp);
+    return '<div class="ixcb-tbox">' + (pend ? '<button type="button" class="ix-revert ixcb-cx" data-ixcb="slate-revert" data-id="' + esc(r.id) + '" data-kind="disp">Cancel</button>' : '') + slateDoneTick(r) + '</div>';
   }
 
   /* PARKED in v0.7.7 - Park + Not for NL as two boxes. Kept whole. */
@@ -5246,11 +5274,12 @@
     _cust = null;   /* v0.7.0 - re-read the customer list each pass */
     var ord = slateOrdered();
     var SPAN = 7;   /* v0.7.7 - rail, pg, type, title, assignment, asset exists, hide */
-    var nHidden = 0;
+    var nHidden = 0, nDone = 0;
     for (var hq = 0; hq < S.slate.length; hq++) {
-      if (slateMatch(S.slate[hq], S.slateFilter) && slateBand(S.slate[hq])) nHidden++;
+      var bq = slateBand(S.slate[hq]);
+      if (slateMatch(S.slate[hq], S.slateFilter) && bq > 0) { if (bq === 3) nDone++; else nHidden++; }   /* v0.7.46 */
     }
-    var hidOpen = !!S.slateHiddenOpen || S.slateFilter === 'hidden';
+    var hidOpen = !!S.slateHiddenOpen || S.slateFilter === 'hidden', doneOpen = !!S.slateDoneOpen;
 
     /* Live-band group counts, for the band labels. */
     var gc = {}, gKinds = 0;
@@ -5278,14 +5307,22 @@
       var popOpen = S.slatePop && S.slatePop.id === r.id;
 
       /* v0.7.7 - one Hidden band, collapsed by default. */
-      if (band > 0 && lastBand === 0 || band > 0 && lastBand === -1) {
+      if (band > 0 && band < 3 && (lastBand === 0 || lastBand === -1)) {
         rows += '<tr class="ixcb-sep ixcb-sep--hid" data-ixcb="slate-hidden"><td colspan="' + SPAN + '"><span>' +
                 (hidOpen ? '\u25BE' : '\u25B8') + ' Hidden \u00b7 ' + nHidden + ' item' +
                 (nHidden === 1 ? '' : 's') + (hidOpen ? ' \u00b7 untick Hide to bring one back' : '') +
                 '</span></td></tr>';
         lastGrp = -1;
       }
-      if (band > 0 && !hidOpen) { lastBand = band; continue; }
+      /* v0.7.46 - one Done band, collapsed by default, after Hidden. */
+      if (band === 3 && lastBand !== 3) {
+        rows += '<tr class="ixcb-sep ixcb-sep--hid ixcb-sep--done" data-ixcb="slate-done"><td colspan="' + SPAN + '"><span>' +
+                (doneOpen ? '\u25BE' : '\u25B8') + ' Done \u00b7 ' + nDone + ' item' + (nDone === 1 ? '' : 's') +
+                (doneOpen ? ' \u00b7 untick Done to reopen one' : '') + '</span></td></tr>';
+        lastGrp = -1;
+      }
+      if (band > 0 && band < 3 && !hidOpen) { lastBand = band; continue; }
+      if (band === 3 && !doneOpen) { lastBand = band; continue; }
       if (band === 0 && showGroups) {
         var g = slateGroupIx(r);
         if (g !== lastGrp) {
@@ -5310,7 +5347,8 @@
             '<td class="ixcb-asn ixcb-typ-td' + (popOpen && S.slatePop.kind === 'typ' ? ' ixcb-asn--open' : '') + '">' +
               slateTypeEdit(r) + '</td>' +
             '<td class="ixcb-sl-ttl" title="' + esc(r.name) + '">' + esc(r.name) + '</td>' +
-            '<td colspan="3">' + (PA ? window.IxPrintAds.alloc.cell(r) : '') + '</td>' +
+            '<td colspan="2">' + (PA ? window.IxPrintAds.alloc.cell(r) : '') + '</td>' +
+            '<td class="ixcb-term">' + slateDoneCell(r) + '</td>' +   /* v0.7.46 - ads get Done too */
           '</tr>';
         if (PA && window.IxPrintAds.alloc.isOpen(r.id)) rows += window.IxPrintAds.alloc.panelRow(r, SPAN);
         continue;
@@ -5318,7 +5356,8 @@
 
       /* The rail. Colour is never the only signal — it carries a glyph
          and a title too. */
-      var rail = band === 2 ? ['out',   '\u00d7', 'Not for the newsletter']
+      var rail = band === 3 ? ['done',  '\u2713', 'Done with this']   /* v0.7.46 */
+               : band === 2 ? ['out',   '\u00d7', 'Not for the newsletter']
                : band === 1 ? ['park',  '\u23F8', 'Parked']
                : rowPlans(r).length ? ['alloc', '\u2713', 'Allocated']
                : ['none', '', 'Undecided'];
@@ -5885,10 +5924,10 @@
           '<th class="ixcb-sl-pg">Pg</th><th class="ixcb-typ-td">Type</th><th>Title</th>' +
           '<th>PubPlan Assignment</th>' +
           '<th class="ixcb-ax-td">Asset exists</th>' +
-          '<th class="ixcb-term">Hide</th>' +
+          '<th class="ixcb-term">Hide \u00b7 Done</th>' +   /* v0.7.46 */
         '</tr></thead><tbody>' + slateRows() + '</tbody>' +
       '</table></div>' +
-      (printAdsOn() && window.IxPrintAds.alloc.table ? window.IxPrintAds.alloc.table(printAdRows()) : '') +   /* v0.7.44 */
+      (printAdsOn() && window.IxPrintAds.alloc.table ? window.IxPrintAds.alloc.table(printAdRows(), { done: slateDoneCell }) : '') +   /* v0.7.44 · v0.7.46: with the Done cell */
       slateDeleteModal() +
     '</div>';
   }
@@ -6640,6 +6679,7 @@
     }
     if (act === 'slate-close') { S.slatePop = null; renderAll(); return; }
     if (act === 'slate-hidden') { S.slateHiddenOpen = !S.slateHiddenOpen; renderAll(); return; }
+    if (act === 'slate-done') { S.slateDoneOpen = !S.slateDoneOpen; renderAll(); return; }   /* v0.7.46 */
     if (act === 'slate-revert') {
       var rid = t.getAttribute('data-id'), rk = t.getAttribute('data-kind');
       var re2 = S.slateEdits[rid];
