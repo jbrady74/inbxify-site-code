@@ -1,6 +1,9 @@
-/* ta-admaker-v4.12.54.js
+/* ta-admaker-v4.12.55.js
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
+   v4.12.55 (2 Dec 2026, Ad Maker Build S7, after Test 31 passed): an open 01 row drew as a pale oval with a dashed green
+     outline. The page's own Webflow styles have a rule for the class "open"; the row now uses ta-ads-nsr-open, a name
+     nothing else uses, with CSS v4.12.18. Otherwise as v4.12.54 (never merged; same branch, PR #236).
    v4.12.54 (2 Dec 2026, Ad Maker Build S7 · Step 2, Jeff: "do all the step 2; all those things are approved") — ONE 01
      NOT STARTED LIST. JS + CSS v4.12.17; needs ix-ads-board v1.0.18 (opts.ownNew, newItems(), the Make colours).
      · 01 Not started is drawn here as one list, as the S6 board "Task list · 01 Not started as one list" (approved):
@@ -1336,7 +1339,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.54', CSS_FILE = 'ta-admaker-v4.12.17.css';
+  var VERSION = '4.12.55', CSS_FILE = 'ta-admaker-v4.12.18.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.2 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -6174,7 +6177,7 @@
       var open = A.nsOpen === r.key, sh = r.shape || 'banner';
       var btn = r.err ? '<button type="button" class="ix-btn ix-btn--secondary ta-ads-drbtn" data-ads="needRetry">' + esc(NW.retry) + '</button>'
         : '<button type="button" class="ix-btn ta-ads-drbtn ta-ads-nsmk' + (r.kind === 'note' ? ' ix-btn--secondary' : ' ps-ad-mk ps-ad-mk-' + sh) + '" data-ads="nsMake" data-v="' + esc(r.key) + '">' + esc(r.kind === 'note' ? NW.open : fillW(NW.make, { shape: shapeLabel(sh).toLowerCase() })) + '</button>';
-      return '<div class="ta-ads-nsr' + (r.sold ? ' sold' : '') + (open ? ' open' : '') + '"><span class="tg' + (r.sold ? ' sold' : '') + '">' + esc(nsTag(r)) + '</span>' +
+      return '<div class="ta-ads-nsr' + (r.sold ? ' sold' : '') + (open ? ' ta-ads-nsr-open' : '') + '"><span class="tg' + (r.sold ? ' sold' : '') + '">' + esc(nsTag(r)) + '</span>' +
         '<span class="tx"><b title="' + esc(r.cust) + '">' + esc(r.cust) + '</b><span>' + esc(r.what) + '</span></span><span class="fr">' + esc(r.from || '') + '</span><span class="sr">' + esc(r.src || '') + '</span>' +
         '<span class="ac">' + btn + '</span>' + (r.err ? '<span></span>' : '<button type="button" class="chv" data-ads="nsOpen" data-v="' + esc(r.key) + '" aria-expanded="' + open + '" aria-label="Details for ' + esc(r.cust) + '">' + chev + '</button>') + '</div>' +
         (open ? nsDetails(r) : '');
