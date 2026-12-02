@@ -1,4 +1,11 @@
-/* ix-shell-v1_0_36.js
+/* ix-shell-v1_0_37.js
+   v1.0.37 (2 Dec 2026, Local Domains S3, from PERFORMANCE REPORT S5) CLICKS TO OUR OWN TITLE DOMAINS ARE NOT TAGGED.
+          /site now hands out ownHosts[] (ix-issue-data v1.0.241): every title domain we serve. A link to one of them
+          (www. or bare) is left untagged, like inbxify.com and its subdomains, so a switcher click from one title's
+          domain to a sister title's domain is not counted as leaving our sites. Pairs with ix-shell-v1_0_26.css
+          (unchanged).
+
+   ix-shell-v1_0_36.js
    v1.0.36 (2 Dec 2026, Local Domains S3) THE TITLE SWITCHER (mockup Title-Switcher-Mockup-v0_1, Jeff accepted A and C).
           The publisher turns it on (PUBLISHERS "Show title switcher"); /site then hands out switcher[] (ix-issue-data
           v1.0.240): the publisher's live titles { name, href, about, here }, at least two, else none and nothing drawn.
@@ -1361,6 +1368,9 @@
       if (!/^https?:\/\//i.test(href)) return;
       var u = new URL(href, location.href), h = u.hostname.toLowerCase();
       if (h === location.hostname.toLowerCase() || h === 'inbxify.com' || /\.inbxify\.com$/.test(h)) return;
+      var bare = h.replace(/^www\./, '');                                         // v1.0.37: our title domains
+      var own = (site && Array.isArray(site.ownHosts)) ? site.ownHosts : [];
+      for (var k = 0; k < own.length; k++) { if (String(own[k]).toLowerCase().replace(/^www\./, '') === bare) return; }
       if (u.searchParams.has('utm_source')) {                                     // v1.0.35: the newsletter's own tags
         if ((u.searchParams.get('utm_medium') || '').toLowerCase() === 'email') { u.searchParams.set('utm_medium', 'web'); a.setAttribute('href', u.toString()); }
         return;
