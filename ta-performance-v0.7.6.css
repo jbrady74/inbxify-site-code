@@ -1,6 +1,7 @@
-/* ta-performance-v0.7.5.css */
+/* ta-performance-v0.7.6.css */
 /* ============================================================
-   ta-performance-v0.7.5.css
+   ta-performance-v0.7.6.css
+   v0.7.6 (1 Dec 2026): .ta-perf sets the body font, so names in table cells are Sen, not the browser default.
    v0.7.5 (1 Dec 2026): By advertiser in two sections; a 6th column holds the expand chevron at the far right;
    Not run yet rows are plain (no pointer).
    v0.7.4 (1 Dec 2026): .perf-empty also on the By advertiser and drill-in tables. No Slug column (JS).
@@ -94,6 +95,7 @@ th.perf-sortable.num::after{ margin-left:4px; }
 /* ── v0.3.0: semantic text ── */
 .ta-perf .perf-est{ color:var(--ix-text-mid); }
 .ta-perf .perf-dash{ color:var(--ix-text-tiny); }
+.ta-perf{ font-family:var(--ix-font-body); }   /* v0.7.6: the root names the body font; cells without their own font inherit it */
 .ta-perf .ta-perf__card td.perf-empty{ font-family:var(--ix-font-body); font-size:var(--ix-fs-body); color:var(--ix-text-mid); padding:var(--ix-sp-12) var(--ix-sp-16); }   /* v0.7.2 */
 /* v0.5.3: UNSCOPED on purpose. The newsletter modal is appended to
    document.body, so it sits outside #ta-perf and any '.ta-perf .x'
