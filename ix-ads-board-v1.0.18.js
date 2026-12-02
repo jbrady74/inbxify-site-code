@@ -1,7 +1,16 @@
-// ix-ads-board-v1.0.17.js
+// ix-ads-board-v1.0.18.js
 // ============================================================
 // INBXIFY · ix-ads-board · the Ads board, shared by the Publisher Portal and the T-A Ads tab
 //
+// v1.0.18 (2 Dec 2026, Ad Maker Build S7 · Step 2, Jeff: "do all the step 2; all those things are approved") — ONE 01 LIST.
+//   JS + CSS v1.0.18.
+//   · opts.ownNew (inbxify side): the host draws every 01 Not started row itself, in one list with its own jobs (ta-admaker
+//     v4.12.54). The board then draws no rows of its own in 01; the box shows the host's slot and O.slotCount('new').
+//   · API newItems(): every 01 item the board knows (open publisher requests; sold shapes with nothing running), each
+//     { customer, shape, kind 'req'|'gap', request, at, sold, saved }, saved = how many versions the customer has.
+//   · The board's Make buttons wear their shape's colour (ruled 2 Dec): Make banner blue, Make sidebar coral, Make
+//     splash amber, Make text ad dark green. Classes ps-ad-mk-<shape> (CSS v1.0.18), shared with ta-admaker's rows.
+//     HC-P-AMS7-5: the four shape colours (tokens --ps-blue-text, --ps-coral, --ps-amber, --ps-green).
 // v1.0.17 (2 Dec 2026, Ad Maker Build S7 · Step 1) — EVERY SHAPE IS MADE IN AD MAKER. JS only; CSS stays v1.0.17.
 //   Rulings (Jeff, 2 Dec, canvas "Ad Maker S7 · Text ads from print": "build"; "Splash: yes"):
 //   · A Text ad request and a Splash request on the Task list get "Make text ad" / "Make splash" (onAction kind 'make'
@@ -199,7 +208,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.17', CSS_VERSION = '1.0.17', FILE = 'ix-ads-board-v' + VERSION + '.js';
+  var VERSION = '1.0.18', CSS_VERSION = '1.0.18', FILE = 'ix-ads-board-v' + VERSION + '.js';
   var SH = ['banner', 'sidebar', 'splash', 'text'];                        // HC-P-PP8-8
   var MAKES = { banner: 1, sidebar: 1, splash: 1, text: 1 };   // v1.0.17 · HC-P-AMS7-2: the shapes Ad Maker makes
   var SHN = { banner: 'Banner', sidebar: 'Sidebar', splash: 'Splash', text: 'Text ad' };
@@ -426,7 +435,7 @@
       if (!a) return '';
       if (a.kind === 'sendrow') return '<button type="button" class="ix-btn ix-btn--primary ps-ad-sm" data-sendrow="' + esc(c.id + '|' + a.v.id) + '"' + (a.coming ? ' disabled' : '') + '>' + esc(a.label) + '</button>';   // v1.0.10
       if (a.kind === 'reqdone') return '<button type="button" class="ix-btn ix-btn--secondary ps-ad-sm" data-reqdone="' + esc(c.id + '|' + a.sh + '|' + a.req.id) + '">' + esc(a.label) + '</button>';   // v1.0.9
-      return '<button type="button" class="ix-btn ' + (kind2 || 'ix-btn--secondary') + ' ps-ad-sm" data-ix="' + esc(a.kind + '|' + c.id + '|' + a.sh + '|' + (a.v ? a.v.id : '') + '|' + (a.req ? a.req.id : '')) + '"' + (a.coming ? ' disabled title="' + esc(W.ix.act.coming) + '"' : '') + '>' + esc(a.label) + '</button>';
+      return '<button type="button" class="ix-btn ' + (kind2 || 'ix-btn--secondary') + ' ps-ad-sm' + (a.kind === 'make' && MAKES[a.sh] ? ' ps-ad-mk ps-ad-mk-' + a.sh : '') + '" data-ix="' + esc(a.kind + '|' + c.id + '|' + a.sh + '|' + (a.v ? a.v.id : '') + '|' + (a.req ? a.req.id : '')) + '"' + (a.coming ? ' disabled title="' + esc(W.ix.act.coming) + '"' : '') + '>' + esc(a.label) + '</button>';
     }
     function boardRow(c, it, n, task) {   // v1.0.13: task = a Task list row (no coverage column; the customer's cards open under it)
       var a = ixActionFor(c, it), key = task ? c.id + '|' + it.tab + '|' + (it.kind || '') + '|' + (it.sh || '') : '';
@@ -443,7 +452,7 @@
       var byAt = function (a, b) { return String(a.it.at || '9').localeCompare(String(b.it.at || '9')); };
       var fold = function (list) { var seen = {}, out = []; list.forEach(function (x) { var k = x.c.id + '|' + x.it.tab + '|' + stepHTML(x.it); if (seen[k]) seen[k].n++; else { seen[k] = { c: x.c, it: x.it, n: 1 }; out.push(seen[k]); } }); return out; };
       return '<div class="ps-ad-stages">' + ['new', 'wip', 'wait', 'todo'].map(function (st) {
-        var list = fold(by[st].sort(byAt)), extra = O.slotCount ? (+O.slotCount(st) || 0) : 0, count = list.length + extra;
+        var list = st === 'new' && O.ownNew ? [] : fold(by[st].sort(byAt)), extra = O.slotCount ? (+O.slotCount(st) || 0) : 0, count = list.length + extra;   // v1.0.18: the host draws 01
         return '<section class="ps-ad-box st-' + st + '"><div class="bh"><b>' + esc(Bd.stage[st]) + '</b><span class="n">' + count + '</span><span class="sp"></span></div>' +
           '<div class="bb">' + (O.slot ? '<div class="ps-ad-slot" data-slot="' + st + '"></div>' : '') + (list.length ? list.map(function (x) { return boardRow(x.c, x.it, x.n, true); }).join('') : extra ? '' : '<div class="none">' + esc(fill(Bd.none[st], { n: n })) + '</div>') + '</div></section>';
       }).join('') + '</div>';
@@ -946,6 +955,13 @@
       refresh: function () { return load().then(render); },
       state: function () { return S; },
       rerender: function () { if (S.loaded) render(); },   // v1.0.11
+      newItems: function () {   // v1.0.18 · every 01 item, for a host that draws 01 itself
+        var out = []; if (!S.loaded) return out;
+        S.customers.forEach(function (c) { var saved = 0; SH.forEach(function (x) { saved += ((c.shapes[x] && c.shapes[x].versions) || []).length; });
+          itemsOf(c).forEach(function (it) { if (stageOf(it) !== 'new' || (it.kind !== 'req' && it.kind !== 'gap')) return;
+            out.push({ customer: c, shape: it.sh, kind: it.kind, request: it.req || null, at: it.at || '', sold: !!(c.shapes[it.sh] && c.shapes[it.sh].sold), saved: saved }); }); });
+        return out;
+      },
       setView: function (v) { var m = v === 'advs' ? 'advs' : 'tasks'; if (S.mode === m) return; S.mode = m; if (S.loaded) render(); },   // v1.0.13
       findRequest: function (id) {   // v1.0.9
         for (var i = 0; i < S.customers.length; i++) { var c = S.customers[i];

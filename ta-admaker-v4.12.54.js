@@ -1,6 +1,24 @@
-/* ta-admaker-v4.12.53.js
+/* ta-admaker-v4.12.54.js
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
+   v4.12.54 (2 Dec 2026, Ad Maker Build S7 · Step 2, Jeff: "do all the step 2; all those things are approved") — ONE 01
+     NOT STARTED LIST. JS + CSS v4.12.17; needs ix-ads-board v1.0.18 (opts.ownNew, newItems(), the Make colours).
+     · 01 Not started is drawn here as one list, as the S6 board "Task list · 01 Not started as one list" (approved):
+       columns Priority · Customer and what · Where it came from · Source to start from · one Make button · chevron. The
+       board's items (publisher requests; sold shapes with nothing running) and Ad Maker's own (open obligations, Held-for
+       slots, missing sidebars, slot notes) are one list, one row style, no pictures (ruled 2 Dec). One row per customer
+       and shape: a request and an obligation for the same shape merge.
+     · Order: sold work first ("Sold · due <date>", earliest due first; sold with no date after), then the rest by date
+       added, newest first ("Added <date>"); a row known only by a PubPlan date reads "Needed by <date>".
+     · A row whose customer and shape already has a job (an open tab, or an In Ad Maker draft) is not in 01: it is in
+       progress. Discard the draft and the row comes back; save, and a request closes as before.
+     · The chevron opens the row's details (who asked and when, the note, files, the slot) and, on a request, Close this
+       request (asks first; ix-sales POST /ads/request/<id>/done; the Portal shows it done).
+     · Make <shape> wears the shape colour (banner blue, sidebar coral, splash amber, text ad dark green).
+     · An In Ad Maker row made for a request names it: "Banner · for Doug Drohan's request of Nov 30 · at Start · ...".
+     · Discard draft inside Ad Maker, on the save rail beside Cancel, once a job is kept (asks first).
+     · The Start note says "the current sidebar is picked first" only when there is one; with no saved ads it says so.
+     HARDCODING: HC-P-AMS7-6 NS_WORDS (01 list words, column heads, Close this request words).
    v4.12.53 (2 Dec 2026, Ad Maker Build S7 · Jeff: five look-alike "Effective Construction Home Remodeling · Banner · at
      Start" rows under In Ad Maker; "build" on the four changes) — ONE JOB PER CUSTOMER AND SHAPE. JS only; CSS stays v4.12.16.
      · Make <shape> on the board (and Quill's link with a shape) opens the customer's unsaved job of that shape if there
@@ -1318,7 +1336,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.53', CSS_FILE = 'ta-admaker-v4.12.16.css';
+  var VERSION = '4.12.54', CSS_FILE = 'ta-admaker-v4.12.17.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.2 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -1495,6 +1513,7 @@
     if (S.sel) { var prev = S; reset(); shareInto(S, prev); }
     JOBS.push(S); startItem(it);
     if (then) then(); else render();
+    setTimeout(adsNeedsSync, 0);   // v4.12.54: a started job leaves 01
   }
   function switchTo(j) {
     railOpen = false;
@@ -1510,6 +1529,7 @@
     var i = JOBS.indexOf(j); if (i > -1) JOBS.splice(i, 1);
     if (discard === false) asSaveJob(j);   // v4.12.39: saved as it stands (it shows under In Ad Maker), its tab marked closed
     else if (j.asKey) asDel(j.asKey);
+    setTimeout(adsNeedsSync, 300);   // v4.12.54: a closed or discarded job may give its row back to 01
     if (j === S || i < 0) {
       var nxt = JOBS[Math.min(Math.max(i, 0), JOBS.length - 1)];
       if (nxt) { S = nxt; shareInto(S, j); } else { reset(); shareInto(S, j); }
@@ -1861,7 +1881,8 @@
     var railBtns = function (h) { return String(h || '').replace(/ style="height:34px !important;padding:0 16px !important;font-size:13px !important"/g, '')
       .replace(/class="am-ghost"/g, 'class="am-ghost ix-sr-sec"').replace(/class="am-revert"/g, 'class="am-revert ix-sr-sec"'); };   // v4.12.34: Back passed as lead too
     acts = railBtns(acts);
-    return IxSaveRail.html({ key: 'am', attr: 'data-act', note: msg, ready: o.ready || null, choice: o.choice || null, before: railBtns(o.lead) + (o.cancel ? '' : acts), cancel: o.cancel || null, after: o.cancel ? acts : '' });   // Back on the left, Cancel beside Save
+    var disc = S.sel && (S.asKey || S.touched) && !asPast(S) ? '<button type="button" class="am-ghost ix-sr-sec" data-act="jobDiscard">Discard draft</button>' : '';   // v4.12.54: throw the job away from where it is worked on
+    return IxSaveRail.html({ key: 'am', attr: 'data-act', note: msg, ready: o.ready || null, choice: o.choice || null, before: railBtns(o.lead) + disc + (o.cancel ? '' : acts), cancel: o.cancel || null, after: o.cancel ? acts : '' });   // Back on the left, Cancel beside Save
   }
   function whatChoice() {   // v4.12.32: What happens, as a choice on the rail (was the right-hand card)
     var cv = S.canva || {}, c = cust() || {}, low = shapeLabel(S.shape).toLowerCase(), SW = SAVE_WORDS, keys = whatKeys();
@@ -5981,10 +6002,10 @@
     if (!window.IxAdsBoard) { host.innerHTML = '<div class="am-err">ix-ads-board is not on the page.</div>'; return; }
     var pub = adsPublisher();
     if (!pub.id) { host.innerHTML = '<div class="am-err">This page names no publisher (TA_CONFIG.publisherId or #title-admin-id data-pub), so the ads cannot be read.</div>'; return; }
-    A.board = IxAdsBoard.mount(host, { side: 'inbxify', view: A.tab === 'advs' ? 'advs' : 'tasks', title: '', api: adsApi, publisher: pub, who: { staff: true, email: '', name: '' }, info: null,
+    A.board = IxAdsBoard.mount(host, { side: 'inbxify', view: A.tab === 'advs' ? 'advs' : 'tasks', title: '', api: adsApi, publisher: pub, who: { staff: true, email: '', name: '' }, info: null, ownNew: true,   // v4.12.54: 01 is drawn here
       onLoad: function (custs, ans) { A.draftCusts = custs; adsBrand(custs); if (ans) { A.contact = ans.contact || null; A.you = ans.you || null; A.linkDays = ans.linkDays || 14; } adsDraftsLoad(custs); adsNeedsBoot(); adsDeepReq(); },
       onAction: function (a) { adsAction(a); }, designUrl: adsDesignUrl, onDeleted: adsDeleted,   // v4.11.7
-      slot: function (st) { return st === 'wip' ? adsDraftsNode() : st === 'new' ? adsNeedsNode() : null; }, slotCount: function (st) { return st === 'wip' ? (A.drafts.list ? A.drafts.list.length : 0) + asActiveCount() : st === 'new' ? adsNeedsList().length : 0; } });   // v4.12.39: the queue's jobs under Not started   // v4.12.2
+      slot: function (st) { return st === 'wip' ? adsDraftsNode() : st === 'new' ? adsNeedsNode() : null; }, slotCount: function (st) { return st === 'wip' ? (A.drafts.list ? A.drafts.list.length : 0) + asActiveCount() : st === 'new' ? nsRows().length : 0; } });   // v4.12.39: the queue's jobs under Not started   // v4.12.2
   }
   function adsDeepReq() {   // v4.12.0 · Quill's ?admaker=open&request=<id>: once, after the board's first read
     var id = A.deepReq; if (!id || !A.board || !A.board.findRequest) return; A.deepReq = '';
@@ -6028,7 +6049,7 @@
       if (v) cur = vs.filter(function (x) { return x.id === v.id; })[0] || null;
       if (!cur && a.kind === 'make') { var other = sh === 'sidebar' ? 'banner' : 'sidebar'; cur = vs.filter(function (x) { return x[other] && !isCanvaRecipe(x.recipe); })[0] || vs.filter(function (x) { return x[other]; })[0] || null; }   // the current other shape, first
       if (cur) { var rec = srcRecFor('version', cur.id); if (rec) S.srcs.push(rec); }
-      S.startNote = a.kind === 'make' ? 'Making the ' + sh + ' for ' + c.name + '. Pick one of their own ads to start from below; the current ' + (sh === 'sidebar' ? 'banner' : 'sidebar') + ' is picked first.' : 'Opening ' + (v ? v.name : c.name) + ' in Ad Maker.';
+      S.startNote = a.kind === 'make' ? 'Making the ' + sh + ' for ' + c.name + '. ' + (cur ? 'Pick one of their own ads to start from below; the current ' + (sh === 'sidebar' ? 'banner' : 'sidebar') + ' is picked first.' : vs.length ? 'Pick one of their own ads to start from below.' : 'They have no saved ads yet: start from a print issue, an upload or scratch below.') : 'Opening ' + (v ? v.name : c.name) + ' in Ad Maker.';   // v4.12.54: say only what is true
       if (rq) { S.req = rq; S.startNote = reqNote(rq, sh) + ' ' + S.startNote; }   // v4.12.0
       var vv = v ? (cur && cur.id === v.id ? cur : v) : null, dz = vv ? canvaDesignOf(vv.recipe) : '';   // v4.11.3: the board's version carries no recipe; the page's own copy of the row does
       if (dz) { canvaEditAgain(Object.assign({}, vv, { state: v.state, approval: v.approval }), { designId: dz, shape: sh }, { note: v.state === 'back' && v.sentBack ? v.sentBack.note || '' : '' }); return; }
@@ -6081,21 +6102,100 @@
   var NEED_WORDS = { head: 'In Ad Maker\u2019s queue', sub: 'space sold or held with no ad yet · from the PubPlans and obligations', make: 'Make in Ad Maker', note: 'Note only', err: 'Could not read: ', retry: 'Read again' };   // HC-P-AMS6-14
   function adsNeedsList() {   // v4.12.42: a job with a draft (02 In progress) or an open tab is not also in Not started
     var N = needsAll(), busy = {}; JOBS.forEach(function (j) { if (j.sel) busy[j.sel] = 1; }); (AS.list || []).forEach(function (r) { if (r.sel) busy[r.sel] = 1; });
-    return (N.needed || []).concat(N.note || []).filter(function (x) { return !busy[x.id]; });
+    return (N.needed || []).concat(N.note || []).filter(function (x) { return !busy[x.id] && !(x.kind === 'needed' && x.custId && jobBusyFor(x.custId, x.shape)); });   // v4.12.54: a started job takes its row out of 01
   }
   function adsNeedsNode() { if (!A.needsEl) { A.needsEl = document.createElement('div'); A.needsEl.id = 'ta-ads-needs'; } adsNeedsRender(); return A.needsEl; }
+  // ── v4.12.54 · 01 NOT STARTED, ONE LIST (Ad Maker S7, Step 2) ─────────────────────────────────────────────────────
+  var NS_WORDS = {   // HC-P-AMS7-6
+    cols: ['Priority', 'Customer · what', 'Where it came from', 'Source to start from'], sold: 'Sold', soldDue: 'Sold · due {on}', added: 'Added {on}', needBy: 'Needed by {on}',
+    fromReq: 'Publisher request', fromAlloc: 'Allocator · {issue}', fromGap: 'Sold space, nothing running', fromOb: 'Sold space, nothing running', fromHeld: 'Held on {plan}', fromSb: 'Has a banner, no sidebar', fromNote: 'Note on {plan}',
+    srcPrint: 'Print ad · p. {page}', srcSaved: 'Saved ads ({n})', srcNone: 'Scratch', note: 'Note: “{q}”', make: 'Make {shape}', open: 'Open in Ad Maker', err: 'Ad needed could not be read: ', retry: 'Read again',
+    close: 'Close this request', closeAsk: 'Close the {shape} request for {name}?', closeBody: 'It leaves the Task list and the Portal shows it as done. Nothing is made.', keep: 'Keep it', closing: 'Closing the request…', closed: 'Request closed: {shape} for {name}.', closeFail: 'The request was not closed: {msg}',
+    files: '{n} file{s} attached', wanted: 'wanted by {on}', slot: '{q}', none: 'No details.'
+  };
+  function jobBusyFor(custId, sh) {   // a job for this customer and shape is under way: an open tab, or a kept draft
+    if (!custId || !sh) return false;
+    if (JOBS.some(function (j) { return j.sel && j.custId === custId && j.shape === sh && !asPast(j); })) return true;
+    return (AS.list || []).some(function (r) { return r.fmt === AS.fmt && r.custId === custId && r.shape === sh; });
+  }
+  function nsRows() {   // every 01 row, merged by customer and shape, in the ruled order
+    var NW = NS_WORDS, map = {}, rows = [];
+    var put = function (r) { var k = r.custId && r.shape && r.kind !== 'note' ? r.custId + '|' + r.shape : r.key; var o = map[k];
+      if (!o) { map[k] = r; rows.push(r); return; }
+      o.sold = o.sold || r.sold; if (r.due && (!o.due || r.due < o.due)) { o.due = r.due; o.dueMonth = !!r.dueMonth; } if (!o.added && r.added) o.added = r.added;
+      if (!o.req && r.req) { o.req = r.req; o.from = r.from; o.src = r.src; } if (!o.needId && r.needId) o.needId = r.needId; o.more = (o.more || []).concat([r.from]).concat(r.more || []); };
+    var items = A.board && A.board.newItems ? A.board.newItems() : [];
+    items.forEach(function (x) {
+      var c = x.customer, sh = x.shape, r = x.request, note = r ? String(r.note || '') : '', al = /Made on the Allocator/i.test(note), m = /print ad:\s*([^,]+?),\s*page\s*(\d+)/i.exec(note);
+      if (jobBusyFor(c.id, sh)) return;
+      put({ key: 'b|' + c.id + '|' + sh + '|' + (r ? r.id : 'gap'), custId: c.id, cust: c.name, c: c, shape: sh, kind: x.kind, req: r, sold: x.sold, due: r && r.wantedBy ? String(r.wantedBy) : '', added: r ? String(r.askedAt || '') : '',
+        what: shapeLabel(sh) + (note && !al ? ' · ' + fillW(NW.note, { q: note.length > 70 ? note.slice(0, 68) + '…' : note }) : ''),
+        from: x.kind === 'gap' ? NW.fromGap : al ? fillW(NW.fromAlloc, { issue: m ? m[1] : 'print' }) : NW.fromReq,
+        src: m ? fillW(NW.srcPrint, { page: m[2] }) : x.saved ? fillW(NW.srcSaved, { n: x.saved }) : NW.srcNone });
+    });
+    var err = typeof S.loading.needs === 'string' ? S.loading.needs : (S.obErr || '');
+    adsNeedsList().forEach(function (x) {
+      if (x.err) { rows.push({ key: 'e|' + x.id, err: true, cust: x.title, what: x.m || '', from: '', src: '', needId: x.id }); return; }
+      var held = /^held-/.test(x.id), sb = /^sb-/.test(x.id), ob = /^ob-/.test(x.id), plan = String(x.m || '').split(' · ')[0];
+      var c = x.custId ? custById(x.custId) : null, n = c ? versionsOf(c.id).length : 0;
+      put({ key: 'n|' + x.id, needId: x.id, custId: x.custId || '', cust: x.title || '', shape: x.shape || '', kind: x.kind, sold: x.kind === 'needed' && (ob || held || sb), due: x.when ? String(x.when) : '', dueMonth: ob && /-01$/.test(String(x.when || '')), added: '',
+        what: x.kind === 'note' ? fillW(NW.note, { q: x.q || '' }) : shapeLabel(x.shape || 'banner'), q: x.q || '', m: x.m || '',
+        from: x.kind === 'note' ? fillW(NW.fromNote, { plan: plan }) : ob ? NW.fromOb : held ? fillW(NW.fromHeld, { plan: plan }) : sb ? NW.fromSb : plan,
+        src: n ? fillW(NW.srcSaved, { n: n }) : NW.srcNone });
+    });
+    if (err) rows.unshift({ key: 'e|load', err: true, cust: NW.err + err, what: '', from: '', src: '' });
+    rows.sort(function (a, b) { if (a.err !== b.err) return a.err ? -1 : 1; if (a.sold !== b.sold) return a.sold ? -1 : 1;
+      if (a.sold) return String(a.due || '9').localeCompare(String(b.due || '9'));
+      return String(b.added || b.due || '').localeCompare(String(a.added || a.due || '')); });
+    return rows;
+  }
+  function nsDay(v, month) {   // a date-only value is a calendar day, not midnight UTC (it read a day early in New York)
+    var m = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(String(v || '')), d = m ? new Date(+m[1], +m[2] - 1, +(m[3] || 1)) : new Date(v || '');
+    return isNaN(d) ? '' : month ? d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  }
+  function nsTag(r) { var NW = NS_WORDS; return r.sold ? (r.due ? fillW(NW.soldDue, { on: nsDay(r.due, r.dueMonth) }) : NW.sold) : r.added ? fillW(NW.added, { on: nsDay(r.added) }) : r.due ? fillW(NW.needBy, { on: nsDay(r.due) }) : ''; }
+  function nsDetails(r) {
+    var NW = NS_WORDS, ln = [];
+    if (r.req) ln.push(esc(reqNote(r.req, r.shape)));
+    if (r.q && r.kind !== 'note') ln.push(esc(r.q)); if (r.m) ln.push(esc(r.m));
+    (r.more || []).filter(Boolean).forEach(function (x) { if (x !== r.from) ln.push(esc(x)); });
+    var acts = '';
+    if (r.req) acts = A.nsAsk === r.key ? '<span class="q">' + esc(fillW(NW.closeAsk, { shape: shapeLabel(r.shape).toLowerCase(), name: r.cust })) + ' ' + esc(NW.closeBody) + '</span><button type="button" class="ix-btn ix-btn--danger ta-ads-drbtn" data-ads="nsCloseYes" data-v="' + esc(r.key) + '"' + (A.nsBusy ? ' disabled' : '') + '>' + esc(A.nsBusy ? NW.closing : NW.close) + '</button><a href="#" class="ta-ads-drx" data-ads="nsCloseNo">' + esc(NW.keep) + '</a>'
+      : '<button type="button" class="ix-btn ix-btn--secondary ta-ads-drbtn" data-ads="nsClose" data-v="' + esc(r.key) + '">' + esc(NW.close) + '</button>';
+    return '<div class="ta-ads-nsd"><div class="ln">' + (ln.length ? ln.join('<br>') : esc(NW.none)) + '</div>' + (acts ? '<div class="ac">' + acts + '</div>' : '') + '</div>';
+  }
   function adsNeedsRender() {
     var host = A.needsEl; if (!host) return;
-    var L = adsNeedsList(), NW = NEED_WORDS, err = typeof S.loading.needs === 'string' ? S.loading.needs : (S.obErr || '');
-    if (!L.length && !err) { host.innerHTML = ''; return; }
-    var h = '<div class="ta-ads-dr ta-ads-nd"><div class="ta-ads-drh"><h3>' + NW.head + '</h3><span class="n">' + L.length + '</span><span class="s">' + NW.sub + '</span></div>';
-    if (err) h += '<div class="ta-ads-drrow"><span class="tx"><span class="cu">' + esc(NW.err + err) + '</span></span><span></span><span></span><span class="ac"><button type="button" class="ix-btn ix-btn--secondary ta-ads-drbtn" data-ads="needRetry">' + NW.retry + '</button></span><span></span></div>';
-    h += L.map(function (x) {
-      return '<div class="ta-ads-drrow"><span class="tx"><span class="cu" title="' + esc(x.title || '') + '">' + esc(x.title || '') + '</span><span class="dt">' + esc([x.q, x.m].filter(Boolean).join(' \u00b7 ')) + '</span></span>' +
-        '<span class="th">' + rowThumb({ shape: x.shape || '', src: x.picture || '', biz: x.title }) + '</span><span class="pill">' + (x.kind === 'note' ? NW.note : esc(shapeLabel(x.shape || '') || '')) + '</span>' +
-        '<span class="ac">' + (x.coming ? '' : '<button type="button" class="ix-btn ix-btn--secondary ta-ads-drbtn" data-ads="' + (x.err ? 'needRetry' : 'needOpen') + '" data-v="' + esc(x.id) + '">' + (x.err ? NW.retry : NW.make) + '</button>') + '</span><span></span></div>';
+    var NW = NS_WORDS, L = nsRows(); A.nsRowsNow = L;
+    if (!L.length) { host.innerHTML = ''; return; }
+    var chev = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+    var h = '<div class="ta-ads-ns"><div class="ta-ads-nsh">' + NW.cols.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '<span></span><span></span></div>';
+    h += L.map(function (r) {
+      var open = A.nsOpen === r.key, sh = r.shape || 'banner';
+      var btn = r.err ? '<button type="button" class="ix-btn ix-btn--secondary ta-ads-drbtn" data-ads="needRetry">' + esc(NW.retry) + '</button>'
+        : '<button type="button" class="ix-btn ta-ads-drbtn ta-ads-nsmk' + (r.kind === 'note' ? ' ix-btn--secondary' : ' ps-ad-mk ps-ad-mk-' + sh) + '" data-ads="nsMake" data-v="' + esc(r.key) + '">' + esc(r.kind === 'note' ? NW.open : fillW(NW.make, { shape: shapeLabel(sh).toLowerCase() })) + '</button>';
+      return '<div class="ta-ads-nsr' + (r.sold ? ' sold' : '') + (open ? ' open' : '') + '"><span class="tg' + (r.sold ? ' sold' : '') + '">' + esc(nsTag(r)) + '</span>' +
+        '<span class="tx"><b title="' + esc(r.cust) + '">' + esc(r.cust) + '</b><span>' + esc(r.what) + '</span></span><span class="fr">' + esc(r.from || '') + '</span><span class="sr">' + esc(r.src || '') + '</span>' +
+        '<span class="ac">' + btn + '</span>' + (r.err ? '<span></span>' : '<button type="button" class="chv" data-ads="nsOpen" data-v="' + esc(r.key) + '" aria-expanded="' + open + '" aria-label="Details for ' + esc(r.cust) + '">' + chev + '</button>') + '</div>' +
+        (open ? nsDetails(r) : '');
     }).join('');
-    host.innerHTML = h + '</div>'; thumbFit(host);
+    host.innerHTML = h + '</div>';
+  }
+  function nsFind(key) { return (A.nsRowsNow || nsRows()).filter(function (r) { return r.key === key; })[0] || null; }
+  function nsMake(key) {
+    var r = nsFind(key); if (!r) return;
+    if (r.c) { adsAction({ kind: 'make', customer: r.c, shape: r.shape, version: null, request: r.req || null }); return; }   // a board item (with its request, if any)
+    if (r.needId) adsNeedOpen(r.needId);
+  }
+  function nsClose(key) {
+    var r = nsFind(key); if (!r || !r.req || A.nsBusy) return;
+    var NW = NS_WORDS, low = shapeLabel(r.shape).toLowerCase(); A.nsBusy = true; adsNeedsRender();
+    adsApi('/ads/request/' + encodeURIComponent(r.req.id) + '/done', { method: 'POST', body: {}, label: NW.closing }).then(function (x) {
+      A.nsBusy = false; A.nsAsk = '';
+      if (!x.ok || !x.json || x.json.ok === false) throw new Error((x.json && x.json.error) || ('ix-sales answered HTTP ' + x.status));
+      A.nsOpen = ''; toast(fillW(NW.closed, { shape: low, name: r.cust }), 'ok');
+      return A.board && A.board.refresh ? A.board.refresh() : null;
+    }).then(adsNeedsRefresh).catch(function (e) { A.nsBusy = false; adsNeedsRender(); toast(fillW(NW.closeFail, { msg: (e && e.message) || e }), 'err'); });
   }
   function adsNeedOpen(id) {   // v4.12.39: a Not started row opens its job in Ad Maker, as the left queue did
     var it = needsAll().all.filter(function (x) { return x.id === id; })[0]; if (!it) return;
@@ -6103,7 +6203,7 @@
     setTimeout(function () { if (!mount()) return; openJob(it, it.kind === 'sent' ? function () { openFix(it); } : null); }, 0);
   }
   function adsNeedsBoot() { if (A.needsBooted) return; A.needsBooted = true; loadNeeds().then(adsNeedsRefresh); }   // v4.12.40: read with the board, not only when Ad Maker opens
-  function adsNeedsSync() { var n = adsNeedsList().length; if (n === A.needsN) return; A.needsN = n; adsNeedsRefresh(); }   // v4.12.42: only when Not started's count changes
+  function adsNeedsSync() { var n = nsRows().map(function (r) { return r.key; }).join(','); if (n === A.needsN) return; A.needsN = n; adsNeedsRefresh(); }   // v4.12.42: only when Not started changes (v4.12.54: which rows, not only how many)
   function adsNeedsRefresh() { adsNeedsRender(); if (A.board && A.board.rerender) A.board.rerender(); }
   function adsDraftsNode() { if (!A.draftsEl) { A.draftsEl = document.createElement('div'); A.draftsEl.id = 'ta-ads-drafts'; } return A.draftsEl; }   // v4.12.2: kept across board renders
   // ── v4.12.23 · AUTOSAVE OF OPEN JOBS (Ad Maker Build S6, step 2; rulings 28 Nov) ──────────────────────────────────
@@ -6119,7 +6219,7 @@
   var AS_WORDS = {   // HC-P-AMS6-6 · shared words (ASF Rethink, 28 Nov): Drafts, Finish, Discard draft
     head: 'In Ad Maker', sub: 'not in Canva yet · kept in this browser', pill: 'In Ad Maker', dHead: 'Dormant', dSub: 'untouched for 60 days · deleted 180 days later', dPill: 'Dormant',
     finish: 'Finish this ad', discard: 'Discard draft', ask: 'Discard this draft?', yes: 'Yes, discard', no: 'Keep it', gone: 'Draft discarded.',
-    line: '{shape} · at {step}{what} · started {start} · last worked {on}', dLine: '{shape} · at {step}{what} · started {start} · last worked {on} · deleted after {end}',   // v4.12.53 noShape: 'No shape yet', old: 'Saved by an older Ad Maker; it cannot be reopened.',
+    line: '{shape}{req} · at {step}{what} · started {start} · last worked {on}', dLine: '{shape}{req} · at {step}{what} · started {start} · last worked {on} · deleted after {end}', reqFor: ' · for {who}\u2019s request of {on}',   // v4.12.53 · v4.12.54: {req} noShape: 'No shape yet', old: 'Saved by an older Ad Maker; it cannot be reopened.',
     noIdb: 'This browser cannot keep Ad Maker jobs (no IndexedDB), so a reload loses them.'
   };
   function asOpen() {
@@ -6316,7 +6416,8 @@
     var DW = AS_WORDS;
     return list.map(function (r) {
       var k = esc(r.key), old = r.fmt !== AS.fmt, end = new Date(new Date(r.savedAt).getTime() + (AS.activeDays + AS.dormantDays) * 86400000);
-      var line = old ? esc(DW.old) : esc(fillW(dormant ? DW.dLine : DW.line, { shape: r.shape ? shapeLabel(r.shape) : DW.noShape, step: r.step || 'Start', what: r.what ? ' \u00b7 ' + r.what : '', start: asWhen(asStarted(r)), on: asWhen(r.savedAt, asStarted(r)), end: fmtDate(end) }));   // v4.12.53
+      var rq0 = r.custId && r.shape ? openReqsFor(r.custId, r.shape)[0] : null, rqW = rq0 ? fillW(DW.reqFor, { who: (A.contact && A.contact.person) || 'the publisher', on: reqDay(rq0.askedAt) }) : '';   // v4.12.54
+      var line = old ? esc(DW.old) : esc(fillW(dormant ? DW.dLine : DW.line, { req: rqW, shape: r.shape ? shapeLabel(r.shape) : DW.noShape, step: r.step || 'Start', what: r.what ? ' \u00b7 ' + r.what : '', start: asWhen(asStarted(r)), on: asWhen(r.savedAt, asStarted(r)), end: fmtDate(end) }));   // v4.12.53
       var acts = AS.ask === r.key ? '<span class="q">' + DW.ask + '</span><button type="button" class="ix-btn ix-btn--danger ta-ads-drbtn" data-ads="asDiscardYes" data-v="' + k + '">' + DW.yes + '</button><a href="#" class="ta-ads-drx" data-ads="asDiscardNo">' + DW.no + '</a>'
         : (old ? '' : '<button type="button" class="ix-btn ix-btn--secondary ta-ads-drbtn" data-ads="asFinish" data-v="' + k + '">' + DW.finish + '</button>') + '<a href="#" class="ta-ads-drx" data-ads="asDiscard" data-v="' + k + '">' + DW.discard + '</a>';
       return '<div class="ta-ads-drrow' + (AS.ask === r.key ? ' asking' : '') + '"><span class="tx"><span class="cu" title="' + esc(r.custName || '') + '">' + esc(r.custName || W.newC) + '</span><span class="l2">' + line + '</span></span>' +
@@ -6397,6 +6498,11 @@
     if (k === 'drEdit' || k === 'drCheck') { adsDraftOpen(t.getAttribute('data-v'), k === 'drCheck' ? 'check' : 'edit'); return; }   // v4.11.3
     if (k === 'asFinish') { asFinish(t.getAttribute('data-v')); return; }   // v4.12.23
     if (k === 'needOpen') { adsNeedOpen(t.getAttribute('data-v')); return; }   // v4.12.39
+    if (k === 'nsMake') { nsMake(t.getAttribute('data-v')); return; }   // v4.12.54 · 01 Not started
+    if (k === 'nsOpen') { var ov = t.getAttribute('data-v'); A.nsOpen = A.nsOpen === ov ? '' : ov; A.nsAsk = ''; adsNeedsRender(); return; }
+    if (k === 'nsClose') { A.nsAsk = t.getAttribute('data-v'); adsNeedsRender(); return; }
+    if (k === 'nsCloseNo') { A.nsAsk = ''; adsNeedsRender(); return; }
+    if (k === 'nsCloseYes') { nsClose(t.getAttribute('data-v')); return; }
     if (k === 'needRetry') { loadNeeds().then(adsNeedsRefresh); adsNeedsRefresh(); return; }   // v4.12.39
     if (k === 'asDiscard') { AS.ask = t.getAttribute('data-v'); adsDraftsRender(); return; }
     if (k === 'asDiscardNo') { AS.ask = ''; adsDraftsRender(); return; }
@@ -6800,6 +6906,7 @@
       case 'cvSave': canvaSave(); break;
       case 'txaSave': txaSave(); break;   // v4.12.29 · the text ad tool
       case 'txaDraft': txaDraft(); break;
+      case 'jobDiscard': (function (j) { confirmBox('Discard this draft?', 'The ' + (shapeLabel(j.shape || 'banner') || 'ad').toLowerCase() + ' job for ' + ((withS(j, cust) || {}).name || 'this customer') + ' closes and is thrown away. Nothing has been saved to the site.', 'Keep it', 'Discard draft', function () { doClose(j, true); toast(AS_WORDS.gone, 'ok'); }); })(S); break;   // v4.12.54
       case 'txaPrintRead': txaPrintRead(); break;   // v4.12.51 · from the print ad
       case 'txaPrintPick': txaPrintPick(+t.getAttribute('data-v')); break;
       case 'txaPrintT': if (S.txa && S.txa.print) { S.txa.print.use = !S.txa.print.use; render(); } break;

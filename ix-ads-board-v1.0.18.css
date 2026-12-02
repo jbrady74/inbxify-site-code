@@ -1,4 +1,5 @@
-/* ix-ads-board-v1.0.17.css */
+/* ix-ads-board-v1.0.18.css */
+/* v1.0.18 CSS (2 Dec 2026, Ad Maker Build S7 · Step 2): every Make button wears its shape colour (Jeff, 2 Dec): banner blue, sidebar coral (ink words, for contrast), splash amber, text ad dark green. .ps-ad-mk-<shape>, used by the board and by the 01 rows of ta-admaker v4.12.54. Token values only. */
 /* v1.0.16 CSS (27 Nov 2026, Ad Maker Build S5): the T-A Task list scrolls with the mouse wheel again. Each stage box body (.bb) was a scroll box with overscroll-behavior:contain (a Portal rule for its fixed-height boxes). On T-A the boxes have no height, so a box body that rounded to a fraction of a pixel taller than itself (seen with the "Delete this ad for good?" box open) took every wheel turn and passed none to the page. On the inbxify side the stage box bodies are now plain blocks. Checked on the live page by injecting this rule: with the delete box open the wheel scrolled the page. Nothing else changed. */
 /* v1.0.15 CSS (27 Nov 2026, Ad Maker Build S5): an open Task list row turns its chevron up, as the Advertisers list rows already do (.ps-ad-brow.ps-ad-openrow). Seen in Test 1a: AA ChemDry's open row still pointed down. Nothing else changed. */
 /* v1.0.14 CSS (25 Nov 2026, TA Reskin S4b): the box headings (Not started, In progress, With the publisher, From the publisher) are the platform section heading: Newsreader 22 semibold (--ix-fs-section, --ix-fw-section), on T-A and the Portal alike. They were 21 regular on T-A, 19 semibold on the Portal. CSS only; the JS stays ix-ads-board-v1.0.13.js. */
@@ -409,3 +410,12 @@ textarea.ps-ad-sendin{min-height:128px;resize:vertical}
 .ps-ad-tbpick.on{border-color:var(--ps-gold,#B8963E)}
 .ps-ad-tbpick.on i{background:var(--ps-ink);color:var(--ps-paper)}
 .ps-ad-tbpick:disabled{opacity:.5;cursor:default}
+
+/* v1.0.18 · Make buttons in their shape colour */
+.ix-btn.ps-ad-mk{border-width:1px!important;border-style:solid!important}
+.ix-btn.ps-ad-mk-banner{background:var(--ps-blue-text)!important;border-color:var(--ps-blue-text)!important;color:var(--ps-paper)!important}
+.ix-btn.ps-ad-mk-sidebar{background:var(--ps-coral)!important;border-color:var(--ps-coral)!important;color:var(--ps-ink)!important}
+.ix-btn.ps-ad-mk-splash{background:var(--ps-amber)!important;border-color:var(--ps-amber)!important;color:var(--ps-paper)!important}
+.ix-btn.ps-ad-mk-text{background:var(--ps-green)!important;border-color:var(--ps-green)!important;color:var(--ps-paper)!important}
+.ix-btn.ps-ad-mk:hover{filter:brightness(.92)}
+.ix-btn.ps-ad-mk:disabled{filter:none;opacity:.5}
