@@ -7,12 +7,12 @@
     "ix-tokens-v1.0.6.css",
     "ix-info-v1.0.0.css",
     "ps-shell-v1.0.3.css",
-    "quill-home-v2.0.0.css",
+    "quill-home-v2.0.1.css",
     "quill-performance-v1.2.0.css"
   ],
   "body": [
     "ix-info-v1.0.2.js",
-    "quill-home-v2.0.4.js",
+    "quill-home-v2.0.5.js",
     "quill-performance-v1.2.0.js"
   ]
 }

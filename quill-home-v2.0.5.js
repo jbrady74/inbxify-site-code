@@ -1,8 +1,24 @@
-// quill-home-v2.0.3.js
+// quill-home-v2.0.5.js
 // ============================================================
-// quill-home-v2.0.3.js
+// quill-home-v2.0.5.js
 // INBXIFY — Quill platform home
 //
+// v2.0.5 (2 Dec 2026, Quill Prospecting S1) — A CLICK THAT OPENS A PAGE SHOWS IT WAS TAKEN.
+//   Jeff (1 Dec): when a title tile or a publisher is clicked, the tile fades and the system's spinner turns inside it
+//   until the next page loads, so he can see the click landed. No new spinner: it is the ring used for loading tabs and
+//   Refresh elsewhere (ix-header's .ix-tab-spin / .ix-tr-spin: 2px ring, darker top, 0.8s turn, slower under reduced
+//   motion), drawn here as .qh-go-spin because ix-header is not on this page. Covers every same-tab open on Home:
+//   a title tile (the tile greys and the spinner sits in its centre), a publisher name (a small spinner after the
+//   name) and the red "ad requests" link (a small spinner inside it). A second click while one is opening does
+//   nothing. Coming back with the browser's Back button clears the state (pageshow). The Portal ↗ button opens a new
+//   tab, so the page stays and it gets no spinner. Built on v2.0.4 (the /quill-list read is unchanged).
+//   Companion CSS: quill-home-v2.0.1.css. HARDCODING: none new.
+// v2.0.4 (1 Dec 2026, Make Credits · Worker Moves S1) — THE FULL LISTS COME FROM THE DATA WORKER, NOT MAKE.
+//   Stage 2 (the live read of PUBLISHERS and TITLES-ADMIN) asks ix-issue-data v1.0.236 GET /quill-list, the same
+//   answer "Quill List (paged)" gave, at no Make cost. The Worker's address comes from QUILL_CONFIG.quillStatus (the
+//   Data Worker's /quill-status, already set on this page), so no page setting changes. QUILL_CONFIG.makeListQuill is
+//   used only when quillStatus is empty. The console says which one was read. Companion CSS unchanged
+//   (quill-home-v2.0.0.css). HARDCODING: none new.
 // v2.0.3 (25 Nov 2026, Ad Maker Build S4) — THE AD REQUESTS LINK OPENS THE ADS TAB ON THE OLDEST REQUEST.
 //   Found 24 Nov (TA Reskin S1): the link carried ?admaker=open&request=<id> but no #Ads, so the T-A page opened on its
 //   first tab and Ad Maker never saw it. The link now ends in #Ads (after the query) and also carries customer=<id>.
@@ -387,7 +403,8 @@
     loadRequestCounts(mount, data, state);                     // v1.0.8
 
     // ── STAGE 2 · live paged read, overwrite wholesale. ──
-    if (!CFG.makeListQuill) return;
+    if (!listSource()) return;
+    console.log('[QUILL] Full lists from ' + (CFG.quillStatus ? 'the Data Worker (/quill-list), not Make' : 'Make (Quill List, no QUILL_CONFIG.quillStatus)'));   // v2.0.4
 
     state.loading = true;
     repaintChrome(mount, data, state);
@@ -547,9 +564,18 @@
       });
   }
 
+  // v2.0.4 — where the full lists come from: the Data Worker's /quill-list (found from QUILL_CONFIG.quillStatus), else
+  // the Make scenario (QUILL_CONFIG.makeListQuill). '' = stage 2 off.
+  function listSource() {
+    var q = String(CFG.quillStatus || '').trim();
+    if (q) return q.replace(/\/quill-status(\?.*)?$/, '').replace(/\/$/, '') + '/quill-list';
+    return CFG.makeListQuill || '';
+  }
+
   function fetchPage(collection, offset) {
-    var url = CFG.makeListQuill +
-      (CFG.makeListQuill.indexOf('?') === -1 ? '?' : '&') +
+    var src = listSource();
+    var url = src +
+      (src.indexOf('?') === -1 ? '?' : '&') +
       'collection=' + encodeURIComponent(collection) +
       '&offset=' + offset + '&limit=' + CFG.pageSize;
     return fetchJsonResilient(url, collection + ' page ' + offset);
@@ -673,7 +699,7 @@
 
     if (state.stageError) {
       warnings.push(state.stageError);
-    } else if (state.stage === 1 && !CFG.makeListQuill) {
+    } else if (state.stage === 1 && !listSource()) {
       // Not an error. The surface says what it is reading from so a
       // short roster is never mistaken for a complete one.
       if (data.pubCount >= CFG.domCap || data.titleCount >= CFG.domCap) {
@@ -1097,6 +1123,26 @@
   // ══════════════════════════════════════════════════════════
   // WIRE — one delegated listener, survives every repaint
   // ══════════════════════════════════════════════════════════
+  // v2.0.5 · THE CLICK WAS TAKEN: fade the clicked thing, show the system spinner in it, then go.
+  var GOING = false;
+  function goTo(el, href) {
+    if (GOING || !href) return;
+    GOING = true;
+    el.classList.add('qh-going'); el.setAttribute('aria-busy', 'true');
+    var s = document.createElement('span'); s.className = 'qh-go'; s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = '<span class="qh-go-spin"></span>';
+    el.appendChild(s);
+    // two frames so the fade and spinner paint before the browser starts the next page
+    requestAnimationFrame(function () { requestAnimationFrame(function () { window.location.href = href; }); });
+  }
+  window.addEventListener('pageshow', function () {                  // Back button: the page comes back as it was before the click
+    GOING = false;
+    document.querySelectorAll('#quill-home-mount .qh-going').forEach(function (el) {
+      el.classList.remove('qh-going'); el.removeAttribute('aria-busy');
+      var s = el.querySelector('.qh-go'); if (s) s.remove();
+    });
+  });
+
   function wire(mount, data, state) {
     mount.addEventListener('click', function (e) {
       var memBtn = e.target.closest('[data-qh-members]');                // v1.0.5
@@ -1134,10 +1180,15 @@
       // Routing last — the specific handlers above take precedence,
       // which is why the toggle inside a group header does not
       // navigate to the publisher page.
+      var req = e.target.closest('a.qh-stat--req');                     // v2.0.5: the ad requests link shows the spinner too
+      if (req && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) {
+        e.preventDefault(); goTo(req, req.getAttribute('href'));
+        return;
+      }
       var nav = e.target.closest('[data-qh-route]');
       if (nav) {
         var href = nav.getAttribute('data-qh-route');
-        if (href && href.indexOf('/{slug}') === -1) window.location.href = href;
+        if (href && href.indexOf('/{slug}') === -1) goTo(nav, href);
       }
     });
 
@@ -1175,10 +1226,10 @@
     if (!window.IxInfo || !window.IxInfo.badge) return '';
     var t = tabByKey(key), i = INFO[key] || {};
     return window.IxInfo.badge({
-      file: 'quill-home-v2.0.3.js', version: '2.0.3', title: 'Quill · ' + t.name,
+      file: 'quill-home-v2.0.5.js', version: '2.0.5', title: 'Quill · ' + t.name,
       blurb: i.blurb || (t.blurb ? t.blurb + ' Not built yet.' : ''),
       scenarios: i.scenarios || [], heading: 'Pathways',
-      companions: 'quill-home-v2.0.0.css · ps-shell-v1.0.2.css · ix-tokens v1.0.4 · ix-info v1.0.2'
+      companions: 'quill-home-v2.0.1.css · ps-shell-v1.0.3.css · ix-tokens v1.0.6 · ix-info v1.0.2'
     });
   }
 
@@ -1272,7 +1323,7 @@
     if (state.loading) return 'Loading full lists\u2026';
     if (state.stage === 2) return 'Full lists';
     if (state.stageError) return 'On-page lists \u00B7 live read failed';
-    if (!CFG.makeListQuill) return 'On-page lists \u00B7 max ' + CFG.domCap;
+    if (!listSource()) return 'On-page lists \u00B7 max ' + CFG.domCap;
     return 'On-page lists';
   }
 
