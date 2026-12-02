@@ -1,4 +1,5 @@
-/* ta-admaker-v4.12.16.css */
+/* ta-admaker-v4.12.17.css */
+/* v4.12.17 CSS (2 Dec 2026, Ad Maker Build S7 · Step 2): 01 Not started as ONE list (ta-admaker v4.12.54), drawn as the approved S6 board: a column head row, then one row style for every item: Priority tag (gold for sold work, quiet for the rest) · customer over what is needed · where it came from · source to start from · one Make button in the shape colour (ix-ads-board v1.0.18 .ps-ad-mk-*) · chevron. No pictures. An open row shows its details under it, with Close this request on a request. Token values only. */
 /* v4.12.16 CSS (2 Dec 2026, Ad Maker Build S7 · Jeff after Test 27: "if you've completed something, it should remain the dark green color with the requisite check mark, so that when you're on write, both the 1 and the 2 are green"): A FINISHED STEP STAYS DARK GREEN. A done step has the same dark fill and white words as the step you are on, with a check mark in a white circle. The step you are on keeps its gold number circle and gains a gold line along its foot, so the two are told apart. Steps still to come stay white. Every Ad Maker step row (text ad, banner, sidebar, splash). Token values only. */
 /* v4.12.15 CSS (2 Dec 2026, Ad Maker Build S7 · Step 1): the "From the print ad" card at the top of a text ad's Write step (ta-admaker v4.12.51): the cut ad on the left in a white frame, its line, status and buttons on the right; the customer's print ads on file as the Print issue tiles (.am-st). Token values only. Nothing above changed. */
 /* v4.12.8 CSS (27 Nov 2026, Ad Maker Build S5): "Remove from list" on an IN CANVA row and the "cancel" beside its question were drawn in the page's serif link font; they now use the body font (Sen) like every other word on the row. Nothing else changed. */
@@ -1247,3 +1248,27 @@ textarea.am-mailin, section.publisher-wrapper textarea.am-mailin { min-height: 1
 .am-step.done em, section.publisher-wrapper .am-step.done em, body .am-step.done em { background: var(--ix-white) !important; color: var(--am-teal) !important; }
 button.am-step.done:hover, section.publisher-wrapper button.am-step.done:hover { border-color: var(--am-gold); }
 .am-step.now, section.publisher-wrapper .am-step.now, body .am-step.now { box-shadow: inset 0 -3px 0 var(--am-gold); }
+
+/* v4.12.17 · 01 Not started, one list */
+.ta-ads-ns { display: block; }
+.ta-ads-nsh, .ta-ads-nsr { display: grid; grid-template-columns: 150px minmax(0,1fr) 190px 200px 170px 26px; gap: 14px; align-items: center; padding: 8px 14px; }
+.ta-ads-nsh { padding-top: 4px; padding-bottom: 8px; font-family: var(--ps-caps); font-size: var(--ix-fs-11); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ps-muted); }
+.ta-ads-nsr, section.publisher-wrapper .ta-ads-nsr { min-height: 58px; border-top: 1px solid var(--ps-rule-soft); background: var(--ps-paper) !important; font-size: var(--ix-fs-13); color: var(--ps-ink); }
+.ta-ads-nsr.sold, section.publisher-wrapper .ta-ads-nsr.sold { background: var(--ps-row-hover) !important; }
+.ta-ads-nsr.open, section.publisher-wrapper .ta-ads-nsr.open { background: var(--ps-row-open) !important; }
+.ta-ads-nsr .tg { justify-self: start; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--ix-fs-12); font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--ps-ground-2); color: var(--ps-muted); }
+.ta-ads-nsr .tg.sold { background: var(--ps-gold-glow); color: var(--ps-gold-ink); }
+.ta-ads-nsr .tx { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ta-ads-nsr .tx b { font-weight: 600; font-size: var(--ix-fs-14); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ta-ads-nsr .tx span, .ta-ads-nsr .fr { font-size: var(--ix-fs-12-5); color: var(--ps-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ta-ads-nsr .sr { font-size: var(--ix-fs-12-5); color: var(--ps-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ta-ads-nsr .fr, .ta-ads-nsr .sr { min-width: 0; }
+.ta-ads-nsr .ac { justify-self: end; }
+.ta-ads-nsmk, section.publisher-wrapper .ta-ads-nsmk { width: 160px !important; }
+.ta-ads-nsr .chv, section.publisher-wrapper .ta-ads-nsr .chv { display: flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 0 !important; border: 0 !important; background: transparent !important; color: var(--ps-muted) !important; cursor: pointer; }
+.ta-ads-nsr.open .chv svg { transform: rotate(180deg); }
+.ta-ads-nsd, section.publisher-wrapper .ta-ads-nsd { display: flex; gap: 16px; align-items: flex-start; padding: 10px 14px 14px 178px; background: var(--ps-row-open) !important; font-size: var(--ix-fs-12-5); color: var(--ps-ink-2); line-height: 1.5; }
+.ta-ads-nsd .ln { flex: 1; min-width: 0; }
+.ta-ads-nsd .ac { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: flex-end; max-width: 520px; }
+.ta-ads-nsd .ac .q { font-size: var(--ix-fs-12-5); color: var(--ps-ink); }
+.ta-ads-nsd .ta-ads-drbtn { width: auto !important; padding: 0 14px !important; white-space: nowrap; }
