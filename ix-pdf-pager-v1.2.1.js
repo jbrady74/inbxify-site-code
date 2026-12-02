@@ -1,4 +1,4 @@
-/* ix-pdf-pager-v1.2.0.js
+/* ix-pdf-pager-v1.2.1.js
    ════════════════════════════════════════════════════════════════
    INBXIFY ix series — PDF PAGE VIEWER (shared)
 
@@ -8,6 +8,12 @@
    Home / End, Fit width / Fit page, the spinner, Try again, and ESC.
    This file adds only the PDF half: loading pdf.js, opening a stored
    PDF once, and rendering its pages to images on demand.
+
+   ── v1.2.1 · A5b Test 1 (2 Dec 2026) ──
+   A page is "one picture" (flat) only when a picture covers 80% of it AND
+   the page has no text of its own: a scan. v1.2.0 also called a magazine
+   opener with a full-bleed photo flat and dropped every box on it (Jeff,
+   Bhatia Family, p.8). A full-bleed photo is now a box like any other.
 
    ── v1.2.0 · ASF Rethink A5b · Compare with print (2 Dec 2026) ──
    Two readers for the Article form's Compare with print screen. Nothing
@@ -31,7 +37,8 @@
        aspect is the page's height over its width (to compare x gaps with h).
        Same 'unreadable' rule as text().
    HARDCODING: HC-PDF-1 the photo size floor (6% of the page each way,
-   1% of its area) and the flat-page test (one picture over 80% of it).
+   1% of its area) and the flat-page test (one picture over 80% of it,
+   and no text on the page; v1.2.1).
 
    ── v1.1.0 · SS-Fork B · Creative S3 (6 Nov 2026) ──
    Adds the PDF's text layer, so a reader can take the real words of a
@@ -93,7 +100,7 @@
   'use strict';
   if (window.IxPdfPager) return;
 
-  var VERSION = '1.2.0';
+  var VERSION = '1.2.1';
   var TAG = '[ix-pdf-pager v' + VERSION + ']';
   var PDFJS_DEFAULT = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
   var VIEW_W = 1400;          /* matches the parser's read and the review's zoom */
@@ -350,7 +357,9 @@
         var L = window.pdfjsLib, O = L.OPS;
         var v3 = (parseInt(String(L.version || '3'), 10) || 3) < 4;
         var vp = page.getViewport({ scale: 1 });
-        return page.getOperatorList().then(function (ol) {
+        return Promise.all([page.getOperatorList(), page.getTextContent().catch(function () { return { items: [] }; })]).then(function (both) {
+          var ol = both[0];
+          var hasText = (both[1].items || []).some(function (it) { return it && typeof it.str === 'string' && it.str.trim(); });
           var ctm = vp.transform.slice(), clip = null, stack = [], pathBox = null, clipNext = false, found = [];
           var fn = ol.fnArray, ar = ol.argsArray;
           for (var i = 0; i < fn.length; i++) {
@@ -382,7 +391,7 @@
             }
           }
           try { page.cleanup(); } catch (x) {}
-          var flat = found.some(function (b) { return b.w * b.h >= PHOTO.flat; });
+          var flat = !hasText && found.some(function (b) { return b.w * b.h >= PHOTO.flat; });   // v1.2.1: a scan, not a full-bleed photo
           var keep = flat ? [] : found.filter(function (b) { return b.w >= PHOTO.minW && b.h >= PHOTO.minH && b.w * b.h >= PHOTO.minArea; });
           // pieces of one photo (tiles, or a duotone drawn twice) overlap: join them
           var joined = true;

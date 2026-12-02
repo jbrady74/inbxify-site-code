@@ -1,7 +1,14 @@
-/* ix-print-compare-v1.0.0.js */
+/* ix-print-compare-v1.0.1.js */
 /* ============================================================
-   ix-print-compare-v1.0.0.js
+   ix-print-compare-v1.0.1.js
    INBXIFY · ix component series · COMPARE WITH PRINT (full screen)
+
+   v1.0.1 (2 Dec 2026, A5b Test 1, Jeff: "I would not say the photo boxes are tagged") — THREE FIXES.
+     · Needs ix-pdf-pager v1.2.1, which no longer drops every box on a page that opens with a full-bleed photo.
+     · The gold bar says "No photo boxes found on p.8" when a page has none, not "Every print photo is used".
+       The page's note now sits above the page, where it is seen.
+     · A photo in the body is labelled with its card whatever its role (a photo that is both Main and in the
+       body was shown as "Photo in the body"), found by its MEDIA id, else by its Uploadcare file in the src.
 
    v1.0.0 (2 Dec 2026, ASF Rethink A5b · Compare with Print) — NEW.
    SPEC: canvas "ASF Start Screen mockups v0.1 · A5", board 5 · Compare
@@ -77,8 +84,8 @@
   'use strict';
   if (window.IxPrintCompare) return;
 
-  var VERSION = '1.0.0';
-  var FILE = 'ix-print-compare-v1.0.0.js';
+  var VERSION = '1.0.1';
+  var FILE = 'ix-print-compare-v1.0.1.js';
   var TAG = '[ix-print-compare v' + VERSION + ']';
 
   var HC = {
@@ -661,9 +668,9 @@
     var tools = s ? (s.mode === 'idle' && pg.img ? '<button type="button" class="ixpc-btn ixpc-btn--light" data-pc-draw>Draw a box around a photo</button>' : '') +
       s.panelHtml({ fileName: 'print-photo-p' + (printedOf(n) || n) + '.jpg', usedNote: 'The photo was added to the article’s Images. Save on the form writes it.' })
       : '<span class="ixpc-note">Photo tools need ix-print-photo on this page.</span>';
-    return '<div class="ixpc-colh"><span>The printed page</span></div>' +
+    return '<div class="ixpc-colh"><span>The printed page</span>' + (note ? '<span class="ixpc-pnote">' + esc(note) + '</span>' : '') + '</div>' +
       '<div class="ixpc-paper">' + page + '</div>' +
-      '<div class="ixpc-under">' + (note ? '<span class="ixpc-note">' + esc(note) + '</span>' : '') + tools + '</div>';
+      '<div class="ixpc-under">' + tools + '</div>';
   }
   function boxHtml(n, b, selecting) {
     var k = boxKey(n, b.id), t = tagOf(k), ph = t.photo ? photoById(t.photo) : null;
@@ -778,7 +785,9 @@
     var n = 0, ph = photos();
     Array.prototype.forEach.call(root.querySelectorAll('img'), function (img) {
       var id = (img.getAttribute('data-media-id') || '').trim();
-      var p = ph.filter(function (x) { return x.id === id && x.role === 'inline'; })[0];
+      var uu = (String(img.getAttribute('src') || '').match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i) || [])[0];
+      var p = (id && ph.filter(function (x) { return x.id === id; })[0]) ||
+              (uu && ph.filter(function (x) { return String(x.url).toLowerCase().indexOf(uu.toLowerCase()) >= 0; })[0]) || null;
       n++;
       var wrap = document.createElement('span');
       wrap.innerHTML = p ? photoFig(p, '') : '<div class="ixpc-fig is-body"><span class="ixpc-ftag">Photo in the body</span></div>';
@@ -831,7 +840,9 @@
     var src = C.mode === 'read' ? 'Words read by the Transcriber' : 'Words from the PDF';
     var parts = [
       loading ? '<b>Reading the pages…</b>' : '<b>' + (n === 0 ? 'No word changes from print' : n + ' word change' + (n === 1 ? '' : 's') + ' from print') + '</b>',
-      C.match.state === 'done' ? '<b>' + (notUsed === 0 ? 'Every print photo is used' : notUsed + ' print photo' + (notUsed === 1 ? '' : 's') + ' not used') + '</b>' : '<span>Matching photos…</span>',
+      loading ? '<span>Finding photos\u2026</span>'
+        : !allBoxes().length ? '<b>No photo boxes found on ' + esc(C.pages.map(pageLabel).join(' or ')) + '</b>'
+        : C.match.state === 'done' ? '<b>' + (notUsed === 0 ? 'Every print photo is used' : notUsed + ' print photo' + (notUsed === 1 ? '' : 's') + ' not used') + '</b>' : '<span>Matching photos\u2026</span>',
       '<span>' + esc((C.pages.length > 1 ? 'Pages read: ' : 'Page read: ') + C.pages.map(function (p) { return printedOf(p) || p; }).join(' and ')) + '</span>',
       '<span>' + esc(src) + '</span>'
     ];
@@ -1014,6 +1025,7 @@
       ' .ixpc-mi:hover,' + R + ' .ixpc-mi:focus{background:#3A3E46}',
       ' .ixpc-mi i{width:12px;font-style:normal;color:#C4A35A}',
       ' .ixpc-mi.is-on{font-weight:700}',
+      ' .ixpc-pnote{font-weight:400;color:#C9C3B7;font-size:12px}',
       ' .ixpc-under{display:flex;flex-direction:column;gap:8px;align-items:flex-start;color:#E8E3D8}',
       ' .ixpc-under .ixpp-panel{background:#FFFFFF;color:#22252B;width:100%}',
       ' .ixpc-note{font-size:12px;color:#75706A}',
