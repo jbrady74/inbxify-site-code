@@ -1,8 +1,10 @@
-// ta-performance-v0.7.5.js
+// ta-performance-v0.7.6.js
 /* ============================================================
-   ta-performance-v0.7.5.js
+   ta-performance-v0.7.6.js
    INBXIFY — Performance tab (T-A)
 
+   v0.7.6 (1 Dec 2026, from Jeff's Test 2d screenshots): CSS only. Cells that set no font of their own (customer and
+     newsletter names) showed in the browser's default font; the root now sets the body font (Sen).
    v0.7.5 (1 Dec 2026, Jeff: yes to canvas page S4d, artboard "Performance · By advertiser, every customer"):
      By advertiser lists EVERY customer of the title (the page's hidden CUSTOMERS list), in two plain sections:
        NUMBERS IN · Has run                 customers with a counted placement in an ingested report; most views first,
@@ -1081,7 +1083,7 @@
     return best;
   }
 
-  var VERSION = '0.7.5';
+  var VERSION = '0.7.6';
   var CHANNELS = [ { key: 'nl', label: 'By newsletter' }, { key: 'adv', label: 'By advertiser' } ];
   // HC-P-RS5-2: the two By newsletter sections and their words
   var NL_SECTIONS = [
@@ -1228,4 +1230,4 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
-/* End of ta-performance-v0.7.5.js */
+/* End of ta-performance-v0.7.6.js */
