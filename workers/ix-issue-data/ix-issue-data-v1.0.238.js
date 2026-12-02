@@ -1,4 +1,105 @@
-// ix-issue-data-v1.0.231.js
+// ix-issue-data-v1.0.238.js
+// v1.0.238 (2 Dec 2026, Local Domains S2c): THE TITLE-DOMAIN LIST FOLLOWS A PUBLISH WITHIN ABOUT TWO MINUTES.
+//   Jeff, 29 Oct: no standing delay after a CMS publish. /domains (read by ix-domains on every title-domain page) was
+//   kept 10 minutes (cacheSeconds) in each Cloudflare location and then served out of date once more while it rebuilt,
+//   and a TITLES publish refreshed nothing, so turning on Site Domain Live could take ~20 minutes at a far location.
+//   1 · /changed (ix-content forwards every stored publish) now reacts to TITLES, TITLES-ADMIN and PUBLISHERS items:
+//       it bumps the domains generation in IX_KV (key domains-gen), which every location reads. Answers
+//       queued ["domains"] (plus any pages, as before).
+//   2 · /domains is kept under that generation for DOMAINS_SECONDS (60 s) and is never served out of date (no stale
+//       copy, no KV page copy): a new generation or an expired copy is rebuilt before answering. ?fresh=1 rebuilds as
+//       before and replaces the location's copy. The rebuild reads TITLES, TITLES-ADMIN and PUBLISHERS once (the D1
+//       copy when "site" reads from D1).
+//   With ix-domains v1.0.6 (its own 60 s clock for the list), a published TITLES change shows on every title domain
+//   within about two minutes (KV's own spread is up to 60 s). Nothing else changed. /health says 1.0.238.
+//   HARDCODING (provisional): HC-P-LD2c-1 DOMAINS_SECONDS 60 and the KV key name domains-gen.
+//
+// v1.0.237 header follows.
+// v1.0.237 (1 Dec 2026, Title Branding S3): THE BUTTON'S COLOURS, SET PER PUBLISHER.
+//   The writer's Button (a.ix-cta in article bodies) had no colour of its own: it filled with the article link colour
+//   and always used white words. Jeff, 1 Dec 2026:
+//   - The publisher sets its own Button fill: PUBLISHERS settings-json "brand": { "button": "#RRGGBB" } (any CSS
+//     colour form toHex reads). Publisher only for now; TITLES has no Button field.
+//   - Not set (or not a colour): the Button fills with the article link colour, exactly as before. Not a platform value.
+//   - The words switch on their own between white and black, whichever reads better, worked out for the fill and
+//     for the hover fill separately.
+//   - Hover fill: the publisher's fill with 25% black (TB_LINK.hoverDarken, the rule a Main-coloured link already
+//     uses); a Button on the link colour keeps the link hover, as before.
+//   /site design.link gains button: { fill, hover, text, hoverText, from: 'publisher'|'link', ratio, hoverRatio }.
+//   A Button whose better word colour still reads under 4.5:1 is a /site problem; the Button still shows. Compile
+//   ignores the Button (newsletters do not carry it), so it never adds a Compile warning.
+//   HARDCODING (provisional): HC-P-TB3-1 the brand key "button"; HC-P-TB3-2 the two word colours #FFFFFF and #000000.
+//   HC-P-LNK-3 narrows to the Button's shape (corners, padding, text size); its colours now come from here.
+// v1.0.236 (1 Dec 2026, Make credits · Worker Moves S1): GET /quill-list, QUILL HOME'S ROSTER WITHOUT MAKE.
+//   "Quill List (paged)" (Make) answered Quill home's live read of PUBLISHERS and TITLES-ADMIN on every Quill load, one
+//   Make run per page per collection. /quill-list?collection=publishers|titles&offset=N&limit=N answers the same shape:
+//   { ok, items: { items: [ Webflow items ], pagination: { limit, offset, total } }, offset, limit, total, meta }.
+//   - Rows come from the D1 copy (Webflow when the copy lacks the collection), every item as Webflow has it, staged,
+//     drafts and archived included, newest created first, as the scenario's sortBy=createdOn&sortOrder=desc did.
+//   - collection "titles" is TITLES-ADMIN (IX_CONFIG.collections.titles), "publishers" is PUBLISHERS. limit 1–100.
+//   - A staff page lists every publisher, as the scenario did: allowed origins only, no title filter.
+//   Read by quill-home v2.0.4, which finds this Worker from QUILL_CONFIG.quillStatus. Nothing else changed.
+// v1.0.235 (1 Dec 2026, Local Domains S2b): A TITLE'S OWN DOMAIN GOES LIVE BY ONE SWITCH.
+//   1 · /domains gains, per title: live (TITLES "Site Domain Live", a Switch), searchConsole (TITLES "Search Console
+//       File": the Google verification file name, pulled out of whatever was pasted: a name, a full address or the
+//       file's "google-site-verification: ..." line), publisherName. And at the top: franchisePath (the franchise
+//       page path, ARCHIVE_PATHS.franchise or IX_CONFIG.sitePaths.franchise; ix-domains v1.0.3 reads it, retiring its
+//       own copy HC-P-LD1-5) and anyLive. Fields are found by display name, like "Site Domain" (HC-P-LD2-1).
+//   2 · GET /sitemap-pages?title=<TITLES slug>: every public page of the title, for the sitemaps ix-domains v1.0.3
+//       writes (the title's own /sitemap.xml, and www.inbxify.com/sitemap.xml without live titles' pages).
+//       { ok, title { name, slug }, pages: [{ path, lastmod }] }: the title home, its Past Issues and Directory pages,
+//       its section (franchise) pages, every published newsletter whose day has passed, and every published article
+//       whose TITLES reference is this title (else whose newest newsletter is this title's). Public, cached as /site.
+//   3 · TURNSTILE PER PUBLISHER (Jeff, 1 Dec). The Register domain button (ix-domains v1.0.3) keeps each widget in
+//       IX_KV: ts-title:<TITLES slug> = the site key; ts-secret:<site key> = its secret. /site form.siteKey is the
+//       title's key when ts-title is set, else TURNSTILE_SITE_KEY as before. POST /form checks the token with that
+//       key's secret, else TURNSTILE_SECRET as before. A title with no ts-title (Wyckoff today) is unchanged.
+//   4 · EMAIL LINKS ON THE LIVE DOMAIN. Compile's site address (ASM.urls.site) is https://<Site Domain> when the
+//       title's Site Domain Live is on, else https://www.inbxify.com as before. It feeds article links, the issue
+//       link, and through {issueUrl} the Bookmark and Subscribe house-ad defaults. Click links still go
+//       localtap -> splash -> page. Only issues compiled after the switch is on carry the new address; older ones
+//       reach the same page through ix-domains' 301.
+//   5 · DIRECTORY GUARD (Jeff, 1 Dec). /directory leaves out a customer whose PUBLISHERS reference is filled in and is
+//       not the title's publisher, and names each in warnings. A customer with no publisher is shown as before.
+//   6 · /site?article= gains article.headline, article.published (the newest newsletter's issue date) and
+//       article.updated (the item's last update), for the structured data ix-domains v1.0.3 writes.
+//   All switches ship off: with every Site Domain Live off and no ts-title keys, every answer is as in v1.0.234
+//   apart from the new keys. Built on v1.0.234.
+//   HARDCODING (provisional): HC-P-LD2-1 the display names "Site Domain Live" and "Search Console File";
+//   HC-P-LD2-2 the IX_KV key names ts-title: and ts-secret: (shared with ix-domains v1.0.3).
+// v1.0.234 (1 Dec 2026, Make credits · Worker Moves S1): GET /asset, ONE ASSET AND ITS MEDIA WITHOUT MAKE.
+//   Scenario 120 (Workbench Read) answered every Article / Ad / Event / RE edit open and every Asset Workbench open:
+//   about 4 Make credits plus 1 per picture, each time. /asset?type=article|ad|event|realestate&id=<item id>[&taId=]
+//   answers the same shape: { ok, asset: { name, slug, publishStatus, fieldData }, media: [ { id, fieldData } ], meta }.
+//   - The asset itself is read from Webflow by id, staged, every time (one call, as 120 did). A form that opens just
+//     after a save must show what was saved; the D1 copy can trail a save by a webhook's few seconds.
+//   - Its MEDIA rows come from the D1 copy (Webflow for any the copy lacks), in the asset's media-items order.
+//     A MEDIA id that no longer exists is left out and named in meta.warnings (120 failed the whole read).
+//   - publishStatus is the asset's publish-status as stored (an option id; only ARTICLES have one, so "" elsewhere),
+//     exactly as 120 sent it. media is always an array.
+//   - taId (optional): when given, an asset tagged to other titles only is refused (403). The title fields are the
+//     /intake ones (HC-P-IW-1): ARTICLES associated-title, ADS / EVENTS / RE titles. An asset with no title at all
+//     is answered, with a warning (old rows). Allowed origins only, like /intake.
+//   Read by ta-asf v1.12.26 and ta-asset-workbench v0.8.15 when TA_CONFIG.planBoard names this Worker.
+//   Nothing else changed.
+// v1.0.233 (1 Dec 2026, Make credits): GET /intake, THE INTAKE POOL WITHOUT MAKE.
+//   Scenario I (110 I Bundles_Read) answered the Intake pool for TA Studio at 10 Make credits a call; it used 40,009
+//   credits in 30 days. /intake answers the same shape from the D1 copy (Webflow when the copy lacks a collection):
+//   { ok, tenant { titleAdminId, titleSlug, name }, media, mediaExtra [], articles, ads, events, reListings, meta }.
+//   Items are in Webflow's own shape (id, fieldData, isDraft, isArchived, createdOn, lastUpdated, lastPublished).
+//   Only this title's rows, by the rules the callers already apply (HC-P-IW-1, INTAKE_REF): MEDIA title-admin,
+//   ARTICLES associated-title, ADS / EVENTS / RE titles. Unlike Scenario I, there is no 100-row cap per collection.
+//   ?titleSlug= (the TITLES-ADMIN item slug, as TA_CONFIG.titleSlug) or ?taId=; fresh=1 skips the Worker cache on
+//   the Webflow path. Allowed origins only, like /media. meta.readFrom says d1, webflow or mixed.
+//   Read by ix-intake-read v1.0.2. Nothing else changed.
+// v1.0.232 (30 Nov 2026, ASF Rethink A4 · Pictures): THE PHOTO LIBRARY READS EVERY PHOTO OF THE TITLE.
+//   The Article form's library and the ad form's picture picker were built from the MEDIA list Webflow prints on the
+//   TITLES-ADMIN page, which stops at 100 rows. They now ask here (ix-media-library v1.0.0).
+//   GET /media?taId= (the picker answer, not photo=1) gains on each item: caption, alt (MEDIA caption, alt-text) and
+//   available (true when status is "Available"). New all=1: the title's images whatever their status (in use too),
+//   so the library's "Everything" works; the answer says all: true. Without all=1 the answer is unchanged apart
+//   from the three new keys (ipp-publish's Compile picker reads id, name, url, width, height only).
+//   Nothing else changed.
 // v1.0.231 (29 Nov 2026, Title Branding S1, Jeff 25 and 29 Nov): THE PUBLISHER BRAND, THE FONT CATALOGUE, LINK COLOURS
 //   AND FONT CHAINS. Data only: no page changes until Title Branding S2.
 //   1 · THE PUBLISHER BRAND. PUBLISHERS settings-json gains "brand" (stored the way "siteAds" and "labels" are; Jeff
@@ -4646,7 +4747,7 @@
 const ARTICLE_FORMATS = { 'standard': 'standard', 'photo-essay': 'photo-essay', 'video': 'video' };
 // v1.0.106: the photo essay treatment when the article names none. HC-P-CB-20.
 const DEFAULT_TREATMENT = 'polaroid';
-const VERSION = '1.0.231';   // v1.0.231 (Title Branding S1: publisher brand, font catalogue, link colours, font chains);   // v1.0.230 (/media?photo=1&article=: every photo of an article);   // v1.0.229 (No byline; /recent-writers; byline facts on /article-preview);   // v1.0.228 (POST /article-preview);   // v1.0.227 (plan.saved.assets; /article-issues);   // v1.0.226 (the audience from PUBLISHERS Mailchimp Settings); v1.0.225 (the email tile prints the Email teaser);   // v1.0.224 (Send Settings: the title's tag in the publisher's audience);   // v1.0.223 (approval note to the inbxify Relationship Email);   // v1.0.222 (Test and Distribution: publish.send, /test-note, /vendor-send, /test-review, /test-answer);   // v1.0.221 (/domains: title domains from TITLES Site Domain);   // v1.0.220 (our own links go through the click link too);   // v1.0.219 (all live sponsor sales; kept pages keyed by version);   // v1.0.218 (site sponsor: the current sale only);   // v1.0.217 (site labels: one sponsor phrase);   // v1.0.216 (issue page title separator "·");   // v1.0.215 (paid label: PUBLISHERS settings-json labels.sponsored, else the platform token);   // v1.0.214 (ADS img-main only; one-time ADS routes gone);   // v1.0.213 (ADS img-main first; one splash picture per row; rename and backfill);   // v1.0.212 (/ads-image-backfill, read-only report);   // v1.0.211 (our click links on /email-html);   // v1.0.210 (revenue-done; section.franchiseId);   // v1.0.208 (Compile hold and PF backfill read the home tables from D1);   // v1.0.207 (REAL ESTATE read img-main only; /re-image-backfill removed);   // v1.0.206 (REAL ESTATE img-main read first; /re-image-backfill);   // v1.0.205 (EVENTS read img-main only; /event-image-backfill removed);   // v1.0.204 (a franchise is named by its PRODUCT LIBRARY Name everywhere on the site);   // v1.0.203 (comments: the email-art pair with newsletter-render);   // v1.0.202 (EVENTS img-main; /event-image-backfill);   // v1.0.201 (main-image no longer read);   // v1.0.200 (PF Backfill reads the saved pages); v1.0.199   // v1.0.199 (the headshot is cut as a circle);   // v1.0.198 (/assemble on the read switch); v1.0.197   // v1.0.197 (published-version rule: dates first); v1.0.196   // v1.0.196 (site compare: each side, probe);    // v1.0.195 (public pages on the read switch: "site");   // v1.0.194 (/quill-status and /article-print on the read switch);   // v1.0.193 (franchise sponsor from ix-sales /sponsors: /site-ads and /site?franchise=);   // v1.0.192 (every picture handed out is sized where it is shown);   // v1.0.191 (/plans counts a clone's items as the IPP rail does);   // v1.0.190   // v1.0.190 (/links, /greeting-context, /release-check on the read switch);   // v1.0.189 (/clone-rows on the read switch; compare covers it and reads sets as sets); v1.0.188 (open picture on /email-html);   // v1.0.187 (ad ids for the collector; sponsor link; RE tags; /site issue.id);   // v1.0.186 (/site-ads houses[]); v1.0.185 (franchises[]);   // v1.0.184 (contentHome.reads switch; one title per home read; /read-compare);   // v1.0.183 (lightBlock receives tagLink);   // v1.0.182 (no tracking tags on tel:, mailto: and other non-web links);   // v1.0.181 (blockFields names the greeting words)   // v1.0.180 (blockFields.designJson, allocFields, allocations[].version)   // v1.0.179 (blockFields names every field Layout writes)   // v1.0.177 (phone and email links count as working links on /links)   // v1.0.176 (D1 version on every NL-BLOCKS row of /plan-board)   // v1.0.175 (D1 copy for /plan-board and /plans; planner wait 20 s)   // v1.0.174 (article tile facts on /plan-board)   // v1.0.173 (paid from the article; pin in place)   // v1.0.172 (/customer-ads: staff login or key; customers=; archived=1; runLog); v1.0.171 (sent plans refuse at /release-check); v1.0.170 (IX_SERVICE_KEY, keyOk)   // v1.0.169 (planner reads wait 8 s at most; /plan-board NEWSLETTER from the plan);   // v1.0.168 (/release-check: plan's newsletter-item-id, no waits, 20 s budget; slot name);   // v1.0.167 (frames with a size; Wide; site cards from the Wide frame);   // v1.0.166 (positioned crops from MEDIA image-recipe; /media?photo=1);   // v1.0.165 (list design follows the count at read time);   // v1.0.164 (clone re-fits a list design to the kept count);   // v1.0.163 (nav never served from the page cache);   // v1.0.162 (/site sections[]; nav target sections);   // v1.0.161 (/archives articles[].expert);   // v1.0.160 (Find items carry title, text, business, hasLink);   // v1.0.159 (current rows carry title, text, link);   // v1.0.158 (/customer-ads returns the customer's switches);   // v1.0.157 (/current-ads-fill removed; /customer-ads without a customer gives the option lists);   // v1.0.156 (LBP Rich Text marks an LBP);   // v1.0.155 (fill dry run: inventory of every ad row's fields);   // v1.0.154 (email in-article ads read the current banner; LBP rows and Archived versions hold no shape; fill skip=);   // v1.0.153 (fill takes the newest live row of the shape; ADS status not read);   // v1.0.152 (ADS customer read as one id or the first of a list; fill report says why);   // v1.0.151 (current ad per shape on CUSTOMERS; /customer-ads; /current-ads-fill; site approval filter and companion chain retired);   // v1.0.150 (subscribe on /form; /site title.adminId and title.home);   // v1.0.149 (missed[] 4 to 6 weeks back);   // v1.0.148 (missed[] on /site?article=);   // v1.0.147 (/site title.favicon from TITLES);   // v1.0.146 (/archives sections[] with franchise pages; ad pictures sized; eyebrow optional);   // v1.0.145 (house button link and text as the email: house-button-link, else the token default);   // v1.0.144 (site banners only when Approved; no default-paid-ad fallback on the site);   // v1.0.143 (no competitor category on /site-ads or /site?article=);   // v1.0.142 (/site-ads, /site-ads-drop; customer ids on article sponsor and paid);   // v1.0.141 (byline switches on /assemble; business is the switch alone);   // v1.0.140 (/quill-status next);   // v1.0.139 (/quill-status);   // v1.0.138 (step labelled Release, release stamp only; /plans released);   // v1.0.137 (clone keeps the source's masthead-to-send gap);   // v1.0.136 (statusLabel, cloneOpen on /plans; PNAC no longer outranks the ticks; old "yes" is not a copied item);   // v1.0.135 (clone only from the first edition, compiled and current; /plans cloneFrom); v1.0.134 (clone only from a compiled issue; splash and sponsors always confirmed); v1.0.133 (publish.fields.clonePending; /assemble always fresh); v1.0.132 (clone copies everything, marks each copied item to confirm, copies the NEWSLETTER fields); v1.0.131 (franchise band fields on newsletter blocks); v1.0.129 (clean-up writes with its own temporary WEBFLOW_WRITE_TOKEN); v1.0.128 (clean-up alts: no file names, MEDIA found by photo, every alt listed); v1.0.127 (clean-up: report open, write behind CLEANUP_KEY); v1.0.126 (/image-fields-cleanup, one-time); v1.0.125 (/site?article= carries image); v1.0.124 (photo essay gallery sized: ASM.uc.gallery); v1.0.123 (article pictures sized at delivery: ucSized, ASM.uc.card, /article image); v1.0.122 (/changed: rebuild on publish); v1.0.121 (/warm reads every article of the title, offset); v1.0.120 (pages kept ready in KV, unversioned keys, one list read per run, /warm); v1.0.119 (Archives: one-day date run takes the date style); v1.0.118 (standing sponsor withdrawn: PRODUCT LIBRARY is shared across publishers); v1.0.117 (Week-of dates, weather from the send day, newsletter lookup kept, standing franchise sponsor);   // v1.0.116 (article franchise mascot, wordmark, band colour); v1.0.115 (franchise treatment 3: mascot, wordmark, band colour); v1.0.114 (franchise page v1.1: description, dek, year);   // v1.0.113 (byline switches: hide-writer-titles, show-business-in-byline);   // v1.0.112 (/site?franchise=, the franchise page);   // v1.0.111 (website slug contact-website on /directory);   // v1.0.110 (stale answers served while a rebuild runs);   // v1.0.109 (confirmed CUSTOMERS slugs on /directory);   // v1.0.108 (Page Header Font on /site);   // v1.0.107 (/directory);   // v1.0.106 (photo essay treatment);   // v1.0.105 (article format, paid, gallery);   // v1.0.104 (article byline);   // v1.0.103 (/site?article=<ARTICLES slug>);   // v1.0.102 (/site?issue=<NEWSLETTER slug>);   // v1.0.101 (nav {page:<collection>} links);   // v1.0.100   // v1.0.100 (/site, /form, Archives without current-issue articles);   // v1.0.99   // v1.0.99 (Archives: issue number from NEWSLETTER issue-no only);   // v1.0.98   // v1.0.98 (Archives: legacy-issue headlines; one current issue);   // v1.0.97   // v1.0.97 (Archives: date passed, not current; article edition falls back to associated-newsletter);   // v1.0.96   // v1.0.93 (asOf; 108 is the trigger);   // v1.0.92 (production rules: date passed; draft + live writes; /assemble pageFrame removed);   // v1.0.91 (older published issues count);   // v1.0.90 (test issues never count; /page-frame-backfill);   // v1.0.89 (/assemble pageFrame: issue date span, latest edition);   // v1.0.88 (real TITLES slugs for the three old colours; any CSS colour form on /splash);   // v1.0.87 (Title Design S1: context.title from TITLES, splash colours from TITLES);   // v1.0.86 (DESIGNS switch slug house-ad-2);   // v1.0.85 (/catalog house.why);   // v1.0.84 (house ads: kinds, versions, house designs, born-filled rows); v1.0.83 (lead photos whole, never cropped); v1.0.82 (lead item then rows: x_lead, photoLead, photoRow; plain teaser); v1.0.81 (Zillow default link for listings); v1.0.79 (hide-phase-tag clears the RE flag); v1.0.78 (/publish-state); v1.0.77 (fill-ins: article type and the one design; the Find's theme); v1.0.76 (sectors optional in the Setup step); v1.0.75 (Reserved Tiles: slot-note, holds, compile and write refusals, shelf usedArticleIds); v1.0.74 (word ranges on /plan-board, one table); v1.0.73 (/release-check: word ranges at the write, skip list); v1.0.72 (words in the compile basis);   // v1.0.71 (nlmeta gated except the stamp fields); v1.0.70 (/release-check reads a 124 batch); v1.0.69 (release lock: /release-check, plan.saved, publish.stamps); v1.0.68 (greeting-basis on the GR row; the content diff); v1.0.67 (greeting-done on the GR row; /greeting-context); v1.0.66 (slots[].updatedAt); v1.0.65 (sendAt on /plans); v1.0.64 (D15 designChoices full set; R13 Around Town refusal; customers[])
+const VERSION = '1.0.238';   // v1.0.238 (Local Domains S2c: /domains follows a TITLES publish, 60 s, never stale);   // v1.0.237 (Title Branding S3: Button fill per publisher, black or white words);   // v1.0.236 (GET /quill-list: Quill home's roster without Make);   // v1.0.235 (Local Domains S2b: live switch, sitemaps, Turnstile per publisher, Directory guard);   // v1.0.234 (GET /asset: one asset and its MEDIA without Make);   // v1.0.233 (GET /intake: the Intake pool without Make);   // v1.0.232 (/media: caption, alt, available; all=1);   // v1.0.231 (Title Branding S1: publisher brand, font catalogue, link colours, font chains);   // v1.0.230 (/media?photo=1&article=: every photo of an article);   // v1.0.229 (No byline; /recent-writers; byline facts on /article-preview);   // v1.0.228 (POST /article-preview);   // v1.0.227 (plan.saved.assets; /article-issues);   // v1.0.226 (the audience from PUBLISHERS Mailchimp Settings); v1.0.225 (the email tile prints the Email teaser);   // v1.0.224 (Send Settings: the title's tag in the publisher's audience);   // v1.0.223 (approval note to the inbxify Relationship Email);   // v1.0.222 (Test and Distribution: publish.send, /test-note, /vendor-send, /test-review, /test-answer);   // v1.0.221 (/domains: title domains from TITLES Site Domain);   // v1.0.220 (our own links go through the click link too);   // v1.0.219 (all live sponsor sales; kept pages keyed by version);   // v1.0.218 (site sponsor: the current sale only);   // v1.0.217 (site labels: one sponsor phrase);   // v1.0.216 (issue page title separator "·");   // v1.0.215 (paid label: PUBLISHERS settings-json labels.sponsored, else the platform token);   // v1.0.214 (ADS img-main only; one-time ADS routes gone);   // v1.0.213 (ADS img-main first; one splash picture per row; rename and backfill);   // v1.0.212 (/ads-image-backfill, read-only report);   // v1.0.211 (our click links on /email-html);   // v1.0.210 (revenue-done; section.franchiseId);   // v1.0.208 (Compile hold and PF backfill read the home tables from D1);   // v1.0.207 (REAL ESTATE read img-main only; /re-image-backfill removed);   // v1.0.206 (REAL ESTATE img-main read first; /re-image-backfill);   // v1.0.205 (EVENTS read img-main only; /event-image-backfill removed);   // v1.0.204 (a franchise is named by its PRODUCT LIBRARY Name everywhere on the site);   // v1.0.203 (comments: the email-art pair with newsletter-render);   // v1.0.202 (EVENTS img-main; /event-image-backfill);   // v1.0.201 (main-image no longer read);   // v1.0.200 (PF Backfill reads the saved pages); v1.0.199   // v1.0.199 (the headshot is cut as a circle);   // v1.0.198 (/assemble on the read switch); v1.0.197   // v1.0.197 (published-version rule: dates first); v1.0.196   // v1.0.196 (site compare: each side, probe);    // v1.0.195 (public pages on the read switch: "site");   // v1.0.194 (/quill-status and /article-print on the read switch);   // v1.0.193 (franchise sponsor from ix-sales /sponsors: /site-ads and /site?franchise=);   // v1.0.192 (every picture handed out is sized where it is shown);   // v1.0.191 (/plans counts a clone's items as the IPP rail does);   // v1.0.190   // v1.0.190 (/links, /greeting-context, /release-check on the read switch);   // v1.0.189 (/clone-rows on the read switch; compare covers it and reads sets as sets); v1.0.188 (open picture on /email-html);   // v1.0.187 (ad ids for the collector; sponsor link; RE tags; /site issue.id);   // v1.0.186 (/site-ads houses[]); v1.0.185 (franchises[]);   // v1.0.184 (contentHome.reads switch; one title per home read; /read-compare);   // v1.0.183 (lightBlock receives tagLink);   // v1.0.182 (no tracking tags on tel:, mailto: and other non-web links);   // v1.0.181 (blockFields names the greeting words)   // v1.0.180 (blockFields.designJson, allocFields, allocations[].version)   // v1.0.179 (blockFields names every field Layout writes)   // v1.0.177 (phone and email links count as working links on /links)   // v1.0.176 (D1 version on every NL-BLOCKS row of /plan-board)   // v1.0.175 (D1 copy for /plan-board and /plans; planner wait 20 s)   // v1.0.174 (article tile facts on /plan-board)   // v1.0.173 (paid from the article; pin in place)   // v1.0.172 (/customer-ads: staff login or key; customers=; archived=1; runLog); v1.0.171 (sent plans refuse at /release-check); v1.0.170 (IX_SERVICE_KEY, keyOk)   // v1.0.169 (planner reads wait 8 s at most; /plan-board NEWSLETTER from the plan);   // v1.0.168 (/release-check: plan's newsletter-item-id, no waits, 20 s budget; slot name);   // v1.0.167 (frames with a size; Wide; site cards from the Wide frame);   // v1.0.166 (positioned crops from MEDIA image-recipe; /media?photo=1);   // v1.0.165 (list design follows the count at read time);   // v1.0.164 (clone re-fits a list design to the kept count);   // v1.0.163 (nav never served from the page cache);   // v1.0.162 (/site sections[]; nav target sections);   // v1.0.161 (/archives articles[].expert);   // v1.0.160 (Find items carry title, text, business, hasLink);   // v1.0.159 (current rows carry title, text, link);   // v1.0.158 (/customer-ads returns the customer's switches);   // v1.0.157 (/current-ads-fill removed; /customer-ads without a customer gives the option lists);   // v1.0.156 (LBP Rich Text marks an LBP);   // v1.0.155 (fill dry run: inventory of every ad row's fields);   // v1.0.154 (email in-article ads read the current banner; LBP rows and Archived versions hold no shape; fill skip=);   // v1.0.153 (fill takes the newest live row of the shape; ADS status not read);   // v1.0.152 (ADS customer read as one id or the first of a list; fill report says why);   // v1.0.151 (current ad per shape on CUSTOMERS; /customer-ads; /current-ads-fill; site approval filter and companion chain retired);   // v1.0.150 (subscribe on /form; /site title.adminId and title.home);   // v1.0.149 (missed[] 4 to 6 weeks back);   // v1.0.148 (missed[] on /site?article=);   // v1.0.147 (/site title.favicon from TITLES);   // v1.0.146 (/archives sections[] with franchise pages; ad pictures sized; eyebrow optional);   // v1.0.145 (house button link and text as the email: house-button-link, else the token default);   // v1.0.144 (site banners only when Approved; no default-paid-ad fallback on the site);   // v1.0.143 (no competitor category on /site-ads or /site?article=);   // v1.0.142 (/site-ads, /site-ads-drop; customer ids on article sponsor and paid);   // v1.0.141 (byline switches on /assemble; business is the switch alone);   // v1.0.140 (/quill-status next);   // v1.0.139 (/quill-status);   // v1.0.138 (step labelled Release, release stamp only; /plans released);   // v1.0.137 (clone keeps the source's masthead-to-send gap);   // v1.0.136 (statusLabel, cloneOpen on /plans; PNAC no longer outranks the ticks; old "yes" is not a copied item);   // v1.0.135 (clone only from the first edition, compiled and current; /plans cloneFrom); v1.0.134 (clone only from a compiled issue; splash and sponsors always confirmed); v1.0.133 (publish.fields.clonePending; /assemble always fresh); v1.0.132 (clone copies everything, marks each copied item to confirm, copies the NEWSLETTER fields); v1.0.131 (franchise band fields on newsletter blocks); v1.0.129 (clean-up writes with its own temporary WEBFLOW_WRITE_TOKEN); v1.0.128 (clean-up alts: no file names, MEDIA found by photo, every alt listed); v1.0.127 (clean-up: report open, write behind CLEANUP_KEY); v1.0.126 (/image-fields-cleanup, one-time); v1.0.125 (/site?article= carries image); v1.0.124 (photo essay gallery sized: ASM.uc.gallery); v1.0.123 (article pictures sized at delivery: ucSized, ASM.uc.card, /article image); v1.0.122 (/changed: rebuild on publish); v1.0.121 (/warm reads every article of the title, offset); v1.0.120 (pages kept ready in KV, unversioned keys, one list read per run, /warm); v1.0.119 (Archives: one-day date run takes the date style); v1.0.118 (standing sponsor withdrawn: PRODUCT LIBRARY is shared across publishers); v1.0.117 (Week-of dates, weather from the send day, newsletter lookup kept, standing franchise sponsor);   // v1.0.116 (article franchise mascot, wordmark, band colour); v1.0.115 (franchise treatment 3: mascot, wordmark, band colour); v1.0.114 (franchise page v1.1: description, dek, year);   // v1.0.113 (byline switches: hide-writer-titles, show-business-in-byline);   // v1.0.112 (/site?franchise=, the franchise page);   // v1.0.111 (website slug contact-website on /directory);   // v1.0.110 (stale answers served while a rebuild runs);   // v1.0.109 (confirmed CUSTOMERS slugs on /directory);   // v1.0.108 (Page Header Font on /site);   // v1.0.107 (/directory);   // v1.0.106 (photo essay treatment);   // v1.0.105 (article format, paid, gallery);   // v1.0.104 (article byline);   // v1.0.103 (/site?article=<ARTICLES slug>);   // v1.0.102 (/site?issue=<NEWSLETTER slug>);   // v1.0.101 (nav {page:<collection>} links);   // v1.0.100   // v1.0.100 (/site, /form, Archives without current-issue articles);   // v1.0.99   // v1.0.99 (Archives: issue number from NEWSLETTER issue-no only);   // v1.0.98   // v1.0.98 (Archives: legacy-issue headlines; one current issue);   // v1.0.97   // v1.0.97 (Archives: date passed, not current; article edition falls back to associated-newsletter);   // v1.0.96   // v1.0.93 (asOf; 108 is the trigger);   // v1.0.92 (production rules: date passed; draft + live writes; /assemble pageFrame removed);   // v1.0.91 (older published issues count);   // v1.0.90 (test issues never count; /page-frame-backfill);   // v1.0.89 (/assemble pageFrame: issue date span, latest edition);   // v1.0.88 (real TITLES slugs for the three old colours; any CSS colour form on /splash);   // v1.0.87 (Title Design S1: context.title from TITLES, splash colours from TITLES);   // v1.0.86 (DESIGNS switch slug house-ad-2);   // v1.0.85 (/catalog house.why);   // v1.0.84 (house ads: kinds, versions, house designs, born-filled rows); v1.0.83 (lead photos whole, never cropped); v1.0.82 (lead item then rows: x_lead, photoLead, photoRow; plain teaser); v1.0.81 (Zillow default link for listings); v1.0.79 (hide-phase-tag clears the RE flag); v1.0.78 (/publish-state); v1.0.77 (fill-ins: article type and the one design; the Find's theme); v1.0.76 (sectors optional in the Setup step); v1.0.75 (Reserved Tiles: slot-note, holds, compile and write refusals, shelf usedArticleIds); v1.0.74 (word ranges on /plan-board, one table); v1.0.73 (/release-check: word ranges at the write, skip list); v1.0.72 (words in the compile basis);   // v1.0.71 (nlmeta gated except the stamp fields); v1.0.70 (/release-check reads a 124 batch); v1.0.69 (release lock: /release-check, plan.saved, publish.stamps); v1.0.68 (greeting-basis on the GR row; the content diff); v1.0.67 (greeting-done on the GR row; /greeting-context); v1.0.66 (slots[].updatedAt); v1.0.65 (sendAt on /plans); v1.0.64 (D15 designChoices full set; R13 Around Town refusal; customers[])
 // v1.0.170 — the X-IX-Key header against both secrets: IX_KEY (Make, 206) or IX_SERVICE_KEY (ix-content).
 function anyKey(env) { return !!(env.IX_KEY || env.IX_SERVICE_KEY); }
 function keyOk(env, request) {
@@ -4902,6 +5003,7 @@ export default {
     if (url.pathname === '/site') return siteRoute(env, ctx, url);           // v1.0.100, public
     if (url.pathname === '/site-ads') return siteAdsRoute(env, ctx, url);    // v1.0.142, public
     if (url.pathname === '/domains') return domainsRoute(env, ctx, url);     // v1.0.221, public
+    if (url.pathname === '/sitemap-pages') return sitemapPagesRoute(env, ctx, url);   // v1.0.235, public
     if (url.pathname === '/warm') return warmRoute(env, ctx, url);           // v1.0.120, needs IX_CONFIG.warmKey
     if (url.pathname === '/directory') return directoryRoute(env, ctx, url); // v1.0.107, public
     if (url.pathname === '/issue-check') return checkRoute(env, ctx, url, request);   // v1.0.8
@@ -4917,6 +5019,9 @@ export default {
     if (url.pathname === '/link-check') return linkCheckRoute(env, ctx, url, request);         // v1.0.29
     if (url.pathname === '/email-html') return emailHtmlRoute(env, ctx, url, request);         // v1.0.30
     if (url.pathname === '/links') return linksRoute(env, ctx, url, request);                  // v1.0.34
+    if (url.pathname === '/intake') return intakeRoute(env, ctx, url, request);                // v1.0.233
+    if (url.pathname === '/asset') return assetRoute(env, ctx, url, request);                  // v1.0.234
+    if (url.pathname === '/quill-list') return quillListRoute(env, ctx, url, request);         // v1.0.236
     if (url.pathname === '/media') return mediaRoute(env, ctx, url, request);                  // v1.0.34
     if (url.pathname === '/publish-state') return publishStateRoute(env, ctx, url, request);   // v1.0.78
     if (url.pathname === '/sections') return sectionsRoute(env, ctx, url, request);            // v1.0.35
@@ -4927,7 +5032,7 @@ export default {
     if (url.pathname === '/release-check') return releaseCheckRoute(env, ctx, url, request);   // v1.0.69
     if (url.pathname === '/page-frame-backfill') return pageFrameBackfillRoute(env, ctx, url, request);   // v1.0.90
     if (url.pathname === '/image-fields-cleanup') return imageFieldsCleanupRoute(env, ctx, url, request);   // v1.0.126
-    if (url.pathname !== '/issue-data' && url.pathname !== '/assemble') return fail(404, 'Unknown path. Use /site (?title=, ?issue=, ?article=), /domains, /form, /archives, /article, /issue-data, /assemble, /assemble-diff, /issue-check, /plan-board, /plans, /article-print, /block-designs, /clone-rows, /link-check, /links, /media, /sections, /catalog, /greeting-context, /release-check, /email-html or /splash.');
+    if (url.pathname !== '/issue-data' && url.pathname !== '/assemble') return fail(404, 'Unknown path. Use /site (?title=, ?issue=, ?article=), /domains, /form, /archives, /article, /issue-data, /assemble, /assemble-diff, /issue-check, /plan-board, /plans, /article-print, /block-designs, /clone-rows, /link-check, /links, /intake, /asset, /quill-list, /media, /sections, /catalog, /greeting-context, /release-check, /email-html or /splash.');
 
     if (!anyKey(env)) return fail(500, 'IX_KEY is not set on this Worker.');
     if (!keyOk(env, request)) return fail(401, 'Missing or wrong X-IX-Key header.');
@@ -6298,18 +6403,21 @@ async function mediaRoute(env, ctx, url, request) {
     if (!typeImage) run.warn('MEDIA media-type has no option "' + L.image + '".');
     if (!statusAvailable) run.warn('MEDIA status has no option "' + L.available + '".');
     if (!roleMainImage) run.warn('MEDIA component-role has no option "' + L.mainImage + '".');
+    const all = url.searchParams.get('all') === '1';   // v1.0.232
     const items = rows.filter(r => {
       const f = r.fieldData || {};
       if (r.isArchived || r.isDraft) return false;
       if (refId(f[M.title]) !== taId) return false;
       if (typeImage && f[M.type] !== typeImage) return false;
-      if (statusAvailable && f[M.status] !== statusAvailable) return false;
+      if (!all && statusAvailable && f[M.status] !== statusAvailable) return false;   // v1.0.232: all=1 keeps every status
       return true;
     }).map(r => {
       const f = r.fieldData || {};
       const img = String(f[M.imageUrl] || (f[M.image] && f[M.image].url) || '').trim();
       return { id: r.id, name: String(f.name || ''), url: img || null,
                width: f[M.width] == null ? null : Number(f[M.width]), height: f[M.height] == null ? null : Number(f[M.height]),
+               caption: String(f[M.caption] || '').trim(), alt: String(f[M.alt] || '').trim(),          // v1.0.232
+               available: !statusAvailable || f[M.status] === statusAvailable,                          // v1.0.232
                _at: String(r.lastUpdated || r.createdOn || '') };
     }).filter(x => x.url).sort((a, b) => b._at.localeCompare(a._at)).map(x => { delete x._at; return x; });
     const U = cfg.uploadcare || {}, tf = ta.fieldData || {};
@@ -6319,7 +6427,149 @@ async function mediaRoute(env, ctx, url, request) {
     if (!upload.publicKey) upload.missing.push('IX_CONFIG.uploadcare.publicKey');
     if (!upload.base) upload.missing.push('IX_CONFIG.uploadcare.base');
     ['statusAvailable', 'typeImage', 'roleMainImage'].forEach(k => { if (!upload.hashes[k]) upload.missing.push('MEDIA option for ' + k); });
-    return out({ ok: true, taId, items, upload, meta: run.meta(items.length) }, 200);
+    return out({ ok: true, taId, all, items, upload, meta: run.meta(items.length) }, 200);
+  } catch (e) {
+    return out({ ok: false, error: (e && e.message) || String(e), meta: run.meta(null) }, (e && e.status) || 502);
+  }
+}
+
+// v1.0.233 — GET /intake?titleSlug=|taId=[&fresh=1] (see header). The Intake pool Scenario I used to answer.
+const INTAKE_REF = { media: JOIN.media.title, articles: 'associated-title', ads: JOIN.ad.titles, events: 'titles', reListings: 'titles' };   // HC-P-IW-1: Scenario I's live contract, the callers' tenant rules
+async function intakeRoute(env, ctx, url, request) {
+  const origin = request.headers.get('Origin') || '';
+  const cfg = await loadConfig(env, false);
+  const allowed = (cfg && Array.isArray(cfg.allowedOrigins)) ? cfg.allowedOrigins : [];
+  const okO = !!origin && allowed.includes(origin);
+  const out = (obj, status) => new Response(JSON.stringify(obj), { status,
+    headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Vary': 'Origin' },
+      okO ? { 'Access-Control-Allow-Origin': origin } : {}) });
+  if (!cfg) return out({ ok: false, error: 'IX_CONFIG is missing or is not valid JSON.' }, 500);
+  if (!okO) return out({ ok: false, error: 'This origin may not call /intake.' }, 403);
+  if (!env.WEBFLOW_TOKEN) return out({ ok: false, error: 'WEBFLOW_TOKEN is not set on this Worker.' }, 500);
+  const C = cfg.collections || {};
+  const need = { titles: C.titles, media: C.media, articles: C.articles, ads: C.ads, events: C.events, re: C.re };
+  const missing = Object.keys(need).filter(k => !/^[0-9a-f]{24}$/.test(need[k] || ''));
+  if (missing.length) return out({ ok: false, error: 'IX_CONFIG.collections is missing: ' + missing.join(', ') + '.' }, 500);
+  const slug = String(url.searchParams.get('titleSlug') || '').trim().toLowerCase();
+  let taId = String(url.searchParams.get('taId') || '').trim();
+  if (taId && !/^[0-9a-f]{24}$/.test(taId)) return out({ ok: false, error: 'Malformed taId.' }, 400);
+  if (!taId && !slug) return out({ ok: false, error: 'Give titleSlug or taId.' }, 400);
+  const run = new Run(env, ctx, cfg, url.searchParams.get('fresh') === '1', { d1: true });   // the D1 copy first, Webflow when it is missing
+  try {
+    const [titles, media, articles, ads, events, re] = await Promise.all([
+      run.cachedList('titles', C.titles), run.cachedList('media', C.media), run.cachedList('articles', C.articles),
+      run.cachedList('ads', C.ads), run.cachedList('events', C.events), run.cachedList('re', C.re)]);
+    const ta = taId ? byId(titles, taId) : (titles || []).find(x => String(x.slug || (x.fieldData || {}).slug || '').toLowerCase() === slug);
+    if (!ta) return out({ ok: false, error: taId ? 'taId is not in the TITLES-ADMIN collection.' : 'No TITLES-ADMIN item has the slug "' + slug + '".' }, 404);
+    taId = ta.id;
+    const mine = (rows, key) => (rows || []).filter(r => refIds((r.fieldData || {})[INTAKE_REF[key]]).includes(taId));
+    const tf = ta.fieldData || {};
+    const body = {
+      ok: true,
+      source: 'ix-issue-data /intake',
+      tenant: { titleAdminId: taId, titleSlug: String(tf.slug || ta.slug || slug || ''), name: String(tf.name || '') },
+      media: mine(media, 'media'),
+      mediaExtra: [],
+      articles: mine(articles, 'articles'),
+      ads: mine(ads, 'ads'),
+      events: mine(events, 'events'),
+      reListings: mine(re, 'reListings'),
+      meta: run.meta(null)
+    };
+    body.meta.readFrom = run.sourceOf();
+    body.meta.counts = { media: body.media.length, articles: body.articles.length, ads: body.ads.length, events: body.events.length, reListings: body.reListings.length };
+    return out(body, 200);
+  } catch (e) {
+    return out({ ok: false, error: (e && e.message) || String(e), meta: run.meta(null) }, (e && e.status) || 502);
+  }
+}
+
+// v1.0.234 — GET /asset?type=article|ad|event|realestate&id=<item id>[&taId=] (see header). What Scenario 120 answered.
+const ASSET_TYPES = { article: 'articles', ad: 'ads', event: 'events', realestate: 're', re: 're' };   // IX_CONFIG.collections keys
+const ASSET_TITLE_REF = { article: INTAKE_REF.articles, ad: INTAKE_REF.ads, event: INTAKE_REF.events, realestate: INTAKE_REF.reListings, re: INTAKE_REF.reListings };   // HC-P-IW-1
+async function assetRoute(env, ctx, url, request) {
+  const origin = request.headers.get('Origin') || '';
+  const cfg = await loadConfig(env, false);
+  const allowed = (cfg && Array.isArray(cfg.allowedOrigins)) ? cfg.allowedOrigins : [];
+  const okO = !!origin && allowed.includes(origin);
+  const out = (obj, status) => new Response(JSON.stringify(obj), { status,
+    headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Vary': 'Origin' },
+      okO ? { 'Access-Control-Allow-Origin': origin } : {}) });
+  if (!cfg) return out({ ok: false, error: 'IX_CONFIG is missing or is not valid JSON.' }, 500);
+  if (!okO) return out({ ok: false, error: 'This origin may not call /asset.' }, 403);
+  if (!env.WEBFLOW_TOKEN) return out({ ok: false, error: 'WEBFLOW_TOKEN is not set on this Worker.' }, 500);
+  const type = String(url.searchParams.get('type') || url.searchParams.get('assetType') || '').trim().toLowerCase();
+  const id = String(url.searchParams.get('id') || url.searchParams.get('assetId') || '').trim();
+  const taId = String(url.searchParams.get('taId') || '').trim();
+  if (!(type in ASSET_TYPES)) return out({ ok: false, error: 'type must be article, ad, event or realestate.' }, 400);
+  if (!/^[0-9a-f]{24}$/.test(id)) return out({ ok: false, error: 'Missing or malformed id.' }, 400);
+  if (taId && !/^[0-9a-f]{24}$/.test(taId)) return out({ ok: false, error: 'Malformed taId.' }, 400);
+  const C = cfg.collections || {};
+  const collId = C[ASSET_TYPES[type]];
+  if (!/^[0-9a-f]{24}$/.test(collId || '')) return out({ ok: false, error: 'IX_CONFIG.collections.' + ASSET_TYPES[type] + ' is not set.' }, 500);
+  if (!/^[0-9a-f]{24}$/.test(C.media || '')) return out({ ok: false, error: 'IX_CONFIG.collections.media is not set.' }, 500);
+  const run = new Run(env, ctx, cfg, false, { d1: true });   // MEDIA from the D1 copy first
+  try {
+    const item = await run.wf('/collections/' + collId + '/items/' + id, true);   // the asset: Webflow, staged, every time
+    run.from(type, 'webflow');
+    if (!item) return out({ ok: false, error: 'No ' + type + ' item has the id ' + id + ' (deleted, or the wrong type).', meta: run.meta(null) }, 404);
+    const fd = item.fieldData || {};
+    if (taId) {
+      const titles = refIds(fd[ASSET_TITLE_REF[type]]);
+      if (!titles.length) run.warn('This ' + type + ' has no title in ' + ASSET_TITLE_REF[type] + '; answered anyway.');
+      else if (!titles.includes(taId)) return out({ ok: false, error: 'This ' + type + ' belongs to another title.', meta: run.meta(null) }, 403);
+    }
+    const mediaIds = refIds(fd['media-items']);
+    const got = mediaIds.length ? await run.getMany('MEDIA', C.media, mediaIds) : new Map();
+    const media = mediaIds.filter(m => got.has(m)).map(m => ({ id: m, fieldData: got.get(m).fieldData || {} }));
+    const body = {
+      ok: true,
+      source: 'ix-issue-data /asset',
+      asset: { name: String(fd.name == null ? '' : fd.name), slug: String(fd.slug == null ? '' : fd.slug),
+               publishStatus: String(fd['publish-status'] == null ? '' : fd['publish-status']), fieldData: fd },
+      media,
+      meta: run.meta(null)
+    };
+    body.meta.readFrom = run.sourceOf();
+    body.meta.counts = { mediaItems: mediaIds.length, media: media.length };
+    return out(body, 200);
+  } catch (e) {
+    return out({ ok: false, error: (e && e.message) || String(e), meta: run.meta(null) }, (e && e.status) || 502);
+  }
+}
+
+
+// v1.0.236 — GET /quill-list?collection=publishers|titles&offset=&limit= (see header). What "Quill List (paged)" answered.
+const QUILL_LIST_COLLS = { publishers: 'publishers', titles: 'titles' };   // the word Quill sends → IX_CONFIG.collections key
+async function quillListRoute(env, ctx, url, request) {
+  const origin = request.headers.get('Origin') || '';
+  const cfg = await loadConfig(env, false);
+  const allowed = (cfg && Array.isArray(cfg.allowedOrigins)) ? cfg.allowedOrigins : [];
+  const okO = !!origin && allowed.includes(origin);
+  const out = (obj, status) => new Response(JSON.stringify(obj), { status,
+    headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Vary': 'Origin' },
+      okO ? { 'Access-Control-Allow-Origin': origin } : {}) });
+  if (!cfg) return out({ ok: false, error: 'IX_CONFIG is missing or is not valid JSON.' }, 500);
+  if (!okO) return out({ ok: false, error: 'This origin may not call /quill-list.' }, 403);
+  if (!env.WEBFLOW_TOKEN) return out({ ok: false, error: 'WEBFLOW_TOKEN is not set on this Worker.' }, 500);
+  const which = String(url.searchParams.get('collection') || '').trim().toLowerCase();
+  if (!(which in QUILL_LIST_COLLS)) return out({ ok: false, error: 'collection must be publishers or titles.' }, 400);
+  const key = QUILL_LIST_COLLS[which];
+  const collId = (cfg.collections || {})[key];
+  if (!/^[0-9a-f]{24}$/.test(collId || '')) return out({ ok: false, error: 'IX_CONFIG.collections.' + key + ' is not set.' }, 500);
+  const offRaw = Number(url.searchParams.get('offset') || 0), limRaw = Number(url.searchParams.get('limit') || 100);
+  const offset = Number.isFinite(offRaw) && offRaw > 0 ? Math.floor(offRaw) : 0;
+  const limit = Number.isFinite(limRaw) && limRaw >= 1 ? Math.min(100, Math.floor(limRaw)) : 100;
+  const run = new Run(env, ctx, cfg, url.searchParams.get('fresh') === '1', { d1: true });
+  try {
+    const rows = (await run.cachedList(key, collId)).slice();
+    const t = r => { const x = Date.parse(r.createdOn || ''); return isNaN(x) ? 0 : x; };
+    rows.sort((a, b) => (t(b) - t(a)) || String(b.id).localeCompare(String(a.id)));   // newest first, stable across pages
+    const page = rows.slice(offset, offset + limit);
+    const body = { ok: true, source: 'ix-issue-data /quill-list',
+      items: { items: page, pagination: { limit, offset, total: rows.length } }, offset, limit, total: rows.length, meta: run.meta(null) };
+    body.meta.readFrom = run.sourceOf();
+    return out(body, 200);
   } catch (e) {
     return out({ ok: false, error: (e && e.message) || String(e), meta: run.meta(null) }, (e && e.status) || 502);
   }
@@ -8588,10 +8838,21 @@ async function buildDirectory(run, key) {
   const get = (fd, k) => fieldMap[k] ? fd[fieldMap[k]] : undefined;
   const listings = [];
   let hidden = 0, noCat = 0;
+  // v1.0.235 · the guard: a customer whose PUBLISHERS reference is filled in and is not the title's publisher is left out.
+  const pubField = /^[0-9a-f]{24}$/.test(C.publishers || '') ? fields.find(f => /reference/i.test(String(f.type || '')) &&
+    f.validations && f.validations.collectionId === C.publishers) : null;
+  const titlePub = refId(fdOf(ta)[JOIN.title.publisher]) || '';
+  const otherPub = [];
+  if (!pubField) warnings.push('CUSTOMERS has no Reference field pointing at PUBLISHERS, so listings are not checked against the title\'s publisher.');
+  else if (!titlePub) warnings.push('TITLES-ADMIN "' + (fdOf(ta).name || '') + '" has no publisher, so listings are not checked against it.');
   custs.forEach(c => {
     if (c.isArchived || c.isDraft) return;
     const fd = fdOf(c);
     if (!refIds(get(fd, 'titles')).includes(ta.id)) return;
+    if (pubField && titlePub) {
+      const cp = refIds(fd[pubField.slug]);
+      if (cp.length && !cp.includes(titlePub)) { otherPub.push(String(fd.name || c.id)); return; }
+    }
     if (get(fd, 'hide') === true) { hidden++; return; }
     const catId = refId(Array.isArray(get(fd, 'category')) ? get(fd, 'category')[0] : get(fd, 'category'));
     const cat = catId ? catBy.get(catId) : null;
@@ -8626,6 +8887,7 @@ async function buildDirectory(run, key) {
   });
   const categories = Array.from(catMap.values()).sort((a, b) => a.name.localeCompare(b.name))
     .map(c => ({ name: c.name, count: c.count, subs: Array.from(c.subs.entries()).sort((a, b) => a[0].localeCompare(b[0])).map(e => ({ name: e[0], count: e[1] })) }));
+  if (otherPub.length) warnings.push(otherPub.length + ' customer(s) are tagged with this title but belong to another publisher, and are left out: ' + otherPub.join(', ') + '.');   // v1.0.235
   if (hidden) warnings.push(hidden + ' customer(s) are switched to Hide from Directory and are left out.');
   if (noCat) warnings.push(noCat + ' customer(s) on this title have no Business Category and are left out.');
   return { ok: true, title: { name: tx(fdOf(tItem).name), slug: tx(fdOf(tItem).slug) }, count: listings.length,
@@ -9078,6 +9340,7 @@ async function buildArticlePage(run, slug) {
   }
   if (!image.src) warnings.push('This article has no main image.');
   return { ok: true, latest, franchise, sponsor, plId: frPlId, more, missed, byline, format, formatFrom, paid, gallery, treatment, warnings, image,   // plId v1.0.218
+           headline: tx(afd.name), published: latestNl && latestNl.raw ? String(latestNl.raw) : '', updated: String(art.lastUpdated || ''),   // v1.0.235
            ta: latestNl ? latestNl.ta : null, tid };
 }
 
@@ -9118,6 +9381,7 @@ async function changedRoute(env, ctx, url, request) {
   if (!byKey && (!wk || url.searchParams.get('key') !== wk)) return out({ ok: false, error: 'Wrong or missing key.' }, 403);
   const C = cfg.collections || {};
   const jobs = [];   // { kind: 'article'|'issue', slug, ta? } or { kind: 'articleId'|'issueId', id, ta? }
+  let domainsChanged = false;   // v1.0.238
   const art = (url.searchParams.get('article') || '').trim().toLowerCase();
   const iss = (url.searchParams.get('issue') || '').trim().toLowerCase();
   if (art) jobs.push({ kind: 'article', slug: art });
@@ -9134,12 +9398,14 @@ async function changedRoute(env, ctx, url, request) {
       const slug = String(fd.slug || it.slug || '').toLowerCase();
       const id = String(it.id || it._id || '');
       const ta = /^[0-9a-f]{24}$/.test(String(it.titleAdminId || '')) ? String(it.titleAdminId) : '';   // v1.0.195: from ix-content
+      if (coll && [C.titlesSite, C.titles, C.publishers].includes(coll)) domainsChanged = true;   // v1.0.238
       if (coll && coll === C.articles) jobs.push(slug ? { kind: 'article', slug, ta } : { kind: 'articleId', id, ta });
       else if (coll && coll === C.newsletter) jobs.push(slug ? { kind: 'issue', slug, ta } : { kind: 'issueId', id, ta });
       else if (!coll && id) jobs.push({ kind: 'anyId', id });   // the payload names no collection: look the id up
     });
   }
-  if (!jobs.length) return out({ ok: true, queued: [], note: 'Nothing to rebuild for this item.' }, 202);
+  const domainsQueued = domainsChanged && await bumpDomainsGen(env) ? ['domains'] : [];   // v1.0.238
+  if (!jobs.length) return out({ ok: true, queued: domainsQueued, note: domainsQueued.length ? 'The title-domain list is renewed.' : 'Nothing to rebuild for this item.' }, 202);
   ctx.waitUntil((async () => {
     const run = new Run(env, ctx, cfg, true);   // fresh: rebuild and rewrite every copy
     run.live = true;
@@ -9194,7 +9460,7 @@ async function changedRoute(env, ctx, url, request) {
       }
     }
   })());
-  return out({ ok: true, queued: jobs.map(j => j.kind + ' ' + (j.slug || j.id)) }, 202);
+  return out({ ok: true, queued: domainsQueued.concat(jobs.map(j => j.kind + ' ' + (j.slug || j.id))) }, 202);   // domains v1.0.238
 }
 
 // v1.0.120 · GET /warm — build and store a title's pages before readers ask.
@@ -9267,6 +9533,11 @@ function siteOut(obj, status, maxAge) {
 
 // v1.0.221 — /domains. See the v1.0.221 header.
 const DOMAIN_FIELD_NAMES = ['site domain'];                                     // TITLES display name, any case
+const DOMAIN_LIVE_NAMES = ['site domain live'];                                 // v1.0.235, HC-P-LD2-1
+const DOMAIN_GSC_NAMES = ['search console file'];                               // v1.0.235, HC-P-LD2-1
+const DOMAINS_SECONDS = 60;                                                      // v1.0.238, HC-P-LD2c-1
+const DOMAINS_GEN = 'domains-gen';                                               // v1.0.238, HC-P-LD2c-1 (IX_KV key)
+const TS_KV = { title: 'ts-title:', secret: 'ts-secret:' };                      // v1.0.235, HC-P-LD2-2 (ix-domains writes them)
 const DEFAULT_TITLE_PATHS = ['/titles/', '/nl/', '/articles-blog-posts/', '/archives/', '/find/', '/product-library/',
   '/local-calendar/', '/library-calendar-events/', '/real-estate-library/'];   // HC-P-LD1-1 (IX_CONFIG.domains.titlePaths overrides)
 function cleanHost(v) {
@@ -9294,11 +9565,31 @@ async function domainsRoute(env, ctx, url) {
   run.live = true;
   await siteSwitch(env, run);
   try {
-    const value = await run.cached('domains', () => buildDomains(run), 'domains');
-    return siteOut(Object.assign({}, value, { version: VERSION }), 200, run.ttl);
+    // v1.0.238: kept DOMAINS_SECONDS under the IX_KV generation; never served out of date.
+    const gen = await domainsGen(env);
+    const cache = caches.default;
+    const req = new Request('https://ix-issue-data.cache/' + VERSION + '/domains/' + encodeURIComponent(gen) + '/' + (run.live ? 'live' : 'staged'));
+    if (!fresh) {
+      const hit = await cache.match(req);
+      if (hit) return siteOut(Object.assign({}, await hit.json(), { version: VERSION, gen }), 200, DOMAINS_SECONDS);
+    }
+    const value = await buildDomains(run);
+    ctx.waitUntil(cache.put(req, new Response(JSON.stringify(value), { headers: { 'Content-Type': 'application/json',
+      'Cache-Control': 'max-age=' + DOMAINS_SECONDS } })).catch(() => {}));
+    return siteOut(Object.assign({}, value, { version: VERSION, gen }), 200, DOMAINS_SECONDS);
   } catch (e) {
     return siteOut({ ok: false, error: (e && e.message) || String(e), version: VERSION }, (e && e.status) || 502);
   }
+}
+// v1.0.238 — the domains generation (IX_KV domains-gen): bumped by /changed on a TITLES, TITLES-ADMIN or PUBLISHERS
+// publish, so every location's kept /domains is left behind at once (KV's own spread: up to 60 s).
+async function domainsGen(env) {
+  if (!env.IX_KV) return '0';
+  try { return String((await env.IX_KV.get(DOMAINS_GEN, { cacheTtl: 60 })) || '0'); } catch (e) { return '0'; }
+}
+async function bumpDomainsGen(env) {
+  if (!env.IX_KV) return false;
+  try { await env.IX_KV.put(DOMAINS_GEN, String(Date.now())); return true; } catch (e) { return false; }
 }
 async function buildDomains(run) {
   const C = run.cfg.collections, problems = [];
@@ -9307,8 +9598,21 @@ async function buildDomains(run) {
   try { [site, admins, schema] = await Promise.all([run.listAll(C.titlesSite), run.listAll(C.titles), run.cachedSchema('TITLES', C.titlesSite)]); }
   finally { run.live = keep; }
   const paths = titlePathsOf(run.cfg, problems);
-  const f = ((schema && schema.fields) || []).find(x => DOMAIN_FIELD_NAMES.includes(String(x.displayName || '').trim().toLowerCase()));
-  if (!f) { problems.push('TITLES has no field named "Site Domain", so no title has a domain.'); return { ok: true, field: null, domains: [], paths, problems }; }
+  const franchisePath = Object.assign({}, ARCHIVE_PATHS, run.cfg.sitePaths || {}).franchise;   // v1.0.235
+  const fields = (schema && schema.fields) || [];
+  const named = list => fields.find(x => list.includes(String(x.displayName || '').trim().toLowerCase())) || null;
+  const f = named(DOMAIN_FIELD_NAMES);
+  if (!f) { problems.push('TITLES has no field named "Site Domain", so no title has a domain.'); return { ok: true, field: null, domains: [], paths, franchisePath, anyLive: false, problems }; }
+  const fLive = named(DOMAIN_LIVE_NAMES), fGsc = named(DOMAIN_GSC_NAMES);   // v1.0.235
+  if (!fLive) problems.push('TITLES has no field named "Site Domain Live", so no title domain is live.');
+  else if (!/switch|bool/i.test(String(fLive.type || ''))) problems.push('TITLES "Site Domain Live" is not a Switch field.');
+  if (!fGsc) problems.push('TITLES has no field named "Search Console File", so no domain answers Google\'s verification file.');
+  let pubs = [];
+  if (/^[0-9a-f]{24}$/.test(run.cfg.collections.publishers || '')) {
+    const keepP = run.live; run.live = false;
+    try { pubs = await run.listAll(run.cfg.collections.publishers); } catch (e) { pubs = []; } finally { run.live = keepP; }
+  }
+  const pubBy = index(pubs);
   const adminBy = index(admins), rows = [];
   (site || []).filter(t => !t.isArchived && !t.isDraft).forEach(t => {
     const fd = fdOf(t), raw = String(fd[f.slug] == null ? '' : fd[f.slug]).trim();
@@ -9317,9 +9621,15 @@ async function buildDomains(run) {
     if (!host) { problems.push('TITLES "' + (fd.name || t.id) + '": Site Domain "' + raw + '" is not a hostname; left out.'); return; }
     const ta = adminBy.get(refId(fd[JOIN.titleSite.titleAdmin])) || null, afd = fdOf(ta);
     if (!ta) problems.push('TITLES "' + (fd.name || t.id) + '" has no ' + JOIN.titleSite.titleAdmin + ' reference.');
+    const publisherId = refId(afd[JOIN.title.publisher]) || '';
+    const live = !!(fLive && fd[fLive.slug] === true);                                   // v1.0.235
+    const gscRaw = fGsc ? String(fd[fGsc.slug] == null ? '' : fd[fGsc.slug]).trim() : '';
+    const searchConsole = gscFileOf(gscRaw);
+    if (gscRaw && !searchConsole) problems.push('TITLES "' + (fd.name || t.id) + '": Search Console File "' + gscRaw.slice(0, 80) + '" holds no google…html file name; left out.');
     rows.push({ host, titleId: String(t.id || ''), titleSlug: String(fd.slug || '').toLowerCase(), titleName: String(fd.name || ''),
                 adminId: ta ? String(ta.id || '') : '', adminSlug: String(afd.slug || '').toLowerCase(),
-                publisherId: refId(afd[JOIN.title.publisher]) || '' });
+                publisherId, publisherName: String(fdOf(pubBy.get(publisherId)).name || ''),
+                live, searchConsole });
   });
   const count = new Map(); rows.forEach(r => count.set(r.host, (count.get(r.host) || 0) + 1));
   const domains = rows.filter(r => {
@@ -9328,7 +9638,88 @@ async function buildDomains(run) {
     return false;
   });
   const seen = new Set(); const uniq = problems.filter(p => !seen.has(p) && seen.add(p));
-  return { ok: true, field: f.slug, domains, paths, problems: uniq };
+  return { ok: true, field: f.slug, liveField: fLive ? fLive.slug : null, domains, paths, franchisePath,
+           anyLive: domains.some(d => d.live), problems: uniq };
+}
+
+// v1.0.235 — the title's own Turnstile site key (IX_KV ts-title:<TITLES slug>), or '' for the platform widget.
+async function titleTurnstileKey(env, titleSlug) {
+  if (!env.IX_KV || !titleSlug) return '';
+  try { const k = String((await env.IX_KV.get(TS_KV.title + String(titleSlug).toLowerCase())) || '').trim(); return /^[0-9A-Za-z_-]{10,80}$/.test(k) ? k : ''; }
+  catch (e) { return ''; }
+}
+
+// v1.0.235 — the Google verification file name, from a name, an address, or the file's own line.
+function gscFileOf(raw) {
+  const m = String(raw || '').match(/google[0-9a-f]{6,40}(?:\.html)?/i);
+  if (!m) return '';
+  const n = m[0].toLowerCase();
+  return /\.html$/.test(n) ? n : n + '.html';
+}
+
+// v1.0.235 — GET /sitemap-pages?title=<TITLES slug>. See the v1.0.235 header.
+async function sitemapPagesRoute(env, ctx, url) {
+  if (!env.WEBFLOW_TOKEN) return siteOut({ ok: false, error: 'WEBFLOW_TOKEN is not set on this Worker.' }, 500);
+  const fresh = url.searchParams.get('fresh') === '1';
+  const cfg = await loadConfig(env, fresh);
+  if (!cfg) return siteOut({ ok: false, error: 'IX_CONFIG is missing or is not valid JSON.' }, 500);
+  const C = cfg.collections || {};
+  const missing = ['titles', 'titlesSite', 'newsletter', 'articles'].filter(k => !/^[0-9a-f]{24}$/.test(C[k] || ''));
+  if (missing.length) return siteOut({ ok: false, error: 'IX_CONFIG.collections is missing: ' + missing.join(', ') + '.' }, 500);
+  const key = (url.searchParams.get('title') || '').trim().toLowerCase();
+  if (!/^[a-z0-9][a-z0-9-]{0,120}$/.test(key)) return siteOut({ ok: false, error: 'Missing or malformed title (the TITLES slug).' }, 400);
+  const run = new Run(env, ctx, cfg, fresh);
+  run.live = true;
+  await siteSwitch(env, run);
+  try {
+    const value = await run.cached('sitemap:' + key, () => buildSitemapPages(run, key), 'site');
+    return siteOut(Object.assign({}, value, { version: VERSION }), 200, run.ttl);
+  } catch (e) {
+    return siteOut({ ok: false, error: (e && e.message) || String(e), version: VERSION }, (e && e.status) || 502);
+  }
+}
+async function buildSitemapPages(run, key) {
+  const C = run.cfg.collections, F = JOIN.pageFrame;
+  const paths = Object.assign({}, ARCHIVE_PATHS, run.cfg.sitePaths || {});
+  const staged = async collId => { const keep = run.live; run.live = false;
+    try { return await run.listAll(collId); } finally { run.live = keep; } };
+  const [site, admins] = await Promise.all([staged(C.titlesSite), staged(C.titles)]);
+  const tItem = site.find(t => !t.isArchived && String(fdOf(t).slug || '').toLowerCase() === key);
+  if (!tItem) throw httpErr(404, 'No TITLES item has the slug "' + key + '".');
+  const tfd = fdOf(tItem);
+  const taId = refId(tfd[JOIN.titleSite.titleAdmin]);
+  const ta = taId ? (index(admins).get(taId) || null) : null;
+  const pages = [], seen = new Set();
+  const day = v => { const t = new Date(v || 0); return isNaN(t.getTime()) || t.getTime() <= 0 ? '' : t.toISOString().slice(0, 10); };
+  const add = (path, lastmod) => { if (!path || seen.has(path)) return; seen.add(path); pages.push({ path, lastmod: lastmod || '' }); };
+  add(paths.title + tfd.slug, day(tItem.lastUpdated));
+  const links = await sitePageLinks(run, ['archives', 'find'], tItem, ta);
+  ['archives', 'find'].forEach(w => { if (links[w] && links[w].href) add(links[w].href, ''); });
+  if (taId) { try { (await titleSectionPages(run, taId)).forEach(sp => add(String(sp.href || '').split('#')[0], '')); } catch (e) {} }
+  const [nls, arts, aSchema] = await Promise.all([run.listAll(C.newsletter), run.listAll(C.articles), run.cachedSchema('ARTICLES', C.articles)]);
+  const dayOf = t => new Date(t + 5 * 3600 * 1000).toISOString().slice(0, 10);   // the /archives rule, HC-P-PF2-5
+  const today = dayOf(Date.now() - 5 * 3600 * 1000);
+  const mine = new Map();
+  nls.forEach(n => {
+    if (n.isArchived || n.isDraft || !taId) return;
+    const fd = fdOf(n);
+    if (refId(fd[JOIN.newsletter.title]) !== taId) return;
+    const t = new Date(fd[JOIN.publish.issueDate] || 0).getTime() || 0;
+    if (!t || dayOf(t) > today || fd[F.exclude] === true) return;
+    mine.set(n.id, true);
+    if (fd.slug) add(paths.newsletter + fd.slug, day(n.lastUpdated));
+  });
+  const tf = ((aSchema && aSchema.fields) || []).find(f => /reference/i.test(String(f.type || '')) && !/multi/i.test(String(f.type || '')) &&
+    f.validations && f.validations.collectionId === C.titlesSite);
+  arts.forEach(a => {
+    if (a.isArchived || a.isDraft) return;
+    const fd = fdOf(a);
+    if (!fd.slug) return;
+    const own = tf ? refId(fd[tf.slug]) : null;
+    const ok = own ? own === tItem.id : (mine.has(refId(fd[F.latest])) || mine.has(refId(fd[F.articleNl])));
+    if (ok) add(paths.article + fd.slug, day(a.lastUpdated));
+  });
+  return { ok: true, title: { name: String(tfd.name || ''), slug: String(tfd.slug || '') }, count: pages.length, pages };
 }
 
 async function siteRoute(env, ctx, url) {
@@ -9374,6 +9765,10 @@ async function siteRoute(env, ctx, url) {
         const nb = await navCached(run, env, out, fresh);
         out = Object.assign({}, out, { nav: nb.nav, navSource: nb.navSource, sections: nb.sections, navAt: nb.at });
       } catch (e) { /* the cached nav stands */ }
+    }
+    if (out.ok && out.form && out.title && out.title.slug) {                       // v1.0.235: the title's own Turnstile key
+      const k = await titleTurnstileKey(env, out.title.slug);
+      if (k) out = Object.assign({}, out, { form: Object.assign({}, out.form, { siteKey: k, keyFrom: 'title' }) });
     }
     return siteOut(out, 200, run.ttl);
   } catch (e) {
@@ -10011,6 +10406,8 @@ async function buildSite(run, key, env) {
   design.chains = tb.chains;      // v1.0.231: { fontDisplay: "'Lora',Georgia,serif", ... } from the font catalogue
   design.fonts = tb.fonts;        // v1.0.231: { fontBody: { family, inCatalog, class, backup }, ... }
   design.link = tb.link;          // v1.0.231: { article: { colour, hover, from, heavy, ratio, bg }, newsletter: {...} }
+                                  // v1.0.237: and button: { fill, hover, text, hoverText, from, ratio, hoverRatio }
+  tb.buttonProblems.forEach(p => problems.push(p));   // v1.0.237: the Button is a site matter only
 
   // The current issue: TITLES current-newsletter (the /archives rule).
   let current = null;
@@ -10230,7 +10627,8 @@ async function buildArticleSite(run, slug, env) {
     ' are both empty or unpublished, so the plate has no issue line.');
   site.article = { slug, latest: page.latest, franchise: page.franchise, sponsor: page.sponsor, more: page.more, missed: page.missed || [], byline: page.byline,
                    format: page.format, formatFrom: page.formatFrom, paid: page.paid, gallery: page.gallery, treatment: page.treatment, warnings: page.warnings,
-                   image: page.image };   // image v1.0.125   // byline v1.0.104; format, paid, gallery, warnings v1.0.105
+                   image: page.image,   // image v1.0.125   // byline v1.0.104; format, paid, gallery, warnings v1.0.105
+                   headline: page.headline, published: page.published, updated: page.updated };   // v1.0.235
   site.article.sponsor = null;                            // v1.0.218: the franchise's current sale, else not sponsored
   if (page.plId && !(page.paid && page.paid.name)) {
     const taId = site.title && site.title.adminId;
@@ -10326,7 +10724,6 @@ async function sitePageLinks(run, wanted, tItem, ta) {
 // POST /form · Contact (S2). Body: JSON sent as text/plain (no preflight).
 async function formRoute(env, ctx, request) {
   const bad = (status, error, code) => siteOut({ ok: false, error, code: code || 'error', version: VERSION }, status);
-  if (!env.TURNSTILE_SECRET) return bad(500, 'TURNSTILE_SECRET is not set on this Worker.', 'setup');
   if (!env.RESEND_API_KEY) return bad(500, 'RESEND_API_KEY is not set on this Worker.', 'setup');
   if (!env.MAIL_FROM_DOMAIN) return bad(500, 'MAIL_FROM_DOMAIN is not set on this Worker.', 'setup');
   if (!env.IX_KV) return bad(500, 'IX_KV is not bound, so sends cannot be counted.', 'setup');
@@ -10346,12 +10743,21 @@ async function formRoute(env, ctx, request) {
   const key = v('title').toLowerCase();
   if (!/^[a-z0-9][a-z0-9-]{0,120}$/.test(key)) return bad(400, 'Missing or malformed title.');
 
-  // Turnstile.
+  // Turnstile. v1.0.235: the title's own widget secret when the title has one (IX_KV ts-title / ts-secret).
   const ip = request.headers.get('CF-Connecting-IP') || '';
+  let secret = String(env.TURNSTILE_SECRET || '');
+  const tKey = await titleTurnstileKey(env, key);
+  if (tKey) {
+    let s2 = '';
+    try { s2 = String((await env.IX_KV.get(TS_KV.secret + tKey)) || ''); } catch (e) { s2 = ''; }
+    if (!s2) return bad(500, 'This title\'s bot check has no secret stored (IX_KV ' + TS_KV.secret + tKey.slice(0, 8) + '…). Register the domain again in Quill.', 'setup');
+    secret = s2;
+  }
+  if (!secret) return bad(500, 'TURNSTILE_SECRET is not set on this Worker.', 'setup');
   let ts;
   try {
     const fd = new FormData();
-    fd.append('secret', env.TURNSTILE_SECRET); fd.append('response', v('token')); if (ip) fd.append('remoteip', ip);
+    fd.append('secret', secret); fd.append('response', v('token')); if (ip) fd.append('remoteip', ip);
     ts = await (await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: fd })).json();
   } catch (e) { return bad(502, 'The bot check could not be reached.', 'guard'); }
   if (!ts || !ts.success) return bad(403, 'The bot check did not pass. Please try again.', 'guard');
@@ -11835,8 +12241,17 @@ async function assemblerFacts(run) {
   };
   const kindMap = adOpts[ASM.slugs.houseKind] || {};
   if (!adOpts[ASM.slugs.houseKind]) run.warn('ADS has no Option field "' + ASM.slugs.houseKind + '"; house ads get no kind.');
+  let siteDomain = {};                                                                    // v1.0.235: TITLES Site Domain / Site Domain Live slugs
+  if (/^[0-9a-f]{24}$/.test(C.titlesSite || '')) {
+    try {
+      const tf = ((await run.cachedSchema('TITLES', C.titlesSite)) || {}).fields || [];
+      const by = list => (tf.find(x => list.includes(String(x.displayName || '').trim().toLowerCase())) || {}).slug || '';
+      siteDomain = { domain: by(DOMAIN_FIELD_NAMES), live: by(DOMAIN_LIVE_NAMES) };
+    } catch (e) { run.warn('TITLES schema could not be read, so links use www.inbxify.com.'); }
+  }
   return {
     CX, blockOpts, media,                                                                  // media v1.0.166
+    siteDomain,                                                                           // v1.0.235
     isPaidYes: yesOf(ASM.slugs.isPaid),
     sponsoredYes: yesOf(ASM.slugs.sponsored),
     houseKindOf: id => (id && kindMap[id]) ? keyOf(kindMap[id]) : '',                   // v1.0.84: any kind, as a slug
@@ -11878,7 +12293,10 @@ function assemble(run, data, F) {
   const webLink = link => { const v = t(link).trim(); return !/^[a-z][a-z0-9+.\-]*:/i.test(v) || /^https?:/i.test(v); };
   const tagLink = (link, tail) => (webLink(link) ? t(link) + tagFor(link) + tail : t(link).trim());
   const ads = c.activeBannerAds || [];
-  const site = ASM.urls.site;
+  // v1.0.235: the title's own domain when its Site Domain Live is on (TITLES), else www.inbxify.com.
+  const SD = F.siteDomain || {};
+  const liveHost = (SD.live && SD.domain && sfd[SD.live] === true) ? cleanHost(sfd[SD.domain]) : '';
+  const site = liveHost ? 'https://' + liveHost : ASM.urls.site;
 
   // v1.0.77 — fill-ins: an article block takes its article's type; a block
   // with no design for its type takes the one its type may use.
@@ -13921,6 +14339,9 @@ const TB_ROLES = {
 const TB_LINK = { order: ['highlight', 'accent2'], minRatio: 4.5, hoverDarken: 25,
                   surfaces: { article: { bg: '#FFFFFF', what: 'the white tile on the ARTICLES page (and the editor)' },
                               newsletter: { bg: 'paper', what: 'Paper, the newsletter on web and email' } } };
+// HC-P-TB3-1, HC-P-TB3-2 · the Button (Jeff, 1 Dec 2026): PUBLISHERS settings-json brand.button, else the article link
+// colour; words white or black, whichever reads better.
+const TB_BUTTON = { key: 'button', words: ['#FFFFFF', '#000000'] };
 const TB_GOOGLE = { css: 'https://fonts.googleapis.com/css?family=', meta: 'https://fonts.google.com/metadata/fonts',
                     ua: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36' };
 
@@ -14049,12 +14470,37 @@ function linkColoursOf(values, problems) {
 
 // ---- everything a surface needs, in one call --------------------------------------
 // sfd: TITLES fieldData; pubFd: PUBLISHERS fieldData; cat: fontCatalogOf(); problems: an array (or run.warnings).
+// v1.0.237 · the Button (Jeff, 1 Dec 2026). set: the publisher's brand.button as typed; article: link.article.
+// Answers null when there is neither. The better of white and black words on the fill and on the hover fill.
+function buttonColoursOf(set, article, problems) {
+  let fill = '', from = '';
+  const typed = String(set == null ? '' : set).trim();
+  if (typed) {
+    fill = toHex(typed);
+    if (fill) from = 'publisher';
+    else problems.push('The Button colour "' + typed + '" in PUBLISHERS ' + TB.settingsField + ' "' + TB.brandKey + '" (' + TB_BUTTON.key + ') is not a colour, so the Button uses the link colour.');
+  }
+  if (!fill && article && article.colour) { fill = article.colour; from = 'link'; }
+  if (!fill) return null;
+  // From the link: keep the link hover, as today. From the publisher: the fill with 25% black.
+  const hover = from === 'link' && article.hover ? article.hover : tbMix(fill, '#000000', TB_LINK.hoverDarken);
+  const best = bg => TB_BUTTON.words.map(w => ({ w, r: tbRatio(w, bg) })).sort((a, b) => b.r - a.r)[0];
+  const a = best(fill), h = best(hover);
+  [[fill, a, 'fill'], [hover, h, 'hover fill']].forEach(([bg, x, what]) => {
+    if (x.r < TB_LINK.minRatio) problems.push('Button words on the ' + what + ' ' + bg + ' read at ' + x.r.toFixed(2) + ':1 at best (' + (x.w === '#FFFFFF' ? 'white' : 'black') + '), under ' + TB_LINK.minRatio + ':1. The Button still shows; a darker or lighter Button colour would read better.');
+  });
+  return { fill, hover, text: a.w, hoverText: h.w, from, ratio: +a.r.toFixed(2), hoverRatio: +h.r.toFixed(2) };
+}
+
 function titleBrandOf(sfd, pubFd, cat, problems) {
   const r = brandResolve(sfd, pubFd, problems);
   r.missing.forEach(k => problems.push(brandMissingText(k)));
   const f = fontChainsOf(r.values, r.from, cat, problems);
   const link = linkColoursOf(r.values, problems);
-  return { values: r.values, from: r.from, missing: r.missing, chains: f.chains, fonts: f.fonts, link };
+  // v1.0.237: the Button rides on link; its problems are kept apart so only /site reports them (not Compile).
+  const buttonProblems = [];
+  if (link) link.button = buttonColoursOf(publisherBrandOf(pubFd, null)[TB_BUTTON.key], link.article, buttonProblems);
+  return { values: r.values, from: r.from, missing: r.missing, chains: f.chains, fonts: f.fonts, link, buttonProblems };
 }
 
 // ---- the four tests -----------------------------------------------------------
