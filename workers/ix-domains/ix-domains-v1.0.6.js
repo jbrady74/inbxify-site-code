@@ -1,4 +1,14 @@
-// ix-domains-v1.0.5.js
+// ix-domains-v1.0.6.js
+// v1.0.6 (2 Dec 2026, Local Domains S2c): THE DOMAIN LIST HAS ITS OWN 60-SECOND CLOCK.
+//   Jeff, 2 Dec: a switch flip or Search Console change must show within a minute or two of publishing (his 29 Oct
+//   rule: no standing delay after a CMS publish). The domain list (/domains: which title owns a hostname, Site Domain
+//   Live, Search Console File) is now kept domainsSeconds (default 60) in each Worker copy and location; page owners
+//   and sitemaps keep cacheSeconds (300) as before. With ix-issue-data v1.0.238 (a TITLES publish renews /domains in
+//   every location), a published change reaches every title domain in about two minutes.
+//   IX_CONFIG may set "domainsSeconds" (10 to 600); no setting change is needed. /health says 1.0.6.
+//   HARDCODING (provisional): HC-P-LD2c-2 the default domainsSeconds 60.
+//
+// v1.0.5 header follows.
 // v1.0.5 (2 Dec 2026, Local Domains S2c): A TRUE 5-MINUTE CLOCK, AND A FRESH READ WHEN GOOGLE ASKS FOR ITS FILE.
 //   The S2 lesson: switch-on and the Search Console file waited up to ~20 minutes at a far Cloudflare location.
 //   1 · The Data Worker reads this Worker keeps (the domain list, /site owners, sitemaps) now expire cacheSeconds after
@@ -111,11 +121,12 @@
 //     { "origin": "https://www.inbxify.com",                          default HC-P-LD1-2
 //       "dataWorker": "https://ix-issue-data.jeff-2cd.workers.dev",   default HC-P-LD1-3
 //       "cacheSeconds": 300,                                          default HC-P-LD1-4
+//       "domainsSeconds": 60,                                         v1.0.6, the domain list only (10 to 600)
 //       "allowedOrigins": ["https://www.inbxify.com"],                v1.0.3, staff routes; default [origin]
 //       "cloudflare": { "zoneId": "<inbxify.com zone id>", "accountId": "<account id>" } }   v1.0.3, staff routes
 //   No hostname of any title is in this file. The domain list is TITLES "Site Domain".
 
-const VERSION = '1.0.5';
+const VERSION = '1.0.6';
 let lastFreshAt = 0;
 let lastGoogleFreshAt = 0;                                  // v1.0.5
 const GOOGLE_FILE = /^\/google[0-9a-f]{6,40}\.html$/i;  // v1.0.5
@@ -123,6 +134,7 @@ const DEFAULTS = {
   origin: 'https://www.inbxify.com',                       // HC-P-LD1-2
   dataWorker: 'https://ix-issue-data.jeff-2cd.workers.dev', // HC-P-LD1-3
   cacheSeconds: 300,                                        // HC-P-LD1-4
+  domainsSeconds: 60,                                       // v1.0.6, HC-P-LD2c-2
 };
 const PREVIEW_PARAM = 'ix-host';
 const PREVIEW_COOKIE = 'ix-host';
@@ -626,7 +638,8 @@ async function freshDomains(cfg, ctx, env) {
 }
 
 async function kept(cfg, ctx, env, key, address, skipCache) {
-  const now = Date.now(), ttl = cfg.cacheSeconds * 1000;
+  const secs = key === 'domains' ? cfg.domainsSeconds : cfg.cacheSeconds;   // v1.0.6: the domain list has its own clock
+  const now = Date.now(), ttl = secs * 1000;
   const m = memo.get(key);
   if (m && now - m.at < ttl && !skipCache) return m.value;
   const cache = caches.default;
@@ -650,7 +663,7 @@ async function kept(cfg, ctx, env, key, address, skipCache) {
   }
   memo.set(key, { at: now, value });
   ctx.waitUntil(cache.put(req, new Response(JSON.stringify(value), {
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=' + cfg.cacheSeconds, 'X-IX-At': String(now) } })).catch(() => {}));
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=' + secs, 'X-IX-At': String(now) } })).catch(() => {}));
   return value;
 }
 
@@ -662,10 +675,12 @@ function config(env) {
   const origin = /^https:\/\/[a-z0-9.-]+$/i.test(String(c.origin || '')) ? String(c.origin) : DEFAULTS.origin;
   const dataWorker = /^https:\/\/[a-z0-9.-]+$/i.test(String(c.dataWorker || '')) ? String(c.dataWorker) : DEFAULTS.dataWorker;
   const cacheSeconds = Number(c.cacheSeconds) > 0 ? Number(c.cacheSeconds) : DEFAULTS.cacheSeconds;
+  const ds = Number(c.domainsSeconds);
+  const domainsSeconds = ds >= 10 && ds <= 600 ? ds : DEFAULTS.domainsSeconds;   // v1.0.6
   const allowedOrigins = Array.isArray(c.allowedOrigins) && c.allowedOrigins.length ? c.allowedOrigins.map(String) : [origin];
   const cl = c.cloudflare || {};
   const hex = v => /^[0-9a-f]{32}$/i.test(String(v || '')) ? String(v) : '';
-  return { origin, dataWorker, cacheSeconds, allowedOrigins, cloudflare: { zoneId: hex(cl.zoneId), accountId: hex(cl.accountId) } };
+  return { origin, dataWorker, cacheSeconds, domainsSeconds, allowedOrigins, cloudflare: { zoneId: hex(cl.zoneId), accountId: hex(cl.accountId) } };
 }
 
 function cleanHost(v) {
