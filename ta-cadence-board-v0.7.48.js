@@ -1,4 +1,8 @@
-/* ta-cadence-board-v0.7.47.js
+/* ta-cadence-board-v0.7.48.js
+   ── v0.7.48 (2 Dec 2026, Ad Maker Build S7 · Step 3, Jeff on Test 33b) — ONLY THE BOX THAT CHANGED IS GOLD ──
+   Ticking Done drew the gold "changed" edge on Hide too: the cell marked every box whenever the row's disposition
+   was pending. Now Hide is marked only when Hide itself changes (it is ticked or unticked, or a saved Hide is cleared
+   by Done), and Done only when Done changes. CSS stays v0.6.44. JS otherwise as v0.7.47 (never merged; PR #240).
    ── v0.7.47 (2 Dec 2026, Ad Maker Build S7 · Step 3, after Test 33) — CSS v0.6.44: the Hide · Done column holds
       Cancel and both ticks on one line (a staged row stacked them, pushing Hide under). JS otherwise as v0.7.46
       (never merged; same branch, PR #240).
@@ -2417,7 +2421,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.7.47';
+  var VERSION = '0.7.48';
   var TAG = '[cadence-board v' + VERSION + ']';
 
   var RAIL_PX = 44;           // D-CB-3 — matches the mockup lock
@@ -5216,12 +5220,13 @@
   function slateHideCell(r) {
     var d = rowDispRaw(r), pend = !!(edit(r.id) && edit(r.id).disp);
     var on = (d === 'held' || d === 'not-for-newsletter');
+    var was = (r.disp === 'held' || r.disp === 'not-for-newsletter'), hidePend = pend && on !== was;   /* v0.7.48: gold only if Hide changed */
     /* A hidden row is never locked: it must always be unhideable. */
     var lock = !on && d !== 'done' && rowLocked(r);
     return '<div class="ixcb-tbox">' +
       (pend ? '<button type="button" class="ix-revert ixcb-cx" data-ixcb="slate-revert" data-id="' +
               esc(r.id) + '" data-kind="disp">Cancel</button>' : '') +
-      '<label class="ixcb-tck ixcb-hide' + (on ? ' is-ixcb-on' : '') + (pend ? ' is-ixcb-pend' : '') +
+      '<label class="ixcb-tck ixcb-hide' + (on ? ' is-ixcb-on' : '') + (hidePend ? ' is-ixcb-pend' : '') +
         (lock ? ' ixcb-hide--lock" title="Assigned to a PubPlan. Remove the assignment to hide it.' : '') + '">' +
         '<input type="checkbox" data-ixcb-term="' + esc(r.id) + '" data-v="held"' +
         (on ? ' checked' : '') + (lock ? ' disabled' : '') + '>Hide</label>' +
@@ -5230,8 +5235,8 @@
   }
   /* v0.7.46 - Done with this: one tick, any row type, never locked (an assigned row keeps its assignment). */
   function slateDoneTick(r) {
-    var d = rowDispRaw(r), pend = !!(edit(r.id) && edit(r.id).disp), on = d === 'done';
-    return '<label class="ixcb-tck ixcb-done' + (on ? ' is-ixcb-on' : '') + (pend ? ' is-ixcb-pend' : '') + '" title="Done with this: settled, moves to the Done band on Save">' +
+    var d = rowDispRaw(r), pend = !!(edit(r.id) && edit(r.id).disp), on = d === 'done', donePend = pend && on !== (r.disp === 'done');   /* v0.7.48 */
+    return '<label class="ixcb-tck ixcb-done' + (on ? ' is-ixcb-on' : '') + (donePend ? ' is-ixcb-pend' : '') + '" title="Done with this: settled, moves to the Done band on Save">' +
       '<input type="checkbox" data-ixcb-term="' + esc(r.id) + '" data-v="done"' + (on ? ' checked' : '') + '>Done</label>';
   }
   /* v0.7.46 - the Done cell for an ad row, and for ix-print-ads' own table */
