@@ -1,6 +1,14 @@
-/* ix-print-ads-v1.0.14.js
+/* ix-print-ads-v1.0.15.js
    ════════════════════════════════════════════════════════════════
    INBXIFY ix series — PRINT ADS INVENTORY (shared)
+   v1.0.15 (2 Dec 2026, Ad Maker Build S7 · Step 1, Jeff: "build" on the canvas "Ad Maker S7 · Text ads from print"):
+     TWO THINGS FOR AD MAKER, NOTHING ON THE ALLOCATOR CHANGES.
+     · IxPrintAds.checks(taId?) answers every saved Allocator row of the title (ix-content GET /print-ads/checks), each
+       with its box, pdfUrl, page and task (the request ids its Make a task made). Ad Maker finds the row behind a
+       Text ad request with it. taId defaults to TA_CONFIG.taItemId.
+     · IxPrintAds.cut(run, w) cuts the boxed ad from a page drawn READ_PAGE_W wide (the Allocator draws 900, too
+       small for a text ad's fine print), at most w wide. run = { pdfUrl, pdfPage, page, box }. Answers a JPEG data URL.
+     HARDCODING: HC-P-AMS7-1 READ_PAGE_W 2000 (the page width a print ad is read at).
    v1.0.14 (1 Dec 2026, Jeff ruled C): NO HEADSHOTS CUT FROM PRINT. Print headshots are small, often circles, and carry
      backgrounds; a real one from the customer is better (asked for through the publisher: Ask-the-Publisher-Scoping
      v0.1). The Headshot line, Adjust and the faces in the AI answer are gone from the Allocator, and so is the summary
@@ -112,13 +120,13 @@
 (function () {
   'use strict';
   if (window.IxPrintAds) return;
-  var VERSION = '1.0.14', TAG = '[ix-print-ads v' + VERSION + ']';
+  var VERSION = '1.0.15', TAG = '[ix-print-ads v' + VERSION + ']';
   var FP_SAME = 10, FP_ASK = 20;                                         // HC-P-AMS6-17
   var TASK_SHAPES = ['banner', 'sidebar'];                               // HC-P-AMS6-18: the guess for a display ad
   var SHAPES = [['banner', 'Banner'], ['sidebar', 'Sidebar'], ['text', 'Text ad']];   // v1.0.10: the chips (ix-sales /ads/request shapes)
   var TEXT_HINT = /expert|contributor|directory|listing|classified|text\b|business card|professional/i;   // v1.0.10 · HC-P-AMS6-23
   var BOX_MODEL = 'claude-sonnet-5-5';   // v1.0.4: claude-sonnet-4-5 retired 30 Nov 2026                                   // HC-P-AMS6-19
-  var PAGE_W = 900, TILE_W = 420, HS_PAGE_W = 3200, HS_MAX = 1200;   // v1.0.13 · HC-P-AMS6-25
+  var PAGE_W = 900, READ_PAGE_W = 2000, TILE_W = 420, HS_PAGE_W = 3200, HS_MAX = 1200;   // v1.0.13 · HC-P-AMS6-25
   var HEADSHOTS = false;   // v1.0.14: Jeff ruled C, 1 Dec 2026 (no headshots cut from print)
   var W = {                                                              // HC-P-AMS6-20
     toCheck: 'To check', open: 'Open', checked: '\u2713 Submitted', kept: 'kept', taskMade: 'task made', notCust: 'Not a customer',
@@ -993,6 +1001,8 @@
     tab: { mount: mountTab, count: tabCount },
     thumb: function (t, w) { var r = t && t.runs && t.runs[0]; if (!r || !r.pdfUrl || !r.box) return Promise.reject(new Error('This tile has no boxed page.')); return crop(r.pdfUrl, r.pdfPage || r.page || 1, r.box, w || 224); },
     label: tileLabel,
+    checks: function (taId) { var ta = taId || cfg().taItemId; if (!ta) return Promise.reject(new Error('TA_CONFIG.taItemId is missing, so the print ads cannot be read.')); return api('/print-ads/checks?taId=' + encodeURIComponent(ta)).then(function (j) { return j.rows || []; }); },   // v1.0.15
+    cut: function (run, w) { if (!run || !run.pdfUrl || !run.box) return Promise.reject(new Error('This print ad has no boxed page.')); return pageImg(run.pdfUrl, run.pdfPage || run.page || 1, READ_PAGE_W).then(loadImg).then(function (img) { return cropCanvas(img, run.box, w || 1400).toDataURL('image/jpeg', 0.9); }); },   // v1.0.15
     tilesFor: function (customerId) { return api('/print-ads?customerId=' + encodeURIComponent(customerId)).then(function (j) { return j.tiles || []; }); },
     _t: { guessCustomer: guessCustomer, fpDist: fpDist, clampBox: clampBox }
   };

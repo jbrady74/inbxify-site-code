@@ -1,6 +1,30 @@
-/* ta-admaker-v4.12.50.js
+/* ta-admaker-v4.12.52.js
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
+   v4.12.52 (2 Dec 2026, Ad Maker Build S7, after Test 27): names CSS v4.12.16, where a finished step stays dark green
+     with its check mark (Jeff: "when you're on write, both the 1 and the 2 are green"). JS otherwise as v4.12.51
+     (never merged; same branch, PR #228).
+   v4.12.51 (2 Dec 2026, Ad Maker Build S7 · Step 1) — TEXT ADS READ FROM PRINT; THE BOARD MAKES EVERY SHAPE. JS + CSS v4.12.15.
+     Rulings (Jeff, 2 Dec, canvas "Ad Maker S7 · Text ads from print": "build"; splash: "yes"):
+     · Make text ad on the Task list (ix-ads-board v1.0.17) opens a text ad job straight on Write (Start has nothing to
+       ask for a text ad). Its tab is the blue request tab; the request's line (who asked, when, their note) sits at
+       the top of Write. Edit in Ad Maker on a text ad card opens Write with that version's words in the fields.
+     · FROM THE PRINT AD: a card at the top of Write. For a request made on the Allocator, the saved Allocator row whose
+       task made this request (ix-print-ads v1.0.15 checks(): its box, pdfUrl, page) is cut from its page drawn 2000
+       wide, shown, and read once: the AI writes Title, Blurb and Meta line from the ad's own words only (third person,
+       60 / 300 characters; one second ask if an answer runs over). The words land in the fields with the gold edge;
+       Cancel changes empties them. "Read the print ad again" replaces them. If the fields already hold words (an edit,
+       or a job brought back by autosave), the ad is shown but not read until "Read the print ad" is clicked.
+     · Every text ad job gets the card: from the board straight on Write, and from Start (+ New, a Not started queue
+       row) when Next: write the text ad is clicked.
+     · No print ad linked (a Portal request, a sold space, + New): the card lists the customer's print ads on file
+       (ix-print-ads tilesFor); a pick is read at once. None on file: no card, Write as before.
+     · A linked print ad that cannot be opened: the card says why, and still lists the customer's other print ads.
+     · Draft it for me gains the print ad as a source chip (ticked once cut); the picture goes to the drafter.
+     · Make splash on the board opens Ad Maker for a splash (adsAction already could); Quill's request link opens a
+       splash or text ad request as a job too (it used to open the customer's row and say "Mark this request done").
+     HARDCODING: HC-P-AMS7-3 PRINT_WORDS (the card's words); HC-P-AMS7-4 the read instructions (TXA_PRINT_ASK) and
+       PRINT_CUT_W 1400 (the widest cut sent to the reader).
    v4.12.50 (1 Dec 2026, seen in Chrome): one click on Task list read the board twice. boardReread() reads it at most
      once in 3 seconds.
    v4.12.49 (1 Dec 2026, seen in Chrome): the "in print" cards cut their line short ("page 21 · full page · cut…").
@@ -1280,7 +1304,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.50', CSS_FILE = 'ta-admaker-v4.12.14.css';
+  var VERSION = '4.12.52', CSS_FILE = 'ta-admaker-v4.12.16.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.2 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -5529,8 +5553,9 @@
         (area ? '<textarea class="am-inp am-txa-ta' + (chg(k) ? ' am-dirty' : '') + '" data-txa="' + k + '"' + (max ? ' maxlength="' + max + '"' : '') + ' rows="4" placeholder="' + esc(ph) + '">' + esc(t[k]) + '</textarea>'
               : '<input class="am-inp' + (chg(k) ? ' am-dirty' : '') + '" data-txa="' + k + '"' + (max ? ' maxlength="' + max + '"' : '') + ' placeholder="' + esc(ph) + '" value="' + esc(t[k]) + '">') + '</label>';
     };
-    var mid = '<div class="am-card am-txa-draft"><div class="am-fch"><b>' + W2.draftH + '</b><span>' + W2.draftSub + '</span></div>' +
-      '<div class="am-txa-srcs">' + src(t.useWeb && !!c.website, 'txaWeb', c.website ? W2.web + ' · ' + normWeb(c.website) : W2.noWeb, !c.website) +
+    var P = t.print, pchip = P && P.img && P.run ? src(!!P.use, 'txaPrintT', PRINT_WORDS.chip + ' \u00b7 ' + printWhere(P.run, true)) : '';   // v4.12.51
+    var mid = (S.req ? '<div class="am-startnote">' + esc(reqNote(S.req, 'text')) + '</div>' : '') + txaPrintHTML() + '<div class="am-card am-txa-draft"><div class="am-fch"><b>' + W2.draftH + '</b><span>' + W2.draftSub + '</span></div>' +
+      '<div class="am-txa-srcs">' + pchip + src(t.useWeb && !!c.website, 'txaWeb', c.website ? W2.web + ' · ' + normWeb(c.website) : W2.noWeb, !c.website) +
         src(t.useOld && !!old, 'txaOldT', old ? W2.old + ' · ' + old.name : W2.noOld, !old) + pasted +
         (t.adding ? '' : '<button type="button" class="am-txa-src" data-act="txaAdd">' + W2.add + '</button>') + '</div>' + adder +
       '<div class="am-txa-go">' + btn('txaDraft', t.busy ? W2.busy : t.opts ? W2.more : W2.go, 'ai', !!t.busy) + '<span class="am-srcl">' + (t.opts ? W2.notePick : W2.noteFirst) + '</span></div>' +
@@ -5573,13 +5598,15 @@
     var t = S.txa, c = cust() || {}, cfg = CFG(); if (!t || t.busy) return;
     if (!cfg.anthropicProxy) { t.err = 'TA_CONFIG.anthropicProxy is missing on this page, so there is no one to ask.'; render(); return; }
     var old = t.useOld ? txaOld(c.id) : null;
-    if (!(t.useWeb && c.website) && !old && !t.pasted.length) { t.err = 'Tick or add at least one source, or write the ad yourself below.'; render(); return; }
+    var P = t.print && t.print.use && t.print.img ? t.print : null;   // v4.12.51: the print ad as a source
+    if (!(t.useWeb && c.website) && !old && !t.pasted.length && !P) { t.err = 'Tick or add at least one source, or write the ad yourself below.'; render(); return; }
     t.busy = true; t.err = ''; render();
     txaWebText().then(function (web) {
       var content = [], parts = ['Business: ' + (c.name || '') + (c.phone ? '\nPhone on record: ' + c.phone : '') + (c.website ? '\nWebsite on record: ' + c.website : '')];
       if (web) parts.push('SOURCE "website" (the business’s own website):\n' + web);
       if (old) parts.push('SOURCE "earlier text ad" (' + old.name + '):\nTitle: ' + old.title + '\nBlurb: ' + old.text + (old.meta ? '\nMeta: ' + old.meta : ''));
       t.pasted.forEach(function (p, i) { if (p.kind === 'text') parts.push('SOURCE "pasted words ' + (i + 1) + '" (pasted by the editor, often a recent social post):\n' + p.text); });
+      if (P) { content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: P.img.split(',')[1] } }); parts.push('The first picture is the business\u2019s print ad (' + printWhere(P.run) + '). Use its words; name it "print ad" in from.'); }   // v4.12.51
       t.pasted.forEach(function (p) { if (p.kind === 'img') content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: p.data } }); });
       if (t.pasted.some(function (p) { return p.kind === 'img'; })) parts.push('The pictures above are screenshots the editor added (often recent social posts). Read their words; name them "screenshot" in from.');
       parts.push('Write ' + TXA.opts + ' clearly different text ads for The Find (different angles: what the business is, something timely from the sources, what locals like about it). Each: a title of at most ' + TXA.titleMax + ' characters; a blurb of at most ' + TXA.textMax +
@@ -5596,6 +5623,130 @@
       if (!list.length) throw new Error('No options came back. Try again, or add another source.');
       t.opts = list; t.used = -1; list.forEach(function (o) { t.seen.push(o.title); }); t.busy = false; render();
     }).catch(function (e) { t.busy = false; t.err = (e && e.message) || String(e); render(); });
+  }
+  // ── v4.12.51 · FROM THE PRINT AD (Ad Maker S7, Step 1) ─────────────────────────────────────────────────────
+  // A text ad job reads its words from the customer's boxed print ad. The Allocator row behind a request is found by
+  // the request id its task recorded (ix-print-ads v1.0.15 checks()); otherwise the customer's print ads on file are
+  // offered. The state lives on S.txa.print (kept by autosave); what is running lives in PRINT_BUSY, so a job brought
+  // back by a reload never shows a read that is not running.
+  var PRINT_CUT_W = 1400;   // HC-P-AMS7-4
+  var PRINT_BUSY = new WeakMap();
+  var PRINT_WORDS = {   // HC-P-AMS7-3
+    head: 'From the print ad', open: 'Open the page', chip: 'Print ad', finding: 'Finding the print ad behind this request…',
+    cutting: 'Cutting the ad from the page…', reading: 'Reading the ad’s words…', readBtn: 'Read the print ad', againBtn: 'Read the print ad again', busyBtn: 'Reading…',
+    ok: '✓ Read {when}. Title, Blurb and Meta line hold its words, written about the business and cut to the limits.',
+    only: 'Only words found in the ad are used: no hours, prices or offers that are not printed there.',
+    again: 'Replaces the three fields. Cancel changes empties them.', ready: 'Not read yet: the fields already hold words. Reading replaces them.',
+    noLink: 'No print ad is linked to this request. ', pick: 'Pick one of {name}’s print ads on file to read its words, or skip this and draft below.',
+    picked: 'A pick is read at once and fills the three fields.', cantOpen: 'The print ad for this request could not be opened: {msg}',
+    cantRead: 'The print ad could not be read: {msg}', retry: 'Try again', noPic: 'No picture yet',
+    other: 'Or pick another of {name}’s print ads on file:', noProxy: 'TA_CONFIG.anthropicProxy is missing on this page, so the ad cannot be read.'
+  };
+  var TXA_PRINT_ASK = 'The picture is this business’s print ad from a local magazine. Write ONE text ad for The Find from the words in the ad. ' +
+    'A title of at most {tmax} characters; a blurb of at most {xmax} characters (two or three sentences, third person, about the business, keeping the ad’s own facts and any offer it prints); ' +
+    'a meta line "street · detail" (the street printed in the ad, and one short detail printed in it such as hours or a standing offer; the street only if there is no detail; empty if no street is printed). ' +
+    'Use only what is printed in the ad. If the ad’s words cannot be read, answer {"read":false}. Answer ONLY with JSON: {"read":true,"title":"","text":"","meta":""}';   // HC-P-AMS7-4
+  function printRun(r) { return r ? { pdfUrl: r.pdfUrl || '', pdfPage: r.pdfPage || r.page || 1, page: r.page || r.pdfPage || '', box: r.box || null, size: r.size || '', issue: r.issueName || r.issueKey || r.issue || '' } : null; }
+  function printWhere(r, short) { if (!r) return ''; var sz = PRINT_W.size[String(r.size || '').toLowerCase()] || ''; return (r.issue || 'Print issue') + (r.page ? (short ? ' p. ' : ' · page ') + r.page : '') + (!short && sz ? ' · ' + sz : ''); }
+  function adsTextJob(c, v, rq, kind) {   // the board's Make text ad / Edit in Ad Maker on a text ad: a job straight on Write
+    var it = { kind: 'needed', id: 'board-' + c.id + '-text-' + (v ? v.id : 'new') + '-' + Date.now(), custId: c.id, shape: 'text', title: c.name, what: shapeLabel('text'), m: kind === 'make' ? 'From the Ads board' : 'Edit in Ad Maker', q: '', coming: false };
+    openJob(it, function () {
+      S.shape = 'text'; S.shapeLock = 'text'; S.startNote = '';
+      if (rq) S.req = rq;
+      txaInit();
+      var w = v ? txaWordsOf(v.id) : null;
+      if (w) { S.txa.title = w.title; S.txa.text = w.text; S.txa.meta = w.meta; S.txa.base = { title: w.title, text: w.text, meta: w.meta }; }
+      S.txa.print = { reqId: rq ? rq.id : '', state: 'find', run: null, img: '', tiles: null, err: '', use: true, at: '' };
+      S.screen = 'txa'; render(); txaPrintFind();
+    });
+  }
+  function txaWordsOf(adId) {   // a saved text ad's words, from the page's copy of the ADS row
+    var it = (S.ads || []).filter(function (x) { return x.id === adId; })[0], f = it ? it.fieldData || {} : null, plain = function (v) { return String(v || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(); };
+    return f ? { title: plain(f['short-title']), text: plain(f['short-text']), meta: plain(f['txa-meta']) } : null;
+  }
+  function txaPrintFind() {
+    var t = S.txa, P = t && t.print; if (!P || PRINT_BUSY.get(P)) return;
+    if (!window.IxPrintAds || !IxPrintAds.checks || !IxPrintAds.cut) { P.state = 'hidden'; render(); return; }   // ix-print-ads v1.0.15 is not on the page
+    var cid = S.custId, job = S; PRINT_BUSY.set(P, 'find'); P.state = 'find'; P.err = ''; render();
+    (P.reqId ? IxPrintAds.checks().then(function (rows) { return (rows || []).filter(function (r) { return r.task && (r.task.requestIds || []).indexOf(P.reqId) > -1 && r.box && r.pdfUrl; })[0] || null; }) : Promise.resolve(null))
+      .then(function (row) {
+        if (row) { PRINT_BUSY.delete(P); P.run = printRun(row); withS(job, function () { txaPrintCut(true); }); return; }
+        withS(job, function () { txaPrintTiles(cid, function (n) { PRINT_BUSY.delete(P); P.state = n ? 'pick' : 'hidden'; }); });   // still busy until the tiles answer
+      })
+      .catch(function (e) { PRINT_BUSY.delete(P); P.state = 'err'; P.err = fillW(PRINT_WORDS.cantOpen, { msg: (e && e.message) || String(e) }); withS(job, function () { txaPrintTiles(cid); }); render(); });
+  }
+  function txaPrintTiles(cid, then) {   // the customer's print ads on file, each with a boxed page
+    var P = S.txa && S.txa.print; if (!P) return;
+    IxPrintAds.tilesFor(cid).then(function (ts) {
+      P.tiles = (ts || []).map(function (x) { var r = (x.runs || []).filter(function (q) { return q.pdfUrl && q.box; })[0]; return r ? { id: x.id, run: printRun(r), thumb: '' } : null; })
+        .filter(function (x) { return x && !(P.run && x.run.pdfUrl === P.run.pdfUrl && x.run.pdfPage === P.run.pdfPage && JSON.stringify(x.run.box) === JSON.stringify(P.run.box)); });
+      if (then) then(P.tiles.length);
+      P.tiles.forEach(function (x) { IxPrintAds.thumb({ runs: [x.run] }, 224).then(function (u) { x.thumb = u; render(); }, function () { x.thumb = 'err'; render(); }); });
+      render();
+    }, function () { P.tiles = []; if (then) then(0); render(); });
+  }
+  function txaPrintCut(thenRead) {
+    var t = S.txa, P = t && t.print; if (!P || !P.run || PRINT_BUSY.get(P)) return;
+    var cid = S.custId, job = S; PRINT_BUSY.set(P, 'cut'); P.state = 'cut'; P.err = ''; render();
+    IxPrintAds.cut(P.run, PRINT_CUT_W).then(function (img) {
+      PRINT_BUSY.delete(P); P.img = img;
+      var has = !!(t.title || t.text || t.meta);
+      if (thenRead && !has) { withS(job, txaPrintRead); return; }
+      P.state = 'ready'; render();
+    }, function (e) { PRINT_BUSY.delete(P); P.state = 'err'; P.err = fillW(PRINT_WORDS.cantOpen, { msg: (e && e.message) || String(e) }); P.img = ''; if (!P.tiles) withS(job, function () { txaPrintTiles(cid); }); render(); });
+  }
+  function txaPrintPick(i) {
+    var P = S.txa && S.txa.print, x = P && P.tiles && P.tiles[i]; if (!x || PRINT_BUSY.get(P)) return;
+    P.run = x.run; P.img = ''; P.tiles = P.tiles.filter(function (q, k) { return k !== i; });
+    var t = S.txa; t.title = ''; t.text = ''; t.meta = '';   // a pick fills the three fields from that ad
+    txaPrintCut(true);
+  }
+  function txaPrintAsk(c, img, strict) {
+    var cfg = CFG(), ask = fillW(TXA_PRINT_ASK, { tmax: TXA.titleMax, xmax: TXA.textMax }) + (strict ? ' Your last answer was too long: count the characters; the title must be at most ' + TXA.titleMax + ' and the blurb at most ' + TXA.textMax + '.' : '');
+    var who = 'Business: ' + (c.name || '') + (c.phone ? '\nPhone on record: ' + c.phone : '') + (c.website ? '\nWebsite on record: ' + c.website : '');
+    return fetchJson(cfg.anthropicProxy, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: ASK_MODEL, max_tokens: 800, system: TXA_SYSTEM,
+      messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: img.split(',')[1] } }, { type: 'text', text: who + '\n\n' + ask }] }] }) }).then(function (r) {
+      if (!r.ok || !r.j) throw new Error('the Anthropic proxy answered HTTP ' + r.status);
+      var txt = (r.j.content || []).map(function (q) { return q.type === 'text' ? q.text : ''; }).join('').replace(/```json|```/g, '').trim(), o;
+      try { o = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1)); } catch (e) { throw new Error('the answer could not be read'); }
+      if (!o || o.read === false || !o.title || !o.text) throw new Error('its words could not be made out in the picture');
+      return { title: String(o.title).trim(), text: String(o.text).trim(), meta: String(o.meta || '').trim() };
+    });
+  }
+  function txaPrintRead() {
+    var t = S.txa, P = t && t.print, c = cust() || {}; if (!P || !P.run || PRINT_BUSY.get(P)) return;
+    if (!P.img) { txaPrintCut(true); return; }
+    if (!CFG().anthropicProxy) { P.state = 'err'; P.err = PRINT_WORDS.noProxy; render(); return; }
+    var job = S; PRINT_BUSY.set(P, 'read'); P.state = 'read'; P.err = ''; render();
+    var over = function (o) { return o.title.length > TXA.titleMax || o.text.length > TXA.textMax; };
+    txaPrintAsk(c, P.img, false).then(function (o) { return over(o) ? txaPrintAsk(c, P.img, true) : o; }).then(function (o) {
+      PRINT_BUSY.delete(P); P.state = 'ok'; P.at = new Date().toISOString();
+      t.title = o.title; t.text = o.text; t.meta = o.meta; t.used = -1; P.use = true;
+      render(); withS(job, asSchedule);
+    }, function (e) { PRINT_BUSY.delete(P); P.state = 'err'; P.err = fillW(PRINT_WORDS.cantRead, { msg: (e && e.message) || String(e) }); render(); });
+  }
+  function txaPrintHTML() {
+    var P = S.txa && S.txa.print, PW = PRINT_WORDS, c = cust() || {}; if (!P || P.state === 'hidden') return '';
+    var busy = PRINT_BUSY.get(P);
+    if (!busy && (P.state === 'find' || P.state === 'cut' || P.state === 'read')) { setTimeout(function () { if (P.state === 'find') txaPrintFind(); else if (P.run) { P.state = P.img ? 'ready' : 'cut'; if (P.img) render(); else txaPrintCut(false); } }, 0); }   // brought back by autosave: start again
+    var pick = function () { return (P.tiles || []).length ? '<div class="am-strip am-txa-ptiles">' + P.tiles.map(function (x, i) {
+      return '<button type="button" class="am-st" data-act="txaPrintPick" data-v="' + i + '"' + (busy ? ' disabled' : '') + '><span class="ck"></span><span class="bx">' + (x.thumb && x.thumb.indexOf('data:') === 0 ? '<img src="' + x.thumb + '" alt="">' : '<i></i>') + '</span><b>' + esc(x.run.issue || 'Print ad') + '</b><small>' + esc((x.run.page ? 'p. ' + x.run.page + ' · ' : '') + 'cut on file') + '</small></button>'; }).join('') + '</div>' : ''; };
+    if (P.state === 'pick' || (!P.run && P.state !== 'find')) {
+      if (!(P.tiles || []).length) return P.state === 'err' ? '<div class="am-card am-txa-print"><div class="am-txa-pbd"><div class="am-fch"><b>' + PW.head + '</b></div><div class="am-err">' + esc(P.err) + '</div></div></div>' : '';
+      return '<div class="am-card am-txa-print am-txa-pcol"><div class="am-fch"><b>' + PW.head + '</b></div>' + (P.err ? '<div class="am-err">' + esc(P.err) + '</div>' : '') +
+        '<div class="am-srcl">' + esc((P.reqId ? PW.noLink : '') + fillW(PW.pick, { name: c.name || 'the customer' })) + '</div>' + pick() + '<div class="am-srcl">' + PW.picked + '</div></div>';
+    }
+    var pic = P.img ? '<img src="' + P.img + '" alt="' + esc(PW.head) + '">' : '<span class="am-srcl">' + esc(P.state === 'find' ? PW.finding : P.state === 'cut' ? PW.cutting : PW.noPic) + '</span>';
+    var line = '', go = '';
+    if (P.state === 'find') line = '<div class="am-srcl">' + PW.finding + '</div>';
+    else if (P.state === 'cut') line = '<div class="am-srcl">' + PW.cutting + '</div>';
+    else if (P.state === 'read') { line = '<div class="am-srcl">' + PW.reading + '</div>'; go = btn('txaPrintRead', PW.busyBtn, 'ai', true); }
+    else if (P.state === 'ok') { line = '<div class="am-txa-pok">' + esc(fillW(PW.ok, { when: P.at ? new Date(P.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '' })) + '</div><div class="am-srcl">' + PW.only + '</div>'; go = btn('txaPrintRead', PW.againBtn, 'ai') + '<span class="am-srcl">' + PW.again + '</span>'; }
+    else if (P.state === 'ready') { line = '<div class="am-srcl">' + PW.ready + '</div><div class="am-srcl">' + PW.only + '</div>'; go = btn('txaPrintRead', PW.readBtn, 'ai'); }
+    else if (P.state === 'err') { line = '<div class="am-err">' + esc(P.err) + '</div>'; go = P.img ? btn('txaPrintRead', PW.retry, 'ai') : btn('txaPrintRetry', PW.retry, 'secondary'); }
+    var others = P.state === 'err' && (P.tiles || []).length ? '<div class="am-srcl">' + esc(fillW(PW.other, { name: c.name || 'the customer' })) + '</div>' + pick() : '';
+    return '<div class="am-card am-txa-print"><div class="am-txa-pimg">' + pic + '</div><div class="am-txa-pbd"><div class="am-fch"><b>' + PW.head + '</b><span></span>' + (P.run && P.run.pdfUrl ? '<button type="button" class="am-ghost" data-act="txaPrintOpen">' + PW.open + '</button>' : '') + '</div>' +
+      (P.run ? '<div class="am-srcl">' + esc(printWhere(P.run)) + '</div>' : '') + line + others + (go ? '<div class="am-txa-pgo">' + go + '</div>' : '') + '</div></div>';
   }
   function txaAddPic() {
     var f = document.createElement('input'); f.type = 'file'; f.accept = 'image/*'; f.style.display = 'none';
@@ -5825,7 +5976,7 @@
     var id = A.deepReq; if (!id || !A.board || !A.board.findRequest) return; A.deepReq = '';
     var f = A.board.findRequest(id);
     if (!f) { toast(REQ_WORDS.gone, 'err'); return; }
-    if (f.shape !== 'banner' && f.shape !== 'sidebar') { if (A.board.open) A.board.open(f.customer.id, 'current'); toast(fillW(REQ_WORDS.textAd, { shape: shapeLabel(f.shape), name: f.customer.name }), 'err'); return; }   // the board says the same (Mark this request done)
+    // v4.12.51: every shape is made in Ad Maker now (splash and text ad too)
     adsAction({ kind: 'make', customer: f.customer, shape: f.shape, version: null, request: f.request });
   }
   // the board's customers carry their brand record (ix-sales v1.3.7); a customer not in the page's hidden list joins CUST from it
@@ -5852,8 +6003,9 @@
   }
   function adsAction(a) {
     var c = a.customer, sh = a.shape, v = a.version, rq = a.request || null;   // v4.12.0: a request row passes its request
-    if (!(sh === 'banner' || sh === 'sidebar' || sh === 'splash')) { toast(shapeLabel(sh) + ' ads are made in a tool that is coming.', 'err'); return; }
+    if (!(sh === 'banner' || sh === 'sidebar' || sh === 'splash' || sh === 'text')) { toast(shapeLabel(sh) + ' ads are made in a tool that is coming.', 'err'); return; }
     A.tab = 'maker'; adsShowTab();
+    if (sh === 'text') { adsTextJob(c, v, rq, a.kind); return; }   // v4.12.51
     var it = { kind: 'needed', id: 'board-' + c.id + '-' + sh + '-' + (v ? v.id : 'new') + '-' + Date.now(), custId: c.id, shape: sh, title: c.name, what: shapeLabel(sh), m: a.kind === 'make' ? 'From the Ads board' : 'Edit in Ad Maker', q: '', coming: false };
     openJob(it, function () {
       S.shape = sh; S.mode = 'canva'; S.srcChip = 'saved'; S.srcs = [];
@@ -6367,7 +6519,7 @@
       case 'srcCancel': S.src = ''; S.drop = null; S.box = null; S.fromVersion = ''; S.fromPiece = ''; render(); break;
       case 'clients': var lk = document.querySelector('.w-tab-link[data-w-tab="Clients"]'); if (lk) lk.click(); break;
       case 'toRead':
-        if (textMode()) { txaInit(); go('txa'); break; }   // v4.12.29
+        if (textMode()) { txaInit(); var nP = !S.txa.print; if (nP) S.txa.print = { reqId: S.req ? S.req.id : '', state: 'find', run: null, img: '', tiles: null, err: '', use: true, at: '' }; go('txa'); if (nP) txaPrintFind(); break; }   // v4.12.29 · v4.12.51: the print card on every text job
         absorbDrop();
         if (S.readKey && S.readKey === srcsKey() && !S.err && !S.reading) { go('read'); break; }   // v3.1.0: same sources: no second read
         S.readKey = srcsKey(); S.srcs.forEach(function (r) { r.snap = null; }); S.pool = null; S.srcAt = 0; useSource(S.srcs[0]);
@@ -6595,6 +6747,11 @@
       case 'cvSave': canvaSave(); break;
       case 'txaSave': txaSave(); break;   // v4.12.29 · the text ad tool
       case 'txaDraft': txaDraft(); break;
+      case 'txaPrintRead': txaPrintRead(); break;   // v4.12.51 · from the print ad
+      case 'txaPrintPick': txaPrintPick(+t.getAttribute('data-v')); break;
+      case 'txaPrintT': if (S.txa && S.txa.print) { S.txa.print.use = !S.txa.print.use; render(); } break;
+      case 'txaPrintOpen': (function () { var P = S.txa && S.txa.print, r = P && P.run; if (r && r.pdfUrl) window.open(r.pdfUrl + '#page=' + (r.pdfPage || r.page || 1), '_blank', 'noopener'); })(); break;
+      case 'txaPrintRetry': if (S.txa && S.txa.print) { S.txa.print.state = 'find'; S.txa.print.img = ''; txaPrintFind(); } break;
       case 'txaUse': (function () { var o = S.txa.opts[+t.getAttribute('data-v')]; if (!o) return; S.txa.used = +t.getAttribute('data-v'); S.txa.title = o.title; S.txa.text = o.text; S.txa.meta = o.meta; S.txa.base = { title: o.title, text: o.text, meta: o.meta }; render(); })(); break;
       case 'txaCancel': S.txa.title = S.txa.base.title; S.txa.text = S.txa.base.text; S.txa.meta = S.txa.base.meta; render(); break;
       case 'txaWeb': S.txa.useWeb = !S.txa.useWeb; render(); break;

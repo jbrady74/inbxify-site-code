@@ -1,7 +1,16 @@
-// ix-ads-board-v1.0.16.js
+// ix-ads-board-v1.0.17.js
 // ============================================================
 // INBXIFY · ix-ads-board · the Ads board, shared by the Publisher Portal and the T-A Ads tab
 //
+// v1.0.17 (2 Dec 2026, Ad Maker Build S7 · Step 1) — EVERY SHAPE IS MADE IN AD MAKER. JS only; CSS stays v1.0.17.
+//   Rulings (Jeff, 2 Dec, canvas "Ad Maker S7 · Text ads from print": "build"; "Splash: yes"):
+//   · A Text ad request and a Splash request on the Task list get "Make text ad" / "Make splash" (onAction kind 'make'
+//     with the request), like Make banner. "Mark this request done" is no longer offered: Ad Maker's Save closes the
+//     request. (The reqdone path stays in the code for a shape the board might gain later that no tool makes.)
+//   · A sold splash or text ad with nothing running: "Make splash" / "Make text ad" on its card, not "Tool coming".
+//   · Splash and text ad versions get Edit in Ad Maker and Send for approval on their cards, like banner and sidebar
+//     (ix-sales v1.3.25 builds a text ad's approval email from its ADS row).
+//   · MAKES (HC-P-AMS7-2): the shapes this board offers to make, all four. Ad Maker v4.12.51 makes each one.
 // v1.0.16 (28 Nov 2026, Ad Maker Build S6) — TAKE BACK LETS YOU PICK WHICH EMAILS. Ruling (Jeff, 28 Nov).
 //   · With more than one approval email out for an ad, the card says how many ("2 approval emails out.").
 //   · Take back this email then lists each one (who it went to, when, opened or not), each ticked; untick the ones
@@ -190,8 +199,9 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.16', CSS_VERSION = '1.0.17', FILE = 'ix-ads-board-v' + VERSION + '.js';
+  var VERSION = '1.0.17', CSS_VERSION = '1.0.17', FILE = 'ix-ads-board-v' + VERSION + '.js';
   var SH = ['banner', 'sidebar', 'splash', 'text'];                        // HC-P-PP8-8
+  var MAKES = { banner: 1, sidebar: 1, splash: 1, text: 1 };   // v1.0.17 · HC-P-AMS7-2: the shapes Ad Maker makes
   var SHN = { banner: 'Banner', sidebar: 'Sidebar', splash: 'Splash', text: 'Text ad' };
   var W = {                                                              // HC-P-PP8-7
     title: 'Ads',
@@ -405,7 +415,7 @@
     // the inbxify side: what a "To make" item asks for (HC-P-AMB1-2)
     function ixActionFor(c, it) {
       if (!IX || it.who !== 'ix') return null;
-      var tool = it.sh === 'banner' || it.sh === 'sidebar';
+      var tool = !!MAKES[it.sh];   // v1.0.17
       if (it.kind === 'back') return { kind: 'open', label: W.ix.act.open, sh: it.sh, v: it.v, coming: false };
       if (it.kind === 'unsent') return { kind: 'sendrow', label: W.ix.act.sendRow, sh: it.sh, v: it.v, coming: !tool };   // v1.0.10
       if (it.kind === 'req' && !tool) return { kind: 'reqdone', label: W.ix.act.reqDone, sh: it.sh, v: null, req: it.req, coming: false };   // v1.0.9
@@ -492,7 +502,7 @@
     function cardActs(c, sh, v) {   // the buttons on a version card, by side
       var h = '';
       if (IX) {
-        var tool = sh === 'banner' || sh === 'sidebar';
+        var tool = !!MAKES[sh];   // v1.0.17
         if (v.state === 'current') h += actBtn({ kind: 'edit', label: W.ix.act.edit, sh: sh, v: v, coming: !tool }, c);
         else if (v.state === 'needs' || v.state === 'unsent' || v.state === 'answered' || v.state === 'adv') {   // v1.0.4: both approvals and Send for approval live on the card (v1.0.10: unsent too)
           var sending = S.send && S.send.id === v.id;
@@ -641,7 +651,7 @@
     }
     function renderShape(c, sh) {   // the Current tab: one equal card per shape, always four
       var vs = vOf(c, sh), cur = curOf(c, sh), sold = c.shapes[sh].sold, shp = SHN[sh];
-      var tool = sh === 'banner' || sh === 'sidebar';
+      var tool = !!MAKES[sh];   // v1.0.17
       var empty = function (line, actHtml) { return '<div class="ps-ad-shp four noad' + (S.flash[c.id + '|' + sh] ? ' flash' : '') + '" id="shp-' + esc(c.id) + '-' + sh + '"><div class="shead"><span class="sl">' + esc(shp) + '</span><span class="sp"></span></div><div class="vt">&nbsp;</div><div class="ps-ad-stage"><span class="ps-ad-holder">' + esc(line) + '</span></div><div class="ps-ad-meta">' + (actHtml || '&nbsp;') + '</div>' + (!IX && anyReq(c) ? reqBand(c, sh) : '') + '</div>'; };
       if (!sold && !vs.length) return empty(W.notSoldShort);
       if (!cur) {   // sold, nothing running: on inbxify's side the card carries Make <shape> (seed ruling 8)
