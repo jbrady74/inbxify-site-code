@@ -1,4 +1,23 @@
-// ix-domains-v1.0.4.js
+// ix-domains-v1.0.5.js
+// v1.0.5 (2 Dec 2026, Local Domains S2c): A TRUE 5-MINUTE CLOCK, AND A FRESH READ WHEN GOOGLE ASKS FOR ITS FILE.
+//   The S2 lesson: switch-on and the Search Console file waited up to ~20 minutes at a far Cloudflare location.
+//   1 · The Data Worker reads this Worker keeps (the domain list, /site owners, sitemaps) now expire cacheSeconds after
+//       they were FETCHED, everywhere. Until v1.0.4 a Worker copy that took the list from the location's edge cache
+//       stamped it "fetched now", so a copy 4 min 59 s old could live another 5 minutes in each Worker copy. The
+//       fetch time now travels with the edge-cache copy (header X-IX-At), and the edge copy itself is kept only for the
+//       time it has left.
+//   2 · A request for a Google verification file (/google<hex>.html) on a title domain that does not match the
+//       title's stored "Search Console File" reads the domain list again with ?fresh=1 before answering (at most
+//       once a minute per Worker copy), so Verify works as soon as the TITLES field is published. A google file that
+//       still does not match answers 404 (was: a 302 to www.inbxify.com). Only the stored name is ever answered.
+//   3 · GET /staff/domains (for Quill's Title domains panel, quill-onboarding v1.0.0) also answers publishers[]: each
+//       publisher's Turnstile widgets with name and how many domains each holds (of 10), per title publisherId, and
+//       readAt. Read-only, as before.
+//   Still to know: the Data Worker keeps its own copy of /domains (its cacheSeconds, plus one stale answer while it
+//   rebuilds). A change in Webflow can therefore take this Worker's 5 minutes plus the Data Worker's period to show.
+//   Nothing else changed. /health says 1.0.5.
+//
+// v1.0.4 header follows.
 // v1.0.4 (1 Dec 2026, Local Domains S2b): PAGES STREAM; THE OWNER IS READ FROM THE ADDRESS.
 //   Jeff's timing, 1 Dec: an article on www.wyckoffliving.com took 2.0 s to its first byte, against 0.55 s through
 //   www.inbxify.com. v1.0.3 waited for Webflow's whole page (about 1.5 s) before sending anything, because it read the
@@ -96,8 +115,10 @@
 //       "cloudflare": { "zoneId": "<inbxify.com zone id>", "accountId": "<account id>" } }   v1.0.3, staff routes
 //   No hostname of any title is in this file. The domain list is TITLES "Site Domain".
 
-const VERSION = '1.0.4';
+const VERSION = '1.0.5';
 let lastFreshAt = 0;
+let lastGoogleFreshAt = 0;                                  // v1.0.5
+const GOOGLE_FILE = /^\/google[0-9a-f]{6,40}\.html$/i;  // v1.0.5
 const DEFAULTS = {
   origin: 'https://www.inbxify.com',                       // HC-P-LD1-2
   dataWorker: 'https://ix-issue-data.jeff-2cd.workers.dev', // HC-P-LD1-3
@@ -177,8 +198,20 @@ export default {
     const franchisePrefix = franchiseOf(dom);
     if (path === '/robots.txt') return text('User-agent: *\nAllow: /\n\nSitemap: ' + local + '/sitemap.xml\n', 200, { 'Cache-Control': 'public, max-age=3600' });
     if (path === '/sitemap.xml') return titleSitemap(cfg, ctx, env, entry, local);                    // C
-    if (entry.searchConsole && path === '/' + entry.searchConsole) {                                  // C
-      return text('google-site-verification: ' + entry.searchConsole, 200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=3600' });
+    if (GOOGLE_FILE.test(path)) {                                                                       // C, v1.0.5
+      const asked = path.slice(1).toLowerCase();
+      if (entry.searchConsole !== asked && Date.now() - lastGoogleFreshAt > 60000) {
+        lastGoogleFreshAt = Date.now();
+        try {
+          const f = await freshDomains(cfg, ctx, env);
+          const e2 = f && f.domains.find(d => d.host === entry.host);
+          if (e2) entry = e2;
+        } catch (e) { /* keep the entry we have */ }
+      }
+      if (entry.searchConsole && entry.searchConsole === asked) {
+        return text('google-site-verification: ' + entry.searchConsole, 200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      }
+      return text('Not found.', 404, { 'Cache-Control': 'no-store' });
     }
     if (path === '/' || path === '') return redirect(local + '/titles/' + encodeURIComponent(entry.titleSlug) + url.search, 302);   // v1.0.3: query kept
     const paths = Array.isArray(dom.paths) ? dom.paths : [];
@@ -466,9 +499,26 @@ async function staffDomains(cfg, ctx, env) {
     let key = '';
     try { key = env.IX_KV ? String((await env.IX_KV.get(TS.title + e.titleSlug)) || '') : ''; } catch (x) { key = ''; }
     row.turnstile = key ? { widget: 'title', siteKey: key } : { widget: 'platform' };
+    row.publisherId = e.publisherId || '';                                                            // v1.0.5
     rows.push(row);
   }
-  return { ok: true, titles: rows, problems };
+  // v1.0.5 · each publisher's Turnstile widgets (name, how many of TS.perWidget domains), for the panel's publisher band.
+  const publishers = [];
+  const seenP = new Set();
+  for (const e of d.domains || []) {
+    if (!e.publisherId || seenP.has(e.publisherId)) continue;
+    seenP.add(e.publisherId);
+    const p = { id: e.publisherId, name: e.publisherName || '', widgets: [] };
+    let keys = [];
+    try { keys = env.IX_KV ? JSON.parse((await env.IX_KV.get(TS.pub + e.publisherId)) || '[]') : []; } catch (x) { keys = []; }
+    for (const k of keys) {
+      if (!cfOk || !cfg.cloudflare.accountId) { p.widgets.push({ siteKey: k, name: '', count: null, max: TS.perWidget }); continue; }
+      try { const w = await cfWidget(env, cfg, k); p.widgets.push({ siteKey: k, name: (w && w.name) || '', count: ((w && w.domains) || []).length, max: TS.perWidget }); }
+      catch (x) { p.widgets.push({ siteKey: k, name: '', count: null, max: TS.perWidget, error: x.message }); }
+    }
+    publishers.push(p);
+  }
+  return { ok: true, titles: rows, publishers, problems, readAt: new Date().toISOString() };
 }
 
 async function register(cfg, ctx, env, titleSlug) {
@@ -559,13 +609,20 @@ async function domains(cfg, ctx, env, host) {
   const listed = h => v.domains.some(d => d.host === h || d.host === 'www.' + h);
   if (host && !listed(host) && Date.now() - lastFreshAt > 60000) {
     lastFreshAt = Date.now();
-    memo.delete('domains');
     try {
-      const f = await kept(cfg, ctx, env, 'domains', cfg.dataWorker + '/domains?fresh=1', true);
-      if (f && f.ok === true && Array.isArray(f.domains)) v = f;
+      const f = await freshDomains(cfg, ctx, env);
+      if (f) v = f;
     } catch (e) { /* keep the list we have */ }
   }
   return v;
+}
+
+// v1.0.5 · the domain list read again from the Data Worker (?fresh=1); it replaces this Worker copy's and the
+// location's edge copy, with a new fetch time.
+async function freshDomains(cfg, ctx, env) {
+  memo.delete('domains');
+  const f = await kept(cfg, ctx, env, 'domains', cfg.dataWorker + '/domains?fresh=1', true);
+  return f && f.ok === true && Array.isArray(f.domains) ? f : null;
 }
 
 async function kept(cfg, ctx, env, key, address, skipCache) {
@@ -575,7 +632,11 @@ async function kept(cfg, ctx, env, key, address, skipCache) {
   const cache = caches.default;
   const req = new Request('https://ix-domains.cache/' + VERSION + '/' + encodeURIComponent(key));
   const hit = skipCache ? null : await cache.match(req);
-  if (hit) { const value = await hit.json(); memo.set(key, { at: now, value }); return value; }
+  if (hit) {                                                    // v1.0.5: the copy keeps the time it was fetched
+    const at = Number(hit.headers.get('X-IX-At')) || 0;
+    if (at > 0 && at <= now && now - at < ttl) { const value = await hit.json(); memo.set(key, { at, value }); return value; }
+    // no fetch time (a copy written before v1.0.5 cannot exist: the key carries VERSION) or past its time: read again
+  }
   let value;
   try {
     const r0 = new Request(address, { headers: { Accept: 'application/json' } });
@@ -589,7 +650,7 @@ async function kept(cfg, ctx, env, key, address, skipCache) {
   }
   memo.set(key, { at: now, value });
   ctx.waitUntil(cache.put(req, new Response(JSON.stringify(value), {
-    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=' + cfg.cacheSeconds } })).catch(() => {}));
+    headers: { 'Content-Type': 'application/json', 'Cache-Control': 'max-age=' + cfg.cacheSeconds, 'X-IX-At': String(now) } })).catch(() => {}));
   return value;
 }
 
