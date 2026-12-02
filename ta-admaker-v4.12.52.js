@@ -1,6 +1,9 @@
-/* ta-admaker-v4.12.51.js
+/* ta-admaker-v4.12.52.js
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
+   v4.12.52 (2 Dec 2026, Ad Maker Build S7, after Test 27): names CSS v4.12.16, where a finished step stays dark green
+     with its check mark (Jeff: "when you're on write, both the 1 and the 2 are green"). JS otherwise as v4.12.51
+     (never merged; same branch, PR #228).
    v4.12.51 (2 Dec 2026, Ad Maker Build S7 · Step 1) — TEXT ADS READ FROM PRINT; THE BOARD MAKES EVERY SHAPE. JS + CSS v4.12.15.
      Rulings (Jeff, 2 Dec, canvas "Ad Maker S7 · Text ads from print": "build"; splash: "yes"):
      · Make text ad on the Task list (ix-ads-board v1.0.17) opens a text ad job straight on Write (Start has nothing to
@@ -1301,7 +1304,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.51', CSS_FILE = 'ta-admaker-v4.12.15.css';
+  var VERSION = '4.12.52', CSS_FILE = 'ta-admaker-v4.12.16.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.2 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
