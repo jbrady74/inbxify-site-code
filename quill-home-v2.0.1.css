@@ -1,6 +1,13 @@
-/* quill-home-v2.0.0.css */
+/* quill-home-v2.0.1.css */
 /* ============================================================
    INBXIFY · Quill · staff home (quill-admin page)
+
+   v2.0.1 (1 Dec 2026, Quill Prospecting S1) — THE CLICK WAS TAKEN.
+   With quill-home-v2.0.5.js: a title tile that is opening greys out
+   with the system spinner in its centre; a publisher name and the ad
+   requests link show a small spinner. The ring is the same one ix-header
+   draws for loading tabs and Refresh (2px ring, darker top, 0.8s turn,
+   2.4s under reduced motion), as .qh-go-spin. Everything else as v2.0.0.
 
    v2.0.0 (13 Nov 2026, Quill Portal S2) — QUILL IN THE PORTAL LOOK.
    Jeff (9 Nov): the Publisher Portal look is the basis for Quill, and
@@ -162,3 +169,20 @@
   #quill-home-mount .qh-grp-hd{flex-wrap:wrap}
   #quill-home-mount .qh-tiles,#quill-home-mount .qh-tiles--compact{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
 }
+
+/* v2.0.1 · the click was taken (quill-home v2.0.5) */
+#quill-home-mount .qh-tile,#quill-home-mount .qh-pub-id,#quill-home-mount a.qh-stat--req{position:relative}
+#quill-home-mount .qh-going{pointer-events:none;cursor:progress}
+#quill-home-mount .qh-go-spin{display:block;flex:none;box-sizing:border-box;width:24px;height:24px;border-radius:50%;border:2px solid var(--ps-rule);border-top-color:var(--ps-ink);animation:qh-go-spin .8s linear infinite}
+@keyframes qh-go-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#quill-home-mount .qh-go-spin{animation-duration:2.4s}}
+/* a tile: grey veil over the whole tile, spinner in the centre; the tile keeps its size */
+#quill-home-mount .qh-tile.qh-going{border-color:var(--ps-rule);box-shadow:none}
+#quill-home-mount .qh-tile .qh-go{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(241,236,226,.78);border-radius:3px}
+/* a publisher name and the ad requests link: the name fades, a small spinner after it */
+#quill-home-mount .qh-pub-id.qh-going .qh-pub-nm{opacity:.45}
+#quill-home-mount .qh-pub-id .qh-go{display:inline-flex;align-items:center;flex:none}
+#quill-home-mount .qh-pub-id .qh-go-spin,#quill-home-mount a.qh-stat--req .qh-go-spin{width:14px;height:14px}
+#quill-home-mount a.qh-stat--req.qh-going{opacity:.7}
+#quill-home-mount a.qh-stat--req .qh-go{display:inline-flex;align-items:center;margin-left:6px;vertical-align:-2px}
+#quill-home-mount a.qh-stat--req .qh-go-spin{border-color:rgba(194,39,26,.25);border-top-color:var(--ps-red-deep)}
