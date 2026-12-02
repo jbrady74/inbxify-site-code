@@ -1,4 +1,18 @@
-/* ix-shell-v1_0_35.js
+/* ix-shell-v1_0_36.js
+   v1.0.36 (2 Dec 2026, Local Domains S3) THE TITLE SWITCHER (mockup Title-Switcher-Mockup-v0_1, Jeff accepted A and C).
+          The publisher turns it on (PUBLISHERS "Show title switcher"); /site then hands out switcher[] (ix-issue-data
+          v1.0.240): the publisher's live titles { name, href, about, here }, at least two, else none and nothing drawn.
+          A · THE PUBLISHER STRIP (.ixs-tsw), above the nav on every page. Desktop: the publisher's name on the left, every title
+              on the right, this one bold with an Accent underline. It scrolls away; the nav stays fixed as before.
+              Phone: one row, the publisher's name and "Our titles" with an arrow; a tap opens the list in place.
+          C · "MORE FROM <PUBLISHER>" at the top of the footer: one card per OTHER title (name, its Footer
+              Description cut to two lines), equal cards, three to a row, left first; stacked on a phone.
+          Clicks on both carry the spot "switcher" (data-ix-spot); a link to another title's own domain is tagged
+          like any link that leaves the page. Strip clicks give the usual click feedback (ring, busy bar).
+          Pairs with ix-shell-v1_0_26.css. Load ix-title-design-v1.0.0.js before this file, as before.
+          HARDCODING (provisional): HC-P-LD3-3 the words "Our titles" and "More from <publisher>" (WORDS).
+
+   ix-shell-v1_0_35.js
    v1.0.35 (1 Dec 2026, Local Domains S2b) A CLICK ON THE WEB PAGE COUNTS AS WEB, NOT EMAIL.
           Jeff, 1 Dec: the issue's web page reuses the newsletter's own links, so an ad click there arrived at the
           advertiser tagged utm_medium=email. Now a link that leaves our sites and carries utm_medium=email is
@@ -496,6 +510,8 @@
   })();
   var WORDS = {                                                                  // HC-P-CB-9
     menu: 'Menu',
+    ourTitles: 'Our titles',                                                     // v1.0.36
+    more: function (pub) { return 'More from ' + pub; },                         // v1.0.36
     closeMenu: 'Close menu',
     close: 'Close',
     logout: 'Log out',
@@ -693,6 +709,52 @@
     signinState();
   }
 
+  /* ── v1.0.36 · the title switcher strip (A) ── */
+  function switcherList() {
+    var l = (site && Array.isArray(site.switcher)) ? site.switcher : [];
+    l = l.filter(function (x) { return x && x.name && safeHref(x.href); });
+    return l.length >= 2 ? l : [];
+  }
+  function drawStrip() {
+    var st = nodes.strip; if (!st) return;
+    st.textContent = '';
+    st.classList.remove('ixs-open');
+    var list = switcherList();
+    st.hidden = !list.length;
+    if (!list.length) return;
+    var inner = el('div', 'ixs-tsw-in');
+    var pub = (site.publisher && site.publisher.name) || '';
+    inner.appendChild(el('span', 'ixs-tsw-p', pub));
+    var row = el('nav', 'ixs-tsw-l'); row.setAttribute('aria-label', pub ? WORDS.more(pub) : WORDS.ourTitles);
+    var tog = btn('ixs-stog', WORDS.ourTitles);
+    tog.setAttribute('aria-expanded', 'false'); tog.setAttribute('aria-controls', 'ixs-spane');
+    tog.appendChild(svg('<path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>'));
+    var pane = el('div', 'ixs-spane'); pane.id = 'ixs-spane';
+    list.forEach(function (x) {
+      [row, pane].forEach(function (host) {
+        var a = link('', x.href, x.name);
+        if (x.here) { a.classList.add('ixs-here'); a.setAttribute('aria-current', 'page'); }
+        host.appendChild(a);
+      });
+    });
+    inner.appendChild(row); inner.appendChild(tog);
+    st.appendChild(inner); st.appendChild(pane);
+  }
+  function wireStrip() {
+    var st = nodes.strip;
+    st.addEventListener('click', function (e) {
+      if (!e.target.closest('.ixs-stog')) return;
+      var on = !st.classList.contains('ixs-open');
+      st.classList.toggle('ixs-open', on);
+      var b = st.querySelector('.ixs-stog'); if (b) b.setAttribute('aria-expanded', on ? 'true' : 'false');
+    });
+    doc.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || !st.classList.contains('ixs-open')) return;
+      st.classList.remove('ixs-open');
+      var b = st.querySelector('.ixs-stog'); if (b) { b.setAttribute('aria-expanded', 'false'); b.focus(); }
+    });
+  }
+
   /* v1.0.17 · the item this page is: address and #view, else address alone */
   function viewOf(href) { var i = String(href || '').indexOf('#'); return i < 0 ? '' : String(href).slice(i + 1).toLowerCase(); }
   function hereOf(items) {
@@ -788,7 +850,7 @@
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       var a = e.target.closest('a[href]');
       if (!a || !root.contains(a)) return;
-      if (!a.closest('.ixs-nav, .ixs-foot, .ixs-plate, .ixs-band, .ixs-back, .ixs-logo')) return;
+      if (!a.closest('.ixs-tsw, .ixs-nav, .ixs-foot, .ixs-plate, .ixs-band, .ixs-back, .ixs-logo')) return;   // v1.0.36 strip
       if (a.target && a.target !== '_self') return;
       var h = a.getAttribute('href') || '';
       if (/^(mailto:|tel:|#)/i.test(h)) return;
@@ -957,6 +1019,19 @@
   function drawFooter() {
     var f = nodes.foot, t = site.title || {}, p = site.publisher || {};
     f.textContent = '';
+    var others = switcherList().filter(function (x) { return !x.here; });     // v1.0.36: C, the footer band
+    if (others.length) {
+      var mo = el('div', 'ixs-more'); mo.setAttribute('data-ix-spot', 'switcher');
+      mo.appendChild(el('p', 'ixs-fh', p.name ? WORDS.more(p.name) : WORDS.ourTitles));
+      var mg = el('div', 'ixs-more-g');
+      others.forEach(function (x) {
+        var card = link('ixs-card', x.href, '');
+        card.appendChild(el('b', null, x.name));
+        if (x.about) card.appendChild(el('span', null, x.about));
+        mg.appendChild(card);
+      });
+      mo.appendChild(mg); f.appendChild(mo);
+    }
     var g = el('div', 'ixs-fgrid');
     var c1 = el('div');
     c1.appendChild(logoNode('ixs-flogo'));
@@ -1502,7 +1577,7 @@
     rememberLogo(s);   // v1.0.8
     setTab(s);         // v1.0.16
     applyDesign(s.design);
-    drawNav(); drawPlate(); drawFooter();
+    drawNav(); drawStrip(); drawPlate(); drawFooter();                         // v1.0.36 drawStrip
     if (kind === 'issue') checkIssue();   // v1.0.1
   }
 
@@ -1563,6 +1638,8 @@
     if (!PAGES[kind]) { warn('Unknown or missing data-kind on #ix-page ("' + kind + '").'); }
 
     root.textContent = '';
+    nodes.strip = el('div', 'ixs-tsw'); nodes.strip.hidden = true;          // v1.0.36: the title switcher (A)
+    nodes.strip.setAttribute('data-ix-spot', 'switcher');
     nodes.nav = el('header', 'ixs-nav');
     var main = el('main', 'ixs-main');
     var col = el('div', 'ixs-col');
@@ -1575,7 +1652,8 @@
     nodes.bandRow = el('div', 'ixs-bandrow');                         // v1.0.22: the band, the top of the card
     col.appendChild(nodes.plate); col.appendChild(nodes.lead); col.appendChild(nodes.bandRow); col.appendChild(nodes.span); col.appendChild(nodes.paper); col.appendChild(nodes.rail); main.appendChild(col);
     nodes.foot = el('footer', 'ixs-foot'); nodes.foot.hidden = true;
-    root.appendChild(nodes.nav); root.appendChild(main); root.appendChild(nodes.foot);
+    root.appendChild(nodes.strip); root.appendChild(nodes.nav); root.appendChild(main); root.appendChild(nodes.foot);
+    wireStrip();                                                               // v1.0.36
     wireNav();
     wireGoing();                                                               // v1.0.5
     drawPlate();
