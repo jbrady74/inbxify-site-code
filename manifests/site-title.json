@@ -3,5 +3,5 @@
   "webflowPage": "TITLES Template (title home: forwards to the current issue)",
   "confirmed": true,
   "head": [ "ix-shell-v1_0_26.css" ],
-  "body": [ "ix-title-design-v1.0.1.js", "ix-shell-v1_0_36.js" ]
+  "body": [ "ix-title-design-v1.0.1.js", "ix-shell-v1_0_37.js" ]
 }

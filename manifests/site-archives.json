@@ -3,5 +3,5 @@
   "webflowPage": "ARCHIVES Template (Past Issues)",
   "confirmed": true,
   "head": [ "ix-shell-v1_0_26.css", "ix-archives-v1_2_5.css", "ix-site-ads-v1_0_8.css" ],
-  "body": [ "ix-title-design-v1.0.1.js", "ix-shell-v1_0_36.js", "ix-site-ads-v1_0_16.js", "ix-perf-site-v1.0.1.js", "ix-archives-v1_2_3.js" ]
+  "body": [ "ix-title-design-v1.0.1.js", "ix-shell-v1_0_37.js", "ix-site-ads-v1_0_16.js", "ix-perf-site-v1.0.1.js", "ix-archives-v1_2_3.js" ]
 }
