@@ -1,7 +1,18 @@
-/* ix-print-compare-v1.0.1.js */
+/* ix-print-compare-v1.0.2.js */
 /* ============================================================
-   ix-print-compare-v1.0.1.js
+   ix-print-compare-v1.0.2.js
    INBXIFY · ix component series · COMPARE WITH PRINT (full screen)
+
+   v1.0.2 (2 Dec 2026, A5b, Jeff: "how it goes into a second page … will it be smart enough to grab the full
+     photo?") — A PHOTO ACROSS THE GUTTER IS ONE PHOTO.
+     · The facing page of each article page is read too. A box that runs to the right edge of a left page and
+       one that starts at the left edge of the facing right page, at the same height, are joined into one
+       photo: one tag, matched by look as a whole, and Add to article cuts the whole photo from both pages.
+       Pages pair by their printed numbers (an even page sits on the left); a PDF with no page numbers pairs
+       a page with the next.
+     · "Show the spread" in the top bar draws the page and its facing page side by side, as the old panel's
+       spread did. A joined photo is one box across both; Draw a box works across the gutter. On a single page
+       a joined photo's tag says it runs onto the facing page.
 
    v1.0.1 (2 Dec 2026, A5b Test 1, Jeff: "I would not say the photo boxes are tagged") — THREE FIXES.
      · Needs ix-pdf-pager v1.2.1, which no longer drops every box on a page that opens with a full-bleed photo.
@@ -84,8 +95,8 @@
   'use strict';
   if (window.IxPrintCompare) return;
 
-  var VERSION = '1.0.1';
-  var FILE = 'ix-print-compare-v1.0.1.js';
+  var VERSION = '1.0.2';
+  var FILE = 'ix-print-compare-v1.0.2.js';
   var TAG = '[ix-print-compare v' + VERSION + ']';
 
   var HC = {
@@ -434,33 +445,66 @@
   }
   function photos() { return ((C.art || C.o.get() || {}).photos || []).filter(function (p) { return p && p.id && p.url; }); }
   function boxKey(n, id) { return n + ':' + id; }
-  function allBoxes() {
-    var out = [];
-    C.pages.forEach(function (n) { var pg = C.pg[n]; if (pg && pg.boxes) pg.boxes.forEach(function (b) { out.push({ n: n, b: b, k: boxKey(n, b.id) }); }); });
+  // v1.0.2 — the page that faces n: [left, right] or null.
+  function pairOf(n) {
+    var mx = C.max || 0, p = printedOf(n), L, R;
+    if (p > 0) { if (p % 2 === 0) { L = n; R = n + 1; } else { L = n - 1; R = n; } }
+    else { L = n; R = n + 1; if (mx && R > mx) { L = n - 1; R = n; } }
+    if (L < 1 || (mx && R > mx)) return null;
+    return [L, R];
+  }
+  // A photo: one box, or two halves across the gutter. { k, parts: [{ n, b }], counted }
+  function units() {
+    var used = {}, out = [], seen = {};
+    Object.keys(C.pg).map(Number).forEach(function (n) {
+      var pr = pairOf(n); if (!pr || seen[pr[0]]) return; seen[pr[0]] = 1;
+      var bl = C.pg[pr[0]] && C.pg[pr[0]].boxes, br = C.pg[pr[1]] && C.pg[pr[1]].boxes;
+      if (!bl || !br) return;
+      bl.forEach(function (a) {
+        if (a.x + a.w < 0.985 || used[boxKey(pr[0], a.id)]) return;
+        br.forEach(function (b) {
+          if (b.x > 0.015 || used[boxKey(pr[1], b.id)] || used[boxKey(pr[0], a.id)]) return;
+          var ov = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+          if (ov < 0.6 * Math.min(a.h, b.h)) return;
+          used[boxKey(pr[0], a.id)] = used[boxKey(pr[1], b.id)] = 1;
+          out.push({ k: boxKey(pr[0], a.id) + '+' + boxKey(pr[1], b.id), parts: [{ n: pr[0], b: a }, { n: pr[1], b: b }] });
+        });
+      });
+    });
+    Object.keys(C.pg).map(Number).sort(function (a, b) { return a - b; }).forEach(function (n) {
+      (C.pg[n].boxes || []).forEach(function (b) { if (!used[boxKey(n, b.id)]) out.push({ k: boxKey(n, b.id), parts: [{ n: n, b: b }] }); });
+    });
+    out.forEach(function (u) { u.counted = u.parts.some(function (x) { return C.pages.indexOf(x.n) >= 0; }); });
     return out;
+  }
+  function allBoxes() { return units().filter(function (u) { return u.counted; }); }
+  function unitByKey(k) { return units().filter(function (u) { return u.k === k; })[0] || null; }
+  function unitLabel(k) {
+    var ns = (String(k).match(/(\d+):/g) || []).map(function (x) { return Number(x.slice(0, -1)); });
+    return ns.map(function (n) { return printedOf(n) || n; }).join('–').replace(/^/, (printedOf(ns[0]) > 0 ? 'p.' : 'page '));
   }
   function photoById(id) { return photos().filter(function (p) { return p.id === id; })[0] || null; }
   function cardWords(p) { return p ? (p.role === 'main' ? 'Main' : 'In body') + ' · Photo ' + p.n : ''; }
 
   function runMatch() {
-    var ph = photos(), bx = allBoxes();
-    var sig0 = ph.map(function (p) { return p.id; }).join('|') + '#' + bx.map(function (x) { return x.k; }).join('|');
+    var ph = photos(), bx = allBoxes();   // v1.0.2: photos, a gutter photo counted once
+    var sig0 = matchSig(ph, bx);
     if (C.match.sig === sig0 || C.match.busy) return;
     if (!bx.length || !ph.length) { C.match = { sig: sig0, busy: false, state: 'done', blocked: false }; autoTags({}); paint(); return; }
     C.match.busy = true;
     var mine = C;
     Promise.all([
       Promise.all(ph.map(function (p) { return loadImg(smallUrl(p.url)).catch(function () { return null; }); })),
-      Promise.all(C.pages.map(function (n) { return C.pg[n] && C.pg[n].img ? loadImg(C.pg[n].img).catch(function () { return null; }) : null; }))
+      Promise.all(Object.keys(C.pg).map(function (n) { return C.pg[n] && C.pg[n].img ? loadImg(C.pg[n].img).then(function (im) { return [n, im]; }).catch(function () { return [n, null]; }) : [n, null]; }))
     ]).then(function (r) {
       if (C !== mine) return;
       var phIm = r[0], pgIm = {}, blocked = false, pairs = [];
-      C.pages.forEach(function (n, i) { pgIm[n] = r[1][i]; });
+      r[1].forEach(function (x) { pgIm[x[0]] = x[1]; });
       bx.forEach(function (x) {
-        var im = pgIm[x.n]; if (!im) return;
-        var W = im.naturalWidth, H = im.naturalHeight, bs;
-        try { bs = sig(im, x.b.x * W, x.b.y * H, x.b.w * W, x.b.h * H); } catch (e) { return; }
-        var ar = (x.b.w * W) / Math.max(1, x.b.h * H);
+        var cv = unitCanvas(x, pgIm); if (!cv) return;
+        var bs;
+        try { bs = sig(cv, 0, 0, cv.width, cv.height); } catch (e) { return; }
+        var ar = cv.width / Math.max(1, cv.height);
         ph.forEach(function (p, j) {
           if (!phIm[j]) return;
           var best = 0;
@@ -479,7 +523,25 @@
       C.match = { sig: sig0, busy: false, state: 'done', blocked: blocked };
       autoTags(byBox);
       paint();
+      if (matchSig(photos(), allBoxes()) !== sig0) runMatch();   // v1.0.2: a page (or a photo) arrived while matching
     });
+  }
+  function matchSig(ph, bx) { return ph.map(function (p) { return p.id; }).join('|') + '#' + bx.map(function (x) { return x.k; }).join('|'); }
+  // v1.0.2 — the photo cut from its page (or both halves side by side), as one picture.
+  function unitCanvas(u, pgIm) {
+    var parts = u.parts.map(function (q) {
+      var im = pgIm[q.n]; if (!im) return null;
+      var W = im.naturalWidth, H = im.naturalHeight;
+      return { im: im, sx: q.b.x * W, sy: q.b.y * H, sw: Math.max(1, q.b.w * W), sh: Math.max(1, q.b.h * H) };
+    });
+    if (parts.some(function (x) { return !x; })) return null;
+    var h = Math.max.apply(null, parts.map(function (x) { return x.sh; }));
+    var ws = parts.map(function (x) { return x.sw * h / x.sh; });
+    var cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(ws.reduce(function (a, b) { return a + b; }, 0))); cv.height = Math.max(1, Math.round(h));
+    var cx = cv.getContext('2d'), at = 0;
+    parts.forEach(function (x, i) { cx.drawImage(x.im, x.sx, x.sy, x.sw, x.sh, at, 0, ws[i], h); at += ws[i]; });
+    return cv;
   }
   function autoTags(byBox) {
     allBoxes().forEach(function (x) {
@@ -511,7 +573,7 @@
     var mine = C;
     C.pp = window.IxPrintPhoto.session({
       onChange: function () { if (C === mine) paint(); },
-      cropSource: function () { return P().render(C.src.pdfUrl, C.cur, HC.cropW); },
+      cropSource: function () { var sp = spreadOn(); return sp ? stitched(sp, HC.cropW) : P().render(C.src.pdfUrl, C.cur, HC.cropW); },
       context: function () { return { title: (C.art && C.art.name) || C.src.printTitle || '', issueName: C.src.issueName || '', page: printedOf(C.cur) || C.cur }; },
       sourceTag: C.o.sourceTag || FILE,
       onUsed: function (media) {
@@ -529,12 +591,42 @@
   }
   function addFromBox(k) {
     var s = pp(); if (!s || !s.cutFrom) { toast('Add to article needs ix-print-photo v1.0.2 on this page.', 'error'); return; }
-    var n = Number(k.split(':')[0]), pg = C.pg[n], b = pg && pg.boxes.filter(function (x) { return boxKey(n, x.id) === k; })[0];
-    if (!b) return;
+    var u = unitByKey(k); if (!u) return;
     C.addFor = k; C.menu = null;
-    if (C.cur !== n) go(n);
-    s.cutFrom(P().render(C.src.pdfUrl, n, HC.cropW), b);
-    setTimeout(function () { var u = C && C.root.querySelector('.ixpc-under'); if (u) { try { u.scrollIntoView({ behavior: 'smooth', block: 'end' }); } catch (e) {} } }, 60);
+    if (u.parts.length === 1) {
+      var q = u.parts[0];
+      if (C.cur !== q.n && !(spreadOn() && spreadOn().indexOf(q.n) >= 0)) go(q.n);
+      s.cutFrom(P().render(C.src.pdfUrl, q.n, HC.cropW), q.b);
+    } else {   // v1.0.2 — both halves, from the two pages joined
+      var L = u.parts[0], R = u.parts[1], fl = leftShare([L.n, R.n]);
+      var y0 = Math.min(L.b.y, R.b.y), y1 = Math.max(L.b.y + L.b.h, R.b.y + R.b.h);
+      var x0 = L.b.x * fl, x1 = fl + (R.b.x + R.b.w) * (1 - fl);
+      s.cutFrom(stitched([L.n, R.n], HC.cropW), { x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+    }
+    setTimeout(function () { var el = C && C.root.querySelector('.ixpc-under'); if (el) { try { el.scrollIntoView({ behavior: 'smooth', block: 'end' }); } catch (e) {} } }, 60);
+  }
+
+  /* ── v1.0.2: the spread ─────────────────────────────────── */
+  function spreadOn() { if (!C.spread) return null; var pr = pairOf(C.cur); return pr; }
+  function stitched(pr, w) {
+    return Promise.all(pr.map(function (n) { return P().render(C.src.pdfUrl, n, w); })).then(function (urls) {
+      return window.IxPrintPhoto && window.IxPrintPhoto.stitch ? window.IxPrintPhoto.stitch(urls) : urls[0];
+    });
+  }
+  // The left page's share of the joined picture's width (stitch scales the right page to the left's height).
+  function leftShare(pr) {
+    var a = C.pg[pr[0]] && C.pg[pr[0]].ar, b = C.pg[pr[1]] && C.pg[pr[1]].ar;
+    return (a && b) ? b / (a + b) : 0.5;
+  }
+  function spreadImg(pr) {
+    var key = pr.join('-');
+    if (C.spreadImg[key]) return C.spreadImg[key].url || '';
+    var a = C.pg[pr[0]], b = C.pg[pr[1]];
+    if (!(a && a.img && b && b.img) || !(window.IxPrintPhoto && window.IxPrintPhoto.stitch)) return '';
+    var mine = C, slot = C.spreadImg[key] = { url: '' };
+    window.IxPrintPhoto.stitch([a.img, b.img]).then(function (u) { slot.url = u; if (C === mine) paint(); })
+      .catch(function () { delete mine.spreadImg[key]; });
+    return '';
   }
 
   /* ── loading ─────────────────────────────────────────────── */
@@ -542,7 +634,10 @@
     if (C.pg[n] && (C.pg[n].loading || C.pg[n].done)) return C.pg[n].p;
     var mine = C, pg = C.pg[n] = { loading: true, done: false, img: '', err: '', boxes: null, flat: false, words: null };
     var url = C.src.pdfUrl;
-    pg.p = P().render(url, n, HC.pageW).then(function (img) { pg.img = img; if (C === mine) paint(); })
+    pg.p = P().render(url, n, HC.pageW).then(function (img) {
+        pg.img = img;
+        return loadImg(img).then(function (im) { pg.ar = im.naturalHeight / Math.max(1, im.naturalWidth); }, function () {});
+      }).then(function () { if (C === mine) paint(); })
       .catch(function (e) { pg.err = 'PDF page ' + n + ' could not be drawn: ' + ((e && e.message) || e) + '.'; })
       .then(function () {
         return typeof P().images === 'function' ? P().images(url, n).then(function (r) { pg.boxes = r.boxes; pg.flat = r.flat; })
@@ -555,7 +650,8 @@
       .then(function () {
         pg.loading = false; pg.done = true;
         if (C !== mine) return;
-        if (C.pages.indexOf(n) >= 0) { compute(); runMatch(); }
+        if (C.pages.indexOf(n) >= 0) compute();
+        runMatch();   // v1.0.2: a facing page can complete a gutter photo
         paint();
       });
     return pg.p;
@@ -564,7 +660,9 @@
     if (n < 1 || (C.max && n > C.max)) return;
     C.cur = n; C.menu = null;
     if (C.pp && C.pp.mode === 'select') C.pp.reset();
-    loadPage(n); paint();
+    loadPage(n);
+    var pr = pairOf(n); if (C.spread && pr) pr.forEach(loadPage);
+    paint();
   }
   function togglePage(n) {
     var i = C.pages.indexOf(n);
@@ -573,6 +671,7 @@
     if (C.mode === 'read') { C.mode = 'pdf'; C.read = null; }
     C.match.sig = '';
     Promise.resolve(loadPage(n)).then(function () { if (C) { compute(); runMatch(); paint(); } });
+    var fp = pairOf(n); if (fp) fp.forEach(loadPage);   // v1.0.2
     compute(); paint();
   }
   function reRead() {
@@ -632,9 +731,11 @@
       '<div class="ixpc-ttl"><span class="ixpc-eb">Compare with print · ' + esc(where) + '</span><span class="ixpc-h">' + esc(C.art.name || C.src.printTitle || 'Untitled article') + '</span></div>' +
       '<span class="ixpc-nav">' +
         '<button type="button" class="ixpc-btn ixpc-btn--icon" data-pc-prev' + (n <= 1 ? ' disabled' : '') + ' aria-label="Previous page">‹</button>' +
-        '<span>PDF page ' + n + (mx ? ' of ' + mx : '') + (pr > 0 ? ' · printed p.' + pr : '') + '</span>' +
+        '<span>' + (spreadOn() ? 'PDF pages ' + spreadOn().join('\u2013') + (mx ? ' of ' + mx : '') + (pr > 0 ? ' · printed p.' + spreadOn().map(printedOf).join('\u2013') : '')
+                             : 'PDF page ' + n + (mx ? ' of ' + mx : '') + (pr > 0 ? ' · printed p.' + pr : '')) + '</span>' +
         '<button type="button" class="ixpc-btn ixpc-btn--icon" data-pc-next' + (mx && n >= mx ? ' disabled' : '') + ' aria-label="Next page">›</button>' +
       '</span>' +
+      '<label class="ixpc-two"><input type="checkbox" data-pc-spread' + (C.spread ? ' checked' : '') + (pairOf(n) ? '' : ' disabled') + '> Show the spread</label>' +   // v1.0.2
       '<span class="ixpc-pages">Pages of this article: ' + chips + ' ' + tog + '</span>' +
       '<span class="ixpc-legend"><span class="ixpc-cut">cut from print</span><span class="ixpc-add">not in print</span></span>' +
       (C.read && C.read.busy ? '<button type="button" class="ixpc-btn" disabled>Reading…</button>'
@@ -644,42 +745,69 @@
   }
 
   function leftHtml() {
-    var n = C.cur, pg = C.pg[n] || {}, s = pp();
+    var n = C.cur, pg = C.pg[n] || {}, s = pp(), sp = spreadOn();
     var selecting = !!(s && s.mode === 'select');
-    var page;
+    var page, img = '', shown = sp || [n];
     if (pg.err) page = '<div class="ixpc-msg is-bad">' + esc(pg.err) + '</div>';
-    else if (!pg.img) page = '<div class="ixpc-msg"><span class="ixpc-dots" aria-hidden="true"><i></i><i></i><i></i></span> Drawing PDF page ' + n + '…</div>';
     else {
-      var boxes = (pg.boxes || []).map(function (b) { return boxHtml(n, b, selecting); }).join('');
+      img = sp ? spreadImg(sp) : pg.img;
+      if (!img) page = '<div class="ixpc-msg"><span class="ixpc-dots" aria-hidden="true"><i></i><i></i><i></i></span> Drawing ' + (sp ? 'PDF pages ' + sp.join(' and ') : 'PDF page ' + n) + '…</div>';
+    }
+    if (img) {
+      var fl = sp ? leftShare(sp) : 1;
+      var place = function (q) {   // a part's box, in fractions of what is shown
+        if (!sp) return q.b;
+        var left = q.n === sp[0];
+        return { x: left ? q.b.x * fl : fl + q.b.x * (1 - fl), y: q.b.y, w: q.b.w * (left ? fl : 1 - fl), h: q.b.h };
+      };
+      var boxes = units().map(function (u) {
+        var on = u.parts.filter(function (q) { return shown.indexOf(q.n) >= 0; });
+        if (!on.length) return '';
+        if (sp && on.length === 2) {   // one box across the gutter
+          var a = place(on[0]), b = place(on[1]);
+          var x0 = Math.min(a.x, b.x), y0 = Math.min(a.y, b.y);
+          return boxHtml(u, { x: x0, y: y0, w: Math.max(a.x + a.w, b.x + b.w) - x0, h: Math.max(a.y + a.h, b.y + b.h) - y0 }, false);
+        }
+        return on.map(function (q, i) { return boxHtml(u, place(q), u.parts.length > 1 && !sp, i > 0); }).join('');
+      }).join('');
       page = '<div class="ixpc-pagewrap' + (s ? s.pageClass() : '') + '">' +
-        '<img class="ixpc-pageimg" src="' + pg.img + '" alt="Printed page, PDF page ' + n + '"' + (selecting ? s.imgAttrs() : ' draggable="false"') + '>' +
+        '<img class="ixpc-pageimg" src="' + img + '" alt="Printed ' + (sp ? 'pages, PDF pages ' + sp.join(' and ') : 'page, PDF page ' + n) + '"' + (selecting ? s.imgAttrs() : ' draggable="false"') + '>' +
         (selecting ? '' : boxes) +
       '</div>';
     }
     var note = '';
-    if (pg.done) {
-      if (pg.flat) note = 'This page is one picture (a scan), so its photo boxes cannot be found. Draw a box around a photo to add it.';
+    var done = shown.every(function (x) { return C.pg[x] && C.pg[x].done; });
+    if (done) {
+      var mine = units().filter(function (u) { return u.parts.some(function (q) { return shown.indexOf(q.n) >= 0; }); });
+      var split = !sp && mine.some(function (u) { return u.parts.length > 1; });
+      if (shown.some(function (x) { return C.pg[x].flat; })) note = 'This page is one picture (a scan), so its photo boxes cannot be found. Draw a box around a photo to add it.';
       else if (pg.boxErr) note = 'The photo boxes could not be found: ' + pg.boxErr + '.';
-      else if (!(pg.boxes || []).length) note = 'No photos are placed on this page.';
-      else if (C.pages.indexOf(n) < 0) note = 'This page is not one of the article’s pages. Its photos are not counted.';
-      else note = C.match.busy ? 'Matching the photos by look…'
-        : (C.match.blocked ? 'Some photos could not be compared by look. Click a tag to set it. ' : '') + 'Click a tag to change it. Tags show here only; they are not saved.';
+      else if (!mine.length) note = 'No photos are placed on ' + (sp ? 'these pages.' : 'this page.');
+      else if (!shown.some(function (x) { return C.pages.indexOf(x) >= 0; })) note = 'This page is not one of the article’s pages. Its photos are not counted.';
+      else note = (split ? 'A photo here runs across the gutter: tick Show the spread to see it whole. ' : '') +
+        (C.match.busy ? 'Matching the photos by look…'
+          : (C.match.blocked ? 'Some photos could not be compared by look. Click a tag to set it. ' : '') + 'Click a tag to change it. Tags show here only; they are not saved.');
     }
-    var tools = s ? (s.mode === 'idle' && pg.img ? '<button type="button" class="ixpc-btn ixpc-btn--light" data-pc-draw>Draw a box around a photo</button>' : '') +
-      s.panelHtml({ fileName: 'print-photo-p' + (printedOf(n) || n) + '.jpg', usedNote: 'The photo was added to the article’s Images. Save on the form writes it.' })
+    var tools = s ? (s.mode === 'idle' && img ? '<button type="button" class="ixpc-btn ixpc-btn--light" data-pc-draw>Draw a box around a photo</button>' : '') +
+      s.panelHtml({ fileName: 'print-photo-p' + (sp ? sp.map(function (x) { return printedOf(x) || x; }).join('-') : (printedOf(n) || n)) + '.jpg', usedNote: 'The photo was added to the article’s Images. Save on the form writes it.' })
       : '<span class="ixpc-note">Photo tools need ix-print-photo on this page.</span>';
-    return '<div class="ixpc-colh"><span>The printed page</span>' + (note ? '<span class="ixpc-pnote">' + esc(note) + '</span>' : '') + '</div>' +
+    return '<div class="ixpc-colh"><span>The printed page' + (sp ? 's' : '') + '</span>' + (note ? '<span class="ixpc-pnote">' + esc(note) + '</span>' : '') + '</div>' +
       '<div class="ixpc-paper">' + page + '</div>' +
       '<div class="ixpc-under">' + tools + '</div>';
   }
-  function boxHtml(n, b, selecting) {
-    var k = boxKey(n, b.id), t = tagOf(k), ph = t.photo ? photoById(t.photo) : null;
-    var counted = C.pages.indexOf(n) >= 0;
+  // u: a photo; r: where to draw it; half: one half of a gutter photo on a single page; quiet: the second half (no menu)
+  function boxHtml(u, r, half, quiet) {
+    var k = u.k, t = tagOf(k), ph = t.photo ? photoById(t.photo) : null;
+    var counted = u.counted;
     var cls = t.hidden ? 'is-hidden' : ph ? (ph.role === 'main' ? 'is-main' : 'is-body') : (C.match.state === 'done' || !t.auto ? 'is-none' : 'is-wait');
     if (!counted && !ph && !t.hidden) cls = 'is-other';
     var label = t.hidden ? 'Not this article' : ph ? cardWords(ph) : (cls === 'is-wait' ? 'Matching…' : cls === 'is-other' ? 'Photo' : 'Not used');
-    var st = 'left:' + (b.x * 100) + '%;top:' + (b.y * 100) + '%;width:' + (b.w * 100) + '%;height:' + (b.h * 100) + '%';
-    var open = C.menu === k;
+    if (half) {
+      var other = u.parts.filter(function (q) { return q.n !== C.cur; })[0];
+      label += ' · runs onto ' + (printedOf(other.n) > 0 ? 'p.' + printedOf(other.n) : 'page ' + other.n);
+    }
+    var st = 'left:' + (r.x * 100) + '%;top:' + (r.y * 100) + '%;width:' + (r.w * 100) + '%;height:' + (r.h * 100) + '%';
+    var open = C.menu === k && !quiet;
     var menu = open ? '<div class="ixpc-menu" role="menu" aria-label="Tag this photo">' +
       photos().map(function (p) {
         var on = t.photo === p.id;
@@ -688,9 +816,9 @@
       '<button type="button" role="menuitem" class="ixpc-mi' + (!t.photo && !t.hidden ? ' is-on' : '') + '" data-pc-tag="' + esc(k) + '" data-pc-v="none"><i aria-hidden="true">' + (!t.photo && !t.hidden ? '✓' : '') + '</i>Not used</button>' +
       '<button type="button" role="menuitem" class="ixpc-mi' + (t.hidden ? ' is-on' : '') + '" data-pc-tag="' + esc(k) + '" data-pc-v="hide"><i aria-hidden="true">' + (t.hidden ? '✓' : '') + '</i>Not part of this article</button>' +
       '</div>' : '';
-    var add = (!ph && !t.hidden && counted && cls === 'is-none') ? '<button type="button" class="ixpc-addbtn" data-pc-add="' + esc(k) + '">Add to article</button>' : '';
+    var add = (!quiet && !ph && !t.hidden && counted && cls === 'is-none') ? '<button type="button" class="ixpc-addbtn" data-pc-add="' + esc(k) + '">Add to article' + (u.parts.length > 1 ? ' (both pages)' : '') + '</button>' : '';
     return '<div class="ixpc-box ' + cls + (open ? ' is-open' : '') + '" style="' + st + '">' +
-      '<button type="button" class="ixpc-tag" data-pc-box="' + esc(k) + '" aria-haspopup="menu" aria-expanded="' + open + '">' + esc(label) + '<span class="ixpc-chev" aria-hidden="true"></span></button>' +
+      (quiet ? '' : '<button type="button" class="ixpc-tag" data-pc-box="' + esc(k) + '" aria-haspopup="menu" aria-expanded="' + open + '">' + esc(label) + '<span class="ixpc-chev" aria-hidden="true"></span></button>') +
       add + menu + '</div>';
   }
 
@@ -720,7 +848,7 @@
   }
   function photoFig(p, img) {
     var k = boxOfPhoto(p.id), where = '';
-    if (k) where = ' · ' + pageLabel(Number(k.split(':')[0]));
+    if (k) where = ' \u00B7 ' + unitLabel(k);
     else if (C.match.state === 'done') where = ' · not found in print';
     return '<div class="ixpc-fig ' + (p.role === 'main' ? 'is-main' : 'is-body') + '">' + img +
       '<span class="ixpc-ftag">' + esc(cardWords(p) + where) + '</span></div>';
@@ -887,6 +1015,15 @@
     if (t.closest('[data-pc-cancel]')) { cancelAll(); return; }
     if (t.closest('[data-pc-nextch]')) { e.preventDefault(); nextChange(); return; }
   }
+  function onChange(e) {   // v1.0.2
+    var t = e.target;
+    if (t && t.hasAttribute && t.hasAttribute('data-pc-spread')) {
+      C.spread = !!t.checked; C.menu = null;
+      if (C.pp && C.pp.mode !== 'idle') C.pp.reset();
+      var pr = pairOf(C.cur); if (pr) pr.forEach(loadPage);
+      paint();
+    }
+  }
   function onMouseDown(e) { if (C && C.pp && C.pp.mode === 'select') C.pp.handleMouseDown(e); }
   function onKey(e) {
     if (!C || (e.key !== 'Escape' && e.keyCode !== 27)) return;
@@ -911,7 +1048,7 @@
       o: o, src: src, model: pageModel(src), pg: {}, max: Number(src.issuePages) || 0,
       mode: 'pdf', read: null, tags: {}, match: { sig: '', busy: false, state: 'idle', blocked: false },
       view: 'page', pv: { asked: false, busy: false, html: '', err: '', shown: '' },
-      menu: null, addFor: null, pp: null, applied: 0, nextIdx: -1, cmp: null, art: art,
+      menu: null, addFor: null, pp: null, applied: 0, nextIdx: -1, cmp: null, art: art, spread: false, spreadImg: {},
       base: { name: art.name || '', bodyHtml: art.bodyHtml || '' }
     };
     C.pages = C.model.pages.slice();
@@ -936,6 +1073,7 @@
     document.documentElement.style.overflow = 'hidden';
     root.addEventListener('click', onClick);
     root.addEventListener('mousedown', onMouseDown);
+    root.addEventListener('change', onChange);
     window.addEventListener('keydown', onKey, true);
     var mine = C;
     P().pages(src.pdfUrl).then(function (k) {
@@ -947,6 +1085,7 @@
       if (C.cur > k) C.cur = C.pages[0];
       C.pages.forEach(loadPage);
       loadPage(C.cur);
+      C.pages.forEach(function (n) { var fp = pairOf(n); if (fp) fp.forEach(loadPage); });   // v1.0.2: the facing pages, for gutter photos
       paint();
     }).catch(function (e) {
       if (C !== mine) return;
@@ -987,6 +1126,7 @@
       ' .ixpc-eb{font-size:10px;font-weight:700;color:#5A5E66;letter-spacing:.04em;text-transform:uppercase}',
       ' .ixpc-h{font-family:var(--ix-font-display,Newsreader,Georgia,serif);font-size:21px;line-height:1.2;color:#22252B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
       ' .ixpc-nav{display:flex;gap:6px;align-items:center;font-size:13px;color:#22252B;white-space:nowrap}',
+      ' .ixpc-two{display:flex;gap:6px;align-items:center;font-size:12px;white-space:nowrap;color:#22252B}',
       ' .ixpc-pages{display:flex;gap:4px;align-items:center;font-size:12px;color:#3A3E46;flex-wrap:wrap}',
       ' .ixpc-chip{border:0;padding:2px 4px;color:#22252B;background:transparent;font-size:12px;border-radius:4px}',
       ' .ixpc-chip.is-on{font-weight:700;text-decoration:underline;text-underline-offset:3px}',
