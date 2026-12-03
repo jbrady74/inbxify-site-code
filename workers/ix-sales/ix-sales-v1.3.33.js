@@ -1,5 +1,102 @@
-// ix-sales-v1.3.26.js
+// ix-sales-v1.3.33.js
 // INBXIFY · Cloudflare Worker · ix-sales
+//
+// v1.3.33 (3 Dec 2026, Ad Maker Build S8 · Test 5b) — THE PROOF-SET EMAIL MATCHES THE FOUR CHOICES. Its words still
+//   offered "approve others for future use", which the publisher's page no longer has on a set (ruled 3 Dec). Words only.
+//
+// v1.3.32 (3 Dec 2026, Ad Maker Build S8, Step 2) — DELETE NEVER TAKES A PICTURE SOMETHING ELSE USES.
+//   Ruling (Jeff, 3 Dec): delete keeps any picture row that an article, event or listing uses, as it keeps one another
+//   ad uses.
+//   · POST /ads/delete reads ARTICLES, EVENTS and REAL ESTATE (IX_CONFIG.collections.articles, .events, .realEstate).
+//     A MEDIA row is kept when any of their rows names it, or holds its picture file; the picture file on Uploadcare
+//     is kept the same way. If any of the three is not set, no MEDIA row is deleted and the notice says which to set.
+//   · Found in Test 4: an open link that also carries other ads kept the deleted ad, so the publisher's page would
+//     still show it and could not be submitted. After the ADS row is deleted, the ad is taken off every such link
+//     (data.items), and the notice no longer lists those links as something left to do.
+//   HARDCODING: none new. Which rows "use" a MEDIA row is read from the whole row (its id or its file id anywhere),
+//   not from field slugs.
+//
+// v1.3.31 (3 Dec 2026, Ad Maker Build S8, Step 2 · Test 4) — DELETE UNHOOKS THE PICTURE ROWS FIRST.
+//   Found in Test 4: Webflow refuses to delete an ADS row while a MEDIA row's "ad" still points at it (HTTP 409,
+//   "still being referenced by"). POST /ads/delete now: works out the MEDIA rows first; clears "ad" on every row that
+//   names this ad; deletes the ADS row (if that fails, the "ad" links are put back and the error is told); then
+//   deletes the ad's own MEDIA rows (a row another ad holds is kept, as before). Any other 409 from Webflow is told in
+//   plain words with the name of the row that still points at the ad.
+//
+// v1.3.30 (3 Dec 2026, Ad Maker Build S8, Step 2) — EVERY AD'S PICTURE ROWS ARE LINKED BOTH WAYS.
+//   Ruling (Jeff, 3 Dec): MEDIA gains a reference to ADS, slug "ad". An ad's picture row points at the ad, and the
+//   ad's Media Items (media-items) points at the row.
+//   · NEW POST /ads/link-media { adIds:[…] } or { all:true }, plus dry:true to report without writing. Staff only.
+//     For each ad: its MEDIA rows are the ones in media-items, plus any row holding one of the ad's picture files
+//     (img-main or the old shape fields) that media-items is missing (added to media-items). Each row's "ad" is set
+//     to the ad. A row that two ads hold, or whose "ad" already names another ad that still exists, is left as it is
+//     and reported under shared. Answers { ok, dry, ads, linked, added, already, shared[], missing[], changes[] }.
+//     Ad Maker calls it after every Save; { all:true } is the one-off run for ads made before this.
+//   · POST /ads/delete (and a publisher's "Not approved, delete it") finds the ad's MEDIA rows through the links
+//     (media-items, and rows whose "ad" names it) and keeps the file-id match as a fallback for older rows. A row that
+//     another ad also holds in its media-items is kept and reported, never deleted.
+//   Needs IX_CONFIG.collections.media (as delete already did). Nothing else to set.
+//   HARDCODING (provisional): HC-P-AMS8-5 JOIN.ad.media 'media-items' and JOIN.media.ad 'ad'.
+//
+// v1.3.29 (3 Dec 2026, Ad Maker Build S8) — FOUR CHOICES ON EACH PROOF, FOR THE CLIENT AND FOR THE PUBLISHER.
+//   Rulings (Jeff, 3 Dec): each proof of a set offers: Approve this one to run · I want to use this one, but want
+//   changes first · Not approved, but save for potential future use · Not approved, delete it. The publisher's page has
+//   the same four (ruled: "Approve for future use" is dropped on proof sets; a single ad keeps its three choices).
+//   Only the one pick is required (approve, or use with changes); a proof left unanswered counts as "save".
+//   · The client's answer (POST /review/<token>/answer) on a proof of a set: 'approve' | 'change' | 'keep' | 'delete'.
+//     At most one approve/change a set. A single ad still takes approve | change.
+//   · The publisher's decision (POST /review/<token>/decide) on a proof of a set: 'approve-current' | 'send-back' (the
+//     one pick) | 'not-approved' | 'delete'; anything else, or nothing, is 'not-approved'. 'delete' runs last, after the
+//     pick and the not-approved ones, and is the same true delete as Delete this ad on the board (ADS row, its MEDIA rows,
+//     its Uploadcare picture; a link that carries other ads stays open; the shared Canva design is not touched).
+//     Nothing is deleted on the client's word alone: only when the publisher submits.
+//   · deleteAd's work moves to deleteAdCore so a publisher's confirmed decision can run it without a staff login;
+//     deleteAd (the board's Delete) still needs staff.
+//   · The "your client answered" email names every answer, keep and delete included.
+//   HARDCODING: HC-P-AMS8-2 gains the keep and delete words.
+//
+// v1.3.28 (2 Dec 2026, Ad Maker Build S8) — SEVERAL PROOFS OF ONE SHAPE, ONE DECISION, AND THE CLIENT'S HOP.
+//   Rulings (Jeff, 2 Dec, canvas "Ad Maker S8 · Several proofs per shape", text and voice):
+//   · One proof is one page of one Canva design. Each proof sent is its own Pending ADS row (Ad Maker names them
+//     "… · Proof A"). One approval email can carry up to 4 proofs of a shape (PROOF.max); two or more of one shape are
+//     a proof set, lettered A, B, C, D in the order sent.
+//   · A set needs ONE decision: the picked proof is either approved and made current, or sent back with a note (the
+//     changes are asked on that proof). With a pick made current, the publisher may also approve others "for future
+//     use" (the existing Approved value on an ad that is not current). Every other proof is set to "Not approved":
+//     kept, never runs, never waiting, and Ad Maker can open it again. A single ad keeps its three choices.
+//   · "Approve and hold" reads "Approve for future use" in every word this Worker writes (emails, notices). The
+//     PUBLISHER REVIEWS Action option keeps its label "Approve and hold" (a Webflow option; renaming it changes nothing
+//     for anyone who reads the words).
+//   · Two hops: inbxify never writes to the publisher's client. From his approval page the publisher can ask his client
+//     first: POST /review/<token>/ask makes an "Ask the advertiser" link (no login) for the proofs still waiting, tied
+//     to his link (Review Data parent), and answers the words for his own email program. His client picks one proof of
+//     each shape and approves it or asks for changes on it (POST /review/<token>/answer, one answer per set). The
+//     publisher is then emailed "your client answered" with his own link; his page shows the client's pick filled in.
+//     He can keep it or change it, and nothing is final until he submits.
+//   · GET /review/<token> (an approval link) gains on each item proof and setSize, and client { answer, change, by, at }
+//     when his client has answered; and asked { sentAt, answeredAt, by, link } for the newest client link.
+//     An advertiser link's items gain proof, setSize and text, and pictures read from the ADS row first.
+//   · GET /ads: a version whose approval is "Not approved" has state 'idea'. A sent{} entry gains proofs (how many of
+//     that shape rode on that email).
+//   · POST /ads/send-approval preview with { customer, shape, proofs: n } draws n proof slots in the frame; every
+//     picture mark carries data-proof="A" … (ix-approval-mail v1.0.5 fills each from Check's own pages).
+//   · Take back an approval email also closes the client links made from it. A decided approval link closes them too.
+//   WEBFLOW: the ADS Option fields banner-approval, sidebar-approval, splash-approval and text-ad-approval need the choice
+//   "Not approved" (a set's decision refuses plainly, before anything is written, when it is missing).
+//   HARDCODING: HC-P-AMS8-1 PROOF (4 a shape, letters A to D); HC-P-AMS8-2 the words in APPROVAL_WORDS, FWD_WORDS and
+//   CLIENT_WORDS; HC-P-AMS8-3 the approval option label "Not approved" (ADS_TAB.approval.notApproved).
+//
+// v1.3.27 (2 Dec 2026, ASF Rethink A5) — PROMISED ARTICLES ARE NOT SENDS.
+//   Found in Test 6 (Jeff, 2 Dec): a sponsorship with 12 sends and 1 article a month showed Qty 24 and two tiles a
+//   month, because every obligation on a sale was counted as a send. The same mix would have reached the Revenue
+//   tab (the month's sponsor slot), Ad Maker (an obligation with no shape reads as a banner) and the sponsor list.
+//   · An obligation of type "Article" (HC-S-12) is never a send: the board, Qty, Remaining, pace, the section, the
+//     run months, the sponsor list (/sponsors, /revenue's sponsors and its obligations) all leave it out.
+//   · GET /sales rows add articleObs { qty, linked, ran, open } beside articles (the promise).
+//   · GET /obligations leaves article obligations out unless kind=article (only them) or kind=all (everything).
+//     The Article Form asks kind=article (ta-asf-article v1.0.50); the Obligations tab asks kind=all (ps-obligations
+//     v1.0.10) and draws them in their own box. Ad Maker and every other caller see no change.
+//   Nothing in Webflow changes: the 12 article obligations already made for SR-0007 are right as they are.
 //
 // v1.3.26 (2 Dec 2026, ASF Rethink A5) — A FRANCHISE SPONSORSHIP CAN PROMISE ARTICLES.
 //   Ruled (Jeff, 2 Dec): an article that comes with a franchise sponsorship is recorded through OBLIGATIONS, and the
@@ -494,7 +591,7 @@
 //           month falls back to the calendar month end.
 // ============================================================
 
-const VERSION = '1.3.26';
+const VERSION = '1.3.33';
 // v1.3.16 the obligations table sections, in order (HC-P-PP14-1)
 const SECTIONS = [{ key: 'needs', label: 'Needs you' }, { key: 'running', label: 'Running now' }, { key: 'later', label: 'Starting later' }, { key: 'ended', label: 'Ended' }];
 // v1.3.7 · CUSTOMERS slugs that make up a customer's brand record (HC-P-AMB1-1)
@@ -528,9 +625,10 @@ const JOIN = {
   plan: { ta: 'title-admin', date: 'publication-date', status: 'planning-status' },
   nl: { plan: 'publication-plan', ta: 'sector', volume: 'send-volume' },
   ad: { customer: 'associated-advertiser', titles: 'titles', type: 'add-type', status: 'status', isDefault: 'default-for-shape',
-        banner: 'banner-ad-link', sidebar: 'sidebar-ad-link', splash: 'splash-ad-link--get', companion: 'companion-sidebar', img: 'img-main' },   // v1.3.19: img (Image Links S4)
+        banner: 'banner-ad-link', sidebar: 'sidebar-ad-link', splash: 'splash-ad-link--get', companion: 'companion-sidebar', img: 'img-main', media: 'media-items' },   // v1.3.30: media   // v1.3.19: img (Image Links S4)
   product: { soldBy: 'sold-by', shape: 'slot-shape', titles: 'titles' },
-  customer: { titles: 'associated-titles' },                            // v1.2.0, same slug ix-issue-data reads
+  customer: { titles: 'associated-titles' },
+  media: { ad: 'ad' },                                                  // v1.3.30: MEDIA → ADS (HC-P-AMS8-5)                            // v1.2.0, same slug ix-issue-data reads
 };
 // HC-S-3 · which ADS rows fit a slot shape, by the add-type LABEL.
 const SHAPE_AD_TYPE = { banner: 'Banner Ad', sidebar: 'Sidebar Ad', splash: 'Splash Ad', 'sponsor band': 'Banner Ad', 'list block': 'Text Ad' };
@@ -564,11 +662,12 @@ export default {
       if (p === '/sponsors' && m === 'GET') { run.needServiceKey(); return run.out(await liveSponsors(run, url), 200); }   // v1.3.11, ix-issue-data
       if (p === '/run-log' && m === 'POST') { run.needKey(); return run.out(await runLog(run, await body(request)), 200); }   // v1.3.0, Scenario 114
       // ── v1.3.0 · the advertiser review page: origin + the token in the link, no login ──
-      const rv = p.match(/^\/review\/([0-9a-f]{32})(?:\/(answer|transcribe|file|decide))?$/);
+      const rv = p.match(/^\/review\/([0-9a-f]{32})(?:\/(answer|transcribe|file|decide|ask))?$/);
       if (rv) {
         run.needOrigin();
         if (!rv[2] && m === 'GET') return run.out(await reviewGet(run, rv[1]), 200);
         if (rv[2] === 'decide' && m === 'POST') return run.out(await reviewDecide(run, rv[1], await body(request)), 200);   // v1.3.9
+        if (rv[2] === 'ask' && m === 'POST') return run.out(await askClient(run, rv[1]), 200);   // v1.3.28: the publisher asks his client first
         if (rv[2] === 'answer' && m === 'POST') return run.out(await reviewAnswer(run, rv[1], await body(request)), 200);
         if (rv[2] === 'transcribe' && m === 'POST') return run.out(await reviewTranscribe(run, rv[1], request), 200);
         if (rv[2] === 'file' && m === 'POST') return run.out(await reviewFile(run, rv[1], request), 200);
@@ -598,6 +697,7 @@ export default {
       if (p === '/ads/approval/withdraw' && m === 'POST') return run.out(await withdrawApproval(run, await run.body()), 200);   // v1.3.17
       if (p === '/ads/requests' && m === 'GET') return run.out(await listRequests(run, url), 200);
       if (p === '/ads/requests/counts' && m === 'GET') return run.out(await requestCounts(run), 200);
+      if (p === '/ads/link-media' && m === 'POST') return run.out(await linkMedia(run, await run.body()), 200);           // v1.3.30
       if (p === '/ads/delete' && m === 'POST') return run.out(await deleteAd(run, await run.body()), 200);                 // v1.3.12
       if (p === '/ads/send-approval' && m === 'POST') return run.out(await sendApproval(run, await run.body()), 200);   // v1.3.9
       if (p === '/ads/ask' && m === 'POST') return run.out(await ask(run, await run.body()), 200);           // v1.3.0
@@ -791,12 +891,15 @@ async function listSales(run, url) {
   const [sales, obs, custs, prods, plans] = await Promise.all([run.listAll(C.sales), run.listAll(C.obligations), run.listAll(C.customers), run.listAll(C.franchises),
     run.listAll(C.plans)]);                                                                                          // v1.3.16 plans for the last-issue rule
   const custBy = index(custs), prodBy = index(prods), taById = sc.taById;
-  const obStatus = await run.optMap(C.obligations, O.status);
-  const obsBySale = new Map(); obs.forEach(o => { if (o.isArchived) return; const s = refId(fd(o)[O.sales]); if (s) { if (!obsBySale.has(s)) obsBySale.set(s, []); obsBySale.get(s).push(o); } });
+  const obStatus = await run.optMap(C.obligations, O.status), typeMap = await articleTypeMap(run);   // v1.3.27
+  const obsBySale = new Map(), artsBySale = new Map();
+  obs.forEach(o => { if (o.isArchived) return; const s = refId(fd(o)[O.sales]); if (!s) return;
+    const m = isArticleOb(o, typeMap) ? artsBySale : obsBySale; if (!m.has(s)) m.set(s, []); m.get(s).push(o); });
   const rows = [];
   for (const s of sales) {
     const f = fd(s); if (s.isArchived || refId(f[S.publisher]) !== sc.publisherId) continue;
-    const mine = obsBySale.get(s.id) || [];
+    const mine = obsBySale.get(s.id) || [];                              // v1.3.27: band sends only
+    const arts = (artsBySale.get(s.id) || []).filter(o => obStatus.get(fd(o)[O.status]) !== STATUS.cancelled);
     const st = {}; mine.forEach(o => { const l = obStatus.get(fd(o)[O.status]) || ''; st[l] = (st[l] || 0) + 1; });
     const reached = mine.reduce((a, o) => a + (Number(fd(o)[O.audience]) || 0), 0);
     const shape = await saleShape(run, s, custBy, prodBy, taById);
@@ -809,7 +912,10 @@ async function listSales(run, url) {
       runFrom: months[0] || shape.startMonth || null, runTo: f[S.windowEnd] ? ym(f[S.windowEnd]) : (months[months.length - 1] || null),
       sends: mine.length, delivered: st[STATUS.fulfilled] || 0, missed: st[STATUS.missed] || 0, open: st[STATUS.open] || 0,
       assigned: st[STATUS.assigned] || 0, cancelled: st[STATUS.cancelled] || 0, reached,
-      endsMonth: f[S.windowEnd] ? ym(f[S.windowEnd]) : (months[months.length - 1] || null) }));
+      endsMonth: f[S.windowEnd] ? ym(f[S.windowEnd]) : (months[months.length - 1] || null),
+      articleObs: arts.length ? { qty: arts.length, linked: arts.filter(o => !!refId(fd(o)[O.article])).length,                  // v1.3.27
+        ran: arts.filter(o => obStatus.get(fd(o)[O.status]) === STATUS.fulfilled).length,
+        open: arts.filter(o => obStatus.get(fd(o)[O.status]) === STATUS.open).length } : null }));
     Object.assign(rows[rows.length - 1], sectionOf(rows[rows.length - 1], mine, obStatus, plans));                 // v1.3.16
   }
   rows.sort((a, b) => b.name.localeCompare(a.name));
@@ -1198,6 +1304,8 @@ async function generate(run, saleId, saleName, v, standing, seq) {
 
 // ── v1.3.26 · a sponsorship's promised articles, as OBLIGATIONS of type "Article" ──
 const ARTICLE_TYPE = 'Article';                                         // HC-S-12 (an existing OBLIGATIONS type option)
+async function articleTypeMap(run) { return run.optMap(run.cfg.collections.obligations, JOIN.ob.type); }   // v1.3.27
+const isArticleOb = (o, typeMap) => (typeMap.get(fd(o)[JOIN.ob.type]) || '') === ARTICLE_TYPE;              // v1.3.27
 async function articleTypeId(run) {
   try { return await run.optId(run.cfg.collections.obligations, JOIN.ob.type, ARTICLE_TYPE); } catch (e) { return null; }
 }
@@ -1248,11 +1356,11 @@ function monthWords(v) {                                                 // "202
 // Every Franchise Sponsor sales record that is not archived, with its run.
 async function sponsorRecords(run) {
   const C = run.cfg.collections, S = JOIN.sales, O = JOIN.ob;
-  const [sales, obs, prods, srStatus, shapeOf, obStatus, webOf] = await Promise.all([run.listAll(C.sales), run.listAll(C.obligations), run.listAll(C.franchises),
-    run.optMap(C.sales, S.status), run.optMap(C.franchises, JOIN.product.shape), run.optMap(C.obligations, O.status), run.optMap(C.sales, S.web)]);
+  const [sales, obs, prods, srStatus, shapeOf, obStatus, webOf, typeMap] = await Promise.all([run.listAll(C.sales), run.listAll(C.obligations), run.listAll(C.franchises),
+    run.optMap(C.sales, S.status), run.optMap(C.franchises, JOIN.product.shape), run.optMap(C.obligations, O.status), run.optMap(C.sales, S.web), articleTypeMap(run)]);
   const prodBy = index(prods);
   const obsBySale = new Map();
-  obs.forEach(o => { if (o.isArchived) return; const s = refId(fd(o)[O.sales]); if (!s) return; if (!obsBySale.has(s)) obsBySale.set(s, []); obsBySale.get(s).push(o); });
+  obs.forEach(o => { if (o.isArchived || isArticleOb(o, typeMap)) return; const s = refId(fd(o)[O.sales]); if (!s) return; if (!obsBySale.has(s)) obsBySale.set(s, []); obsBySale.get(s).push(o); });   // v1.3.27 sends only
   const rows = [];
   sales.forEach(s => {
     const f = fd(s); if (s.isArchived) return;
@@ -1341,7 +1449,9 @@ async function listObligations(run, url) {
   const [obs, custs, nls, ads] = await Promise.all([run.listAll(C.obligations), run.listAll(C.customers), run.listAll(C.newsletters), run.listAll(C.ads)]);
   const custBy = index(custs), nlBy = index(nls);
   const obStatus = await run.optMap(C.obligations, O.status);
-  const mine = obs.filter(o => !o.isArchived && refId(fd(o)[O.publisher]) === sc.publisherId);
+  const kind = q('kind') || 'send', typeMap = await articleTypeMap(run);   // v1.3.27 send (default) | article | all
+  const mine = obs.filter(o => !o.isArchived && refId(fd(o)[O.publisher]) === sc.publisherId &&
+    (kind === 'all' || (kind === 'article') === isArticleOb(o, typeMap)));
   const mgOf = liveMakeGoods(mine, obStatus), nowYm = ym(new Date().toISOString());
   const flags = await noCreativeFlags(run, sc, obs, ads);
   const out = [];
@@ -1450,10 +1560,10 @@ async function revenue(run, url) {
       ym(fd(p)[JOIN.plan.date]) === month && dayOf(fd(p)[JOIN.plan.date]) > plan.date)
     .map(p => ({ id: p.id, name: String(fd(p).name || ''), date: dayOf(fd(p)[JOIN.plan.date]) })).sort((a, b) => a.date.localeCompare(b.date)) : [];
   const custBy = index(custs), nlBy = index(nls), saleBy = index(sales), prodBy = index(prods);
-  const obStatus = await run.optMap(C.obligations, O.status);
+  const obStatus = await run.optMap(C.obligations, O.status), typeMap = await articleTypeMap(run);   // v1.3.27
   const out = [];
   for (const o of obs) {
-    const f = fd(o); if (o.isArchived || refId(f[O.publisher]) !== sc.publisherId) continue;
+    const f = fd(o); if (o.isArchived || refId(f[O.publisher]) !== sc.publisherId || isArticleOb(o, typeMap)) continue;   // v1.3.27 articles are not sends
     const status = obStatus.get(f[O.status]) || '';
     if (status === STATUS.cancelled) continue;
     const sale = saleBy.get(refId(f[O.sales])), sf = fd(sale);
@@ -1685,7 +1795,7 @@ const ADS_TAB = {
     splash:  { label: 'Splash',   pointer: 'current-splash-ad',  approval: 'splash-approval',  gKey: 'splashApproval',  k114: 'currentSplashAd',  slot: 'splash' },
     text:    { label: 'Text ad',  pointer: 'current-text-ad',    approval: 'text-ad-approval', gKey: 'textAdApproval',  k114: 'currentTextAd',    slot: 'list block' },
   },
-  approval: { approved: 'Approved', pending: 'Pending', sentBack: 'Sent back' },     // HC-P-PP8-4 · ADS approval option labels
+  approval: { approved: 'Approved', pending: 'Pending', sentBack: 'Sent back', notApproved: 'Not approved' },     // HC-P-PP8-4 · ADS approval option labels (v1.3.28: Not approved, HC-P-AMS8-3)
   runLog: 'run-log',                                                                  // HC-P-PP8-2 · ADS Run Log (JSON per shape)
   pointerCutoff: '2026-11-05',                                                        // HC-P-PP8-5 · rows older than this with no Run Log ran before the log existed
 };
@@ -1709,17 +1819,56 @@ const REVIEW_WORDS = {
 };
 // HC-P-AMS3-2 · the approval email and the Sent By phrases
 const APPROVAL_WORDS = {
-  subject: (o) => (o.count === 1 ? 'An ad' : o.count + ' ads') + ' for ' + o.customer + ' ' + (o.count === 1 ? 'is' : 'are') + ' ready for your OK',
+  subject: (o) => o.proofs ? capFirst(o.what) + ' for ' + o.customer + ' are ready for your OK'   // v1.3.28: a proof set
+    : (o.count === 1 ? 'An ad' : o.count + ' ads') + ' for ' + o.customer + ' ' + (o.count === 1 ? 'is' : 'are') + ' ready for your OK',
   hello: (first) => first ? 'Hi ' + first + ',' : 'Hello,',
-  lede: (o) => (o.count === 1 ? 'The new ' + o.shapes + ' for ' + o.customer + ' is' : 'New ads for ' + o.customer + ' (' + o.shapes + ') are') + ' ready' + (o.title ? ' for ' + o.title : '') + '. Take a look and tell us what to do with ' + (o.count === 1 ? 'it' : 'each one') + '.',
-  choices: 'You can approve it and make it the ad that runs, approve it and hold it for later, or send it back with a note.',
+  lede: (o) => o.proofs ? 'There are ' + o.what + ' for ' + o.customer + (o.title ? ' for ' + o.title : '') + '. Approve the one to run, or the one to use with changes first.'
+    : (o.count === 1 ? 'The new ' + o.shapes + ' for ' + o.customer + ' is' : 'New ads for ' + o.customer + ' (' + o.shapes + ') are') + ' ready' + (o.title ? ' for ' + o.title : '') + '. Take a look and tell us what to do with ' + (o.count === 1 ? 'it' : 'each one') + '.',
+  choices: 'You can approve it and make it the ad that runs, approve it for future use, or send it back with a note.',
+  choicesSet: 'Any other proof is kept and not used, unless you choose to delete it. You can also send the proofs to your client to pick first.',   // v1.3.33   // v1.3.28
   button: 'Review and decide', until: (d) => 'The link needs no login and works until ' + d + '.',
   signoff: 'inbxify',
   byInbxify: (login) => 'inbxify for the publisher' + (login ? ' \u00b7 ' + login : ''),
   byTest: (addr) => 'inbxify (test email)' + (addr ? ' \u00b7 ' + addr : ''),
   byLink: (who) => (who || 'The publisher') + ' \u00b7 by email link',
   noticeSubject: (o) => o.who + ' ' + o.verb + ' ' + (o.count === 1 ? 'the ' + o.shapes : o.count + ' ads') + ' for ' + o.customer,
-  verb: { 'approve-current': 'approved and made current', 'approve-hold': 'approved and held', 'send-back': 'sent back' },
+  verb: { 'approve-current': 'approved and made current', 'approve-hold': 'approved for future use', 'send-back': 'sent back', 'not-approved': 'not approved, saved for future use', 'delete': 'not approved, deleted' },   // v1.3.29: delete   // v1.3.28
+};
+// v1.3.28 · HC-P-AMS8-1 · proofs: at most 4 of one shape in one email, lettered in the order sent
+const PROOF = { max: 4, letters: ['A', 'B', 'C', 'D'] };
+function capFirst(t) { t = String(t || ''); return t.charAt(0).toUpperCase() + t.slice(1); }
+// letters the proofs of each shape that has more than one (in place); answers whether any set exists
+function letterProofs(items) {
+  const by = {}; items.forEach(it => { (by[it.shape] = by[it.shape] || []).push(it); });
+  let sets = false;
+  Object.keys(by).forEach(sh => { const g = by[sh];
+    if (g.length > PROOF.max) throw httpErr(400, 'At most ' + PROOF.max + ' ' + ((ADS_TAB.shapes[sh] || {}).label || sh).toLowerCase() + ' proofs go in one email.');
+    if (g.length > 1) { sets = true; g.forEach((it, i) => { it.proof = PROOF.letters[i]; }); } else delete g[0].proof; });
+  return sets;
+}
+// "2 banner proofs and a sidebar"
+function whatPhrase(items) {
+  const by = {}, order = []; items.forEach(it => { if (!by[it.shape]) { by[it.shape] = 0; order.push(it.shape); } by[it.shape]++; });
+  const parts = order.map(sh => { const low = ((ADS_TAB.shapes[sh] || {}).label || sh).toLowerCase(); return by[sh] > 1 ? by[sh] + ' ' + low + ' proofs' : 'a ' + low; });
+  return parts.length <= 1 ? (parts[0] || 'an ad') : parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1];
+}
+function setSizes(items) { const n = {}; items.forEach(it => { n[it.shape] = (n[it.shape] || 0) + 1; }); return n; }
+// v1.3.28 · HC-P-AMS8-2 · the publisher's own email to his client (it opens in his email program; inbxify never sends it)
+const FWD_WORDS = {
+  subject: (o) => (o.proofs ? 'Pick one of your ' + o.shapeWords : 'Your ' + o.shapeWords) + ' for ' + o.title,
+  message: (o) => 'Hi,\n\n' + (o.proofs ? 'Here are ' + o.what + ' for ' + o.customer + '. Open this link, pick the one you like, and approve it or tell me what to change on it:'
+      : 'Your ' + o.shapeWords + ' for ' + o.customer + ' ' + (o.count === 1 ? 'is' : 'are') + ' ready for your OK. Open this link, approve ' + (o.count === 1 ? 'it' : 'each one') + ' or tell me what to change:') +
+    '\n\n' + o.link + '\n\nThe link works until ' + o.until + '.\n\nThanks,\n' + o.person + '\n' + o.company,
+};
+// v1.3.28 · HC-P-AMS8-2 · the email to the publisher once his client has answered
+const CLIENT_WORDS = {
+  subject: (o) => o.who + ' answered on the ' + o.shapeWords + ' for ' + o.customer,
+  approve: (o) => o.label + (o.proof ? ' ' + o.proof + ': approved to run.' : ': approved it.'),
+  change: (o) => o.label + (o.proof ? ' ' + o.proof + ': wants to use it, with changes first.' : ': asked for changes.'),
+  keep: (o) => o.label + ' ' + o.proof + ': not approved, save for potential future use.',   // v1.3.29
+  delete: (o) => o.label + ' ' + o.proof + ': not approved, delete it.',
+  changes: 'Changes: ', none: (label) => label + ': no answer.',
+  button: 'See it and confirm', final: 'Nothing is final until you confirm it on your page. You can keep the choice or change it.',
 };
 const MAIL_SUBJECT_MAX = 200, MAIL_MESSAGE_MAX = 4000;                    // HC-P-AMS3-2 · v1.3.10
 const MAIL_PROOF = 'ix-mail:';                                         // HC-P-AMS3-3 · the same prefix ix-members checks
@@ -1852,7 +2001,7 @@ async function adsTab(run, url) {
           answeredAt: r.data.answeredAt || null, answeredBy: r.data.answeredBy || null, answer: it.answer || null, like: it.like || '', change: it.change || '', files: it.files || [] };
       if (r.action === RV_ACTION.sendApproval) {                       // v1.3.9: an approval link out to the publisher (or a test)
         if (r.status === RV_STATUS.open && !(r.expires && new Date(r.expires).getTime() < Date.now()) && !it.decision)   // v1.3.24: a list of every open one
-          (openSent[k] = openSent[k] || []).push({ reviewId: r.id, otherAds: items.filter(o => o.adId !== it.adId).length, to: r.data.sentTo || '', toName: r.data.sentToName || '', test: !!r.data.test, sentBy: r.sentBy, sentAt: r.data.sentAt || r.createdOn, openedAt: r.data.openedAt || null, until: r.expires,
+          (openSent[k] = openSent[k] || []).push({ reviewId: r.id, proofs: items.filter(o => o.shape === it.shape).length, proof: it.proof || '', otherAds: items.filter(o => o.adId !== it.adId).length, to: r.data.sentTo || '', toName: r.data.sentToName || '', test: !!r.data.test, sentBy: r.sentBy, sentAt: r.data.sentAt || r.createdOn, openedAt: r.data.openedAt || null, until: r.expires,
             url: r.token ? cfg.pageUrl + (cfg.pageUrl.includes('?') ? '&' : '?') + 't=' + r.token : null });
         return; }
       if (r.action !== RV_ACTION.ask) { decided[k] = { action: r.action, by: r.sentBy, at: r.createdOn, inbxify: r.data.by === 'inbxify', via: r.data.via || '' }; delete openSent[k]; }
@@ -1869,6 +2018,7 @@ async function adsTab(run, url) {
         const k = x.id + '|' + shape, ap = keyOf(x.approval || ''), rl = x.runLog || {}, ranTo = rl.to || null, ranFrom = rl.from || null;
         let state;
         if (x.id === cur) state = 'current';
+        else if (ap === keyOf(ADS_TAB.approval.notApproved)) state = 'idea';   // v1.3.28: kept, never runs, never waiting
         else if (ap === keyOf(ADS_TAB.approval.sentBack)) state = 'back';
         else if (ap === keyOf(ADS_TAB.approval.approved)) {
           if (x.archived || ranTo || ranFrom) state = 'earlier';
@@ -2087,6 +2237,7 @@ async function withdrawApproval(run, b) {                            // v1.3.17 
     const data = Object.assign({}, r.data, { withdrawnAt: iso(), withdrawnBy: run.actor() });
     const w = await patchReview(run, r.id, { [RV.status]: wd, [RV.data]: JSON.stringify(data) });
     (w.unconfirmed || []).forEach(x => unconfirmed.push(x));
+    await closeKids(run, r.id, RV_STATUS.withdrawn).catch(e => run.warn('The email is taken back, but its client link could not be closed: ' + e.message));   // v1.3.28
     r.data.items.filter(it => it.adId !== b.adId).forEach(it => otherAds.push({ adId: it.adId, shape: it.shape, name: it.name || '' }));
   }
   return { ok: true, links: open.length, otherAds, unconfirmed };
@@ -2172,9 +2323,12 @@ async function reviewGet(run, token) {
   if (expired) return { ok: true, expired: true, publisher: pub, linkDays: reviewCfg(run).linkDays };
   const C = run.cfg.collections, cust = await run.getItem(C.customers, r.customer);
   const v = (await issueData(run, '/customer-ads?archived=1&customer=' + r.customer));
-  const items = (r.data.items || []).map(it => { const row = (((v.versions || {})[it.shape]) || []).find(x => x.id === it.adId);
-    return { adId: it.adId, shape: it.shape, label: (ADS_TAB.shapes[it.shape] || {}).label || it.shape, name: it.name || (row && row.name) || '', picture: row ? row.picture : null,
+  const ads = await Promise.all((r.data.items || []).map(it => run.getItem(C.ads, it.adId).catch(() => null))), sizes = setSizes(r.data.items || []);   // v1.3.28: a row saved a moment ago has its picture here
+  const items = (r.data.items || []).map((it, i) => { const row = (((v.versions || {})[it.shape]) || []).find(x => x.id === it.adId);
+    return { adId: it.adId, shape: it.shape, label: (ADS_TAB.shapes[it.shape] || {}).label || it.shape, name: it.name || (row && row.name) || '', picture: adPicture(ads[i], it.shape) || (row ? row.picture : null),
+      text: it.shape === 'text' ? adText(ads[i]) : null, proof: it.proof || '', setSize: sizes[it.shape] || 1,   // v1.3.28
       answer: it.answer || null, like: it.like || '', change: it.change || '', files: it.files || [] }; });
+  if (r.data.closedAt || r.status === RV_STATUS.withdrawn) return { ok: true, kind: 'advertiser', closed: true, expired: false, publisher: pub, items: [] };   // v1.3.28: the publisher has decided
   if (!r.data.openedAt) { r.data.openedAt = iso(); await patchReview(run, r.id, { [RV.data]: JSON.stringify(r.data) }).catch(e => run.warn('Could not record the open: ' + e.message)); }
   return { ok: true, kind: 'advertiser', expired: false, publisher: pub, title: r.data.title || pub.company, customer: String(fd(cust || {}).name || ''), until: r.expires,
     answered: r.status === RV_STATUS.answered, answeredBy: r.data.answeredBy || null, items };
@@ -2184,16 +2338,42 @@ async function reviewAnswer(run, token, b) {
   if (r.action !== RV_ACTION.ask) throw httpErr(400, 'This link is for the publisher\'s decision, not an advertiser answer.');
   if (expired) throw httpErr(410, 'This link has expired.');
   const name = String(b.name || '').trim().slice(0, 120); if (!name) throw httpErr(400, 'Your name is needed.');
-  const sent = Array.isArray(b.items) ? b.items : [];
+  const sent = Array.isArray(b.items) ? b.items : [], sz0 = setSizes(r.data.items || []);
   const items = (r.data.items || []).map(it => { const a = sent.find(x => x && x.adId === it.adId && x.shape === it.shape); if (!a) return it;
-    const answer = a.answer === 'approve' ? 'approve' : a.answer === 'change' ? 'change' : null;
+    const inSet = sz0[it.shape] > 1, answer = ['approve', 'change'].includes(a.answer) || (inSet && ['keep', 'delete'].includes(a.answer)) ? a.answer : null;   // v1.3.29: keep and delete on a proof
     return Object.assign({}, it, { answer, like: String(a.like || '').slice(0, 4000), change: String(a.change || '').slice(0, 4000), said: String(a.said || '').slice(0, 20000),
       files: (Array.isArray(a.files) ? a.files : []).filter(f => f && /^https:\/\//.test(f.url || '')).slice(0, 20).map(f => ({ name: String(f.name || '').slice(0, 200), url: f.url })) }); });
   if (!items.some(it => it.answer)) throw httpErr(400, 'Answer at least one ad.');
+  const sizes = setSizes(items);                                       // v1.3.28: one proof of each set is picked
+  Object.keys(sizes).filter(sh => sizes[sh] > 1).forEach(sh => { const lab = ((ADS_TAB.shapes[sh] || {}).label || sh).toLowerCase(), got = items.filter(it => it.shape === sh && it.answer), picks = got.filter(it => it.answer === 'approve' || it.answer === 'change');
+    if (picks.length > 1) throw httpErr(400, 'Approve one ' + lab + ' to run, or ask for changes on one: not two.');
+    if (got.length && !picks.length) throw httpErr(400, 'Choose the ' + lab + ' to run, or the one to use with changes.'); });   // v1.3.29
+  if (r.data.closedAt || r.status === RV_STATUS.done || r.status === RV_STATUS.withdrawn) throw httpErr(409, 'The publisher has already decided on these ads, or the link was closed.');
   const coll = needCollection(run, 'reviews', 'PUBLISHER REVIEWS');
   const data = Object.assign({}, r.data, { items, answeredAt: iso(), answeredBy: name });
   const w = await patchReview(run, r.id, { [RV.data]: JSON.stringify(data), [RV.status]: await run.optId(coll, RV.status, RV_STATUS.answered) });
-  return { ok: true, answered: items.filter(i => i.answer).length, unconfirmed: w.unconfirmed };
+  let notify = null;
+  if (r.data.parent) notify = await tellPublisher(run, r, items, name).catch(e => { run.warn('The answer is saved, but the publisher was not emailed: ' + ((e && e.message) || e)); return { sent: false, error: (e && e.message) || String(e) }; });
+  return { ok: true, answered: items.filter(i => i.answer).length, notify, unconfirmed: w.unconfirmed };
+}
+// v1.3.28 · the client answered on a link the publisher made from his approval link: email him his own link back
+async function tellPublisher(run, kid, items, name) {
+  const parent = (await reviewRows(run)).find(x => x.id === kid.data.parent);
+  if (!parent || parent.status !== RV_STATUS.open || !parent.token) return { sent: false, error: 'The approval link is no longer open.' };
+  const to = parent.data.sentTo || ''; if (!/@/.test(to)) return { sent: false, error: 'The approval link has no address.' };
+  const cfg = reviewCfg(run), link = cfg.pageUrl + (cfg.pageUrl.includes('?') ? '&' : '?') + 't=' + parent.token;
+  const cust = await run.getItem(run.cfg.collections.customers, kid.customer), customer = String(fd(cust || {}).name || 'the customer'), sizes = setSizes(items);
+  const shapeWords = shapesPhrase(Object.keys(sizes).map(sh => ({ shape: sh }))) + (Object.keys(sizes).some(sh => sizes[sh] > 1) ? ' proofs' : items.length > 1 ? ' ads' : ' ad');
+  const lines = Object.keys(sizes).map(sh => { const label = (ADS_TAB.shapes[sh] || {}).label || sh, got = items.filter(it => it.shape === sh && it.answer);
+    if (!got.length) return CLIENT_WORDS.none(label);
+    return got.map(it => (CLIENT_WORDS[it.answer] || CLIENT_WORDS.change)({ label, proof: it.proof }) + (it.answer === 'change' && (it.change || '').trim() ? '\n' + CLIENT_WORDS.changes + it.change.trim() : '')).join('\n'); });
+  const subject = CLIENT_WORDS.subject({ who: name, shapeWords, customer }).slice(0, MAIL_SUBJECT_MAX);
+  const text = lines.join('\n\n') + '\n\n' + CLIENT_WORDS.final + '\n\n' + CLIENT_WORDS.button + ': ' + link + '\n\n' + APPROVAL_WORDS.signoff;
+  const html = mailShell(lines.map(x => '<p style="' + MAIL_P + 'white-space:pre-line;">' + escH(x) + '</p>').join('') + '<p style="' + MAIL_P + '">' + escH(CLIENT_WORDS.final) + '</p>' +
+    '<p style="margin:8px 0 24px;"><a href="' + escH(link) + '" style="display:inline-block;padding:14px 24px;background:#22252B;color:#FFFFFF;border-radius:3px;font:600 16px/1 Helvetica,Arial,sans-serif;text-decoration:none;">' + escH(CLIENT_WORDS.button) + '</a></p>' +
+    '<p style="' + MAIL_P + 'margin:0;">' + escH(APPROVAL_WORDS.signoff) + '</p>');
+  const m = await sendMail(run, { to, subject, html, text }, false);
+  return { sent: true, id: m.id, to };
 }
 async function reviewTranscribe(run, token, request) {
   const { expired } = await reviewByToken(run, token); if (expired) throw httpErr(410, 'This link has expired.');
@@ -2261,7 +2441,7 @@ function approvalMailInner(o, frame) {
   };
   const pic = (p, w) => {
     if (p.shape === 'text') return card(p);   // v1.3.25
-    const mark = frame ? ' data-ix-mail="picture" data-shape="' + escH(p.shape || '') + '"' : '';
+    const mark = frame ? ' data-ix-mail="picture" data-shape="' + escH(p.shape || '') + '"' + (p.proof ? ' data-proof="' + escH(p.proof) + '"' : '') : '';   // v1.3.28: data-proof
     const img = '<img' + mark + ' src="' + escH(p.picture || '') + '" alt="' + escH(p.label + ': ' + p.name) + '" width="' + w + '" style="display:block;max-width:100%;height:auto;border:1px solid #D9D2C3;">';
     return '<p style="margin:0 0 6px;font:600 12px/1.2 Helvetica,Arial,sans-serif;letter-spacing:1.5px;text-transform:uppercase;color:#5A5E66;">' + escH(p.label) + '</p>' +
       (p.picture || frame ? '<p style="margin:0 0 20px;"><a href="' + escH(link) + '">' + img + '</a></p>' : '<p style="' + MAIL_P + '">' + escH(p.name) + '</p>');
@@ -2279,8 +2459,50 @@ const MAIL_P = 'margin:0 0 16px;font:16px/1.55 Helvetica,Arial,sans-serif;color:
 function shapesPhrase(items) { const n = items.map(i => ((ADS_TAB.shapes[i.shape] || {}).label || i.shape).toLowerCase()); return n.length <= 1 ? (n[0] || 'ad') : n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1]; }
 const UC_API = { base: 'https://api.uploadcare.com', accept: 'application/vnd.uploadcare-v0.7+json' };   // HC-P-AMS3-11
 const UC_FILE_ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/ig;   // HC-P-AMS3-9 · an Uploadcare file id inside a link
+async function linkMedia(run, b) {                                    // v1.3.30 · MEDIA ⇄ ADS, both ways
+  if (!run.who || !run.who.staff) throw httpErr(403, 'Only inbxify staff link ad pictures.');
+  const C = run.cfg.collections, A = JOIN.ad, M = JOIN.media, dry = !!(b && b.dry);
+  if (!/^[0-9a-f]{24}$/.test(C.media || '')) throw httpErr(500, 'IX_CONFIG.collections.media is not set on ix-sales.');
+  const want = Array.isArray(b && b.adIds) ? b.adIds.filter(x => /^[0-9a-f]{24}$/.test(x || '')) : [];
+  if (!(b && b.all) && !want.length) throw httpErr(400, 'Name the ads (adIds), or send all:true.');
+  const [ads, media] = await Promise.all([run.listAll(C.ads), run.listAll(C.media)]);
+  const adById = new Map(ads.map(x => [x.id, x])), mById = new Map(media.map(x => [x.id, x]));
+  const pick = b.all ? ads : want.map(id => adById.get(id)).filter(Boolean);
+  const out = { ok: true, dry, ads: pick.length, linked: 0, added: 0, already: 0, shared: [], missing: want.filter(id => !adById.has(id)).map(id => 'No ad ' + id + '.'), changes: [] };
+  const holders = new Map();                                           // MEDIA id → the ads whose media-items hold it
+  const hold = (mid, aid) => { if (!holders.has(mid)) holders.set(mid, new Set()); holders.get(mid).add(aid); };
+  ads.forEach(x => refIds(fd(x)[A.media]).forEach(mid => hold(mid, x.id)));
+  const sharedSeen = new Set();                                         // a shared row is reported once
+  const blobs = new Map(media.map(m => [m.id, JSON.stringify(m.fieldData || {}).toLowerCase()]));
+  const nameOf = (coll, id) => { const r = (coll === 'ad' ? adById : mById).get(id); return r ? String(fd(r).name || id) : id; };
+  for (const ad of pick) {
+    const f = fd(ad), items = refIds(f[A.media]);
+    const files = [...new Set([A.img, A.banner, A.sidebar, A.splash].map(k => { const x = f[k]; return String((x && x.url) || x || ''); })
+      .flatMap(u => u.match(UC_FILE_ID) || []).map(x => x.toLowerCase()))];
+    const byFile = files.length ? media.filter(m => files.some(id => blobs.get(m.id).includes(id))).map(m => m.id) : [];
+    const add = byFile.filter(id => !items.includes(id) && !(holders.get(id) && [...holders.get(id)].some(o => o !== ad.id)));
+    if (add.length) {
+      out.added += add.length; out.changes.push({ ad: nameOf('ad', ad.id), mediaItemsAdded: add.map(id => nameOf('media', id)) });
+      if (!dry) await run.patch(C.ads, ad.id, { [A.media]: [...items, ...add] });
+      add.forEach(id => hold(id, ad.id));
+    }
+    for (const mid of [...new Set([...items, ...add])]) {
+      const m = mById.get(mid); if (!m) { out.missing.push(nameOf('ad', ad.id) + ' holds a MEDIA row that is gone (' + mid + ').'); continue; }
+      const cur = refId(fd(m)[M.ad]);
+      if (cur === ad.id) { out.already++; continue; }
+      const others = [...(holders.get(mid) || [])].filter(o => o !== ad.id);
+      if (others.length || (cur && adById.has(cur))) { if (sharedSeen.has(mid)) continue; sharedSeen.add(mid); out.shared.push({ media: nameOf('media', mid), ads: [ad.id, ...others, ...(cur && adById.has(cur) && !others.includes(cur) ? [cur] : [])].map(id => nameOf('ad', id)) }); continue; }
+      out.linked++; out.changes.push({ ad: nameOf('ad', ad.id), media: nameOf('media', mid) });
+      if (!dry) { const r = await run.patch(C.media, mid, { [M.ad]: ad.id }); if ((r.unconfirmed || []).length) throw httpErr(502, 'Webflow did not keep "ad" on MEDIA row ' + nameOf('media', mid) + '. Is the field slug "ad"?'); }
+    }
+  }
+  return out;
+}
 async function deleteAd(run, b) {                                     // v1.3.12 · a true delete; the page asks first
   if (!run.who || !run.who.staff) throw httpErr(403, 'Only inbxify staff delete an ad.');
+  return deleteAdCore(run, b);
+}
+async function deleteAdCore(run, b) {                                 // v1.3.29: also a publisher's confirmed "Not approved, delete it"
   if (!/^[0-9a-f]{24}$/.test(b.adId || '')) throw httpErr(400, 'Name the ad.');
   const C = run.cfg.collections, A = JOIN.ad, ctx = await adContext(run, b.adId, b.publisher), f = fd(ctx.ad), adId = ctx.ad.id;
   // 0 · the three refusals
@@ -2294,26 +2516,55 @@ async function deleteAd(run, b) {                                     // v1.3.12
   const pictures = [A.img, A.banner, A.sidebar, A.splash].map(k => { const x = f[k]; return String((x && x.url) || x || ''); }).filter(u => /^https?:/.test(u));
   const kept = [];
   // 1 · stop every link that is only about this ad
-  let links = 0;
+  let links = 0; const trim = [];
   if (C.reviews) {
     const coll = C.reviews, withdrawn = await run.optId(coll, RV.status, RV_STATUS.withdrawn);
     for (const r of (await reviewRows(run)).filter(r => r.status === RV_STATUS.open || r.status === RV_STATUS.answered)) {
       const items = Array.isArray(r.data.items) ? r.data.items : []; if (!items.some(it => it.adId === adId)) continue;
       if (items.every(it => it.adId === adId)) { await patchReview(run, r.id, { [RV.status]: withdrawn }); links++; }
-      else kept.push('A link that also carries other ads is still open (' + r.action + ', ' + dayOf(r.createdOn) + ').');
+      else trim.push(r);                                               // v1.3.32: taken off after the ADS row is gone
     }
   }
-  // 2 · the ADS row
-  await run.remove(C.ads, adId);
-  // 3 · MEDIA rows that hold one of its picture files
+  // 2 · the MEDIA rows, worked out before anything is deleted (v1.3.31)
   let media = 0;
   const fileIds = [...new Set(pictures.flatMap(u => u.match(UC_FILE_ID) || []).map(x => x.toLowerCase()))];
-  if (!/^[0-9a-f]{24}$/.test(C.media || '')) kept.push('MEDIA rows were not looked for: IX_CONFIG.collections.media is not set on ix-sales.');
-  else if (fileIds.length) {
+  const doomed = [], pointing = [], useBlobs = [];                                     // rows to delete; rows whose "ad" names this ad
+  const hasMedia = /^[0-9a-f]{24}$/.test(C.media || '');
+  if (!hasMedia) kept.push('MEDIA rows were not looked for: IX_CONFIG.collections.media is not set on ix-sales.');
+  else {
+    const others = new Set(); (await run.listAll(C.ads)).forEach(x => { if (x.id !== adId) refIds(fd(x)[A.media]).forEach(id => others.add(id)); });
+    const mine = new Set(refIds(f[A.media]));
+    const useKeys = ['articles', 'events', 'realEstate'], unset = useKeys.filter(k => !/^[0-9a-f]{24}$/.test(C[k] || ''));   // v1.3.32
+    if (unset.length) kept.push('No MEDIA row was deleted: articles, events and listings could not be checked (set IX_CONFIG.collections.' + unset.join(', .') + ' on ix-sales).');
+    else for (const k of useKeys) for (const row of await run.listAll(C[k])) useBlobs.push(JSON.stringify(row.fieldData || {}).toLowerCase());
     for (const m of await run.listAll(C.media)) {
-      const blob = JSON.stringify(m.fieldData || {}).toLowerCase(); if (!fileIds.some(id => blob.includes(id))) continue;
-      try { await run.remove(C.media, m.id); media++; } catch (e) { kept.push('MEDIA row ' + String(fd(m).name || m.id) + ' could not be deleted: ' + e.message); }
+      const named = refId(fd(m)[JOIN.media.ad]) === adId; if (named) pointing.push(m);
+      const linked = mine.has(m.id) || named;
+      const byFile = fileIds.length && fileIds.some(id => JSON.stringify(m.fieldData || {}).toLowerCase().includes(id));
+      if (!linked && !byFile) continue;
+      if (others.has(m.id)) { kept.push('MEDIA row ' + String(fd(m).name || m.id) + ' is kept: another ad uses it too.'); continue; }
+      if (unset.length) continue;
+      const mFiles = (JSON.stringify(m.fieldData || {}).match(UC_FILE_ID) || []).map(x => x.toLowerCase());
+      if (useBlobs.some(bl => bl.includes(m.id) || mFiles.some(id => bl.includes(id)))) { kept.push('MEDIA row ' + String(fd(m).name || m.id) + ' is kept: an article, event or listing uses it.'); continue; }
+      doomed.push(m);
     }
+  }
+  // 3 · unhook, delete the ADS row, then its MEDIA rows
+  for (const m of pointing) await run.patch(C.media, m.id, { [JOIN.media.ad]: null });
+  try { await run.remove(C.ads, adId); }
+  catch (e) {
+    for (const m of pointing) await run.patch(C.media, m.id, { [JOIN.media.ad]: adId }).catch(() => {});
+    const msg = String((e && e.message) || e), by = msg.match(/referenced by: ([^"]+)"/);
+    if (/HTTP 409/.test(msg)) throw httpErr(409, 'Not deleted: Webflow says ' + (by ? '"' + by[1].trim() + '"' : 'another row') + ' still points at this ad.');
+    throw e;
+  }
+  for (const r of trim) {                                               // v1.3.32: the ad comes off links that carry others
+    r.data.items = (r.data.items || []).filter(it => it.adId !== adId);
+    try { await patchReview(run, r.id, { [RV.data]: JSON.stringify(r.data) }); }
+    catch (e) { kept.push('An open link still lists this ad (' + r.action + ', ' + dayOf(r.createdOn) + '): ' + e.message); }
+  }
+  for (const m of doomed) {
+    try { await run.remove(C.media, m.id); media++; } catch (e) { kept.push('MEDIA row ' + String(fd(m).name || m.id) + ' could not be deleted: ' + e.message); }
   }
   // 4 · the picture files on Uploadcare (v1.3.13)
   let files = 0;
@@ -2321,9 +2572,9 @@ async function deleteAd(run, b) {                                     // v1.3.12
   if (fileIds.length && !(pub && sec)) kept.push('The picture file' + (fileIds.length === 1 ? ' is' : 's are') + ' still on Uploadcare: UPLOADCARE_SECRET_KEY is not set on ix-sales.');
   else if (fileIds.length) {
     run.memo.delete('list:' + C.ads); if (/^[0-9a-f]{24}$/.test(C.media || '')) run.memo.delete('list:' + C.media);   // read again, after the deletes
-    const others = (await run.listAll(C.ads)).filter(a => a.id !== adId).concat(/^[0-9a-f]{24}$/.test(C.media || '') ? await run.listAll(C.media) : []).map(r => JSON.stringify(r.fieldData || {}).toLowerCase());
+    const others = (await run.listAll(C.ads)).filter(a => a.id !== adId).concat(/^[0-9a-f]{24}$/.test(C.media || '') ? await run.listAll(C.media) : []).map(r => JSON.stringify(r.fieldData || {}).toLowerCase()).concat(useBlobs);   // v1.3.32: and articles, events, listings
     for (const id of fileIds) {
-      if (others.some(blob => blob.includes(id))) { kept.push('Picture file ' + id + ' was kept on Uploadcare: another ADS or MEDIA row still uses it.'); continue; }
+      if (others.some(blob => blob.includes(id))) { kept.push('Picture file ' + id + ' was kept on Uploadcare: another ad, MEDIA row, article, event or listing still uses it.'); continue; }
       try {
         const res = await fetch(UC_API.base + '/files/' + id + '/storage/', { method: 'DELETE', headers: { Accept: UC_API.accept, Authorization: 'Uploadcare.Simple ' + pub + ':' + sec } });
         if (res.ok || res.status === 404) files++; else kept.push('Picture file ' + id + ' is still on Uploadcare (Uploadcare answered ' + res.status + ').');
@@ -2351,6 +2602,8 @@ async function sendApproval(run, b) {
     if (ap === keyOf(ADS_TAB.approval.approved)) throw httpErr(400, 'The ' + S.label.toLowerCase() + ' "' + String(fd(ad).name || '') + '" is already approved.');
     named.push({ adId: it.adId, shape: it.shape, name: String(fd(ad).name || ''), decision: null, note: '', _pic: adPicture(ad, it.shape), _txt: it.shape === 'text' ? adText(ad) : null });   // v1.3.25: _txt
   }
+  if (new Set(named.map(x => x.adId + '|' + x.shape)).size !== named.length) throw httpErr(400, 'The same ad is named twice.');   // v1.3.28
+  const sets = letterProofs(named);                                    // v1.3.28: two or more of one shape are a proof set, A to D
   const pub = await publisherCard(run, first.sc.publisherId);
   const preview = b.preview === true, hasPub = !!(pub.email && pub.person);   // v1.3.10
   if (!preview && !test && !pub.email) throw httpErr(400, 'The PUBLISHERS record for ' + (pub.company || 'this publisher') + ' has no Business Email, so there is nowhere to send the approval. Add it in the PUBLISHERS collection.');
@@ -2358,14 +2611,14 @@ async function sendApproval(run, b) {
   const sentTo = test ? String(run.who.email || '') : pub.email;
   if (!preview && !sentTo) throw httpErr(400, 'Your login has no email address, so a test cannot be sent to you.');
   const v = named.every(it => it._pic || it._txt) ? {} : await issueData(run, '/customer-ads?archived=1&customer=' + first.cust).catch(() => ({}));
-  const pics = named.map(it => { const row = (((v.versions || {})[it.shape]) || []).find(x => x.id === it.adId); return { shape: it.shape, label: ADS_TAB.shapes[it.shape].label, name: it.name, picture: it._pic || (row && /^https?:\/\//.test(row.picture || '') ? row.picture : ''), text: it._txt || null, business: String(custRow.name || '') }; });
+  const pics = named.map(it => { const row = (((v.versions || {})[it.shape]) || []).find(x => x.id === it.adId); return { shape: it.shape, label: ADS_TAB.shapes[it.shape].label + (it.proof ? ' \u00b7 Proof ' + it.proof : ''), proof: it.proof || '', name: it.name, picture: it._pic || (row && /^https?:\/\//.test(row.picture || '') ? row.picture : ''), text: it._txt || null, business: String(custRow.name || '') }; });
   named.forEach(it => { delete it._pic; delete it._txt; });
   const token = randomToken(), expires = new Date(Date.now() + cfg.linkDays * 86400000);
   const link = cfg.pageUrl + (cfg.pageUrl.includes('?') ? '&' : '?') + 't=' + token;
   const until = expires.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
   const customer = String(custRow.name || ''), firstName = pub.person.split(' ')[0];
-  const o = { count: named.length, customer, shapes: shapesPhrase(named), title: first.titleName };
-  const stdSubject = APPROVAL_WORDS.subject(o), stdMessage = [APPROVAL_WORDS.hello(firstName), APPROVAL_WORDS.lede(o), APPROVAL_WORDS.choices].join('\n\n');
+  const o = { count: named.length, customer, shapes: shapesPhrase(named), title: first.titleName, proofs: sets, what: whatPhrase(named) };   // v1.3.28
+  const stdSubject = APPROVAL_WORDS.subject(o), stdMessage = [APPROVAL_WORDS.hello(firstName), APPROVAL_WORDS.lede(o), sets ? APPROVAL_WORDS.choicesSet : APPROVAL_WORDS.choices].join('\n\n');
   if (preview) return { ok: true, preview: true, subject: stdSubject, message: stdMessage, to: { publisher: hasPub ? { name: pub.person, email: pub.email } : null, test: String(run.who.email || '') },
     until: expires.toISOString(), linkDays: cfg.linkDays, added: [APPROVAL_WORDS.button, APPROVAL_WORDS.until(until)],
     frame: mailFrame(approvalMailInner({ pics, until }, true)) };   // v1.3.21
@@ -2392,12 +2645,14 @@ async function approvalDraft(run, b) {                                // v1.3.10
   const custRow = await run.getItem(C.customers, b.customer); if (!custRow) throw httpErr(404, 'The customer was not found.');
   const custTitles = refIds(fd(custRow)[JOIN.customer.titles]).filter(t => sc.taIds.has(t)), ta = sc.taById.get(custTitles[0]) || sc.tas[0];
   const pub = await publisherCard(run, sc.publisherId), expires = new Date(Date.now() + cfg.linkDays * 86400000);
-  const o = { count: 1, customer: String(fd(custRow).name || ''), shapes: shapesPhrase([{ shape: b.shape }]), title: String(fd(ta || {}).name || '') };
-  const until = expires.toLocaleDateString('en-US', { month: 'long', day: 'numeric' }), S = ADS_TAB.shapes[b.shape];
-  return { ok: true, preview: true, subject: APPROVAL_WORDS.subject(o), message: [APPROVAL_WORDS.hello(String(pub.person || '').split(' ')[0]), APPROVAL_WORDS.lede(o), APPROVAL_WORDS.choices].join('\n\n'),
+  const n = Math.min(PROOF.max, Math.max(1, parseInt(b.proofs, 10) || 1)), S = ADS_TAB.shapes[b.shape];   // v1.3.28: n proofs of one shape
+  const slots = Array.from({ length: n }, (_, i) => ({ shape: b.shape, proof: n > 1 ? PROOF.letters[i] : '' }));
+  const o = { count: n, customer: String(fd(custRow).name || ''), shapes: shapesPhrase([{ shape: b.shape }]), title: String(fd(ta || {}).name || ''), proofs: n > 1, what: whatPhrase(slots) };
+  const until = expires.toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+  return { ok: true, preview: true, subject: APPROVAL_WORDS.subject(o), message: [APPROVAL_WORDS.hello(String(pub.person || '').split(' ')[0]), APPROVAL_WORDS.lede(o), n > 1 ? APPROVAL_WORDS.choicesSet : APPROVAL_WORDS.choices].join('\n\n'),
     to: { publisher: pub.email && pub.person ? { name: pub.person, email: pub.email } : null, test: String(run.who.email || '') }, until: expires.toISOString(), linkDays: cfg.linkDays,
     added: [APPROVAL_WORDS.button, APPROVAL_WORDS.until(until)],
-    frame: mailFrame(approvalMailInner({ pics: [{ shape: b.shape, label: S.label, name: o.customer, picture: '', text: b.shape === 'text' ? cleanText(b.textAd) : null }], until }, true)) };   // v1.3.21: Check fills the picture with the Canva PNG
+    frame: mailFrame(approvalMailInner({ pics: slots.map(x => ({ shape: b.shape, label: S.label + (x.proof ? ' \u00b7 Proof ' + x.proof : ''), proof: x.proof, name: o.customer, picture: '', text: b.shape === 'text' ? cleanText(b.textAd) : null })), until }, true)) };   // v1.3.21: Check fills each picture with its Canva page
 }
 async function approvalGet(run, r, expired) {
   const pub = await publisherCard(run, r.publisher);
@@ -2408,38 +2663,67 @@ async function approvalGet(run, r, expired) {
   const v = await issueData(run, '/customer-ads?archived=1&customer=' + r.customer);
   const rows = await Promise.all((r.data.items || []).map(it => run.getItem(C.ads, it.adId).catch(() => null)));   // the ADS rows themselves: a version saved a moment ago has its picture here
   if (r.status !== RV_STATUS.done && rows.length && rows.every(x => !x || x.isArchived)) return closedAnswer;   // v1.3.14: every ad on the link was deleted
+  const sizes = setSizes(r.data.items || []);   // v1.3.28
+  const kids = (await reviewRows(run)).filter(x => x.action === RV_ACTION.ask && x.data.parent === r.id).sort((a, b) => String(b.createdOn).localeCompare(String(a.createdOn)));   // v1.3.28: his client's links, newest first
+  const answeredKid = kids.find(x => x.data.answeredAt), cfgR = reviewCfg(run);
   const items = (r.data.items || []).map((it, i) => { const list = ((v.versions || {})[it.shape]) || [], row = list.find(x => x.id === it.adId), curId = refId(fd(cust || {})[(ADS_TAB.shapes[it.shape] || {}).pointer]) || (v.current || {})[it.shape] || null, cur = curId && curId !== it.adId ? list.find(x => x.id === curId) : null;
+    const ca = answeredKid ? (answeredKid.data.items || []).find(x => x.adId === it.adId && x.shape === it.shape && x.answer) : null;
     return { adId: it.adId, shape: it.shape, label: (ADS_TAB.shapes[it.shape] || {}).label || it.shape, name: it.name || (row && row.name) || '', picture: adPicture(rows[i], it.shape) || (row ? row.picture : null), text: it.shape === 'text' ? adText(rows[i]) : null,   // v1.3.25
+      proof: it.proof || '', setSize: sizes[it.shape] || 1,   // v1.3.28
+      client: ca ? { answer: ca.answer, change: ca.change || '', like: ca.like || '', files: ca.files || [], by: answeredKid.data.answeredBy || '', at: answeredKid.data.answeredAt } : null,
       current: cur ? { name: cur.name || '', picture: cur.picture || null } : null, decision: it.decision || null, note: it.note || '', decidedAt: it.decidedAt || null }; });
+  const k0 = kids[0], asked = k0 ? { sentAt: k0.data.sentAt || k0.createdOn, answeredAt: k0.data.answeredAt || null, by: k0.data.answeredBy || '', open: k0.status === RV_STATUS.open,
+    link: k0.token ? cfgR.pageUrl + (cfgR.pageUrl.includes('?') ? '&' : '?') + 't=' + k0.token : null } : null;
   if (!r.data.openedAt) { r.data.openedAt = iso(); await patchReview(run, r.id, { [RV.data]: JSON.stringify(r.data) }).catch(e => run.warn('Could not record the open: ' + e.message)); }
   return { ok: true, kind: 'approval', expired: false, publisher: pub, title: r.data.title || pub.company, customer: String(fd(cust || {}).name || ''), until: r.expires,
-    decided: r.status === RV_STATUS.done, decidedAt: r.data.decidedAt || null, items };
+    decided: r.status === RV_STATUS.done, decidedAt: r.data.decidedAt || null, test: !!r.data.test, asked, items };
 }
 async function reviewDecide(run, token, b) {
   const { r, expired } = await reviewByToken(run, token);
   if (r.action !== RV_ACTION.sendApproval) throw httpErr(400, 'This link is for an advertiser\'s answer. The publisher decides in the portal.');
   if (expired) throw httpErr(410, 'This link has expired.');
   if (r.status !== RV_STATUS.open) throw httpErr(409, 'This link has already been used.');
-  const OK = ['approve-current', 'approve-hold', 'send-back'];
+  const OK = ['approve-current', 'approve-hold', 'send-back', 'not-approved', 'delete'];   // v1.3.29: the last two on a proof of a set only
   const want = (Array.isArray(b.items) ? b.items : []).filter(x => x && OK.includes(x.action));
-  const todo = (r.data.items || []).map(it => ({ it, a: it.decision ? null : want.find(x => x.adId === it.adId && x.shape === it.shape) })).filter(x => x.a);
+  const all0 = r.data.items || [], sizes = setSizes(all0), wantOf = (it) => want.find(x => x.adId === it.adId && x.shape === it.shape);
+  const todo = [];                                                    // { it, action, note, pick?, follower? } in the order they are written
+  // v1.3.28: a proof set (two or more of one shape) is decided whole. One pick: made current, or sent back with a note.
+  // With the pick made current, others may be approved for future use. Every other proof of the set becomes Not approved.
+  [...new Set(all0.filter(it => sizes[it.shape] > 1 && !it.decision).map(it => it.shape))].forEach(sh => {
+    const open = all0.filter(it => it.shape === sh && !it.decision), got = open.filter(it => wantOf(it));
+    if (!got.length) return;                                          // this set is left for later
+    const low = ((ADS_TAB.shapes[sh] || {}).label || sh).toLowerCase();
+    const picks = got.filter(it => { const a = wantOf(it).action; return a === 'approve-current' || a === 'send-back'; });
+    if (picks.length !== 1) throw httpErr(400, 'Choose one ' + low + ' proof: make it current, or ask for changes on it.');
+    const pick = picks[0], pa = wantOf(pick);
+    todo.push({ it: pick, action: pa.action, note: pa.note, pick: true });
+    open.filter(it => it !== pick).forEach(it => { const a = wantOf(it);   // v1.3.29: delete, or else saved as Not approved
+      todo.push({ it, action: a && a.action === 'delete' ? 'delete' : 'not-approved', note: '', follower: true }); });
+  });
+  all0.filter(it => !it.decision && !(sizes[it.shape] > 1)).forEach(it => { const a = wantOf(it); if (a && ['approve-current', 'approve-hold', 'send-back'].includes(a.action)) todo.push({ it, action: a.action, note: a.note }); });
+  todo.sort((x, y) => (x.action === 'delete') - (y.action === 'delete'));   // v1.3.29: deletes last (a stable sort keeps the rest in order)
   if (!todo.length) throw httpErr(400, 'Choose what to do with at least one ad.');
-  todo.forEach(x => { if (x.a.action === 'send-back' && !String(x.a.note || '').trim()) throw httpErr(400, 'A send-back needs a note: say what to change.'); });
+  todo.forEach(x => { if (x.action === 'send-back' && !String(x.note || '').trim()) throw httpErr(400, 'A send-back needs a note: say what to change.'); });
+  await needNotApproved(run, todo.filter(x => x.action === 'not-approved').map(x => x.it.shape));   // refuse before anything is written
   const sentBy = r.data.test ? APPROVAL_WORDS.byTest(r.data.sentTo) : APPROVAL_WORDS.byLink(r.data.sentToName);
-  const results = [], failed = [];
+  const results = [], failed = [], pickFailed = new Set();
   for (const x of todo) {                                             // one at a time: each is Scenario G, then 114, then the log row
+    if (x.follower && pickFailed.has(x.it.shape)) { failed.push({ adId: x.it.adId, shape: x.it.shape, proof: x.it.proof || '', action: x.action, error: 'Not done: the picked proof did not save, so this one was left as it was.' }); continue; }
     try {
-      const d = await decide(run, x.it.adId, { publisher: r.publisher, shape: x.it.shape, action: x.a.action, note: String(x.a.note || '').slice(0, 4000) },
-        { sentBy, data: { via: 'email', linkId: r.id, test: !!r.data.test, by: r.data.test ? 'inbxify' : '' } });
-      x.it.decision = x.a.action; x.it.note = x.a.action === 'send-back' ? String(x.a.note || '').trim().slice(0, 4000) : ''; x.it.decidedAt = iso();
-      results.push({ adId: x.it.adId, shape: x.it.shape, action: x.a.action, logged: d.logged, unconfirmed: d.unconfirmed });
-    } catch (e) { failed.push({ adId: x.it.adId, shape: x.it.shape, action: x.a.action, error: (e && e.message) || String(e) }); }
+      const d = x.action === 'delete' ? await deleteAdCore(run, { adId: x.it.adId, publisher: r.publisher })   // v1.3.29
+        : x.action === 'not-approved' ? await notApprove(run, x.it.adId, { publisher: r.publisher, shape: x.it.shape }, r.id)
+        : await decide(run, x.it.adId, { publisher: r.publisher, shape: x.it.shape, action: x.action, note: String(x.note || '').slice(0, 4000) },
+          { sentBy, data: { via: 'email', linkId: r.id, test: !!r.data.test, by: r.data.test ? 'inbxify' : '' } });
+      x.it.decision = x.action; x.it.note = x.action === 'send-back' ? String(x.note || '').trim().slice(0, 4000) : ''; x.it.decidedAt = iso();
+      results.push({ adId: x.it.adId, shape: x.it.shape, proof: x.it.proof || '', action: x.action, logged: d.logged || null, unconfirmed: d.unconfirmed });
+    } catch (e) { if (x.pick) pickFailed.add(x.it.shape); failed.push({ adId: x.it.adId, shape: x.it.shape, proof: x.it.proof || '', action: x.action, error: (e && e.message) || String(e) }); }
   }
-  const all = (r.data.items || []).every(it => it.decision), coll = needCollection(run, 'reviews', 'PUBLISHER REVIEWS');
+  const all = all0.every(it => it.decision), coll = needCollection(run, 'reviews', 'PUBLISHER REVIEWS');
   if (results.length) {
     const data = Object.assign({}, r.data, { decidedAt: all ? iso() : (r.data.decidedAt || null) }), fields = { [RV.data]: JSON.stringify(data) };
     if (all) fields[RV.status] = await run.optId(coll, RV.status, RV_STATUS.done);
     await patchReview(run, r.id, fields).catch(e => run.warn('The decisions stand, but the link row could not be updated: ' + e.message));
+    if (all) await closeKids(run, r.id, RV_STATUS.done).catch(e => run.warn('The decisions stand, but the client link could not be closed: ' + e.message));   // v1.3.28
   }
   // tell the staff login that sent the link (never the other way round: a failed notice does not undo a decision)
   let notify = { sent: false, error: '' };
@@ -2447,19 +2731,83 @@ async function reviewDecide(run, token, b) {
     try {
       const cust = await run.getItem(run.cfg.collections.customers, r.customer), customer = String(fd(cust || {}).name || 'the customer');
       const who = r.data.test ? 'You (test email)' : (r.data.sentToName || 'The publisher');
-      const done = (r.data.items || []).filter(it => results.some(z => z.adId === it.adId && z.shape === it.shape));
-      const sameVerb = done.every(it => it.decision === done[0].decision) ? APPROVAL_WORDS.verb[done[0].decision] : 'decided on';
-      const subject = APPROVAL_WORDS.noticeSubject({ who, verb: sameVerb, count: done.length, shapes: shapesPhrase(done), customer });
-      const rows = done.map(it => ((ADS_TAB.shapes[it.shape] || {}).label || it.shape) + ' \u00b7 ' + it.name + ': ' + APPROVAL_WORDS.verb[it.decision] + (it.note ? '\nNote: ' + it.note : ''));
-      const text = subject + '.\n\n' + rows.join('\n\n') + (failed.length ? '\n\nNot saved: ' + failed.map(f => f.shape + ' (' + f.error + ')').join('; ') : '');
+      const done = all0.filter(it => results.some(z => z.adId === it.adId && z.shape === it.shape));
+      const main = done.filter(it => it.decision !== 'not-approved' && it.decision !== 'delete'), head = main.length ? main : done;
+      const sameVerb = head.every(it => it.decision === head[0].decision) ? APPROVAL_WORDS.verb[head[0].decision] : 'decided on';
+      const subject = APPROVAL_WORDS.noticeSubject({ who, verb: sameVerb, count: head.length, shapes: shapesPhrase(head), customer });
+      const rows = done.map(it => ((ADS_TAB.shapes[it.shape] || {}).label || it.shape) + (it.proof ? ' \u00b7 Proof ' + it.proof : '') + ' \u00b7 ' + it.name + ': ' + APPROVAL_WORDS.verb[it.decision] + (it.note ? '\nNote: ' + it.note : ''));
+      const text = subject + '.\n\n' + rows.join('\n\n') + (failed.length ? '\n\nNot saved: ' + failed.map(f => f.shape + (f.proof ? ' Proof ' + f.proof : '') + ' (' + f.error + ')').join('; ') : '');
       const html = mailShell('<p style="' + MAIL_P + '"><b>' + escH(subject) + '.</b></p>' + rows.map(x => '<p style="' + MAIL_P + 'white-space:pre-line;">' + escH(x) + '</p>').join('') +
-        (failed.length ? '<p style="' + MAIL_P + 'color:#C2271A;">Not saved: ' + escH(failed.map(f => f.shape + ' (' + f.error + ')').join('; ')) + '</p>' : ''));
+        (failed.length ? '<p style="' + MAIL_P + 'color:#C2271A;">Not saved: ' + escH(failed.map(f => f.shape + (f.proof ? ' Proof ' + f.proof : '') + ' (' + f.error + ')').join('; ')) + '</p>' : ''));
       const m = await sendMail(run, { to: r.sentBy, subject, html, text }, false);
       notify = { sent: true, id: m.id, to: r.sentBy };
     } catch (e) { notify = { sent: false, error: (e && e.message) || String(e) }; run.warn('The decision stands, but inbxify was not emailed: ' + notify.error); }
   }
   if (!results.length) throw httpErr(502, 'Nothing was saved: ' + failed.map(f => f.error).join(' '));
   return { ok: true, decided: results, failed, closed: all, notify };
+}
+// v1.3.28 · a proof that was not picked: approval "Not approved" through Scenario G (approveAd), no log row
+async function needNotApproved(run, shapes) {
+  const C = run.cfg.collections;
+  for (const sh of [...new Set(shapes)]) {
+    const S = ADS_TAB.shapes[sh], labels = [...(await run.optMap(C.ads, S.approval)).values()];
+    if (!labels.some(l => keyOf(l) === keyOf(ADS_TAB.approval.notApproved)))
+      throw httpErr(500, 'The ADS field ' + S.approval + ' has no choice "' + ADS_TAB.approval.notApproved + '". Add it in Webflow (ADS collection), then submit again. Nothing was saved.');
+  }
+}
+async function notApprove(run, adId, b, linkId) {
+  const C = run.cfg.collections, S = ADS_TAB.shapes[b.shape];
+  if (!S) throw httpErr(400, 'Unknown shape.');
+  const X = await adContext(run, adId, b.publisher), f = fd(X.ad);
+  if (refId(fd(X.custRow)[S.pointer]) === adId) throw httpErr(400, 'That version is live now, so it cannot be set to Not approved.');
+  const optId = await run.optId(C.ads, S.approval, ADS_TAB.approval.notApproved), unconfirmed = [];
+  if (f[S.approval] !== optId) {
+    const g = needHook(run, 'studio', 'Scenario G'), body = { action: 'approveAd', titleSlug: X.titleSlug, adItemId: adId };
+    SHAPE_KEYS.forEach(k => { body[ADS_TAB.shapes[k].gKey] = k === b.shape ? optId : ''; });
+    const j = await hook(run, g, body);
+    if (refId((j.fieldData || {})[S.approval]) !== optId) unconfirmed.push(S.approval);
+    run.writes++;
+  }
+  const linksClosed = await closeOtherLinks(run, adId, b.shape, 'not-approved', '', linkId || '').catch(e => { run.warn('Not approved stands, but other links for it could not be closed: ' + e.message); return []; });
+  return { ok: true, ad: adId, shape: b.shape, action: 'not-approved', logged: null, linksClosed, unconfirmed };
+}
+// v1.3.28 · the client links made from one approval link (Review Data parent): close the open ones
+async function closeKids(run, parentId, status) {
+  const coll = needCollection(run, 'reviews', 'PUBLISHER REVIEWS');
+  run.memo.delete('list:' + coll);
+  const kids = (await reviewRows(run)).filter(x => x.action === RV_ACTION.ask && x.data.parent === parentId && (x.status === RV_STATUS.open || x.status === RV_STATUS.answered));
+  if (!kids.length) return [];
+  const st = await run.optId(coll, RV.status, status);
+  for (const k of kids) await patchReview(run, k.id, { [RV.status]: st, [RV.data]: JSON.stringify(Object.assign({}, k.data, { closedAt: iso(), closedBy: 'the approval link' })) });
+  return kids.map(k => k.id);
+}
+// v1.3.28 · POST /review/<token>/ask · the publisher asks his client first. No login: his link's token is the key.
+// One "Ask the advertiser" row for the ads still waiting, tied to his link; the words go to his own email program.
+async function askClient(run, token) {
+  const { r, expired } = await reviewByToken(run, token);
+  if (r.action !== RV_ACTION.sendApproval) throw httpErr(400, 'Only an approval link can ask the client.');
+  if (expired) throw httpErr(410, 'This link has expired.');
+  if (r.status !== RV_STATUS.open) throw httpErr(409, 'This link has already been used.');
+  const waiting = (r.data.items || []).filter(it => !it.decision);
+  if (!waiting.length) throw httpErr(409, 'Every ad on this link has been decided.');
+  const cfg = reviewCfg(run), C = run.cfg.collections, pub = await publisherCard(run, r.publisher), cust = await run.getItem(C.customers, r.customer);
+  const customer = String(fd(cust || {}).name || ''), sizes = setSizes(waiting);
+  const sameSet = (k) => (k.data.items || []).length === waiting.length && waiting.every(w => (k.data.items || []).some(x => x.adId === w.adId && x.shape === w.shape));
+  let kid = (await reviewRows(run)).find(x => x.action === RV_ACTION.ask && x.data.parent === r.id && x.status === RV_STATUS.open && !x.data.answeredAt && sameSet(x) && !(x.expires && new Date(x.expires).getTime() < Date.now()));
+  let tok = kid ? kid.token : '', until = kid ? kid.expires : r.expires;
+  if (!kid) {
+    tok = randomToken();
+    const row = await createReview(run, { action: RV_ACTION.ask, status: RV_STATUS.open, publisher: r.publisher, customer: r.customer, customerName: customer,
+      token: tok, expires: r.expires, sentBy: ((r.data.sentToName || pub.person || 'The publisher') + ' \u00b7 from the approval link').slice(0, 250),
+      data: { sentAt: iso(), openedAt: null, answeredAt: null, answeredBy: null, title: r.data.title || pub.company, parent: r.id, test: !!r.data.test,
+        items: waiting.map(it => ({ adId: it.adId, shape: it.shape, name: it.name || '', proof: sizes[it.shape] > 1 ? (it.proof || '') : '', answer: null, like: '', change: '', said: '', files: [] })) } });
+    kid = { id: row.id };
+  }
+  const link = cfg.pageUrl + (cfg.pageUrl.includes('?') ? '&' : '?') + 't=' + tok;
+  const untilWords = new Date(until).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+  const shapesSet = waiting.some(it => sizes[it.shape] > 1), shapeWords = shapesPhrase(Object.keys(sizes).map(sh => ({ shape: sh }))) + (waiting.length > 1 && !shapesSet ? ' ads' : shapesSet ? ' proofs' : ' ad');
+  const o = { proofs: shapesSet, what: whatPhrase(waiting), count: waiting.length, customer, shapeWords, title: r.data.title || pub.company, link, until: untilWords, person: pub.person || pub.company, company: pub.company };
+  return { ok: true, reviewId: kid.id, link, until, subject: FWD_WORDS.subject(o), message: FWD_WORDS.message(o) };
 }
 async function expireReviews(run) {                                   // part of the daily sweep
   const coll = (run.cfg.collections || {}).reviews; if (!/^[0-9a-f]{24}$/.test(coll || '')) return { skipped: 'no reviews collection' };

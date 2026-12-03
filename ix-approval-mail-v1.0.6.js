@@ -1,6 +1,10 @@
-/* ix-approval-mail-v1.0.5.js
+/* ix-approval-mail-v1.0.6.js
    INBXIFY ix series — THE APPROVAL EMAIL POP-UP (Ad Maker Build S6, B2, 27 Nov 2026)
    Companion CSS: ix-approval-mail-v1.0.4.css (unchanged).
+   v1.0.6 (3 Dec 2026, Ad Maker Build S8 · Test 5): NO RECIPIENT IS CHOSEN FOR YOU. A test email went to the publisher
+     because the pop-up starts on the publisher. Now neither choice is set when the email has been read; Send stays dark
+     and the bar says "Choose who gets it" until the publisher or "Me, as a test" is clicked. Where the publisher has
+     no contact, "Me, as a test" is the only choice and is set. Companion CSS unchanged (v1.0.4).
    v1.0.5 (2 Dec 2026, Ad Maker Build S8): an email can carry several proofs of one shape (ix-sales v1.3.28 marks each
      picture data-proof="A", "B" …). opts.picture is now called picture(shape, proof), so Check fills each proof with its
      own Canva page. A caller that reads only the shape works as before.
@@ -46,14 +50,14 @@
 */
 (function () {
   'use strict';
-  var FILE = 'ix-approval-mail-v1.0.5.js', VERSION = '1.0.5';
+  var FILE = 'ix-approval-mail-v1.0.6.js', VERSION = '1.0.6';
   var W = {   // HC-P-AMS6-2
     title: 'The approval email', sendTo: 'Send to', test: 'Me, as a test', noContact: 'The PUBLISHERS record has no Contact Name or Business Email, so only a test can be sent.',
     testNote: 'You get {first}’s email word for word, “Hi {first}” included. Approving from it counts as a real approval.',
     seeHead: 'What you see', see1: 'This is the email as it lands. Click the subject or the words to change them; a changed part gets the gold edge.',
     see2: 'The picture, the button and the date line are added by inbxify and cannot be changed here.',
     revert: 'Put back the standard words', subject: 'Subject', loading: 'Reading the email…',
-    fail: 'The email could not be read ({msg}). Send still sends the standard email.', need: 'The subject and the message cannot be empty.',
+    fail: 'The email could not be read ({msg}). Send still sends the standard email.', pick: 'Choose who gets it: the publisher, or you as a test.', need: 'The subject and the message cannot be empty.',
     cancel: 'Cancel', going: 'Sending…', done: 'Done', close: 'Close'
   };
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -110,8 +114,8 @@
       else h += '<div class="ixam-subj"><label class="ixam-cap" for="ixam-subj">' + esc(W.subject) + '</label><input type="text" id="ixam-subj" class="ixam-in' + (changedSub() ? ' chg' : '') + '" maxlength="200" value="' + esc(S.subject) + '"' + (S.busy ? ' disabled' : '') + '></div>' +
         '<div class="ixam-frame">' + frameHTML() + '</div>';
       h += '</div></div>';
-      var canGo = !S.loading && !S.busy && (S.err || (String(S.subject).trim() && String(S.message).trim()));
-      var barTxt = S.barErr || (!S.loading && !S.err && !(String(S.subject).trim() && String(S.message).trim()) ? W.need : (opts.bar ? opts.bar(toName()) : ''));
+      var canGo = !S.loading && !S.busy && !!S.to && (S.err || (String(S.subject).trim() && String(S.message).trim()));   // v1.0.6: a recipient first
+      var barTxt = S.barErr || (!S.loading && !S.to ? W.pick : '') || (!S.loading && !S.err && !(String(S.subject).trim() && String(S.message).trim()) ? W.need : (opts.bar ? opts.bar(toName()) : ''));
       h += '<div class="ixam-bar"><span class="ixam-bmsg' + (S.barErr ? ' bad' : '') + '">' + esc(barTxt) + '</span><span class="ixam-sp"></span>' +
         '<button type="button" class="ixam-btn ixam-cancel" data-ixam="close"' + (S.busy ? ' disabled' : '') + '>' + esc(W.cancel) + '</button>' +
         '<button type="button" class="ixam-btn ixam-go" data-ixam="send"' + (canGo ? '' : ' disabled') + '>' + esc(S.busy ? W.going : (opts.go || 'Send email')) + '</button></div></div>';
@@ -145,9 +149,9 @@
       else if (t.id === 'ixam-msg') { S.message = t.value; t.classList.toggle('chg', changedMsg()); grow(t); }
       else return;
       S.barErr = '';
-      var go = ov.querySelector('[data-ixam="send"]'), ok = String(S.subject).trim() && String(S.message).trim();
+      var go = ov.querySelector('[data-ixam="send"]'), ok = !!S.to && String(S.subject).trim() && String(S.message).trim();
       if (go) go.disabled = !ok;
-      var bm = ov.querySelector('.ixam-bmsg'); if (bm) { bm.className = 'ixam-bmsg'; bm.textContent = ok ? (opts.bar ? opts.bar(toName()) : '') : W.need; }
+      var bm = ov.querySelector('.ixam-bmsg'); if (bm) { bm.className = 'ixam-bmsg'; bm.textContent = ok ? (opts.bar ? opts.bar(toName()) : '') : !S.to ? W.pick : W.need; }
       var see = ov.querySelector('.ixam-see'), rv = ov.querySelector('[data-ixam="revert"]');
       if (see && !rv && (changedSub() || changedMsg())) { var b = document.createElement('button'); b.type = 'button'; b.className = 'ixam-link'; b.setAttribute('data-ixam', 'revert'); b.textContent = W.revert; see.appendChild(b); }
       if (rv && !(changedSub() || changedMsg())) rv.parentNode.removeChild(rv);
@@ -159,7 +163,7 @@
       var k = b.getAttribute('data-ixam');
       if (k === 'close') { close(); return; }
       if (k === 'revert') { S.subject = S.std.subject; S.message = S.std.message; render(); return; }
-      if (k === 'send') doSend();
+      if (k === 'send' && S.to) doSend();
     });
     function doSend() {
       if (S.busy) return;
@@ -179,7 +183,7 @@
       S.loading = false;
       if (!j) { S.err = fill(W.fail, { msg: 'no answer' }); render(); return; }
       S.std = { subject: j.subject || '', message: j.message || '' }; S.subject = S.std.subject; S.message = S.std.message;
-      S.pub = j.to && j.to.publisher ? j.to.publisher : null; S.test = (j.to && j.to.test) || ''; S.to = S.pub ? 'publisher' : 'test';
+      S.pub = j.to && j.to.publisher ? j.to.publisher : null; S.test = (j.to && j.to.test) || ''; S.to = S.pub ? '' : 'test';   // v1.0.6: no publisher preselected
       S.frame = j.frame || '';
       if (!S.frame) S.err = fill(W.fail, { msg: 'ix-sales is older than v1.3.21 and sent no layout' });
       render(); focusFirst('#ixam-msg');

@@ -1,6 +1,9 @@
-/* ta-admaker-v4.12.58.js
+/* ta-admaker-v4.12.59.js
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
+   v4.12.59 (3 Dec 2026, Ad Maker Build S8 · Test 5b) — CSS stays v4.12.20. A new set of proofs gets a name no earlier set
+     used: versionName() compares names with " · Proof A–D" taken off, so a second set in the same month is "… v2 · Proof A"
+     and not a second "… · Proof B" (Jeff saw an older Proof B join a new set in the resend pop-up).
    v4.12.58 (3 Dec 2026, Ad Maker Build S8 · Step 2) — CSS stays v4.12.20. Needs ix-sales v1.3.30.
      After every Save that writes ADS rows (the builder, a fix, Canva, text ads), Ad Maker asks ix-sales POST /ads/link-media
      { adIds } so each picture row in MEDIA points at its ad (MEDIA "ad") and the ad’s Media Items holds the row. A
@@ -1363,7 +1366,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.58', CSS_FILE = 'ta-admaker-v4.12.20.css';
+  var VERSION = '4.12.59', CSS_FILE = 'ta-admaker-v4.12.20.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.2 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -1820,7 +1823,7 @@
   function versionName(c, n, sh) {   // "<Customer> · <code> · <Mon YYYY>", then v2, v3 for the same customer, shape and month
     var month = new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
     var code = NAME_CODES[sh || S.shape] || NAME_CODES.banner;
-    var baseName = c.name + ' \u00b7 ' + code + ' \u00b7 ' + month, have = versionsOf(c.id).map(function (v) { return v.name; });
+    var baseName = c.name + ' \u00b7 ' + code + ' \u00b7 ' + month, have = versionsOf(c.id).map(function (v) { return String(v.name || '').replace(/ \u00b7 Proof [A-D]$/, ''); });   // v4.12.59: a proof set takes its base name
     var k = 1; var name = baseName;
     for (var i = 0; i < (n || 1); i++) { while (have.indexOf(name) > -1) { k++; name = baseName + ' v' + k; } have.push(name); if (i < (n || 1) - 1) { k++; name = baseName + ' v' + k; } }
     return name;
