@@ -1,4 +1,4 @@
-/* ta-print-issues-v3.10.3.js
+/* ta-print-issues-v3.10.4.js
    ════════════════════════════════════════════════════════════════
    INBXIFY T-A — PRINT ISSUES (the list; was "Print Issue Allocator")
    Companions: ta-print-issues-v3.2.0.css (unchanged)
@@ -6,6 +6,10 @@
                                            drafts strip; unchanged)
                ta-print-review-v1.5.4.js  (Print Issue · Intake Review)
                ta-cadence-board-v0.7.36.js (Print Issue · Allocator)
+
+   ── v3.10.4 (3 Dec 2026, ASF Rethink C1) — THE ADD PRINT ISSUE TITLE IN INK, NOT ORANGE ──
+   The site's heading and paragraph styles reached into the window (an orange serif title, a serif note). The window's
+   title, note and labels now set their own colour and font. Nothing else changes. HARDCODING: none new.
 
    ── v3.10.3 (3 Dec 2026, ASF Rethink C1) — THE ADD PRINT ISSUE WINDOW, PROPERLY LAID OUT ──
    Jeff (3 Dec): the window's formatting was "juvenile". It is now a compact 440px card in the Publisher Portal look:
@@ -313,7 +317,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '3.10.3';
+  var VERSION = '3.10.4';
 
   /* v3.2.3 — the surface name, once. Read by headHtml() for both
      the canonical header and its fallback, and by the breadcrumb
@@ -1384,11 +1388,11 @@
     '.tpi-ai{width:440px;max-width:calc(100vw - 32px);background:#fff;border-radius:12px;box-shadow:0 20px 50px rgba(34,37,43,.22);' +
       'font-family:Sen,system-ui,sans-serif;color:#22252B;overflow:hidden}' +
     '.tpi-ai-hd{padding:22px 24px 14px}' +
-    '.tpi-ai-t{margin:0;font-family:Newsreader,Georgia,serif;font-size:22px;font-weight:600;line-height:1.2;letter-spacing:-.01em}' +
-    '.tpi-ai-s{margin:4px 0 0;font-size:13px;color:#5A5E66}' +
+    '.tpi-ai .tpi-ai-t{margin:0!important;font-family:Newsreader,Georgia,serif!important;font-size:22px!important;font-weight:600!important;line-height:1.2!important;letter-spacing:-.01em;color:#22252B!important}' +
+    '.tpi-ai .tpi-ai-s{margin:4px 0 0!important;font-family:Sen,system-ui,sans-serif!important;font-size:13px!important;line-height:1.4!important;color:#5A5E66!important}' +
     '.tpi-ai-bd{padding:6px 24px 20px;display:grid;grid-template-columns:1fr 112px;gap:14px 12px}' +
     '.tpi-ai-f{display:flex;flex-direction:column;gap:6px;min-width:0}.tpi-ai-f--w{grid-column:1 / -1}' +
-    '.tpi-ai-l{font-family:"Josefin Sans",Sen,sans-serif;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#5A5E66}' +
+    '.tpi-ai .tpi-ai-l{font-family:"Josefin Sans",Sen,sans-serif;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#5A5E66}' +
     '.tpi-ai-i{box-sizing:border-box;width:100%;height:40px;padding:0 12px;border:1px solid #D9D2C3;border-radius:8px;background:#fff;' +
       'font:inherit;font-size:14px;color:#22252B;outline:none}' +
     '.tpi-ai-i:focus{border-color:#C4A35A;box-shadow:0 0 0 3px rgba(196,163,90,.2)}' +
