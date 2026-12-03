@@ -1,6 +1,16 @@
-// ps-review-v1.0.11.js
+// ps-review-v1.0.12.js
 // ============================================================
 // INBXIFY · the advertiser review page (www.inbxify.com/review?t=<token>)
+//
+// v1.0.12 (3 Dec 2026, Ad Maker Build S8). CSS stays v1.0.11. Needs ix-sales v1.3.29.
+//   Ruled (Jeff, 3 Dec): every proof of a set offers four choices, on the client's page and on the publisher's page alike:
+//     Approve this one to run · I want to use this one, but want changes first · Not approved, but save for potential
+//     future use · Not approved, delete it.
+//   · One pick a set (approve, or use with changes). Choosing a pick on another proof moves it there.
+//   · Only the pick is required: a proof left unanswered is saved (it reads "Saved, not approved").
+//   · The publisher's page drops "Approve for future use" on proof sets (ruled); a single ad keeps its three choices.
+//   · The client's answers, keep and delete included, are filled in on the publisher's page; nothing is deleted until
+//     the publisher submits.
 //
 // v1.0.11 (2 Dec 2026, Ad Maker Build S8, Jeff's run of the client link). CSS stays v1.0.11. THE CLIENT'S PAGE:
 //   · A proof set asks one thing: approve the one you want to run. Each proof (Banner A, Banner B) carries
@@ -120,7 +130,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.11', FILE = 'ps-review-v' + VERSION + '.js';
+  var VERSION = '1.0.12', FILE = 'ps-review-v' + VERSION + '.js';
   var REC_MAX_MS = 4 * 60 * 1000;
   var BOX = null;                                                        // v1.0.2: which ad's message box is open                                        // HC-P-PP8-10
   var W = {                                                              // HC-P-PP8-9
@@ -173,7 +183,9 @@
     sendFail: 'Your answers did not send: {msg}',
     needName: 'Add your name to send.',
     // v1.0.9 · the client's page, a proof set
-    set: { head: '{shape} · pick one of {n}', sub: 'Approve the one you want to run, or ask for changes on one.', proof: '{shape} {L}', ok: 'Approve this one to run', chg: 'Ask for changes on this one', notChosen: 'Not chosen',   // v1.0.10: Banner A pick: 'Pick this one', picked: 'Picked',
+    set: { head: '{shape} · {n} to choose from', sub: 'Approve the one you want to run, or the one you want to use with changes. Any other you leave is saved.', proof: '{shape} {L}',
+      ok: 'Approve this one to run', chg: 'I want to use this one, but want changes first', keep: 'Not approved, but save for potential future use', del: 'Not approved, delete it',
+      notChosen: 'Saved, not approved', keepT: 'Saved, not approved', delT: 'Will be deleted', needPick: 'Approve one {shape} to run, or choose one to use with changes.',   // v1.0.10: Banner A pick: 'Pick this one', picked: 'Picked',
       ledeSet: '{person} would like your OK. Where there are several of one ad, approve the one you want to run, or ask for changes on one.', barPick: '{shape} {L} · ', notPicked: 'Pick a proof' },
     closedH: 'This link is closed', closed: '{person} has already decided on these ads, or closed the link. You do not need to do anything.',
     // v1.0.3 · the publisher's approval page (an inbxify "Send for approval" link)
@@ -197,20 +209,21 @@
       hintStart: 'Choose what to do with the ad to get started.', hintNote: 'Add a note to the ad you are sending back.',
       left: 'You can send now and decide the rest later with the same link.',
       doneH: 'Thank you{name}.', doneNote: 'inbxify has your decision. You can close this page.',
-      doneLine: { 'approve-current': '{shape}: approved, and it is the one that runs now', 'approve-hold': '{shape}: approved for future use', 'send-back': '{shape}: sent back with your note', 'not-approved': '{shape}: kept by inbxify, not approved' },
+      doneLine: { 'approve-current': '{shape}: approved, and it is the one that runs now', 'approve-hold': '{shape}: approved for future use', 'send-back': '{shape}: sent back with your note', 'not-approved': '{shape}: not approved, saved for future use', 'delete': '{shape}: not approved, deleted' },
       // v1.0.9 · a proof set
       set: { head: '{shape}', sub: '', proof: '{shape} {L}',   // v1.0.10: Banner A, Banner B
-        cur: 'Approve and make current', curSub: 'It runs now, in place of the {shape} running now.', curSubNone: 'It becomes the {shape} that runs for {customer}.',
-        chg: 'Ask for changes on this one', chgSub: 'Say what to change. inbxify fixes it and sends it again.',
-        fut: 'Approve for future use', futSub: 'Optional. Ready to run later.',
-        tag: { cur: 'Runs now', chg: 'Changes asked', fut: 'For future use', not: 'Kept as not approved' },
+        cur: 'Approve this one to run', curSub: 'It runs now, in place of the {shape} running now.', curSubNone: 'It becomes the {shape} that runs for {customer}.',
+        chg: 'I want to use this one, but want changes first', chgSub: 'Say what to change. inbxify fixes it and sends it again.',
+        keep: 'Not approved, but save for potential future use', keepSub: 'Kept by inbxify. It never runs.',
+        del: 'Not approved, delete it', delSub: 'Deleted when you submit. This cannot be undone.',
+        tag: { cur: 'Runs now', chg: 'Changes asked', keep: 'Saved, not approved', del: 'Will be deleted', fut: 'For future use', not: 'Saved, not approved' },
         stPick: 'Proof {L}: {what}', stNone: 'Choose one proof', hintSet: 'Choose one {shape} proof to make current or to ask for changes on.' },
       // v1.0.9 · the publisher's client
       ask: { h: 'Want your client to pick first?', sub: 'Send these proofs to your client. inbxify never writes to them: the email goes from you. Their answer comes back to you, filled in here, and you confirm it.',
         btn: 'Send to your client', making: 'Making the link…', open: 'Open in my email', copy: 'Copy the link', copied: 'Link copied', under: 'Opens your email program with the link and a short note. Add your client’s address, then send it.',
         sent: 'Client link made {on}.', waiting: 'Not answered yet.', fail: 'The client link was not made: {msg}' },
       client: { h: '{who} answered on {on}', sub: 'Their choice is filled in below. Keep it or change it, then Submit. Nothing is final until you do.',
-        approve: '{label}: picked {proof}and approved it.', change: '{label}: picked {proof}and asked for changes.', changes: 'Changes: ' },
+        approve: '{name}: approve this one to run.', change: '{name}: use it, with changes first.', keep: '{name}: not approved, save for future use.', delete: '{name}: not approved, delete it.', changes: 'Changes: ' },
       failLine: '{shape}: not saved. {msg}', sendFail: 'Your decision did not send: {msg}',
       closedH: 'This link is closed', closed: 'This ad is no longer waiting for your decision. You do not need to do anything.', closedMore: 'Questions? Write to {to}.',
       usedH: 'This link has been used', used: 'Here is what was decided{on}.', usedMore: 'If something changed, reply to the email this link came in.',
@@ -285,22 +298,23 @@
     return '<section class="ps-rv-ad' + (a ? ' chg' : '') + '" aria-labelledby="h-' + k + '"><div class="ps-rv-adhead"><h2 id="h-' + k + '">' + esc(it.label) + '</h2><span class="where">' + esc(W.where[it.shape] || '') + '</span>' + st + '</div>' +
       '<div class="ps-rv-stage">' + art(it) + '</div>' + ans + '</section>';
   }
-  function ready(a) { return a.kind === 'ok' || !!a.folded; }
+  function ready(a) { return a.kind === 'ok' || a.kind === 'keep' || a.kind === 'del' || !!a.folded; }   // v1.0.12: keep, delete
   // v1.0.9 · proof sets: items grouped as they are listed; a set is two or more of one shape
   var PICK = {};                                                         // the client's page: shape → the picked item's key
   function setPick(key) {   // v1.0.11: a proof of a set takes the set's one choice; the others are cleared
     var it = item(key); if (!it || (it.setSize || 1) < 2) return;
-    D.items.forEach(function (o) { if (o.shape === it.shape && o.key !== key && A[o.key]) { if (rec && rec.key === o.key) stopRec(); delete A[o.key]; if (BOX === o.key) BOX = null; } });
+    D.items.forEach(function (o) { if (o.shape === it.shape && o.key !== key && A[o.key] && (A[o.key].kind === 'ok' || A[o.key].kind === 'chg')) { if (rec && rec.key === o.key) stopRec(); delete A[o.key]; if (BOX === o.key) BOX = null; } });
     PICK[it.shape] = key;
   }
   function units(items) { var out = [], seen = {}; items.forEach(function (it) { if ((it.setSize || 1) > 1) { if (seen[it.shape]) { seen[it.shape].list.push(it); return; } seen[it.shape] = { set: true, shape: it.shape, list: [it] }; out.push(seen[it.shape]); } else out.push({ set: false, it: it }); }); return out; }
   function labelOf(it) { return it.proof && (it.setSize || 1) > 1 ? fill(W.ap.set.proof, { shape: it.label || '', L: it.proof }) : (it.label || ''); }   // v1.0.10: Banner A
-  function setCard(u) {   // v1.0.11: each proof carries both choices; one choice a set
-    var Q = W.set, list = u.list, pk = PICK[u.shape], chosen = pk && A[pk] ? pk : '';
-    var tiles = list.map(function (it) { var on = chosen === it.key, k = esc(it.key), a = A[it.key];
-      var tag = on ? '<span class="ps-rv-state ' + (a.kind === 'ok' ? 's-ok' : 's-chg') + '">' + esc(a.kind === 'ok' ? W.stApproved : W.stChanges) + '</span>' : chosen ? '<span class="ps-rv-pftag">' + esc(Q.notChosen) + '</span>' : '';
-      var body = on ? answerUI(it) : '<div class="ps-rv-answer"><button type="button" class="ps-rv-btn" data-ok="' + k + '">' + esc(Q.ok) + '</button><button type="button" class="ps-rv-btn ghost" data-chg="' + k + '">' + esc(Q.chg) + '</button></div>';
-      return '<div class="ps-rv-pf' + (on ? ' on' : '') + (chosen && !on ? ' quiet' : '') + '"><div class="ps-rv-pfh"><b>' + esc(fill(Q.proof, { L: it.proof, shape: it.label })) + '</b>' + tag + '</div>' +
+  function setCard(u) {   // v1.0.12: four choices on each proof; one pick a set; unanswered counts as saved
+    var Q = W.set, list = u.list, pk = PICK[u.shape], chosen = pk && A[pk] && (A[pk].kind === 'ok' || A[pk].kind === 'chg') ? pk : '';
+    var tiles = list.map(function (it) { var on = chosen === it.key, k = esc(it.key), a = A[it.key], kd = a ? a.kind : chosen ? 'keep' : '';
+      var tag = on ? '<span class="ps-rv-state ' + (a.kind === 'ok' ? 's-ok' : 's-chg') + '">' + esc(a.kind === 'ok' ? W.stApproved : W.stChanges) + '</span>' : kd === 'del' ? '<span class="ps-rv-pftag t-del">' + esc(Q.delT) + '</span>' : kd === 'keep' ? '<span class="ps-rv-pftag">' + esc(Q.keepT) + '</span>' : '';
+      var b2 = function (attr, label, onv) { return '<button type="button" class="ps-rv-btn' + (onv ? '' : ' ghost') + '" ' + attr + '="' + k + '"' + (onv ? ' aria-pressed="true"' : '') + '>' + esc(label) + '</button>'; };
+      var body = on ? answerUI(it) : '<div class="ps-rv-answer ps-rv-four">' + b2('data-ok', Q.ok, false) + b2('data-chg', Q.chg, false) + b2('data-keep', Q.keep, kd === 'keep') + b2('data-del', Q.del, kd === 'del') + '</div>';
+      return '<div class="ps-rv-pf' + (on ? ' on' : '') + (kd === 'keep' || kd === 'del' ? ' quiet' : '') + '"><div class="ps-rv-pfh"><b>' + esc(fill(Q.proof, { L: it.proof, shape: it.label })) + '</b>' + tag + '</div>' +
         '<div class="ps-rv-stage">' + art(it) + '</div>' + body + '</div>'; }).join('');
     return '<section class="ps-rv-ad ps-rv-setcard' + (chosen ? ' chg' : '') + '"><div class="ps-rv-adhead"><h2>' + esc(fill(Q.head, { shape: list[0].label, n: list.length })) + '</h2><span class="where">' + esc(W.where[u.shape] || '') + '</span></div>' +
       '<p class="ps-rv-quiet ps-rv-setsub">' + esc(Q.sub) + '</p><div class="ps-rv-pfs s-' + esc(u.shape) + '">' + tiles + '</div></section>';
@@ -342,8 +356,9 @@
       if (!u.set) return '<li><span>' + esc(u.it.label) + '</span><span>' + esc(stOf(A[u.it.key])) + '</span></li>';
       var pk = PICK[u.shape] && A[PICK[u.shape]] ? PICK[u.shape] : '', pit = pk ? item(pk) : null;
       return '<li><span>' + esc(u.list[0].label) + '</span><span>' + esc(pit ? fill(W.set.barPick, { L: pit.proof, shape: pit.label }) + stOf(A[pk]) : W.set.notPicked) + '</span></li>'; }).join('');
-    var hint = working ? W.hintWorking : rd.length ? '' : W.hintStart;
-    var can = rd.length && !working && who.trim() && !sending;
+    var noPick = units(D.items).filter(function (u) { return u.set && !(PICK[u.shape] && A[PICK[u.shape]] && (A[PICK[u.shape]].kind === 'ok' || A[PICK[u.shape]].kind === 'chg')) && (u.list.some(function (x) { return A[x.key]; })); });   // v1.0.12: a touched set needs its pick
+    var hint = working ? W.hintWorking : noPick.length ? fill(W.set.needPick, { shape: noPick[0].list[0].label.toLowerCase() }) : rd.length ? '' : W.hintStart;
+    var can = rd.length && !working && !noPick.length && who.trim() && !sending;
     return '<div id="ps-rv-bar"><div class="ps-rv-sidepanel" role="region" aria-label="' + esc(W.panelH) + '"><h3>' + esc(W.panelH) + '</h3><ul>' + rows + '</ul>' + (sendErr ? '<div class="ps-rv-err">' + esc(sendErr) + '</div>' : '') +
       '<div class="name"><label for="ps-rv-who">' + esc(W.yourName) + '</label><input type="text" id="ps-rv-who" autocomplete="name" value="' + esc(who) + '" class="' + (who ? 'chg' : '') + '" placeholder="' + esc(fill(W.namePh, { first: f })) + '"></div>' +
       '<div class="acts"><button type="button" class="ps-rv-cancel" id="ps-rv-cancelall"' + (keys.length ? '' : ' style="visibility:hidden"') + '>' + esc(W.cancel) + '</button><button type="button" class="ps-rv-btn" id="ps-rv-send"' + (can ? '' : ' disabled') + '>' + esc(sending ? W.sending : fill(W.send, { first: f })) + '</button></div>' +
@@ -360,13 +375,14 @@
   function pickOf(list) { return list.filter(function (o) { var a = AP[o.key]; return a && (a.act === 'approve-current' || a.act === 'send-back'); })[0] || null; }
   function apPrefill() {   // the client's answer, filled in once; the publisher keeps it or changes it
     D.items.forEach(function (it) { if (it.decision || !it.client || AP[it.key]) return;
-      if ((it.setSize || 1) > 1 && pickOf(sibsOf(it))) return;
-      AP[it.key] = it.client.answer === 'change' ? { act: 'send-back', note: it.client.change || '' } : { act: 'approve-current', note: '' }; });
+      var map = { approve: 'approve-current', change: 'send-back', keep: 'not-approved', delete: 'delete' }, act = map[it.client.answer];   // v1.0.12
+      if (!act || ((it.setSize || 1) > 1 && (act === 'approve-current' || act === 'send-back') && pickOf(sibsOf(it)))) return;
+      AP[it.key] = { act: act, note: act === 'send-back' ? it.client.change || '' : '' }; });
   }
   function apClientBanner() {
     var got = D.items.filter(function (it) { return it.client; }); if (!got.length) return '';
-    var C = W.ap.client, c0 = got[0].client, rows = got.map(function (it) { var c = it.client, pr = it.proof && (it.setSize || 1) > 1 ? it.label + ' ' + it.proof + ' ' : '';
-      return '<li>' + esc(fill(c.answer === 'change' ? C.change : C.approve, { label: it.label, proof: pr })) + (c.answer === 'change' && (c.change || '').trim() ? '<br><span class="ps-rv-quiet">' + esc(C.changes + c.change.trim()) + '</span>' : '') + '</li>'; }).join('');
+    var C = W.ap.client, c0 = got[0].client, rows = got.map(function (it) { var c = it.client;   // v1.0.12: every answer
+      return '<li>' + esc(fill(C[c.answer] || C.approve, { name: labelOf(it) })) + (c.answer === 'change' && (c.change || '').trim() ? '<br><span class="ps-rv-quiet">' + esc(C.changes + c.change.trim()) + '</span>' : '') + '</li>'; }).join('');
     return '<div class="ps-rv-client" role="status"><h3>' + esc(fill(C.h, { who: c0.by || 'Your client', on: day(c0.at) })) + '</h3><p>' + esc(C.sub) + '</p><ul>' + rows + '</ul></div>';
   }
   function apAskCard() {
@@ -386,23 +402,22 @@
   }
   function apSetCard(u) {
     var P = W.ap, Q = P.set, list = u.list, low = list[0].label.toLowerCase(), done = list.every(function (it) { return it.decision; });
-    var open = list.filter(function (it) { return !it.decision; }), pick = pickOf(open), pa = pick ? AP[pick.key] : null;
+    var open = list.filter(function (it) { return !it.decision; }), pick = pickOf(open);
     var it0 = list[0], cur = it0.current && /^https?:\/\//.test(it0.current.picture || '') ? '<div class="ps-rv-now"><span>' + esc(P.running) + '</span><img class="s-' + esc(it0.shape) + '" src="' + esc(it0.current.picture) + '" alt="' + esc(P.running + ': ' + (it0.current.name || '')) + '"></div>'
       : it0.current ? '<p class="ps-rv-quiet ps-rv-nonow">' + esc(P.running + ': ' + (it0.current.name || low)) + '</p>' : '<p class="ps-rv-quiet ps-rv-nonow">' + esc(fill(P.nothingRunning, { shape: low, customer: D.customer || '' })) + '</p>';
     var cards = list.map(function (it) {
-      var a = AP[it.key] || {}, k = esc(it.key), isPick = pick === it;
-      var tk = it.decision ? ({ 'approve-current': 'cur', 'send-back': 'chg', 'approve-hold': 'fut', 'not-approved': 'not' })[it.decision] : isPick ? (a.act === 'approve-current' ? 'cur' : 'chg') : a.act === 'approve-hold' ? 'fut' : pick ? 'not' : '';
+      var a = AP[it.key] || {}, k = esc(it.key), isPick = pick === it;   // v1.0.12: four choices on each proof
+      var eff = isPick ? a.act : a.act === 'delete' ? 'delete' : (a.act === 'not-approved' || pick) ? 'not-approved' : '';   // unanswered counts as saved
+      var tk = it.decision ? ({ 'approve-current': 'cur', 'send-back': 'chg', 'approve-hold': 'fut', 'not-approved': 'keep', 'delete': 'del' })[it.decision] : ({ 'approve-current': 'cur', 'send-back': 'chg', 'not-approved': 'keep', 'delete': 'del' })[eff] || '';
       var tag = tk ? '<span class="ps-rv-pftag t-' + tk + '">' + esc(Q.tag[tk]) + '</span>' : '';
       var opts = '';
       if (!it.decision) {
-        var futOk = pa && pa.act === 'approve-current' && !isPick;
-        opts = '<div class="ps-rv-opts" role="group">' +
-          '<button type="button" class="ps-rv-opt' + (isPick && a.act === 'approve-current' ? ' on' : '') + '" role="radio" aria-checked="' + (isPick && a.act === 'approve-current') + '" data-apset="' + k + '" data-v="approve-current"><i aria-hidden="true"></i><span><b>' + esc(Q.cur) + '</b><small>' + esc(fill(it0.current ? Q.curSub : Q.curSubNone, { shape: low, customer: D.customer || '' })) + '</small></span></button>' +
-          '<button type="button" class="ps-rv-opt' + (isPick && a.act === 'send-back' ? ' on' : '') + '" role="radio" aria-checked="' + (isPick && a.act === 'send-back') + '" data-apset="' + k + '" data-v="send-back"><i aria-hidden="true"></i><span><b>' + esc(Q.chg) + '</b><small>' + esc(Q.chgSub) + '</small></span></button>' +
-          (isPick && a.act === 'send-back' ? '<div class="ps-rv-note"><label class="ps-rv-f" for="n-' + k + '">' + esc(P.noteLabel) + '</label><textarea id="n-' + k + '" data-apnote="' + k + '" placeholder="' + esc(P.notePh) + '" class="' + ((a.note || '').trim() ? 'chg' : '') + '">' + esc(a.note || '') + '</textarea></div>' : '') +
-          '<button type="button" class="ps-rv-opt ps-rv-tick' + (a.act === 'approve-hold' ? ' on' : '') + '" role="checkbox" aria-checked="' + (a.act === 'approve-hold') + '" data-apset="' + k + '" data-v="approve-hold"' + (futOk || a.act === 'approve-hold' ? '' : ' disabled') + '><i aria-hidden="true"></i><span><b>' + esc(Q.fut) + '</b><small>' + esc(Q.futSub) + '</small></span></button></div>';
+        var one = function (v, b, sm) { var on = eff === v; return '<button type="button" class="ps-rv-opt' + (on ? ' on' : '') + '" role="radio" aria-checked="' + on + '" data-apset="' + k + '" data-v="' + v + '"><i aria-hidden="true"></i><span><b>' + esc(b) + '</b><small>' + esc(sm) + '</small></span></button>'; };
+        opts = '<div class="ps-rv-opts" role="radiogroup">' + one('approve-current', Q.cur, fill(it0.current ? Q.curSub : Q.curSubNone, { shape: low, customer: D.customer || '' })) + one('send-back', Q.chg, Q.chgSub) +
+          (eff === 'send-back' ? '<div class="ps-rv-note"><label class="ps-rv-f" for="n-' + k + '">' + esc(P.noteLabel) + '</label><textarea id="n-' + k + '" data-apnote="' + k + '" placeholder="' + esc(P.notePh) + '" class="' + ((a.note || '').trim() ? 'chg' : '') + '">' + esc(a.note || '') + '</textarea></div>' : '') +
+          one('not-approved', Q.keep, Q.keepSub) + one('delete', Q.del, Q.delSub) + '</div>';
       }
-      return '<div class="ps-rv-pf' + (tk === 'cur' || tk === 'chg' || tk === 'fut' ? ' on' : '') + (tk === 'not' ? ' quiet' : '') + '"><div class="ps-rv-pfh"><b>' + esc(fill(Q.proof, { L: it.proof, shape: it.label })) + '</b>' + tag + '</div><div class="ps-rv-stage">' + art(it) + '</div>' + opts + '</div>';
+      return '<div class="ps-rv-pf' + (tk === 'cur' || tk === 'chg' ? ' on' : '') + (tk === 'keep' || tk === 'del' ? ' quiet' : '') + '"><div class="ps-rv-pfh"><b>' + esc(fill(Q.proof, { L: it.proof, shape: it.label })) + '</b>' + tag + '</div><div class="ps-rv-stage">' + art(it) + '</div>' + opts + '</div>';
     }).join('');
     var staged = '';   // v1.0.10: one Submit, in the bar at the bottom
     return '<section class="ps-rv-ad ps-rv-setcard' + (pick ? ' chg' : '') + '"><div class="ps-rv-adhead"><h2>' + esc(fill(Q.head, { shape: it0.label, n: list.length })) + '</h2><span class="where">' + esc(W.where[u.shape] || '') + '</span></div>' +
@@ -474,8 +489,8 @@
     if (d.apact) { var cur = AP[d.apact] || {}; AP[d.apact] = { act: d.v, note: cur.note || '' }; render(); if (d.v === 'send-back') { var ta = root.querySelector('[data-apnote="' + CSS.escape(d.apact) + '"]'); if (ta) ta.focus(); } return true; }
     if (d.apset) {   // v1.0.9: a proof set
       var si = item(d.apset), sv = d.v, sa = AP[d.apset] || {}, sib = sibsOf(si);
-      if (sv === 'approve-hold') { if (sa.act === 'approve-hold') delete AP[d.apset]; else { var spk = pickOf(sib); if (spk && spk !== si && AP[spk.key].act === 'approve-current') AP[d.apset] = { act: 'approve-hold', note: '' }; } }
-      else { sib.forEach(function (o) { if (o === si) return; var ao = AP[o.key]; if (ao && (ao.act === 'approve-current' || ao.act === 'send-back' || (sv === 'send-back' && ao.act === 'approve-hold'))) delete AP[o.key]; });
+      if (sv === 'not-approved' || sv === 'delete') AP[d.apset] = { act: sv, note: '' };   // v1.0.12: save or delete; if this was the pick, the set has none now
+      else { sib.forEach(function (o) { if (o === si) return; var ao = AP[o.key]; if (ao && (ao.act === 'approve-current' || ao.act === 'send-back')) delete AP[o.key]; });
         AP[d.apset] = { act: sv, note: sa.note || '' }; }
       sendErr = ''; render(); if (sv === 'send-back') { var sta = root.querySelector('[data-apnote="' + CSS.escape(d.apset) + '"]'); if (sta) sta.focus(); } return true; }
     if (d.apask) { apAsk(); return true; }
@@ -532,7 +547,7 @@
   async function send() {
     var keys = Object.keys(A).filter(function (k) { return ready(A[k]); }); if (!keys.length || !who.trim()) return;
     sending = true; sendErr = ''; repaintBar();
-    var items = keys.map(function (k) { var a = A[k], it = item(k); return { adId: it.adId, shape: it.shape, answer: a.kind === 'ok' ? 'approve' : 'change', like: a.like || '', change: a.change || '', said: a.said || '', files: a.files || [] }; });
+    var items = keys.map(function (k) { var a = A[k], it = item(k); return { adId: it.adId, shape: it.shape, answer: a.kind === 'ok' ? 'approve' : a.kind === 'keep' ? 'keep' : a.kind === 'del' ? 'delete' : 'change',   /* v1.0.12 */ like: a.like || '', change: a.change || '', said: a.said || '', files: a.files || [] }; });
     var r = await api('/review/' + token + '/answer', { method: 'POST', json: { name: who.trim(), items: items } });
     sending = false;
     if (!r.ok) { sendErr = fill(W.sendFail, { msg: (r.json && r.json.error) || ('HTTP ' + r.status) }); repaintBar(); return; }
@@ -545,6 +560,7 @@
       var t = e.target.closest('button'); if (!t) return; var d = t.dataset;
       if (apClick(t)) return;   // v1.0.3
       if (d.pick) { var pi = item(d.pick); if (pi && PICK[pi.shape] !== d.pick) { var old = PICK[pi.shape]; if (old) { if (rec && rec.key === old) stopRec(); delete A[old]; if (BOX === old) BOX = null; } PICK[pi.shape] = d.pick; render(); } return; }   // v1.0.9: one proof of a set
+      if (d.keep || d.del) { var kk = d.keep || d.del, ki = item(kk); if (ki && PICK[ki.shape] === kk) delete PICK[ki.shape]; if (rec && rec.key === kk) stopRec(); if (BOX === kk) BOX = null; A[kk] = { kind: d.keep ? 'keep' : 'del' }; render(); return; }   // v1.0.12
       if (d.ok || d.chg) setPick(d.ok || d.chg);   // v1.0.11: one choice a set
       if (d.ok) { A[d.ok] = { kind: 'ok' }; render(); return; }
       if (d.chg) { A[d.chg] = { kind: 'chg', step: 'mic', like: '', change: '', said: '', typed: '', files: [], err: '' }; render(); return; }

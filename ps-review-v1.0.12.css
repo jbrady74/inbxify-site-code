@@ -1,4 +1,5 @@
-/* ps-review-v1.0.11.css */
+/* ps-review-v1.0.12.css */
+/* v1.0.12 (3 Dec 2026, Ad Maker Build S8; ps-review v1.0.12): the four choices on each proof of a set. On the client's page they stack as four full-width buttons in one column; a proof marked for deletion reads in red. Token values only. Nothing else changed. */
 /* v1.0.11 (2 Dec 2026, Ad Maker Build S8, Jeff's phone review of the approval page; ps-review v1.0.10): the publisher's logo is smaller (40 px, 32 px on a phone); the approval page is one column (no side panel), with the business name in sans serif and the ad types under it; the one Submit sits in a bar fixed along the bottom of the screen, on a phone too, and the page leaves room for it. Token values only. Nothing else changed. */
 /* v1.0.10 (2 Dec 2026, Ad Maker Build S8): proof sets and the client hop (ps-review v1.0.9). A set card holds its proofs side by side (.ps-rv-pfs, two to a row; one column on a phone), each proof card the same anatomy: head (Proof A, a state tag), picture stage, choices. A chosen proof wears the gold edge; a proof kept as not approved goes quiet. "Approve for future use" is a square tick, not a round choice. The publisher page gains the client card (.ps-rv-ask) and the "your client answered" note (.ps-rv-client). Token values only. Nothing above changed. */
 /* ============================================================
@@ -209,3 +210,8 @@
 .ps-rv-apbar .acts{display:flex;align-items:center;gap:16px;flex:none}
 .ps-rv-apbar .ps-rv-btn{min-width:140px;text-align:center}
 @media (max-width:560px){.ps-rv-plate,.ps-rv-plate img{height:32px}.ps-rv-apbar{padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px))}.ps-rv-apbar .ps-rv-btn{min-width:110px;flex:none}}
+/* ── v1.0.12 · four choices on each proof ── */
+.ps-rv-answer.ps-rv-four{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.ps-rv-answer.ps-rv-four .ps-rv-btn{width:100%;text-align:center;white-space:normal}
+.ps-rv-pftag.t-del{color:var(--rv-red)}
+.ps-rv-pftag.t-keep{color:var(--rv-muted)}

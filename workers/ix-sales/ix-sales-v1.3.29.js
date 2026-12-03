@@ -1,5 +1,22 @@
-// ix-sales-v1.3.28.js
+// ix-sales-v1.3.29.js
 // INBXIFY · Cloudflare Worker · ix-sales
+//
+// v1.3.29 (3 Dec 2026, Ad Maker Build S8) — FOUR CHOICES ON EACH PROOF, FOR THE CLIENT AND FOR THE PUBLISHER.
+//   Rulings (Jeff, 3 Dec): each proof of a set offers: Approve this one to run · I want to use this one, but want
+//   changes first · Not approved, but save for potential future use · Not approved, delete it. The publisher's page has
+//   the same four (ruled: "Approve for future use" is dropped on proof sets; a single ad keeps its three choices).
+//   Only the one pick is required (approve, or use with changes); a proof left unanswered counts as "save".
+//   · The client's answer (POST /review/<token>/answer) on a proof of a set: 'approve' | 'change' | 'keep' | 'delete'.
+//     At most one approve/change a set. A single ad still takes approve | change.
+//   · The publisher's decision (POST /review/<token>/decide) on a proof of a set: 'approve-current' | 'send-back' (the
+//     one pick) | 'not-approved' | 'delete'; anything else, or nothing, is 'not-approved'. 'delete' runs last, after the
+//     pick and the not-approved ones, and is the same true delete as Delete this ad on the board (ADS row, its MEDIA rows,
+//     its Uploadcare picture; a link that carries other ads stays open; the shared Canva design is not touched).
+//     Nothing is deleted on the client's word alone: only when the publisher submits.
+//   · deleteAd's work moves to deleteAdCore so a publisher's confirmed decision can run it without a staff login;
+//     deleteAd (the board's Delete) still needs staff.
+//   · The "your client answered" email names every answer, keep and delete included.
+//   HARDCODING: HC-P-AMS8-2 gains the keep and delete words.
 //
 // v1.3.28 (2 Dec 2026, Ad Maker Build S8) — SEVERAL PROOFS OF ONE SHAPE, ONE DECISION, AND THE CLIENT'S HOP.
 //   Rulings (Jeff, 2 Dec, canvas "Ad Maker S8 · Several proofs per shape", text and voice):
@@ -537,7 +554,7 @@
 //           month falls back to the calendar month end.
 // ============================================================
 
-const VERSION = '1.3.28';
+const VERSION = '1.3.29';
 // v1.3.16 the obligations table sections, in order (HC-P-PP14-1)
 const SECTIONS = [{ key: 'needs', label: 'Needs you' }, { key: 'running', label: 'Running now' }, { key: 'later', label: 'Starting later' }, { key: 'ended', label: 'Ended' }];
 // v1.3.7 · CUSTOMERS slugs that make up a customer's brand record (HC-P-AMB1-1)
@@ -1776,7 +1793,7 @@ const APPROVAL_WORDS = {
   byTest: (addr) => 'inbxify (test email)' + (addr ? ' \u00b7 ' + addr : ''),
   byLink: (who) => (who || 'The publisher') + ' \u00b7 by email link',
   noticeSubject: (o) => o.who + ' ' + o.verb + ' ' + (o.count === 1 ? 'the ' + o.shapes : o.count + ' ads') + ' for ' + o.customer,
-  verb: { 'approve-current': 'approved and made current', 'approve-hold': 'approved for future use', 'send-back': 'sent back', 'not-approved': 'kept as not approved' },   // v1.3.28
+  verb: { 'approve-current': 'approved and made current', 'approve-hold': 'approved for future use', 'send-back': 'sent back', 'not-approved': 'not approved, saved for future use', 'delete': 'not approved, deleted' },   // v1.3.29: delete   // v1.3.28
 };
 // v1.3.28 · HC-P-AMS8-1 · proofs: at most 4 of one shape in one email, lettered in the order sent
 const PROOF = { max: 4, letters: ['A', 'B', 'C', 'D'] };
@@ -1807,8 +1824,10 @@ const FWD_WORDS = {
 // v1.3.28 · HC-P-AMS8-2 · the email to the publisher once his client has answered
 const CLIENT_WORDS = {
   subject: (o) => o.who + ' answered on the ' + o.shapeWords + ' for ' + o.customer,
-  approve: (o) => o.label + (o.proof ? ': picked Proof ' + o.proof + ' and approved it.' : ': approved it.'),
-  change: (o) => o.label + (o.proof ? ': picked Proof ' + o.proof + ' and asked for changes.' : ': asked for changes.'),
+  approve: (o) => o.label + (o.proof ? ' ' + o.proof + ': approved to run.' : ': approved it.'),
+  change: (o) => o.label + (o.proof ? ' ' + o.proof + ': wants to use it, with changes first.' : ': asked for changes.'),
+  keep: (o) => o.label + ' ' + o.proof + ': not approved, save for potential future use.',   // v1.3.29
+  delete: (o) => o.label + ' ' + o.proof + ': not approved, delete it.',
   changes: 'Changes: ', none: (label) => label + ': no answer.',
   button: 'See it and confirm', final: 'Nothing is final until you confirm it on your page. You can keep the choice or change it.',
 };
@@ -2280,14 +2299,16 @@ async function reviewAnswer(run, token, b) {
   if (r.action !== RV_ACTION.ask) throw httpErr(400, 'This link is for the publisher\'s decision, not an advertiser answer.');
   if (expired) throw httpErr(410, 'This link has expired.');
   const name = String(b.name || '').trim().slice(0, 120); if (!name) throw httpErr(400, 'Your name is needed.');
-  const sent = Array.isArray(b.items) ? b.items : [];
+  const sent = Array.isArray(b.items) ? b.items : [], sz0 = setSizes(r.data.items || []);
   const items = (r.data.items || []).map(it => { const a = sent.find(x => x && x.adId === it.adId && x.shape === it.shape); if (!a) return it;
-    const answer = a.answer === 'approve' ? 'approve' : a.answer === 'change' ? 'change' : null;
+    const inSet = sz0[it.shape] > 1, answer = ['approve', 'change'].includes(a.answer) || (inSet && ['keep', 'delete'].includes(a.answer)) ? a.answer : null;   // v1.3.29: keep and delete on a proof
     return Object.assign({}, it, { answer, like: String(a.like || '').slice(0, 4000), change: String(a.change || '').slice(0, 4000), said: String(a.said || '').slice(0, 20000),
       files: (Array.isArray(a.files) ? a.files : []).filter(f => f && /^https:\/\//.test(f.url || '')).slice(0, 20).map(f => ({ name: String(f.name || '').slice(0, 200), url: f.url })) }); });
   if (!items.some(it => it.answer)) throw httpErr(400, 'Answer at least one ad.');
   const sizes = setSizes(items);                                       // v1.3.28: one proof of each set is picked
-  Object.keys(sizes).filter(sh => sizes[sh] > 1).forEach(sh => { if (items.filter(it => it.shape === sh && it.answer).length > 1) throw httpErr(400, 'Pick one ' + ((ADS_TAB.shapes[sh] || {}).label || sh).toLowerCase() + ' proof.'); });
+  Object.keys(sizes).filter(sh => sizes[sh] > 1).forEach(sh => { const lab = ((ADS_TAB.shapes[sh] || {}).label || sh).toLowerCase(), got = items.filter(it => it.shape === sh && it.answer), picks = got.filter(it => it.answer === 'approve' || it.answer === 'change');
+    if (picks.length > 1) throw httpErr(400, 'Approve one ' + lab + ' to run, or ask for changes on one: not two.');
+    if (got.length && !picks.length) throw httpErr(400, 'Choose the ' + lab + ' to run, or the one to use with changes.'); });   // v1.3.29
   if (r.data.closedAt || r.status === RV_STATUS.done || r.status === RV_STATUS.withdrawn) throw httpErr(409, 'The publisher has already decided on these ads, or the link was closed.');
   const coll = needCollection(run, 'reviews', 'PUBLISHER REVIEWS');
   const data = Object.assign({}, r.data, { items, answeredAt: iso(), answeredBy: name });
@@ -2306,7 +2327,7 @@ async function tellPublisher(run, kid, items, name) {
   const shapeWords = shapesPhrase(Object.keys(sizes).map(sh => ({ shape: sh }))) + (Object.keys(sizes).some(sh => sizes[sh] > 1) ? ' proofs' : items.length > 1 ? ' ads' : ' ad');
   const lines = Object.keys(sizes).map(sh => { const label = (ADS_TAB.shapes[sh] || {}).label || sh, got = items.filter(it => it.shape === sh && it.answer);
     if (!got.length) return CLIENT_WORDS.none(label);
-    return got.map(it => (it.answer === 'approve' ? CLIENT_WORDS.approve : CLIENT_WORDS.change)({ label, proof: it.proof }) + (it.answer === 'change' && (it.change || '').trim() ? '\n' + CLIENT_WORDS.changes + it.change.trim() : '')).join('\n'); });
+    return got.map(it => (CLIENT_WORDS[it.answer] || CLIENT_WORDS.change)({ label, proof: it.proof }) + (it.answer === 'change' && (it.change || '').trim() ? '\n' + CLIENT_WORDS.changes + it.change.trim() : '')).join('\n'); });
   const subject = CLIENT_WORDS.subject({ who: name, shapeWords, customer }).slice(0, MAIL_SUBJECT_MAX);
   const text = lines.join('\n\n') + '\n\n' + CLIENT_WORDS.final + '\n\n' + CLIENT_WORDS.button + ': ' + link + '\n\n' + APPROVAL_WORDS.signoff;
   const html = mailShell(lines.map(x => '<p style="' + MAIL_P + 'white-space:pre-line;">' + escH(x) + '</p>').join('') + '<p style="' + MAIL_P + '">' + escH(CLIENT_WORDS.final) + '</p>' +
@@ -2401,6 +2422,9 @@ const UC_API = { base: 'https://api.uploadcare.com', accept: 'application/vnd.up
 const UC_FILE_ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/ig;   // HC-P-AMS3-9 · an Uploadcare file id inside a link
 async function deleteAd(run, b) {                                     // v1.3.12 · a true delete; the page asks first
   if (!run.who || !run.who.staff) throw httpErr(403, 'Only inbxify staff delete an ad.');
+  return deleteAdCore(run, b);
+}
+async function deleteAdCore(run, b) {                                 // v1.3.29: also a publisher's confirmed "Not approved, delete it"
   if (!/^[0-9a-f]{24}$/.test(b.adId || '')) throw httpErr(400, 'Name the ad.');
   const C = run.cfg.collections, A = JOIN.ad, ctx = await adContext(run, b.adId, b.publisher), f = fd(ctx.ad), adId = ctx.ad.id;
   // 0 · the three refusals
@@ -2552,7 +2576,7 @@ async function reviewDecide(run, token, b) {
   if (r.action !== RV_ACTION.sendApproval) throw httpErr(400, 'This link is for an advertiser\'s answer. The publisher decides in the portal.');
   if (expired) throw httpErr(410, 'This link has expired.');
   if (r.status !== RV_STATUS.open) throw httpErr(409, 'This link has already been used.');
-  const OK = ['approve-current', 'approve-hold', 'send-back'];
+  const OK = ['approve-current', 'approve-hold', 'send-back', 'not-approved', 'delete'];   // v1.3.29: the last two on a proof of a set only
   const want = (Array.isArray(b.items) ? b.items : []).filter(x => x && OK.includes(x.action));
   const all0 = r.data.items || [], sizes = setSizes(all0), wantOf = (it) => want.find(x => x.adId === it.adId && x.shape === it.shape);
   const todo = [];                                                    // { it, action, note, pick?, follower? } in the order they are written
@@ -2566,10 +2590,11 @@ async function reviewDecide(run, token, b) {
     if (picks.length !== 1) throw httpErr(400, 'Choose one ' + low + ' proof: make it current, or ask for changes on it.');
     const pick = picks[0], pa = wantOf(pick);
     todo.push({ it: pick, action: pa.action, note: pa.note, pick: true });
-    open.filter(it => it !== pick).forEach(it => { const a = wantOf(it);
-      todo.push({ it, action: pa.action === 'approve-current' && a && a.action === 'approve-hold' ? 'approve-hold' : 'not-approved', note: '', follower: true }); });
+    open.filter(it => it !== pick).forEach(it => { const a = wantOf(it);   // v1.3.29: delete, or else saved as Not approved
+      todo.push({ it, action: a && a.action === 'delete' ? 'delete' : 'not-approved', note: '', follower: true }); });
   });
-  all0.filter(it => !it.decision && !(sizes[it.shape] > 1)).forEach(it => { const a = wantOf(it); if (a) todo.push({ it, action: a.action, note: a.note }); });
+  all0.filter(it => !it.decision && !(sizes[it.shape] > 1)).forEach(it => { const a = wantOf(it); if (a && ['approve-current', 'approve-hold', 'send-back'].includes(a.action)) todo.push({ it, action: a.action, note: a.note }); });
+  todo.sort((x, y) => (x.action === 'delete') - (y.action === 'delete'));   // v1.3.29: deletes last (a stable sort keeps the rest in order)
   if (!todo.length) throw httpErr(400, 'Choose what to do with at least one ad.');
   todo.forEach(x => { if (x.action === 'send-back' && !String(x.note || '').trim()) throw httpErr(400, 'A send-back needs a note: say what to change.'); });
   await needNotApproved(run, todo.filter(x => x.action === 'not-approved').map(x => x.it.shape));   // refuse before anything is written
@@ -2578,7 +2603,8 @@ async function reviewDecide(run, token, b) {
   for (const x of todo) {                                             // one at a time: each is Scenario G, then 114, then the log row
     if (x.follower && pickFailed.has(x.it.shape)) { failed.push({ adId: x.it.adId, shape: x.it.shape, proof: x.it.proof || '', action: x.action, error: 'Not done: the picked proof did not save, so this one was left as it was.' }); continue; }
     try {
-      const d = x.action === 'not-approved' ? await notApprove(run, x.it.adId, { publisher: r.publisher, shape: x.it.shape }, r.id)
+      const d = x.action === 'delete' ? await deleteAdCore(run, { adId: x.it.adId, publisher: r.publisher })   // v1.3.29
+        : x.action === 'not-approved' ? await notApprove(run, x.it.adId, { publisher: r.publisher, shape: x.it.shape }, r.id)
         : await decide(run, x.it.adId, { publisher: r.publisher, shape: x.it.shape, action: x.action, note: String(x.note || '').slice(0, 4000) },
           { sentBy, data: { via: 'email', linkId: r.id, test: !!r.data.test, by: r.data.test ? 'inbxify' : '' } });
       x.it.decision = x.action; x.it.note = x.action === 'send-back' ? String(x.note || '').trim().slice(0, 4000) : ''; x.it.decidedAt = iso();
@@ -2599,7 +2625,7 @@ async function reviewDecide(run, token, b) {
       const cust = await run.getItem(run.cfg.collections.customers, r.customer), customer = String(fd(cust || {}).name || 'the customer');
       const who = r.data.test ? 'You (test email)' : (r.data.sentToName || 'The publisher');
       const done = all0.filter(it => results.some(z => z.adId === it.adId && z.shape === it.shape));
-      const main = done.filter(it => it.decision !== 'not-approved'), head = main.length ? main : done;
+      const main = done.filter(it => it.decision !== 'not-approved' && it.decision !== 'delete'), head = main.length ? main : done;
       const sameVerb = head.every(it => it.decision === head[0].decision) ? APPROVAL_WORDS.verb[head[0].decision] : 'decided on';
       const subject = APPROVAL_WORDS.noticeSubject({ who, verb: sameVerb, count: head.length, shapes: shapesPhrase(head), customer });
       const rows = done.map(it => ((ADS_TAB.shapes[it.shape] || {}).label || it.shape) + (it.proof ? ' \u00b7 Proof ' + it.proof : '') + ' \u00b7 ' + it.name + ': ' + APPROVAL_WORDS.verb[it.decision] + (it.note ? '\nNote: ' + it.note : ''));
