@@ -1,4 +1,18 @@
-// ix-content-v1.7.0.js
+// ix-content-v1.7.1.js
+//
+// v1.7.1 (3 Dec 2026, ASF Rethink C1) — ADD THE NEXT PRINT ISSUE; A PLAIN SENTENCE FOR A TITLE WITH NO TITLES LINK.
+//   Ruled (Jeff, 3 Dec): "we should just always have the ability to add the next Print Issue whenever I want". A title's
+//   print schedule is TITLES-ADMIN print-issue-plan-json (Print Issues reads it); until now nothing wrote it but a
+//   person in Webflow, so 2027 could not be added from TA Studio.
+//     POST /titles-admin/print-plan { taId, name, y, m }   { ok, taId, plan: [ ... ], added, published }   printplan.write
+//   Reads the TITLES-ADMIN item, adds { name, y, m } to its schedule (kept in year and month order), writes it to the
+//   staged item, publishes it, and reads it back (TOAST-TRUTH: ok only when the stored schedule holds the new issue).
+//   A name already on the schedule is refused (409) and nothing is written. Nothing else in the item changes.
+//   Also: Add PubPlan / Clone on a title whose TITLES-ADMIN item has no link to its TITLES item now refuse with that
+//   sentence (400) before anything is made, instead of Webflow's "newsletter: title: not an item id" (Jeff, 3 Dec,
+//   found on Test Living Now).
+//   HARDCODING: HC-P-C1-6 the field slug print-issue-plan-json (Print Issues reads the same name) and the route and
+//   permission printplan.write (staff); HC-P-C1-7 names up to 60 characters, years 2020–2100.
 //
 // v1.7.0 (3 Dec 2026, ASF Rethink C1) — DRAFTS: UNFINISHED ARTICLES, EVENTS AND LISTINGS WAIT HERE, NEVER IN WEBFLOW.
 //   Ruled (Jeff, 28 Nov and 3 Dec): a new asset goes into Webflow only when it is finished; until then it is a draft in
@@ -414,7 +428,7 @@
 //   (HOME_TABLES, code: a table name is how code reaches D1); HC-P-CH3-2 batch size cap 50 ops (BATCH_MAX);
 //   HC-P-CH3-3 burst 429 wait cap 20 s (DEFAULTS.burst). Field slugs and create defaults live in KV, not code.
 
-const VERSION = '1.7.0';
+const VERSION = '1.7.1';
 const WF = 'https://api.webflow.com/v2';                         // HC-P-CH1-8
 const PAGE = 100;                                                // HC-P-CH1-8 · Webflow lists at most 100 a request
 const KV_KEYS = {                                                // HC-P-CH1-7
@@ -472,6 +486,7 @@ export default {
       if (p === '/ai/standing' && m === 'POST') return json(await aiStandingPost(request, env), 200, cors);        // v1.4.0
       if (p === '/ai/marks' && m === 'GET') return json(await aiMarksGet(request, env, url), 200, cors);           // v1.4.0
       if (p === '/ai/marks' && m === 'POST') return json(await aiMarksPost(request, env), 200, cors);              // v1.4.0
+      if (p === '/titles-admin/print-plan' && m === 'POST') return json(await printPlanAdd(request, env), 200, cors);   // v1.7.1
       if (p === '/drafts' && m === 'GET') return json(await draftsGet(request, env, url), 200, cors);                  // v1.7.0
       if (p === '/drafts/one' && m === 'GET') return json(await draftOneGet(request, env, url), 200, cors);            // v1.7.0
       if (p === '/drafts/save' && m === 'POST') { const o = await draftsSave(request, env); return json(o, o.ok ? 200 : 207, cors); }   // v1.7.0
@@ -584,6 +599,7 @@ const RULES = {                                                  // HC-P-CH1-9 �
   'printads.read': (who /*, row */) => who.staff,                // v1.5.0 print ads inventory
   'printads.write': (who /*, row */) => who.staff,
   'newsletter.write': (who /*, row */) => who.staff,             // v1.6.0 NEWSLETTER nlmeta and splash (HC-P-MC2-1)
+  'printplan.write': (who /*, row */) => who.staff,              // v1.7.1 a title's print schedule (HC-P-C1-6)
   'drafts.read': (who /*, row */) => who.staff,                  // v1.7.0 drafts (HC-P-C1-3)
   'drafts.write': (who /*, row */) => who.staff,
 };
@@ -2544,6 +2560,7 @@ async function addOrClone(db, env, cfg, pacer, sch, y, taId, body, by, mode, hx)
   const ta = await db.prepare('SELECT field_data FROM copy_items WHERE collection_id=? AND item_id=?').bind(T.titlesAdmin, taId).first();
   if (!ta) throw httpErr(400, 'taId is not in the copy of TITLES-ADMIN.');
   const taFd = JSON.parse(ta.field_data || '{}');
+  if (!ID24.test(String(taFd[y.taFields.title] || ''))) throw httpErr(400, 'This title\'s TITLES-ADMIN item has no link to its TITLES item (field ' + y.taFields.title + '), so its newsletter cannot be made. Fill that field in Webflow, then try again. Nothing was made.');   // v1.7.1
   const taTitle = String(taFd[y.taFields.title] || taFd.name || ''), taSlug = String(taFd.slug || ''), taThree = String(taFd[y.taFields.threeDigit] || '');
 
   // Clone: is there anything to copy? (ix-issue-data refuses a source that is not the first, compiled edition.)
@@ -3340,6 +3357,45 @@ function corsHeaders(origin, allowed) {
   if (origin && allowed.includes(origin)) h['Access-Control-Allow-Origin'] = origin;
   return h;
 }
+// ─────────────────────────────────────────────────────────────────────────────────────────
+// v1.7.1 · A TITLE'S PRINT SCHEDULE: add the next print issue (TITLES-ADMIN print-issue-plan-json)
+// ─────────────────────────────────────────────────────────────────────────────────────────
+const PRINT_PLAN_FIELD = 'print-issue-plan-json';                // HC-P-C1-6 · the field Print Issues reads (data-issue-plan)
+function ppParse(raw) {
+  if (raw == null || String(raw).trim() === '') return [];
+  let a; try { a = JSON.parse(String(raw)); } catch (_) { throw httpErr(409, 'This title\'s print schedule (' + PRINT_PLAN_FIELD + ') is not valid JSON, so nothing was added. Fix it in Webflow first.'); }
+  if (!Array.isArray(a)) throw httpErr(409, 'This title\'s print schedule (' + PRINT_PLAN_FIELD + ') is not a list, so nothing was added. Fix it in Webflow first.');
+  return a;
+}
+async function printPlanAdd(request, env) {
+  await aiGate(request, env, 'printplan.write');
+  const b = await request.json().catch(() => null);
+  if (!b) throw httpErr(400, 'Send JSON: { taId, name, y, m }.');
+  const taId = String(b.taId || ''), name = String(b.name || '').trim(), y = Number(b.y), m = Number(b.m);
+  if (!ID24.test(taId)) throw httpErr(400, 'taId (a TITLES-ADMIN id) is required.');
+  if (!name || name.length > 60) throw httpErr(400, 'name is the print issue\'s name, 1 to 60 characters (e.g. January 2027).');   // HC-P-C1-7
+  if (!Number.isInteger(y) || y < 2020 || y > 2100) throw httpErr(400, 'y must be a year from 2020 to 2100.');
+  if (!Number.isInteger(m) || m < 1 || m > 12) throw httpErr(400, 'm must be a month, 1 to 12.');
+  const cfg = await loadConfig(env), cid = cfg.s && cfg.s.tenancy && cfg.s.tenancy.titlesAdmin;
+  if (!ID24.test(cid || '')) throw httpErr(500, KV_KEYS.settings + '.tenancy.titlesAdmin is missing.');
+  const pacer = new Pacer(env, cfg.s, { burst: true, maxCalls: 8 });
+  const cur = await pacer.call('/collections/' + cid + '/items/' + taId);
+  if (!cur.data) throw httpErr(404, 'No TITLES-ADMIN item ' + taId + '.');
+  const plan = ppParse((cur.data.fieldData || {})[PRINT_PLAN_FIELD]);
+  const key = x => String(x || '').trim().toLowerCase();
+  if (plan.some(e => e && key(e.name) === key(name))) throw httpErr(409, '"' + name + '" is already on this title\'s print schedule. Nothing was added.');
+  const next = plan.concat([{ name, y, m }]).sort((a, c) => ((Number(a.y) || 0) - (Number(c.y) || 0)) || ((Number(a.m) || 0) - (Number(c.m) || 0)));
+  const text = JSON.stringify(next);
+  await pacer.call('/collections/' + cid + '/items/' + taId, { method: 'PATCH', body: { fieldData: { [PRINT_PLAN_FIELD]: text } } });
+  let published = true, warning;
+  try { await publishItems(pacer, cid, [taId]); } catch (e) { published = false; warning = 'Saved, but Webflow did not publish it yet (' + ((e && e.message) || e) + '). It shows on Print Issues after the next publish.'; }
+  const back = await pacer.call('/collections/' + cid + '/items/' + taId);
+  const got = ppParse(((back.data || {}).fieldData || {})[PRINT_PLAN_FIELD]);
+  if (!got.some(e => e && key(e.name) === key(name) && Number(e.y) === y && Number(e.m) === m))
+    throw httpErr(502, 'Webflow did not keep "' + name + '" on the print schedule (it reads back without it). Check ' + PRINT_PLAN_FIELD + ' on TITLES-ADMIN.');
+  return { ok: true, taId, added: { name, y, m }, plan: got, published, warning, meta: { version: VERSION, webflow: pacer.meta() } };
+}
+
 // ─────────────────────────────────────────────────────────────────────────────────────────
 // v1.7.0 · DRAFTS (ASF Rethink C1): unfinished articles, events and listings wait here, never in Webflow
 // ─────────────────────────────────────────────────────────────────────────────────────────
