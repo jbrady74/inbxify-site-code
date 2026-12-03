@@ -1,7 +1,20 @@
-/* ix-print-compare-v1.0.2.js */
+/* ix-print-compare-v1.0.3.js */
 /* ============================================================
-   ix-print-compare-v1.0.2.js
+   ix-print-compare-v1.0.3.js
    INBXIFY · ix component series · COMPARE WITH PRINT (full screen)
+
+   v1.0.3 (2 Dec 2026, A5b Test 1 on Wyckoff Living December: the PDF is FLATTENED, each page one picture with
+     no text). Ruled by Jeff, 2 Dec:
+     · PHOTO BOXES ON A FLATTENED PAGE COME FROM AI. Only where ix-pdf-pager says the page is one picture: one
+       read of the page (TA_CONFIG.anthropicProxy, HC-PC-6) returns its photo boxes, which are then matched by
+       look and tagged as before. A normal PDF stays free and exact. The answer is kept in this browser per PDF
+       and page (HC-PC-7), so reopening does not read again. The note says the edges are approximate.
+     · THE PRINT WORDS ARE READ AUTOMATICALLY when a compared page has no words in the PDF: Re-read from print
+       runs by itself as Compare opens (one Transcriber read), and its answer is kept in this browser per PDF
+       and pages (HC-PC-7).
+     · "not found in print" is only said when photo boxes were found on the article's pages; the footer says
+       when no printed words are compared yet.
+     · Gutter photos join when the boxes come within 3% of the page edge (AI boxes are approximate).
 
    v1.0.2 (2 Dec 2026, A5b, Jeff: "how it goes into a second page … will it be smart enough to grab the full
      photo?") — A PHOTO ACROSS THE GUTTER IS ONE PHOTO.
@@ -95,8 +108,8 @@
   'use strict';
   if (window.IxPrintCompare) return;
 
-  var VERSION = '1.0.2';
-  var FILE = 'ix-print-compare-v1.0.2.js';
+  var VERSION = '1.0.3';
+  var FILE = 'ix-print-compare-v1.0.3.js';
   var TAG = '[ix-print-compare v' + VERSION + ']';
 
   var HC = {
@@ -104,8 +117,12 @@
     match: 0.55,                              // HC-PC-2
     band: [0.85, 1.18], longRun: 60,          // HC-PC-3
     contRe: /^continued (on|from) (page|p\.?)\s*\d+/i,
-    uploadedPages: 6                          // HC-PC-4
+    uploadedPages: 6,                         // HC-PC-4
+    ai: { model: 'claude-sonnet-4-6', width: 1000, maxTokens: 1200 },   // HC-PC-6 photo boxes on a flattened page
+    keep: 'ixpc:'                             // HC-PC-7 localStorage prefix for kept AI answers
   };
+  function keepGet(k) { try { var v = window.localStorage.getItem(HC.keep + k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+  function keepSet(k, v) { try { window.localStorage.setItem(HC.keep + k, JSON.stringify(v)); } catch (e) {} }
 
   var C = null;   // the open screen
 
@@ -461,9 +478,9 @@
       var bl = C.pg[pr[0]] && C.pg[pr[0]].boxes, br = C.pg[pr[1]] && C.pg[pr[1]].boxes;
       if (!bl || !br) return;
       bl.forEach(function (a) {
-        if (a.x + a.w < 0.985 || used[boxKey(pr[0], a.id)]) return;
+        if (a.x + a.w < 0.97 || used[boxKey(pr[0], a.id)]) return;
         br.forEach(function (b) {
-          if (b.x > 0.015 || used[boxKey(pr[1], b.id)] || used[boxKey(pr[0], a.id)]) return;
+          if (b.x > 0.03 || used[boxKey(pr[1], b.id)] || used[boxKey(pr[0], a.id)]) return;
           var ov = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
           if (ov < 0.6 * Math.min(a.h, b.h)) return;
           used[boxKey(pr[0], a.id)] = used[boxKey(pr[1], b.id)] = 1;
@@ -640,7 +657,7 @@
       }).then(function () { if (C === mine) paint(); })
       .catch(function (e) { pg.err = 'PDF page ' + n + ' could not be drawn: ' + ((e && e.message) || e) + '.'; })
       .then(function () {
-        return typeof P().images === 'function' ? P().images(url, n).then(function (r) { pg.boxes = r.boxes; pg.flat = r.flat; })
+        return typeof P().images === 'function' ? P().images(url, n).then(function (r) { pg.boxes = r.boxes; pg.flat = r.flat; if (r.flat && pg.img) aiBoxes(n); })
           .catch(function (e) { pg.boxes = []; pg.boxErr = (e && e.message) || String(e); }) : (pg.boxes = [], pg.boxErr = 'ix-pdf-pager v1.2.0 is not on this page');
       })
       .then(function () {
@@ -652,9 +669,64 @@
         if (C !== mine) return;
         if (C.pages.indexOf(n) >= 0) compute();
         runMatch();   // v1.0.2: a facing page can complete a gutter photo
+        autoRead();   // v1.0.3
         paint();
       });
     return pg.p;
+  }
+  /* v1.0.3 — a flattened page: one AI read finds its photo boxes (kept per PDF and page). */
+  function aiBoxes(n) {
+    var pg = C.pg[n], key = 'boxes:' + C.src.pdfUrl + '#' + n, kept = keepGet(key);
+    if (kept && Array.isArray(kept.boxes)) { pg.boxes = kept.boxes; pg.ai = 'done'; return; }
+    var proxy = (window.TA_CONFIG && window.TA_CONFIG.anthropicProxy) || '';
+    if (!proxy) { pg.ai = 'err'; pg.aiErr = 'the AI is not set up on this page (no TA_CONFIG.anthropicProxy)'; return; }
+    pg.ai = 'busy';
+    var mine = C;
+    loadImg(pg.img).then(function (im) {
+      var W = HC.ai.width, H = Math.round(im.naturalHeight * W / im.naturalWidth);
+      var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      cv.getContext('2d').drawImage(im, 0, 0, W, H);
+      var b64 = cv.toDataURL('image/jpeg', 0.85).split(',')[1];
+      var ask = 'This is one page of a printed local magazine, drawn as a picture ' + W + ' x ' + H + ' pixels. ' +
+        'Find every photograph and illustration printed on it that is part of the editorial content. Leave out advertisements, logos, icons, page furniture and blocks of text. ' +
+        'A photograph that runs off an edge of the page still counts: its box goes to that edge. Text printed over a photograph does not split it: the box covers the whole photograph. ' +
+        'Answer with ONLY JSON: {"photos":[{"x":left,"y":top,"w":width,"h":height}]} in pixels of this picture. With no photographs: {"photos":[]}.';
+      return fetch(proxy, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: HC.ai.model, max_tokens: HC.ai.maxTokens,
+          messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } }, { type: 'text', text: ask }] }] }) })
+        .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error((j && j.error && (j.error.message || j.error)) || ('HTTP ' + r.status)); return j; }); })
+        .then(function (j) {
+          var raw = ((j && j.content) || []).filter(function (b) { return b.type === 'text'; }).map(function (b) { return b.text; }).join('');
+          var m = raw.match(/\{[\s\S]*\}/), d = null;
+          try { d = m ? JSON.parse(m[0]) : null; } catch (e) { d = null; }
+          if (!d || !Array.isArray(d.photos)) throw new Error('the answer had no photo list');
+          var rd = function (v) { return Math.round(v * 10000) / 10000; };
+          return d.photos.map(function (q, i) {
+            var x = Math.max(0, Number(q.x) || 0), y = Math.max(0, Number(q.y) || 0);
+            var w = Math.min(W - x, Number(q.w) || 0), h = Math.min(H - y, Number(q.h) || 0);
+            return { id: 'a' + (i + 1), x: rd(x / W), y: rd(y / H), w: rd(w / W), h: rd(h / H), ai: true };
+          }).filter(function (b) { return b.w > 0.04 && b.h > 0.04; });
+        });
+    }).then(function (boxes) {
+      if (C !== mine) return;
+      pg.boxes = boxes; pg.ai = 'done';
+      keepSet(key, { boxes: boxes, at: Date.now() });
+      runMatch(); paint();
+    }).catch(function (e) {
+      if (C !== mine) return;
+      pg.ai = 'err'; pg.aiErr = (e && e.message) || String(e);
+      paint();
+    });
+  }
+  // v1.0.3 — a compared page has no words in the PDF: read the print once, by itself.
+  function autoRead() {
+    if (C.autoRead || C.mode === 'read' || (C.read && C.read.busy)) return;
+    if (!C.pages.every(function (n) { return C.pg[n] && C.pg[n].done; })) return;
+    if (!C.pages.some(function (n) { var w = C.pg[n].words; return !(w && w.method === 'pdf'); })) return;
+    C.autoRead = true;
+    var kept = keepGet('read:' + C.src.pdfUrl + '#' + C.pages.join(','));
+    if (kept && kept.body) { C.read = { busy: false, err: '', body: kept.body, title: kept.title || '', continues: !!kept.continues, truncated: !!kept.truncated, kept: true }; C.mode = 'read'; compute(); paint(); return; }
+    reRead();
   }
   function go(n) {
     if (n < 1 || (C.max && n > C.max)) return;
@@ -669,6 +741,7 @@
     if (i >= 0) { if (C.pages.length > 1) C.pages.splice(i, 1); }
     else { C.pages.push(n); C.pages.sort(function (a, b) { return a - b; }); }
     if (C.mode === 'read') { C.mode = 'pdf'; C.read = null; }
+    C.autoRead = false;   // v1.0.3: the new set of pages may need reading
     C.match.sig = '';
     Promise.resolve(loadPage(n)).then(function () { if (C) { compute(); runMatch(); paint(); } });
     var fp = pairOf(n); if (fp) fp.forEach(loadPage);   // v1.0.2
@@ -684,6 +757,7 @@
         if (C !== mine) return;
         if (!String(r.body || '').replace(/<[^>]*>/g, '').trim()) { C.read = { busy: false, err: 'The Transcriber found no article text on ' + pagesWords() + '.' }; paint(); return; }
         C.read = { busy: false, err: '', body: r.body, title: r.title || '', continues: !!r.continues, truncated: !!r.truncated };
+        keepSet('read:' + C.src.pdfUrl + '#' + C.pages.join(','), { body: r.body, title: r.title || '', continues: !!r.continues, truncated: !!r.truncated, at: Date.now() });   // v1.0.3
         C.mode = 'read'; compute(); paint();
       })
       .catch(function (e) { if (C !== mine) return; C.read = { busy: false, err: 'Could not re-read from print: ' + ((e && e.message) || e) + '. Nothing changed.' }; paint(); });
@@ -780,11 +854,15 @@
     if (done) {
       var mine = units().filter(function (u) { return u.parts.some(function (q) { return shown.indexOf(q.n) >= 0; }); });
       var split = !sp && mine.some(function (u) { return u.parts.length > 1; });
-      if (shown.some(function (x) { return C.pg[x].flat; })) note = 'This page is one picture (a scan), so its photo boxes cannot be found. Draw a box around a photo to add it.';
+      var flatPg = shown.filter(function (x) { return C.pg[x].flat; });
+      if (flatPg.some(function (x) { return C.pg[x].ai === 'busy'; })) note = (sp ? 'These pages are' : 'This page is') + ' one picture, so AI is finding the photos on it\u2026';
+      else if (flatPg.some(function (x) { return C.pg[x].ai === 'err'; })) note = 'This page is one picture and AI could not find its photos (' + flatPg.map(function (x) { return C.pg[x].aiErr; }).filter(Boolean)[0] + '). Draw a box around a photo to add it.';
+      else if (flatPg.length && !mine.length) note = 'This page is one picture and AI found no photos on it. Draw a box around a photo to add it.';
       else if (pg.boxErr) note = 'The photo boxes could not be found: ' + pg.boxErr + '.';
       else if (!mine.length) note = 'No photos are placed on ' + (sp ? 'these pages.' : 'this page.');
       else if (!shown.some(function (x) { return C.pages.indexOf(x) >= 0; })) note = 'This page is not one of the article’s pages. Its photos are not counted.';
-      else note = (split ? 'A photo here runs across the gutter: tick Show the spread to see it whole. ' : '') +
+      else note = (flatPg.length ? 'Photos found by AI (the page is one picture): box edges are approximate. ' : '') +
+        (split ? 'A photo here runs across the gutter: tick Show the spread to see it whole. ' : '') +
         (C.match.busy ? 'Matching the photos by look…'
           : (C.match.blocked ? 'Some photos could not be compared by look. Click a tag to set it. ' : '') + 'Click a tag to change it. Tags show here only; they are not saved.');
     }
@@ -849,7 +927,7 @@
   function photoFig(p, img) {
     var k = boxOfPhoto(p.id), where = '';
     if (k) where = ' \u00B7 ' + unitLabel(k);
-    else if (C.match.state === 'done') where = ' · not found in print';
+    else if (C.match.state === 'done' && allBoxes().length) where = ' \u00B7 not found in print';   // v1.0.3: only when there were boxes to look in
     return '<div class="ixpc-fig ' + (p.role === 'main' ? 'is-main' : 'is-body') + '">' + img +
       '<span class="ixpc-ftag">' + esc(cardWords(p) + where) + '</span></div>';
   }
@@ -965,10 +1043,13 @@
     var cm = C.cmp || { changes: [] }, n = cm.changes.length + (cm.head && cm.head.differs ? 1 : 0);
     var notUsed = allBoxes().filter(function (x) { var t = tagOf(x.k); return !t.hidden && !t.photo; }).length;
     var loading = C.pages.some(function (p) { return !(C.pg[p] && C.pg[p].done); });
-    var src = C.mode === 'read' ? 'Words read by the Transcriber' : 'Words from the PDF';
+    var reading = !!(C.read && C.read.busy), noWords = !cm.pt || !cm.pt.length;   // v1.0.3
+    var src = C.mode === 'read' ? 'Words read by the Transcriber' + (C.read && C.read.kept ? ' (kept from an earlier read)' : '') : 'Words from the PDF';
+    var aiBusy = C.pages.some(function (p) { return C.pg[p] && C.pg[p].ai === 'busy'; });
     var parts = [
-      loading ? '<b>Reading the pages…</b>' : '<b>' + (n === 0 ? 'No word changes from print' : n + ' word change' + (n === 1 ? '' : 's') + ' from print') + '</b>',
-      loading ? '<span>Finding photos\u2026</span>'
+      loading ? '<b>Reading the pages\u2026</b>' : reading ? '<b>Reading the print words\u2026</b>' : noWords ? '<b>Printed words not compared</b>'
+        : '<b>' + (n === 0 ? 'No word changes from print' : n + ' word change' + (n === 1 ? '' : 's') + ' from print') + '</b>',
+      (loading || aiBusy) ? '<span>Finding photos\u2026</span>'
         : !allBoxes().length ? '<b>No photo boxes found on ' + esc(C.pages.map(pageLabel).join(' or ')) + '</b>'
         : C.match.state === 'done' ? '<b>' + (notUsed === 0 ? 'Every print photo is used' : notUsed + ' print photo' + (notUsed === 1 ? '' : 's') + ' not used') + '</b>' : '<span>Matching photos\u2026</span>',
       '<span>' + esc((C.pages.length > 1 ? 'Pages read: ' : 'Page read: ') + C.pages.map(function (p) { return printedOf(p) || p; }).join(' and ')) + '</span>',
