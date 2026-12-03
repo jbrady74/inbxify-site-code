@@ -1,7 +1,20 @@
-/* ix-print-compare-v1.0.3.js */
+/* ix-print-compare-v1.0.4.js */
 /* ============================================================
-   ix-print-compare-v1.0.3.js
+   ix-print-compare-v1.0.4.js
    INBXIFY · ix component series · COMPARE WITH PRINT (full screen)
+
+   v1.0.4 (2 Dec 2026, A5b Test 1, Bhatia Family: the couple photo tagged Not used, the swing photo "runs onto
+     p.9", and the body past p.8 all underlined) — SIX FIXES.
+     · The page goes to the AI at a size it keeps (within its pixel limit), so its box positions are true;
+       v1.0.3's page was shrunk by the AI first, which put every box high and short. Kept boxes are read anew.
+     · AI boxes are snapped: around each one, nearby positions and sizes are tried against the article's photos;
+       a match sets the tag and moves the box to where the photo is.
+     · Two boxes join across the gutter only when the picture continues across it (the strips either side of
+       the fold match).
+     · Body text before or after the matched print (more than 25 words) is not compared, not marked "not in
+       print": it is past the pages read. A note says how many words.
+     · Compare follows the article: when the read says it continues, or the end of the body is past the pages
+       read, the next page is added and read again by itself, up to 3 pages.
 
    v1.0.3 (2 Dec 2026, A5b Test 1 on Wyckoff Living December: the PDF is FLATTENED, each page one picture with
      no text). Ruled by Jeff, 2 Dec:
@@ -108,8 +121,8 @@
   'use strict';
   if (window.IxPrintCompare) return;
 
-  var VERSION = '1.0.3';
-  var FILE = 'ix-print-compare-v1.0.3.js';
+  var VERSION = '1.0.4';
+  var FILE = 'ix-print-compare-v1.0.4.js';
   var TAG = '[ix-print-compare v' + VERSION + ']';
 
   var HC = {
@@ -118,7 +131,8 @@
     band: [0.85, 1.18], longRun: 60,          // HC-PC-3
     contRe: /^continued (on|from) (page|p\.?)\s*\d+/i,
     uploadedPages: 6,                         // HC-PC-4
-    ai: { model: 'claude-sonnet-4-6', width: 1000, maxTokens: 1200 },   // HC-PC-6 photo boxes on a flattened page
+    ai: { model: 'claude-sonnet-4-6', maxPx: 1100000, maxEdge: 1560, maxTokens: 1200 },   // HC-PC-6 photo boxes on a flattened page; kept under the AI's own resize limit
+    tailRun: 25, extendMax: 3,                // HC-PC-3 unread body text; pages Compare may add by itself
     keep: 'ixpc:'                             // HC-PC-7 localStorage prefix for kept AI answers
   };
   function keepGet(k) { try { var v = window.localStorage.getItem(HC.keep + k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
@@ -287,13 +301,23 @@
   // Ops -> changes. A run of printed words is shown as cut only when it sits inside the matched text, is not
   // long (another story), is body-sized (not a caption, headline or folio) and is not a "continued" line.
   function changesOf(ops, pt, artLen, useSize) {
+    // v1.0.4 — a match only counts as the edge of the matched text when it is part of a run of 3 or more; a stray
+    // "the" or "and" in a neighbouring story before or after it is not a match.
+    var runs = [], ri = 0;
+    while (ri < ops.length) { if (ops[ri].t !== '=') { ri++; continue; } var rs = ri; while (ri < ops.length && ops[ri].t === '=') ri++; runs.push([rs, ri - 1]); }
+    var strong = runs.filter(function (r) { return r[1] - r[0] >= 2; });
+    if (strong.length) {
+      var fS = strong[0][0], lS = strong[strong.length - 1][1], clean = [];
+      ops.forEach(function (o, i) { if (o.t === '=' && (i < fS || i > lS)) { clean.push({ t: '-', p: o.p }); clean.push({ t: '+', a: o.a }); } else clean.push(o); });
+      ops = clean;
+    }
     var eqH = [];
     ops.forEach(function (o) { if (o.t === '=' && pt[o.p].h) eqH.push(pt[o.p].h); });
     eqH.sort(function (x, y) { return x - y; });
     var bodyH = eqH.length ? eqH[eqH.length >> 1] : 0;
     var firstEq = -1, lastEq = -1;
     ops.forEach(function (o, i) { if (o.t === '=') { if (firstEq < 0) firstEq = i; lastEq = i; } });
-    var out = [], hidden = 0, i = 0, nextA = 0;
+    var out = [], hidden = 0, i = 0, nextA = 0, unread = [], tail = 0;
     while (i < ops.length) {
       if (ops[i].t === '=') { nextA = ops[i].a + 1; i++; continue; }
       var cuts = [], adds = [], start = i;
@@ -310,9 +334,15 @@
       var words = cuts.map(function (p) { return pt[p].s; }).join(' ');
       if (show && HC.contRe.test(words)) show = false;
       if (!show) { hidden += cuts.length; cuts = []; words = ''; }
+      // v1.0.4 — body text before or after everything that matched: not on the pages read, so not compared
+      if (adds.length > HC.tailRun && (firstEq < 0 || start < firstEq || start > lastEq)) {
+        adds.forEach(function (a) { unread.push(a); });
+        if (firstEq >= 0 && start > lastEq) tail += adds.length;
+        adds = [];
+      }
       if (cuts.length || adds.length) out.push({ id: 'c' + (out.length + 1), cuts: cuts, words: words, adds: adds, anchor: adds.length ? adds[0] : anchor, after: anchor });
     }
-    return { list: out, hidden: hidden, matched: eqH.length || ops.filter(function (o) { return o.t === '='; }).length };
+    return { list: out, hidden: hidden, unread: unread, tail: tail, matched: eqH.length || ops.filter(function (o) { return o.t === '='; }).length };
   }
 
   /* ── compare: headline and body ──────────────────────────── */
@@ -335,13 +365,13 @@
     root.innerHTML = art.bodyHtml || '';
     var at = domTokens(root);
     var ops = pt.length ? diff(pt.map(function (t) { return t.n; }), at.map(function (t) { return t.n; })) : [];
-    var ch = pt.length ? changesOf(ops, pt, at.length, C.mode === 'pdf') : { list: [], hidden: 0, matched: 0 };
+    var ch = pt.length ? changesOf(ops, pt, at.length, C.mode === 'pdf') : { list: [], hidden: 0, matched: 0, unread: [], tail: 0 };
     // the headline: its own small compare
     var ht = headlineTokens(), nt = plainTokens(art.name || '');
     var hops = ht.length ? diff(ht.map(function (t) { return t.n; }), nt.map(function (t) { return t.n; })) : [];
     var hdiff = hops.some(function (o) { return o.t !== '='; });
     C.cmp = {
-      pt: pt, at: at, ops: ops, changes: ch.list, hidden: ch.hidden, matched: ch.matched,
+      pt: pt, at: at, ops: ops, changes: ch.list, hidden: ch.hidden, matched: ch.matched, unread: ch.unread, tail: ch.tail,
       noWords: noWords || [], head: { print: ht.map(function (t) { return t.s; }).join(' '), ops: hops, nt: nt, ht: ht, differs: hdiff }
     };
   }
@@ -483,6 +513,9 @@
           if (b.x > 0.03 || used[boxKey(pr[1], b.id)] || used[boxKey(pr[0], a.id)]) return;
           var ov = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
           if (ov < 0.6 * Math.min(a.h, b.h)) return;
+          var gk = boxKey(pr[0], a.id) + '+' + boxKey(pr[1], b.id), gv = C.gut[gk];   // v1.0.4: does the picture continue?
+          if (gv === undefined) { checkGutter(gk, pr, a, b); return; }
+          if (!gv) return;
           used[boxKey(pr[0], a.id)] = used[boxKey(pr[1], b.id)] = 1;
           out.push({ k: boxKey(pr[0], a.id) + '+' + boxKey(pr[1], b.id), parts: [{ n: pr[0], b: a }, { n: pr[1], b: b }] });
         });
@@ -493,6 +526,34 @@
     });
     out.forEach(function (u) { u.counted = u.parts.some(function (x) { return C.pages.indexOf(x.n) >= 0; }); });
     return out;
+  }
+  // v1.0.4 — the strips either side of the fold must match for two boxes to be one photo.
+  function checkGutter(gk, pr, a, b) {
+    if (C.gut[gk] !== undefined || C.gutBusy[gk]) return;
+    var pl = C.pg[pr[0]], prr = C.pg[pr[1]];
+    if (!(pl && pl.img && prr && prr.img)) return;
+    C.gutBusy[gk] = true;
+    var mine = C;
+    Promise.all([loadImg(pl.img), loadImg(prr.img)]).then(function (ims) {
+      if (C !== mine) return;
+      var y0 = Math.max(a.y, b.y), y1 = Math.min(a.y + a.h, b.y + b.h), N = 48;
+      var strip = function (im, left) {
+        var W = im.naturalWidth, H = im.naturalHeight, sw = Math.max(2, Math.round(W * 0.01));
+        var cv = document.createElement('canvas'); cv.width = 1; cv.height = N;
+        cv.getContext('2d').drawImage(im, left ? 0 : W - sw, y0 * H, sw, Math.max(1, (y1 - y0) * H), 0, 0, 1, N);
+        var d = cv.getContext('2d').getImageData(0, 0, 1, N).data, g = [], c = [];
+        for (var i = 0; i < N; i++) { g.push(0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]); c.push(d[i * 4], d[i * 4 + 1], d[i * 4 + 2]); }
+        return { g: g, c: c };
+      };
+      var L = strip(ims[0], false), R = strip(ims[1], true);
+      var st = function (v) { var m = v.reduce(function (x, y) { return x + y; }, 0) / v.length, q = 0; v.forEach(function (x) { q += (x - m) * (x - m); }); return { m: m, s: Math.sqrt(q / v.length) }; };
+      var sl = st(L.g), sr = st(R.g), ncc = 0;
+      for (var i = 0; i < N; i++) ncc += (L.g[i] - sl.m) * (R.g[i] - sr.m);
+      ncc /= N * Math.max(1e-6, sl.s * sr.s);
+      var cd = 0; for (i = 0; i < L.c.length; i++) cd += Math.abs(L.c[i] - R.c[i]); cd /= L.c.length;
+      C.gut[gk] = sl.s > 6 && sr.s > 6 && ncc > 0.5 && cd < 35;
+    }).catch(function () { if (C === mine) C.gut[gk] = false; })
+      .then(function () { if (C !== mine) return; delete C.gutBusy[gk]; C.match.sig = ''; runMatch(); paint(); });
   }
   function allBoxes() { return units().filter(function (u) { return u.counted; }); }
   function unitByKey(k) { return units().filter(function (u) { return u.k === k; })[0] || null; }
@@ -517,7 +578,42 @@
       if (C !== mine) return;
       var phIm = r[0], pgIm = {}, blocked = false, pairs = [];
       r[1].forEach(function (x) { pgIm[x[0]] = x[1]; });
+      var psCache = {};
+      var phSigs = function (j, ar) {   // the photo's crops at the box's shape, kept per shape
+        var key = j + '|' + Math.round(ar * 20);
+        return psCache[key] || (psCache[key] = photoSigs(phIm[j], ar));
+      };
       bx.forEach(function (x) {
+        var q0 = x.parts[0];
+        if (x.parts.length === 1 && q0.b.ai && pgIm[q0.n]) {   // v1.0.4 — an AI box: try nearby places and sizes
+          var im = pgIm[q0.n], W = im.naturalWidth, H = im.naturalHeight, b = q0.b, regs = [];
+          [-0.1, 0, 0.1].forEach(function (dl) { [-0.1, 0, 0.1, 0.25].forEach(function (dr) {
+            [-0.2, -0.1, 0, 0.1, 0.2].forEach(function (dt) { [-0.1, 0, 0.15, 0.3, 0.45].forEach(function (db) {
+              var l = Math.max(0, b.x + dl * b.w), r = Math.min(1, b.x + b.w + dr * b.w);
+              var t = Math.max(0, b.y + dt * b.h), bt = Math.min(1, b.y + b.h + db * b.h);
+              if (r - l > 0.04 && bt - t > 0.04) regs.push({ x: l, y: t, w: r - l, h: bt - t });
+            }); });
+          }); });
+          var rs = [];
+          regs.forEach(function (rg) { try { rs.push({ rg: rg, s: sig(im, rg.x * W, rg.y * H, rg.w * W, rg.h * H), ar: (rg.w * W) / Math.max(1, rg.h * H) }); } catch (e) {} });
+          ph.forEach(function (p, j) {
+            if (!phIm[j]) return;
+            var best = 0, bestR = null, scored = [], base = 0;
+            try {
+              rs.forEach(function (c) {
+                var v = 0; phSigs(j, c.ar).forEach(function (ps) { v = Math.max(v, score(c.s, ps)); });
+                scored.push({ rg: c.rg, v: v });
+                if (c.rg.x === b.x && c.rg.y === b.y && c.rg.w === b.w && c.rg.h === b.h) base = v;
+                if (v > best) best = v;
+              });
+            } catch (e) { blocked = true; return; }
+            // the largest region within 0.03 of the best (a crop inside the photo scores alike but is not the photo)
+            scored.filter(function (c) { return c.v >= best - 0.03; }).forEach(function (c) { if (!bestR || c.rg.w * c.rg.h > bestR.w * bestR.h) bestR = c.rg; });
+            if (best - base < 0.03) bestR = null;   // no clear gain: leave the box where the AI put it
+            pairs.push({ k: x.k, id: p.id, s: best, snap: bestR, part: q0 });
+          });
+          return;
+        }
         var cv = unitCanvas(x, pgIm); if (!cv) return;
         var bs;
         try { bs = sig(cv, 0, 0, cv.width, cv.height); } catch (e) { return; }
@@ -525,7 +621,7 @@
         ph.forEach(function (p, j) {
           if (!phIm[j]) return;
           var best = 0;
-          try { photoSigs(phIm[j], ar).forEach(function (s) { best = Math.max(best, score(bs, s)); }); } catch (e) { blocked = true; return; }
+          try { phSigs(j, ar).forEach(function (s) { best = Math.max(best, score(bs, s)); }); } catch (e) { blocked = true; return; }
           pairs.push({ k: x.k, id: p.id, s: best });
         });
       });
@@ -536,6 +632,10 @@
         if (pr.s < HC.match || byBox[pr.k] || usedPh[pr.id]) return;
         var t = C.tags[pr.k]; if (t && !t.auto) return;
         byBox[pr.k] = pr.id; usedPh[pr.id] = 1;
+        if (pr.snap && pr.part) {   // v1.0.4 — the AI box moves to where the photo is, and is kept so
+          var bb = pr.part.b; bb.x = pr.snap.x; bb.y = pr.snap.y; bb.w = pr.snap.w; bb.h = pr.snap.h; bb.snapped = true;
+          var pgS = C.pg[pr.part.n]; if (pgS && pgS.flat) keepSet('boxes2:' + C.src.pdfUrl + '#' + pr.part.n, { boxes: pgS.boxes, at: Date.now() });
+        }
       });
       C.match = { sig: sig0, busy: false, state: 'done', blocked: blocked };
       autoTags(byBox);
@@ -670,20 +770,22 @@
         if (C.pages.indexOf(n) >= 0) compute();
         runMatch();   // v1.0.2: a facing page can complete a gutter photo
         autoRead();   // v1.0.3
+        maybeExtend();   // v1.0.4
         paint();
       });
     return pg.p;
   }
   /* v1.0.3 — a flattened page: one AI read finds its photo boxes (kept per PDF and page). */
   function aiBoxes(n) {
-    var pg = C.pg[n], key = 'boxes:' + C.src.pdfUrl + '#' + n, kept = keepGet(key);
+    var pg = C.pg[n], key = 'boxes2:' + C.src.pdfUrl + '#' + n, kept = keepGet(key);   // v1.0.4: boxes2, the v1.0.3 boxes were shifted
     if (kept && Array.isArray(kept.boxes)) { pg.boxes = kept.boxes; pg.ai = 'done'; return; }
     var proxy = (window.TA_CONFIG && window.TA_CONFIG.anthropicProxy) || '';
     if (!proxy) { pg.ai = 'err'; pg.aiErr = 'the AI is not set up on this page (no TA_CONFIG.anthropicProxy)'; return; }
     pg.ai = 'busy';
     var mine = C;
     loadImg(pg.img).then(function (im) {
-      var W = HC.ai.width, H = Math.round(im.naturalHeight * W / im.naturalWidth);
+      var ar = im.naturalHeight / Math.max(1, im.naturalWidth);
+      var W = Math.floor(Math.min(Math.sqrt(HC.ai.maxPx / ar), HC.ai.maxEdge, HC.ai.maxEdge / ar)), H = Math.round(W * ar);
       var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
       cv.getContext('2d').drawImage(im, 0, 0, W, H);
       var b64 = cv.toDataURL('image/jpeg', 0.85).split(',')[1];
@@ -718,6 +820,18 @@
       paint();
     });
   }
+  // v1.0.4 — the article goes on past the pages read: add the next page, up to HC.extendMax, and read again.
+  function maybeExtend() {
+    if (!C || C.extending || (C.extend || 0) >= HC.extendMax || (C.read && C.read.busy)) return;
+    if (!C.pages.every(function (n) { return C.pg[n] && C.pg[n].done; })) return;
+    var goesOn = (C.cmp && C.cmp.tail > HC.tailRun) || (C.mode === 'read' && C.read && C.read.continues);
+    if (!goesOn) return;
+    var next = Math.max.apply(null, C.pages) + 1;
+    if (C.max && next > C.max) return;
+    C.extend = (C.extend || 0) + 1; C.extending = true;
+    paint();
+    setTimeout(function () { if (!C) return; C.extending = false; togglePage(next); }, 0);
+  }
   // v1.0.3 — a compared page has no words in the PDF: read the print once, by itself.
   function autoRead() {
     if (C.autoRead || C.mode === 'read' || (C.read && C.read.busy)) return;
@@ -725,7 +839,7 @@
     if (!C.pages.some(function (n) { var w = C.pg[n].words; return !(w && w.method === 'pdf'); })) return;
     C.autoRead = true;
     var kept = keepGet('read:' + C.src.pdfUrl + '#' + C.pages.join(','));
-    if (kept && kept.body) { C.read = { busy: false, err: '', body: kept.body, title: kept.title || '', continues: !!kept.continues, truncated: !!kept.truncated, kept: true }; C.mode = 'read'; compute(); paint(); return; }
+    if (kept && kept.body) { C.read = { busy: false, err: '', body: kept.body, title: kept.title || '', continues: !!kept.continues, truncated: !!kept.truncated, kept: true }; C.mode = 'read'; compute(); paint(); maybeExtend(); return; }
     reRead();
   }
   function go(n) {
@@ -743,7 +857,7 @@
     if (C.mode === 'read') { C.mode = 'pdf'; C.read = null; }
     C.autoRead = false;   // v1.0.3: the new set of pages may need reading
     C.match.sig = '';
-    Promise.resolve(loadPage(n)).then(function () { if (C) { compute(); runMatch(); paint(); } });
+    Promise.resolve(loadPage(n)).then(function () { if (C) { compute(); runMatch(); autoRead(); paint(); maybeExtend(); } });   // v1.0.4: a page already read as a facing page does not load again
     var fp = pairOf(n); if (fp) fp.forEach(loadPage);   // v1.0.2
     compute(); paint();
   }
@@ -759,6 +873,7 @@
         C.read = { busy: false, err: '', body: r.body, title: r.title || '', continues: !!r.continues, truncated: !!r.truncated };
         keepSet('read:' + C.src.pdfUrl + '#' + C.pages.join(','), { body: r.body, title: r.title || '', continues: !!r.continues, truncated: !!r.truncated, at: Date.now() });   // v1.0.3
         C.mode = 'read'; compute(); paint();
+        maybeExtend();   // v1.0.4
       })
       .catch(function (e) { if (C !== mine) return; C.read = { busy: false, err: 'Could not re-read from print: ' + ((e && e.message) || e) + '. Nothing changed.' }; paint(); });
   }
@@ -943,8 +1058,12 @@
         '<button type="button" class="ixpc-use" data-pc-reread>Re-read from print</button></div>';
     }
     if (C.read && C.read.err) warn += '<div class="ixpc-banner is-bad">' + esc(C.read.err) + '</div>';
+    if (C.cmp && C.cmp.unread && C.cmp.unread.length) {   // v1.0.4
+      warn += '<div class="ixpc-banner">' + C.cmp.unread.length + ' words of the body are not on ' + esc(pagesWords()) + ', so they were not compared' +
+        (C.extending ? '. Adding the next page\u2026' : C.extend >= HC.extendMax ? '. Turn to the page they are on and click \u201C+ compare this page too\u201D.' : '.') + '</div>';
+    }
     if (C.mode === 'read' && C.read && C.read.truncated) warn += '<div class="ixpc-banner">The reader ran out of room before the end of the article, so the end is not compared.</div>';
-    if (C.mode === 'read' && C.read && C.read.continues) warn += '<div class="ixpc-banner">The article goes on past ' + esc(pagesWords()) + '. Turn to the page it continues on and click “+ compare this page too”.</div>';
+    if (C.mode === 'read' && C.read && C.read.continues && (C.extend || 0) >= HC.extendMax) warn += '<div class="ixpc-banner">The article goes on past ' + esc(pagesWords()) + '. Turn to the page it continues on and click “+ compare this page too”.</div>';
     return warn +
       headHtml() +
       (a.subtitle ? '<p class="ixpc-a-sub">' + esc(a.subtitle) + '</p>' : '') +
@@ -1130,6 +1249,7 @@
       mode: 'pdf', read: null, tags: {}, match: { sig: '', busy: false, state: 'idle', blocked: false },
       view: 'page', pv: { asked: false, busy: false, html: '', err: '', shown: '' },
       menu: null, addFor: null, pp: null, applied: 0, nextIdx: -1, cmp: null, art: art, spread: false, spreadImg: {},
+      gut: {}, gutBusy: {}, extend: 0, extending: false, phSig: {},
       base: { name: art.name || '', bodyHtml: art.bodyHtml || '' }
     };
     C.pages = C.model.pages.slice();
