@@ -1,4 +1,9 @@
-// ix-ads-board-v1.0.21.js
+// ix-ads-board-v1.0.22.js
+// v1.0.22 (3 Dec 2026, Ad Maker Build S9 · Test 2) — CSS stays v1.0.20. NOT APPROVED PROOFS SHOW UNDER OTHER VERSIONS.
+//   Jeff (3 Dec): after Doug's page saved "… v2 · Proof B" as Not approved, it was nowhere on the board. A version in
+//   state 'idea' (ix-sales: approval "Not approved") was given its badge, words and Edit in Ad Maker in v1.0.19, but
+//   Other versions listed only 'ready' and 'earlier', so it was never drawn. Other versions now has three parts in
+//   order: Approved, in inventory · Not approved, kept for ideas · Archived; the tab's count includes Not approved.
 // v1.0.21 (3 Dec 2026, Ad Maker Build S8 · Test 5b) — CSS v1.0.20. A PROOF SET IS ONE SAVE. Jeff saw three proofs in the
 //   resend pop-up: an older "· Proof B" from an earlier set had the same name as the new set. Proofs now count as one set
 //   only when they share the name and were saved within SET_WINDOW_MIN minutes of each other (HC-P-AMS8-6).
@@ -227,7 +232,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.21', CSS_VERSION = '1.0.20', FILE = 'ix-ads-board-v' + VERSION + '.js';
+  var VERSION = '1.0.22', CSS_VERSION = '1.0.20', FILE = 'ix-ads-board-v' + VERSION + '.js';
   var SH = ['banner', 'sidebar', 'splash', 'text'];                        // HC-P-PP8-8
   var MAKES = { banner: 1, sidebar: 1, splash: 1, text: 1 };   // v1.0.17 · HC-P-AMS7-2: the shapes Ad Maker makes
   var SHN = { banner: 'Banner', sidebar: 'Sidebar', splash: 'Splash', text: 'Text ad' };
@@ -262,9 +267,9 @@
     noteLabel: 'What should change? inbxify sees this note.',
     notePh: 'For example: use the new logo, make the phone number bigger',
     noteNeed: 'Add a note before you save.',
-    rail: { current: 'Current versions', process: 'Pending versions', ready: 'Approved, in inventory', other: 'Other versions', archived: 'Archived' },
+    rail: { current: 'Current versions', process: 'Pending versions', ready: 'Approved, in inventory', idea: 'Not approved, kept for ideas', other: 'Other versions', archived: 'Archived' },
     notSoldShort: 'Not sold', noRunShort: 'Nothing running yet',
-    colNone: { process: 'Nothing pending.', ready: 'None in inventory.', archived: 'None archived.' },
+    colNone: { process: 'Nothing pending.', ready: 'None in inventory.', idea: 'None kept for ideas.', archived: 'None archived.' },
     linkOut: 'Approval link out: good until {until}', linkOpened: 'Opened {on}', linkNotOpened: 'Not opened yet', copyLink: 'Copy link', copied: 'Link copied.', copyFail: 'Could not copy. The link is: {url}',
     answeredBox: '{who} answered on {on}.',
     save: { n1: '1 change to save', n: '{n} changes to save', need: 'A send-back needs a note.', save: 'Save', saving: 'Saving your changes…',
@@ -707,9 +712,9 @@
       var all = []; SH.forEach(function (sh) { vOf(c, sh).forEach(function (v) { all.push({ v: v, sh: sh }); }); });
       var pend = all.filter(function (x) { return ['needs', 'unsent', 'answered', 'adv', 'back'].indexOf(x.v.state) > -1; });
       var hot = pend.some(function (x) { return IX ? x.v.state === 'back' : (x.v.state === 'needs' || x.v.state === 'answered'); });
-      var ready = all.filter(function (x) { return x.v.state === 'ready'; }), old = all.filter(function (x) { return x.v.state === 'earlier'; });
+      var ready = all.filter(function (x) { return x.v.state === 'ready'; }), old = all.filter(function (x) { return x.v.state === 'earlier'; }), idea = all.filter(function (x) { return x.v.state === 'idea'; });   // v1.0.22: Not approved
       var tab = S.tab[c.id] || (pend.length ? 'process' : 'current');
-      var th = '<div class="ps-ad-tabs" role="tablist">' + [['current', W.rail.current, ''], ['process', W.rail.process, pend.length ? perShape(pend) : ''], ['other', W.rail.other, (ready.length + old.length) ? perShape(ready.concat(old)) : '']].map(function (t) {
+      var th = '<div class="ps-ad-tabs" role="tablist">' + [['current', W.rail.current, ''], ['process', W.rail.process, pend.length ? perShape(pend) : ''], ['other', W.rail.other, (ready.length + idea.length + old.length) ? perShape(ready.concat(idea, old)) : '']].map(function (t) {
         return '<button type="button" role="tab" class="ps-ad-tab' + (tab === t[0] ? ' on' : '') + (t[0] === 'process' && hot ? ' hot' : '') + '" aria-selected="' + (tab === t[0]) + '" data-tab="' + esc(c.id) + '|' + t[0] + '">' + esc(t[1]) + (t[2] ? ' <span class="cnt">' + t[2] + '</span>' : '') + '</button>'; }).join('') + '<span class="sp"></span>' +
         (IX ? '' : '<button type="button" class="ix-btn ix-btn--secondary ps-ad-reqbtn" data-reqopen="' + esc(c.id) + '">' + PLUS + esc(W.req.button) + '</button>') + '</div>';
       var body;
@@ -721,6 +726,7 @@
         body = lh + (pend.length ? '<div class="ps-ad-grid' + (S.send || S.del ? ' sending' : '') + '">' + pend.map(function (x) { return vCard(c, x.sh, x.v); }).join('') + '</div>' : '<div class="ps-ad-quiet">' + esc(W.colNone.process) + '</div>');
       } else {
         body = '<div class="ps-ad-sub">' + esc(W.rail.ready) + (ready.length ? ' <span>· ' + perShape(ready) + '</span>' : '') + '</div>' + (ready.length ? '<div class="ps-ad-grid' + (S.del ? ' sending' : '') + '">' + ready.map(function (x) { return vCard(c, x.sh, x.v, { badge: false }); }).join('') + '</div>' : '<div class="ps-ad-quiet">' + esc(W.colNone.ready) + '</div>') +
+          '<div class="ps-ad-sub">' + esc(W.rail.idea) + (idea.length ? ' <span>· ' + perShape(idea) + '</span>' : '') + '</div>' + (idea.length ? '<div class="ps-ad-grid' + (S.del ? ' sending' : '') + '">' + idea.map(function (x) { return vCard(c, x.sh, x.v, { badge: false }); }).join('') + '</div>' : '<div class="ps-ad-quiet">' + esc(W.colNone.idea) + '</div>') +
           '<div class="ps-ad-sub">' + esc(W.rail.archived) + (old.length ? ' <span>· ' + perShape(old) + '</span>' : '') + '</div>' + (old.length ? '<div class="ps-ad-grid' + (S.del ? ' sending' : '') + '">' + old.map(function (x) { return vCard(c, x.sh, x.v, { badge: false }); }).join('') + '</div>' : '<div class="ps-ad-quiet">' + esc(W.colNone.archived) + '</div>');
       }
       return th + '<div class="ps-ad-tabbody" role="tabpanel">' + (IX && S.gone && S.gone.cust === c.id ? goneHTML() : '') + body + '</div>';   // v1.0.7: the notice sits where the work is
