@@ -1,7 +1,15 @@
-// ps-review-v1.0.16.js
+// ps-review-v1.0.17.js
 // ============================================================
 // INBXIFY · the advertiser review page (www.inbxify.com/review?t=<token>)
 //
+// v1.0.17 (3 Dec 2026, Ad Maker Build S9). CSS v1.0.17. NO GUESSING ON A PROOF SET. Rulings (Jeff, 3 Dec, both pages):
+//   · Every proof needs its own clicked answer. Nothing is filled in for a proof nobody answered (replaces the 3 Dec
+//     rule that an unanswered proof counts as "Not approved, but save"). The bar counts proofs ("1 of 2 decided");
+//     Submit (Doug's page) and Send to Doug (the client's page) light up only when every proof has an answer and the
+//     set has its one pick (Approve this one to run, or use with changes).
+//   · Moving the pick clears, never moves: picking a second proof to run clears the first proof's choice; that card
+//     goes grey with "Choose again" until a choice is clicked on it. No other choice changes by itself.
+//   · The publisher's Submit plays the finish moment (ix-celebrate v1.0.0, now on the review page's list).
 // v1.0.16 (3 Dec 2026, Ad Maker Build S8 · Test 5b). CSS v1.0.16 (same rules as v1.0.15).
 //   Ruling (Jeff, 3 Dec): what the publisher's client reads must speak of the publisher (person and company), never inbxify
 //   or an unnamed "us". Client page: "tell {first} what to change"; thank-you "Thank you, Sam." with "{person} at
@@ -154,7 +162,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.16', FILE = 'ps-review-v' + VERSION + '.js';
+  var VERSION = '1.0.17', FILE = 'ps-review-v' + VERSION + '.js';
   var REC_MAX_MS = 4 * 60 * 1000;
   var BOX = null;                                                        // v1.0.2: which ad's message box is open                                        // HC-P-PP8-10
   var W = {                                                              // HC-P-PP8-9
@@ -194,6 +202,7 @@
     barWorking: 'Finish the change you are describing first.',
     barLeft: '{n} still without an answer. You can send now and {first} will see that.', barLeft1: '1 ad still without an answer. You can send now and {first} will see that.',
     yourName: 'Your name', pickOne: 'Select one',   // v1.0.14
+    again: 'Choose again: the pick moved to {name}.',   // v1.0.17
     cli: { left: '{done} of {n} decided', ready: 'Every ad has a choice', name: 'Add your name, then send', none: 'Choose what to do with the ad' },   // v1.0.14: the bottom bar
     send: 'Send to {first}', sending: 'Sending\u2026',
     thanks: 'Thank you{name}.',   // v1.0.16
@@ -251,6 +260,7 @@
       client: { h: '{who} answered on {on}', sub: 'Their choice is filled in below. Keep it or change it, then Submit. Nothing is final until you do.',
         approve: '{name}: approve this one to run.', change: '{name}: use it, with changes first.', keep: '{name}: not approved, save for future use.', delete: '{name}: not approved, delete it.', changes: 'Changes: ' },
       failLine: '{shape}: not saved. {msg}', sendFail: 'Your decision did not send: {msg}',
+      cheerH: 'Decision sent', cheerSub: '{customer} · {n} ad{s} decided',   // v1.0.17: the finish moment
       closedH: 'This link is closed', closed: 'This ad is no longer waiting for your decision. You do not need to do anything.', closedMore: 'Questions? Write to {to}.',
       usedH: 'This link has been used', used: 'Here is what was decided{on}.', usedMore: 'If something changed, reply to the email this link came in.',
       expiredH: 'This link has expired', expired: 'Approval links work for {days} days. Ask inbxify for a new one.',
@@ -327,20 +337,21 @@
   function ready(a) { return a.kind === 'ok' || a.kind === 'keep' || a.kind === 'del' || !!a.folded; }   // v1.0.12: keep, delete
   // v1.0.9 · proof sets: items grouped as they are listed; a set is two or more of one shape
   var PICK = {};                                                         // the client's page: shape → the picked item's key
+  var AGAIN = {};                                                        // v1.0.17: key → true when its choice was cleared by a moved pick
   function setPick(key) {   // v1.0.11: a proof of a set takes the set's one choice; the others are cleared
     var it = item(key); if (!it || (it.setSize || 1) < 2) return;
-    D.items.forEach(function (o) { if (o.shape === it.shape && o.key !== key && A[o.key] && (A[o.key].kind === 'ok' || A[o.key].kind === 'chg')) { if (rec && rec.key === o.key) stopRec(); delete A[o.key]; if (BOX === o.key) BOX = null; } });
+    D.items.forEach(function (o) { if (o.shape === it.shape && o.key !== key && A[o.key] && (A[o.key].kind === 'ok' || A[o.key].kind === 'chg')) { if (rec && rec.key === o.key) stopRec(); delete A[o.key]; AGAIN[o.key] = true; if (BOX === o.key) BOX = null; } });   // v1.0.17: cleared, not moved
     PICK[it.shape] = key;
   }
   function units(items) { var out = [], seen = {}; items.forEach(function (it) { if ((it.setSize || 1) > 1) { if (seen[it.shape]) { seen[it.shape].list.push(it); return; } seen[it.shape] = { set: true, shape: it.shape, list: [it] }; out.push(seen[it.shape]); } else out.push({ set: false, it: it }); }); return out; }
   function labelOf(it) { return it.proof && (it.setSize || 1) > 1 ? fill(W.ap.set.proof, { shape: it.label || '', L: it.proof }) : (it.label || ''); }   // v1.0.10: Banner A
   function setCard(u) {   // v1.0.12: four choices on each proof; one pick a set; unanswered counts as saved
     var Q = W.set, list = u.list, pk = PICK[u.shape], chosen = pk && A[pk] && (A[pk].kind === 'ok' || A[pk].kind === 'chg') ? pk : '';
-    var tiles = list.map(function (it) { var on = chosen === it.key, k = esc(it.key), a = A[it.key], kd = a ? a.kind : chosen ? 'keep' : '';
+    var pkIt = chosen ? item(chosen) : null, tiles = list.map(function (it) { var on = chosen === it.key, k = esc(it.key), a = A[it.key], kd = a ? a.kind : '', ag = !a && AGAIN[it.key];   // v1.0.17: no guessing
       var tag = on ? '<span class="ps-rv-state ' + (a.kind === 'ok' ? 's-ok' : 's-chg') + '">' + esc(a.kind === 'ok' ? W.stApproved : W.stChanges) + '</span>' : kd === 'del' ? '<span class="ps-rv-pftag t-del">' + esc(Q.delT) + '</span>' : kd === 'keep' ? '<span class="ps-rv-pftag">' + esc(Q.keepT) + '</span>' : '';
       var b2 = function (attr, label, onv) { return '<button type="button" class="ps-rv-btn' + (onv ? '' : ' ghost') + '" ' + attr + '="' + k + '"' + (onv ? ' aria-pressed="true"' : '') + '>' + esc(label) + '</button>'; };
-      var body = on ? answerUI(it) : '<p class="ps-rv-pickone">' + esc(W.pickOne) + '</p><div class="ps-rv-answer ps-rv-four ps-rv-indent">' + b2('data-ok', Q.ok, false) + b2('data-chg', Q.chg, false) + b2('data-keep', Q.keep, kd === 'keep') + b2('data-del', Q.del, kd === 'del') + '</div>';
-      return '<div class="ps-rv-pf' + (on ? ' on' : '') + (kd === 'keep' || kd === 'del' ? ' quiet' : '') + '"><div class="ps-rv-pfh"><b>' + esc(fill(Q.proof, { L: it.proof, shape: it.label })) + '</b>' + tag + '</div>' +
+      var body = on ? answerUI(it) : (ag ? '<p class="ps-rv-againl">' + esc(fill(W.again, { name: pkIt ? fill(Q.proof, { L: pkIt.proof, shape: pkIt.label }) : '' })) + '</p>' : '') + '<p class="ps-rv-pickone">' + esc(W.pickOne) + '</p><div class="ps-rv-answer ps-rv-four ps-rv-indent">' + b2('data-ok', Q.ok, false) + b2('data-chg', Q.chg, false) + b2('data-keep', Q.keep, kd === 'keep') + b2('data-del', Q.del, kd === 'del') + '</div>';
+      return '<div class="ps-rv-pf' + (on ? ' on' : '') + (kd === 'keep' || kd === 'del' ? ' quiet' : '') + (ag ? ' again' : '') + '"><div class="ps-rv-pfh"><b>' + esc(fill(Q.proof, { L: it.proof, shape: it.label })) + '</b>' + tag + '</div>' +
         '<div class="ps-rv-stage">' + art(it) + '</div>' + body + '</div>'; }).join('');
     return '<section class="ps-rv-ad ps-rv-setcard' + (chosen ? ' chg' : '') + '"><div class="ps-rv-adhead"><h2>' + esc(fill(Q.head, { shape: list[0].label, n: list.length })) + '</h2><span class="where">' + esc(W.where[u.shape] || '') + '</span></div>' +
       '<p class="ps-rv-quiet ps-rv-setsub">' + esc(Q.sub) + '</p><div class="ps-rv-pfs s-' + esc(u.shape) + '">' + tiles + '</div></section>';
@@ -378,9 +389,11 @@
     var U = units(D.items), keys = Object.keys(A), working = keys.filter(function (k) { return !ready(A[k]); }).length;
     var isPick = function (k) { return A[k] && (A[k].kind === 'ok' || A[k].kind === 'chg'); };
     var noPick = U.filter(function (u) { return u.set && !(PICK[u.shape] && isPick(PICK[u.shape])) && u.list.some(function (x) { return A[x.key]; }); });
-    var done = U.filter(function (u) { if (!u.set) return !!(A[u.it.key] && ready(A[u.it.key])); var pk = PICK[u.shape]; return !!(pk && isPick(pk) && ready(A[pk])); }).length;
-    var all = U.length > 0 && done === U.length && !working;
-    return { units: U.length, done: done, working: working, noPick: noPick, all: all, any: keys.length > 0, can: all && !!who.trim() && !sending };
+    var done = D.items.filter(function (it) { return !!(A[it.key] && ready(A[it.key])); }).length;   // v1.0.17: every proof answered, counted one by one
+    var picks = U.every(function (u) { return !u.set || !!(PICK[u.shape] && isPick(PICK[u.shape])); });
+    var all = D.items.length > 0 && done === D.items.length && picks && !working;
+    noPick = done === D.items.length ? U.filter(function (u) { return u.set && !(PICK[u.shape] && isPick(PICK[u.shape])); }) : [];
+    return { units: D.items.length, done: done, working: working, noPick: noPick, all: all, any: keys.length > 0, can: all && !!who.trim() && !sending };
   }
   function nameCard() {   // v1.0.14: the name box sits under the ads
     return '<div class="ps-rv-namecard"><label for="ps-rv-who">' + esc(W.yourName) + '</label><input type="text" id="ps-rv-who" autocomplete="name" value="' + esc(who) + '" class="' + (who ? 'chg' : '') + '" placeholder="' + esc(fill(W.namePh, { first: first() })) + '">' + renderBar() + '</div>';   // v1.0.15: Send sits in this card
@@ -435,7 +448,7 @@
       : it0.current ? '<p class="ps-rv-quiet ps-rv-nonow">' + esc(P.running + ': ' + (it0.current.name || low)) + '</p>' : '<p class="ps-rv-quiet ps-rv-nonow">' + esc(fill(P.nothingRunning, { shape: low, customer: D.customer || '' })) + '</p>';
     var cards = list.map(function (it) {
       var a = AP[it.key] || {}, k = esc(it.key), isPick = pick === it;   // v1.0.12: four choices on each proof
-      var eff = isPick ? a.act : a.act === 'delete' ? 'delete' : (a.act === 'not-approved' || pick) ? 'not-approved' : '';   // unanswered counts as saved
+      var eff = a.act || '', ag = !a.act && AGAIN[it.key];   // v1.0.17: no guessing; a cleared choice asks again
       var tk = it.decision ? ({ 'approve-current': 'cur', 'send-back': 'chg', 'approve-hold': 'fut', 'not-approved': 'keep', 'delete': 'del' })[it.decision] : ({ 'approve-current': 'cur', 'send-back': 'chg', 'not-approved': 'keep', 'delete': 'del' })[eff] || '';
       var tag = tk ? '<span class="ps-rv-pftag t-' + tk + '">' + esc(Q.tag[tk]) + '</span>' : '';
       var opts = '';
@@ -444,8 +457,9 @@
         opts = '<div class="ps-rv-opts" role="radiogroup">' + one('approve-current', Q.cur, fill(it0.current ? Q.curSub : Q.curSubNone, { shape: low, customer: D.customer || '' })) + one('send-back', Q.chg, Q.chgSub) +
           (eff === 'send-back' ? '<div class="ps-rv-note"><label class="ps-rv-f" for="n-' + k + '">' + esc(P.noteLabel) + '</label><textarea id="n-' + k + '" data-apnote="' + k + '" placeholder="' + esc(P.notePh) + '" class="' + ((a.note || '').trim() ? 'chg' : '') + '">' + esc(a.note || '') + '</textarea></div>' : '') +
           one('not-approved', Q.keep, Q.keepSub) + one('delete', Q.del, Q.delSub) + '</div>';
+        if (ag) opts = '<p class="ps-rv-againl">' + esc(fill(W.again, { name: pick ? fill(Q.proof, { L: pick.proof, shape: pick.label }) : '' })) + '</p>' + opts;
       }
-      return '<div class="ps-rv-pf' + (tk === 'cur' || tk === 'chg' ? ' on' : '') + (tk === 'keep' || tk === 'del' ? ' quiet' : '') + '"><div class="ps-rv-pfh"><b>' + esc(fill(Q.proof, { L: it.proof, shape: it.label })) + '</b>' + tag + '</div><div class="ps-rv-stage">' + art(it) + '</div>' + opts + '</div>';
+      return '<div class="ps-rv-pf' + (tk === 'cur' || tk === 'chg' ? ' on' : '') + (tk === 'keep' || tk === 'del' ? ' quiet' : '') + (ag ? ' again' : '') + '"><div class="ps-rv-pfh"><b>' + esc(fill(Q.proof, { L: it.proof, shape: it.label })) + '</b>' + tag + '</div><div class="ps-rv-stage">' + art(it) + '</div>' + opts + '</div>';
     }).join('');
     var staged = '';   // v1.0.10: one Submit, in the bar at the bottom
     return '<section class="ps-rv-ad ps-rv-setcard' + (pick ? ' chg' : '') + '"><div class="ps-rv-adhead"><h2>' + esc(fill(Q.head, { shape: it0.label, n: list.length })) + '</h2><span class="where">' + esc(W.where[u.shape] || '') + '</span></div>' +
@@ -472,14 +486,16 @@
   function apBar() {   // v1.0.10: one bar fixed along the bottom; Submit lights up when every ad has a choice
     var P = W.ap, S0 = apState();
     var what = S0.can ? P.barReady : S0.units === 1 && !S0.done ? P.barNone : fill(P.barLeft, { done: S0.done, n: S0.units });
-    return '<div id="ps-rv-bar" class="ps-rv-apbar" role="region" aria-label="' + esc(P.send) + '"><div class="ps-rv-apbarin"><div class="what"><b>' + esc(what) + '</b>' + (sendErr ? '<div class="ps-rv-err">' + esc(sendErr) + '</div>' : '') + '</div>' +
+    var hint = S0.noPick.length ? fill(W.set.needPick, { shape: S0.noPick[0].list[0].label.toLowerCase() }) : '';   // v1.0.17
+    return '<div id="ps-rv-bar" class="ps-rv-apbar" role="region" aria-label="' + esc(P.send) + '"><div class="ps-rv-apbarin"><div class="what"><b>' + esc(what) + '</b>' + (hint ? '<div class="hint">' + esc(hint) + '</div>' : '') + (sendErr ? '<div class="ps-rv-err">' + esc(sendErr) + '</div>' : '') + '</div>' +
       '<div class="acts">' + (S0.picked.length ? '<button type="button" class="ps-rv-cancel" id="ps-rv-apcancel">' + esc(P.cancel) + '</button>' : '') + '<button type="button" class="ps-rv-btn" id="ps-rv-apsend"' + (S0.can ? '' : ' disabled') + '>' + esc(apSending ? P.sending : P.send) + '</button></div></div></div>';
   }
   function apState() {   // v1.0.10: every ad needs a choice; a set needs its one pick
     var open = D.items.filter(function (it) { return !it.decision; });
     var picked = open.filter(function (it) { return AP[it.key] && AP[it.key].act; }), rdy = picked.filter(function (it) { return apReady(AP[it.key]); });
-    var U = units(open), done = U.filter(function (u) { if (!u.set) return !!(AP[u.it.key] && apReady(AP[u.it.key])); var pk = pickOf(u.list); return !!(pk && apReady(AP[pk.key])); }).length;
-    return { open: open, picked: picked, rdy: rdy, units: U.length, done: done, can: U.length > 0 && done === U.length && rdy.length === picked.length && !apSending };
+    var U = units(open), done = open.filter(function (it) { return apReady(AP[it.key]); }).length;   // v1.0.17: every proof answered, counted one by one
+    var noPick = U.filter(function (u) { return u.set && !pickOf(u.list); });
+    return { open: open, picked: picked, rdy: rdy, units: open.length, done: done, noPick: done === open.length ? noPick : [], can: open.length > 0 && done === open.length && !noPick.length && !apSending };
   }
   function apRepaintBar() { var b = root.querySelector('#ps-rv-bar'); if (b) b.outerHTML = apBar(); }
   function apList(items, map) { return '<ul class="ps-rv-donelist">' + items.map(function (it) { return '<li>' + esc(fill(map[it.decision || it.action] || '', { shape: it.label || '' })) + (it.note ? '<br><span class="ps-rv-quiet">' + esc(it.note) + '</span>' : '') + '</li>'; }).join('') + '</ul>'; }
@@ -511,20 +527,22 @@
     apSending = false;
     if (!r.ok) { sendErr = fill(W.ap.sendFail, { msg: (r.json && r.json.error) || ('HTTP ' + r.status) }); apRepaintBar(); return; }
     apResult = r.json; page = 'ap-done'; render(); window.scrollTo(0, 0);
+    var nOk = (apResult.decided || []).length;   // v1.0.17: the finish moment
+    if (nOk && window.IxCelebrate) try { IxCelebrate.play({ title: W.ap.cheerH, sub: fill(W.ap.cheerSub, { customer: D.customer || '', n: nOk, s: nOk === 1 ? '' : 's' }) }); } catch (e) {}
   }
   function apClick(t) {
     var d = t.dataset;
     if (d.apact) { var cur = AP[d.apact] || {}; AP[d.apact] = { act: d.v, note: cur.note || '' }; render(); if (d.v === 'send-back') { var ta = root.querySelector('[data-apnote="' + CSS.escape(d.apact) + '"]'); if (ta) ta.focus(); } return true; }
     if (d.apset) {   // v1.0.9: a proof set
-      var si = item(d.apset), sv = d.v, sa = AP[d.apset] || {}, sib = sibsOf(si);
+      var si = item(d.apset), sv = d.v, sa = AP[d.apset] || {}, sib = sibsOf(si); delete AGAIN[d.apset];   // v1.0.17
       if (sv === 'not-approved' || sv === 'delete') AP[d.apset] = { act: sv, note: '' };   // v1.0.12: save or delete; if this was the pick, the set has none now
-      else { sib.forEach(function (o) { if (o === si) return; var ao = AP[o.key]; if (ao && (ao.act === 'approve-current' || ao.act === 'send-back')) delete AP[o.key]; });
+      else { sib.forEach(function (o) { if (o === si) return; var ao = AP[o.key]; if (ao && (ao.act === 'approve-current' || ao.act === 'send-back')) { delete AP[o.key]; AGAIN[o.key] = true; } });   // v1.0.17: cleared, not moved
         AP[d.apset] = { act: sv, note: sa.note || '' }; }
       sendErr = ''; render(); if (sv === 'send-back') { var sta = root.querySelector('[data-apnote="' + CSS.escape(d.apset) + '"]'); if (sta) sta.focus(); } return true; }
     if (d.apask) { apAsk(); return true; }
     if (d.apcopy) { if (ASK && ASK.link && navigator.clipboard) navigator.clipboard.writeText(ASK.link).then(function () { ASK.copied = true; render(); }, function () {}); return true; }
     if (d.apundo) { var ui = item(d.apundo); if (ui && (ui.setSize || 1) > 1) sibsOf(ui).forEach(function (o) { delete AP[o.key]; }); else delete AP[d.apundo]; render(); return true; }
-    if (t.id === 'ps-rv-apcancel') { AP = {}; sendErr = ''; render(); return true; }
+    if (t.id === 'ps-rv-apcancel') { AP = {}; AGAIN = {}; sendErr = ''; render(); return true; }
     if (t.id === 'ps-rv-apsend') { apSend(); return true; }   // v1.0.10: the one Submit   // v1.0.6: the card's Submit too
     return false;
   }
@@ -588,7 +606,8 @@
     root.addEventListener('click', function (e) {
       var t = e.target.closest('button'); if (!t) return; var d = t.dataset;
       if (apClick(t)) return;   // v1.0.3
-      if (d.pick) { var pi = item(d.pick); if (pi && PICK[pi.shape] !== d.pick) { var old = PICK[pi.shape]; if (old) { if (rec && rec.key === old) stopRec(); delete A[old]; if (BOX === old) BOX = null; } PICK[pi.shape] = d.pick; render(); } return; }   // v1.0.9: one proof of a set
+      if (d.pick) { var pi = item(d.pick); if (pi && PICK[pi.shape] !== d.pick) { var old = PICK[pi.shape]; if (old) { if (rec && rec.key === old) stopRec(); delete A[old]; AGAIN[old] = true; if (BOX === old) BOX = null; } PICK[pi.shape] = d.pick; render(); } return; }   // v1.0.9: one proof of a set
+      if (d.keep || d.del || d.ok || d.chg) delete AGAIN[d.keep || d.del || d.ok || d.chg];   // v1.0.17
       if (d.keep || d.del) { var kk = d.keep || d.del, ki = item(kk); if (ki && PICK[ki.shape] === kk) delete PICK[ki.shape]; if (rec && rec.key === kk) stopRec(); if (BOX === kk) BOX = null; A[kk] = { kind: d.keep ? 'keep' : 'del' }; render(); return; }   // v1.0.12
       if (d.ok || d.chg) setPick(d.ok || d.chg);   // v1.0.11: one choice a set
       if (d.ok) { A[d.ok] = { kind: 'ok' }; render(); return; }

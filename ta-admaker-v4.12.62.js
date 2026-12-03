@@ -1,6 +1,15 @@
-/* ta-admaker-v4.12.61.js
+/* ta-admaker-v4.12.62.js
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
+   v4.12.62 (3 Dec 2026, Ad Maker Build S9) — CSS stays v4.12.20. A FINISH THAT FEELS LIKE ONE. Jeff (3 Dec): a saved ad
+     gave no sense of being done, and the Saved bar made "Make the sidebar next" the main button.
+     · The finish moment (ix-celebrate v1.0.0, ruled on the canvas "Finish moment · confetti and check") plays once when
+       a Save that sends or approves finishes: sent for approval, approved and running, approved for future use, a
+       proof set sent. Never on Keep as draft. The Saved screen is already underneath.
+     · The Saved bar: "Done · back to Task list" is the main button (closes the job, opens the Task list). "Make the
+       sidebar next" is an outline button, shown only when the title's shape-bundles pairs the saved shape with the
+       next (SR-15; ix-sales v1.3.34 sends bundles; until then the platform default banner>sidebar) and the customer
+       has no ad of that shape running. A sidebar save never offers the banner; a title set to none offers nothing.
    v4.12.61 (3 Dec 2026, Ad Maker Build S9 · Test 2) — CSS stays v4.12.20. WHY A COPY OPENED STAYS ON SCREEN. Jeff never
      saw v4.12.60's toast: it showed for seconds on the inbxify tab while Canva opened in front. The words now sit as a
      line on the Canva step (above the waiting card) and on Check, for as long as the job is open. No toast.
@@ -1375,7 +1384,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.61', CSS_FILE = 'ta-admaker-v4.12.20.css';
+  var VERSION = '4.12.62', CSS_FILE = 'ta-admaker-v4.12.20.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.2 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -1484,7 +1493,7 @@
     atLeastOne: 'Pick at least one banner or sidebar.', saves: 'Saves', editing: 'Editing', crop: 'Crop', dragPhoto: 'drag the photo', zoom: 'Zoom',
     resetCrop: 'Reset crop', separate: 'Separate the subject \u00b7 Coming', headline: 'Headline', sizes: 'Sizes', thisOnly: 'this shape only',
     checks: 'Checks', toSave: 'Save this one', saved: 'Saved', saving: 'Saving', keepOpen: 'Saving. Keep this tab open.',
-    savedMsg: 'Saved. The publisher can now review the shapes.', again: 'Back to Task list', pending: 'Pending',
+    savedMsg: 'Saved. The publisher can now review the shapes.', again: 'Back to Task list', done: 'Done · back to Task list', pending: 'Pending',   // v4.12.62: done
     fixing: 'Fixing a sent-back shape', whatSave: 'What Save does', forRef: 'For reference: the',
     noteOnly: 'From a slot note', addInClients: 'Add the customer in CLIENTS', notInList: 'Not in the list?',
     sentNoNote: 'No note came with the send-back.', toolComing: 'are made in a tool that is coming soon. This item stays on the list until then, so nothing booked is missed.'
@@ -5087,7 +5096,9 @@
         : r.busy ? '<span class="am-note">' + esc(r.busy) + '</span>'
         : (r.approveErr ? '<span class="am-err inline">' + esc(r.approveErr) + '</span> ' : '') + '<button type="button" class="ix-btn ix-btn--secondary" data-act="approveRow" data-i="' + i + '" style="height:30px !important;padding:0 12px !important;font-size:12.5px !important;margin-top:6px">Approve &amp; make current</button> <button type="button" class="ix-btn ix-btn--secondary" data-act="approveRowHold" data-i="' + i + '" style="height:30px !important;padding:0 12px !important;font-size:12.5px !important;margin-top:6px">Approve &amp; hold</button> <span class="am-note">or leave it ' + APPROVAL_WORDS.pending + '; its card on the Task list can send it for approval</span>') + '</div></div>'; }).join('') + '</div>';
     h += '</div>';
-    shell(h, barHTML(sv.done ? ((sv.outcome && ((sv.was && SAVE_WORDS.savedMsgSaved[sv.outcome]) || SAVE_WORDS.savedMsg[sv.outcome])) || W.savedMsg) : sv.err ? 'Stopped at the red step. Go back to fix it and Save again, or cancel this ad.' : W.keepOpen, (sv.done || sv.err) ? (sv.err && !sv.done ? '<a href="#" class="am-up" data-act="again" style="margin-right:14px">Cancel this ad</a>' + btn('saveBack', 'Back to Final check', 'primary') : btn('again', W.again, 'secondary')) + (sv.done && sv.outcome !== 'draft' && (S.shape === 'banner' || S.shape === 'sidebar') ? ' ' + btn('nextShape', 'Make the ' + (S.shape === 'banner' ? 'sidebar' : 'banner') + ' next', 'primary') : '') : ''), { right: null });
+    var nx = sv.done && sv.outcome !== 'draft' ? nextShapeFor(S.shape, S.custId) : '';   // v4.12.62: only when the title's bundle asks for it
+    if (sv.done && !sv.cheered && sv.outcome !== 'draft') { sv.cheered = true; cheer(sv); }   // v4.12.62: the finish moment
+    shell(h, barHTML(sv.done ? ((sv.outcome && ((sv.was && SAVE_WORDS.savedMsgSaved[sv.outcome]) || SAVE_WORDS.savedMsg[sv.outcome])) || W.savedMsg) : sv.err ? 'Stopped at the red step. Go back to fix it and Save again, or cancel this ad.' : W.keepOpen, (sv.done || sv.err) ? (sv.err && !sv.done ? '<a href="#" class="am-up" data-act="again" style="margin-right:14px">Cancel this ad</a>' + btn('saveBack', 'Back to Final check', 'primary') : (nx ? btn('nextShape', 'Make the ' + nx + ' next', 'secondary') + ' ' : '') + btn('again', W.done, 'primary')) : ''), { right: null });
   }
 
   // ══════════════════════════════════════════════════════════════
@@ -5930,6 +5941,21 @@
   }
   // Edit in Canva again: a saved version whose recipe is a canva recipe opens its design with a fresh job (shape carried, so the export is at 2×).
   // v4.11.3: an approved version is frozen, so ix-canva copies it and the work goes on in the copy; a version that is not approved is fixed in its own row.
+  // v4.12.62 · SR-15 shape bundles: the shape the title pairs with this one, if the customer has none running
+  function nextShapeFor(sh, custId) {
+    var all = A.bundles && A.bundles[CFG().taItemId], pairs = Array.isArray(all) ? all : [['banner', 'sidebar']];   // no answer yet (ix-sales before v1.3.34): the platform default
+    var p = pairs.filter(function (x) { return x[0] === sh && (x[1] === 'banner' || x[1] === 'sidebar'); })[0]; if (!p) return '';
+    var c = (A.draftCusts || []).filter(function (x) { return x.id === custId; })[0], s2 = c && c.shapes && c.shapes[p[1]];
+    return s2 && s2.current ? '' : p[1];
+  }
+  // v4.12.62 · the finish moment (ix-celebrate): words from what the Save did
+  function cheer(sv) {
+    if (!window.IxCelebrate) return;
+    var c = cust() || {}, rows = sv.rows || [], low = shapeLabel(S.shape).toLowerCase(), n = rows.length;
+    var title = n > 1 ? n + ' ' + low + ' proofs saved' : shapeLabel(S.shape) + ' saved';
+    var did = { send: 'sent for approval', sent: 'sent for approval', current: 'approved and running', hold: 'approved for future use' }[sv.outcome] || 'saved';
+    try { IxCelebrate.play({ title: title, sub: (c.name ? c.name + ' · ' : '') + did }); } catch (e) {}
+  }
   function approvedWord(x) { return String(x || '').toLowerCase() === APPROVAL_WORDS.approved.toLowerCase(); }
   function versionApproved(v, sh) { return !!v && (approvedWord(v.approval) || approvedWord(v[sh + 'Approval']) || v.state === 'current' || v.state === 'ready' || v.state === 'earlier'); }
   function canvaEditAgain(v, rec, o) {
@@ -6092,7 +6118,7 @@
     var pub = adsPublisher();
     if (!pub.id) { host.innerHTML = '<div class="am-err">This page names no publisher (TA_CONFIG.publisherId or #title-admin-id data-pub), so the ads cannot be read.</div>'; return; }
     A.board = IxAdsBoard.mount(host, { side: 'inbxify', view: A.tab === 'advs' ? 'advs' : 'tasks', title: '', api: adsApi, publisher: pub, who: { staff: true, email: '', name: '' }, info: null, ownNew: true,   // v4.12.54: 01 is drawn here
-      onLoad: function (custs, ans) { A.draftCusts = custs; adsBrand(custs); if (ans) { A.contact = ans.contact || null; A.you = ans.you || null; A.linkDays = ans.linkDays || 14; } adsDraftsLoad(custs); adsNeedsBoot(); adsDeepReq(); },
+      onLoad: function (custs, ans) { A.draftCusts = custs; adsBrand(custs); if (ans) { A.bundles = ans.bundles || null; A.contact = ans.contact || null; A.you = ans.you || null; A.linkDays = ans.linkDays || 14; } adsDraftsLoad(custs); adsNeedsBoot(); adsDeepReq(); },
       onAction: function (a) { adsAction(a); }, designUrl: adsDesignUrl, onDeleted: adsDeleted,   // v4.11.7
       slot: function (st) { return st === 'wip' ? adsDraftsNode() : st === 'new' ? adsNeedsNode() : null; }, slotCount: function (st) { return st === 'wip' ? (A.drafts.list ? A.drafts.list.length : 0) + asActiveCount() : st === 'new' ? nsRows().length : 0; } });   // v4.12.39: the queue's jobs under Not started   // v4.12.2
   }
