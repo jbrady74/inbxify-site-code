@@ -1,4 +1,4 @@
-/* ta-print-issues-v3.9.3.js
+/* ta-print-issues-v3.10.3.js
    ════════════════════════════════════════════════════════════════
    INBXIFY T-A — PRINT ISSUES (the list; was "Print Issue Allocator")
    Companions: ta-print-issues-v3.2.0.css (unchanged)
@@ -6,6 +6,47 @@
                                            drafts strip; unchanged)
                ta-print-review-v1.5.4.js  (Print Issue · Intake Review)
                ta-cadence-board-v0.7.36.js (Print Issue · Allocator)
+
+   ── v3.10.3 (3 Dec 2026, ASF Rethink C1) — THE ADD PRINT ISSUE WINDOW, PROPERLY LAID OUT ──
+   Jeff (3 Dec): the window's formatting was "juvenile". It is now a compact 440px card in the Publisher Portal look:
+   title and one-line note stacked at the top, Name full width, Month and Year side by side on one grid at equal
+   heights, and a footer with the Cancel link and Add on the right. Its own classes (tpi-ai-*), so it no longer
+   borrows the upload window's. Nothing else changes. HARDCODING: none new.
+
+   ── v3.10.2 (3 Dec 2026, ASF Rethink C1) — EVERY ISSUE SHOWS; BLANK ISSUES CAN COME OFF THE SCHEDULE ──
+   Jeff (3 Dec) did not want "12 issues planned for 2026", "2 of 12 published issues parsed" or the Show next issue /
+   Hide upcoming buttons: they are gone, and the list always shows every issue on the schedule for the year. And: "we
+   should just delete everything that's blank from October back to January 2026". A row with no PDF and no Intake
+   Review now has a tick box; tick one or more and a bar offers "Remove from schedule" (with a Cancel link). It calls
+   ix-content POST /titles-admin/print-plan/remove (v1.7.2), which publishes and reads back; the list updates with no
+   reload. Ticked rows carry the gold border. Only the schedule changes. HARDCODING: none new.
+
+   ── v3.10.1 (3 Dec 2026, ASF Rethink C1) — ADD THE NEXT PRINT ISSUE ──
+   Jeff (3 Dec): "we should just always have the ability to add the next Print Issue whenever I want" (Wyckoff's
+   schedule held only 2026, so January 2027 could not be uploaded into). The header gains "+ Add print issue": a
+   small window with the name, month and year, filled with the month after the last one on the schedule (the name
+   follows the month and year until you type your own). Add writes it to the title's print schedule through ix-content
+   POST /titles-admin/print-plan (v1.7.1), which publishes and reads it back; the list then shows it at once (the year
+   switcher gains the new year), with no reload. A name already on the schedule is refused and nothing is written.
+   v3.10.0 was never merged; everything in it is here. HARDCODING: none new (HC-P-C1-6 is ix-content's).
+
+   ── v3.10.0 (3 Dec 2026, ASF Rethink C1) — THE UPLOAD MAKES THE ISSUE'S NEWSLETTER PLANS ──
+   Ruled (Jeff, 3 Dec): when a print PDF comes in, the upload asks which newsletter plans this print issue feeds and
+   makes the ones that do not exist yet. For now Jeff types them ("something that's just for me to basically type in
+   is a good place to do it now"); it gets smarter once the Quill Prospecting / onboarding work stores the title's
+   decided schedule on TITLES-ADMIN. Only A plans are made (each B is cloned from its finished A later, ruled 3 Dec).
+     · Step 1 of the Upload window gains "Newsletter plans this issue feeds": one row per plan, its issue number
+       and its publication date. It starts with one row holding the next number after the title's highest plan
+       (read from the Pub Plans list on this page, as "+ Add PubPlan" does); "+ add a plan" adds the number after.
+       A row whose plan already exists says "already made · kept as is". × takes a row out. No rows = no plans.
+     · Read the PDF first makes each new plan through ix-content POST /nl-blocks/hydrate, the route the Pub Plans
+       page's "+ Add PubPlan" uses (the Default Layout's blocks come with it), one at a time, then reads the PDF.
+       TOAST-TRUTH: a plan counts as made only when ix-content's echo holds the name and numbers sent. A failure
+       stops before the read, names the plan and why, and keeps the rows; Read again makes the rest.
+     · New plans show on the Pub Plans tab and the Allocator after a refresh (both read the list Webflow drew on
+       this page). The reading screen says so.
+   Needs TA_CONFIG.contentUrl (already set for the Allocator) and the title's short code (data-ta-short, which the
+   Pub Plans page already uses). HARDCODING: HC-P-C1-4 edition letter A on every plan made here; HC-P-C1-5 the words.
 
    ── v3.9.3 (9 Nov 2026, Content Home S3) — THE UPLOAD GATE ASKS FOR
       ix-content, NOT 103B ──
@@ -272,7 +313,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '3.9.3';
+  var VERSION = '3.10.3';
 
   /* v3.2.3 — the surface name, once. Read by headHtml() for both
      the canonical header and its fallback, and by the breadcrumb
@@ -291,6 +332,9 @@
   var S = {
     parsed: [],        /* issues found in the DOM */
     orphans: [],       /* parsed but matching no planned issue */
+    tick: {},          /* v3.10.2 — blank issues ticked for removal, by name */
+    rmBusy: false,
+    rmErr: '',
     plan: [],          /* the schedule, as stored */
     planned: false,    /* false when no plan is set — say so, do not fake one */
     drafts: [],        /* v3.6.0 — saved reviews from the Worker */
@@ -719,8 +763,11 @@
     var fut = isFuture(s);
     var why = uploadWhy();
     var off = !!why;
-    return '<div class="tpi-sl tpi-sl--empty' + (fut ? ' tpi-sl--future' : '') + '">' +
-      '<span class="tpi-cv">\u2014</span>' +
+    var on = !!S.tick[s.label];   /* v3.10.2 */
+    return '<div class="tpi-sl tpi-sl--empty' + (fut ? ' tpi-sl--future' : '') + (on ? ' tpi-sl--tick' : '') + '">' +
+      '<span class="tpi-cv"><input type="checkbox" class="tpi-tk" data-tpi-tick="' + esc(s.label) + '"' +
+        (on ? ' checked' : '') + (S.rmBusy ? ' disabled' : '') +
+        ' title="Tick to remove this blank issue from the schedule" aria-label="Tick ' + esc(s.label) + '"></span>' +
       '<span class="tpi-mid">' +
         '<span class="tpi-mn">' + esc(s.label) +
           (s.sub ? ' <span class="tpi-meta">' + esc(s.sub) + '</span>' : '') + '</span>' +
@@ -847,7 +894,7 @@
   function headHtml(right, extra) {
     if (!hasHeader()) {
       return '<div class="tpi-head"><h2 class="tpi-h2">' + esc(SURFACE) + '</h2>' +
-             (extra || '') + '<span class="tpi-sp"></span>' + (right || '') + upHeadBtn() + infoBadge() + '</div>';
+             (extra || '') + '<span class="tpi-sp"></span>' + (right || '') + addIssueBtn() + upHeadBtn() + infoBadge() + '</div>';
     }
     return window.IxHeader.render({
       icon:  '\uD83D\uDCF0',            /* newspaper — the print issue itself */
@@ -855,6 +902,7 @@
       actions: [
         extra || '',
         right  || '',
+        addIssueBtn(),   /* v3.10.1 */
         upHeadBtn(),
         window.IxHeader.refreshBtn({ attr: 'data-tpi-refresh' }),
         infoBadge()
@@ -889,38 +937,40 @@
     var slots = attach(slotsFor(S.year)).slice().reverse();   /* newest first */
     var future = slots.filter(isFuture);
 
-    /* Upcoming slots are hidden by default: a row that can only ever
-       say "not yet" is not worth a row. */
-    var shown = S.show === 'all'  ? slots
-              : S.show === 'next' ? slots.filter(function (s, i) {
-                  return !isFuture(s) || i === future.length - 1; })
-              : slots.filter(function (s) { return !isFuture(s); });
-
-    var have = 0, past = 0;
-    slots.forEach(function (s) { if (s.issue) have++; if (!isFuture(s)) past++; });
-
-    var nHidden = slots.length - shown.length;
-    var reveal = !future.length ? '' :
-        (S.show === 'past'
-          ? '<button type="button" class="ix-btn ix-btn--ghost tpi-rv" data-tpi-show="next">Show next issue</button>'
-        : S.show === 'next'
-          ? '<button type="button" class="ix-btn ix-btn--ghost tpi-rv" data-tpi-show="all">Show all ' +
-            future.length + ' upcoming</button>' +
-            '<button type="button" class="ix-btn ix-btn--ghost tpi-rv" data-tpi-show="past">Hide upcoming</button>'
-          : '<button type="button" class="ix-btn ix-btn--ghost tpi-rv" data-tpi-show="past">Hide ' +
-            future.length + ' upcoming</button>') +
-        (nHidden ? '<span class="tpi-hid">' + nHidden + ' hidden</span>' : '');
+    /* v3.10.2 — every issue on the schedule shows; no counts, no show/hide (Jeff, 3 Dec). */
+    var shown = slots;
+    var blank = function (x) { return !x.issue && !x.draft; };
+    Object.keys(S.tick).forEach(function (k) {   /* a tick on a row that is gone or no longer blank drops */
+      if (!slots.some(function (x) { return x.label === k && blank(x); })) delete S.tick[k];
+    });
+    var nTick = Object.keys(S.tick).length;
 
     var years = planYears();
 
     S.root.innerHTML =
-      headHtml(
-        '<span class="tpi-sub">' + have + ' of ' + past + ' published issue' +
-          (past === 1 ? '' : 's') + ' parsed</span>' +
-        '<span class="tpi-reveal">' + reveal + '</span>',
-        '<span class="tpi-freq">' + slots.length + ' issue' +
-          (slots.length === 1 ? '' : 's') + ' planned for <b>' + S.year + '</b></span>'
-      ) +
+      '<style>' +
+      '.tpi-root .tpi-tk{width:16px;height:16px;margin:0;cursor:pointer;accent-color:#C4A35A}' +
+      '.tpi-root .tpi-sl--tick{box-shadow:inset 0 0 0 2px #C4A35A}' +
+      '.tpi-root .tpi-rmbar{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:10px 14px;border:2px solid #C4A35A;border-radius:8px;background:#FAF6EE;font-size:13px;color:#22252B}' +
+      '.tpi-root .tpi-rmbar .tpi-sp{flex:1}' +
+      '.tpi-root .tpi-rmerr{margin:0 0 12px;padding:8px 12px;border-radius:8px;background:#FBECEA;color:#A8322D;font-size:13px}' +
+      '</style>' +
+      headHtml('', '') +
+
+      /* v3.10.2 — ticked blank issues come off the schedule in one go. */
+      (nTick
+        ? '<div class="tpi-rmbar">' +
+            (S.rmBusy
+              ? '<span>Removing ' + nTick + ' issue' + (nTick === 1 ? '' : 's') + ' from the schedule\u2026</span>'
+              : '<span><b>' + nTick + '</b> blank issue' + (nTick === 1 ? '' : 's') + ' ticked: ' +
+                  esc(Object.keys(S.tick).join(', ')) + '</span>' +
+                '<span class="tpi-sp"></span>' +
+                '<button type="button" class="ix-revert" data-tpi-rm-cancel="1">Cancel</button>' +
+                '<button type="button" class="ix-btn ix-btn--primary" data-tpi-rm="1">Remove from schedule</button>') +
+          '</div>'
+        : '') +
+      (S.rmErr ? '<div class="tpi-rmerr">' + esc(S.rmErr) + '</div>' : '') +
+
 
       /* Year tabs are CHANNEL tabs — the same row Asset Library and
          Newsletters use — not a third kind invented here. */
@@ -1297,6 +1347,251 @@
       });
   }
 
+
+
+  /* ══════════════════════════════════════════════════════════
+     v3.10.1 — ADD THE NEXT PRINT ISSUE TO THE TITLE'S SCHEDULE
+     ══════════════════════════════════════════════════════════ */
+  function addIssueBtn() {
+    var why = !contentUrl() ? 'TA_CONFIG.contentUrl (ix-content) is not set on this page' : (!taId() ? 'TA_CONFIG.taItemId is not set' : '');
+    return '<button type="button" class="ix-btn ix-btn--secondary tpi-add-h" data-tpi-addissue=""' +
+      (why ? ' disabled title="' + esc(why) + '"' : '') + '>+ Add print issue</button>';
+  }
+  function nextScheduleMonth() {
+    var last = null;
+    S.plan.forEach(function (e) { if (e.y != null && e.m != null && (!last || e.y > last.y || (e.y === last.y && e.m > last.m))) last = { y: e.y, m: e.m }; });
+    var d = new Date();
+    if (!last) return { y: d.getFullYear(), m: d.getMonth() };   /* 0-based month */
+    return last.m === 11 ? { y: last.y + 1, m: 0 } : { y: last.y, m: last.m + 1 };
+  }
+  var AI = null;   /* the Add print issue window's state */
+  function openAddIssue() {
+    var n = nextScheduleMonth();
+    AI = { y: n.y, m: n.m, name: MONTHS[n.m] + ' ' + n.y, typed: false, busy: false, err: '' };
+    var ov = document.createElement('div');
+    ov.className = 'ix-overlay tpi-ai-ov';
+    ov.innerHTML = '<div class="tpi-ai" role="dialog" aria-modal="true" aria-label="Add print issue"></div>';
+    document.body.appendChild(ov);
+    ov.addEventListener('click', onAiClick);
+    ov.addEventListener('input', onAiInput);
+    ov.addEventListener('change', onAiInput);
+    renderAi();
+    var f = ov.querySelector('[data-ai-name]'); if (f) f.focus();
+  }
+  function closeAi() { var ov = document.querySelector('.tpi-ai-ov'); if (ov) ov.parentNode.removeChild(ov); AI = null; }
+  var AI_CSS =
+    '.tpi-ai-ov{display:flex;align-items:center;justify-content:center}' +
+    '.tpi-ai{width:440px;max-width:calc(100vw - 32px);background:#fff;border-radius:12px;box-shadow:0 20px 50px rgba(34,37,43,.22);' +
+      'font-family:Sen,system-ui,sans-serif;color:#22252B;overflow:hidden}' +
+    '.tpi-ai-hd{padding:22px 24px 14px}' +
+    '.tpi-ai-t{margin:0;font-family:Newsreader,Georgia,serif;font-size:22px;font-weight:600;line-height:1.2;letter-spacing:-.01em}' +
+    '.tpi-ai-s{margin:4px 0 0;font-size:13px;color:#5A5E66}' +
+    '.tpi-ai-bd{padding:6px 24px 20px;display:grid;grid-template-columns:1fr 112px;gap:14px 12px}' +
+    '.tpi-ai-f{display:flex;flex-direction:column;gap:6px;min-width:0}.tpi-ai-f--w{grid-column:1 / -1}' +
+    '.tpi-ai-l{font-family:"Josefin Sans",Sen,sans-serif;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#5A5E66}' +
+    '.tpi-ai-i{box-sizing:border-box;width:100%;height:40px;padding:0 12px;border:1px solid #D9D2C3;border-radius:8px;background:#fff;' +
+      'font:inherit;font-size:14px;color:#22252B;outline:none}' +
+    '.tpi-ai-i:focus{border-color:#C4A35A;box-shadow:0 0 0 3px rgba(196,163,90,.2)}' +
+    'select.tpi-ai-i{appearance:none;-webkit-appearance:none;padding-right:32px;cursor:pointer;' +
+      'background:#fff url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2710%27 height=%276%27%3E%3Cpath d=%27M1 1l4 4 4-4%27 fill=%27none%27 stroke=%27%235A5E66%27 stroke-width=%271.5%27/%3E%3C/svg%3E") no-repeat right 12px center}' +
+    '.tpi-ai-err{grid-column:1 / -1;padding:8px 12px;border-radius:8px;background:#FBECEA;color:#A8322D;font-size:13px}' +
+    '.tpi-ai-ft{display:flex;align-items:center;justify-content:flex-end;gap:16px;padding:14px 24px;border-top:1px solid #EEE8DC;background:#FAF6EE}' +
+    '.tpi-ai-x{background:none;border:0;padding:0;font:inherit;font-size:13px;color:#5A5E66;text-decoration:underline;cursor:pointer}' +
+    '.tpi-ai-go{height:36px;padding:0 20px;border:0;border-radius:8px;background:#22252B;color:#fff;font:inherit;font-size:14px;font-weight:600;cursor:pointer}' +
+    '.tpi-ai-go:disabled{opacity:.5;cursor:default}';
+  function renderAi() {
+    var m = document.querySelector('.tpi-ai-ov .tpi-ai'); if (!m || !AI) return;
+    m.innerHTML = '<style>' + AI_CSS + '</style>' +
+      '<div class="tpi-ai-hd"><h3 class="tpi-ai-t">Add print issue</h3>' +
+        '<p class="tpi-ai-s">Adds it to this title’s print schedule.</p></div>' +
+      '<div class="tpi-ai-bd">' +
+        '<label class="tpi-ai-f tpi-ai-f--w"><span class="tpi-ai-l">Name</span>' +
+          '<input class="tpi-ai-i" data-ai-name="1" value="' + esc(AI.name) + '" maxlength="60"></label>' +
+        '<label class="tpi-ai-f"><span class="tpi-ai-l">Month</span>' +
+          '<select class="tpi-ai-i" data-ai-m="1">' + MONTHS.map(function (mn, i) { return '<option value="' + i + '"' + (i === AI.m ? ' selected' : '') + '>' + mn + '</option>'; }).join('') + '</select></label>' +
+        '<label class="tpi-ai-f"><span class="tpi-ai-l">Year</span>' +
+          '<input class="tpi-ai-i" data-ai-y="1" inputmode="numeric" maxlength="4" value="' + AI.y + '"></label>' +
+        (AI.err ? '<div class="tpi-ai-err">' + esc(AI.err) + '</div>' : '') +
+      '</div>' +
+      '<div class="tpi-ai-ft"><button type="button" class="tpi-ai-x" data-ai-cancel="1">Cancel</button>' +
+        '<button type="button" class="tpi-ai-go" data-ai-add="1"' + (AI.busy ? ' disabled' : '') + '>' + (AI.busy ? 'Adding…' : 'Add') + '</button></div>';
+  }
+  function onAiInput(e) {
+    var t = e.target; if (!AI) return;
+    if (t.hasAttribute('data-ai-name')) { AI.name = t.value; AI.typed = true; return; }
+    if (t.hasAttribute('data-ai-m')) AI.m = parseInt(t.value, 10);
+    if (t.hasAttribute('data-ai-y')) { var y = parseInt(t.value, 10); if (y) AI.y = y; else return; }
+    if (!AI.typed) { AI.name = MONTHS[AI.m] + ' ' + AI.y; var f = document.querySelector('[data-ai-name]'); if (f) f.value = AI.name; }
+  }
+  function onAiClick(e) {
+    var t = e.target.closest && e.target.closest('[data-ai-cancel],[data-ai-add]');
+    if (!t) { if (e.target.classList && e.target.classList.contains('tpi-ai-ov')) closeAi(); return; }
+    if (t.hasAttribute('data-ai-cancel')) { closeAi(); return; }
+    if (!AI || AI.busy) return;
+    var name = String(AI.name || '').trim();
+    if (!name) { AI.err = 'Give the print issue a name.'; renderAi(); return; }
+    if (S.plan.some(function (x) { return norm(x.label) === norm(name); })) { AI.err = '“' + name + '” is already on the print schedule.'; renderAi(); return; }
+    AI.busy = true; AI.err = ''; renderAi();
+    var mine = AI;
+    memberToken().then(function (tok) {
+      return fetch(contentUrl() + '/titles-admin/print-plan', { method: 'POST', credentials: 'omit', ixLabel: 'Add print issue',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
+        body: JSON.stringify({ taId: taId(), name: name, y: mine.y, m: mine.m + 1 }) });
+    }).then(function (res) {
+      return res.text().then(function (x) { var j = null; try { j = JSON.parse(x); } catch (er) {} if (!j) throw new Error('ix-content answered HTTP ' + res.status); return j; });
+    }).then(function (j) {
+      if (AI !== mine) return;
+      if (!j.ok || !Array.isArray(j.plan)) throw new Error(j.error || 'ix-content did not add it');
+      var el = planSource();   /* the page's copy of the schedule, so the list shows it now */
+      if (el) el.setAttribute('data-issue-plan', JSON.stringify(j.plan)); else window.TA_CONFIG && (window.TA_CONFIG.printIssuePlan = JSON.stringify(j.plan));
+      var read = readPlan(); S.plan = read.plan; S.planned = read.ok;
+      S.year = mine.y; S.show = 'all';   /* the new issue is in the future: show it */
+      closeAi(); render();
+      if (window.IxToast && window.IxToast.show) window.IxToast.show(name + ' added to the print schedule (read back from Webflow)' + (j.published === false ? '. It publishes with the next Webflow publish.' : '.'), 'ok');
+    }).catch(function (er) {
+      if (AI !== mine) return;
+      mine.busy = false; mine.err = 'Not added: ' + ((er && er.message) || er) + '. Nothing was changed.'; renderAi();
+    });
+  }
+
+  /* v3.10.2 — take the ticked blank issues off the title's print schedule */
+  function removeTicked() {
+    var names = Object.keys(S.tick);
+    if (!names.length || S.rmBusy) return;
+    if (!contentUrl() || !taId()) { S.rmErr = 'Not removed: TA_CONFIG.contentUrl or taItemId is not set on this page.'; render(); return; }
+    S.rmBusy = true; S.rmErr = ''; render();
+    memberToken().then(function (tok) {
+      return fetch(contentUrl() + '/titles-admin/print-plan/remove', { method: 'POST', credentials: 'omit', ixLabel: 'Remove print issues',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
+        body: JSON.stringify({ taId: taId(), names: names }) });
+    }).then(function (res) {
+      return res.text().then(function (x) { var j = null; try { j = JSON.parse(x); } catch (er) {} if (!j) throw new Error('ix-content answered HTTP ' + res.status); return j; });
+    }).then(function (j) {
+      if (!j.ok || !Array.isArray(j.plan)) throw new Error(j.error || 'ix-content did not remove them');
+      var el = planSource();
+      if (el) el.setAttribute('data-issue-plan', JSON.stringify(j.plan)); else window.TA_CONFIG && (window.TA_CONFIG.printIssuePlan = JSON.stringify(j.plan));
+      var read = readPlan(); S.plan = read.plan; S.planned = read.ok;
+      if (planYears().indexOf(S.year) < 0 && planYears().length) S.year = planYears()[0];
+      S.tick = {}; S.rmBusy = false; render();
+      if (window.IxToast && window.IxToast.show) window.IxToast.show(names.length + ' issue' + (names.length === 1 ? '' : 's') +
+        ' removed from the print schedule (read back from Webflow)' + (j.published === false ? '. It publishes with the next Webflow publish.' : '.'), 'ok');
+    }).catch(function (er) {
+      S.rmBusy = false; S.rmErr = 'Not removed: ' + ((er && er.message) || er) + '. Nothing was changed.'; render();
+    });
+  }
+
+  /* ══════════════════════════════════════════════════════════
+     v3.10.0 — THE NEWSLETTER PLANS THIS PRINT ISSUE FEEDS (ASF Rethink C1)
+     ══════════════════════════════════════════════════════════ */
+  var PLAN_LETTER = 'A';   /* HC-P-C1-4: only each issue's A plan is made here; B and on are cloned from a finished A */
+  function taShort() {
+    var el = document.querySelector('[data-ta-short]');
+    return el ? String(el.getAttribute('data-ta-short') || '').trim().toUpperCase() : '';
+  }
+  /* The plans on this page, as the Pub Plans list shows them: "WLN-127B" → { stem: 127, label: "127B" }. */
+  function pagePlans() {
+    var out = [];
+    Array.prototype.forEach.call(document.querySelectorAll('.pubplan-name'), function (el) {
+      var raw = (el.textContent || '').trim(), m = raw.match(/^(.+)-(\d+)([A-Za-z0-9-]*)$/);
+      if (m) out.push({ name: raw.toUpperCase(), stem: parseInt(m[2], 10), label: (m[2] + m[3]).toUpperCase() });
+    });
+    return out;
+  }
+  function nextPlanNumber() {
+    var max = 0; pagePlans().forEach(function (p) { if (p.stem > max) max = p.stem; });
+    return max ? max + 1 : 0;
+  }
+  function planName(r) { var sh = taShort(); return (sh ? sh + '-' : '') + r.num + PLAN_LETTER; }
+  function planExists(r) {
+    if (!r.num) return false;
+    var n = planName(r).toUpperCase();
+    return pagePlans().some(function (p) { return p.name === n; }) || P.plansMade.indexOf(planName(r)) > -1;
+  }
+  function run0Made() { return P.plansMade && P.plansMade.length; }
+  function planStateHtml(r) {
+    if (r.err) return '<span class="tpi-pl-bad">' + esc(r.err) + '</span>';
+    if (!r.num) return '<span class="tpi-pl-mute">Type the issue number</span>';
+    if (planExists(r)) return '<span class="tpi-pl-ok">' + esc(planName(r)) + ' · already made · kept as is</span>';
+    return '<span class="tpi-pl-mute">' + esc(planName(r)) + ' · made when you press Read the PDF</span>';
+  }
+  function pzPlansHtml() {
+    var rows = P.plans.map(function (r, i) {
+      var made = planExists(r);
+      return '<div class="tpi-pl-row">' +
+        '<label class="tpi-pl-cell"><span class="tpi-pl-k">Issue</span><input class="ix-picker-input tpi-pl-num" inputmode="numeric" data-pz-pnum="' + i + '" value="' + esc(r.num) + '"' + (made ? ' disabled' : '') + ' aria-label="Issue number"></label>' +
+        '<label class="tpi-pl-cell"><span class="tpi-pl-k">Date</span><input type="date" class="ix-picker-input tpi-pl-date" data-pz-pdate="' + i + '" value="' + esc(r.date) + '"' + (made ? ' disabled' : '') + ' aria-label="Publication date"></label>' +
+        '<span class="tpi-pl-st">' + planStateHtml(r) + '</span>' +
+        '<button type="button" class="tpi-pl-x" data-pz-prm="' + i + '" aria-label="Take this plan out">×</button>' +
+      '</div>';
+    }).join('');
+    return '<style>' +
+      '.tpi-pl{margin:4px 0 14px}.tpi-pl-row{display:flex;align-items:center;gap:10px;height:40px}' +
+      '.tpi-pl-cell{display:flex;align-items:center;gap:6px}.tpi-pl-k{font-size:12px;color:#5A5E66;width:34px}' +
+      '.tpi-pl-num{width:72px!important}.tpi-pl-date{width:150px!important}' +
+      '.tpi-pl-st{flex:1;min-width:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.tpi-pl-ok{color:#0F5C3F}.tpi-pl-mute{color:#5A5E66}.tpi-pl-bad{color:#C2271A}' +
+      '.tpi-pl-x{width:28px;height:28px;border:0;background:transparent;color:#5A5E66;font-size:18px;cursor:pointer}' +
+      '.tpi-pl-add{border:0;background:transparent;color:#3550C8;font-size:13px;padding:4px 0;cursor:pointer}' +
+    '</style>' +
+    '<label class="tpi-pz-lab">Newsletter plans this issue feeds</label>' +
+    '<div class="tpi-pl">' + (rows || '<p class="tpi-pz-hint">No plans will be made. Add one if this issue feeds a newsletter that has no plan yet.</p>') +
+      '<button type="button" class="tpi-pl-add" data-pz-padd="1">+ add a plan</button>' +
+      '<p class="tpi-pz-hint">Each is the issue’s A plan, made from the Default Layout. B and later editions are cloned from a finished A, as today.</p>' +
+    '</div>';
+  }
+  function contentUrl() { return String(cfg().contentUrl || '').replace(/\/+$/, ''); }
+  function memberToken() {
+    var ms = window.$memberstackDom;
+    if (!ms || typeof ms.getMemberCookie !== 'function') return Promise.reject(new Error('Memberstack is not on this page, so the request cannot be signed'));
+    return Promise.resolve(ms.getMemberCookie()).then(function (t) { if (!t) throw new Error('you are not signed in. Sign in and try again'); return t; });
+  }
+  function hydrate(body) {
+    var u = contentUrl();
+    if (!u) return Promise.reject(new Error('TA_CONFIG.contentUrl (ix-content) is not set on this page'));
+    return memberToken().then(function (t) {
+      return fetch(u + '/nl-blocks/hydrate', { method: 'POST', credentials: 'omit', ixLabel: 'Make newsletter plan',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify(body) });
+    }).then(function (res) {
+      return res.text().then(function (x) { var j = null; try { j = JSON.parse(x); } catch (e) {} if (!j) throw new Error('ix-content answered HTTP ' + res.status); return j; });
+    });
+  }
+  /* Make every new plan, one at a time, then read. A failure stops before the read. */
+  function makePlansThenRead() {
+    var run = P;
+    if (!pzReady()) return;
+    var todo = run.plans.filter(function (r) { return r.num && !planExists(r); });
+    var bad = run.plans.filter(function (r) { return r.num && !planExists(r) && !/^\d{4}-\d{2}-\d{2}$/.test(r.date); });
+    if (bad.length) { bad.forEach(function (r) { r.err = 'Give ' + planName(r) + ' its publication date'; }); run.error = 'Each new plan needs its publication date.'; renderPz(); return; }
+    var nums = run.plans.map(function (r) { return r.num; }).filter(Boolean);
+    if (nums.some(function (n, i) { return nums.indexOf(n) !== i; })) { run.error = 'The same issue number is listed twice.'; renderPz(); return; }
+    if (!todo.length) { startRead(); return; }
+    if (!taShort()) { run.error = 'This title has no short code on the page (data-ta-short), so the plans cannot be named. Make them on the Pub Plans tab instead, or take the rows out.'; renderPz(); return; }
+    var ta = taId(), m = pzEl(), rb = m && m.querySelector('[data-pz-read]');
+    if (rb) { rb.disabled = true; rb.textContent = 'Making plans…'; }
+    var chain = Promise.resolve(true);
+    todo.forEach(function (r) {
+      chain = chain.then(function (ok) {
+        if (!ok || !live(run)) return false;
+        var label = r.num + PLAN_LETTER, name = planName(r);
+        return hydrate({ taId: ta, issueName: name, issueNumber: Number(r.num), issueLabel: label, edition: '', publicationDate: r.date, editionLetter: PLAN_LETTER })
+          .then(function (j) {
+            if (j.ok === false) throw new Error(String(j.error || 'ix-content refused').replace(/\.+\s*$/, ''));
+            var fd = j.fieldData || {};
+            var got = { name: String(fd.name || '').trim(), num: String(fd['issue-number'] == null ? '' : fd['issue-number']).trim(), lab: String(fd['issue-number-display'] || '').trim() };
+            if (got.name !== name || got.num !== String(Number(r.num)) || got.lab !== label)
+              throw new Error('ix-content stored "' + got.name + '" (number ' + got.num + ', label ' + got.lab + '), not what was sent. Check it on the Pub Plans tab before trying again');
+            run.plansMade.push(name); r.err = '';
+            return true;
+          })
+          .catch(function (e) { r.err = name + ' was not made: ' + ((e && e.message) || e); run.error = r.err + '. Nothing was read; the plans made so far are kept. Fix it and press Read the PDF again.'; return false; });
+      });
+    });
+    chain.then(function (ok) {
+      if (!live(run)) return;
+      if (ok) startRead(); else renderPz();
+    });
+  }
+
   /* ── State for one upload. Reset on every open. ── */
   var P = {};
 
@@ -1311,7 +1606,9 @@
       issueName: slot ? slot.label : '', issueNameOrig: slot ? slot.label : '',
       expectSource: slot ? slot.source : '',
       coverB64: '',
-      items: [], error: '', dupe: 0, draftHit: null, skipped: []
+      items: [], error: '', dupe: 0, draftHit: null, skipped: [],
+      plans: (function () { var n = nextPlanNumber(); return n ? [{ num: String(n), date: '' }] : []; })(),   /* v3.10.0 */
+      plansMade: []
     };
     mountPz();
     renderPz();
@@ -1727,7 +2024,7 @@
 
     if (P.phase === 'pick') {
       sub = 'Step 1 of 2 \u00b7 choose the PDF';
-      body = pzIssueHtml() +
+      body = pzIssueHtml() + pzPlansHtml() +
         '<label class="tpi-pz-lab">Print PDF</label>' +
         '<input type="file" accept="application/pdf,.pdf" data-pz-file="1" class="tpi-pz-file">' +
         (P.file ? '<p class="tpi-pz-hint" data-pz-kept="1">Using <b>' + esc(P.file.name) +
@@ -1777,6 +2074,7 @@
       sub = 'Step 2 of 2 \u00b7 reading';
       body = '<div class="tpi-pz-prog"><span class="tpi-pz-bar"><i></i></span>' +
         '<span class="tpi-pz-prog-t"></span></div>' +
+        (run0Made() ? '<p class="tpi-pz-hint"><b>Newsletter plans made: ' + esc(P.plansMade.join(', ')) + '.</b> They show on the Pub Plans tab and the Allocator after a refresh.</p>' : '') +
         '<p class="tpi-pz-hint">Each page is read as an image. This takes a few minutes for a full issue. ' +
         'The PDF itself is stored at the same time, so a half-finished Intake Review can show its pages later.</p>';
       foot = cancel;
@@ -1874,6 +2172,16 @@
 
   function onPzInput(e) {
     var t = e.target;
+    if (t.hasAttribute('data-pz-pnum') || t.hasAttribute('data-pz-pdate')) {   /* v3.10.0: no redraw while typing */
+      var r = P.plans[+t.getAttribute(t.hasAttribute('data-pz-pnum') ? 'data-pz-pnum' : 'data-pz-pdate')];
+      if (!r) return;
+      if (t.hasAttribute('data-pz-pnum')) { r.num = t.value.replace(/[^0-9]/g, ''); if (t.value !== r.num) t.value = r.num; }
+      else r.date = t.value;
+      r.err = ''; P.error = '';
+      var st = t.closest('.tpi-pl-row') && t.closest('.tpi-pl-row').querySelector('.tpi-pl-st');
+      if (st) st.innerHTML = planStateHtml(r);
+      return;
+    }
     if (t.hasAttribute('data-pz-issue')) {
       P.issueName = t.value; P.error = '';
       pzSyncRead();
@@ -1913,11 +2221,17 @@
   function onPzClick(e) {
     var t = e.target.closest && e.target.closest(
       '[data-pz-cancel],[data-pz-close],[data-pz-read],[data-pz-retry],[data-pz-over],[data-pz-restitch],' +
-      '[data-pz-skip],[data-pz-resume],[data-pz-discard]');
+      '[data-pz-skip],[data-pz-resume],[data-pz-discard],[data-pz-padd],[data-pz-prm]');
     if (!t) return;
     e.preventDefault();
     if (t.hasAttribute('data-pz-cancel') || t.hasAttribute('data-pz-close')) { closePz(); return; }
-    if (t.hasAttribute('data-pz-read'))   { startRead(); return; }
+    if (t.hasAttribute('data-pz-read'))   { makePlansThenRead(); return; }   /* v3.10.0 */
+    if (t.hasAttribute('data-pz-padd')) {   /* v3.10.0 */
+      var last = P.plans.length ? parseInt(P.plans[P.plans.length - 1].num, 10) : 0;
+      var nx = last ? last + 1 : (nextPlanNumber() || '');
+      P.plans.push({ num: nx ? String(nx) : '', date: '' }); renderPz(); return;
+    }
+    if (t.hasAttribute('data-pz-prm')) { P.plans.splice(+t.getAttribute('data-pz-prm'), 1); P.error = ''; renderPz(); return; }   /* v3.10.0 */
     if (t.hasAttribute('data-pz-retry'))  { retryFailed(); return; }
     if (t.hasAttribute('data-pz-skip'))   { skipFailed(); return; }
     if (t.hasAttribute('data-pz-over'))   { startOver(); return; }
@@ -1994,13 +2308,19 @@
     p.addEventListener('click', function (e) {
       var t = e.target.closest &&
               e.target.closest('[data-tpi-discard],[data-tpi-discard-yes],[data-tpi-discard-no],' +
-                               '[data-tpi-open],[data-tpi-back],[data-tpi-yr],[data-tpi-show],[data-tpi-up],[data-tpi-resume]');
+                               '[data-tpi-open],[data-tpi-back],[data-tpi-yr],[data-tpi-show],[data-tpi-up],[data-tpi-resume],[data-tpi-addissue],[data-tpi-tick],[data-tpi-rm],[data-tpi-rm-cancel]');
       if (!t) return;
       e.preventDefault();
       /* v3.9.0 — discard asks first */
       if (t.hasAttribute('data-tpi-discard'))     { S.discard = t.getAttribute('data-tpi-discard'); render(); return; }
       if (t.hasAttribute('data-tpi-discard-no'))  { S.discard = null; render(); return; }
       if (t.hasAttribute('data-tpi-discard-yes')) { discardReview(t.getAttribute('data-tpi-discard-yes')); return; }
+      if (t.hasAttribute('data-tpi-addissue')) { if (!t.disabled) openAddIssue(); return; }   /* v3.10.1 */
+      /* v3.10.2 — tick blank issues, remove them from the schedule */
+      if (t.hasAttribute('data-tpi-tick')) { if (S.rmBusy) return; var tk = t.getAttribute('data-tpi-tick');
+                                             if (S.tick[tk]) delete S.tick[tk]; else S.tick[tk] = 1; S.rmErr = ''; render(); return; }
+      if (t.hasAttribute('data-tpi-rm-cancel')) { S.tick = {}; S.rmErr = ''; render(); return; }
+      if (t.hasAttribute('data-tpi-rm')) { removeTicked(); return; }
       if (t.hasAttribute('data-tpi-up')) { if (!t.disabled) openParse(t.getAttribute('data-tpi-up')); return; }
       /* v3.6.0 — resume a saved review */
       if (t.hasAttribute('data-tpi-resume')) {

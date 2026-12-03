@@ -1,7 +1,33 @@
--- ix-content-schema-v1.4.0.sql
--- INBXIFY · D1 database "ix-content" (Worker binding IX_DB, HC-P-CH1-1) · Content Home phases 1 to 4.
+-- ix-content-schema-v1.7.0.sql
+-- INBXIFY · D1 database "ix-content" (Worker binding IX_DB, HC-P-CH1-1) · Content Home phases 1 to 4, ASF Rethink B1, Print ads inventory, ASF Rethink C1.
 -- A NEW, EMPTY database: paste the whole file into the D1 Console and run it once. Every CREATE is IF NOT EXISTS.
 -- The D1 Console flattens a paste to one line, so for a live database use the comment-free single lines below.
+--
+-- v1.7.0 (3 Dec 2026, ASF Rethink C1 · drafts; ix-content v1.7.0 reads and writes this):
+--   drafts: one row per unfinished article, event or real estate listing. It never goes to Webflow; when the asset is
+--   finished the row is deleted (change_log keeps what it held). kind = article | event | listing; status = ok | needs |
+--   waiting; needs_json = what needs you, in words; data_json = as much of the form as print can tell us.
+--   alloc_id + item_key: the print item (ALLOCATIONS row) a drafting job made it from, and which item on that page (an
+--   events page holds many events), so running the job again updates the same draft. plan_id once it is assigned.
+--   The live database (at v1.6.0) takes it as one line in the D1 Console:
+--   CREATE TABLE IF NOT EXISTS drafts (id TEXT PRIMARY KEY, publisher_id TEXT NOT NULL, title_admin_id TEXT NOT NULL, kind TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'waiting', needs_json TEXT, name TEXT, alloc_id TEXT, item_key TEXT, print_issue TEXT, pages TEXT, plan_id TEXT, data_json TEXT NOT NULL DEFAULT '{}', version INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL, created_by TEXT, updated_at TEXT NOT NULL, updated_by TEXT); CREATE INDEX IF NOT EXISTS drafts_title ON drafts (title_admin_id, kind, updated_at); CREATE INDEX IF NOT EXISTS drafts_issue ON drafts (title_admin_id, print_issue); CREATE UNIQUE INDEX IF NOT EXISTS drafts_item ON drafts (title_admin_id, alloc_id, item_key) WHERE alloc_id IS NOT NULL AND item_key IS NOT NULL; CREATE INDEX IF NOT EXISTS drafts_plan ON drafts (plan_id);
+--
+-- v1.6.0 (30 Nov 2026, Ad Maker Build S6 · print ads inventory; ix-content v1.5.0 reads and writes these):
+--   print_ads: one row per distinct print ad of a customer (a tile on the client page's Print ads tab). fp is a picture
+--   fingerprint of the boxed ad (64-bit dHash, 16 hex digits), used to find the same ad again. removed_at = taken off the
+--   customer's tab (Remove); the row stays so the Allocator still knows what was decided.
+--   print_ad_checks: one row per Allocator print-ad row once it is Submitted: the box drawn on the page, the customer,
+--   whether it was kept (and on which tile, ad_id), and the task made. Every issue a tile ran in is a check with its ad_id.
+--   Rows here never count against Webflow's item limit; clearing old ALLOCATIONS from Webflow later does not touch them.
+--   The live database takes it as one line in the D1 Console (the ai_ lines are IF NOT EXISTS: harmless if v1.5.0 ran):
+--   CREATE TABLE IF NOT EXISTS ai_standing (title_admin_id TEXT NOT NULL, asset_type TEXT NOT NULL, field TEXT NOT NULL, text TEXT NOT NULL, updated_at TEXT NOT NULL, updated_by TEXT, PRIMARY KEY (title_admin_id, asset_type, field)); CREATE TABLE IF NOT EXISTS ai_marks (item_id TEXT NOT NULL, field TEXT NOT NULL, hash TEXT NOT NULL, title_admin_id TEXT, updated_at TEXT NOT NULL, PRIMARY KEY (item_id, field)); CREATE TABLE IF NOT EXISTS print_ads (id TEXT PRIMARY KEY, publisher_id TEXT NOT NULL, customer_id TEXT NOT NULL, customer_name TEXT, fp TEXT, created_at TEXT NOT NULL, created_by TEXT, updated_at TEXT NOT NULL, removed_at TEXT, removed_by TEXT); CREATE INDEX IF NOT EXISTS print_ads_customer ON print_ads (customer_id, removed_at); CREATE INDEX IF NOT EXISTS print_ads_publisher ON print_ads (publisher_id, removed_at); CREATE TABLE IF NOT EXISTS print_ad_checks (alloc_id TEXT PRIMARY KEY, title_admin_id TEXT NOT NULL, publisher_id TEXT, issue_key TEXT, issue_name TEXT, pdf_url TEXT, pdf_page INTEGER, page INTEGER, ad_size TEXT, read_name TEXT, box_json TEXT, customer_id TEXT, customer_name TEXT, ad_id TEXT, keep INTEGER NOT NULL DEFAULT 0, task_json TEXT, checked_at TEXT NOT NULL, checked_by TEXT); CREATE INDEX IF NOT EXISTS print_ad_checks_title ON print_ad_checks (title_admin_id); CREATE INDEX IF NOT EXISTS print_ad_checks_ad ON print_ad_checks (ad_id);
+--
+-- v1.5.0 (29 Nov 2026, ASF Rethink B1 · AI Studio; ix-content v1.4.0 reads and writes these):
+--   ai_standing: a title's own standing AI instruction for one field of one asset type. No row = the platform default
+--   in config/ai-studio.json. ai_marks: the saved fields whose words AI wrote, with a hash of those words.
+--   The live database (at v1.4.0) takes both as one line in the D1 Console:
+--   CREATE TABLE IF NOT EXISTS ai_standing (title_admin_id TEXT NOT NULL, asset_type TEXT NOT NULL, field TEXT NOT NULL, text TEXT NOT NULL, updated_at TEXT NOT NULL, updated_by TEXT, PRIMARY KEY (title_admin_id, asset_type, field)); CREATE TABLE IF NOT EXISTS ai_marks (item_id TEXT NOT NULL, field TEXT NOT NULL, hash TEXT NOT NULL, title_admin_id TEXT, updated_at TEXT NOT NULL, PRIMARY KEY (item_id, field));
+--
 --
 -- v1.4.0 (23 Nov 2026, Content Home S16 · phase 4b): D1 FIRST (ix-content v1.3.0 needs this before it is deployed).
 --   nl_blocks.wf_id and allocations.wf_id: the row's Webflow item id. Every row today took Webflow's id, so wf_id = id;
@@ -221,3 +247,86 @@ CREATE INDEX IF NOT EXISTS wf_outbox_row     ON wf_outbox (table_name, row_id);
 CREATE TABLE IF NOT EXISTS save_guard (
   ok  INTEGER NOT NULL CHECK (ok = 1)
 );
+
+-- v1.5.0 · ASF Rethink B1 · AI studio
+CREATE TABLE IF NOT EXISTS ai_standing (
+  title_admin_id TEXT NOT NULL,
+  asset_type     TEXT NOT NULL,
+  field          TEXT NOT NULL,
+  text           TEXT NOT NULL,
+  updated_at     TEXT NOT NULL,
+  updated_by     TEXT,
+  PRIMARY KEY (title_admin_id, asset_type, field)
+);
+CREATE TABLE IF NOT EXISTS ai_marks (
+  item_id        TEXT NOT NULL,
+  field          TEXT NOT NULL,
+  hash           TEXT NOT NULL,
+  title_admin_id TEXT,
+  updated_at     TEXT NOT NULL,
+  PRIMARY KEY (item_id, field)
+);
+
+-- v1.6.0 · Ad Maker Build S6 · print ads inventory
+CREATE TABLE IF NOT EXISTS print_ads (
+  id            TEXT PRIMARY KEY,
+  publisher_id  TEXT NOT NULL,
+  customer_id   TEXT NOT NULL,
+  customer_name TEXT,
+  fp            TEXT,
+  created_at    TEXT NOT NULL,
+  created_by    TEXT,
+  updated_at    TEXT NOT NULL,
+  removed_at    TEXT,
+  removed_by    TEXT
+);
+CREATE INDEX IF NOT EXISTS print_ads_customer  ON print_ads (customer_id, removed_at);
+CREATE INDEX IF NOT EXISTS print_ads_publisher ON print_ads (publisher_id, removed_at);
+CREATE TABLE IF NOT EXISTS print_ad_checks (
+  alloc_id       TEXT PRIMARY KEY,
+  title_admin_id TEXT NOT NULL,
+  publisher_id   TEXT,
+  issue_key      TEXT,
+  issue_name     TEXT,
+  pdf_url        TEXT,
+  pdf_page       INTEGER,
+  page           INTEGER,
+  ad_size        TEXT,
+  read_name      TEXT,
+  box_json       TEXT,
+  customer_id    TEXT,
+  customer_name  TEXT,
+  ad_id          TEXT,
+  keep           INTEGER NOT NULL DEFAULT 0,
+  task_json      TEXT,
+  checked_at     TEXT NOT NULL,
+  checked_by     TEXT
+);
+CREATE INDEX IF NOT EXISTS print_ad_checks_title ON print_ad_checks (title_admin_id);
+CREATE INDEX IF NOT EXISTS print_ad_checks_ad    ON print_ad_checks (ad_id);
+
+-- ── v1.7.0 · DRAFTS (ASF Rethink C1) ────────────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS drafts (
+  id              TEXT PRIMARY KEY,
+  publisher_id    TEXT NOT NULL,
+  title_admin_id  TEXT NOT NULL,
+  kind            TEXT NOT NULL,
+  status          TEXT NOT NULL DEFAULT 'waiting',
+  needs_json      TEXT,
+  name            TEXT,
+  alloc_id        TEXT,
+  item_key        TEXT,
+  print_issue     TEXT,
+  pages           TEXT,
+  plan_id         TEXT,
+  data_json       TEXT NOT NULL DEFAULT '{}',
+  version         INTEGER NOT NULL DEFAULT 1,
+  created_at      TEXT NOT NULL,
+  created_by      TEXT,
+  updated_at      TEXT NOT NULL,
+  updated_by      TEXT
+);
+CREATE INDEX IF NOT EXISTS drafts_title ON drafts (title_admin_id, kind, updated_at);
+CREATE INDEX IF NOT EXISTS drafts_issue ON drafts (title_admin_id, print_issue);
+CREATE UNIQUE INDEX IF NOT EXISTS drafts_item ON drafts (title_admin_id, alloc_id, item_key) WHERE alloc_id IS NOT NULL AND item_key IS NOT NULL;
+CREATE INDEX IF NOT EXISTS drafts_plan ON drafts (plan_id);

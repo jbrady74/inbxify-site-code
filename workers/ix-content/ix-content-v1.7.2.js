@@ -1,4 +1,117 @@
-// ix-content-v1.4.0.js
+// ix-content-v1.7.2.js
+//
+// v1.7.2 (3 Dec 2026, ASF Rethink C1) — TAKE BLANK PRINT ISSUES OFF A TITLE'S SCHEDULE.
+//   Jeff (3 Dec): "we should just delete everything that's blank from October back to January 2026". Print Issues
+//   (v3.10.2) lets you tick blank issues and remove them in one go:
+//     POST /titles-admin/print-plan/remove { taId, names: [ ... ] }   { ok, taId, removed, plan, published }   printplan.write
+//   Reads the TITLES-ADMIN item, takes the named issues off print-issue-plan-json, writes, publishes and reads it back
+//   (TOAST-TRUTH: ok only when none of the names reads back). A name not on the schedule is refused (409) and nothing
+//   is written. Only the schedule changes: no PDF, review, allocation or newsletter plan is touched. The page offers
+//   it only on issues with no PDF and no Intake Review. HARDCODING: none new (HC-P-C1-6, HC-P-C1-7 as v1.7.1; up to
+//   60 names per call).
+//
+// v1.7.1 (3 Dec 2026, ASF Rethink C1) — ADD THE NEXT PRINT ISSUE; A PLAIN SENTENCE FOR A TITLE WITH NO TITLES LINK.
+//   Ruled (Jeff, 3 Dec): "we should just always have the ability to add the next Print Issue whenever I want". A title's
+//   print schedule is TITLES-ADMIN print-issue-plan-json (Print Issues reads it); until now nothing wrote it but a
+//   person in Webflow, so 2027 could not be added from TA Studio.
+//     POST /titles-admin/print-plan { taId, name, y, m }   { ok, taId, plan: [ ... ], added, published }   printplan.write
+//   Reads the TITLES-ADMIN item, adds { name, y, m } to its schedule (kept in year and month order), writes it to the
+//   staged item, publishes it, and reads it back (TOAST-TRUTH: ok only when the stored schedule holds the new issue).
+//   A name already on the schedule is refused (409) and nothing is written. Nothing else in the item changes.
+//   Also: Add PubPlan / Clone on a title whose TITLES-ADMIN item has no link to its TITLES item now refuse with that
+//   sentence (400) before anything is made, instead of Webflow's "newsletter: title: not an item id" (Jeff, 3 Dec,
+//   found on Test Living Now).
+//   HARDCODING: HC-P-C1-6 the field slug print-issue-plan-json (Print Issues reads the same name) and the route and
+//   permission printplan.write (staff); HC-P-C1-7 names up to 60 characters, years 2020–2100.
+//
+// v1.7.0 (3 Dec 2026, ASF Rethink C1) — DRAFTS: UNFINISHED ARTICLES, EVENTS AND LISTINGS WAIT HERE, NEVER IN WEBFLOW.
+//   Ruled (Jeff, 28 Nov and 3 Dec): a new asset goes into Webflow only when it is finished; until then it is a draft in
+//   this database. Drafts come from the drafting job after Intake Review (articles; new events and new listings) and,
+//   in C2, from the form's Save draft. A draft holds as much of the form as print can tell us (data), its status
+//   (ok / needs you / waiting) and what needs you, and the print item and plan it belongs to. When it is finished the
+//   row is deleted (Jeff: "I see no reason to keep it"); change_log keeps what it held. A failed Finish leaves it.
+//   NEEDS the drafts table first: ix-content-schema-v1.7.0.sql, its one v1.7.0 line in the D1 Console.
+//     GET  /drafts?taId=&kind=&issue=&allocIds=a,b&full=1    { ok, rows }                                  drafts.read
+//     GET  /drafts/one?id=                                    { ok, draft (with data) }                     drafts.read
+//     POST /drafts/save { taId, publisherId, rows: [ { id?, version?, kind, allocId?, itemKey?, printIssue?, pages?,
+//                         planId?, name, status, needs, data } ] }   { ok, results: [ { i, ok, id, version, made } ] }
+//                         drafts.write · id = update that draft (version = only if unchanged since); allocId + itemKey =
+//                         the job's own draft for that print item, updated when the job runs again; else a new draft
+//     POST /drafts/delete { taId, ids, why: finished | discarded, itemId? }   { ok, results }                drafts.write
+//   Every write adds a change_log line (table "drafts"; data left out). Nothing here calls Webflow or Make.
+//   HARDCODING (provisional): HC-P-C1-1 the kinds (article, event, listing) and statuses (ok, needs, waiting);
+//   HC-P-C1-2 at most 50 rows a save, 100 ids a delete, 400,000 characters of data a draft; HC-P-C1-3 the routes and
+//   permissions drafts.read / drafts.write (staff). Nothing else changed.
+//
+// v1.6.0 (1 Dec 2026, Make Credits · Worker Moves S2) — THE NEWSLETTER WRITE MOVES OFF SCENARIO 124 (no Make credits).
+//   Ruled (Jeff, 1 Dec, Path A): the NEWSLETTER write moves to a route in ix-content; Words, Revenue and Compile call it
+//   instead of Make; Scenario 124 is switched off afterwards. 124 cost about 9 credits a run. Only two of its ops were
+//   still called (main, 1 Dec): nlmeta (Words saveNl, Revenue nlStage and the Done ticks, Compile patchNewsletter) and
+//   splash (Revenue stage). Layout, the Picker, Content Library Assign and Pub Plans already write through this Worker.
+//     POST /newsletter/write { taId?, op: "nlmeta" | "splash", batchId?, ops: [ { id: <NEWSLETTER id>,
+//                              body: { fieldData: { <slug>: value, ... } } (object, or the JSON string 124 took),
+//                              fImage?: <slug> } ] }                                          staff (newsletter.write)
+//   In this order, as 124 v2.27 did, with what 124 lacked added:
+//   1 · RELEASE LOCK. ix-issue-data POST /release-check { op, batch } once per NEWSLETTER the call names (124 asked
+//       once, for the first op only). Its 409 refuses with its own sentence ("This issue is released. Unlock it in the
+//       IPP first.", the sent-issue sentence, or the word-range sentence) and nothing is written. Its stamp rule is
+//       kept: a batch that writes only the IPP's own stamps (publish-step-state, publishing-status,
+//       final-send-authorized-at) passes on a released issue, so release and Unlock keep working. 503 or
+//       checked:false lets the write through and is named in meta (as 124 and /nl-blocks/batch do); 401 or 500 is a
+//       set-up fault and refuses.
+//   2 · WRITE. PATCH the staged NEWSLETTER item through the Pacer in burst mode (the Webflow write queue every
+//       ix-content save uses: a 429 waits Retry-After and tries again; a write is never resent after a 5xx).
+//       nlmeta then publishes the items it wrote (publishItems, with its retries); splash does not publish (as 124).
+//       null clears a field, so the clone-pending answers (the field set to the keys still owed, or null) pass as sent.
+//   3 · READ-BACK (TOAST-TRUTH). Each item is read again from Webflow. A result is ok only when every field it sent reads
+//       back as sent (blank = null, "" or missing; dates by instant; lists as sets; a picture by its url). A field that
+//       did not stick is named in the result's error. A field a later op of the same call writes again on the same item
+//       is not expected to read back as the earlier value; it is listed in that result's superseded.
+//   REPLY, 124's shape so the pages change little: { batchId, op, ok, taId, results: [ { i (from 1), ok, id,
+//   fieldData: { <each slug sent>: value read back, asset?: <the fImage field's value> }, published?, warning?,
+//   error?, err? } ], meta }. 200 when every op is ok, 207 when any is not, 409 refused by the lock (results empty,
+//   with released, hold, issueSent, words as ix-issue-data said), 400 a bad call (nothing sent).
+//   A publish that fails after the write read back leaves the result ok with published:false and a warning: the saved
+//   item holds the change (what /plan-board reads); only the live copy is behind until the next publish.
+//   The NEWSLETTER collection is KV contentHome.home.nl_blocks.hydrate.newsletterCollectionId (already used by Add and
+//   Clone). Nothing else changed: no other route, permission, KV key, table or reply shape.
+//   HARDCODING (provisional): HC-P-MC2-1 the route name /newsletter/write and permission newsletter.write; HC-P-MC2-2
+//   the two ops (nlmeta, splash) and which publishes; HC-P-MC2-3 at most 20 ops a call (NL_WRITE_MAX); HC-P-MC2-4 the
+//   read-back's sameness rules (nlSame).
+//
+// v1.5.1 (1 Dec 2026, Ad Maker Build S6) — A CUSTOMER'S HEADSHOT, READ AND WRITTEN HERE (no Make credits).
+//   Ruled (Jeff, 1 Dec): "headshots go on the customer in Webflow"; the headshot line on the Allocator ("build").
+//   Jeff added CUSTOMERS · Headshot (Link, slug headshot) on 1 Dec.
+//     GET  /customers/headshot?id=<CUSTOMERS id>        { ok, customerId, headshot: '<url>' | '' }        printads.read
+//     POST /customers/headshot { customerId, url }       { ok, customerId, headshot }                      printads.write
+//   The write sets fieldData.headshot on the live item (PATCH …/items/<id>/live), or on the staged item when the
+//   customer has never been published, then reads the item back: ok only when Webflow holds the new link.
+//   The link must be an https Uploadcare (ucarecdn) address. The CUSTOMERS collection is found by its slug in the
+//   collections table (HC-P-AMS6-24: slug "customers"; field slug "headshot").
+//
+// v1.5.0 (30 Nov 2026, Ad Maker Build S6) — THE PRINT ADS INVENTORY.
+//   Ruled (Jeff, 30 Nov, mockup "Print ads into inventory" v0.1): on the Allocator each print ad is checked once: a box
+//   round the ad on its page, the customer (or a new one), whether it is an ad already on file, keep it on the
+//   customer's Print ads tab, make a task. The inventory lives here in D1, never in Webflow (Webflow's item limit; old
+//   ALLOCATIONS rows may be cleared from Webflow later without losing it). One tile per distinct ad; when the same ad
+//   runs again, its issue is added to the tile. Remove takes a tile off the customer only; the checks stay.
+//   1 · NEW TABLES print_ads and print_ad_checks (schema v1.6.0).
+//   2 · NEW ROUTES, staff only (printads.read / printads.write):
+//         GET  /print-ads/checks?taId=                 { ok, taId, rows: [ check ] } every Submitted print-ad row of the title
+//         GET  /print-ads?customerId=  | ?publisherId=  { ok, tiles: [ { id, customerId, customerName, fp, createdAt,
+//                                                        runs: [ { allocId, taId, issueKey, issueName, pdfUrl, pdfPage,
+//                                                        page, size, box, checkedAt } ] } ] } newest run first; removed
+//                                                        tiles left out
+//         POST /print-ads/submit { taId, publisherId, allocId, issue:{ key, name, pdfUrl }, pdfPage, page, size, readName,
+//                                  box:{ x, y, w, h } (fractions of the page), customerId, customerName, keep, sameAs,
+//                                  fp, task:{ shapes, requestIds } }
+//              One check per allocId (a second Submit replaces it). keep with sameAs adds the run to that tile; keep
+//              without sameAs makes a new tile. A tile that only this check had made goes when the check moves away.
+//         POST /print-ads/remove { ids: [ tileId ] }   takes tiles off their customer (removed_at); 50 at most.
+//   Nothing else changed: no other route, permission, KV key or reply shape. /health names the two tables until the
+//   schema v1.6.0 line has been run in the D1 Console.
+//   HARDCODING (provisional): HC-P-AMS6-15 the table names print_ads and print_ad_checks; HC-P-AMS6-16 the limits (50
+//   tiles per Remove, 120 characters for an Allocator row id, 16 hex digits for a fingerprint, 200 characters for names).
 //
 // v1.4.0 (29 Nov 2026, ASF Rethink B1 · AI Studio) — STANDING AI INSTRUCTIONS PER TITLE, AND WHICH SAVED WORDS AI WROTE.
 //   Ruled (Settled 26 Nov, 3): a title's standing AI instructions live in our own D1, with platform defaults. Ruled 29 Nov
@@ -325,7 +438,7 @@
 //   (HOME_TABLES, code: a table name is how code reaches D1); HC-P-CH3-2 batch size cap 50 ops (BATCH_MAX);
 //   HC-P-CH3-3 burst 429 wait cap 20 s (DEFAULTS.burst). Field slugs and create defaults live in KV, not code.
 
-const VERSION = '1.4.0';
+const VERSION = '1.7.2';
 const WF = 'https://api.webflow.com/v2';                         // HC-P-CH1-8
 const PAGE = 100;                                                // HC-P-CH1-8 · Webflow lists at most 100 a request
 const KV_KEYS = {                                                // HC-P-CH1-7
@@ -350,7 +463,8 @@ const DEFAULTS = {                                               // HC-P-CH1-10 
 };
 const SCHEMA_TABLES = ['copy_items', 'copy_title_links', 'nl_blocks', 'allocations', 'allocation_plans', 'change_log',
   'collections', 'sync_runs', 'pending_items', 'webhook_log', 'site_facts', 'wf_outbox', 'save_guard',   // v1.4.0
-  'ai_standing', 'ai_marks'];                                                                         // schema v1.5.0 (ix-content v1.4.0)
+  'ai_standing', 'ai_marks',
+  'print_ads', 'print_ad_checks'];                                                                    // schema v1.6.0 (ix-content v1.5.0)                                                                         // schema v1.5.0 (ix-content v1.4.0)
 const SCHEMA_COLUMNS = { allocations: ['is_draft', 'is_archived', 'wf_updated', 'wf_id'], nl_blocks: ['is_draft', 'is_archived', 'wf_updated', 'wf_id'],
   copy_items: ['live_off_at'] };   // schema v1.1.0, v1.2.0; copy_items v1.3.0 (HC-P-CH14-5); wf_id v1.4.0
 const REQUIRED_EVENTS = ['collection_item_published', 'collection_item_unpublished'];   // v1.2.3, HC-P-CH14-4
@@ -382,10 +496,27 @@ export default {
       if (p === '/ai/standing' && m === 'POST') return json(await aiStandingPost(request, env), 200, cors);        // v1.4.0
       if (p === '/ai/marks' && m === 'GET') return json(await aiMarksGet(request, env, url), 200, cors);           // v1.4.0
       if (p === '/ai/marks' && m === 'POST') return json(await aiMarksPost(request, env), 200, cors);              // v1.4.0
+      if (p === '/titles-admin/print-plan' && m === 'POST') return json(await printPlanAdd(request, env), 200, cors);   // v1.7.1
+      if (p === '/titles-admin/print-plan/remove' && m === 'POST') return json(await printPlanRemove(request, env), 200, cors);   // v1.7.2
+      if (p === '/drafts' && m === 'GET') return json(await draftsGet(request, env, url), 200, cors);                  // v1.7.0
+      if (p === '/drafts/one' && m === 'GET') return json(await draftOneGet(request, env, url), 200, cors);            // v1.7.0
+      if (p === '/drafts/save' && m === 'POST') { const o = await draftsSave(request, env); return json(o, o.ok ? 200 : 207, cors); }   // v1.7.0
+      if (p === '/drafts/delete' && m === 'POST') { const o = await draftsDelete(request, env); return json(o, o.ok ? 200 : 207, cors); }   // v1.7.0
+      if (p === '/print-ads/checks' && m === 'GET') return json(await paChecksGet(request, env, url), 200, cors);   // v1.5.0
+      if (p === '/print-ads' && m === 'GET') return json(await paTilesGet(request, env, url), 200, cors);           // v1.5.0
+      if (p === '/print-ads/submit' && m === 'POST') return json(await paSubmit(request, env), 200, cors);         // v1.5.0
+      if (p === '/print-ads/remove' && m === 'POST') return json(await paRemove(request, env), 200, cors);         // v1.5.0
+      if (p === '/customers/headshot' && m === 'GET') return json(await headshotGet(request, env, url), 200, cors);   // v1.5.1
+      if (p === '/customers/headshot' && m === 'POST') return json(await headshotPost(request, env), 200, cors);     // v1.5.1
       if (p === '/nl-blocks' && m === 'GET') return json(await homeListRoute(request, env, url, 'nl_blocks'), 200, cors);   // v1.2.0
       if ((p === '/allocations/batch' || p === '/nl-blocks/batch') && m === 'POST') {
         if (origin && !allowed.includes(origin)) return json({ ok: false, error: 'This origin may not call ix-content.' }, 403, cors);
         const out = await homeBatchRoute(request, env, ctx, p === '/nl-blocks/batch' ? 'nl_blocks' : 'allocations');
+        return json(out.body, out.status, cors);
+      }
+      if (p === '/newsletter/write' && m === 'POST') {                                     // v1.6.0 (Scenario 124's nlmeta and splash)
+        if (origin && !allowed.includes(origin)) return json({ ok: false, error: 'This origin may not call ix-content.' }, 403, cors);
+        const out = await newsletterWriteRoute(request, env);
         return json(out.body, out.status, cors);
       }
       if (p === '/nl-blocks/delete-plan' && m === 'POST') {                                // v1.3.1
@@ -476,6 +607,12 @@ const RULES = {                                                  // HC-P-CH1-9 �
   'nl_blocks.hydrate': (who /*, row */) => who.staff,            // Add, Refresh, Clone: writes PUBLICATION PLANS and NEWSLETTERS too
   'ai.read': (who /*, row */) => who.staff,                      // v1.4.0 standing instructions and AI marks
   'ai.write': (who /*, row */) => who.staff,
+  'printads.read': (who /*, row */) => who.staff,                // v1.5.0 print ads inventory
+  'printads.write': (who /*, row */) => who.staff,
+  'newsletter.write': (who /*, row */) => who.staff,             // v1.6.0 NEWSLETTER nlmeta and splash (HC-P-MC2-1)
+  'printplan.write': (who /*, row */) => who.staff,              // v1.7.1 a title's print schedule (HC-P-C1-6)
+  'drafts.read': (who /*, row */) => who.staff,                  // v1.7.0 drafts (HC-P-C1-3)
+  'drafts.write': (who /*, row */) => who.staff,
 };
 
 // Who is calling (one ix-members call), then each action is judged by allowed() without asking again.
@@ -2434,6 +2571,7 @@ async function addOrClone(db, env, cfg, pacer, sch, y, taId, body, by, mode, hx)
   const ta = await db.prepare('SELECT field_data FROM copy_items WHERE collection_id=? AND item_id=?').bind(T.titlesAdmin, taId).first();
   if (!ta) throw httpErr(400, 'taId is not in the copy of TITLES-ADMIN.');
   const taFd = JSON.parse(ta.field_data || '{}');
+  if (!ID24.test(String(taFd[y.taFields.title] || ''))) throw httpErr(400, 'This title\'s TITLES-ADMIN item has no link to its TITLES item (field ' + y.taFields.title + '), so its newsletter cannot be made. Fill that field in Webflow, then try again. Nothing was made.');   // v1.7.1
   const taTitle = String(taFd[y.taFields.title] || taFd.name || ''), taSlug = String(taFd.slug || ''), taThree = String(taFd[y.taFields.threeDigit] || '');
 
   // Clone: is there anything to copy? (ix-issue-data refuses a source that is not the first, compiled edition.)
@@ -2860,6 +2998,327 @@ async function aiMarksPost(request, env) {
   return { ok: true, itemId, set: set.length, cleared: clear.length, meta: { version: VERSION } };
 }
 
+// ─────────────────────────────────────────────────────────────────────────────────────────
+// v1.5.0 · PRINT ADS INVENTORY (Ad Maker Build S6): tiles per customer, one check per Allocator print-ad row
+// ─────────────────────────────────────────────────────────────────────────────────────────
+const PA_ALLOC = /^[A-Za-z0-9:_.-]{1,120}$/;                     // HC-P-AMS6-16 · an ALLOCATIONS id, or the page's slug: fallback
+const PA_FP = /^[0-9a-f]{16}$/;                                  // HC-P-AMS6-16
+const PA_REMOVE_MAX = 50;                                        // HC-P-AMS6-16
+const PA_NAME_MAX = 200;                                         // HC-P-AMS6-16
+function paStr(v, max) { return String(v == null ? '' : v).trim().slice(0, max || PA_NAME_MAX); }
+function paBox(b) {
+  if (!b || typeof b !== 'object') return null;
+  const n = k => Number(b[k]);
+  const x = n('x'), y = n('y'), w = n('w'), h = n('h');
+  if (![x, y, w, h].every(Number.isFinite)) return null;
+  if (x < 0 || y < 0 || w <= 0.005 || h <= 0.005 || x + w > 1.0001 || y + h > 1.0001) return null;
+  const r = v => Math.round(v * 10000) / 10000;
+  return { x: r(x), y: r(y), w: r(w), h: r(h) };
+}
+function paId() { const a = new Uint8Array(12); crypto.getRandomValues(a); return Array.from(a, b => b.toString(16).padStart(2, '0')).join(''); }
+function paCheckOut(c) {
+  let box = null, task = null;
+  try { box = c.box_json ? JSON.parse(c.box_json) : null; } catch (_) {}
+  try { task = c.task_json ? JSON.parse(c.task_json) : null; } catch (_) {}
+  return { allocId: c.alloc_id, taId: c.title_admin_id, publisherId: c.publisher_id, issueKey: c.issue_key, issueName: c.issue_name, pdfUrl: c.pdf_url,
+    pdfPage: c.pdf_page, page: c.page, size: c.ad_size, readName: c.read_name, box, customerId: c.customer_id, customerName: c.customer_name,
+    adId: c.ad_id, keep: !!c.keep, task, checkedAt: c.checked_at, by: c.checked_by };
+}
+async function paChecksGet(request, env, url) {
+  await aiGate(request, env, 'printads.read');
+  const taId = url.searchParams.get('taId') || '';
+  if (!ID24.test(taId)) throw httpErr(400, 'taId (a TITLES-ADMIN id) is required.');
+  const r = await needDb(env).prepare('SELECT * FROM print_ad_checks WHERE title_admin_id=? ORDER BY page, alloc_id').bind(taId).all();
+  return { ok: true, taId, rows: (r.results || []).map(paCheckOut), meta: { version: VERSION } };
+}
+async function paTiles(db, where, bind) {
+  const ads = ((await db.prepare('SELECT * FROM print_ads WHERE ' + where + ' AND removed_at IS NULL').bind(...bind).all()).results) || [];
+  if (!ads.length) return [];
+  const byId = new Map(ads.map(a => [a.id, { id: a.id, customerId: a.customer_id, customerName: a.customer_name, fp: a.fp || null, createdAt: a.created_at, runs: [] }]));
+  for (const part of chunk([...byId.keys()], 80)) {
+    const q = 'SELECT * FROM print_ad_checks WHERE ad_id IN (' + part.map(() => '?').join(',') + ')';
+    const rs = ((await db.prepare(q).bind(...part).all()).results) || [];
+    for (const c of rs) {
+      const t = byId.get(c.ad_id); if (!t) continue;
+      const o = paCheckOut(c);
+      t.runs.push({ allocId: o.allocId, taId: o.taId, issueKey: o.issueKey, issueName: o.issueName, pdfUrl: o.pdfUrl, pdfPage: o.pdfPage, page: o.page, size: o.size, box: o.box, checkedAt: o.checkedAt });
+    }
+  }
+  const key = r => String(r.issueKey || '') + '|' + String(r.checkedAt || '');
+  const tiles = [...byId.values()];
+  tiles.forEach(t => t.runs.sort((a, b) => key(b).localeCompare(key(a))));
+  tiles.sort((a, b) => key(b.runs[0] || { checkedAt: b.createdAt }).localeCompare(key(a.runs[0] || { checkedAt: a.createdAt })));
+  return tiles;
+}
+// ── v1.5.1 · a customer's headshot ─────────────────────────────
+const HEADSHOT_FIELD = 'headshot', CUSTOMERS_SLUG = 'customers';   // HC-P-AMS6-24
+async function customersCid(db) {
+  const r = await db.prepare('SELECT collection_id FROM collections WHERE lower(slug)=? OR lower(display_name)=? LIMIT 1').bind(CUSTOMERS_SLUG, CUSTOMERS_SLUG).first();
+  if (!r || !r.collection_id) throw httpErr(500, 'The CUSTOMERS collection is not in ix-content\'s collections list yet. Run a sync, then try again.');
+  return r.collection_id;
+}
+function linkOf(v) { return v && typeof v === 'object' ? String(v.url || '') : String(v || ''); }
+async function headshotGet(request, env, url) {
+  await aiGate(request, env, 'printads.read');
+  const id = url.searchParams.get('id') || '';
+  if (!ID24.test(id)) throw httpErr(400, 'id (a CUSTOMERS id) is required.');
+  const cfg = await loadConfig(env), db = needDb(env), cid = await customersCid(db);
+  const pacer = new Pacer(env, cfg.s, { maxCalls: 3 });
+  const r = await pacer.call('/collections/' + cid + '/items/' + id);
+  if (!r.data) throw httpErr(404, 'No CUSTOMERS item ' + id + '.');
+  return { ok: true, customerId: id, headshot: linkOf((r.data.fieldData || {})[HEADSHOT_FIELD]), meta: { version: VERSION } };
+}
+async function headshotPost(request, env) {
+  await aiGate(request, env, 'printads.write');
+  const b = await request.json().catch(() => null);
+  if (!b) throw httpErr(400, 'Send JSON: { customerId, url }.');
+  const id = String(b.customerId || ''), link = String(b.url || '');
+  if (!ID24.test(id)) throw httpErr(400, 'customerId (a CUSTOMERS id) is required.');
+  if (!/^https:\/\/([a-z0-9-]+\.)*ucarecdn\.com\/[^\s]+$/i.test(link)) throw httpErr(400, 'url must be an https Uploadcare (ucarecdn.com) link.');
+  const cfg = await loadConfig(env), db = needDb(env), cid = await customersCid(db);
+  const pacer = new Pacer(env, cfg.s, { burst: true, maxCalls: 6 });
+  const body = { fieldData: { [HEADSHOT_FIELD]: link } };
+  let where = 'live';
+  try { const lv = await pacer.call('/collections/' + cid + '/items/' + id + '/live', { method: 'PATCH', body }); if (lv.status === 404) where = 'staged'; }
+  catch (e) { if (!e || !(e.wfStatus === 409 || e.wfStatus === 400)) throw e; where = 'staged'; }   // never published: write the staged item
+  if (where === 'staged') await pacer.call('/collections/' + cid + '/items/' + id, { method: 'PATCH', body });
+  const back = await pacer.call('/collections/' + cid + '/items/' + id + (where === 'live' ? '/live' : ''));
+  const got = back.data ? linkOf((back.data.fieldData || {})[HEADSHOT_FIELD]) : '';
+  if (got !== link) throw httpErr(502, 'Webflow did not keep the headshot on CUSTOMERS ' + id + ' (it reads back ' + (got || 'empty') + '). Check the CUSTOMERS field slug is "headshot".');
+  return { ok: true, customerId: id, headshot: got, where, meta: { version: VERSION, webflow: pacer.meta() } };
+}
+async function paTilesGet(request, env, url) {
+  await aiGate(request, env, 'printads.read');
+  const customerId = url.searchParams.get('customerId') || '', publisherId = url.searchParams.get('publisherId') || '';
+  const db = needDb(env);
+  if (ID24.test(customerId)) return { ok: true, customerId, tiles: await paTiles(db, 'customer_id=?', [customerId]), meta: { version: VERSION } };
+  if (ID24.test(publisherId)) return { ok: true, publisherId, tiles: await paTiles(db, 'publisher_id=?', [publisherId]), meta: { version: VERSION } };
+  throw httpErr(400, 'customerId or publisherId (a Webflow id) is required.');
+}
+async function paSubmit(request, env) {
+  const who = await aiGate(request, env, 'printads.write');
+  const b = await request.json().catch(() => null);
+  if (!b) throw httpErr(400, 'Send JSON: { taId, publisherId, allocId, issue, pdfPage, page, size, box, customerId, customerName, keep, sameAs, fp, task }.');
+  const taId = String(b.taId || ''), publisherId = String(b.publisherId || ''), allocId = String(b.allocId || '');
+  if (!ID24.test(taId)) throw httpErr(400, 'taId (a TITLES-ADMIN id) is required.');
+  if (!PA_ALLOC.test(allocId)) throw httpErr(400, 'allocId (the Allocator row) is required.');
+  if (publisherId && !ID24.test(publisherId)) throw httpErr(400, 'publisherId must be a PUBLISHERS id.');
+  const customerId = String(b.customerId || '');
+  if (customerId && !ID24.test(customerId)) throw httpErr(400, 'customerId must be a CUSTOMERS id, or empty for "not a customer".');
+  const keep = !!b.keep && !!customerId;
+  if (b.keep && !customerId) throw httpErr(400, 'Pick or create the customer before keeping the ad on their Print ads tab.');
+  if (keep && !publisherId) throw httpErr(400, 'publisherId is required to keep an ad.');
+  const box = paBox(b.box);
+  if (b.box && !box) throw httpErr(400, 'The box must be x, y, w, h as fractions of the page, inside the page.');
+  if (keep && !box) throw httpErr(400, 'Draw the box round the ad before keeping it.');
+  const fp = PA_FP.test(String(b.fp || '').toLowerCase()) ? String(b.fp).toLowerCase() : null;
+  const issue = b.issue || {}, task = b.task && typeof b.task === 'object' ? b.task : null;
+  const db = needDb(env), at = new Date().toISOString(), by = who.email || who.memberId || '';
+  const prev = await db.prepare('SELECT * FROM print_ad_checks WHERE alloc_id=?').bind(allocId).first();
+  let adId = null, made = false;
+  if (keep) {
+    const sameAs = String(b.sameAs || '');
+    if (sameAs) {
+      if (!ID24.test(sameAs)) throw httpErr(400, 'sameAs must be a print ad tile id.');
+      const t = await db.prepare('SELECT * FROM print_ads WHERE id=?').bind(sameAs).first();
+      if (!t || t.removed_at) throw httpErr(409, 'That tile is no longer on the customer\'s Print ads tab. Pick another, or A new ad.');
+      if (t.customer_id !== customerId) throw httpErr(409, 'That tile belongs to another customer.');
+      adId = sameAs;
+    } else if (prev && prev.ad_id && prev.customer_id === customerId) {
+      const n = await db.prepare('SELECT COUNT(*) AS n FROM print_ad_checks WHERE ad_id=? AND alloc_id<>?').bind(prev.ad_id, allocId).first();
+      const t = await db.prepare('SELECT removed_at FROM print_ads WHERE id=?').bind(prev.ad_id).first();
+      if (t && !t.removed_at && !(n && n.n)) adId = prev.ad_id;   // this row's own tile, made by an earlier Submit: keep using it
+    }
+    if (!adId) { adId = paId(); made = true; }
+  }
+  const stmts = [];
+  if (made) stmts.push(db.prepare('INSERT INTO print_ads (id, publisher_id, customer_id, customer_name, fp, created_at, created_by, updated_at) VALUES (?,?,?,?,?,?,?,?)')
+    .bind(adId, publisherId, customerId, paStr(b.customerName), fp, at, by, at));
+  else if (adId) stmts.push(db.prepare('UPDATE print_ads SET customer_name=COALESCE(?, customer_name), fp=COALESCE(fp, ?), updated_at=? WHERE id=?')
+    .bind(paStr(b.customerName) || null, fp, at, adId));
+  stmts.push(db.prepare('INSERT INTO print_ad_checks (alloc_id, title_admin_id, publisher_id, issue_key, issue_name, pdf_url, pdf_page, page, ad_size, read_name, box_json, customer_id, customer_name, ad_id, keep, task_json, checked_at, checked_by) ' +
+    'VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (alloc_id) DO UPDATE SET title_admin_id=excluded.title_admin_id, publisher_id=excluded.publisher_id, issue_key=excluded.issue_key, ' +
+    'issue_name=excluded.issue_name, pdf_url=excluded.pdf_url, pdf_page=excluded.pdf_page, page=excluded.page, ad_size=excluded.ad_size, read_name=excluded.read_name, box_json=excluded.box_json, ' +
+    'customer_id=excluded.customer_id, customer_name=excluded.customer_name, ad_id=excluded.ad_id, keep=excluded.keep, task_json=excluded.task_json, checked_at=excluded.checked_at, checked_by=excluded.checked_by')
+    .bind(allocId, taId, publisherId || null, paStr(issue.key, 300) || null, paStr(issue.name) || null, paStr(issue.pdfUrl, 600) || null,
+      Number.isInteger(b.pdfPage) ? b.pdfPage : null, Number.isInteger(b.page) ? b.page : null, paStr(b.size, 40) || null, paStr(b.readName) || null,
+      box ? JSON.stringify(box) : null, customerId || null, paStr(b.customerName) || null, adId, keep ? 1 : 0, task ? JSON.stringify(task).slice(0, 2000) : null, at, by));
+  // A tile only this row had made goes when the row moves away from it (a changed answer, not a Remove).
+  if (prev && prev.ad_id && prev.ad_id !== adId) {
+    stmts.push(db.prepare('DELETE FROM print_ads WHERE id=? AND removed_at IS NULL AND NOT EXISTS (SELECT 1 FROM print_ad_checks WHERE ad_id=? AND alloc_id<>?)')
+      .bind(prev.ad_id, prev.ad_id, allocId));
+  }
+  await db.batch(stmts);
+  const c = await db.prepare('SELECT * FROM print_ad_checks WHERE alloc_id=?').bind(allocId).first();
+  return { ok: true, check: paCheckOut(c), tileId: adId, madeTile: made, meta: { version: VERSION } };
+}
+async function paRemove(request, env) {
+  const who = await aiGate(request, env, 'printads.write');
+  const b = await request.json().catch(() => null);
+  const ids = [...new Set((b && Array.isArray(b.ids) ? b.ids : []).map(String))];
+  if (!ids.length) throw httpErr(400, 'Send JSON: { ids: [ tileId ] }.');
+  if (ids.length > PA_REMOVE_MAX) throw httpErr(400, 'At most ' + PA_REMOVE_MAX + ' tiles at a time.');
+  if (!ids.every(x => ID24.test(x))) throw httpErr(400, 'Each id must be a print ad tile id.');
+  const db = needDb(env), at = new Date().toISOString(), by = who.email || who.memberId || '';
+  await db.batch(ids.map(id => db.prepare('UPDATE print_ads SET removed_at=?, removed_by=?, updated_at=? WHERE id=? AND removed_at IS NULL').bind(at, by, at, id)));
+  return { ok: true, removed: ids, meta: { version: VERSION } };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────────────────
+// NEWSLETTER WRITE (v1.6.0) — Scenario 124's nlmeta and splash, without Make. See the v1.6.0 header.
+// ─────────────────────────────────────────────────────────────────────────────────────────
+const NL_WRITE_OPS = { nlmeta: { publish: true }, splash: { publish: false } };   // HC-P-MC2-2
+const NL_WRITE_MAX = 20;                                                          // HC-P-MC2-3
+const NL_SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
+
+async function newsletterWriteRoute(request, env) {
+  const gate = await permit(env, request, 'newsletter.write', null);
+  if (!gate.ok) return { status: gate.status, body: { ok: false, error: gate.why } };
+  const by = gate.who.email || gate.who.memberId;
+  const b = await request.json().catch(() => null);
+  if (!b || typeof b !== 'object') return { status: 400, body: { ok: false, error: 'Send JSON: { op, ops: [ { id, body: { fieldData } } ] }. Nothing was sent.' } };
+  const op = String(b.op || '').trim();
+  const batchId = String(b.batchId || '').slice(0, 80);
+  const taId = ID24.test(String(b.taId || '')) ? String(b.taId) : null;
+  const base = { batchId, op, taId };
+  const bad = why => ({ status: 400, body: { ...base, ok: false, error: why + ' Nothing was sent.', results: [], meta: { version: VERSION } } });
+  if (!NL_WRITE_OPS[op]) return bad('op must be one of: ' + Object.keys(NL_WRITE_OPS).join(', ') + '.');
+  const raw = Array.isArray(b.ops) ? b.ops : (b.batch && Array.isArray(b.batch.ops) ? b.batch.ops : null);
+  if (!raw || !raw.length) return bad('ops is empty.');
+  if (raw.length > NL_WRITE_MAX) return bad('At most ' + NL_WRITE_MAX + ' ops a call; this one has ' + raw.length + '.');
+  const ops = [];
+  for (let k = 0; k < raw.length; k++) {
+    const o = raw[k] || {}, n = k + 1;
+    const id = String(o.id || '').trim();
+    if (!ID24.test(id)) return bad('Op ' + n + ' has no NEWSLETTER id.');
+    let body = o.body;
+    if (typeof body === 'string') { try { body = JSON.parse(body); } catch (_) { return bad('Op ' + n + ': body is not JSON.'); } }
+    const fd = body && typeof body === 'object' ? body.fieldData : null;
+    if (!fd || typeof fd !== 'object' || Array.isArray(fd) || !Object.keys(fd).length) return bad('Op ' + n + ' carries no fieldData.');
+    const slugs = Object.keys(fd), badSlug = slugs.find(s => !NL_SLUG.test(s));
+    if (badSlug) return bad('Op ' + n + ': "' + badSlug.slice(0, 60) + '" is not a field slug.');
+    const fImage = o.fImage == null || o.fImage === '' ? '' : String(o.fImage);
+    if (fImage && !NL_SLUG.test(fImage)) return bad('Op ' + n + ': fImage is not a field slug.');
+    ops.push({ i: n, id, fd, fImage });
+  }
+  const cfg = await loadConfig(env);
+  const y = cfg.home && cfg.home.nl_blocks && cfg.home.nl_blocks.hydrate;
+  const cid = y && y.newsletterCollectionId;
+  if (!ID24.test(cid || '')) return { status: 500, body: { ...base, ok: false, error: KV_KEYS.home + '.nl_blocks.hydrate.newsletterCollectionId is missing. Nothing was sent.', results: [], meta: { version: VERSION } } };
+
+  // 1 · the release lock, once per NEWSLETTER
+  const lock = await newsletterGate(env, cfg, op, ops);
+  if (!lock.ok) {
+    return { status: lock.status, body: { ...base, ok: false, error: lock.error, released: !!lock.released, hold: !!lock.hold, issueSent: !!lock.issueSent,
+      ...(lock.words ? { words: lock.words } : {}), results: [], meta: { version: VERSION, by, releaseCheck: lock.meta } } };
+  }
+
+  // 2 · write, staged item by item
+  const pacer = new Pacer(env, cfg.s, { burst: true, maxCalls: ops.length * 3 + 6 });
+  const results = [];
+  for (const o of ops) {
+    const r = { i: o.i, ok: false, id: o.id };
+    try {
+      await pacer.call('/collections/' + cid + '/items/' + o.id, { method: 'PATCH', body: { fieldData: o.fd } });
+      r.sent = true;
+    } catch (e) {
+      r.sent = e && e.unsure ? 'unsure' : false;
+      r.error = (e && e.unsure ? 'Webflow gave no clear answer, so the change may have landed: ' : 'Webflow refused the write: ') + ((e && e.message) || e);
+    }
+    results.push(r);
+  }
+  // nlmeta publishes what it wrote (one call); splash stays staged (as 124)
+  const wrote = results.filter(r => r.sent === true).map(r => r.id);
+  let publish = null;
+  if (NL_WRITE_OPS[op].publish && wrote.length) {
+    try { const pr = await publishItems(pacer, cid, [...new Set(wrote)]); publish = { ok: true, tries: pr.publishTries || 1 }; }
+    catch (e) { publish = { ok: false, error: (e && e.message) || String(e) }; }
+  }
+
+  // 3 · read back (TOAST-TRUTH). When two ops of one call write the same field of the same item, the later one wins in
+  // Webflow, so the earlier op's value for that field is not expected to read back (it is named in superseded).
+  const lastWriter = new Map();
+  for (const r of results) { if (r.sent === false) continue; const o = ops[r.i - 1]; for (const slug of Object.keys(o.fd)) lastWriter.set(o.id + '|' + slug, o.i); }
+  const items = new Map();
+  for (const r of results) {
+    if (r.sent === false) continue;                                       // refused: nothing to read
+    const o = ops[r.i - 1];
+    let item = items.get(o.id);
+    if (item === undefined) {
+      try { const g = await pacer.call('/collections/' + cid + '/items/' + o.id); item = g.status === 404 ? null : (g.data || null); }
+      catch (e) { item = { readFail: (e && e.message) || String(e) }; }
+      items.set(o.id, item);
+    }
+    if (!item) { r.error = (r.error ? r.error + ' ' : '') + 'The NEWSLETTER ' + o.id + ' was not found when read back.'; continue; }
+    if (item.readFail) { r.error = (r.error ? r.error + ' ' : '') + 'It could not be read back: ' + item.readFail; continue; }
+    const got = item.fieldData || {};
+    r.fieldData = {};
+    const missed = [], superseded = [];
+    for (const [slug, v] of Object.entries(o.fd)) {
+      r.fieldData[slug] = got[slug] === undefined ? null : got[slug];
+      const last = lastWriter.get(o.id + '|' + slug);
+      if (last !== o.i) { superseded.push(slug + ' (op ' + last + ')'); continue; }
+      if (!nlSame(v, got[slug])) missed.push(slug);
+    }
+    if (superseded.length) r.superseded = superseded;
+    if (o.fImage) r.fieldData.asset = picOf(got[o.fImage]);
+    if (missed.length) { r.error = (r.sent === 'unsure' ? r.error + ' ' : '') + 'The NEWSLETTER did not keep ' + missed.join(', ') + '.'; continue; }
+    r.ok = true; r.sent = true; delete r.error;                           // an unsure write that reads back is a write
+    if (publish) {
+      r.published = !!publish.ok;
+      if (!publish.ok) r.warning = 'Saved, but Webflow did not publish it: ' + publish.error;
+    }
+  }
+  results.forEach(r => { if (r.error) r.err = r.error; });                // 124's pages read err
+  const allOk = results.every(r => r.ok);
+  return { status: allOk ? 200 : 207, body: { ...base, ok: allOk, results,
+    meta: { version: VERSION, by, collection: 'NEWSLETTER', published: publish, releaseCheck: lock.meta, webflow: pacer.meta() } } };
+}
+
+// The release lock for a NEWSLETTER write: ix-issue-data POST /release-check { op, batch } (the form 124 used), one call
+// per NEWSLETTER id so every issue the call touches is checked. 409 refuses; 503 / checked:false lets the write through
+// and is named in meta; 401 / 500 is a set-up fault and refuses.
+async function newsletterGate(env, cfg, op, ops) {
+  const byNl = new Map();
+  for (const o of ops) { if (!byNl.has(o.id)) byNl.set(o.id, []); byNl.get(o.id).push({ id: o.id, body: { fieldData: o.fd } }); }
+  const meta = { calls: 0, notChecked: 0 };
+  for (const [nlId, list] of byNl) {
+    meta.calls++;
+    let r;
+    try { r = await issueData(env, cfg, '/release-check', { method: 'POST', body: { op, batch: { ops: list } }, timeoutMs: 25000 }); }
+    catch (e) {
+      if (e && e.status === 500) return { ok: false, status: 500, error: e.message + ' Nothing was sent.', meta };
+      meta.notChecked++; meta.note = 'ix-issue-data did not answer; the lock was not checked for ' + nlId + ' (' + ((e && e.message) || e) + ')'; continue;
+    }
+    const d = r.data || {};
+    if (r.status === 401 || r.status === 500) return { ok: false, status: 500, error: 'The release check could not run: ix-issue-data answered ' + r.status + ' (' + (d.error || r.text.slice(0, 120)) + '). Check ISSUE_DATA_KEY on ix-content and IX_SERVICE_KEY on ix-issue-data. Nothing was sent.', meta };
+    if (r.status === 409) return { ok: false, status: 409, error: d.error || 'This issue is released.', released: !!d.released, hold: !!d.hold, issueSent: !!d.sent, words: Array.isArray(d.words) ? d.words : null, meta };
+    if (r.status === 503 || d.checked === false) { meta.notChecked++; meta.note = 'Webflow was busy; the lock was not checked for ' + nlId; continue; }
+    if (r.status !== 200) return { ok: false, status: 502, error: 'The release check failed: ix-issue-data answered ' + r.status + '. Nothing was sent.', meta };
+    if (d.stampsOnly) meta.stampsOnly = true;
+  }
+  return { ok: true, meta };
+}
+
+// Does the value Webflow holds match the value sent? (HC-P-MC2-4)
+function picOf(v) { return v && typeof v === 'object' && !Array.isArray(v) ? (v.url || v.id || '') : (v == null ? '' : v); }
+function nlSame(sent, got) {
+  const blank = v => v == null || v === '' || (Array.isArray(v) && !v.length);
+  if (blank(sent) || blank(got)) return blank(sent) && blank(got);
+  const one = v => (v && typeof v === 'object') ? String(v.url || v.id || JSON.stringify(v)) : String(v);
+  if (Array.isArray(sent) || Array.isArray(got)) {
+    const a = [].concat(sent).map(one).sort(), g = [].concat(got).map(one).sort();
+    return a.length === g.length && a.every((x, k) => x === g[k]);
+  }
+  if (typeof sent === 'boolean' || typeof got === 'boolean') return String(sent) === String(got);
+  if (typeof sent === 'number' || typeof got === 'number') return Number(sent) === Number(got);
+  const s = one(sent).trim(), g = one(got).trim();
+  if (s === g) return true;
+  const ISO = /^\d{4}-\d{2}-\d{2}T/;
+  if (ISO.test(s) && ISO.test(g)) return Date.parse(s) === Date.parse(g);
+  return s.replace(/\s+/g, ' ') === g.replace(/\s+/g, ' ');
+}
+
 async function health(env) {
   const out = { ok: true, version: VERSION, bindings: {
     IX_DB: !!(env.IX_DB && env.IX_DB.prepare), IX_KV: !!env.IX_KV, MEMBERS: !!(env.MEMBERS && env.MEMBERS.fetch), WEBFLOW_TOKEN: !!env.WEBFLOW_TOKEN,
@@ -2909,6 +3368,230 @@ function corsHeaders(origin, allowed) {
   if (origin && allowed.includes(origin)) h['Access-Control-Allow-Origin'] = origin;
   return h;
 }
+// ─────────────────────────────────────────────────────────────────────────────────────────
+// v1.7.1 · A TITLE'S PRINT SCHEDULE: add the next print issue (TITLES-ADMIN print-issue-plan-json)
+// ─────────────────────────────────────────────────────────────────────────────────────────
+const PRINT_PLAN_FIELD = 'print-issue-plan-json';                // HC-P-C1-6 · the field Print Issues reads (data-issue-plan)
+function ppParse(raw) {
+  if (raw == null || String(raw).trim() === '') return [];
+  let a; try { a = JSON.parse(String(raw)); } catch (_) { throw httpErr(409, 'This title\'s print schedule (' + PRINT_PLAN_FIELD + ') is not valid JSON, so nothing was added. Fix it in Webflow first.'); }
+  if (!Array.isArray(a)) throw httpErr(409, 'This title\'s print schedule (' + PRINT_PLAN_FIELD + ') is not a list, so nothing was added. Fix it in Webflow first.');
+  return a;
+}
+async function printPlanAdd(request, env) {
+  await aiGate(request, env, 'printplan.write');
+  const b = await request.json().catch(() => null);
+  if (!b) throw httpErr(400, 'Send JSON: { taId, name, y, m }.');
+  const taId = String(b.taId || ''), name = String(b.name || '').trim(), y = Number(b.y), m = Number(b.m);
+  if (!ID24.test(taId)) throw httpErr(400, 'taId (a TITLES-ADMIN id) is required.');
+  if (!name || name.length > 60) throw httpErr(400, 'name is the print issue\'s name, 1 to 60 characters (e.g. January 2027).');   // HC-P-C1-7
+  if (!Number.isInteger(y) || y < 2020 || y > 2100) throw httpErr(400, 'y must be a year from 2020 to 2100.');
+  if (!Number.isInteger(m) || m < 1 || m > 12) throw httpErr(400, 'm must be a month, 1 to 12.');
+  const cfg = await loadConfig(env), cid = cfg.s && cfg.s.tenancy && cfg.s.tenancy.titlesAdmin;
+  if (!ID24.test(cid || '')) throw httpErr(500, KV_KEYS.settings + '.tenancy.titlesAdmin is missing.');
+  const pacer = new Pacer(env, cfg.s, { burst: true, maxCalls: 8 });
+  const cur = await pacer.call('/collections/' + cid + '/items/' + taId);
+  if (!cur.data) throw httpErr(404, 'No TITLES-ADMIN item ' + taId + '.');
+  const plan = ppParse((cur.data.fieldData || {})[PRINT_PLAN_FIELD]);
+  const key = x => String(x || '').trim().toLowerCase();
+  if (plan.some(e => e && key(e.name) === key(name))) throw httpErr(409, '"' + name + '" is already on this title\'s print schedule. Nothing was added.');
+  const next = plan.concat([{ name, y, m }]).sort((a, c) => ((Number(a.y) || 0) - (Number(c.y) || 0)) || ((Number(a.m) || 0) - (Number(c.m) || 0)));
+  const text = JSON.stringify(next);
+  await pacer.call('/collections/' + cid + '/items/' + taId, { method: 'PATCH', body: { fieldData: { [PRINT_PLAN_FIELD]: text } } });
+  let published = true, warning;
+  try { await publishItems(pacer, cid, [taId]); } catch (e) { published = false; warning = 'Saved, but Webflow did not publish it yet (' + ((e && e.message) || e) + '). It shows on Print Issues after the next publish.'; }
+  const back = await pacer.call('/collections/' + cid + '/items/' + taId);
+  const got = ppParse(((back.data || {}).fieldData || {})[PRINT_PLAN_FIELD]);
+  if (!got.some(e => e && key(e.name) === key(name) && Number(e.y) === y && Number(e.m) === m))
+    throw httpErr(502, 'Webflow did not keep "' + name + '" on the print schedule (it reads back without it). Check ' + PRINT_PLAN_FIELD + ' on TITLES-ADMIN.');
+  return { ok: true, taId, added: { name, y, m }, plan: got, published, warning, meta: { version: VERSION, webflow: pacer.meta() } };
+}
+
+// v1.7.2 · take issues off the schedule (Print Issues offers it only on blank ones)
+async function printPlanRemove(request, env) {
+  await aiGate(request, env, 'printplan.write');
+  const b = await request.json().catch(() => null);
+  if (!b) throw httpErr(400, 'Send JSON: { taId, names: [ ... ] }.');
+  const taId = String(b.taId || '');
+  const names = Array.isArray(b.names) ? b.names.map(x => String(x || '').trim()).filter(Boolean) : [];
+  if (!ID24.test(taId)) throw httpErr(400, 'taId (a TITLES-ADMIN id) is required.');
+  if (!names.length || names.length > 60) throw httpErr(400, 'names is a list of 1 to 60 print issue names to take off the schedule.');
+  const cfg = await loadConfig(env), cid = cfg.s && cfg.s.tenancy && cfg.s.tenancy.titlesAdmin;
+  if (!ID24.test(cid || '')) throw httpErr(500, KV_KEYS.settings + '.tenancy.titlesAdmin is missing.');
+  const pacer = new Pacer(env, cfg.s, { burst: true, maxCalls: 8 });
+  const cur = await pacer.call('/collections/' + cid + '/items/' + taId);
+  if (!cur.data) throw httpErr(404, 'No TITLES-ADMIN item ' + taId + '.');
+  const plan = ppParse((cur.data.fieldData || {})[PRINT_PLAN_FIELD]);
+  const key = x => String(x || '').trim().toLowerCase();
+  const want = new Set(names.map(key));
+  const missing = names.filter(n => !plan.some(e => e && key(e.name) === key(n)));
+  if (missing.length) throw httpErr(409, 'Not on this title\'s print schedule: ' + missing.join(', ') + '. Nothing was removed.');
+  const next = plan.filter(e => !(e && want.has(key(e.name))));
+  await pacer.call('/collections/' + cid + '/items/' + taId, { method: 'PATCH', body: { fieldData: { [PRINT_PLAN_FIELD]: JSON.stringify(next) } } });
+  let published = true, warning;
+  try { await publishItems(pacer, cid, [taId]); } catch (e) { published = false; warning = 'Saved, but Webflow did not publish it yet (' + ((e && e.message) || e) + '). Print Issues shows the change after the next publish.'; }
+  const back = await pacer.call('/collections/' + cid + '/items/' + taId);
+  const got = ppParse(((back.data || {}).fieldData || {})[PRINT_PLAN_FIELD]);
+  const still = got.filter(e => e && want.has(key(e.name))).map(e => e.name);
+  if (still.length) throw httpErr(502, 'Webflow still holds ' + still.join(', ') + ' on the print schedule (it reads back with them). Check ' + PRINT_PLAN_FIELD + ' on TITLES-ADMIN.');
+  return { ok: true, taId, removed: names, plan: got, published, warning, meta: { version: VERSION, webflow: pacer.meta() } };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────────────────
+// v1.7.0 · DRAFTS (ASF Rethink C1): unfinished articles, events and listings wait here, never in Webflow
+// ─────────────────────────────────────────────────────────────────────────────────────────
+const DRAFT_KINDS = ['article', 'event', 'listing'];              // HC-P-C1-1
+const DRAFT_STATUS = ['ok', 'needs', 'waiting'];                  // HC-P-C1-1 · ok / needs you / waiting
+const DRAFT_SAVE_MAX = 50, DRAFT_DELETE_MAX = 100;                // HC-P-C1-2
+const DRAFT_DATA_MAX = 400000;                                    // HC-P-C1-2 · characters of data_json in one draft
+const DRAFT_KEY = /^[A-Za-z0-9:_.\-]{1,160}$/;                   // an allocation id or an item key
+const DRAFT_ID = /^[0-9a-f]{24}$/;
+function draftNoTable(e) {
+  return e && /no such table: drafts/i.test(String(e.message || e)) ? httpErr(503, 'The drafts table is not in the ix-content database yet. Run the v1.7.0 line of ix-content-schema-v1.7.0.sql in the D1 Console, then try again.') : e;
+}
+function draftOut(r, full) {
+  let needs = [], data;
+  try { needs = r.needs_json ? JSON.parse(r.needs_json) : []; } catch (_) {}
+  const o = { id: r.id, taId: r.title_admin_id, publisherId: r.publisher_id, kind: r.kind, status: r.status, needs, name: r.name || '',
+    allocId: r.alloc_id || null, itemKey: r.item_key || null, printIssue: r.print_issue || null, pages: r.pages || null, planId: r.plan_id || null,
+    version: r.version, createdAt: r.created_at, createdBy: r.created_by, updatedAt: r.updated_at, updatedBy: r.updated_by };
+  if (full) { try { data = JSON.parse(r.data_json || '{}'); } catch (_) { data = {}; } o.data = data; }
+  return o;
+}
+function draftLog(db, id, action, before, after, by, at) {
+  const slim = r => (r ? JSON.stringify(r) : null);
+  return db.prepare('INSERT INTO change_log (table_name,row_id,action,before_json,after_json,by_member,at) VALUES (?,?,?,?,?,?,?)')
+    .bind('drafts', id, action, slim(before), slim(after), by || null, at);
+}
+// GET /drafts?taId=&kind=&issue=&allocIds=a,b&full=1     staff (drafts.read)
+async function draftsGet(request, env, url) {
+  await aiGate(request, env, 'drafts.read');
+  const taId = url.searchParams.get('taId') || '';
+  if (!ID24.test(taId)) throw httpErr(400, 'taId (a TITLES-ADMIN id) is required.');
+  const kind = url.searchParams.get('kind') || '', issue = url.searchParams.get('issue') || '', full = url.searchParams.get('full') === '1';
+  const allocIds = (url.searchParams.get('allocIds') || '').split(',').map(s => s.trim()).filter(Boolean);
+  if (kind && DRAFT_KINDS.indexOf(kind) < 0) throw httpErr(400, 'kind must be one of ' + DRAFT_KINDS.join(', ') + '.');
+  if (allocIds.some(a => !DRAFT_KEY.test(a)) || allocIds.length > 200) throw httpErr(400, 'allocIds must be up to 200 ALLOCATIONS ids, comma-separated.');
+  let q = 'SELECT * FROM drafts WHERE title_admin_id=?'; const b = [taId];
+  if (kind) { q += ' AND kind=?'; b.push(kind); }
+  if (issue) { q += ' AND print_issue=?'; b.push(issue); }
+  if (allocIds.length) { q += ' AND alloc_id IN (' + allocIds.map(() => '?').join(',') + ')'; b.push(...allocIds); }
+  q += ' ORDER BY updated_at DESC';
+  let r;
+  try { r = await needDb(env).prepare(q).bind(...b).all(); } catch (e) { throw draftNoTable(e); }
+  return { ok: true, taId, rows: (r.results || []).map(x => draftOut(x, full)), meta: { version: VERSION } };
+}
+// GET /drafts/one?id=     staff (drafts.read) · the whole draft, with its data (what Finish fills the form from)
+async function draftOneGet(request, env, url) {
+  await aiGate(request, env, 'drafts.read');
+  const id = url.searchParams.get('id') || '';
+  if (!DRAFT_ID.test(id)) throw httpErr(400, 'id (a draft id) is required.');
+  let r;
+  try { r = await needDb(env).prepare('SELECT * FROM drafts WHERE id=?').bind(id).first(); } catch (e) { throw draftNoTable(e); }
+  if (!r) throw httpErr(404, 'No draft ' + id + '. It may have been finished or discarded.');
+  return { ok: true, draft: draftOut(r, true), meta: { version: VERSION } };
+}
+/* POST /drafts/save { taId, publisherId, rows: [ { id?, version?, kind, allocId?, itemKey?, printIssue?, pages?, planId?,
+     name, status, needs: [text], data: {} } ] }     staff (drafts.write)
+   A row with id updates that draft; with version too, only if nobody saved it since (else that row is refused, 409 in
+   its result). A row without id but with allocId + itemKey updates the draft already made for that print item (the
+   drafting job run again), or makes one. Otherwise a new draft. One result per row, in order: { i, ok, id, version,
+   made } or { i, ok:false, error }. Nothing here touches Webflow. */
+async function draftsSave(request, env) {
+  const who = await aiGate(request, env, 'drafts.write');
+  const b = await request.json().catch(() => null);
+  if (!b || !Array.isArray(b.rows)) throw httpErr(400, 'Send JSON: { taId, publisherId, rows: [ { kind, name, status, needs, data, ... } ] }.');
+  const taId = String(b.taId || ''), publisherId = String(b.publisherId || '');
+  if (!ID24.test(taId)) throw httpErr(400, 'taId (a TITLES-ADMIN id) is required.');
+  if (!ID24.test(publisherId)) throw httpErr(400, 'publisherId (a PUBLISHERS id) is required.');
+  if (!b.rows.length || b.rows.length > DRAFT_SAVE_MAX) throw httpErr(400, 'Send 1 to ' + DRAFT_SAVE_MAX + ' rows.');
+  const db = needDb(env), at = new Date().toISOString(), by = who.email || who.memberId || '';
+  const results = [];
+  for (let i = 0; i < b.rows.length; i++) {
+    const x = b.rows[i] || {}, n = i + 1;
+    try {
+      const kind = String(x.kind || '');
+      if (DRAFT_KINDS.indexOf(kind) < 0) throw httpErr(400, 'kind must be one of ' + DRAFT_KINDS.join(', ') + '.');
+      const status = String(x.status || 'waiting');
+      if (DRAFT_STATUS.indexOf(status) < 0) throw httpErr(400, 'status must be one of ' + DRAFT_STATUS.join(', ') + '.');
+      const allocId = x.allocId ? String(x.allocId) : null, itemKey = x.itemKey ? String(x.itemKey) : null;
+      if (allocId && !DRAFT_KEY.test(allocId)) throw httpErr(400, 'allocId is not an ALLOCATIONS id.');
+      if (itemKey && !DRAFT_KEY.test(itemKey)) throw httpErr(400, 'itemKey may hold letters, digits and : _ . - only (up to 160).');
+      const planId = x.planId ? String(x.planId) : null;
+      if (planId && !ID24.test(planId)) throw httpErr(400, 'planId must be a PUBLICATION PLANS id.');
+      const needs = Array.isArray(x.needs) ? x.needs.map(s => String(s).slice(0, 300)).slice(0, 30) : [];
+      const data = JSON.stringify(x.data && typeof x.data === 'object' ? x.data : {});
+      if (data.length > DRAFT_DATA_MAX) throw httpErr(413, 'This draft is too large to keep (' + data.length + ' characters; at most ' + DRAFT_DATA_MAX + '). Pictures belong in Uploadcare, with only their links here.');
+      const name = String(x.name || '').trim().slice(0, 300);
+      const printIssue = x.printIssue ? String(x.printIssue).slice(0, 120) : null, pages = x.pages ? String(x.pages).slice(0, 60) : null;
+      let before = null;
+      if (x.id) {
+        if (!DRAFT_ID.test(String(x.id))) throw httpErr(400, 'id is not a draft id.');
+        before = await db.prepare('SELECT * FROM drafts WHERE id=?').bind(String(x.id)).first();
+        if (!before) throw httpErr(404, 'No draft ' + x.id + '. It may have been finished or discarded.');
+      } else if (allocId && itemKey) {
+        before = await db.prepare('SELECT * FROM drafts WHERE title_admin_id=? AND alloc_id=? AND item_key=?').bind(taId, allocId, itemKey).first();
+      }
+      if (before && before.title_admin_id !== taId) throw httpErr(403, 'That draft belongs to another title.');
+      if (before && x.version != null && Number(x.version) !== before.version) throw httpErr(409, 'Someone saved this draft since you opened it (now version ' + before.version + '). Open it again.');
+      if (before) {
+        const v = before.version + 1;
+        const after = { ...before, kind, status, needs_json: JSON.stringify(needs), name, alloc_id: allocId, item_key: itemKey, print_issue: printIssue, pages, plan_id: planId, data_json: data, version: v, updated_at: at, updated_by: by };
+        const run = await db.batch([
+          db.prepare('UPDATE drafts SET kind=?, status=?, needs_json=?, name=?, alloc_id=?, item_key=?, print_issue=?, pages=?, plan_id=?, data_json=?, version=?, updated_at=?, updated_by=? WHERE id=? AND version=?')
+            .bind(kind, status, after.needs_json, name, allocId, itemKey, printIssue, pages, planId, data, v, at, by, before.id, before.version),
+          draftLog(db, before.id, 'update', { ...before, data_json: undefined }, { ...after, data_json: undefined }, by, at)
+        ]);
+        if (!run[0].meta || !run[0].meta.changes) throw httpErr(409, 'Someone saved this draft at the same moment. Open it again.');
+        results.push({ i: n, ok: true, id: before.id, version: v, made: false });
+      } else {
+        const id = paId();
+        const row = { id, publisher_id: publisherId, title_admin_id: taId, kind, status, needs_json: JSON.stringify(needs), name, alloc_id: allocId, item_key: itemKey,
+          print_issue: printIssue, pages, plan_id: planId, data_json: data, version: 1, created_at: at, created_by: by, updated_at: at, updated_by: by };
+        await db.batch([
+          db.prepare('INSERT INTO drafts (id, publisher_id, title_admin_id, kind, status, needs_json, name, alloc_id, item_key, print_issue, pages, plan_id, data_json, version, created_at, created_by, updated_at, updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+            .bind(id, publisherId, taId, kind, status, row.needs_json, name, allocId, itemKey, printIssue, pages, planId, data, 1, at, by, at, by),
+          draftLog(db, id, 'create', null, { ...row, data_json: undefined }, by, at)
+        ]);
+        results.push({ i: n, ok: true, id, version: 1, made: true });
+      }
+    } catch (e) {
+      const ee = draftNoTable(e);
+      if (ee !== e) throw ee;
+      results.push({ i: n, ok: false, status: e.status || 500, error: (e && e.message) || String(e) });
+    }
+  }
+  return { ok: results.every(r => r.ok), taId, results, meta: { version: VERSION } };
+}
+/* POST /drafts/delete { taId, ids: [draft ids], why: "finished" | "discarded", itemId? }     staff (drafts.write)
+   Finished (the Webflow item exists, itemId) or discarded. The row goes; change_log keeps what it held (data left out).
+   Uploadcare files only a discarded draft used are C2's Discard (not here). */
+async function draftsDelete(request, env) {
+  const who = await aiGate(request, env, 'drafts.write');
+  const b = await request.json().catch(() => null);
+  if (!b || !Array.isArray(b.ids)) throw httpErr(400, 'Send JSON: { taId, ids: [ ... ], why: "finished" or "discarded", itemId? }.');
+  const taId = String(b.taId || ''), why = String(b.why || '');
+  if (!ID24.test(taId)) throw httpErr(400, 'taId (a TITLES-ADMIN id) is required.');
+  if (why !== 'finished' && why !== 'discarded') throw httpErr(400, 'why must be "finished" or "discarded".');
+  if (!b.ids.length || b.ids.length > DRAFT_DELETE_MAX || b.ids.some(id => !DRAFT_ID.test(String(id)))) throw httpErr(400, 'ids must be 1 to ' + DRAFT_DELETE_MAX + ' draft ids.');
+  const itemId = b.itemId ? String(b.itemId) : null;
+  if (why === 'finished' && (!itemId || !ID24.test(itemId))) throw httpErr(400, 'A finished draft names the Webflow item it became (itemId).');
+  const db = needDb(env), at = new Date().toISOString(), by = who.email || who.memberId || '';
+  const results = [];
+  for (const id of b.ids) {
+    let r;
+    try { r = await db.prepare('SELECT * FROM drafts WHERE id=?').bind(String(id)).first(); } catch (e) { throw draftNoTable(e); }
+    if (!r) { results.push({ id, ok: true, gone: true }); continue; }
+    if (r.title_admin_id !== taId) { results.push({ id, ok: false, error: 'That draft belongs to another title.' }); continue; }
+    await db.batch([
+      db.prepare('DELETE FROM drafts WHERE id=?').bind(r.id),
+      draftLog(db, r.id, why === 'finished' ? 'finish' : 'discard', { ...r, data_json: undefined }, itemId ? { item_id: itemId } : null, by, at)
+    ]);
+    results.push({ id, ok: true });
+  }
+  return { ok: results.every(r => r.ok), taId, results, meta: { version: VERSION } };
+}
+
 function json(obj, status, extra) {
   return new Response(JSON.stringify(obj, null, 2), { status: status || 200, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...(extra || {}) } });
 }
