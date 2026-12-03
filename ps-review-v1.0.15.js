@@ -1,6 +1,11 @@
-// ps-review-v1.0.14.js
+// ps-review-v1.0.15.js
 // ============================================================
 // INBXIFY · the advertiser review page (www.inbxify.com/review?t=<token>)
+//
+// v1.0.15 (3 Dec 2026, Ad Maker Build S8). CSS v1.0.15.
+//   · Ruling (Jeff, Test 4): the client page's bottom bar is not needed. Send to Doug moves into the name card under
+//     the ads, with Cancel and one line saying what is left ("1 of 2 decided", "Add your name, then send"). The name
+//     is the last thing filled in, so the button sits beside it. The publisher's page keeps its bar.
 //
 // v1.0.14 (3 Dec 2026, Ad Maker Build S8). CSS v1.0.14.
 //   · The client's page takes the publisher page's layout: one column, the name box below the ads, and one bar fixed
@@ -144,7 +149,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.14', FILE = 'ps-review-v' + VERSION + '.js';
+  var VERSION = '1.0.15', FILE = 'ps-review-v' + VERSION + '.js';
   var REC_MAX_MS = 4 * 60 * 1000;
   var BOX = null;                                                        // v1.0.2: which ad's message box is open                                        // HC-P-PP8-10
   var W = {                                                              // HC-P-PP8-9
@@ -358,7 +363,7 @@
     } else {
       var U = units(D.items), anySet = U.some(function (u) { return u.set; });   // v1.0.9
       h += '<div class="ps-rv-col ps-rv-clicol"><h1>' + esc(fill(W.h1, { title: D.title || p.company })) + '</h1><p class="ps-rv-lede">' + esc(fill(anySet ? W.set.ledeSet : W.lede, { person: p.person || p.company, company: p.company, n: D.items.length === 1 ? W.one : fill(W.many, { n: D.items.length }), first: f })) +
-        ' <small>' + esc(fill(W.ledeSmall, { until: day(D.until) })) + '</small></p>' + U.map(function (u) { return u.set ? setCard(u) : card(u.it); }).join('') + nameCard() + '</div>' + renderBar();   // v1.0.14: one column, bar at the bottom
+        ' <small>' + esc(fill(W.ledeSmall, { until: day(D.until) })) + '</small></p>' + U.map(function (u) { return u.set ? setCard(u) : card(u.it); }).join('') + nameCard() + '</div>';   // v1.0.15: no bar; Send is in the name card
     }
     h += '</main>' + box() + '<div id="ps-rv-toast"></div>';
     var y = window.scrollY; root.innerHTML = h; window.scrollTo(0, y);
@@ -373,13 +378,13 @@
     return { units: U.length, done: done, working: working, noPick: noPick, all: all, any: keys.length > 0, can: all && !!who.trim() && !sending };
   }
   function nameCard() {   // v1.0.14: the name box sits under the ads
-    return '<div class="ps-rv-namecard"><label for="ps-rv-who">' + esc(W.yourName) + '</label><input type="text" id="ps-rv-who" autocomplete="name" value="' + esc(who) + '" class="' + (who ? 'chg' : '') + '" placeholder="' + esc(fill(W.namePh, { first: first() })) + '"></div>';
+    return '<div class="ps-rv-namecard"><label for="ps-rv-who">' + esc(W.yourName) + '</label><input type="text" id="ps-rv-who" autocomplete="name" value="' + esc(who) + '" class="' + (who ? 'chg' : '') + '" placeholder="' + esc(fill(W.namePh, { first: first() })) + '">' + renderBar() + '</div>';   // v1.0.15: Send sits in this card
   }
   function renderBar() {   // v1.0.14: one bar fixed along the bottom, as on the publisher's page
     var S0 = cliState(), C = W.cli, f = first();
     var what = S0.all ? (who.trim() ? C.ready : C.name) : S0.units === 1 && !S0.done ? C.none : fill(C.left, { done: S0.done, n: S0.units });
     var hint = S0.working ? W.hintWorking : S0.noPick.length ? fill(W.set.needPick, { shape: S0.noPick[0].list[0].label.toLowerCase() }) : '';
-    return '<div id="ps-rv-bar" class="ps-rv-apbar ps-rv-clibar" role="region" aria-label="' + esc(W.panelH) + '"><div class="ps-rv-apbarin"><div class="what"><b>' + esc(what) + '</b>' + (hint ? '<div class="hint">' + esc(hint) + '</div>' : '') + (sendErr ? '<div class="ps-rv-err">' + esc(sendErr) + '</div>' : '') + '</div>' +
+    return '<div id="ps-rv-bar" class="ps-rv-clisend" role="region" aria-label="' + esc(W.panelH) + '"><div class="ps-rv-clisendin"><div class="what"><b>' + esc(what) + '</b>' + (hint ? '<div class="hint">' + esc(hint) + '</div>' : '') + (sendErr ? '<div class="ps-rv-err">' + esc(sendErr) + '</div>' : '') + '</div>' +
       '<div class="acts">' + (S0.any ? '<button type="button" class="ps-rv-cancel" id="ps-rv-cancelall">' + esc(W.cancel) + '</button>' : '') + '<button type="button" class="ps-rv-btn" id="ps-rv-send"' + (S0.can ? '' : ' disabled') + '>' + esc(sending ? W.sending : fill(W.send, { first: f })) + '</button></div></div></div>';
   }
   function repaintBar() { var b = root.querySelector('#ps-rv-bar'); if (b) b.outerHTML = renderBar(); }

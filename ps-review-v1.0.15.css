@@ -1,4 +1,5 @@
-/* ps-review-v1.0.14.css */
+/* ps-review-v1.0.15.css */
+/* v1.0.15 (3 Dec 2026, Ad Maker Build S8; ps-review v1.0.15): the client page has no bottom bar; Send to Doug, Cancel and the "what is left" line sit in the name card. Token sizes only. */
 /* v1.0.14 (3 Dec 2026, Ad Maker Build S8; ps-review v1.0.14): the client page in one column with the name box under the ads and one bar fixed at the bottom; "Select one" over each set of choices, the choices indented a little. Token sizes only. */
 /* v1.0.13 (3 Dec 2026, Ad Maker Build S8, Test 3; ps-review v1.0.13): a proof that is not the pick stays at full strength (no fading of the card or its picture); the client note and client card headings read in ink, not the site's heading orange. Token values only. Nothing else changed. */
 /* v1.0.12 (3 Dec 2026, Ad Maker Build S8; ps-review v1.0.12): the four choices on each proof of a set. On the client's page they stack as four full-width buttons in one column; a proof marked for deletion reads in red. Token values only. Nothing else changed. */
@@ -229,3 +230,11 @@
 .ps-rv-pickone{font-size:var(--ix-fs-13)!important;font-weight:700;color:var(--rv-ink-2);margin:12px 0 6px!important}
 .ps-rv-answer.ps-rv-indent{padding-left:16px}
 @media (max-width:560px){.ps-rv-answer.ps-rv-indent{padding-left:12px}}
+/* ── v1.0.15 · Send in the name card, no bottom bar on the client page ── */
+.ps-rv-main:has(.ps-rv-clicol){padding-bottom:60px}
+.ps-rv-clisend{margin-top:14px;padding-top:12px;border-top:1px solid var(--rv-rule-soft)}
+.ps-rv-clisendin{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.ps-rv-clisend .what{flex:1 1 200px;min-width:0;font-size:var(--ix-fs-14)}
+.ps-rv-clisend .what .hint{font-size:var(--ix-fs-13);color:var(--rv-muted);margin-top:2px}
+.ps-rv-clisend .acts{display:flex;align-items:center;gap:16px;flex:none}
+.ps-rv-clisend .ps-rv-btn{min-width:140px;text-align:center}
