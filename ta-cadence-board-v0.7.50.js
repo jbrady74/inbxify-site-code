@@ -1,4 +1,23 @@
-/* ta-cadence-board-v0.7.48.js
+/* ta-cadence-board-v0.7.50.js
+   ── v0.7.50 (3 Dec 2026, ASF Rethink C1) — THE TICK BOX GETS ITS OWN COLUMN; ROWS ONE HEIGHT ──
+   Jeff, on v0.7.49 live: "unacceptable table display". The tick box had been squeezed into the 3% status cell beside
+   the rail mark, which crushed the mark into a dark sliver and set the box higher than the row's text. Now the tick
+   box has its own narrow first column (header blank), the status mark is back in its own cell exactly as before,
+   and every cell of a row is centred on one line, so the tick box, page number, type, title, plan chips, Asset
+   exists and Hide · Done sit on the same middle. The status mark in its own cell is now a round badge (same colours
+   and glyphs), so it no longer reads as a second tick box beside the real one. Every manifest row is the same height (64px), whether its type is
+   locked or still editable. Ad rows and band rows span the extra column. CSS stays v0.6.44 (rules injected).
+   HARDCODING: none new.
+   ── v0.7.49 (3 Dec 2026, ASF Rethink C1, part 2b) — TICK SEVERAL STORIES, SEND THEM TO ONE PLAN ──
+   Ruled (Jeff, 3 Dec): "a tick box where I could pick multiple stories" and put them into one issue (e.g. 125, or
+   126). Every live row that can take a plan gets a tick box in its first cell, beside the rail mark. Ticking one or
+   more opens a bar above the table: "N ticked · Add to [plan] · Add · Cancel". The plan list is the open plans,
+   newest first (the same list as + Plan); a chosen plan carries the gold edge. Add stages the plan on every ticked
+   row exactly as ticking it in each row's + Plan list would (gold chip, Cancel per row) and clears the ticks;
+   the board's Save writes them, as always. Rows that already have that plan are left as they are; a locked plan
+   refuses; a row that cannot take a plan has no tick box (its reason shows in its PubPlan Assignment cell, as
+   before). Ads, Hidden and Done rows have no tick box. CSS stays v0.6.44 (the few new rules are injected).
+   HARDCODING: none new (words only: "ticked", "Add to", "Add").
    ── v0.7.48 (2 Dec 2026, Ad Maker Build S7 · Step 3, Jeff on Test 33b) — ONLY THE BOX THAT CHANGED IS GOLD ──
    Ticking Done drew the gold "changed" edge on Hide too: the cell marked every box whenever the row's disposition
    was pending. Now Hide is marked only when Hide itself changes (it is ticked or unticked, or a saved Hide is cleared
@@ -2421,7 +2440,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.7.48';
+  var VERSION = '0.7.50';
   var TAG = '[cadence-board v' + VERSION + ']';
 
   var RAIL_PX = 44;           // D-CB-3 — matches the mockup lock
@@ -2475,6 +2494,8 @@
     slateDoneOpen: false,    // v0.7.46 - the Done band, collapsed
     slateEdits: {},      // row id -> { plans:[ids], disp, type } pending only
     slatePop:  null,     // { id, kind } open picker, kind = iss|typ|disp
+    slatePick: {},       // v0.7.49 row id -> 1, ticked for Add to plan
+    slateSendTo: '',     // v0.7.49 the plan id chosen in the bar
     slateDel:  null,     // row id awaiting delete confirmation
     ver:       {},       // v0.7.36 - ALLOCATIONS row id -> version (ix-content)
     verLoaded: false,
@@ -5281,7 +5302,7 @@
     var rows = '', shown = 0, lastBand = -1, lastGrp = -1;
     _cust = null;   /* v0.7.0 - re-read the customer list each pass */
     var ord = slateOrdered();
-    var SPAN = 7;   /* v0.7.7 - rail, pg, type, title, assignment, asset exists, hide */
+    var SPAN = 8;   /* v0.7.50 - tick, rail, pg, type, title, assignment, asset exists, hide · done */
     var nHidden = 0, nDone = 0;
     for (var hq = 0; hq < S.slate.length; hq++) {
       var bq = slateBand(S.slate[hq]);
@@ -5350,6 +5371,7 @@
         var PA = false;   /* v0.7.44 - live print ads are in ix-print-ads' own table */
         rows +=
           '<tr class="ixcb-sl-row ixcb-r--none ixcb-r--ad">' +
+            '<td class="ixcb-pk"></td>' +   /* v0.7.50 */
             '<td class="ixcb-st"><span class="ixcb-rail ixcb-rail--none"></span></td>' +
             '<td class="ixcb-sl-pg">' + pageBtn(r) + '</td>' +
             '<td class="ixcb-asn ixcb-typ-td' + (popOpen && S.slatePop.kind === 'typ' ? ' ixcb-asn--open' : '') + '">' +
@@ -5370,8 +5392,13 @@
                : rowPlans(r).length ? ['alloc', '\u2713', 'Allocated']
                : ['none', '', 'Undecided'];
 
+      /* v0.7.49 - a live row that can take a plan can be ticked for Add to plan */
+      var canPick = band === 0 && !assignBlock(r), picked = canPick && !!S.slatePick[r.id];
       rows +=
-        '<tr class="ixcb-sl-row ixcb-r--' + rail[0] + '">' +
+        '<tr class="ixcb-sl-row ixcb-r--' + rail[0] + (picked ? ' ixcb-sl-row--pick' : '') + '">' +
+          '<td class="ixcb-pk">' +
+            (canPick ? '<input type="checkbox" class="ixcb-pick" data-ixcb-pick="' + esc(r.id) + '"' + (picked ? ' checked' : '') +
+                       ' title="Tick to add this row to a plan with others" aria-label="Tick ' + esc(r.name) + '">' : '') + '</td>' +
           '<td class="ixcb-st"><span class="ixcb-rail ixcb-rail--' + rail[0] +
             '" title="' + rail[2] + '">' + rail[1] + '</span></td>' +
           '<td class="ixcb-sl-pg">' + pageBtn(r) + '</td>' +
@@ -5400,6 +5427,85 @@
      Only present when something is pending. Save refuses out loud when
      the write scenario is not configured rather than rendering a button
      that silently does nothing. */
+  /* v0.7.49 - TICK SEVERAL ROWS, ADD THEM TO ONE PLAN */
+  var PICK_CSS =
+    '.ixcb-root .ixcb-sl-tbl col.ixcb-c-pk{width:34px}' +
+    '.ixcb-root .ixcb-sl-tbl td.ixcb-pk,.ixcb-root .ixcb-sl-tbl th.ixcb-pk{text-align:center;padding:0 0 0 6px!important}' +
+    '.ixcb-root .ixcb-sl-tbl tr.ixcb-sl-row > td{height:64px;vertical-align:middle!important;box-sizing:border-box}' +
+    '.ixcb-root .ixcb-pick{display:block;margin:0 auto;width:14px;height:14px;cursor:pointer;accent-color:#C4A35A}' +
+    '.ixcb-root .ixcb-sl-tbl td.ixcb-st .ixcb-rail{width:18px;height:18px;border-radius:50%;font-size:10px}' +
+    '.ixcb-root .ixcb-sl-row--pick > td{background:rgba(196,163,90,.08)}' +
+    '.ixcb-root .ixcb-pickbar{display:flex;align-items:center;gap:12px;margin:0 0 10px;padding:8px 12px;border:2px solid #C4A35A;' +
+      'border-radius:8px;background:#FAF6EE;font-size:13px;color:#22252B}' +
+    '.ixcb-root .ixcb-pickbar-n{font-weight:600;white-space:nowrap}' +
+    '.ixcb-root .ixcb-pickbar-sp{flex:1}' +
+    '.ixcb-root .ixcb-pickbar select{height:32px;min-width:220px;padding:0 10px;border:1px solid #D9D2C3;border-radius:6px;background:#fff;font:inherit;font-size:13px;color:#22252B}' +
+    '.ixcb-root .ixcb-pickbar select.ixcb-pickbar-on{border:2px solid #C4A35A}';
+  function slatePickIds() {
+    var out = [];
+    for (var i = 0; i < S.slate.length; i++) {
+      var r = S.slate[i];
+      if (S.slatePick[r.id] && slateBand(r) === 0 && !assignBlock(r)) out.push(r.id);
+    }
+    return out;
+  }
+  function slatePickBar() {
+    var ids = slatePickIds();
+    var css = '<style>' + PICK_CSS + '</style>';
+    if (!ids.length) { S.slatePick = {}; return css; }
+    var plans = inProgressPlans(), o = '<option value="">Choose a plan\u2026</option>';
+    var found = false;
+    for (var i = 0; i < plans.length; i++) {
+      var on = plans[i].id === S.slateSendTo; if (on) found = true;
+      o += '<option value="' + esc(plans[i].id) + '"' + (on ? ' selected' : '') +
+           (planLocked(plans[i].id) === true ? ' disabled' : '') + '>' + esc(planLabel(plans[i])) + '</option>';
+    }
+    if (!found) S.slateSendTo = '';
+    return css +
+      '<div class="ixcb-pickbar" role="region" aria-label="Add ticked rows to a plan">' +
+        '<span class="ixcb-pickbar-n">' + ids.length + ' ticked</span>' +
+        '<span>Add to</span>' +
+        (plans.length
+          ? '<select data-ixcb-sendto="1"' + (S.slateSendTo ? ' class="ixcb-pickbar-on"' : '') + '>' + o + '</select>'
+          : '<span>' + esc(S.plans.length ? 'No plan on this title is open. Open one in Pub Plans, or create one.'
+                                         : 'No Publication Plan on this title. Create one from the Pub Plans tab.') + '</span>') +
+        '<span class="ixcb-pickbar-sp"></span>' +
+        '<button type="button" class="ix-revert" data-ixcb="slate-pick-cancel">Cancel</button>' +
+        '<button type="button" class="ix-btn ix-btn--primary" data-ixcb="slate-pick-add"' +
+          (S.slateSendTo ? '' : ' disabled title="Choose a plan first"') + '>Add</button>' +
+      '</div>';
+  }
+  function slatePickAdd() {
+    var pid = S.slateSendTo, ids = slatePickIds();
+    if (!pid || !ids.length) return;
+    if (!planChangeable(pid)) {
+      note(planLocked(pid) === true ? 'That plan is locked. Nothing on it can change.' : (wkStatusText() || 'Checking which plans are locked\u2026'));
+      return;
+    }
+    var added = 0, had = 0;
+    for (var i = 0; i < ids.length; i++) {
+      var row = null;
+      for (var j = 0; j < S.slate.length; j++) if (S.slate[j].id === ids[i]) row = S.slate[j];
+      if (!row) continue;
+      var cur = rowPlans(row).slice();
+      if (cur.indexOf(pid) > -1) { had++; continue; }
+      cur.push(pid);
+      var stored = [];
+      for (var k = 0; k < row.plans.length; k++) if (row.plans[k].id) stored.push(row.plans[k].id);
+      if (cur.slice().sort().join() === stored.slice().sort().join()) {
+        var e1 = S.slateEdits[row.id]; if (e1) { delete e1.plans; editClean(row.id); }
+      } else {
+        editOn(row.id).plans = cur;
+      }
+      added++;
+    }
+    var p = planRec(pid), name = p ? planLabel(p) : (planNameOf(pid) || pid);
+    S.slatePick = {}; S.slateSendTo = '';
+    renderAll();
+    note(added + ' row' + (added === 1 ? '' : 's') + ' added to ' + name + '. Save writes ' + (added === 1 ? 'it' : 'them') + '.' +
+         (had ? ' ' + had + ' already had ' + name + '.' : ''), 'ok');
+  }
+
   function slateSaveBar() {
     var n = slateDirtyCount();
     if (!n) return '';
@@ -5919,16 +6025,17 @@
               (noId === 1 ? ' has' : 's have') + ' no self-slate-item-id. Rows fall back to ' +
               'their title for identity, which is fine while read-only \u2014 backfill before ' +
               'any write scenario runs.</div>' : '') +
+      slatePickBar() +   /* v0.7.49 */
       '<div class="ixcb-sl-tw"><table class="ixcb-sl-tbl" data-lanes="' + laneCount + '">' +
         '<colgroup>' +
-          '<col class="ixcb-c-st"><col class="ixcb-c-pg"><col class="ixcb-c-ty">' +
+          '<col class="ixcb-c-pk"><col class="ixcb-c-st"><col class="ixcb-c-pg"><col class="ixcb-c-ty">' +
           '<col class="ixcb-c-ttl">' +
           '<col class="ixcb-c-iss">' +
           '<col class="ixcb-c-ax">' +
           '<col class="ixcb-c-term">' +
         '</colgroup>' +
         '<thead><tr>' +
-          '<th class="ixcb-st"></th>' +
+          '<th class="ixcb-pk"></th><th class="ixcb-st"></th>' +
           '<th class="ixcb-sl-pg">Pg</th><th class="ixcb-typ-td">Type</th><th>Title</th>' +
           '<th>PubPlan Assignment</th>' +
           '<th class="ixcb-ax-td">Asset exists</th>' +
@@ -6700,6 +6807,8 @@
       S.slatePop = null; renderAll(); return;
     }
     if (act === 'slate-cancel') { S.slateEdits = {}; S.slatePop = null; renderAll(); return; }
+    if (act === 'slate-pick-cancel') { S.slatePick = {}; S.slateSendTo = ''; renderAll(); return; }   /* v0.7.49 */
+    if (act === 'slate-pick-add')    { slatePickAdd(); return; }                                       /* v0.7.49 */
     if (act === 'slate-del')    { S.slateDel = t.getAttribute('data-id'); S.slatePop = null; renderAll(); return; }
     if (act === 'slate-del-no') {
       /* Backdrop and Cancel share this action; the dialog itself is
@@ -6886,6 +6995,11 @@
   function onSlateChange(e) {
     var el = e.target;
     if (!el || !el.getAttribute || !S.root || !S.root.contains(el)) return;
+
+    /* v0.7.49 - tick a row for Add to plan; choose the plan */
+    var pkId = el.getAttribute('data-ixcb-pick');
+    if (pkId) { if (el.checked) S.slatePick[pkId] = 1; else delete S.slatePick[pkId]; renderAll(); return; }
+    if (el.hasAttribute && el.hasAttribute('data-ixcb-sendto')) { S.slateSendTo = el.value || ''; renderAll(); return; }
 
     var cbId = el.getAttribute('data-ixcb-opt');
     if (cbId) {
