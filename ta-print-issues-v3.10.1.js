@@ -1,4 +1,4 @@
-/* ta-print-issues-v3.10.0.js
+/* ta-print-issues-v3.10.1.js
    ════════════════════════════════════════════════════════════════
    INBXIFY T-A — PRINT ISSUES (the list; was "Print Issue Allocator")
    Companions: ta-print-issues-v3.2.0.css (unchanged)
@@ -6,6 +6,15 @@
                                            drafts strip; unchanged)
                ta-print-review-v1.5.4.js  (Print Issue · Intake Review)
                ta-cadence-board-v0.7.36.js (Print Issue · Allocator)
+
+   ── v3.10.1 (3 Dec 2026, ASF Rethink C1) — ADD THE NEXT PRINT ISSUE ──
+   Jeff (3 Dec): "we should just always have the ability to add the next Print Issue whenever I want" (Wyckoff's
+   schedule held only 2026, so January 2027 could not be uploaded into). The header gains "+ Add print issue": a
+   small window with the name, month and year, filled with the month after the last one on the schedule (the name
+   follows the month and year until you type your own). Add writes it to the title's print schedule through ix-content
+   POST /titles-admin/print-plan (v1.7.1), which publishes and reads it back; the list then shows it at once (the year
+   switcher gains the new year), with no reload. A name already on the schedule is refused and nothing is written.
+   v3.10.0 was never merged; everything in it is here. HARDCODING: none new (HC-P-C1-6 is ix-content's).
 
    ── v3.10.0 (3 Dec 2026, ASF Rethink C1) — THE UPLOAD MAKES THE ISSUE'S NEWSLETTER PLANS ──
    Ruled (Jeff, 3 Dec): when a print PDF comes in, the upload asks which newsletter plans this print issue feeds and
@@ -290,7 +299,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '3.10.0';
+  var VERSION = '3.10.1';
 
   /* v3.2.3 — the surface name, once. Read by headHtml() for both
      the canonical header and its fallback, and by the breadcrumb
@@ -865,7 +874,7 @@
   function headHtml(right, extra) {
     if (!hasHeader()) {
       return '<div class="tpi-head"><h2 class="tpi-h2">' + esc(SURFACE) + '</h2>' +
-             (extra || '') + '<span class="tpi-sp"></span>' + (right || '') + upHeadBtn() + infoBadge() + '</div>';
+             (extra || '') + '<span class="tpi-sp"></span>' + (right || '') + addIssueBtn() + upHeadBtn() + infoBadge() + '</div>';
     }
     return window.IxHeader.render({
       icon:  '\uD83D\uDCF0',            /* newspaper — the print issue itself */
@@ -873,6 +882,7 @@
       actions: [
         extra || '',
         right  || '',
+        addIssueBtn(),   /* v3.10.1 */
         upHeadBtn(),
         window.IxHeader.refreshBtn({ attr: 'data-tpi-refresh' }),
         infoBadge()
@@ -1315,6 +1325,90 @@
       });
   }
 
+
+
+  /* ══════════════════════════════════════════════════════════
+     v3.10.1 — ADD THE NEXT PRINT ISSUE TO THE TITLE'S SCHEDULE
+     ══════════════════════════════════════════════════════════ */
+  function addIssueBtn() {
+    var why = !contentUrl() ? 'TA_CONFIG.contentUrl (ix-content) is not set on this page' : (!taId() ? 'TA_CONFIG.taItemId is not set' : '');
+    return '<button type="button" class="ix-btn ix-btn--secondary tpi-add-h" data-tpi-addissue=""' +
+      (why ? ' disabled title="' + esc(why) + '"' : '') + '>+ Add print issue</button>';
+  }
+  function nextScheduleMonth() {
+    var last = null;
+    S.plan.forEach(function (e) { if (e.y != null && e.m != null && (!last || e.y > last.y || (e.y === last.y && e.m > last.m))) last = { y: e.y, m: e.m }; });
+    var d = new Date();
+    if (!last) return { y: d.getFullYear(), m: d.getMonth() };   /* 0-based month */
+    return last.m === 11 ? { y: last.y + 1, m: 0 } : { y: last.y, m: last.m + 1 };
+  }
+  var AI = null;   /* the Add print issue window's state */
+  function openAddIssue() {
+    var n = nextScheduleMonth();
+    AI = { y: n.y, m: n.m, name: MONTHS[n.m] + ' ' + n.y, typed: false, busy: false, err: '' };
+    var ov = document.createElement('div');
+    ov.className = 'ix-overlay tpi-ai-ov';
+    ov.innerHTML = '<div class="ix-modal tpi-pz-modal" role="dialog" aria-modal="true" aria-label="Add print issue"></div>';
+    document.body.appendChild(ov);
+    ov.addEventListener('click', onAiClick);
+    ov.addEventListener('input', onAiInput);
+    ov.addEventListener('change', onAiInput);
+    renderAi();
+    var f = ov.querySelector('[data-ai-name]'); if (f) f.focus();
+  }
+  function closeAi() { var ov = document.querySelector('.tpi-ai-ov'); if (ov) ov.parentNode.removeChild(ov); AI = null; }
+  function renderAi() {
+    var m = document.querySelector('.tpi-ai-ov .ix-modal'); if (!m || !AI) return;
+    m.innerHTML = '<div class="ix-modal-head"><h3 class="ix-modal-title">Add print issue</h3>' +
+        '<div class="ix-modal-sub">Adds it to this title’s print schedule</div></div>' +
+      '<div class="ix-modal-body">' +
+        '<label class="tpi-pz-lab">Name</label><span class="tpi-pz-f"><input class="ix-picker-input" data-ai-name="1" value="' + esc(AI.name) + '" maxlength="60"></span>' +
+        '<div style="display:flex;gap:12px;margin-top:10px"><span style="display:flex;flex-direction:column"><label class="tpi-pz-lab">Month</label>' +
+          '<select class="ix-picker-input" data-ai-m="1" style="width:180px">' + MONTHS.map(function (mn, i) { return '<option value="' + i + '"' + (i === AI.m ? ' selected' : '') + '>' + mn + '</option>'; }).join('') + '</select></span>' +
+        '<span style="display:flex;flex-direction:column"><label class="tpi-pz-lab">Year</label>' +
+          '<input class="ix-picker-input" data-ai-y="1" inputmode="numeric" value="' + AI.y + '" style="width:100px"></span></div>' +
+        (AI.err ? '<div class="ix-modal-banner tpi-pz-warn">' + esc(AI.err) + '</div>' : '') +
+      '</div>' +
+      '<div class="ix-modal-foot"><button type="button" class="ix-revert" data-ai-cancel="1">Cancel</button>' +
+        '<button type="button" class="ix-btn ix-btn--primary" data-ai-add="1"' + (AI.busy ? ' disabled' : '') + '>' + (AI.busy ? 'Adding…' : 'Add') + '</button></div>';
+  }
+  function onAiInput(e) {
+    var t = e.target; if (!AI) return;
+    if (t.hasAttribute('data-ai-name')) { AI.name = t.value; AI.typed = true; return; }
+    if (t.hasAttribute('data-ai-m')) AI.m = parseInt(t.value, 10);
+    if (t.hasAttribute('data-ai-y')) { var y = parseInt(t.value, 10); if (y) AI.y = y; else return; }
+    if (!AI.typed) { AI.name = MONTHS[AI.m] + ' ' + AI.y; var f = document.querySelector('[data-ai-name]'); if (f) f.value = AI.name; }
+  }
+  function onAiClick(e) {
+    var t = e.target.closest && e.target.closest('[data-ai-cancel],[data-ai-add]');
+    if (!t) { if (e.target.classList && e.target.classList.contains('tpi-ai-ov')) closeAi(); return; }
+    if (t.hasAttribute('data-ai-cancel')) { closeAi(); return; }
+    if (!AI || AI.busy) return;
+    var name = String(AI.name || '').trim();
+    if (!name) { AI.err = 'Give the print issue a name.'; renderAi(); return; }
+    if (S.plan.some(function (x) { return norm(x.label) === norm(name); })) { AI.err = '“' + name + '” is already on the print schedule.'; renderAi(); return; }
+    AI.busy = true; AI.err = ''; renderAi();
+    var mine = AI;
+    memberToken().then(function (tok) {
+      return fetch(contentUrl() + '/titles-admin/print-plan', { method: 'POST', credentials: 'omit', ixLabel: 'Add print issue',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
+        body: JSON.stringify({ taId: taId(), name: name, y: mine.y, m: mine.m + 1 }) });
+    }).then(function (res) {
+      return res.text().then(function (x) { var j = null; try { j = JSON.parse(x); } catch (er) {} if (!j) throw new Error('ix-content answered HTTP ' + res.status); return j; });
+    }).then(function (j) {
+      if (AI !== mine) return;
+      if (!j.ok || !Array.isArray(j.plan)) throw new Error(j.error || 'ix-content did not add it');
+      var el = planSource();   /* the page's copy of the schedule, so the list shows it now */
+      if (el) el.setAttribute('data-issue-plan', JSON.stringify(j.plan)); else window.TA_CONFIG && (window.TA_CONFIG.printIssuePlan = JSON.stringify(j.plan));
+      var read = readPlan(); S.plan = read.plan; S.planned = read.ok;
+      S.year = mine.y; S.show = 'all';   /* the new issue is in the future: show it */
+      closeAi(); render();
+      if (window.IxToast && window.IxToast.show) window.IxToast.show(name + ' added to the print schedule (read back from Webflow)' + (j.published === false ? '. It publishes with the next Webflow publish.' : '.'), 'ok');
+    }).catch(function (er) {
+      if (AI !== mine) return;
+      mine.busy = false; mine.err = 'Not added: ' + ((er && er.message) || er) + '. Nothing was changed.'; renderAi();
+    });
+  }
 
   /* ══════════════════════════════════════════════════════════
      v3.10.0 — THE NEWSLETTER PLANS THIS PRINT ISSUE FEEDS (ASF Rethink C1)
@@ -2144,13 +2238,14 @@
     p.addEventListener('click', function (e) {
       var t = e.target.closest &&
               e.target.closest('[data-tpi-discard],[data-tpi-discard-yes],[data-tpi-discard-no],' +
-                               '[data-tpi-open],[data-tpi-back],[data-tpi-yr],[data-tpi-show],[data-tpi-up],[data-tpi-resume]');
+                               '[data-tpi-open],[data-tpi-back],[data-tpi-yr],[data-tpi-show],[data-tpi-up],[data-tpi-resume],[data-tpi-addissue]');
       if (!t) return;
       e.preventDefault();
       /* v3.9.0 — discard asks first */
       if (t.hasAttribute('data-tpi-discard'))     { S.discard = t.getAttribute('data-tpi-discard'); render(); return; }
       if (t.hasAttribute('data-tpi-discard-no'))  { S.discard = null; render(); return; }
       if (t.hasAttribute('data-tpi-discard-yes')) { discardReview(t.getAttribute('data-tpi-discard-yes')); return; }
+      if (t.hasAttribute('data-tpi-addissue')) { if (!t.disabled) openAddIssue(); return; }   /* v3.10.1 */
       if (t.hasAttribute('data-tpi-up')) { if (!t.disabled) openParse(t.getAttribute('data-tpi-up')); return; }
       /* v3.6.0 — resume a saved review */
       if (t.hasAttribute('data-tpi-resume')) {
