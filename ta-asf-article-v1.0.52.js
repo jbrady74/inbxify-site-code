@@ -1,7 +1,18 @@
-/* ta-asf-article-v1.0.51.js */
+/* ta-asf-article-v1.0.52.js */
 /* ============================================================
-   ta-asf-article-v1.0.51.js
+   ta-asf-article-v1.0.52.js
    INBXIFY TA Studio — the Article form of the ASF (create and edit)
+
+   v1.0.52 (2 Dec 2026, ASF Rethink A5b, Jeff: "Is the article a true rendering of what it looks like online? I
+     don't think it is.") — COMPARE SHOWS THE REAL ARTICLE PAGE. Ruled: the right side of Compare with print is
+     the title's real article page, as the form's Preview → Web draws it. Compare is handed:
+       · page(): the article page's address, from the same Data Worker /article-preview answer the Email tile
+         uses (one ask per open, shared by both views);
+       · pagePrepare(doc): what Preview does to the live page: keeps the article column only, puts in the form's
+         current headline, deck and byline, and the current Main photo when it changed. It returns the
+         headline, the body and the Main photo's elements, so Compare can draw its marks and tags on them.
+     A new article that was never saved has no page yet; Compare says so and shows its simple view.
+     Needs ix-print-compare v1.0.5. Nothing else changes.
 
    v1.0.51 (2 Dec 2026, ASF Rethink A5b · Compare with Print) — COMPARE WITH PRINT IS FULL SCREEN.
      Ruled (Jeff, 2 Dec; canvas "ASF Start Screen mockups v0.1 · A5", board 5):
@@ -5073,26 +5084,61 @@
       B.render();   // syncBodyFromState() loads it into the editor
     }
   }
-  function comparePreview() {
+  var cmpAsk = null;   // v1.0.52 — one /article-preview ask per Compare open, shared by the Email tile and the page
+  function compareAsk() {
+    if (cmpAsk) return cmpAsk;
     var url = pvUrl();
-    if (!url) return Promise.resolve({ html: '', err: 'TA_CONFIG.planList is not set, so the preview has no Data Worker to ask.' });
+    if (!url) return (cmpAsk = Promise.resolve({ err: 'TA_CONFIG.planList is not set, so the preview has no Data Worker to ask.' }));
     if (!M.pv) M.pv = freshPv();
-    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(pvPayload()), credentials: 'omit' })
+    cmpAsk = fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(pvPayload()), credentials: 'omit' })
       .then(function (r) { return r.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) {} return { r: r, j: j }; }); })
       .then(function (x) {
-        if (!x.j || x.j.ok !== true) return { html: '', err: (x.j && x.j.error) || ('The Data Worker answered ' + x.r.status) };
+        if (!x.j || x.j.ok !== true) return { err: (x.j && x.j.error) || ('The Data Worker answered ' + x.r.status) };
         if (x.j.designId) M.pv.designId = x.j.designId;
-        var e = x.j.email || {};
-        return { html: e.html || '', err: e.error ? 'The Email tile could not be drawn: ' + e.error : '' };
-      });
+        return { j: x.j };
+      })
+      .catch(function (e) { return { err: 'The Data Worker could not be reached (' + ((e && e.message) || e) + ').' }; });
+    return cmpAsk;
+  }
+  function comparePreview() {
+    return compareAsk().then(function (x) {
+      if (x.err) return { html: '', err: x.err };
+      var e = x.j.email || {};
+      return { html: e.html || '', err: e.error ? 'The Email tile could not be drawn: ' + e.error : '' };
+    });
+  }
+  function comparePage() {
+    return compareAsk().then(function (x) { return x.err ? { url: '', err: x.err } : { url: x.j.articleUrl || '', err: '' }; });
+  }
+  // v1.0.52 — the live page as Preview → Web draws it, with the form's current words; returns the parts Compare marks.
+  function comparePagePrepare(doc) {
+    var art = doc && doc.querySelector('.ixr-art');
+    if (!art) return null;
+    isolateHead(doc, art);
+    doc.documentElement.style.removeProperty('overflow');
+    applyWordsTo(doc, art);
+    applyBylineTo(doc, art);
+    var img = art.querySelector('.ixr-fig img, img.ixr-img');
+    var a = A();
+    if (img && !isPhotoEssay() && mainChanged()) {
+      var src = thumbUrl(a.mainImageSrc || '');
+      if (src && img.getAttribute('src') !== src) {
+        img.removeAttribute('srcset'); img.removeAttribute('sizes');
+        var pic = img.closest('picture'); if (pic) Array.prototype.forEach.call(pic.querySelectorAll('source'), function (s) { s.remove(); });
+        img.setAttribute('src', src);
+      }
+    }
+    return { art: art, head: art.querySelector('.ixr-h'), body: art.querySelector('.ixr-body'), mainImg: img };
   }
   function openCompare(grab) {
     if (!compareOn()) return false;
+    cmpAsk = null;   // v1.0.52: a fresh ask for each open (the words may have changed)
     if (M.pv && M.pv.open) pvClose();
     return window.IxPrintCompare.open({
       source: S.printSource, startPage: S.printPage, grab: !!grab,
       get: compareGet, set: compareSet, addPhoto: addPrintPhoto,
       preview: comparePreview, isolate: isolateTile,
+      page: comparePage, pagePrepare: comparePagePrepare,   // v1.0.52
       sourceTag: 'ta-asf-article-v' + VERSION,
       onClose: function () { if (B) B.render(); }
     });
