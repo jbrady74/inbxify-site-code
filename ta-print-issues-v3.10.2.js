@@ -1,4 +1,4 @@
-/* ta-print-issues-v3.10.1.js
+/* ta-print-issues-v3.10.2.js
    ════════════════════════════════════════════════════════════════
    INBXIFY T-A — PRINT ISSUES (the list; was "Print Issue Allocator")
    Companions: ta-print-issues-v3.2.0.css (unchanged)
@@ -6,6 +6,14 @@
                                            drafts strip; unchanged)
                ta-print-review-v1.5.4.js  (Print Issue · Intake Review)
                ta-cadence-board-v0.7.36.js (Print Issue · Allocator)
+
+   ── v3.10.2 (3 Dec 2026, ASF Rethink C1) — EVERY ISSUE SHOWS; BLANK ISSUES CAN COME OFF THE SCHEDULE ──
+   Jeff (3 Dec) did not want "12 issues planned for 2026", "2 of 12 published issues parsed" or the Show next issue /
+   Hide upcoming buttons: they are gone, and the list always shows every issue on the schedule for the year. And: "we
+   should just delete everything that's blank from October back to January 2026". A row with no PDF and no Intake
+   Review now has a tick box; tick one or more and a bar offers "Remove from schedule" (with a Cancel link). It calls
+   ix-content POST /titles-admin/print-plan/remove (v1.7.2), which publishes and reads back; the list updates with no
+   reload. Ticked rows carry the gold border. Only the schedule changes. HARDCODING: none new.
 
    ── v3.10.1 (3 Dec 2026, ASF Rethink C1) — ADD THE NEXT PRINT ISSUE ──
    Jeff (3 Dec): "we should just always have the ability to add the next Print Issue whenever I want" (Wyckoff's
@@ -299,7 +307,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '3.10.1';
+  var VERSION = '3.10.2';
 
   /* v3.2.3 — the surface name, once. Read by headHtml() for both
      the canonical header and its fallback, and by the breadcrumb
@@ -318,6 +326,9 @@
   var S = {
     parsed: [],        /* issues found in the DOM */
     orphans: [],       /* parsed but matching no planned issue */
+    tick: {},          /* v3.10.2 — blank issues ticked for removal, by name */
+    rmBusy: false,
+    rmErr: '',
     plan: [],          /* the schedule, as stored */
     planned: false,    /* false when no plan is set — say so, do not fake one */
     drafts: [],        /* v3.6.0 — saved reviews from the Worker */
@@ -746,8 +757,11 @@
     var fut = isFuture(s);
     var why = uploadWhy();
     var off = !!why;
-    return '<div class="tpi-sl tpi-sl--empty' + (fut ? ' tpi-sl--future' : '') + '">' +
-      '<span class="tpi-cv">\u2014</span>' +
+    var on = !!S.tick[s.label];   /* v3.10.2 */
+    return '<div class="tpi-sl tpi-sl--empty' + (fut ? ' tpi-sl--future' : '') + (on ? ' tpi-sl--tick' : '') + '">' +
+      '<span class="tpi-cv"><input type="checkbox" class="tpi-tk" data-tpi-tick="' + esc(s.label) + '"' +
+        (on ? ' checked' : '') + (S.rmBusy ? ' disabled' : '') +
+        ' title="Tick to remove this blank issue from the schedule" aria-label="Tick ' + esc(s.label) + '"></span>' +
       '<span class="tpi-mid">' +
         '<span class="tpi-mn">' + esc(s.label) +
           (s.sub ? ' <span class="tpi-meta">' + esc(s.sub) + '</span>' : '') + '</span>' +
@@ -917,38 +931,40 @@
     var slots = attach(slotsFor(S.year)).slice().reverse();   /* newest first */
     var future = slots.filter(isFuture);
 
-    /* Upcoming slots are hidden by default: a row that can only ever
-       say "not yet" is not worth a row. */
-    var shown = S.show === 'all'  ? slots
-              : S.show === 'next' ? slots.filter(function (s, i) {
-                  return !isFuture(s) || i === future.length - 1; })
-              : slots.filter(function (s) { return !isFuture(s); });
-
-    var have = 0, past = 0;
-    slots.forEach(function (s) { if (s.issue) have++; if (!isFuture(s)) past++; });
-
-    var nHidden = slots.length - shown.length;
-    var reveal = !future.length ? '' :
-        (S.show === 'past'
-          ? '<button type="button" class="ix-btn ix-btn--ghost tpi-rv" data-tpi-show="next">Show next issue</button>'
-        : S.show === 'next'
-          ? '<button type="button" class="ix-btn ix-btn--ghost tpi-rv" data-tpi-show="all">Show all ' +
-            future.length + ' upcoming</button>' +
-            '<button type="button" class="ix-btn ix-btn--ghost tpi-rv" data-tpi-show="past">Hide upcoming</button>'
-          : '<button type="button" class="ix-btn ix-btn--ghost tpi-rv" data-tpi-show="past">Hide ' +
-            future.length + ' upcoming</button>') +
-        (nHidden ? '<span class="tpi-hid">' + nHidden + ' hidden</span>' : '');
+    /* v3.10.2 — every issue on the schedule shows; no counts, no show/hide (Jeff, 3 Dec). */
+    var shown = slots;
+    var blank = function (x) { return !x.issue && !x.draft; };
+    Object.keys(S.tick).forEach(function (k) {   /* a tick on a row that is gone or no longer blank drops */
+      if (!slots.some(function (x) { return x.label === k && blank(x); })) delete S.tick[k];
+    });
+    var nTick = Object.keys(S.tick).length;
 
     var years = planYears();
 
     S.root.innerHTML =
-      headHtml(
-        '<span class="tpi-sub">' + have + ' of ' + past + ' published issue' +
-          (past === 1 ? '' : 's') + ' parsed</span>' +
-        '<span class="tpi-reveal">' + reveal + '</span>',
-        '<span class="tpi-freq">' + slots.length + ' issue' +
-          (slots.length === 1 ? '' : 's') + ' planned for <b>' + S.year + '</b></span>'
-      ) +
+      '<style>' +
+      '.tpi-root .tpi-tk{width:16px;height:16px;margin:0;cursor:pointer;accent-color:#C4A35A}' +
+      '.tpi-root .tpi-sl--tick{box-shadow:inset 0 0 0 2px #C4A35A}' +
+      '.tpi-root .tpi-rmbar{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:10px 14px;border:2px solid #C4A35A;border-radius:8px;background:#FAF6EE;font-size:13px;color:#22252B}' +
+      '.tpi-root .tpi-rmbar .tpi-sp{flex:1}' +
+      '.tpi-root .tpi-rmerr{margin:0 0 12px;padding:8px 12px;border-radius:8px;background:#FBECEA;color:#A8322D;font-size:13px}' +
+      '</style>' +
+      headHtml('', '') +
+
+      /* v3.10.2 — ticked blank issues come off the schedule in one go. */
+      (nTick
+        ? '<div class="tpi-rmbar">' +
+            (S.rmBusy
+              ? '<span>Removing ' + nTick + ' issue' + (nTick === 1 ? '' : 's') + ' from the schedule\u2026</span>'
+              : '<span><b>' + nTick + '</b> blank issue' + (nTick === 1 ? '' : 's') + ' ticked: ' +
+                  esc(Object.keys(S.tick).join(', ')) + '</span>' +
+                '<span class="tpi-sp"></span>' +
+                '<button type="button" class="ix-revert" data-tpi-rm-cancel="1">Cancel</button>' +
+                '<button type="button" class="ix-btn ix-btn--primary" data-tpi-rm="1">Remove from schedule</button>') +
+          '</div>'
+        : '') +
+      (S.rmErr ? '<div class="tpi-rmerr">' + esc(S.rmErr) + '</div>' : '') +
+
 
       /* Year tabs are CHANNEL tabs — the same row Asset Library and
          Newsletters use — not a third kind invented here. */
@@ -1407,6 +1423,32 @@
     }).catch(function (er) {
       if (AI !== mine) return;
       mine.busy = false; mine.err = 'Not added: ' + ((er && er.message) || er) + '. Nothing was changed.'; renderAi();
+    });
+  }
+
+  /* v3.10.2 — take the ticked blank issues off the title's print schedule */
+  function removeTicked() {
+    var names = Object.keys(S.tick);
+    if (!names.length || S.rmBusy) return;
+    if (!contentUrl() || !taId()) { S.rmErr = 'Not removed: TA_CONFIG.contentUrl or taItemId is not set on this page.'; render(); return; }
+    S.rmBusy = true; S.rmErr = ''; render();
+    memberToken().then(function (tok) {
+      return fetch(contentUrl() + '/titles-admin/print-plan/remove', { method: 'POST', credentials: 'omit', ixLabel: 'Remove print issues',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
+        body: JSON.stringify({ taId: taId(), names: names }) });
+    }).then(function (res) {
+      return res.text().then(function (x) { var j = null; try { j = JSON.parse(x); } catch (er) {} if (!j) throw new Error('ix-content answered HTTP ' + res.status); return j; });
+    }).then(function (j) {
+      if (!j.ok || !Array.isArray(j.plan)) throw new Error(j.error || 'ix-content did not remove them');
+      var el = planSource();
+      if (el) el.setAttribute('data-issue-plan', JSON.stringify(j.plan)); else window.TA_CONFIG && (window.TA_CONFIG.printIssuePlan = JSON.stringify(j.plan));
+      var read = readPlan(); S.plan = read.plan; S.planned = read.ok;
+      if (planYears().indexOf(S.year) < 0 && planYears().length) S.year = planYears()[0];
+      S.tick = {}; S.rmBusy = false; render();
+      if (window.IxToast && window.IxToast.show) window.IxToast.show(names.length + ' issue' + (names.length === 1 ? '' : 's') +
+        ' removed from the print schedule (read back from Webflow)' + (j.published === false ? '. It publishes with the next Webflow publish.' : '.'), 'ok');
+    }).catch(function (er) {
+      S.rmBusy = false; S.rmErr = 'Not removed: ' + ((er && er.message) || er) + '. Nothing was changed.'; render();
     });
   }
 
@@ -2238,7 +2280,7 @@
     p.addEventListener('click', function (e) {
       var t = e.target.closest &&
               e.target.closest('[data-tpi-discard],[data-tpi-discard-yes],[data-tpi-discard-no],' +
-                               '[data-tpi-open],[data-tpi-back],[data-tpi-yr],[data-tpi-show],[data-tpi-up],[data-tpi-resume],[data-tpi-addissue]');
+                               '[data-tpi-open],[data-tpi-back],[data-tpi-yr],[data-tpi-show],[data-tpi-up],[data-tpi-resume],[data-tpi-addissue],[data-tpi-tick],[data-tpi-rm],[data-tpi-rm-cancel]');
       if (!t) return;
       e.preventDefault();
       /* v3.9.0 — discard asks first */
@@ -2246,6 +2288,11 @@
       if (t.hasAttribute('data-tpi-discard-no'))  { S.discard = null; render(); return; }
       if (t.hasAttribute('data-tpi-discard-yes')) { discardReview(t.getAttribute('data-tpi-discard-yes')); return; }
       if (t.hasAttribute('data-tpi-addissue')) { if (!t.disabled) openAddIssue(); return; }   /* v3.10.1 */
+      /* v3.10.2 — tick blank issues, remove them from the schedule */
+      if (t.hasAttribute('data-tpi-tick')) { if (S.rmBusy) return; var tk = t.getAttribute('data-tpi-tick');
+                                             if (S.tick[tk]) delete S.tick[tk]; else S.tick[tk] = 1; S.rmErr = ''; render(); return; }
+      if (t.hasAttribute('data-tpi-rm-cancel')) { S.tick = {}; S.rmErr = ''; render(); return; }
+      if (t.hasAttribute('data-tpi-rm')) { removeTicked(); return; }
       if (t.hasAttribute('data-tpi-up')) { if (!t.disabled) openParse(t.getAttribute('data-tpi-up')); return; }
       /* v3.6.0 — resume a saved review */
       if (t.hasAttribute('data-tpi-resume')) {

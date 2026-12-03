@@ -1,4 +1,14 @@
-// ix-content-v1.7.1.js
+// ix-content-v1.7.2.js
+//
+// v1.7.2 (3 Dec 2026, ASF Rethink C1) — TAKE BLANK PRINT ISSUES OFF A TITLE'S SCHEDULE.
+//   Jeff (3 Dec): "we should just delete everything that's blank from October back to January 2026". Print Issues
+//   (v3.10.2) lets you tick blank issues and remove them in one go:
+//     POST /titles-admin/print-plan/remove { taId, names: [ ... ] }   { ok, taId, removed, plan, published }   printplan.write
+//   Reads the TITLES-ADMIN item, takes the named issues off print-issue-plan-json, writes, publishes and reads it back
+//   (TOAST-TRUTH: ok only when none of the names reads back). A name not on the schedule is refused (409) and nothing
+//   is written. Only the schedule changes: no PDF, review, allocation or newsletter plan is touched. The page offers
+//   it only on issues with no PDF and no Intake Review. HARDCODING: none new (HC-P-C1-6, HC-P-C1-7 as v1.7.1; up to
+//   60 names per call).
 //
 // v1.7.1 (3 Dec 2026, ASF Rethink C1) — ADD THE NEXT PRINT ISSUE; A PLAIN SENTENCE FOR A TITLE WITH NO TITLES LINK.
 //   Ruled (Jeff, 3 Dec): "we should just always have the ability to add the next Print Issue whenever I want". A title's
@@ -428,7 +438,7 @@
 //   (HOME_TABLES, code: a table name is how code reaches D1); HC-P-CH3-2 batch size cap 50 ops (BATCH_MAX);
 //   HC-P-CH3-3 burst 429 wait cap 20 s (DEFAULTS.burst). Field slugs and create defaults live in KV, not code.
 
-const VERSION = '1.7.1';
+const VERSION = '1.7.2';
 const WF = 'https://api.webflow.com/v2';                         // HC-P-CH1-8
 const PAGE = 100;                                                // HC-P-CH1-8 · Webflow lists at most 100 a request
 const KV_KEYS = {                                                // HC-P-CH1-7
@@ -487,6 +497,7 @@ export default {
       if (p === '/ai/marks' && m === 'GET') return json(await aiMarksGet(request, env, url), 200, cors);           // v1.4.0
       if (p === '/ai/marks' && m === 'POST') return json(await aiMarksPost(request, env), 200, cors);              // v1.4.0
       if (p === '/titles-admin/print-plan' && m === 'POST') return json(await printPlanAdd(request, env), 200, cors);   // v1.7.1
+      if (p === '/titles-admin/print-plan/remove' && m === 'POST') return json(await printPlanRemove(request, env), 200, cors);   // v1.7.2
       if (p === '/drafts' && m === 'GET') return json(await draftsGet(request, env, url), 200, cors);                  // v1.7.0
       if (p === '/drafts/one' && m === 'GET') return json(await draftOneGet(request, env, url), 200, cors);            // v1.7.0
       if (p === '/drafts/save' && m === 'POST') { const o = await draftsSave(request, env); return json(o, o.ok ? 200 : 207, cors); }   // v1.7.0
@@ -3394,6 +3405,36 @@ async function printPlanAdd(request, env) {
   if (!got.some(e => e && key(e.name) === key(name) && Number(e.y) === y && Number(e.m) === m))
     throw httpErr(502, 'Webflow did not keep "' + name + '" on the print schedule (it reads back without it). Check ' + PRINT_PLAN_FIELD + ' on TITLES-ADMIN.');
   return { ok: true, taId, added: { name, y, m }, plan: got, published, warning, meta: { version: VERSION, webflow: pacer.meta() } };
+}
+
+// v1.7.2 · take issues off the schedule (Print Issues offers it only on blank ones)
+async function printPlanRemove(request, env) {
+  await aiGate(request, env, 'printplan.write');
+  const b = await request.json().catch(() => null);
+  if (!b) throw httpErr(400, 'Send JSON: { taId, names: [ ... ] }.');
+  const taId = String(b.taId || '');
+  const names = Array.isArray(b.names) ? b.names.map(x => String(x || '').trim()).filter(Boolean) : [];
+  if (!ID24.test(taId)) throw httpErr(400, 'taId (a TITLES-ADMIN id) is required.');
+  if (!names.length || names.length > 60) throw httpErr(400, 'names is a list of 1 to 60 print issue names to take off the schedule.');
+  const cfg = await loadConfig(env), cid = cfg.s && cfg.s.tenancy && cfg.s.tenancy.titlesAdmin;
+  if (!ID24.test(cid || '')) throw httpErr(500, KV_KEYS.settings + '.tenancy.titlesAdmin is missing.');
+  const pacer = new Pacer(env, cfg.s, { burst: true, maxCalls: 8 });
+  const cur = await pacer.call('/collections/' + cid + '/items/' + taId);
+  if (!cur.data) throw httpErr(404, 'No TITLES-ADMIN item ' + taId + '.');
+  const plan = ppParse((cur.data.fieldData || {})[PRINT_PLAN_FIELD]);
+  const key = x => String(x || '').trim().toLowerCase();
+  const want = new Set(names.map(key));
+  const missing = names.filter(n => !plan.some(e => e && key(e.name) === key(n)));
+  if (missing.length) throw httpErr(409, 'Not on this title\'s print schedule: ' + missing.join(', ') + '. Nothing was removed.');
+  const next = plan.filter(e => !(e && want.has(key(e.name))));
+  await pacer.call('/collections/' + cid + '/items/' + taId, { method: 'PATCH', body: { fieldData: { [PRINT_PLAN_FIELD]: JSON.stringify(next) } } });
+  let published = true, warning;
+  try { await publishItems(pacer, cid, [taId]); } catch (e) { published = false; warning = 'Saved, but Webflow did not publish it yet (' + ((e && e.message) || e) + '). Print Issues shows the change after the next publish.'; }
+  const back = await pacer.call('/collections/' + cid + '/items/' + taId);
+  const got = ppParse(((back.data || {}).fieldData || {})[PRINT_PLAN_FIELD]);
+  const still = got.filter(e => e && want.has(key(e.name))).map(e => e.name);
+  if (still.length) throw httpErr(502, 'Webflow still holds ' + still.join(', ') + ' on the print schedule (it reads back with them). Check ' + PRINT_PLAN_FIELD + ' on TITLES-ADMIN.');
+  return { ok: true, taId, removed: names, plan: got, published, warning, meta: { version: VERSION, webflow: pacer.meta() } };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────────────────
