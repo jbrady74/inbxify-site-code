@@ -1,5 +1,17 @@
-// ix-sales-v1.3.31.js
+// ix-sales-v1.3.32.js
 // INBXIFY · Cloudflare Worker · ix-sales
+//
+// v1.3.32 (3 Dec 2026, Ad Maker Build S8, Step 2) — DELETE NEVER TAKES A PICTURE SOMETHING ELSE USES.
+//   Ruling (Jeff, 3 Dec): delete keeps any picture row that an article, event or listing uses, as it keeps one another
+//   ad uses.
+//   · POST /ads/delete reads ARTICLES, EVENTS and REAL ESTATE (IX_CONFIG.collections.articles, .events, .realEstate).
+//     A MEDIA row is kept when any of their rows names it, or holds its picture file; the picture file on Uploadcare
+//     is kept the same way. If any of the three is not set, no MEDIA row is deleted and the notice says which to set.
+//   · Found in Test 4: an open link that also carries other ads kept the deleted ad, so the publisher's page would
+//     still show it and could not be submitted. After the ADS row is deleted, the ad is taken off every such link
+//     (data.items), and the notice no longer lists those links as something left to do.
+//   HARDCODING: none new. Which rows "use" a MEDIA row is read from the whole row (its id or its file id anywhere),
+//   not from field slugs.
 //
 // v1.3.31 (3 Dec 2026, Ad Maker Build S8, Step 2 · Test 4) — DELETE UNHOOKS THE PICTURE ROWS FIRST.
 //   Found in Test 4: Webflow refuses to delete an ADS row while a MEDIA row's "ad" still points at it (HTTP 409,
@@ -576,7 +588,7 @@
 //           month falls back to the calendar month end.
 // ============================================================
 
-const VERSION = '1.3.31';
+const VERSION = '1.3.32';
 // v1.3.16 the obligations table sections, in order (HC-P-PP14-1)
 const SECTIONS = [{ key: 'needs', label: 'Needs you' }, { key: 'running', label: 'Running now' }, { key: 'later', label: 'Starting later' }, { key: 'ended', label: 'Ended' }];
 // v1.3.7 · CUSTOMERS slugs that make up a customer's brand record (HC-P-AMB1-1)
@@ -2501,30 +2513,36 @@ async function deleteAdCore(run, b) {                                 // v1.3.29
   const pictures = [A.img, A.banner, A.sidebar, A.splash].map(k => { const x = f[k]; return String((x && x.url) || x || ''); }).filter(u => /^https?:/.test(u));
   const kept = [];
   // 1 · stop every link that is only about this ad
-  let links = 0;
+  let links = 0; const trim = [];
   if (C.reviews) {
     const coll = C.reviews, withdrawn = await run.optId(coll, RV.status, RV_STATUS.withdrawn);
     for (const r of (await reviewRows(run)).filter(r => r.status === RV_STATUS.open || r.status === RV_STATUS.answered)) {
       const items = Array.isArray(r.data.items) ? r.data.items : []; if (!items.some(it => it.adId === adId)) continue;
       if (items.every(it => it.adId === adId)) { await patchReview(run, r.id, { [RV.status]: withdrawn }); links++; }
-      else kept.push('A link that also carries other ads is still open (' + r.action + ', ' + dayOf(r.createdOn) + ').');
+      else trim.push(r);                                               // v1.3.32: taken off after the ADS row is gone
     }
   }
   // 2 · the MEDIA rows, worked out before anything is deleted (v1.3.31)
   let media = 0;
   const fileIds = [...new Set(pictures.flatMap(u => u.match(UC_FILE_ID) || []).map(x => x.toLowerCase()))];
-  const doomed = [], pointing = [];                                     // rows to delete; rows whose "ad" names this ad
+  const doomed = [], pointing = [], useBlobs = [];                                     // rows to delete; rows whose "ad" names this ad
   const hasMedia = /^[0-9a-f]{24}$/.test(C.media || '');
   if (!hasMedia) kept.push('MEDIA rows were not looked for: IX_CONFIG.collections.media is not set on ix-sales.');
   else {
     const others = new Set(); (await run.listAll(C.ads)).forEach(x => { if (x.id !== adId) refIds(fd(x)[A.media]).forEach(id => others.add(id)); });
     const mine = new Set(refIds(f[A.media]));
+    const useKeys = ['articles', 'events', 'realEstate'], unset = useKeys.filter(k => !/^[0-9a-f]{24}$/.test(C[k] || ''));   // v1.3.32
+    if (unset.length) kept.push('No MEDIA row was deleted: articles, events and listings could not be checked (set IX_CONFIG.collections.' + unset.join(', .') + ' on ix-sales).');
+    else for (const k of useKeys) for (const row of await run.listAll(C[k])) useBlobs.push(JSON.stringify(row.fieldData || {}).toLowerCase());
     for (const m of await run.listAll(C.media)) {
       const named = refId(fd(m)[JOIN.media.ad]) === adId; if (named) pointing.push(m);
       const linked = mine.has(m.id) || named;
       const byFile = fileIds.length && fileIds.some(id => JSON.stringify(m.fieldData || {}).toLowerCase().includes(id));
       if (!linked && !byFile) continue;
       if (others.has(m.id)) { kept.push('MEDIA row ' + String(fd(m).name || m.id) + ' is kept: another ad uses it too.'); continue; }
+      if (unset.length) continue;
+      const mFiles = (JSON.stringify(m.fieldData || {}).match(UC_FILE_ID) || []).map(x => x.toLowerCase());
+      if (useBlobs.some(bl => bl.includes(m.id) || mFiles.some(id => bl.includes(id)))) { kept.push('MEDIA row ' + String(fd(m).name || m.id) + ' is kept: an article, event or listing uses it.'); continue; }
       doomed.push(m);
     }
   }
@@ -2537,6 +2555,11 @@ async function deleteAdCore(run, b) {                                 // v1.3.29
     if (/HTTP 409/.test(msg)) throw httpErr(409, 'Not deleted: Webflow says ' + (by ? '"' + by[1].trim() + '"' : 'another row') + ' still points at this ad.');
     throw e;
   }
+  for (const r of trim) {                                               // v1.3.32: the ad comes off links that carry others
+    r.data.items = (r.data.items || []).filter(it => it.adId !== adId);
+    try { await patchReview(run, r.id, { [RV.data]: JSON.stringify(r.data) }); }
+    catch (e) { kept.push('An open link still lists this ad (' + r.action + ', ' + dayOf(r.createdOn) + '): ' + e.message); }
+  }
   for (const m of doomed) {
     try { await run.remove(C.media, m.id); media++; } catch (e) { kept.push('MEDIA row ' + String(fd(m).name || m.id) + ' could not be deleted: ' + e.message); }
   }
@@ -2546,9 +2569,9 @@ async function deleteAdCore(run, b) {                                 // v1.3.29
   if (fileIds.length && !(pub && sec)) kept.push('The picture file' + (fileIds.length === 1 ? ' is' : 's are') + ' still on Uploadcare: UPLOADCARE_SECRET_KEY is not set on ix-sales.');
   else if (fileIds.length) {
     run.memo.delete('list:' + C.ads); if (/^[0-9a-f]{24}$/.test(C.media || '')) run.memo.delete('list:' + C.media);   // read again, after the deletes
-    const others = (await run.listAll(C.ads)).filter(a => a.id !== adId).concat(/^[0-9a-f]{24}$/.test(C.media || '') ? await run.listAll(C.media) : []).map(r => JSON.stringify(r.fieldData || {}).toLowerCase());
+    const others = (await run.listAll(C.ads)).filter(a => a.id !== adId).concat(/^[0-9a-f]{24}$/.test(C.media || '') ? await run.listAll(C.media) : []).map(r => JSON.stringify(r.fieldData || {}).toLowerCase()).concat(useBlobs);   // v1.3.32: and articles, events, listings
     for (const id of fileIds) {
-      if (others.some(blob => blob.includes(id))) { kept.push('Picture file ' + id + ' was kept on Uploadcare: another ADS or MEDIA row still uses it.'); continue; }
+      if (others.some(blob => blob.includes(id))) { kept.push('Picture file ' + id + ' was kept on Uploadcare: another ad, MEDIA row, article, event or listing still uses it.'); continue; }
       try {
         const res = await fetch(UC_API.base + '/files/' + id + '/storage/', { method: 'DELETE', headers: { Accept: UC_API.accept, Authorization: 'Uploadcare.Simple ' + pub + ':' + sec } });
         if (res.ok || res.status === 404) files++; else kept.push('Picture file ' + id + ' is still on Uploadcare (Uploadcare answered ' + res.status + ').');
