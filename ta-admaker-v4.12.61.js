@@ -1,6 +1,15 @@
-/* ta-admaker-v4.12.59.js
+/* ta-admaker-v4.12.61.js
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
+   v4.12.61 (3 Dec 2026, Ad Maker Build S9 · Test 2) — CSS stays v4.12.20. WHY A COPY OPENED STAYS ON SCREEN. Jeff never
+     saw v4.12.60's toast: it showed for seconds on the inbxify tab while Canva opened in front. The words now sit as a
+     line on the Canva step (above the waiting card) and on Check, for as long as the job is open. No toast.
+   v4.12.60 (3 Dec 2026, Ad Maker Build S9 · Test 2) — CSS stays v4.12.20. EDIT ON A PROOF WHOSE DESIGN HOLDS AN APPROVED
+     PAGE STILL FIXES THAT PROOF. Jeff clicked Edit in Ad Maker on "… v2 · Proof B" (Not approved). Its sister page,
+     Proof A, was approved, so ix-canva rightly opened a copy of the design; Ad Maker then dropped the link to Proof B
+     and offered a new set ("… v3 · Proof A/B"). Now only an approved version starts a new ad: a version that is not
+     approved keeps its fix (Save replaces its picture, its own page of the copy), and its ADS row points at the copy.
+     The toast says why a copy opened.
    v4.12.59 (3 Dec 2026, Ad Maker Build S8 · Test 5b) — CSS stays v4.12.20. A new set of proofs gets a name no earlier set
      used: versionName() compares names with " · Proof A–D" taken off, so a second set in the same month is "… v2 · Proof A"
      and not a second "… · Proof B" (Jeff saw an older Proof B join a new set in the resend pop-up).
@@ -1366,7 +1375,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.59', CSS_FILE = 'ta-admaker-v4.12.20.css';
+  var VERSION = '4.12.61', CSS_FILE = 'ta-admaker-v4.12.20.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.2 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -5310,7 +5319,7 @@
   }
   function vCanva() {
     var cv = S.canva || {}, c = cust();
-    var mid = colh(CANVA_WORDS.canva, CANVA_WORDS.canvaSub) + (cv.backNote ? '<div class="am-card am-cvback"><b>Sent back</b> ' + esc(cv.backNote) + '</div>' : '') + '<div class="am-card am-cvwait">' + (cv.fetching ? '<div class="am-prog"><b>' + CANVA_WORDS.fetching + '</b><div class="bar"><i></i></div></div>' :
+    var mid = colh(CANVA_WORDS.canva, CANVA_WORDS.canvaSub) + (cv.backNote ? '<div class="am-card am-cvback"><b>Sent back</b> ' + esc(cv.backNote) + '</div>' : '') + (cv.copyNote ? '<div class="am-note" style="margin-bottom:10px">' + esc(cv.copyNote) + '</div>' : '') + '<div class="am-card am-cvwait">' + (cv.fetching ? '<div class="am-prog"><b>' + CANVA_WORDS.fetching + '</b><div class="bar"><i></i></div></div>' :
       '<div class="am-cvdots"><i></i><i></i><i></i></div><p>' + CANVA_WORDS.waiting + '</p><div class="am-cvstatus am-light">' + esc(canvaStatusWord()) + '</div>' +
       '<div class="am-cvacts">' + btn('cvOpen', CANVA_WORDS.open, 'secondary') + btn('cvFetch', CANVA_WORDS.fetch, 'primary') + '</div>' + (cv.err ? '<div class="am-err" style="margin-top:10px">' + esc(cv.err) + '</div>' : '')) + '</div>' +
       '<div class="am-note" style="margin-top:10px">' + CANVA_WORDS.sentOk + ' Design <code>' + esc(cv.job ? cv.job.designId : '') + '</code>.</div>';
@@ -5358,7 +5367,7 @@
     }).join('');
     var list = sp.map(function (q) { return '<b>' + esc(base + ' · ' + fillW(PF_WORDS.proof, { L: cvLetter(q) })) + '</b>'; }).join(', ');
     var mid = colh(fix ? PF_WORDS.fixHead : fillW(PF_WORDS.head, { Shape: shapeLabel(S.shape) }), fix ? fillW(PF_WORDS.fixSub, { shape: low, name: base }) : fillW(PF_WORDS.sub, { n: pages.length })) +
-      '<div class="am-card am-sum">' + fcHead + '<div class="am-pfs s-' + esc(S.shape) + '">' + cards + '</div>' +
+      (cv.copyNote ? '<div class="am-note" style="margin-bottom:10px">' + esc(cv.copyNote) + '</div>' : '') + '<div class="am-card am-sum">' + fcHead + '<div class="am-pfs s-' + esc(S.shape) + '">' + cards + '</div>' +
       (fix ? '' : '<div class="am-pfmore"><span>' + esc(fillW(PF_WORDS.more, { max: PROOF_MAX })) + '</span>' + (cv.editUrl ? '<button type="button" class="am-up" data-act="cvAgain">' + esc(CANVA_WORDS.again) + '</button>' : '') + '</div>') +
       (cv.pagesInDesign > PROOF_MAX ? '<div class="am-note">' + esc(fillW(PF_WORDS.over, { n: cv.pagesInDesign, max: PROOF_MAX })) + '</div>' : '') +
       (fix ? '' : '<div class="am-srcl">' + esc(PF_WORDS.holdNote) + ' ' + (sp.length ? fillW(PF_WORDS.names, { list: list }) : '<b class="am-bad">' + esc(PF_WORDS.none) + '</b>') + '</div>') + '</div>' + clickCardHTML();
@@ -5416,6 +5425,7 @@
     rowSent: 'Approval email sent to {to}. The link works for {days} days.', rowSentTest: 'Test approval email sent to {to}. Approving from it counts.',
     rowCurrent: 'Approved by inbxify for the publisher · the customer’s current {shape}', rowHold: 'Approved by inbxify for the publisher · for future use, not running',
     copy: 'That ad is approved, so it stays as it is. You are working on a copy.',
+    copySister: 'Another proof in this Canva design is approved, so it opened as a copy. Save replaces {name}.',   // v4.12.60
     savedMsg: { draft: 'Kept as a draft. Nothing was saved to the site.', send: 'Saved and sent. The decision comes back by email.', current: 'Saved, approved and running.', hold: 'Saved and approved for future use. The current ad keeps running.' }
   };
   function fillW(t, o) { return String(t).replace(/\{(\w+)\}/g, function (_, k) { return o[k] == null ? '' : o[k]; }); }
@@ -5926,14 +5936,14 @@
     var c = cust(), cv = S.canva || (S.canva = {}); if (cv.busy) return;
     o = o || {};
     var tab = o.noTab ? null : canvaBlankTab();   // v4.11.2
-    cv.busy = true; cv.err = ''; cv.existing = null; cv.what = null; cv.fromVersion = null; cv.backNote = o.note || '';
+    cv.busy = true; cv.err = ''; cv.existing = null; cv.what = null; cv.fromVersion = null; cv.copyNote = ''; cv.backNote = o.note || '';
     S.mode = 'canva'; S.shape = rec.shape || S.shape || 'banner'; S.screen = 'canva'; render();
     var frozen = versionApproved(v, S.shape);
     canvaApi('/job/from-design', { method: 'POST', body: { designId: rec.designId, shape: S.shape, customer: { id: c.id, name: c.name }, taUrl: location.origin + location.pathname + '#ads', copy: frozen } })
       .then(function (j) { cv.busy = false; cv.job = j.job; cv.editUrl = j.editUrl; cv.img = null; cv.blob = null; cv.pages = null; cv.seenExport = null; cv.copied = !!j.copied;
-        cv.fromVersion = (v && v.id && !j.copied) ? { id: v.id, name: v.name || '', shape: S.shape } : null;
+        cv.fromVersion = (v && v.id && (!j.copied || !frozen)) ? { id: v.id, name: v.name || '', shape: S.shape } : null;   // v4.12.60: a copy made for a sister page's approval still fixes this one
         cv.fixPage = cv.fromVersion ? (+rec.page || 1) : 0;   // v4.12.56: a fix uses the proof's own page
-        if (j.copied) toast(SAVE_WORDS.copy, 'ok');
+        cv.copyNote = j.copied ? (frozen || !cv.fromVersion ? SAVE_WORDS.copy : fillW(SAVE_WORDS.copySister, { name: cv.fromVersion.name })) : '';   // v4.12.61: a line on Canva and Check, not a toast
         render();
         if (o.noTab) { canvaFetch(); return; }   // Finish this ad: bring the picture back without opening Canva
         canvaPointTab(tab, j.editUrl); canvaPollStart(); })
