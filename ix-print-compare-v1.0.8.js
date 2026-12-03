@@ -1,7 +1,35 @@
-/* ix-print-compare-v1.0.6.js */
+/* ix-print-compare-v1.0.8.js */
 /* ============================================================
-   ix-print-compare-v1.0.6.js
+   ix-print-compare-v1.0.8.js
    INBXIFY · ix component series · COMPARE WITH PRINT (full screen)
+
+   v1.0.8 (3 Dec 2026, C1 Test 1) — Jeff: the switches' squares "do not seem to match the border colors";
+     and switching on the words showed nothing, with no word why. Now:
+     · each square is a key to what it shows, on or off: dashed red (not used), half gold half blue (Main in
+       gold, in-body photos in blue), the red highlight (cut words);
+     · whenever the words switch is on, one line above the page says where the cut words are: how many on
+       the page(s) shown, which other pages hold the rest (Next change turns to them), how many the AI read
+       could not place (listed under the page), or that no printed words were cut. Never silent.
+
+   v1.0.7 (3 Dec 2026, ASF Rethink C1) — THE PRINTED PAGE ONLY, WITH THREE OVERLAYS. Ruled by Jeff, 3 Dec:
+     "I don't need [the right side]… an overlay that I can turn on and off… I don't need to see these overlays
+     all the time." The article column (the real article page and the Email tile) is gone; so is the framing
+     problem of v1.0.5/1.0.6 (a title domain refuses frames, and Compare must reach inside the page to mark it).
+     The printed page fills the screen. Three overlays, each switched on and off in the top bar, all OFF when
+     Compare opens (HC-PC-8):
+     · Not in the article — the printed photos the article does not use, each with "Add to article".
+     · In the article — the printed photos the article uses, tagged with their card (Main · Photo 1 …).
+     · Words cut from the article — the printed words that are not in the article, highlighted on the page.
+       Click a highlight: it says what the article has there instead, with "Use printed words" (a normal form
+       change, as before) and "Use the printed headline" in the gold bar. Article words that are not in print
+       have nothing on the page to mark, so they are no longer shown.
+     WHERE THE WORDS SIT. A PDF with a text layer gives each word's place (free, exact). A flattened page (one
+     picture, e.g. every Wyckoff PDF so far, made by Flipsnack) has none: when the words overlay is switched
+     on, one AI read per compared page finds where each cut passage is printed (HC-PC-9), kept in this browser
+     (HC-PC-7) so it is not paid twice. A passage the read cannot place is listed under the page, with its own
+     "Use printed words". The tag menu, Draw a box, Show the spread, page turn, Re-read and Next change stay.
+     The host's page(), pagePrepare(), preview() and isolate() are no longer called (ta-asf-article still
+     passes them; nothing breaks).
 
    v1.0.6 (2 Dec 2026, A5b Test 1) — THE REAL PAGE THROUGH OUR OWN ADDRESS. The Data Worker gives the article's
      address on the title's own domain (www.wyckoffliving.com), and that domain refuses to be shown in another
@@ -127,6 +155,12 @@
               another story; "continued on/from page" lines are left out
      HC-PC-4  an uploaded PDF is compared over its first 6 pages
      HC-PC-5  the words on this screen (labels, notes, the legend)
+     HC-PC-6  the AI model and picture size for reads of a flattened page
+     HC-PC-7  localStorage prefix for kept AI answers
+     HC-PC-8  (v1.0.7) all three overlays start off when Compare opens
+     HC-PC-9  (v1.0.7) where cut words sit on a flattened page: one AI
+              read per page, each passage sent with 6 printed words
+              either side so a short passage can be found
 
    Companions: ix-pdf-pager v1.2.0 (images, words), ix-print-photo
    v1.0.2 (cutFrom), ix-transcribe v1.1.x (Re-read). Pathways: none of
@@ -137,8 +171,8 @@
   'use strict';
   if (window.IxPrintCompare) return;
 
-  var VERSION = '1.0.6';
-  var FILE = 'ix-print-compare-v1.0.6.js';
+  var VERSION = '1.0.8';
+  var FILE = 'ix-print-compare-v1.0.8.js';
   var TAG = '[ix-print-compare v' + VERSION + ']';
 
   var HC = {
@@ -149,7 +183,9 @@
     uploadedPages: 6,                         // HC-PC-4
     ai: { model: 'claude-sonnet-4-6', maxPx: 1100000, maxEdge: 1560, maxTokens: 1200 },   // HC-PC-6 photo boxes on a flattened page; kept under the AI's own resize limit
     tailRun: 25, extendMax: 3,                // HC-PC-3 unread body text; pages Compare may add by itself
-    keep: 'ixpc:'                             // HC-PC-7 localStorage prefix for kept AI answers
+    keep: 'ixpc:',                            // HC-PC-7 localStorage prefix for kept AI answers
+    overlays: { out: false, used: false, words: false },   // HC-PC-8 (v1.0.7) every overlay starts off
+    locCtx: 6, locMaxTokens: 1500             // HC-PC-9 (v1.0.7) words either side of a cut passage; answer size
   };
   function keepGet(k) { try { var v = window.localStorage.getItem(HC.keep + k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
   function keepSet(k, v) { try { window.localStorage.setItem(HC.keep + k, JSON.stringify(v)); } catch (e) {} }
@@ -201,7 +237,14 @@
   /* ── words ─────────────────────────────────────────────── */
   function normW(w) { return String(w || '').toLowerCase().replace(/[‘’]/g, "'").replace(/[^a-z0-9À-ɏ]/g, ''); }
 
-  // The PDF's words, page after page, as tokens { s, n, h, page }.
+  // v1.0.7 — a run's letters are not all one width: measure them in a serif face to split a run into words.
+  var MCTX = null;
+  function textW(str) {
+    if (!MCTX) { try { MCTX = document.createElement('canvas').getContext('2d'); MCTX.font = '100px Georgia, "Times New Roman", serif'; } catch (e) { MCTX = false; } }
+    var v = MCTX ? MCTX.measureText(String(str)).width : String(str).length * 50;
+    return Math.max(1, v);
+  }
+  // The PDF's words, page after page, as tokens { s, n, h, page, r }.
   function printTokens(pages) {
     var toks = [];
     pages.forEach(function (pn) {
@@ -217,9 +260,14 @@
           var gap = it.x - (prev.x + prev.w);
           glue = sameLine && gap < 0.15 * it.h * asp && !/\s$/.test(prev.str) && !/^\s/.test(it.str);
         }
+        // v1.0.7 — each piece keeps where it is printed (its share of the run's measured width), for the words overlay
+        var full = textW(it.str), from = 0;
         pieces.forEach(function (pc, i) {
-          if (i === 0 && glue) toks[toks.length - 1].s += pc;
-          else toks.push({ s: pc, h: it.h, page: pn });
+          var at0 = it.str.indexOf(pc, from); if (at0 < 0) at0 = from; from = at0 + pc.length;
+          var x0 = textW(it.str.slice(0, at0)) / full, x1 = textW(it.str.slice(0, at0 + pc.length)) / full;
+          var r = { x: it.x + it.w * x0, y: it.y, w: Math.max(0.002, it.w * (x1 - x0)), h: it.h };
+          if (i === 0 && glue) { var tp = toks[toks.length - 1]; tp.s += pc; if (tp.r) tp.r.w = Math.max(tp.r.w, r.x + r.w - tp.r.x); }
+          else toks.push({ s: pc, h: it.h, page: pn, r: r });
         });
         prev = it;
       });
@@ -237,7 +285,11 @@
   function finishTokens(toks) {
     for (var i = 0; i < toks.length - 1; i++) {   // hyphen at a line end
       var t = toks[i], nx = toks[i + 1];
-      if (/[A-Za-z][-­]$/.test(t.s) && /^[a-z]/.test(nx.s)) { t.s = t.s.replace(/[-­]$/, '') + nx.s; toks.splice(i + 1, 1); i--; }
+      if (/[A-Za-z][-­]$/.test(t.s) && /^[a-z]/.test(nx.s)) {
+        t.s = t.s.replace(/[-­]$/, '') + nx.s;
+        if (t.r && nx.r) (t.rs = t.rs || [t.r]).push(nx.r);   // v1.0.7: the word sits on two lines
+        toks.splice(i + 1, 1); i--;
+      }
     }
     var out = [];
     toks.forEach(function (t) {
@@ -442,7 +494,7 @@
       z.node.data = z.node.data.slice(0, z.end) + ' ' + words + z.node.data.slice(z.end);
     } else return;
     C.o.set('bodyHtml', root.innerHTML);
-    C.applied++;
+    C.applied++; C.sel = null;   // v1.0.7: the window closes; the highlight goes as the words are back
     compute(); paint();
   }
   function join(pre, words, post) {
@@ -585,10 +637,6 @@
   }
   function allBoxes() { return units().filter(function (u) { return u.counted; }); }
   function unitByKey(k) { return units().filter(function (u) { return u.k === k; })[0] || null; }
-  function unitLabel(k) {
-    var ns = (String(k).match(/(\d+):/g) || []).map(function (x) { return Number(x.slice(0, -1)); });
-    return ns.map(function (n) { return printedOf(n) || n; }).join('–').replace(/^/, (printedOf(ns[0]) > 0 ? 'p.' : 'page '));
-  }
   function photoById(id) { return photos().filter(function (p) { return p.id === id; })[0] || null; }
   function cardWords(p) { return p ? (p.role === 'main' ? 'Main' : 'In body') + ' · Photo ' + p.n : ''; }
 
@@ -704,11 +752,6 @@
       C.tags[k] = { photo: v, auto: false, hidden: false };
     }
     C.menu = null; paint();
-  }
-  function boxOfPhoto(id) {
-    var hit = null;
-    Object.keys(C.tags).forEach(function (k) { if (C.tags[k].photo === id && !C.tags[k].hidden) hit = k; });
-    return hit;
   }
 
   /* ── the photo tools (ix-print-photo) ───────────────────── */
@@ -915,22 +958,12 @@
     if (!C || !C.root) return;
     C.art = C.o.get() || {};
     put('[data-pc-top]', topHtml());
+    put('[data-pc-ovbar]', ovbarHtml());
+    var left = C.root.querySelector('[data-pc-left]'), sc = left ? left.scrollTop : 0;
     put('[data-pc-left]', leftHtml());
-    var right = C.root.querySelector('[data-pc-right]');
-    if (C.view === 'email') {
-      put('[data-pc-rhead]', rightHeadHtml());
-      emailPaint();
-    } else if (C.o.page && C.o.pagePrepare && C.web.state !== 'none') {   // v1.0.5: the real page
-      put('[data-pc-rhead]', rightHeadHtml());
-      webPaint();
-    } else {
-      put('[data-pc-rhead]', rightHeadHtml());
-      var sc = right ? right.scrollTop : 0;
-      put('[data-pc-right]', (C.web.note ? '<div class="ixpc-banner">' + esc(C.web.note) + '</div>' : '') + articleHtml());
-      if (right) right.scrollTop = sc;
-    }
-    if (right) right.classList.toggle('is-changed', C.applied > 0);
+    if (left) left.scrollTop = sc;
     put('[data-pc-foot]', footHtml());
+    locate();   // v1.0.7: only does work when the words overlay is on and a passage is not placed yet
   }
   function put(sel, h) {
     var el = C.root.querySelector(sel);
@@ -957,11 +990,30 @@
       '</span>' +
       '<label class="ixpc-two"><input type="checkbox" data-pc-spread' + (C.spread ? ' checked' : '') + (pairOf(n) ? '' : ' disabled') + '> Show the spread</label>' +   // v1.0.2
       '<span class="ixpc-pages">Pages of this article: ' + chips + ' ' + tog + '</span>' +
-      '<span class="ixpc-legend"><span class="ixpc-cut">cut from print</span><span class="ixpc-add">not in print</span></span>' +
+      '<span class="ixpc-sp" aria-hidden="true"></span>' +
       (C.read && C.read.busy ? '<button type="button" class="ixpc-btn" disabled>Reading…</button>'
         : C.mode === 'read' ? '<button type="button" class="ixpc-btn" data-pc-pdfwords>Use the PDF’s words</button>'
         : '<button type="button" class="ixpc-btn" data-pc-reread>Re-read from print</button>') +
       '<button type="button" class="ixpc-btn ixpc-btn--dark" data-pc-close>Back to the form</button>';
+  }
+
+  // v1.0.7 — the overlay strip under the top bar: three switches of one fixed size, left-justified.
+  function ovbarHtml() {
+    return '<span class="ixpc-ovl">Show on the page</span>' +
+      ovBtn('out', 'Photos not in the article') + ovBtn('used', 'Photos in the article') + ovBtn('words', 'Words cut from the article');
+  }
+  function ovBtn(k, label) {
+    var on = !!C.ov[k];
+    return '<button type="button" class="ixpc-ov ixpc-ov--' + k + (on ? ' is-on' : '') + '" data-pc-ov="' + k + '" aria-pressed="' + on + '" title="' + esc(label) + '">' +
+      '<i aria-hidden="true"></i><span>' + esc(label) + '</span></button>';
+  }
+  // v1.0.7 — which boxes an overlay shows: out = not used (counted pages), used = tagged with a card.
+  function boxShown(u) {
+    var t = tagOf(u.k);
+    if (t.hidden) return !!C.ov.out && u.counted;   // still shown (dotted) so "Not part of this article" can be undone
+    if (t.photo && photoById(t.photo)) return !!C.ov.used;
+    if (!u.counted) return false;
+    return !!C.ov.out && (C.match.state === 'done' || !t.auto);
   }
 
   function leftHtml() {
@@ -981,6 +1033,7 @@
         return { x: left ? q.b.x * fl : fl + q.b.x * (1 - fl), y: q.b.y, w: q.b.w * (left ? fl : 1 - fl), h: q.b.h };
       };
       var boxes = units().map(function (u) {
+        if (!boxShown(u)) return '';   // v1.0.7: the overlays decide
         var on = u.parts.filter(function (q) { return shown.indexOf(q.n) >= 0; });
         if (!on.length) return '';
         if (sp && on.length === 2) {   // one box across the gutter
@@ -992,7 +1045,7 @@
       }).join('');
       page = '<div class="ixpc-pagewrap' + (s ? s.pageClass() : '') + '">' +
         '<img class="ixpc-pageimg" src="' + img + '" alt="Printed ' + (sp ? 'pages, PDF pages ' + sp.join(' and ') : 'page, PDF page ' + n) + '"' + (selecting ? s.imgAttrs() : ' draggable="false"') + '>' +
-        (selecting ? '' : boxes) +
+        (selecting ? '' : wordsHtml(shown, place) + boxes) +
       '</div>';
     }
     var note = '';
@@ -1007,6 +1060,7 @@
       else if (pg.boxErr) note = 'The photo boxes could not be found: ' + pg.boxErr + '.';
       else if (!mine.length) note = 'No photos are placed on ' + (sp ? 'these pages.' : 'this page.');
       else if (!shown.some(function (x) { return C.pages.indexOf(x) >= 0; })) note = 'This page is not one of the article’s pages. Its photos are not counted.';
+      else if (!C.ov.out && !C.ov.used) note = '';   // v1.0.7: no photo overlay on, nothing to say about the boxes
       else note = (flatPg.length ? 'Photos found by AI (the page is one picture): box edges are approximate. ' : '') +
         (split ? 'A photo here runs across the gutter: tick Show the spread to see it whole. ' : '') +
         (C.match.busy ? 'Matching the photos by look…'
@@ -1015,9 +1069,13 @@
     var tools = s ? (s.mode === 'idle' && img ? '<button type="button" class="ixpc-btn ixpc-btn--light" data-pc-draw>Draw a box around a photo</button>' : '') +
       s.panelHtml({ fileName: 'print-photo-p' + (sp ? sp.map(function (x) { return printedOf(x) || x; }).join('-') : (printedOf(n) || n)) + '.jpg', usedNote: 'The photo was added to the article’s Images. Save on the form writes it.' })
       : '<span class="ixpc-note">Photo tools need ix-print-photo on this page.</span>';
-    return '<div class="ixpc-colh"><span>The printed page' + (sp ? 's' : '') + '</span>' + (note ? '<span class="ixpc-pnote">' + esc(note) + '</span>' : '') + '</div>' +
+    return '<div class="ixpc-sheet' + (sp ? ' is-spread' : '') + '">' +   // v1.0.7: one column, the page centred
+      '<div class="ixpc-colh"><span>The printed page' + (sp ? 's' : '') + '</span>' + (note ? '<span class="ixpc-pnote">' + esc(note) + '</span>' : '') + '</div>' +
+      warnHtml() +
       '<div class="ixpc-paper">' + page + '</div>' +
-      '<div class="ixpc-under">' + tools + '</div>';
+      unplacedHtml() +
+      '<div class="ixpc-under">' + tools + '</div>' +
+    '</div>';
   }
   // u: a photo; r: where to draw it; half: one half of a gutter photo on a single page; quiet: the second half (no menu)
   function boxHtml(u, r, half, quiet) {
@@ -1046,50 +1104,168 @@
       add + menu + '</div>';
   }
 
-  function rightHeadHtml() {
-    var pv = C.view;
-    return '<span>The article as it will run</span>' +
-      '<span class="ixpc-seg">' +
-        '<button type="button" class="ixpc-segb' + (pv === 'page' ? ' is-on' : '') + '" data-pc-view="page" aria-pressed="' + (pv === 'page') + '">Article page</button>' +
-        (C.o.preview ? '<button type="button" class="ixpc-segb' + (pv === 'email' ? ' is-on' : '') + '" data-pc-view="email" aria-pressed="' + (pv === 'email') + '">Email tile</button>' : '') +
-      '</span>';
+  /* ── v1.0.7: the overlays ─────────────────────────────────
+     C.ov.out   photos printed but not in the article
+     C.ov.used  photos printed and in the article
+     C.ov.words printed words cut from the article */
+  function shownChanges() { return (C.cmp && C.cmp.changes || []).filter(function (c) { return c.cuts.length; }); }
+  function passKey(c) { return c.cuts.map(function (p) { return C.cmp.pt[p].n; }).join(' '); }
+
+  // A passage of printed words, with a few printed words either side, so a short one can be found on the page.
+  function passageCtx(c) {
+    var pt = C.cmp.pt, a = c.cuts[0], b = c.cuts[c.cuts.length - 1];
+    var before = pt.slice(Math.max(0, a - HC.locCtx), a).map(function (t) { return t.s; }).join(' ');
+    var after = pt.slice(b + 1, b + 1 + HC.locCtx).map(function (t) { return t.s; }).join(' ');
+    return { before: before, words: c.words, after: after };
   }
 
-  function headHtml() {
-    var h = C.cmp && C.cmp.head, name = C.art.name || '';
-    if (!h || !h.ht.length || !h.differs) return '<h1 class="ixpc-a-h">' + esc(name || 'No headline yet') + '</h1>';
-    var out = [], ops = h.ops;
-    ops.forEach(function (o) {
-      if (o.t === '=') out.push(esc(h.nt[o.a].s));
-      else if (o.t === '-') out.push('<span class="ixpc-cut">' + esc(h.ht[o.p].s) + '</span>');
-      else out.push('<span class="ixpc-add">' + esc(h.nt[o.a].s) + '</span>');
+  // Where a change's printed words sit on PDF page n: [{ x, y, w, h }] in fractions of the page, one per line.
+  function cutRects(c, n) {
+    if (C.mode === 'pdf') {
+      var lines = [];
+      c.cuts.forEach(function (p) {
+        var t = C.cmp.pt[p]; if (!t || t.page !== n || !t.r) return;
+        (t.rs || [t.r]).forEach(function (r) {
+          var ln = lines.filter(function (l) { return Math.abs(l.y - r.y) < 0.5 * Math.max(l.h, r.h) && r.x >= l.x - 0.02 && r.x <= l.x + l.w + 0.06; })[0];
+          if (ln) { var x1 = Math.max(ln.x + ln.w, r.x + r.w); ln.x = Math.min(ln.x, r.x); ln.w = x1 - ln.x; ln.h = Math.max(ln.h, r.h); }
+          else lines.push({ x: r.x, y: r.y, w: r.w, h: r.h });
+        });
+      });
+      return lines;
+    }
+    var L = C.loc[n];
+    return (L && L.map && L.map[passKey(c)]) || [];
+  }
+  // Is the change placed on any page? (read mode: once every page's read has answered)
+  function placedPages(c) {
+    return C.pages.filter(function (n) { return cutRects(c, n).length; });
+  }
+  function locDone() {
+    if (C.mode === 'pdf') return true;
+    return C.pages.every(function (n) { var L = C.loc[n]; return L && !L.busy && (L.err || shownChanges().every(function (c) { return L.asked[passKey(c)]; })); });
+  }
+
+  /* A flattened page (or words read by the Transcriber): one AI read finds where each cut passage is printed.
+     Only when the words overlay is on; only passages not asked before; kept per PDF and page. */
+  function locate() {
+    if (!C || C.mode !== 'read' || !C.ov.words) return;
+    var list = shownChanges(); if (!list.length) return;
+    C.pages.forEach(function (n) {
+      var pg = C.pg[n]; if (!pg || !pg.img) return;
+      var key = 'cutpos:' + C.src.pdfUrl + '#' + n;
+      var L = C.loc[n] || (C.loc[n] = (function () { var k = keepGet(key) || {}; return { busy: false, err: '', map: k.map || {}, asked: k.asked || {} }; })());
+      if (L.busy) return;
+      var ask = list.filter(function (c) { return !L.asked[passKey(c)]; });
+      if (!ask.length) return;
+      var proxy = (window.TA_CONFIG && window.TA_CONFIG.anthropicProxy) || '';
+      if (!proxy) { L.err = 'the AI is not set up on this page (no TA_CONFIG.anthropicProxy)'; return; }
+      L.busy = true; L.err = '';
+      var mine = C;
+      loadImg(pg.img).then(function (im) {
+        var ar = im.naturalHeight / Math.max(1, im.naturalWidth);
+        var W = Math.floor(Math.min(Math.sqrt(HC.ai.maxPx / ar), HC.ai.maxEdge, HC.ai.maxEdge / ar)), H = Math.round(W * ar);
+        var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+        cv.getContext('2d').drawImage(im, 0, 0, W, H);
+        var b64 = cv.toDataURL('image/jpeg', 0.85).split(',')[1];
+        var lines = ask.map(function (c, i) { var q = passageCtx(c); return (i + 1) + '. …' + q.before + ' [[' + q.words + ']] ' + q.after + '…'; }).join('\n');
+        var text = 'This is one page of a printed local magazine, drawn as a picture ' + W + ' x ' + H + ' pixels. ' +
+          'Below are numbered passages. In each, the words between [[ and ]] are what to find; the words around them are only there to show which place is meant. ' +
+          'For each passage whose [[ ]] words are printed on THIS page, give the box around exactly those words. When they run over several lines, give one box per line. ' +
+          'Leave out passages that are not printed on this page.\n\n' + lines + '\n\n' +
+          'Answer with ONLY JSON: {"found":[{"i":number,"lines":[{"x":left,"y":top,"w":width,"h":height}]}]} in pixels of this picture. None found: {"found":[]}.';
+        return fetch(proxy, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: HC.ai.model, max_tokens: HC.locMaxTokens,
+            messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } }, { type: 'text', text: text }] }] }) })
+          .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error((j && j.error && (j.error.message || j.error)) || ('HTTP ' + r.status)); return j; }); })
+          .then(function (j) {
+            var raw = ((j && j.content) || []).filter(function (b) { return b.type === 'text'; }).map(function (b) { return b.text; }).join('');
+            var m = raw.match(/\{[\s\S]*\}/), d = null;
+            try { d = m ? JSON.parse(m[0]) : null; } catch (e) { d = null; }
+            if (!d || !Array.isArray(d.found)) throw new Error('the answer had no list of places');
+            var rd = function (v) { return Math.round(v * 10000) / 10000; };
+            d.found.forEach(function (f) {
+              var c = ask[(Number(f.i) || 0) - 1]; if (!c || !Array.isArray(f.lines)) return;
+              var rs = f.lines.map(function (q) {
+                var x = Math.max(0, Number(q.x) || 0), y = Math.max(0, Number(q.y) || 0);
+                var w = Math.min(W - x, Number(q.w) || 0), h = Math.min(H - y, Number(q.h) || 0);
+                return { x: rd(x / W), y: rd(y / H), w: rd(w / W), h: rd(h / H) };
+              }).filter(function (r) { return r.w > 0.005 && r.h > 0.003; });
+              if (rs.length) L.map[passKey(c)] = rs;
+            });
+            ask.forEach(function (c) { L.asked[passKey(c)] = 1; });
+            keepSet(key, { map: L.map, asked: L.asked, at: Date.now() });
+          });
+      }).catch(function (e) { L.err = (e && e.message) || String(e); })
+        .then(function () { L.busy = false; if (C === mine) paint(); });
     });
-    var max = Number(C.art.headlineMax) || 0, over = max && h.print.length > max;
-    return '<h1 class="ixpc-a-h" data-pc-ch="head">' + out.join(' ') + '</h1>' +
-      '<div class="ixpc-a-hnote">Printed: “' + esc(h.print) + '” ' +
-      (over ? '<span class="ixpc-note">(over the ' + max + '-character limit, so it can’t be used)</span>'
-            : '<button type="button" class="ixpc-use" data-pc-usehead>Use the printed headline</button>') + '</div>';
   }
-  function photoFig(p, img) {
-    var k = boxOfPhoto(p.id), where = '';
-    if (k) where = ' \u00B7 ' + unitLabel(k);
-    else if (C.match.state === 'done' && allBoxes().length) where = ' \u00B7 not found in print';   // v1.0.3: only when there were boxes to look in
-    return '<div class="ixpc-fig ' + (p.role === 'main' ? 'is-main' : 'is-body') + '">' + img +
-      '<span class="ixpc-ftag">' + esc(cardWords(p) + where) + '</span></div>';
+
+  // The highlights and their window on the page(s) shown. place() maps a page's fractions to what is shown.
+  function wordsHtml(shown, place) {
+    if (!C.ov.words || !C.cmp) return '';
+    var out = '', pop = '';
+    shownChanges().forEach(function (c) {
+      var first = null;
+      shown.forEach(function (n) {
+        cutRects(c, n).forEach(function (r0) {
+          var r = place({ n: n, b: r0 }), pad = 0.003;
+          if (!first) first = r;
+          out += '<button type="button" class="ixpc-hl' + (C.sel === c.id ? ' is-sel' : '') + '" data-pc-hl="' + c.id + '" data-pc-ch="' + c.id + '" aria-label="Printed words cut from the article" style="left:' + ((r.x - pad) * 100) + '%;top:' + ((r.y - pad) * 100) + '%;width:' + ((r.w + 2 * pad) * 100) + '%;height:' + ((r.h + 2 * pad) * 100) + '%"></button>';
+        });
+      });
+      if (C.sel === c.id && first) pop = popHtml(c, first);
+    });
+    return out + pop;
   }
-  function articleHtml() {
-    var a = C.art, ph = photos();
-    var main = ph.filter(function (p) { return p.role === 'main'; })[0];
-    var by = [a.writerName, a.cowriterName].filter(Boolean).join(' and ');
-    var body = markedBody();
-    var mainHtml = main ? photoFig(main, '<img src="' + esc(main.url) + '" alt="">') : '';
-    return warnHtml() +
-      headHtml() +
-      (a.subtitle ? '<p class="ixpc-a-sub">' + esc(a.subtitle) + '</p>' : '') +
-      (by ? '<p class="ixpc-a-by">By ' + esc(by) + '</p>' : '') +
-      mainHtml +
-      '<div class="ixpc-a-body">' + (body || '<p class="ixpc-note">The body is empty.</p>') + '</div>';
+  function articleWordsOf(c) {
+    return c.adds.map(function (i) { return C.cmp.at[i] ? C.cmp.at[i].s : ''; }).join(' ');
   }
+  function popHtml(c, r) {
+    var below = r.y + r.h < 0.7;
+    var st = 'left:' + Math.min(r.x * 100, 58) + '%;' + (below ? 'top:' + ((r.y + r.h) * 100 + 0.8) + '%' : 'bottom:' + ((1 - r.y) * 100 + 0.8) + '%');
+    var has = articleWordsOf(c);
+    return '<div class="ixpc-pop" style="' + st + '" role="dialog" aria-label="A word change">' +
+      '<button type="button" class="ixpc-x" data-pc-unsel aria-label="Close">×</button>' +
+      '<div class="ixpc-pl">Printed</div><div class="ixpc-pw is-cut">“' + esc(c.words) + '”</div>' +
+      '<div class="ixpc-pl">The article has</div><div class="ixpc-pw">' + (has ? '“' + esc(has) + '”' : 'nothing here (the words were left out)') + '</div>' +
+      '<button type="button" class="ixpc-use" data-pc-use="' + c.id + '">Use printed words</button>' +
+    '</div>';
+  }
+  // Passages that could not be placed on any page (read mode), under the page.
+  function unplacedHtml() {
+    if (!C.ov.words || C.mode !== 'read' || !locDone()) return '';
+    var miss = shownChanges().filter(function (c) { return !placedPages(c).length; });
+    if (!miss.length) return '';
+    return '<div class="ixpc-miss"><div class="ixpc-misst">Cut from the article, but not found on the page by the AI read</div>' +
+      miss.map(function (c) {
+        var has = articleWordsOf(c);
+        return '<div class="ixpc-missr"><span class="ixpc-pw is-cut">“' + esc(c.words) + '”</span>' +
+          (has ? '<span class="ixpc-note">the article has “' + esc(has) + '”</span>' : '') +
+          '<button type="button" class="ixpc-use" data-pc-use="' + c.id + '">Use printed words</button></div>';
+      }).join('') + '</div>';
+  }
+
+  // v1.0.8 — one line: where the cut words are, said in words.
+  function wordsStatus() {
+    if (!C.cmp || !C.cmp.pt || !C.cmp.pt.length) return 'The printed words have not been compared yet, so there is nothing to highlight.';
+    var list = shownChanges();
+    if (!list.length) return 'No printed words were cut from the article on ' + pagesWords() + '.';
+    if (C.mode === 'read' && C.pages.some(function (n) { return C.loc[n] && C.loc[n].busy; })) return list.length + ' place' + (list.length === 1 ? '' : 's') + ' where printed words were cut. Finding where they are printed\u2026';
+    var shown = spreadOn() || [C.cur], here = 0, other = {}, lost = 0;
+    list.forEach(function (c) {
+      var pgs = placedPages(c);
+      if (!pgs.length) { lost++; return; }
+      if (pgs.some(function (n) { return shown.indexOf(n) >= 0; })) here++;
+      else pgs.forEach(function (n) { other[n] = 1; });
+    });
+    var bits = [];
+    bits.push(here + ' on ' + (shown.length > 1 ? 'these pages' : 'this page'));
+    var ol = Object.keys(other).map(Number).sort(function (a, b) { return a - b; });
+    if (ol.length) bits.push((list.length - here - lost) + ' on ' + ol.map(pageLabel).join(' and ') + ' (Next change turns to them)');
+    if (lost) bits.push(lost + (C.mode === 'read' && !locDone() ? ' still being placed' : ' the AI read could not place (listed under the page)'));
+    return list.length + ' place' + (list.length === 1 ? '' : 's') + ' where printed words were cut: ' + bits.join(', ') + '.';
+  }
+
   function warnHtml() {
     var warn = '';
     if (C.mode === 'pdf' && C.cmp && C.cmp.noWords.length) {
@@ -1099,255 +1275,65 @@
     if (C.read && C.read.err) warn += '<div class="ixpc-banner is-bad">' + esc(C.read.err) + '</div>';
     if (C.cmp && C.cmp.unread && C.cmp.unread.length) {   // v1.0.4
       warn += '<div class="ixpc-banner">' + C.cmp.unread.length + ' words of the body are not on ' + esc(pagesWords()) + ', so they were not compared' +
-        (C.extending ? '. Adding the next page\u2026' : C.extend >= HC.extendMax ? '. Turn to the page they are on and click \u201C+ compare this page too\u201D.' : '.') + '</div>';
+        (C.extending ? '. Adding the next page…' : C.extend >= HC.extendMax ? '. Turn to the page they are on and click “+ compare this page too”.' : '.') + '</div>';
     }
     if (C.mode === 'read' && C.read && C.read.truncated) warn += '<div class="ixpc-banner">The reader ran out of room before the end of the article, so the end is not compared.</div>';
     if (C.mode === 'read' && C.read && C.read.continues && (C.extend || 0) >= HC.extendMax) warn += '<div class="ixpc-banner">The article goes on past ' + esc(pagesWords()) + '. Turn to the page it continues on and click “+ compare this page too”.</div>';
+    if (C.ov.words) warn += '<div class="ixpc-banner ixpc-wstat">' + esc(wordsStatus()) + '</div>';   // v1.0.8: never silent
+    if (C.ov.words && C.mode === 'read') {
+      var busy = C.pages.some(function (n) { return C.loc[n] && C.loc[n].busy; });
+      var errs = C.pages.filter(function (n) { return C.loc[n] && C.loc[n].err; });
+      if (busy) warn += '<div class="ixpc-banner">The page is one picture, so AI is finding where the cut words are printed…</div>';
+      else if (errs.length) warn += '<div class="ixpc-banner is-bad">AI could not find where the cut words are printed on ' + esc(errs.map(pageLabel).join(', ')) + ' (' + esc(C.loc[errs[0]].err) + '). They are listed under the page.</div>';
+    }
     return warn;
   }
 
-  /* ── v1.0.5: the real article page ──────────────────────── */
-  var FRAME_CSS = [
-    '.ixpc-cut{text-decoration:line-through;text-decoration-color:#A8322D;color:#A8322D !important;background:#FBE6E4 !important}',
-    '.ixpc-add{text-decoration:underline;text-decoration-color:#2E6B8A;text-decoration-thickness:2px;color:#1F4E66 !important;background:#E4EEF4 !important}',
-    '.ixpc-use{margin-left:4px;border:1px solid #22252B;border-radius:999px;padding:0 8px;font:700 11px/18px Sen,system-ui,sans-serif;vertical-align:1px;background:#FFFFFF;color:#22252B;cursor:pointer;text-decoration:none}',
-    '.ixpc-use:hover{background:#22252B;color:#FFFFFF}',
-    '.ixpc-fig{position:relative;display:block;line-height:0}',
-    '.ixpc-fig img{display:block;max-width:100%;height:auto}',
-    '.ixpc-ftag{position:absolute;left:8px;top:8px;z-index:5;font:700 11px/1.3 Sen,system-ui,sans-serif;padding:3px 9px;border-radius:999px;background:#C4A35A;color:#22252B}',
-    '.ixpc-fig.is-body .ixpc-ftag{background:#E4EEF4;color:#1F4E66}',
-    '.ixpc-hnote{margin:6px 0 10px;font:400 12px/1.4 Sen,system-ui,sans-serif;color:#3A3E46}',
-    '.is-flash{outline:3px solid #C4A35A;outline-offset:2px}',
-    'a{cursor:default}'
-  ].join('\n');
-  function webPaint() {
-    var host = C.root.querySelector('[data-pc-right]'), w = C.web;
-    if (!host) return;
-    if (!w.asked) {
-      w.asked = true; w.state = 'asking';
-      var mine = C;
-      Promise.resolve(C.o.page()).then(function (r) {
-        if (C !== mine) return;
-        if (r && r.url) { w.url = r.url; w.state = 'loading'; }
-        else { w.state = 'none'; w.note = (r && r.err) ? 'The article page could not be found (' + r.err + '), so this is a simple view of the words and photos.' : 'This article has not been saved yet, so its page does not exist: this is a simple view of the words and photos. After the first Save, Compare shows the real page.'; }
-        paint();
-      }, function () { if (C !== mine) return; w.state = 'none'; w.note = 'The article page could not be found, so this is a simple view.'; paint(); });
-    }
-    if (!host.querySelector('[data-pc-webwrap]')) {
-      host.innerHTML = '<div data-pc-warn></div><div data-pc-webwrap class="ixpc-webwrap"></div>';
-      host.__ixh = null; w.fr = null; if (w.state === 'ready') w.state = 'loading';
-    }
-    var wrn = host.querySelector('[data-pc-warn]'), wrap = host.querySelector('[data-pc-webwrap]');
-    var msg = w.state === 'asking' || w.state === 'loading' ? '<p class="ixpc-msg"><span class="ixpc-dots" aria-hidden="true"><i></i><i></i><i></i></span> Loading the article page\u2026</p>' : '';
-    var wh = warnHtml() + msg;
-    if (wrn.__ixh !== wh) { wrn.innerHTML = wh; wrn.__ixh = wh; }
-    if (w.state === 'loading' && !w.fr) {
-      var fr = document.createElement('iframe');
-      fr.className = 'ixpc-web'; fr.name = 'ix-preview';   // ix-perf-site counts nothing in a frame of this name
-      fr.setAttribute('title', 'The article page'); fr.setAttribute('tabindex', '-1');
-      w.fr = fr; wrap.appendChild(fr);
-      var mine2 = C;
-      fr.addEventListener('load', function () {
-        var tries = 0;
-        (function wait() {
-          if (C !== mine2 || w.fr !== fr) return;
-          var doc = null;
-          try { doc = fr.contentDocument; } catch (e) { doc = null; }
-          if (!doc) { w.state = 'none'; w.note = 'The article page is on another address, so it cannot be marked here: this is a simple view.'; paint(); return; }
-          var refs = doc.querySelector('.ixr-art') ? C.o.pagePrepare(doc) : null;
-          if (!refs) { if (++tries < 40) { setTimeout(wait, 250); return; } w.state = 'none'; w.note = 'The article page did not draw (ix-article not found on it), so this is a simple view.'; paint(); return; }
-          w.doc = doc; w.refs = refs; w.state = 'ready'; w.bodySig = null;
-          var st = doc.createElement('style'); st.textContent = FRAME_CSS; (doc.head || doc.documentElement).appendChild(st);
-          doc.addEventListener('click', function (e) {
-            var t = e.target; if (!t || !t.closest) return;
-            var a = t.closest('a[href]'); if (a) e.preventDefault();   // the page stays put
-            var u = t.closest('[data-pc-use]'); if (u) { applyChange(u.getAttribute('data-pc-use')); return; }
-            if (t.closest('[data-pc-usehead]')) { applyHead(); return; }
-          });
-          doc.addEventListener('keydown', onKey, true);
-          paint();
-        })();
-      });
-      try {   // v1.0.6: the same path on this page's own address (a title domain will not be framed)
-        var u0 = new URL(w.url, location.href);
-        if (u0.origin !== location.origin) w.url = location.origin + u0.pathname + u0.search;
-      } catch (e) {}
-      fr.src = w.url;
-      return;
-    }
-    if (w.state === 'ready') webMark();
-  }
-  function webMark() {
-    var w = C.web, r = w.refs, doc = w.doc;
-    if (!r || !doc) return;
-    try { C.o.pagePrepare(doc); } catch (e) {}   // the headline, deck and byline follow the form
-    var h = C.cmp && C.cmp.head;
-    if (r.head) {
-      var hh = headInner();
-      if (r.head.__ixh !== hh) { r.head.innerHTML = hh; r.head.__ixh = hh; }
-      var note = doc.querySelector('.ixpc-hnote');
-      var nh = headNote();
-      if (nh && !note) { note = doc.createElement('div'); note.className = 'ixpc-hnote'; r.head.parentNode.insertBefore(note, r.head.nextSibling); }
-      if (note && note.__ixh !== nh) { note.innerHTML = nh; note.__ixh = nh; note.style.display = nh ? '' : 'none'; }
-    }
-    if (r.body) {
-      var bh = markedBody();
-      if (w.bodySig !== bh) { r.body.innerHTML = bh; w.bodySig = bh; }
-    }
-    if (r.mainImg) {
-      var main = photos().filter(function (p) { return p.role === 'main'; })[0];
-      var box = r.mainImg.parentNode, tag = box.querySelector(':scope > .ixpc-ftag');
-      if (main) {
-        if (getComputedStyleSafe(box) === 'static') box.style.position = 'relative';
-        if (!tag) { tag = doc.createElement('span'); tag.className = 'ixpc-ftag'; box.appendChild(tag); }
-        var k = boxOfPhoto(main.id), where = k ? ' \u00B7 ' + unitLabel(k) : (C.match.state === 'done' && allBoxes().length ? ' \u00B7 not found in print' : '');
-        tag.textContent = cardWords(main) + where;
-      } else if (tag) tag.remove();
-    }
-    fitFrame();
-  }
-  function getComputedStyleSafe(el) { try { return el.ownerDocument.defaultView.getComputedStyle(el).position; } catch (e) { return ''; } }
-  function fitFrame() {
-    var w = C.web; if (!w.fr || !w.doc) return;
-    var fit = function () {
-      try { var hh = Math.max(w.doc.documentElement.scrollHeight, w.doc.body ? w.doc.body.scrollHeight : 0); if (hh && w.fr.__h !== hh) { w.fr.style.height = hh + 'px'; w.fr.__h = hh; } } catch (e) {}
-    };
-    fit();
-    if (!w.ro && w.doc.defaultView && w.doc.defaultView.ResizeObserver && w.doc.body) {
-      w.ro = new w.doc.defaultView.ResizeObserver(fit); w.ro.observe(w.doc.body);
-    }
-  }
-  function headInner() {
-    var h = C.cmp && C.cmp.head, name = C.art.name || '';
-    if (!h || !h.ht.length || !h.differs) return esc(name);
-    return '<span data-pc-ch="head">' + h.ops.map(function (o) {
-      return o.t === '=' ? esc(h.nt[o.a].s) : o.t === '-' ? '<span class="ixpc-cut">' + esc(h.ht[o.p].s) + '</span>' : '<span class="ixpc-add">' + esc(h.nt[o.a].s) + '</span>';
-    }).join(' ') + '</span>';
-  }
-  function headNote() {
-    var h = C.cmp && C.cmp.head;
-    if (!h || !h.ht.length || !h.differs) return '';
-    var max = Number(C.art.headlineMax) || 0, over = max && h.print.length > max;
-    return 'Printed: \u201C' + esc(h.print) + '\u201D ' + (over ? '(over the ' + max + '-character limit, so it can\u2019t be used)' : '<button type="button" class="ixpc-use" data-pc-usehead>Use the printed headline</button>');
-  }
-  function markedBody() {
-    var root = document.createElement('div');
-    root.innerHTML = C.art.bodyHtml || '';
-    Array.prototype.forEach.call(root.querySelectorAll('script,style,iframe,object,embed'), function (el) { el.parentNode.removeChild(el); });
-    Array.prototype.forEach.call(root.querySelectorAll('*'), function (el) {
-      Array.prototype.slice.call(el.attributes).forEach(function (at) { if (/^on/i.test(at.name)) el.removeAttribute(at.name); });
-    });
-    var cm = C.cmp, at = domTokens(root);
-    if (cm && cm.at.length === at.length && cm.changes.length) {
-      var addOf = {}, cutAt = {}, endOf = {};
-      cm.changes.forEach(function (c) {
-        c.adds.forEach(function (i) { addOf[i] = c.id; });
-        if (c.cuts.length) (cutAt[c.after] = cutAt[c.after] || []).push(c);
-        endOf[c.adds.length ? c.adds[c.adds.length - 1] : 'cut:' + c.id] = c;
-      });
-      var useBtn = function (c) { return '<button type="button" class="ixpc-use" data-pc-use="' + c.id + '">Use printed words</button>'; };
-      var cutSpan = function (c) { return '<span class="ixpc-cut" data-pc-ch="' + c.id + '">' + esc(c.words) + '</span>' + (c.adds.length ? '' : useBtn(c)); };
-      var byNode = [];
-      at.forEach(function (t, i) { if (!byNode.length || byNode[byNode.length - 1].node !== t.node) byNode.push({ node: t.node, toks: [] }); byNode[byNode.length - 1].toks.push(i); });
-      byNode.forEach(function (g) {
-        var data = g.node.data, h = '', pos = 0;
-        g.toks.forEach(function (i) {
-          var t = at[i];
-          h += esc(data.slice(pos, t.start));
-          (cutAt[i] || []).forEach(function (c) { h += cutSpan(c) + ' '; });
-          h += addOf[i] ? '<span class="ixpc-add"' + (cm.changes.filter(function (c) { return c.id === addOf[i] && c.adds[0] === i && !c.cuts.length; }).length ? ' data-pc-ch="' + addOf[i] + '"' : '') + '>' + esc(t.s) + '</span>' : esc(t.s);
-          if (endOf[i]) h += useBtn(endOf[i]);
-          pos = t.end;
-        });
-        h += esc(data.slice(pos));
-        var span = document.createElement('span');
-        span.innerHTML = h;
-        g.node.parentNode.replaceChild(span, g.node);
-      });
-      (cutAt[at.length] || []).forEach(function (c) { var sp = document.createElement('span'); sp.innerHTML = ' ' + cutSpan(c); root.appendChild(sp); });
-    }
-    var n = 0, ph = photos();
-    Array.prototype.forEach.call(root.querySelectorAll('img'), function (img) {
-      var id = (img.getAttribute('data-media-id') || '').trim();
-      var uu = (String(img.getAttribute('src') || '').match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i) || [])[0];
-      var p = (id && ph.filter(function (x) { return x.id === id; })[0]) ||
-              (uu && ph.filter(function (x) { return String(x.url).toLowerCase().indexOf(uu.toLowerCase()) >= 0; })[0]) || null;
-      n++;
-      var wrap = document.createElement('span');
-      wrap.innerHTML = p ? photoFig(p, '') : '<div class="ixpc-fig is-body"><span class="ixpc-ftag">Photo in the body</span></div>';
-      var fig = wrap.firstChild;
-      img.parentNode.insertBefore(fig, img);
-      fig.insertBefore(img, fig.firstChild);
-    });
-    return root.innerHTML;
-  }
-
-  function emailPaint() {
-    var host = C.root.querySelector('[data-pc-right]');
-    if (!host) return;
-    var pv = C.pv;
-    if (!pv.asked) {
-      pv.asked = true; pv.busy = true;
-      var mine = C;
-      Promise.resolve(C.o.preview()).then(function (r) {
-        if (C !== mine) return;
-        pv.busy = false; pv.html = (r && r.html) || ''; pv.err = (r && r.err) || (pv.html ? '' : 'Nothing came back for the Email tile.');
-        paint();
-      }).catch(function (e) { if (C !== mine) return; pv.busy = false; pv.err = 'The Email tile could not be drawn (' + ((e && e.message) || e) + ').'; paint(); });
-    }
-    if (pv.busy || pv.err || !pv.html) {
-      var m = '<p class="ixpc-msg' + (pv.err ? ' is-bad' : '') + '">' + esc(pv.busy ? 'Drawing the Email tile…' : pv.err) + '</p>';
-      host.innerHTML = m; host.__ixh = m; pv.shown = '';
-      return;
-    }
-    if (pv.shown === pv.html && host.querySelector('iframe')) return;
-    pv.shown = pv.html;
-    host.innerHTML = '<p class="ixpc-note">The Email tile as it is now. Word differences are marked on the Article page view.</p>';
-    host.__ixh = null;
-    var fr = document.createElement('iframe');
-    fr.className = 'ixpc-mail';
-    fr.setAttribute('title', 'Email tile preview');
-    fr.setAttribute('sandbox', 'allow-same-origin');
-    fr.name = 'ix-preview';   // ix-perf-site counts nothing in a frame of this name
-    fr.addEventListener('load', function () {
-      try { if (C.o.isolate) C.o.isolate(fr.contentDocument); } catch (e) {}
-      try { fr.style.height = Math.max(200, fr.contentDocument.documentElement.scrollHeight) + 'px'; } catch (e) {}
-    });
-    host.appendChild(fr);
-    fr.srcdoc = pv.html;
-  }
-
   function footHtml() {
-    var cm = C.cmp || { changes: [] }, n = cm.changes.length + (cm.head && cm.head.differs ? 1 : 0);
+    var cm = C.cmp || { changes: [] }, n = shownChanges().length;   // v1.0.7: places in the body where printed words were cut (the headline has its own line)
     var notUsed = allBoxes().filter(function (x) { var t = tagOf(x.k); return !t.hidden && !t.photo; }).length;
     var loading = C.pages.some(function (p) { return !(C.pg[p] && C.pg[p].done); });
     var reading = !!(C.read && C.read.busy), noWords = !cm.pt || !cm.pt.length;   // v1.0.3
     var src = C.mode === 'read' ? 'Words read by the Transcriber' + (C.read && C.read.kept ? ' (kept from an earlier read)' : '') : 'Words from the PDF';
     var aiBusy = C.pages.some(function (p) { return C.pg[p] && C.pg[p].ai === 'busy'; });
     var parts = [
-      loading ? '<b>Reading the pages\u2026</b>' : reading ? '<b>Reading the print words\u2026</b>' : noWords ? '<b>Printed words not compared</b>'
-        : '<b>' + (n === 0 ? 'No word changes from print' : n + ' word change' + (n === 1 ? '' : 's') + ' from print') + '</b>',
-      (loading || aiBusy) ? '<span>Finding photos\u2026</span>'
+      loading ? '<b>Reading the pages…</b>' : reading ? '<b>Reading the print words…</b>' : noWords ? '<b>Printed words not compared</b>'
+        : '<b>' + (n === 0 ? 'No printed words cut from the article' : n + ' place' + (n === 1 ? '' : 's') + ' where printed words were cut') + '</b>',
+      (loading || aiBusy) ? '<span>Finding photos…</span>'
         : !allBoxes().length ? '<b>No photo boxes found on ' + esc(C.pages.map(pageLabel).join(' or ')) + '</b>'
-        : C.match.state === 'done' ? '<b>' + (notUsed === 0 ? 'Every print photo is used' : notUsed + ' print photo' + (notUsed === 1 ? '' : 's') + ' not used') + '</b>' : '<span>Matching photos\u2026</span>',
+        : C.match.state === 'done' ? '<b>' + (notUsed === 0 ? 'Every print photo is used' : notUsed + ' print photo' + (notUsed === 1 ? '' : 's') + ' not in the article') + '</b>' : '<span>Matching photos…</span>',
       '<span>' + esc((C.pages.length > 1 ? 'Pages read: ' : 'Page read: ') + C.pages.map(function (p) { return printedOf(p) || p; }).join(' and ')) + '</span>',
       '<span>' + esc(src) + '</span>'
     ];
     if (cm.hidden || C.sizeDropped) parts.push('<span title="Captions, other stories and page lines on these pages">' + ((cm.hidden || 0) + (C.sizeDropped || 0)) + ' other printed words left out</span>');
+    var h = cm.head, head = '';
+    if (h && h.differs && h.print) {   // v1.0.7: the headline's difference lives here
+      var max = Number((C.art || {}).headlineMax) || 0, over = max && h.print.length > max;
+      head = '<span class="ixpc-headd">Printed headline: <q>' + esc(h.print) + '</q>' +
+        (over ? ' <span>(over the ' + max + '-character limit, so it can’t be used)</span>' : ' <button type="button" class="ixpc-use" data-pc-usehead>Use the printed headline</button>') + '</span>';
+    }
     var made = C.applied ? '<span class="ixpc-made">' + C.applied + (C.applied === 1 ? ' change' : ' changes') + ' made here · Save on the form writes ' + (C.applied === 1 ? 'it' : 'them') + ' <button type="button" class="ixpc-link" data-pc-cancel>cancel</button></span>' : '';
-    return parts.join('<span aria-hidden="true">·</span>') + made +
-      (n ? '<button type="button" class="ixpc-link ixpc-next" data-pc-nextch>Next change ↓</button>' : '');
+    return parts.join('<span aria-hidden="true">·</span>') + head + made +
+      (shownChanges().length ? '<button type="button" class="ixpc-link ixpc-next" data-pc-nextch>Next change →</button>' : '');
   }
 
+  // v1.0.7 — the next place where printed words were cut: the words overlay goes on, the page turns to it,
+  // and its window opens.
   function nextChange() {
-    var right = C.root.querySelector('[data-pc-right]');
-    if (C.view !== 'page') { C.view = 'page'; paint(); }
-    var els = (C.web.state === 'ready' && C.web.doc && C.view === 'page') ? C.web.doc.querySelectorAll('[data-pc-ch]') : (right ? right.querySelectorAll('[data-pc-ch]') : []);   // v1.0.5
-    if (!els.length) return;
-    C.nextIdx = (C.nextIdx + 1) % els.length;
-    var el = els[C.nextIdx];
-    try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { el.scrollIntoView(); }
-    el.classList.remove('is-flash'); void el.offsetWidth; el.classList.add('is-flash');
+    var list = shownChanges(); if (!list.length) return;
+    C.nextIdx = (C.nextIdx + 1) % list.length;
+    var c = list[C.nextIdx];
+    C.ov.words = true; C.sel = c.id; C.menu = null;
+    var pn = C.mode === 'pdf' ? (C.cmp.pt[c.cuts[0]] || {}).page : placedPages(c)[0];
+    var sp = spreadOn();
+    if (pn && pn !== C.cur && !(sp && sp.indexOf(pn) >= 0)) go(pn); else paint();
+    setTimeout(function () {
+      if (!C) return;
+      var el = C.root.querySelector('[data-pc-hl="' + c.id + '"]') || C.root.querySelector('.ixpc-miss');
+      if (!el) return;
+      try { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { el.scrollIntoView(); }
+      el.classList.remove('is-flash'); void el.offsetWidth; el.classList.add('is-flash');
+    }, 80);
   }
 
   /* ── events ──────────────────────────────────────────────── */
@@ -1364,7 +1350,9 @@
     if ((el = t.closest('[data-pc-page]'))) { togglePage(Number(el.getAttribute('data-pc-page'))); return; }
     if (t.closest('[data-pc-reread]')) { reRead(); return; }
     if (t.closest('[data-pc-pdfwords]')) { C.mode = 'pdf'; C.read = null; compute(); paint(); return; }
-    if ((el = t.closest('[data-pc-view]'))) { C.view = el.getAttribute('data-pc-view'); var r = C.root.querySelector('[data-pc-right]'); if (r) { r.innerHTML = ''; r.__ixh = null; } C.pv.shown = ''; paint(); return; }
+    if ((el = t.closest('[data-pc-ov]'))) { var ok = el.getAttribute('data-pc-ov'); C.ov[ok] = !C.ov[ok]; if (ok === 'words' && !C.ov.words) C.sel = null; C.menu = null; paint(); return; }   // v1.0.7
+    if ((el = t.closest('[data-pc-hl]'))) { var hid = el.getAttribute('data-pc-hl'); C.sel = C.sel === hid ? null : hid; C.menu = null; paint(); return; }   // v1.0.7
+    if (t.closest('[data-pc-unsel]')) { C.sel = null; paint(); return; }   // v1.0.7
     if ((el = t.closest('[data-pc-box]'))) { var k = el.getAttribute('data-pc-box'); C.menu = C.menu === k ? null : k; paint(); return; }
     if ((el = t.closest('[data-pc-tag]'))) { setTag(el.getAttribute('data-pc-tag'), el.getAttribute('data-pc-v')); return; }
     if ((el = t.closest('[data-pc-add]'))) { addFromBox(el.getAttribute('data-pc-add')); return; }
@@ -1389,6 +1377,7 @@
     if (C.pp && C.pp.gm) return;   // the Generate window closes itself
     e.preventDefault(); e.stopPropagation(); if (e.stopImmediatePropagation) e.stopImmediatePropagation();
     if (C.menu) { C.menu = null; paint(); return; }
+    if (C.sel) { C.sel = null; paint(); return; }   // v1.0.7: the word window closes first
     if (C.pp && C.pp.mode !== 'idle') { C.pp.reset(); return; }
     close();
   }
@@ -1406,8 +1395,7 @@
     C = {
       o: o, src: src, model: pageModel(src), pg: {}, max: Number(src.issuePages) || 0,
       mode: 'pdf', read: null, tags: {}, match: { sig: '', busy: false, state: 'idle', blocked: false },
-      view: 'page', pv: { asked: false, busy: false, html: '', err: '', shown: '' },
-      web: { asked: false, state: '', url: '', fr: null, doc: null, refs: null, note: '' },   // v1.0.5
+      ov: { out: HC.overlays.out, used: HC.overlays.used, words: HC.overlays.words }, sel: null, loc: {},   // v1.0.7: overlays (all off), the open word change, where cut words sit on flattened pages
       menu: null, addFor: null, pp: null, applied: 0, nextIdx: -1, cmp: null, art: art, spread: false, spreadImg: {},
       gut: {}, gutBusy: {}, extend: 0, extending: false, phSig: {},
       base: { name: art.name || '', bodyHtml: art.bodyHtml || '' }
@@ -1422,9 +1410,9 @@
     root.setAttribute('aria-label', 'Compare with print');
     root.innerHTML =
       '<div class="ixpc-top" data-pc-top></div>' +
+      '<div class="ixpc-ovbar" data-pc-ovbar></div>' +   // v1.0.7
       '<div class="ixpc-grid">' +
         '<div class="ixpc-col ixpc-left" data-pc-left></div>' +
-        '<div class="ixpc-col"><div class="ixpc-colh" data-pc-rhead></div><div class="ixpc-art" data-pc-right></div></div>' +
       '</div>' +
       '<div class="ixpc-foot" data-pc-foot></div>' +
       '<div class="ixpc-toast" data-pc-toast role="status" aria-live="polite" hidden></div>';
@@ -1492,7 +1480,7 @@
       ' .ixpc-chip{border:0;padding:2px 4px;color:#22252B;background:transparent;font-size:12px;border-radius:4px}',
       ' .ixpc-chip.is-on{font-weight:700;text-decoration:underline;text-underline-offset:3px}',
       ' .ixpc-dot{color:#75706A}',
-      ' .ixpc-legend{margin-left:auto;display:flex;gap:10px;align-items:center;font-size:12px;white-space:nowrap}',
+      ' .ixpc-sp{margin-left:auto}',
       ' .ixpc-top .ixpc-btn{flex:none}',
       ' .ixpc-btn{height:34px;padding:0 14px;font-size:12px;font-weight:700;border-radius:6px;border:1px solid #D9D2C3;background:#FFFFFF;color:#22252B}',
       ' .ixpc-btn:hover{border-color:#22252B}',
@@ -1502,9 +1490,34 @@
       ' .ixpc-btn--light{height:30px}',
       ' .ixpc-link{border:0;padding:0;background:transparent;color:#22252B;font-size:12px;text-decoration:underline;text-underline-offset:2px}',
       ' .ixpc-link--strong{font-weight:700;color:#1F4E66}',
-      ' .ixpc-grid{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;padding:16px 24px;min-height:0}',
+      ' .ixpc-grid{flex:1;display:flex;padding:16px 24px;min-height:0}',
       ' .ixpc-col{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}',
-      ' .ixpc-left{overflow:auto}',
+      ' .ixpc-left{flex:1;overflow:auto}',
+      ' .ixpc-sheet{width:100%;max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:8px}',
+      ' .ixpc-sheet.is-spread{max-width:none}',
+      ' .ixpc-ovbar{display:flex;align-items:center;justify-content:flex-start;gap:8px;padding:8px 24px;background:#F4EFE5;border-bottom:1px solid #D9D2C3}',
+      ' .ixpc-ovl{width:130px;flex:none;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#5A5E66}',
+      ' .ixpc-ov{width:228px;flex:none;height:32px;display:flex;align-items:center;gap:8px;padding:0 12px;border:1px solid #D9D2C3;border-radius:6px;background:#FFFFFF;color:#22252B;font-size:12px;font-weight:700;text-align:left;white-space:nowrap;overflow:hidden}',
+      ' .ixpc-ov span{overflow:hidden;text-overflow:ellipsis}',
+      ' .ixpc-ov i{flex:none;width:16px;height:16px;border-radius:2px;box-sizing:border-box}',
+      ' .ixpc-ov--out i{border:2px dashed #C0432B;background:#FFFFFF}',
+      ' .ixpc-ov--used i{border:0;background:linear-gradient(90deg,#C4A35A 0 50%,#2E6B8A 50% 100%)}',
+      ' .ixpc-ov--words i{border:0;background:#F2B8B1;box-shadow:inset 0 -3px 0 #A8322D}',
+      ' .ixpc-ov.is-on{border-color:#22252B;background:#22252B;color:#FFFFFF}',
+      ' .ixpc-hl{position:absolute;padding:0;border:0;border-radius:2px;background:rgba(214,64,52,.32);box-shadow:inset 0 -2px 0 #A8322D;cursor:pointer;z-index:2}',
+      ' .ixpc-hl:hover,' + R + ' .ixpc-hl.is-sel{background:rgba(214,64,52,.5)}',
+      ' .ixpc-pop{position:absolute;z-index:4;width:300px;max-width:42%;padding:12px 14px;border-radius:6px;background:#22252B;color:#FFFFFF;box-shadow:0 8px 24px rgba(0,0,0,.35);line-height:1.4;font-size:12px}',
+      ' .ixpc-pl{font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#C9C3B7;margin:0 0 2px}',
+      ' .ixpc-pw{margin:0 0 8px;font-family:Georgia,"Times New Roman",serif;font-size:13px}',
+      ' .ixpc-pw.is-cut{color:#F2B8B1}',
+      ' .ixpc-x{position:absolute;right:6px;top:4px;width:24px;height:24px;border:0;background:transparent;color:#FFFFFF;font-size:16px;line-height:1}',
+      ' .ixpc-pop .ixpc-use{margin:0}',
+      ' .ixpc-miss{padding:10px 12px;border-radius:6px;background:#FFFFFF;display:flex;flex-direction:column;gap:6px}',
+      ' .ixpc-misst{font-size:12px;font-weight:700;color:#22252B}',
+      ' .ixpc-missr{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline}',
+      ' .ixpc-miss .ixpc-pw.is-cut{color:#A8322D;margin:0}',
+      ' .ixpc-headd{display:inline-flex;align-items:baseline;gap:4px;max-width:520px;min-width:0;white-space:nowrap;overflow:hidden}',
+      ' .ixpc-headd q{overflow:hidden;text-overflow:ellipsis;min-width:0;font-weight:700}',
       ' .ixpc-colh{display:flex;align-items:center;gap:10px;color:#E8E3D8;font-size:12px;font-weight:700;min-height:30px}',
       ' .ixpc-paper{background:#FDFBF6;padding:8px}',
       ' .ixpc-pagewrap{position:relative;line-height:0}',
@@ -1536,34 +1549,12 @@
       ' .ixpc-dots i{display:inline-block;width:6px;height:6px;margin-right:3px;border-radius:50%;background:#C4A35A;animation:ixpcDot 1s infinite}',
       ' .ixpc-dots i:nth-child(2){animation-delay:.15s}',
       ' .ixpc-dots i:nth-child(3){animation-delay:.3s}',
-      ' .ixpc-seg{margin-left:auto;display:flex}',
-      ' .ixpc-segb{height:30px;padding:0 12px;font-size:12px;font-weight:700;border:1px solid #D9D2C3;background:#FFFFFF;color:#22252B}',
-      ' .ixpc-segb:first-child{border-radius:6px 0 0 6px}',
-      ' .ixpc-segb:last-child{border-radius:0 6px 6px 0}',
-      ' .ixpc-segb.is-on{background:#22252B;border-color:#22252B;color:#FFFFFF}',
-      ' .ixpc-art{flex:1;overflow:auto;background:#FFFFFF;padding:24px 30px;border:2px solid transparent}',
-      ' .ixpc-art.is-changed{border-color:#C4A35A;box-shadow:0 0 0 4px rgba(196,163,90,.25)}',
-      ' .ixpc-a-h{margin:0 0 8px;font-family:var(--ix-font-display,Newsreader,Georgia,serif);font-weight:500;font-size:30px;line-height:1.12;color:#22252B}',
-      ' .ixpc-a-hnote{margin:-2px 0 12px;font-size:12px;color:#3A3E46}',
-      ' .ixpc-a-sub{margin:0 0 6px;font-size:15px;color:#3A3E46}',
-      ' .ixpc-a-by{margin:0 0 14px;font-size:12px;color:#5A5E66}',
-      ' .ixpc-a-body{font-family:Georgia,"Times New Roman",serif;font-size:15px;line-height:1.75;color:#22252B}',
-      ' .ixpc-a-body p{margin:0 0 12px}',
-      ' .ixpc-a-body h2,' + R + ' .ixpc-a-body h3{font-family:var(--ix-font-display,Georgia,serif);margin:18px 0 8px;line-height:1.25}',
-      ' .ixpc-fig{position:relative;display:block;margin:0 0 14px;line-height:0}',
-      ' .ixpc-fig img{display:block;max-width:100%;height:auto}',
-      ' .ixpc-fig.is-main img{width:100%}',
-      ' .ixpc-ftag{position:absolute;left:8px;top:8px;font-family:var(--ix-font-body,Sen,sans-serif);font-size:11px;line-height:1.3;font-weight:700;padding:3px 9px;border-radius:999px;background:#C4A35A;color:#22252B}',
-      ' .ixpc-fig.is-body .ixpc-ftag{background:#E4EEF4;color:#1F4E66}',
       ' .ixpc-cut{text-decoration:line-through;text-decoration-color:#A8322D;color:#A8322D;background:#FBE6E4}',
-      ' .ixpc-add{text-decoration:underline;text-decoration-color:#2E6B8A;text-decoration-thickness:2px;color:#1F4E66;background:#E4EEF4}',
       ' .is-flash{outline:3px solid #C4A35A;outline-offset:2px}',
       ' .ixpc-use{margin-left:4px;border:1px solid #22252B;border-radius:999px;padding:0 8px;font-family:var(--ix-font-body,Sen,sans-serif);font-size:11px;line-height:18px;font-weight:700;vertical-align:1px;background:#FFFFFF;color:#22252B}',
       ' .ixpc-use:hover{background:#22252B;color:#FFFFFF}',
       ' .ixpc-banner{margin:0 0 12px;padding:8px 12px;border-radius:6px;font-size:12px;background:#F4EFE5;color:#22252B}',
       ' .ixpc-banner.is-bad{background:#FDECE8;color:#A8322D}',
-      ' .ixpc-mail{width:100%;border:0;background:#FFFFFF}',
-      ' .ixpc-web{display:block;width:100%;min-height:400px;border:0;background:#FFFFFF}',
       ' .ixpc-foot{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 24px;min-height:52px;background:#C4A35A;color:#22252B;font-size:13px}',
       ' .ixpc-made{padding:2px 10px;border-radius:999px;background:#FFFFFF;font-size:12px}',
       ' .ixpc-next{margin-left:auto;font-size:13px;font-weight:700}',
