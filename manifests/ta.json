@@ -79,7 +79,7 @@
     "ix-return-v1.0.1.js",
     "issues-tab-v1.0.64.js",
     "client-manager-v1.4.20.js",
-    "ix-drafts-v1.0.1.js",
+    "ix-drafts-v1.0.2.js",
     "content-library-v1.0.98.js",
     "ta-asset-workbench-v0.8.15.js",
     "newsletters-tab-v1.0.9.js",
@@ -109,9 +109,9 @@
     "ta-default-layout-v1.0.22.js",
     "ta-image-gen-v1.0.9.js",
     "ta-performance-v0.7.6.js",
-    "ix-draft-job-v1.2.0.js",
-    "ta-print-issues-v3.10.6.js",
-    "ta-cadence-board-v0.7.50.js",
+    "ix-draft-job-v1.3.0.js",
+    "ta-print-issues-v3.10.7.js",
+    "ta-cadence-board-v0.7.51.js",
     "ix-success-toast-v1.0.1.js"
   ]
 }
