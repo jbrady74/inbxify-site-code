@@ -1,4 +1,4 @@
-/* ta-print-issues-v3.9.3.js
+/* ta-print-issues-v3.10.0.js
    ════════════════════════════════════════════════════════════════
    INBXIFY T-A — PRINT ISSUES (the list; was "Print Issue Allocator")
    Companions: ta-print-issues-v3.2.0.css (unchanged)
@@ -6,6 +6,24 @@
                                            drafts strip; unchanged)
                ta-print-review-v1.5.4.js  (Print Issue · Intake Review)
                ta-cadence-board-v0.7.36.js (Print Issue · Allocator)
+
+   ── v3.10.0 (3 Dec 2026, ASF Rethink C1) — THE UPLOAD MAKES THE ISSUE'S NEWSLETTER PLANS ──
+   Ruled (Jeff, 3 Dec): when a print PDF comes in, the upload asks which newsletter plans this print issue feeds and
+   makes the ones that do not exist yet. For now Jeff types them ("something that's just for me to basically type in
+   is a good place to do it now"); it gets smarter once the Quill Prospecting / onboarding work stores the title's
+   decided schedule on TITLES-ADMIN. Only A plans are made (each B is cloned from its finished A later, ruled 3 Dec).
+     · Step 1 of the Upload window gains "Newsletter plans this issue feeds": one row per plan, its issue number
+       and its publication date. It starts with one row holding the next number after the title's highest plan
+       (read from the Pub Plans list on this page, as "+ Add PubPlan" does); "+ add a plan" adds the number after.
+       A row whose plan already exists says "already made · kept as is". × takes a row out. No rows = no plans.
+     · Read the PDF first makes each new plan through ix-content POST /nl-blocks/hydrate, the route the Pub Plans
+       page's "+ Add PubPlan" uses (the Default Layout's blocks come with it), one at a time, then reads the PDF.
+       TOAST-TRUTH: a plan counts as made only when ix-content's echo holds the name and numbers sent. A failure
+       stops before the read, names the plan and why, and keeps the rows; Read again makes the rest.
+     · New plans show on the Pub Plans tab and the Allocator after a refresh (both read the list Webflow drew on
+       this page). The reading screen says so.
+   Needs TA_CONFIG.contentUrl (already set for the Allocator) and the title's short code (data-ta-short, which the
+   Pub Plans page already uses). HARDCODING: HC-P-C1-4 edition letter A on every plan made here; HC-P-C1-5 the words.
 
    ── v3.9.3 (9 Nov 2026, Content Home S3) — THE UPLOAD GATE ASKS FOR
       ix-content, NOT 103B ──
@@ -272,7 +290,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '3.9.3';
+  var VERSION = '3.10.0';
 
   /* v3.2.3 — the surface name, once. Read by headHtml() for both
      the canonical header and its fallback, and by the breadcrumb
@@ -1297,6 +1315,119 @@
       });
   }
 
+
+  /* ══════════════════════════════════════════════════════════
+     v3.10.0 — THE NEWSLETTER PLANS THIS PRINT ISSUE FEEDS (ASF Rethink C1)
+     ══════════════════════════════════════════════════════════ */
+  var PLAN_LETTER = 'A';   /* HC-P-C1-4: only each issue's A plan is made here; B and on are cloned from a finished A */
+  function taShort() {
+    var el = document.querySelector('[data-ta-short]');
+    return el ? String(el.getAttribute('data-ta-short') || '').trim().toUpperCase() : '';
+  }
+  /* The plans on this page, as the Pub Plans list shows them: "WLN-127B" → { stem: 127, label: "127B" }. */
+  function pagePlans() {
+    var out = [];
+    Array.prototype.forEach.call(document.querySelectorAll('.pubplan-name'), function (el) {
+      var raw = (el.textContent || '').trim(), m = raw.match(/^(.+)-(\d+)([A-Za-z0-9-]*)$/);
+      if (m) out.push({ name: raw.toUpperCase(), stem: parseInt(m[2], 10), label: (m[2] + m[3]).toUpperCase() });
+    });
+    return out;
+  }
+  function nextPlanNumber() {
+    var max = 0; pagePlans().forEach(function (p) { if (p.stem > max) max = p.stem; });
+    return max ? max + 1 : 0;
+  }
+  function planName(r) { var sh = taShort(); return (sh ? sh + '-' : '') + r.num + PLAN_LETTER; }
+  function planExists(r) {
+    if (!r.num) return false;
+    var n = planName(r).toUpperCase();
+    return pagePlans().some(function (p) { return p.name === n; }) || P.plansMade.indexOf(planName(r)) > -1;
+  }
+  function run0Made() { return P.plansMade && P.plansMade.length; }
+  function planStateHtml(r) {
+    if (r.err) return '<span class="tpi-pl-bad">' + esc(r.err) + '</span>';
+    if (!r.num) return '<span class="tpi-pl-mute">Type the issue number</span>';
+    if (planExists(r)) return '<span class="tpi-pl-ok">' + esc(planName(r)) + ' · already made · kept as is</span>';
+    return '<span class="tpi-pl-mute">' + esc(planName(r)) + ' · made when you press Read the PDF</span>';
+  }
+  function pzPlansHtml() {
+    var rows = P.plans.map(function (r, i) {
+      var made = planExists(r);
+      return '<div class="tpi-pl-row">' +
+        '<label class="tpi-pl-cell"><span class="tpi-pl-k">Issue</span><input class="ix-picker-input tpi-pl-num" inputmode="numeric" data-pz-pnum="' + i + '" value="' + esc(r.num) + '"' + (made ? ' disabled' : '') + ' aria-label="Issue number"></label>' +
+        '<label class="tpi-pl-cell"><span class="tpi-pl-k">Date</span><input type="date" class="ix-picker-input tpi-pl-date" data-pz-pdate="' + i + '" value="' + esc(r.date) + '"' + (made ? ' disabled' : '') + ' aria-label="Publication date"></label>' +
+        '<span class="tpi-pl-st">' + planStateHtml(r) + '</span>' +
+        '<button type="button" class="tpi-pl-x" data-pz-prm="' + i + '" aria-label="Take this plan out">×</button>' +
+      '</div>';
+    }).join('');
+    return '<style>' +
+      '.tpi-pl{margin:4px 0 14px}.tpi-pl-row{display:flex;align-items:center;gap:10px;height:40px}' +
+      '.tpi-pl-cell{display:flex;align-items:center;gap:6px}.tpi-pl-k{font-size:12px;color:#5A5E66;width:34px}' +
+      '.tpi-pl-num{width:72px!important}.tpi-pl-date{width:150px!important}' +
+      '.tpi-pl-st{flex:1;min-width:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.tpi-pl-ok{color:#0F5C3F}.tpi-pl-mute{color:#5A5E66}.tpi-pl-bad{color:#C2271A}' +
+      '.tpi-pl-x{width:28px;height:28px;border:0;background:transparent;color:#5A5E66;font-size:18px;cursor:pointer}' +
+      '.tpi-pl-add{border:0;background:transparent;color:#3550C8;font-size:13px;padding:4px 0;cursor:pointer}' +
+    '</style>' +
+    '<label class="tpi-pz-lab">Newsletter plans this issue feeds</label>' +
+    '<div class="tpi-pl">' + (rows || '<p class="tpi-pz-hint">No plans will be made. Add one if this issue feeds a newsletter that has no plan yet.</p>') +
+      '<button type="button" class="tpi-pl-add" data-pz-padd="1">+ add a plan</button>' +
+      '<p class="tpi-pz-hint">Each is the issue’s A plan, made from the Default Layout. B and later editions are cloned from a finished A, as today.</p>' +
+    '</div>';
+  }
+  function contentUrl() { return String(cfg().contentUrl || '').replace(/\/+$/, ''); }
+  function memberToken() {
+    var ms = window.$memberstackDom;
+    if (!ms || typeof ms.getMemberCookie !== 'function') return Promise.reject(new Error('Memberstack is not on this page, so the request cannot be signed'));
+    return Promise.resolve(ms.getMemberCookie()).then(function (t) { if (!t) throw new Error('you are not signed in. Sign in and try again'); return t; });
+  }
+  function hydrate(body) {
+    var u = contentUrl();
+    if (!u) return Promise.reject(new Error('TA_CONFIG.contentUrl (ix-content) is not set on this page'));
+    return memberToken().then(function (t) {
+      return fetch(u + '/nl-blocks/hydrate', { method: 'POST', credentials: 'omit', ixLabel: 'Make newsletter plan',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify(body) });
+    }).then(function (res) {
+      return res.text().then(function (x) { var j = null; try { j = JSON.parse(x); } catch (e) {} if (!j) throw new Error('ix-content answered HTTP ' + res.status); return j; });
+    });
+  }
+  /* Make every new plan, one at a time, then read. A failure stops before the read. */
+  function makePlansThenRead() {
+    var run = P;
+    if (!pzReady()) return;
+    var todo = run.plans.filter(function (r) { return r.num && !planExists(r); });
+    var bad = run.plans.filter(function (r) { return r.num && !planExists(r) && !/^\d{4}-\d{2}-\d{2}$/.test(r.date); });
+    if (bad.length) { bad.forEach(function (r) { r.err = 'Give ' + planName(r) + ' its publication date'; }); run.error = 'Each new plan needs its publication date.'; renderPz(); return; }
+    var nums = run.plans.map(function (r) { return r.num; }).filter(Boolean);
+    if (nums.some(function (n, i) { return nums.indexOf(n) !== i; })) { run.error = 'The same issue number is listed twice.'; renderPz(); return; }
+    if (!todo.length) { startRead(); return; }
+    if (!taShort()) { run.error = 'This title has no short code on the page (data-ta-short), so the plans cannot be named. Make them on the Pub Plans tab instead, or take the rows out.'; renderPz(); return; }
+    var ta = taId(), m = pzEl(), rb = m && m.querySelector('[data-pz-read]');
+    if (rb) { rb.disabled = true; rb.textContent = 'Making plans…'; }
+    var chain = Promise.resolve(true);
+    todo.forEach(function (r) {
+      chain = chain.then(function (ok) {
+        if (!ok || !live(run)) return false;
+        var label = r.num + PLAN_LETTER, name = planName(r);
+        return hydrate({ taId: ta, issueName: name, issueNumber: Number(r.num), issueLabel: label, edition: '', publicationDate: r.date, editionLetter: PLAN_LETTER })
+          .then(function (j) {
+            if (j.ok === false) throw new Error(String(j.error || 'ix-content refused').replace(/\.+\s*$/, ''));
+            var fd = j.fieldData || {};
+            var got = { name: String(fd.name || '').trim(), num: String(fd['issue-number'] == null ? '' : fd['issue-number']).trim(), lab: String(fd['issue-number-display'] || '').trim() };
+            if (got.name !== name || got.num !== String(Number(r.num)) || got.lab !== label)
+              throw new Error('ix-content stored "' + got.name + '" (number ' + got.num + ', label ' + got.lab + '), not what was sent. Check it on the Pub Plans tab before trying again');
+            run.plansMade.push(name); r.err = '';
+            return true;
+          })
+          .catch(function (e) { r.err = name + ' was not made: ' + ((e && e.message) || e); run.error = r.err + '. Nothing was read; the plans made so far are kept. Fix it and press Read the PDF again.'; return false; });
+      });
+    });
+    chain.then(function (ok) {
+      if (!live(run)) return;
+      if (ok) startRead(); else renderPz();
+    });
+  }
+
   /* ── State for one upload. Reset on every open. ── */
   var P = {};
 
@@ -1311,7 +1442,9 @@
       issueName: slot ? slot.label : '', issueNameOrig: slot ? slot.label : '',
       expectSource: slot ? slot.source : '',
       coverB64: '',
-      items: [], error: '', dupe: 0, draftHit: null, skipped: []
+      items: [], error: '', dupe: 0, draftHit: null, skipped: [],
+      plans: (function () { var n = nextPlanNumber(); return n ? [{ num: String(n), date: '' }] : []; })(),   /* v3.10.0 */
+      plansMade: []
     };
     mountPz();
     renderPz();
@@ -1727,7 +1860,7 @@
 
     if (P.phase === 'pick') {
       sub = 'Step 1 of 2 \u00b7 choose the PDF';
-      body = pzIssueHtml() +
+      body = pzIssueHtml() + pzPlansHtml() +
         '<label class="tpi-pz-lab">Print PDF</label>' +
         '<input type="file" accept="application/pdf,.pdf" data-pz-file="1" class="tpi-pz-file">' +
         (P.file ? '<p class="tpi-pz-hint" data-pz-kept="1">Using <b>' + esc(P.file.name) +
@@ -1777,6 +1910,7 @@
       sub = 'Step 2 of 2 \u00b7 reading';
       body = '<div class="tpi-pz-prog"><span class="tpi-pz-bar"><i></i></span>' +
         '<span class="tpi-pz-prog-t"></span></div>' +
+        (run0Made() ? '<p class="tpi-pz-hint"><b>Newsletter plans made: ' + esc(P.plansMade.join(', ')) + '.</b> They show on the Pub Plans tab and the Allocator after a refresh.</p>' : '') +
         '<p class="tpi-pz-hint">Each page is read as an image. This takes a few minutes for a full issue. ' +
         'The PDF itself is stored at the same time, so a half-finished Intake Review can show its pages later.</p>';
       foot = cancel;
@@ -1874,6 +2008,16 @@
 
   function onPzInput(e) {
     var t = e.target;
+    if (t.hasAttribute('data-pz-pnum') || t.hasAttribute('data-pz-pdate')) {   /* v3.10.0: no redraw while typing */
+      var r = P.plans[+t.getAttribute(t.hasAttribute('data-pz-pnum') ? 'data-pz-pnum' : 'data-pz-pdate')];
+      if (!r) return;
+      if (t.hasAttribute('data-pz-pnum')) { r.num = t.value.replace(/[^0-9]/g, ''); if (t.value !== r.num) t.value = r.num; }
+      else r.date = t.value;
+      r.err = ''; P.error = '';
+      var st = t.closest('.tpi-pl-row') && t.closest('.tpi-pl-row').querySelector('.tpi-pl-st');
+      if (st) st.innerHTML = planStateHtml(r);
+      return;
+    }
     if (t.hasAttribute('data-pz-issue')) {
       P.issueName = t.value; P.error = '';
       pzSyncRead();
@@ -1913,11 +2057,17 @@
   function onPzClick(e) {
     var t = e.target.closest && e.target.closest(
       '[data-pz-cancel],[data-pz-close],[data-pz-read],[data-pz-retry],[data-pz-over],[data-pz-restitch],' +
-      '[data-pz-skip],[data-pz-resume],[data-pz-discard]');
+      '[data-pz-skip],[data-pz-resume],[data-pz-discard],[data-pz-padd],[data-pz-prm]');
     if (!t) return;
     e.preventDefault();
     if (t.hasAttribute('data-pz-cancel') || t.hasAttribute('data-pz-close')) { closePz(); return; }
-    if (t.hasAttribute('data-pz-read'))   { startRead(); return; }
+    if (t.hasAttribute('data-pz-read'))   { makePlansThenRead(); return; }   /* v3.10.0 */
+    if (t.hasAttribute('data-pz-padd')) {   /* v3.10.0 */
+      var last = P.plans.length ? parseInt(P.plans[P.plans.length - 1].num, 10) : 0;
+      var nx = last ? last + 1 : (nextPlanNumber() || '');
+      P.plans.push({ num: nx ? String(nx) : '', date: '' }); renderPz(); return;
+    }
+    if (t.hasAttribute('data-pz-prm')) { P.plans.splice(+t.getAttribute('data-pz-prm'), 1); P.error = ''; renderPz(); return; }   /* v3.10.0 */
     if (t.hasAttribute('data-pz-retry'))  { retryFailed(); return; }
     if (t.hasAttribute('data-pz-skip'))   { skipFailed(); return; }
     if (t.hasAttribute('data-pz-over'))   { startOver(); return; }
