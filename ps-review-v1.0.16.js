@@ -1,6 +1,11 @@
-// ps-review-v1.0.15.js
+// ps-review-v1.0.16.js
 // ============================================================
 // INBXIFY · the advertiser review page (www.inbxify.com/review?t=<token>)
+//
+// v1.0.16 (3 Dec 2026, Ad Maker Build S8 · Test 5b). CSS v1.0.16 (same rules as v1.0.15).
+//   Ruling (Jeff, 3 Dec): what the publisher's client reads must speak of the publisher (person and company), never inbxify
+//   or an unnamed "us". Client page: "tell {first} what to change"; thank-you "Thank you, Sam." with "{person} at
+//   {company} has your answers and will be in touch." The publisher's own page keeps its inbxify words.
 //
 // v1.0.15 (3 Dec 2026, Ad Maker Build S8). CSS v1.0.15.
 //   · Ruling (Jeff, Test 4): the client page's bottom bar is not needed. Send to Doug moves into the name card under
@@ -149,14 +154,14 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.15', FILE = 'ps-review-v' + VERSION + '.js';
+  var VERSION = '1.0.16', FILE = 'ps-review-v' + VERSION + '.js';
   var REC_MAX_MS = 4 * 60 * 1000;
   var BOX = null;                                                        // v1.0.2: which ad's message box is open                                        // HC-P-PP8-10
   var W = {                                                              // HC-P-PP8-9
     powered: 'Powered by',
     loading: 'Opening your ads\u2026',
     h1: 'Your ads for {title}',
-    lede: '{person} would like your OK on {n}. Approve each one, or tell us what to change.',
+    lede: '{person} would like your OK on {n}. Approve each one, or tell {first} what to change.',
     one: '1 ad', many: '{n} ads',
     ledeSmall: 'This link is only for you \u00b7 works until {until}.',
     where: { banner: 'In the newsletter email and on the website', sidebar: 'Beside the stories on the website', splash: 'On the page readers land on from the email', text: 'In the newsletter email' },
@@ -191,9 +196,9 @@
     yourName: 'Your name', pickOne: 'Select one',   // v1.0.14
     cli: { left: '{done} of {n} decided', ready: 'Every ad has a choice', name: 'Add your name, then send', none: 'Choose what to do with the ad' },   // v1.0.14: the bottom bar
     send: 'Send to {first}', sending: 'Sending\u2026',
-    thanks: 'We have your answers{name}.',
+    thanks: 'Thank you{name}.',   // v1.0.16
     thanksLine: { approve: '{shape}: approved', change: '{shape}: changes asked for', none: '{shape}: no answer' },
-    thanksNote: '{first} will be in touch. You can close this page.',
+    thanksNote: '{person} at {company} has your answers and will be in touch. You can close this page.',   // v1.0.16
     alreadyH: 'You already answered', already: 'This link was answered by {who}. If something changed, ask {first} for a new link.',
     expiredH: 'This link has expired', expired: 'Links to review ads work for {days} days. Ask {person} at {company} for a new one.',
     emailBtn: 'Email {first} for a new link', emailUnder: 'Opens your email with a short note to {email}. Change it before you send if you like.',
@@ -359,7 +364,7 @@
         (mail ? '<p style="margin-top:16px"><a class="ps-rv-btn" href="' + mail + '">' + esc(fill(W.emailBtn, { first: f })) + '</a></p><p class="ps-rv-quiet">' + esc(fill(W.emailUnder, { email: p.email })) + '</p>' : '<p class="ps-rv-quiet">' + esc(fill(W.noEmail, { company: p.company })) + '</p>'), 'gone');
     } else if (page === 'already') h += endCard(W.alreadyH, '<p>' + esc(fill(W.already, { who: D.answeredBy || 'someone', first: f })) + '</p>');
     else if (page === 'done') {
-      h += endCard(fill(W.thanks, { name: who ? ', ' + who.split(' ')[0] : '', first: f }), '<p>' + esc(fill(W.thanksNote, { first: f })) + '</p>', 'thanks');
+      h += endCard(fill(W.thanks, { name: who ? ', ' + who.split(' ')[0] : '', first: f }), '<p>' + esc(fill(W.thanksNote, { first: f, person: p.person || f, company: p.company || '' }).replace(' at  has', ' has')) + '</p>', 'thanks');
     } else {
       var U = units(D.items), anySet = U.some(function (u) { return u.set; });   // v1.0.9
       h += '<div class="ps-rv-col ps-rv-clicol"><h1>' + esc(fill(W.h1, { title: D.title || p.company })) + '</h1><p class="ps-rv-lede">' + esc(fill(anySet ? W.set.ledeSet : W.lede, { person: p.person || p.company, company: p.company, n: D.items.length === 1 ? W.one : fill(W.many, { n: D.items.length }), first: f })) +
