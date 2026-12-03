@@ -1,7 +1,15 @@
-/* ix-print-compare-v1.0.7.js */
+/* ix-print-compare-v1.0.8.js */
 /* ============================================================
-   ix-print-compare-v1.0.7.js
+   ix-print-compare-v1.0.8.js
    INBXIFY · ix component series · COMPARE WITH PRINT (full screen)
+
+   v1.0.8 (3 Dec 2026, C1 Test 1) — Jeff: the switches' squares "do not seem to match the border colors";
+     and switching on the words showed nothing, with no word why. Now:
+     · each square is a key to what it shows, on or off: dashed red (not used), half gold half blue (Main in
+       gold, in-body photos in blue), the red highlight (cut words);
+     · whenever the words switch is on, one line above the page says where the cut words are: how many on
+       the page(s) shown, which other pages hold the rest (Next change turns to them), how many the AI read
+       could not place (listed under the page), or that no printed words were cut. Never silent.
 
    v1.0.7 (3 Dec 2026, ASF Rethink C1) — THE PRINTED PAGE ONLY, WITH THREE OVERLAYS. Ruled by Jeff, 3 Dec:
      "I don't need [the right side]… an overlay that I can turn on and off… I don't need to see these overlays
@@ -163,8 +171,8 @@
   'use strict';
   if (window.IxPrintCompare) return;
 
-  var VERSION = '1.0.7';
-  var FILE = 'ix-print-compare-v1.0.7.js';
+  var VERSION = '1.0.8';
+  var FILE = 'ix-print-compare-v1.0.8.js';
   var TAG = '[ix-print-compare v' + VERSION + ']';
 
   var HC = {
@@ -1237,6 +1245,27 @@
       }).join('') + '</div>';
   }
 
+  // v1.0.8 — one line: where the cut words are, said in words.
+  function wordsStatus() {
+    if (!C.cmp || !C.cmp.pt || !C.cmp.pt.length) return 'The printed words have not been compared yet, so there is nothing to highlight.';
+    var list = shownChanges();
+    if (!list.length) return 'No printed words were cut from the article on ' + pagesWords() + '.';
+    if (C.mode === 'read' && C.pages.some(function (n) { return C.loc[n] && C.loc[n].busy; })) return list.length + ' place' + (list.length === 1 ? '' : 's') + ' where printed words were cut. Finding where they are printed\u2026';
+    var shown = spreadOn() || [C.cur], here = 0, other = {}, lost = 0;
+    list.forEach(function (c) {
+      var pgs = placedPages(c);
+      if (!pgs.length) { lost++; return; }
+      if (pgs.some(function (n) { return shown.indexOf(n) >= 0; })) here++;
+      else pgs.forEach(function (n) { other[n] = 1; });
+    });
+    var bits = [];
+    bits.push(here + ' on ' + (shown.length > 1 ? 'these pages' : 'this page'));
+    var ol = Object.keys(other).map(Number).sort(function (a, b) { return a - b; });
+    if (ol.length) bits.push((list.length - here - lost) + ' on ' + ol.map(pageLabel).join(' and ') + ' (Next change turns to them)');
+    if (lost) bits.push(lost + (C.mode === 'read' && !locDone() ? ' still being placed' : ' the AI read could not place (listed under the page)'));
+    return list.length + ' place' + (list.length === 1 ? '' : 's') + ' where printed words were cut: ' + bits.join(', ') + '.';
+  }
+
   function warnHtml() {
     var warn = '';
     if (C.mode === 'pdf' && C.cmp && C.cmp.noWords.length) {
@@ -1250,6 +1279,7 @@
     }
     if (C.mode === 'read' && C.read && C.read.truncated) warn += '<div class="ixpc-banner">The reader ran out of room before the end of the article, so the end is not compared.</div>';
     if (C.mode === 'read' && C.read && C.read.continues && (C.extend || 0) >= HC.extendMax) warn += '<div class="ixpc-banner">The article goes on past ' + esc(pagesWords()) + '. Turn to the page it continues on and click “+ compare this page too”.</div>';
+    if (C.ov.words) warn += '<div class="ixpc-banner ixpc-wstat">' + esc(wordsStatus()) + '</div>';   // v1.0.8: never silent
     if (C.ov.words && C.mode === 'read') {
       var busy = C.pages.some(function (n) { return C.loc[n] && C.loc[n].busy; });
       var errs = C.pages.filter(function (n) { return C.loc[n] && C.loc[n].err; });
@@ -1469,11 +1499,11 @@
       ' .ixpc-ovl{width:130px;flex:none;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#5A5E66}',
       ' .ixpc-ov{width:228px;flex:none;height:32px;display:flex;align-items:center;gap:8px;padding:0 12px;border:1px solid #D9D2C3;border-radius:6px;background:#FFFFFF;color:#22252B;font-size:12px;font-weight:700;text-align:left;white-space:nowrap;overflow:hidden}',
       ' .ixpc-ov span{overflow:hidden;text-overflow:ellipsis}',
-      ' .ixpc-ov i{flex:none;width:14px;height:14px;border-radius:3px;border:2px solid #75706A;background:#FFFFFF}',
+      ' .ixpc-ov i{flex:none;width:16px;height:16px;border-radius:2px;box-sizing:border-box}',
+      ' .ixpc-ov--out i{border:2px dashed #C0432B;background:#FFFFFF}',
+      ' .ixpc-ov--used i{border:0;background:linear-gradient(90deg,#C4A35A 0 50%,#2E6B8A 50% 100%)}',
+      ' .ixpc-ov--words i{border:0;background:#F2B8B1;box-shadow:inset 0 -3px 0 #A8322D}',
       ' .ixpc-ov.is-on{border-color:#22252B;background:#22252B;color:#FFFFFF}',
-      ' .ixpc-ov--out.is-on i{border:2px dashed #C0432B;background:#FDECE8}',
-      ' .ixpc-ov--used.is-on i{border-color:#C4A35A;background:#C4A35A}',
-      ' .ixpc-ov--words.is-on i{border-color:#A8322D;background:#F2B8B1}',
       ' .ixpc-hl{position:absolute;padding:0;border:0;border-radius:2px;background:rgba(214,64,52,.32);box-shadow:inset 0 -2px 0 #A8322D;cursor:pointer;z-index:2}',
       ' .ixpc-hl:hover,' + R + ' .ixpc-hl.is-sel{background:rgba(214,64,52,.5)}',
       ' .ixpc-pop{position:absolute;z-index:4;width:300px;max-width:42%;padding:12px 14px;border-radius:6px;background:#22252B;color:#FFFFFF;box-shadow:0 8px 24px rgba(0,0,0,.35);line-height:1.4;font-size:12px}',
