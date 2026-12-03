@@ -1,4 +1,7 @@
-// ix-ads-board-v1.0.20.js
+// ix-ads-board-v1.0.21.js
+// v1.0.21 (3 Dec 2026, Ad Maker Build S8 · Test 5b) — CSS v1.0.20. A PROOF SET IS ONE SAVE. Jeff saw three proofs in the
+//   resend pop-up: an older "· Proof B" from an earlier set had the same name as the new set. Proofs now count as one set
+//   only when they share the name and were saved within SET_WINDOW_MIN minutes of each other (HC-P-AMS8-6).
 // v1.0.20 (3 Dec 2026, Ad Maker Build S8 · Test 5) — CSS v1.0.20. SEND AGAIN ON A PROOF SENDS ITS WHOLE SET.
 //   Jeff (3 Dec): after taking an email back he had no way to send two proofs in one email again. Send again (or Send
 //   for approval) on a card named "… · Proof A/B/C/D" now sends every proof of that name still waiting (not sent, with
@@ -224,7 +227,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.20', CSS_VERSION = '1.0.20', FILE = 'ix-ads-board-v' + VERSION + '.js';
+  var VERSION = '1.0.21', CSS_VERSION = '1.0.20', FILE = 'ix-ads-board-v' + VERSION + '.js';
   var SH = ['banner', 'sidebar', 'splash', 'text'];                        // HC-P-PP8-8
   var MAKES = { banner: 1, sidebar: 1, splash: 1, text: 1 };   // v1.0.17 · HC-P-AMS7-2: the shapes Ad Maker makes
   var SHN = { banner: 'Banner', sidebar: 'Sidebar', splash: 'Splash', text: 'Text ad' };
@@ -619,11 +622,12 @@
         '<div>' + esc(X.withHead) + ' ' + esc(w.join(', ')) + '.</div>' + (li ? '<div class="gl">' + esc(X.left) + '</div><ul>' + li + '</ul>' : '') + '</div>';
     }
     // ── v1.0.15 · B2: Send for approval opens the shared approval email pop-up (ix-approval-mail), not a box in the card ──
-    var PROOF_NAME = / · Proof ([A-D])$/;                               // v1.0.20 · HC-P-AMS8-1 letters
+    var PROOF_NAME = / · Proof ([A-D])$/, SET_WINDOW_MIN = 30;           // v1.0.21 · HC-P-AMS8-6: one Save takes a minute or two                               // v1.0.20 · HC-P-AMS8-1 letters
     function proofSet(f) {                                             // the waiting proofs that share this proof's name
       var v = f.v, m = PROOF_NAME.exec(v.name || ''); if (!m) return [v];
+      var t0 = Date.parse(v.createdOn || ''), near = function (a) { var t = Date.parse(a.createdOn || ''); return !(t0 > 0 && t > 0) || Math.abs(t - t0) <= SET_WINDOW_MIN * 60000; };
       var base = v.name.replace(PROOF_NAME, ''), waiting = { unsent: 1, needs: 1, answered: 1, adv: 1 };
-      var set = vOf(f.c, f.sh).filter(function (x) { var k = PROOF_NAME.exec(x.name || ''); return k && x.name.replace(PROOF_NAME, '') === base && (x.id === v.id || waiting[x.state]); });
+      var set = vOf(f.c, f.sh).filter(function (x) { var k = PROOF_NAME.exec(x.name || ''); return k && x.name.replace(PROOF_NAME, '') === base && (x.id === v.id || (waiting[x.state] && near(x, v))); });
       return set.sort(function (a, b) { return PROOF_NAME.exec(a.name)[1] < PROOF_NAME.exec(b.name)[1] ? -1 : 1; });
     }
     function openSend(id) {
