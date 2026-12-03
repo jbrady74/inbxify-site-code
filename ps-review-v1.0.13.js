@@ -1,6 +1,13 @@
-// ps-review-v1.0.12.js
+// ps-review-v1.0.13.js
 // ============================================================
 // INBXIFY · the advertiser review page (www.inbxify.com/review?t=<token>)
+//
+// v1.0.13 (3 Dec 2026, Ad Maker Build S8, Test 3). CSS v1.0.13.
+//   · A proof that is not the pick is no longer faded (CSS): it stays at full strength; its tag says what happens to it.
+//   · The headings of the client note and the client card read in ink, not the site's orange (CSS).
+//   · The publisher's instructions match the four choices: "Approve one to run, or one to use with changes first.
+//     Any other you leave is saved."
+//   · The client card says when the client answered: "Client link made December 2 · your client answered December 3."
 //
 // v1.0.12 (3 Dec 2026, Ad Maker Build S8). CSS stays v1.0.11. Needs ix-sales v1.3.29.
 //   Ruled (Jeff, 3 Dec): every proof of a set offers four choices, on the client's page and on the publisher's page alike:
@@ -130,7 +137,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.12', FILE = 'ps-review-v' + VERSION + '.js';
+  var VERSION = '1.0.13', FILE = 'ps-review-v' + VERSION + '.js';
   var REC_MAX_MS = 4 * 60 * 1000;
   var BOX = null;                                                        // v1.0.2: which ad's message box is open                                        // HC-P-PP8-10
   var W = {                                                              // HC-P-PP8-9
@@ -192,7 +199,7 @@
     ap: {
       h1: 'Ready for your OK', loading: 'Opening the ad\u2026',   // v1.0.10: the business name and ad types sit under it
       lede: 'Choose what to do with {n}.', one: 'this ad', many: 'each of these {n} ads',
-      ledeSet: 'There are {n} {shapes} here: {names}. Choose one to run now, or ask for changes on one.',   // v1.0.10
+      ledeSet: 'There are {n} {shapes} here: {names}. Approve one to run, or one to use with changes first. Any other you leave is saved.',   // v1.0.10
       ledeOne: 'There is 1 ad here.', ledeMany: 'There are {n} ads here.',
       ledeSmall: 'This link works until {until}.',
       barLeft: '{done} of {n} decided', barReady: 'Every ad has a choice', barNone: 'Choose what to do with the ad',
@@ -221,7 +228,7 @@
       // v1.0.9 · the publisher's client
       ask: { h: 'Want your client to pick first?', sub: 'Send these proofs to your client. inbxify never writes to them: the email goes from you. Their answer comes back to you, filled in here, and you confirm it.',
         btn: 'Send to your client', making: 'Making the link…', open: 'Open in my email', copy: 'Copy the link', copied: 'Link copied', under: 'Opens your email program with the link and a short note. Add your client’s address, then send it.',
-        sent: 'Client link made {on}.', waiting: 'Not answered yet.', fail: 'The client link was not made: {msg}' },
+        sent: 'Client link made {on}', waiting: ' · not answered yet.', answered: ' · your client answered {on}.', fail: 'The client link was not made: {msg}' },
       client: { h: '{who} answered on {on}', sub: 'Their choice is filled in below. Keep it or change it, then Submit. Nothing is final until you do.',
         approve: '{name}: approve this one to run.', change: '{name}: use it, with changes first.', keep: '{name}: not approved, save for future use.', delete: '{name}: not approved, delete it.', changes: 'Changes: ' },
       failLine: '{shape}: not saved. {msg}', sendFail: 'Your decision did not send: {msg}',
@@ -391,7 +398,7 @@
     if (k.link) { var mail = 'mailto:?subject=' + encodeURIComponent(k.subject || '') + '&body=' + encodeURIComponent(k.message || '');
       body = '<div class="ps-rv-askacts"><a class="ps-rv-btn" href="' + mail + '">' + esc(Q.open) + '</a><button type="button" class="ps-rv-btn ghost" data-apcopy="1">' + esc(k.copied ? Q.copied : Q.copy) + '</button></div><p class="ps-rv-quiet">' + esc(Q.under) + '</p>'; }
     else body = '<div class="ps-rv-askacts"><button type="button" class="ps-rv-btn ghost" data-apask="1"' + (k.busy ? ' disabled' : '') + '>' + esc(k.busy ? Q.making : Q.btn) + '</button></div>';
-    var stat = a ? '<p class="ps-rv-quiet">' + esc(fill(Q.sent, { on: day(a.sentAt) })) + (a.answeredAt ? '' : ' ' + esc(Q.waiting)) + '</p>' : '';
+    var stat = a ? '<p class="ps-rv-quiet">' + esc(fill(Q.sent, { on: day(a.sentAt) })) + esc(a.answeredAt ? fill(Q.answered, { on: day(a.answeredAt) }) : Q.waiting) + '</p>' : '';
     return '<div class="ps-rv-ask"><h3>' + esc(Q.h) + '</h3><p>' + esc(Q.sub) + '</p>' + body + stat + (k.err ? '<p class="ps-rv-err">' + esc(fill(Q.fail, { msg: k.err })) + '</p>' : '') + '</div>';
   }
   async function apAsk() {
