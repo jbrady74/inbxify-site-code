@@ -1,6 +1,12 @@
-/* ta-admaker-v4.12.59.js
+/* ta-admaker-v4.12.60.js
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
+   v4.12.60 (3 Dec 2026, Ad Maker Build S9 · Test 2) — CSS stays v4.12.20. EDIT ON A PROOF WHOSE DESIGN HOLDS AN APPROVED
+     PAGE STILL FIXES THAT PROOF. Jeff clicked Edit in Ad Maker on "… v2 · Proof B" (Not approved). Its sister page,
+     Proof A, was approved, so ix-canva rightly opened a copy of the design; Ad Maker then dropped the link to Proof B
+     and offered a new set ("… v3 · Proof A/B"). Now only an approved version starts a new ad: a version that is not
+     approved keeps its fix (Save replaces its picture, its own page of the copy), and its ADS row points at the copy.
+     The toast says why a copy opened.
    v4.12.59 (3 Dec 2026, Ad Maker Build S8 · Test 5b) — CSS stays v4.12.20. A new set of proofs gets a name no earlier set
      used: versionName() compares names with " · Proof A–D" taken off, so a second set in the same month is "… v2 · Proof A"
      and not a second "… · Proof B" (Jeff saw an older Proof B join a new set in the resend pop-up).
@@ -1366,7 +1372,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.59', CSS_FILE = 'ta-admaker-v4.12.20.css';
+  var VERSION = '4.12.60', CSS_FILE = 'ta-admaker-v4.12.20.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.2 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -5416,6 +5422,7 @@
     rowSent: 'Approval email sent to {to}. The link works for {days} days.', rowSentTest: 'Test approval email sent to {to}. Approving from it counts.',
     rowCurrent: 'Approved by inbxify for the publisher · the customer’s current {shape}', rowHold: 'Approved by inbxify for the publisher · for future use, not running',
     copy: 'That ad is approved, so it stays as it is. You are working on a copy.',
+    copySister: 'Another proof in this Canva design is approved, so it opened as a copy. Save replaces {name}.',   // v4.12.60
     savedMsg: { draft: 'Kept as a draft. Nothing was saved to the site.', send: 'Saved and sent. The decision comes back by email.', current: 'Saved, approved and running.', hold: 'Saved and approved for future use. The current ad keeps running.' }
   };
   function fillW(t, o) { return String(t).replace(/\{(\w+)\}/g, function (_, k) { return o[k] == null ? '' : o[k]; }); }
@@ -5931,9 +5938,9 @@
     var frozen = versionApproved(v, S.shape);
     canvaApi('/job/from-design', { method: 'POST', body: { designId: rec.designId, shape: S.shape, customer: { id: c.id, name: c.name }, taUrl: location.origin + location.pathname + '#ads', copy: frozen } })
       .then(function (j) { cv.busy = false; cv.job = j.job; cv.editUrl = j.editUrl; cv.img = null; cv.blob = null; cv.pages = null; cv.seenExport = null; cv.copied = !!j.copied;
-        cv.fromVersion = (v && v.id && !j.copied) ? { id: v.id, name: v.name || '', shape: S.shape } : null;
+        cv.fromVersion = (v && v.id && (!j.copied || !frozen)) ? { id: v.id, name: v.name || '', shape: S.shape } : null;   // v4.12.60: a copy made for a sister page's approval still fixes this one
         cv.fixPage = cv.fromVersion ? (+rec.page || 1) : 0;   // v4.12.56: a fix uses the proof's own page
-        if (j.copied) toast(SAVE_WORDS.copy, 'ok');
+        if (j.copied) toast(frozen || !cv.fromVersion ? SAVE_WORDS.copy : fillW(SAVE_WORDS.copySister, { name: cv.fromVersion.name }), 'ok');   // v4.12.60
         render();
         if (o.noTab) { canvaFetch(); return; }   // Finish this ad: bring the picture back without opening Canva
         canvaPointTab(tab, j.editUrl); canvaPollStart(); })
