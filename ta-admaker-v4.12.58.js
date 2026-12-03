@@ -1,6 +1,10 @@
-/* ta-admaker-v4.12.57.js
+/* ta-admaker-v4.12.58.js
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
+   v4.12.58 (3 Dec 2026, Ad Maker Build S8 · Step 2) — CSS stays v4.12.20. Needs ix-sales v1.3.30.
+     After every Save that writes ADS rows (the builder, a fix, Canva, text ads), Ad Maker asks ix-sales POST /ads/link-media
+     { adIds } so each picture row in MEDIA points at its ad (MEDIA "ad") and the ad’s Media Items holds the row. A
+     failure is a toast; the Save itself stands. Keep as draft writes no rows and asks nothing.
    v4.12.57 (2 Dec 2026, Ad Maker Build S8 · Test 1): CSS v4.12.20 only. On Check a proof's main picture was drawn about 300 px
      wide, smaller than its phone view; it now fills its stage. No script change.
    v4.12.56 (2 Dec 2026, Ad Maker Build S8 · Step 1) — SEVERAL PROOFS OF ONE SHAPE. JS + CSS v4.12.19.
@@ -1359,7 +1363,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.57', CSS_FILE = 'ta-admaker-v4.12.20.css';
+  var VERSION = '4.12.58', CSS_FILE = 'ta-admaker-v4.12.20.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.2 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -5019,7 +5023,7 @@
     });
     var cw = custWrites();
     if (cw.what.length) chain = chain.then(function () { return run(step('Saving the ' + cw.what.join(', ') + ' to the customer', 'Scenario 114'), write114(cw.fd, 'save')); });
-    chain.then(function () { S.saving.done = true; (S.tiles || []).forEach(function (q) { q.role0 = q.role; q.bump = null; }); render(); return loadAds(); }).then(function () { render(); })   // v4.2.0: the tiles' memory lasts until Save
+    chain.then(function () { S.saving.done = true; linkMedia(S.saving.rows); (S.tiles || []).forEach(function (q) { q.role0 = q.role; q.bump = null; }); render(); return loadAds(); }).then(function () { render(); })   // v4.2.0: the tiles' memory lasts until Save
       .catch(function (e) { S.saving.err = (e && e.message) || String(e); render(); });
   }
   // v1.2.0 · Approve & make current from the Saved screen. v4.11.3: through ix-sales as inbxify (Scenario G approveAd, then 114, then the
@@ -5125,7 +5129,7 @@
             S.saving.rows.push({ name: S.fix.name, id: S.fix.adId, banner: sh === 'banner' ? media.up.cdnUrl : '', sidebar: sh === 'sidebar' ? media.up.cdnUrl : '' });
           }));
       })
-      .then(function () { S.saving.done = true; render(); return loadAds(); }).then(function () { render(); })
+      .then(function () { S.saving.done = true; linkMedia(S.saving.rows); render(); return loadAds(); }).then(function () { render(); })
       .catch(function (e) { S.saving.err = (e && e.message) || String(e); render(); });
   }
 
@@ -5465,6 +5469,11 @@
   function canvaPageOf(recipe) { if (!isCanvaRecipe(recipe)) return 0; try { return +JSON.parse(recipe).page || 0; } catch (e) { return 0; } }
   function isCanvaRecipe(s) { return /^\s*\{\s*"v"\s*:\s*"canva"/.test(String(s || '')); }
   function canvaDesignOf(recipe) { if (!isCanvaRecipe(recipe)) return ''; try { return String(JSON.parse(recipe).designId || ''); } catch (e) { return ''; } }
+  function linkMedia(rows) {   // v4.12.58: MEDIA ⇄ ADS, after the rows exist; never undoes the Save
+    var ids = (rows || []).map(function (r) { return r && r.id; }).filter(function (x) { return /^[0-9a-f]{24}$/.test(x || ''); });
+    if (!ids.length) return;
+    salesCall('/ads/link-media', { adIds: ids }, 'Linking the pictures').catch(function (e) { log('linkMedia', e); toast('Saved, but the picture rows were not linked to the ad: ' + ((e && e.message) || String(e)), 'err'); });
+  }
   function salesCall(path, body, label) {   // ix-sales under the staff login; an answer that is not ok is an error with ix-sales's own words
     return adsApi(path, { method: 'POST', body: body, label: label }).then(function (r) { if (!r.ok) throw new Error((r.json && r.json.error) || ('ix-sales answered HTTP ' + r.status)); return r.json; });
   }
@@ -5573,7 +5582,7 @@
           .catch(function (e) { throw new Error(fillW(REQ_WORDS.fail, { msg: (e && e.message) || String(e) })); }); }); });
       return p.then(function () { if (list.length) S.req = null; });
     });
-    chain.then(function () { S.saving.done = true; render(); return loadAds(); }).then(function () { render(); if (window.IxAdsTab) IxAdsTab.refresh(); })
+    chain.then(function () { S.saving.done = true; linkMedia(S.saving.rows); render(); return loadAds(); }).then(function () { render(); if (window.IxAdsTab) IxAdsTab.refresh(); })
       .catch(function (e) { S.saving.err = (e && e.message) || String(e); render(); if (S.saving.rows.length) { loadAds().then(render); if (window.IxAdsTab) IxAdsTab.refresh(); } });
   }
   // ══════════════════════════════════════════════════════════════
@@ -5903,7 +5912,7 @@
         .catch(function (e) { throw new Error(fillW(REQ_WORDS.fail, { msg: (e && e.message) || String(e) })); }); }); });
       return p.then(function () { if (list.length) S.req = null; });
     });
-    chain.then(function () { S.saving.done = true; render(); return loadAds(); }).then(function () { render(); if (window.IxAdsTab) IxAdsTab.refresh(); })
+    chain.then(function () { S.saving.done = true; linkMedia(S.saving.rows); render(); return loadAds(); }).then(function () { render(); if (window.IxAdsTab) IxAdsTab.refresh(); })
       .catch(function (e) { S.saving.err = (e && e.message) || String(e); render(); if (S.saving.rows.length) { loadAds().then(render); if (window.IxAdsTab) IxAdsTab.refresh(); } });
   }
   // Edit in Canva again: a saved version whose recipe is a canva recipe opens its design with a fresh job (shape carried, so the export is at 2×).

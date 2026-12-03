@@ -1,5 +1,39 @@
-// ix-sales-v1.3.29.js
+// ix-sales-v1.3.32.js
 // INBXIFY · Cloudflare Worker · ix-sales
+//
+// v1.3.32 (3 Dec 2026, Ad Maker Build S8, Step 2) — DELETE NEVER TAKES A PICTURE SOMETHING ELSE USES.
+//   Ruling (Jeff, 3 Dec): delete keeps any picture row that an article, event or listing uses, as it keeps one another
+//   ad uses.
+//   · POST /ads/delete reads ARTICLES, EVENTS and REAL ESTATE (IX_CONFIG.collections.articles, .events, .realEstate).
+//     A MEDIA row is kept when any of their rows names it, or holds its picture file; the picture file on Uploadcare
+//     is kept the same way. If any of the three is not set, no MEDIA row is deleted and the notice says which to set.
+//   · Found in Test 4: an open link that also carries other ads kept the deleted ad, so the publisher's page would
+//     still show it and could not be submitted. After the ADS row is deleted, the ad is taken off every such link
+//     (data.items), and the notice no longer lists those links as something left to do.
+//   HARDCODING: none new. Which rows "use" a MEDIA row is read from the whole row (its id or its file id anywhere),
+//   not from field slugs.
+//
+// v1.3.31 (3 Dec 2026, Ad Maker Build S8, Step 2 · Test 4) — DELETE UNHOOKS THE PICTURE ROWS FIRST.
+//   Found in Test 4: Webflow refuses to delete an ADS row while a MEDIA row's "ad" still points at it (HTTP 409,
+//   "still being referenced by"). POST /ads/delete now: works out the MEDIA rows first; clears "ad" on every row that
+//   names this ad; deletes the ADS row (if that fails, the "ad" links are put back and the error is told); then
+//   deletes the ad's own MEDIA rows (a row another ad holds is kept, as before). Any other 409 from Webflow is told in
+//   plain words with the name of the row that still points at the ad.
+//
+// v1.3.30 (3 Dec 2026, Ad Maker Build S8, Step 2) — EVERY AD'S PICTURE ROWS ARE LINKED BOTH WAYS.
+//   Ruling (Jeff, 3 Dec): MEDIA gains a reference to ADS, slug "ad". An ad's picture row points at the ad, and the
+//   ad's Media Items (media-items) points at the row.
+//   · NEW POST /ads/link-media { adIds:[…] } or { all:true }, plus dry:true to report without writing. Staff only.
+//     For each ad: its MEDIA rows are the ones in media-items, plus any row holding one of the ad's picture files
+//     (img-main or the old shape fields) that media-items is missing (added to media-items). Each row's "ad" is set
+//     to the ad. A row that two ads hold, or whose "ad" already names another ad that still exists, is left as it is
+//     and reported under shared. Answers { ok, dry, ads, linked, added, already, shared[], missing[], changes[] }.
+//     Ad Maker calls it after every Save; { all:true } is the one-off run for ads made before this.
+//   · POST /ads/delete (and a publisher's "Not approved, delete it") finds the ad's MEDIA rows through the links
+//     (media-items, and rows whose "ad" names it) and keeps the file-id match as a fallback for older rows. A row that
+//     another ad also holds in its media-items is kept and reported, never deleted.
+//   Needs IX_CONFIG.collections.media (as delete already did). Nothing else to set.
+//   HARDCODING (provisional): HC-P-AMS8-5 JOIN.ad.media 'media-items' and JOIN.media.ad 'ad'.
 //
 // v1.3.29 (3 Dec 2026, Ad Maker Build S8) — FOUR CHOICES ON EACH PROOF, FOR THE CLIENT AND FOR THE PUBLISHER.
 //   Rulings (Jeff, 3 Dec): each proof of a set offers: Approve this one to run · I want to use this one, but want
@@ -554,7 +588,7 @@
 //           month falls back to the calendar month end.
 // ============================================================
 
-const VERSION = '1.3.29';
+const VERSION = '1.3.32';
 // v1.3.16 the obligations table sections, in order (HC-P-PP14-1)
 const SECTIONS = [{ key: 'needs', label: 'Needs you' }, { key: 'running', label: 'Running now' }, { key: 'later', label: 'Starting later' }, { key: 'ended', label: 'Ended' }];
 // v1.3.7 · CUSTOMERS slugs that make up a customer's brand record (HC-P-AMB1-1)
@@ -588,9 +622,10 @@ const JOIN = {
   plan: { ta: 'title-admin', date: 'publication-date', status: 'planning-status' },
   nl: { plan: 'publication-plan', ta: 'sector', volume: 'send-volume' },
   ad: { customer: 'associated-advertiser', titles: 'titles', type: 'add-type', status: 'status', isDefault: 'default-for-shape',
-        banner: 'banner-ad-link', sidebar: 'sidebar-ad-link', splash: 'splash-ad-link--get', companion: 'companion-sidebar', img: 'img-main' },   // v1.3.19: img (Image Links S4)
+        banner: 'banner-ad-link', sidebar: 'sidebar-ad-link', splash: 'splash-ad-link--get', companion: 'companion-sidebar', img: 'img-main', media: 'media-items' },   // v1.3.30: media   // v1.3.19: img (Image Links S4)
   product: { soldBy: 'sold-by', shape: 'slot-shape', titles: 'titles' },
-  customer: { titles: 'associated-titles' },                            // v1.2.0, same slug ix-issue-data reads
+  customer: { titles: 'associated-titles' },
+  media: { ad: 'ad' },                                                  // v1.3.30: MEDIA → ADS (HC-P-AMS8-5)                            // v1.2.0, same slug ix-issue-data reads
 };
 // HC-S-3 · which ADS rows fit a slot shape, by the add-type LABEL.
 const SHAPE_AD_TYPE = { banner: 'Banner Ad', sidebar: 'Sidebar Ad', splash: 'Splash Ad', 'sponsor band': 'Banner Ad', 'list block': 'Text Ad' };
@@ -659,6 +694,7 @@ export default {
       if (p === '/ads/approval/withdraw' && m === 'POST') return run.out(await withdrawApproval(run, await run.body()), 200);   // v1.3.17
       if (p === '/ads/requests' && m === 'GET') return run.out(await listRequests(run, url), 200);
       if (p === '/ads/requests/counts' && m === 'GET') return run.out(await requestCounts(run), 200);
+      if (p === '/ads/link-media' && m === 'POST') return run.out(await linkMedia(run, await run.body()), 200);           // v1.3.30
       if (p === '/ads/delete' && m === 'POST') return run.out(await deleteAd(run, await run.body()), 200);                 // v1.3.12
       if (p === '/ads/send-approval' && m === 'POST') return run.out(await sendApproval(run, await run.body()), 200);   // v1.3.9
       if (p === '/ads/ask' && m === 'POST') return run.out(await ask(run, await run.body()), 200);           // v1.3.0
@@ -2420,6 +2456,45 @@ const MAIL_P = 'margin:0 0 16px;font:16px/1.55 Helvetica,Arial,sans-serif;color:
 function shapesPhrase(items) { const n = items.map(i => ((ADS_TAB.shapes[i.shape] || {}).label || i.shape).toLowerCase()); return n.length <= 1 ? (n[0] || 'ad') : n.slice(0, -1).join(', ') + ' and ' + n[n.length - 1]; }
 const UC_API = { base: 'https://api.uploadcare.com', accept: 'application/vnd.uploadcare-v0.7+json' };   // HC-P-AMS3-11
 const UC_FILE_ID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/ig;   // HC-P-AMS3-9 · an Uploadcare file id inside a link
+async function linkMedia(run, b) {                                    // v1.3.30 · MEDIA ⇄ ADS, both ways
+  if (!run.who || !run.who.staff) throw httpErr(403, 'Only inbxify staff link ad pictures.');
+  const C = run.cfg.collections, A = JOIN.ad, M = JOIN.media, dry = !!(b && b.dry);
+  if (!/^[0-9a-f]{24}$/.test(C.media || '')) throw httpErr(500, 'IX_CONFIG.collections.media is not set on ix-sales.');
+  const want = Array.isArray(b && b.adIds) ? b.adIds.filter(x => /^[0-9a-f]{24}$/.test(x || '')) : [];
+  if (!(b && b.all) && !want.length) throw httpErr(400, 'Name the ads (adIds), or send all:true.');
+  const [ads, media] = await Promise.all([run.listAll(C.ads), run.listAll(C.media)]);
+  const adById = new Map(ads.map(x => [x.id, x])), mById = new Map(media.map(x => [x.id, x]));
+  const pick = b.all ? ads : want.map(id => adById.get(id)).filter(Boolean);
+  const out = { ok: true, dry, ads: pick.length, linked: 0, added: 0, already: 0, shared: [], missing: want.filter(id => !adById.has(id)).map(id => 'No ad ' + id + '.'), changes: [] };
+  const holders = new Map();                                           // MEDIA id → the ads whose media-items hold it
+  const hold = (mid, aid) => { if (!holders.has(mid)) holders.set(mid, new Set()); holders.get(mid).add(aid); };
+  ads.forEach(x => refIds(fd(x)[A.media]).forEach(mid => hold(mid, x.id)));
+  const sharedSeen = new Set();                                         // a shared row is reported once
+  const blobs = new Map(media.map(m => [m.id, JSON.stringify(m.fieldData || {}).toLowerCase()]));
+  const nameOf = (coll, id) => { const r = (coll === 'ad' ? adById : mById).get(id); return r ? String(fd(r).name || id) : id; };
+  for (const ad of pick) {
+    const f = fd(ad), items = refIds(f[A.media]);
+    const files = [...new Set([A.img, A.banner, A.sidebar, A.splash].map(k => { const x = f[k]; return String((x && x.url) || x || ''); })
+      .flatMap(u => u.match(UC_FILE_ID) || []).map(x => x.toLowerCase()))];
+    const byFile = files.length ? media.filter(m => files.some(id => blobs.get(m.id).includes(id))).map(m => m.id) : [];
+    const add = byFile.filter(id => !items.includes(id) && !(holders.get(id) && [...holders.get(id)].some(o => o !== ad.id)));
+    if (add.length) {
+      out.added += add.length; out.changes.push({ ad: nameOf('ad', ad.id), mediaItemsAdded: add.map(id => nameOf('media', id)) });
+      if (!dry) await run.patch(C.ads, ad.id, { [A.media]: [...items, ...add] });
+      add.forEach(id => hold(id, ad.id));
+    }
+    for (const mid of [...new Set([...items, ...add])]) {
+      const m = mById.get(mid); if (!m) { out.missing.push(nameOf('ad', ad.id) + ' holds a MEDIA row that is gone (' + mid + ').'); continue; }
+      const cur = refId(fd(m)[M.ad]);
+      if (cur === ad.id) { out.already++; continue; }
+      const others = [...(holders.get(mid) || [])].filter(o => o !== ad.id);
+      if (others.length || (cur && adById.has(cur))) { if (sharedSeen.has(mid)) continue; sharedSeen.add(mid); out.shared.push({ media: nameOf('media', mid), ads: [ad.id, ...others, ...(cur && adById.has(cur) && !others.includes(cur) ? [cur] : [])].map(id => nameOf('ad', id)) }); continue; }
+      out.linked++; out.changes.push({ ad: nameOf('ad', ad.id), media: nameOf('media', mid) });
+      if (!dry) { const r = await run.patch(C.media, mid, { [M.ad]: ad.id }); if ((r.unconfirmed || []).length) throw httpErr(502, 'Webflow did not keep "ad" on MEDIA row ' + nameOf('media', mid) + '. Is the field slug "ad"?'); }
+    }
+  }
+  return out;
+}
 async function deleteAd(run, b) {                                     // v1.3.12 · a true delete; the page asks first
   if (!run.who || !run.who.staff) throw httpErr(403, 'Only inbxify staff delete an ad.');
   return deleteAdCore(run, b);
@@ -2438,26 +2513,55 @@ async function deleteAdCore(run, b) {                                 // v1.3.29
   const pictures = [A.img, A.banner, A.sidebar, A.splash].map(k => { const x = f[k]; return String((x && x.url) || x || ''); }).filter(u => /^https?:/.test(u));
   const kept = [];
   // 1 · stop every link that is only about this ad
-  let links = 0;
+  let links = 0; const trim = [];
   if (C.reviews) {
     const coll = C.reviews, withdrawn = await run.optId(coll, RV.status, RV_STATUS.withdrawn);
     for (const r of (await reviewRows(run)).filter(r => r.status === RV_STATUS.open || r.status === RV_STATUS.answered)) {
       const items = Array.isArray(r.data.items) ? r.data.items : []; if (!items.some(it => it.adId === adId)) continue;
       if (items.every(it => it.adId === adId)) { await patchReview(run, r.id, { [RV.status]: withdrawn }); links++; }
-      else kept.push('A link that also carries other ads is still open (' + r.action + ', ' + dayOf(r.createdOn) + ').');
+      else trim.push(r);                                               // v1.3.32: taken off after the ADS row is gone
     }
   }
-  // 2 · the ADS row
-  await run.remove(C.ads, adId);
-  // 3 · MEDIA rows that hold one of its picture files
+  // 2 · the MEDIA rows, worked out before anything is deleted (v1.3.31)
   let media = 0;
   const fileIds = [...new Set(pictures.flatMap(u => u.match(UC_FILE_ID) || []).map(x => x.toLowerCase()))];
-  if (!/^[0-9a-f]{24}$/.test(C.media || '')) kept.push('MEDIA rows were not looked for: IX_CONFIG.collections.media is not set on ix-sales.');
-  else if (fileIds.length) {
+  const doomed = [], pointing = [], useBlobs = [];                                     // rows to delete; rows whose "ad" names this ad
+  const hasMedia = /^[0-9a-f]{24}$/.test(C.media || '');
+  if (!hasMedia) kept.push('MEDIA rows were not looked for: IX_CONFIG.collections.media is not set on ix-sales.');
+  else {
+    const others = new Set(); (await run.listAll(C.ads)).forEach(x => { if (x.id !== adId) refIds(fd(x)[A.media]).forEach(id => others.add(id)); });
+    const mine = new Set(refIds(f[A.media]));
+    const useKeys = ['articles', 'events', 'realEstate'], unset = useKeys.filter(k => !/^[0-9a-f]{24}$/.test(C[k] || ''));   // v1.3.32
+    if (unset.length) kept.push('No MEDIA row was deleted: articles, events and listings could not be checked (set IX_CONFIG.collections.' + unset.join(', .') + ' on ix-sales).');
+    else for (const k of useKeys) for (const row of await run.listAll(C[k])) useBlobs.push(JSON.stringify(row.fieldData || {}).toLowerCase());
     for (const m of await run.listAll(C.media)) {
-      const blob = JSON.stringify(m.fieldData || {}).toLowerCase(); if (!fileIds.some(id => blob.includes(id))) continue;
-      try { await run.remove(C.media, m.id); media++; } catch (e) { kept.push('MEDIA row ' + String(fd(m).name || m.id) + ' could not be deleted: ' + e.message); }
+      const named = refId(fd(m)[JOIN.media.ad]) === adId; if (named) pointing.push(m);
+      const linked = mine.has(m.id) || named;
+      const byFile = fileIds.length && fileIds.some(id => JSON.stringify(m.fieldData || {}).toLowerCase().includes(id));
+      if (!linked && !byFile) continue;
+      if (others.has(m.id)) { kept.push('MEDIA row ' + String(fd(m).name || m.id) + ' is kept: another ad uses it too.'); continue; }
+      if (unset.length) continue;
+      const mFiles = (JSON.stringify(m.fieldData || {}).match(UC_FILE_ID) || []).map(x => x.toLowerCase());
+      if (useBlobs.some(bl => bl.includes(m.id) || mFiles.some(id => bl.includes(id)))) { kept.push('MEDIA row ' + String(fd(m).name || m.id) + ' is kept: an article, event or listing uses it.'); continue; }
+      doomed.push(m);
     }
+  }
+  // 3 · unhook, delete the ADS row, then its MEDIA rows
+  for (const m of pointing) await run.patch(C.media, m.id, { [JOIN.media.ad]: null });
+  try { await run.remove(C.ads, adId); }
+  catch (e) {
+    for (const m of pointing) await run.patch(C.media, m.id, { [JOIN.media.ad]: adId }).catch(() => {});
+    const msg = String((e && e.message) || e), by = msg.match(/referenced by: ([^"]+)"/);
+    if (/HTTP 409/.test(msg)) throw httpErr(409, 'Not deleted: Webflow says ' + (by ? '"' + by[1].trim() + '"' : 'another row') + ' still points at this ad.');
+    throw e;
+  }
+  for (const r of trim) {                                               // v1.3.32: the ad comes off links that carry others
+    r.data.items = (r.data.items || []).filter(it => it.adId !== adId);
+    try { await patchReview(run, r.id, { [RV.data]: JSON.stringify(r.data) }); }
+    catch (e) { kept.push('An open link still lists this ad (' + r.action + ', ' + dayOf(r.createdOn) + '): ' + e.message); }
+  }
+  for (const m of doomed) {
+    try { await run.remove(C.media, m.id); media++; } catch (e) { kept.push('MEDIA row ' + String(fd(m).name || m.id) + ' could not be deleted: ' + e.message); }
   }
   // 4 · the picture files on Uploadcare (v1.3.13)
   let files = 0;
@@ -2465,9 +2569,9 @@ async function deleteAdCore(run, b) {                                 // v1.3.29
   if (fileIds.length && !(pub && sec)) kept.push('The picture file' + (fileIds.length === 1 ? ' is' : 's are') + ' still on Uploadcare: UPLOADCARE_SECRET_KEY is not set on ix-sales.');
   else if (fileIds.length) {
     run.memo.delete('list:' + C.ads); if (/^[0-9a-f]{24}$/.test(C.media || '')) run.memo.delete('list:' + C.media);   // read again, after the deletes
-    const others = (await run.listAll(C.ads)).filter(a => a.id !== adId).concat(/^[0-9a-f]{24}$/.test(C.media || '') ? await run.listAll(C.media) : []).map(r => JSON.stringify(r.fieldData || {}).toLowerCase());
+    const others = (await run.listAll(C.ads)).filter(a => a.id !== adId).concat(/^[0-9a-f]{24}$/.test(C.media || '') ? await run.listAll(C.media) : []).map(r => JSON.stringify(r.fieldData || {}).toLowerCase()).concat(useBlobs);   // v1.3.32: and articles, events, listings
     for (const id of fileIds) {
-      if (others.some(blob => blob.includes(id))) { kept.push('Picture file ' + id + ' was kept on Uploadcare: another ADS or MEDIA row still uses it.'); continue; }
+      if (others.some(blob => blob.includes(id))) { kept.push('Picture file ' + id + ' was kept on Uploadcare: another ad, MEDIA row, article, event or listing still uses it.'); continue; }
       try {
         const res = await fetch(UC_API.base + '/files/' + id + '/storage/', { method: 'DELETE', headers: { Accept: UC_API.accept, Authorization: 'Uploadcare.Simple ' + pub + ':' + sec } });
         if (res.ok || res.status === 404) files++; else kept.push('Picture file ' + id + ' is still on Uploadcare (Uploadcare answered ' + res.status + ').');
