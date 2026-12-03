@@ -1,5 +1,12 @@
-// ix-sales-v1.3.30.js
+// ix-sales-v1.3.31.js
 // INBXIFY · Cloudflare Worker · ix-sales
+//
+// v1.3.31 (3 Dec 2026, Ad Maker Build S8, Step 2 · Test 4) — DELETE UNHOOKS THE PICTURE ROWS FIRST.
+//   Found in Test 4: Webflow refuses to delete an ADS row while a MEDIA row's "ad" still points at it (HTTP 409,
+//   "still being referenced by"). POST /ads/delete now: works out the MEDIA rows first; clears "ad" on every row that
+//   names this ad; deletes the ADS row (if that fails, the "ad" links are put back and the error is told); then
+//   deletes the ad's own MEDIA rows (a row another ad holds is kept, as before). Any other 409 from Webflow is told in
+//   plain words with the name of the row that still points at the ad.
 //
 // v1.3.30 (3 Dec 2026, Ad Maker Build S8, Step 2) — EVERY AD'S PICTURE ROWS ARE LINKED BOTH WAYS.
 //   Ruling (Jeff, 3 Dec): MEDIA gains a reference to ADS, slug "ad". An ad's picture row points at the ad, and the
@@ -569,7 +576,7 @@
 //           month falls back to the calendar month end.
 // ============================================================
 
-const VERSION = '1.3.30';
+const VERSION = '1.3.31';
 // v1.3.16 the obligations table sections, in order (HC-P-PP14-1)
 const SECTIONS = [{ key: 'needs', label: 'Needs you' }, { key: 'running', label: 'Running now' }, { key: 'later', label: 'Starting later' }, { key: 'ended', label: 'Ended' }];
 // v1.3.7 · CUSTOMERS slugs that make up a customer's brand record (HC-P-AMB1-1)
@@ -2503,22 +2510,35 @@ async function deleteAdCore(run, b) {                                 // v1.3.29
       else kept.push('A link that also carries other ads is still open (' + r.action + ', ' + dayOf(r.createdOn) + ').');
     }
   }
-  // 2 · the ADS row
-  await run.remove(C.ads, adId);
-  // 3 · MEDIA rows: through the links first (v1.3.30), the file-id match for older rows; never a row another ad holds
+  // 2 · the MEDIA rows, worked out before anything is deleted (v1.3.31)
   let media = 0;
   const fileIds = [...new Set(pictures.flatMap(u => u.match(UC_FILE_ID) || []).map(x => x.toLowerCase()))];
-  if (!/^[0-9a-f]{24}$/.test(C.media || '')) kept.push('MEDIA rows were not looked for: IX_CONFIG.collections.media is not set on ix-sales.');
+  const doomed = [], pointing = [];                                     // rows to delete; rows whose "ad" names this ad
+  const hasMedia = /^[0-9a-f]{24}$/.test(C.media || '');
+  if (!hasMedia) kept.push('MEDIA rows were not looked for: IX_CONFIG.collections.media is not set on ix-sales.');
   else {
     const others = new Set(); (await run.listAll(C.ads)).forEach(x => { if (x.id !== adId) refIds(fd(x)[A.media]).forEach(id => others.add(id)); });
     const mine = new Set(refIds(f[A.media]));
     for (const m of await run.listAll(C.media)) {
-      const linked = mine.has(m.id) || refId(fd(m)[JOIN.media.ad]) === adId;
+      const named = refId(fd(m)[JOIN.media.ad]) === adId; if (named) pointing.push(m);
+      const linked = mine.has(m.id) || named;
       const byFile = fileIds.length && fileIds.some(id => JSON.stringify(m.fieldData || {}).toLowerCase().includes(id));
       if (!linked && !byFile) continue;
       if (others.has(m.id)) { kept.push('MEDIA row ' + String(fd(m).name || m.id) + ' is kept: another ad uses it too.'); continue; }
-      try { await run.remove(C.media, m.id); media++; } catch (e) { kept.push('MEDIA row ' + String(fd(m).name || m.id) + ' could not be deleted: ' + e.message); }
+      doomed.push(m);
     }
+  }
+  // 3 · unhook, delete the ADS row, then its MEDIA rows
+  for (const m of pointing) await run.patch(C.media, m.id, { [JOIN.media.ad]: null });
+  try { await run.remove(C.ads, adId); }
+  catch (e) {
+    for (const m of pointing) await run.patch(C.media, m.id, { [JOIN.media.ad]: adId }).catch(() => {});
+    const msg = String((e && e.message) || e), by = msg.match(/referenced by: ([^"]+)"/);
+    if (/HTTP 409/.test(msg)) throw httpErr(409, 'Not deleted: Webflow says ' + (by ? '"' + by[1].trim() + '"' : 'another row') + ' still points at this ad.');
+    throw e;
+  }
+  for (const m of doomed) {
+    try { await run.remove(C.media, m.id); media++; } catch (e) { kept.push('MEDIA row ' + String(fd(m).name || m.id) + ' could not be deleted: ' + e.message); }
   }
   // 4 · the picture files on Uploadcare (v1.3.13)
   let files = 0;
