@@ -1,6 +1,12 @@
-// ps-review-v1.0.10.js
+// ps-review-v1.0.11.js
 // ============================================================
 // INBXIFY · the advertiser review page (www.inbxify.com/review?t=<token>)
+//
+// v1.0.11 (2 Dec 2026, Ad Maker Build S8, Jeff's run of the client link). CSS stays v1.0.11. THE CLIENT'S PAGE:
+//   · A proof set asks one thing: approve the one you want to run. Each proof (Banner A, Banner B) carries
+//     "Approve this one to run" and "Ask for changes on this one". One choice a set: choosing on another proof moves it,
+//     and the others read "Not chosen". No separate "Pick this one" step.
+//   The publisher's page is unchanged from v1.0.10.
 //
 // v1.0.10 (2 Dec 2026, Ad Maker Build S8, Jeff's phone review of the approval page). CSS v1.0.11. THE PUBLISHER'S PAGE:
 //   · Header: "Ready for your OK" on its own line (serif); under it the business name, smaller and sans serif, and the ad
@@ -114,7 +120,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.10', FILE = 'ps-review-v' + VERSION + '.js';
+  var VERSION = '1.0.11', FILE = 'ps-review-v' + VERSION + '.js';
   var REC_MAX_MS = 4 * 60 * 1000;
   var BOX = null;                                                        // v1.0.2: which ad's message box is open                                        // HC-P-PP8-10
   var W = {                                                              // HC-P-PP8-9
@@ -167,8 +173,8 @@
     sendFail: 'Your answers did not send: {msg}',
     needName: 'Add your name to send.',
     // v1.0.9 · the client's page, a proof set
-    set: { head: '{shape} · pick one of {n}', sub: 'Pick the one you like, then approve it or ask for changes on it.', proof: '{shape} {L}',   // v1.0.10: Banner A pick: 'Pick this one', picked: 'Picked',
-      ledeSet: '{person} would like your OK. Where there are proofs, pick the one you like, then approve it or ask for changes.', barPick: '{shape} {L} · ', notPicked: 'Pick a proof' },
+    set: { head: '{shape} · pick one of {n}', sub: 'Approve the one you want to run, or ask for changes on one.', proof: '{shape} {L}', ok: 'Approve this one to run', chg: 'Ask for changes on this one', notChosen: 'Not chosen',   // v1.0.10: Banner A pick: 'Pick this one', picked: 'Picked',
+      ledeSet: '{person} would like your OK. Where there are several of one ad, approve the one you want to run, or ask for changes on one.', barPick: '{shape} {L} · ', notPicked: 'Pick a proof' },
     closedH: 'This link is closed', closed: '{person} has already decided on these ads, or closed the link. You do not need to do anything.',
     // v1.0.3 · the publisher's approval page (an inbxify "Send for approval" link)
     ap: {
@@ -282,16 +288,22 @@
   function ready(a) { return a.kind === 'ok' || !!a.folded; }
   // v1.0.9 · proof sets: items grouped as they are listed; a set is two or more of one shape
   var PICK = {};                                                         // the client's page: shape → the picked item's key
+  function setPick(key) {   // v1.0.11: a proof of a set takes the set's one choice; the others are cleared
+    var it = item(key); if (!it || (it.setSize || 1) < 2) return;
+    D.items.forEach(function (o) { if (o.shape === it.shape && o.key !== key && A[o.key]) { if (rec && rec.key === o.key) stopRec(); delete A[o.key]; if (BOX === o.key) BOX = null; } });
+    PICK[it.shape] = key;
+  }
   function units(items) { var out = [], seen = {}; items.forEach(function (it) { if ((it.setSize || 1) > 1) { if (seen[it.shape]) { seen[it.shape].list.push(it); return; } seen[it.shape] = { set: true, shape: it.shape, list: [it] }; out.push(seen[it.shape]); } else out.push({ set: false, it: it }); }); return out; }
   function labelOf(it) { return it.proof && (it.setSize || 1) > 1 ? fill(W.ap.set.proof, { shape: it.label || '', L: it.proof }) : (it.label || ''); }   // v1.0.10: Banner A
-  function setCard(u) {
-    var Q = W.set, list = u.list, pk = PICK[u.shape], pit = pk ? item(pk) : null;
-    var tiles = list.map(function (it) { var on = pk === it.key, k = esc(it.key);
-      return '<div class="ps-rv-pf' + (on ? ' on' : '') + '"><div class="ps-rv-pfh"><b>' + esc(fill(Q.proof, { L: it.proof, shape: it.label })) + '</b>' + (on ? '<span class="ps-rv-state s-ok">' + esc(Q.picked) + '</span>' : '') + '</div>' +
-        '<div class="ps-rv-stage">' + art(it) + '</div><button type="button" class="ps-rv-btn' + (on ? '' : ' ghost') + '" data-pick="' + k + '"' + (on ? ' aria-pressed="true"' : '') + '>' + esc(on ? Q.picked : Q.pick) + '</button></div>'; }).join('');
-    return '<section class="ps-rv-ad ps-rv-setcard' + (pit && A[pk] ? ' chg' : '') + '"><div class="ps-rv-adhead"><h2>' + esc(fill(Q.head, { shape: list[0].label, n: list.length })) + '</h2><span class="where">' + esc(W.where[u.shape] || '') + '</span></div>' +
-      '<p class="ps-rv-quiet ps-rv-setsub">' + esc(Q.sub) + '</p><div class="ps-rv-pfs s-' + esc(u.shape) + '">' + tiles + '</div>' +
-      (pit ? '<div class="ps-rv-pfans"><b>' + esc(fill(Q.proof, { L: pit.proof, shape: pit.label })) + '</b>' + answerUI(pit) + '</div>' : '') + '</section>';
+  function setCard(u) {   // v1.0.11: each proof carries both choices; one choice a set
+    var Q = W.set, list = u.list, pk = PICK[u.shape], chosen = pk && A[pk] ? pk : '';
+    var tiles = list.map(function (it) { var on = chosen === it.key, k = esc(it.key), a = A[it.key];
+      var tag = on ? '<span class="ps-rv-state ' + (a.kind === 'ok' ? 's-ok' : 's-chg') + '">' + esc(a.kind === 'ok' ? W.stApproved : W.stChanges) + '</span>' : chosen ? '<span class="ps-rv-pftag">' + esc(Q.notChosen) + '</span>' : '';
+      var body = on ? answerUI(it) : '<div class="ps-rv-answer"><button type="button" class="ps-rv-btn" data-ok="' + k + '">' + esc(Q.ok) + '</button><button type="button" class="ps-rv-btn ghost" data-chg="' + k + '">' + esc(Q.chg) + '</button></div>';
+      return '<div class="ps-rv-pf' + (on ? ' on' : '') + (chosen && !on ? ' quiet' : '') + '"><div class="ps-rv-pfh"><b>' + esc(fill(Q.proof, { L: it.proof, shape: it.label })) + '</b>' + tag + '</div>' +
+        '<div class="ps-rv-stage">' + art(it) + '</div>' + body + '</div>'; }).join('');
+    return '<section class="ps-rv-ad ps-rv-setcard' + (chosen ? ' chg' : '') + '"><div class="ps-rv-adhead"><h2>' + esc(fill(Q.head, { shape: list[0].label, n: list.length })) + '</h2><span class="where">' + esc(W.where[u.shape] || '') + '</span></div>' +
+      '<p class="ps-rv-quiet ps-rv-setsub">' + esc(Q.sub) + '</p><div class="ps-rv-pfs s-' + esc(u.shape) + '">' + tiles + '</div></section>';
   }
   function header() {
     var p = (D && D.publisher) || {};
@@ -328,7 +340,7 @@
     var stOf = function (a) { return !a ? W.notYet : a.kind === 'ok' ? W.stApproved : ready(a) ? W.stChanges : W.describing; };
     var rows = units(D.items).map(function (u) {   // v1.0.9: one row a set
       if (!u.set) return '<li><span>' + esc(u.it.label) + '</span><span>' + esc(stOf(A[u.it.key])) + '</span></li>';
-      var pk = PICK[u.shape], pit = pk ? item(pk) : null;
+      var pk = PICK[u.shape] && A[PICK[u.shape]] ? PICK[u.shape] : '', pit = pk ? item(pk) : null;
       return '<li><span>' + esc(u.list[0].label) + '</span><span>' + esc(pit ? fill(W.set.barPick, { L: pit.proof, shape: pit.label }) + stOf(A[pk]) : W.set.notPicked) + '</span></li>'; }).join('');
     var hint = working ? W.hintWorking : rd.length ? '' : W.hintStart;
     var can = rd.length && !working && who.trim() && !sending;
@@ -533,6 +545,7 @@
       var t = e.target.closest('button'); if (!t) return; var d = t.dataset;
       if (apClick(t)) return;   // v1.0.3
       if (d.pick) { var pi = item(d.pick); if (pi && PICK[pi.shape] !== d.pick) { var old = PICK[pi.shape]; if (old) { if (rec && rec.key === old) stopRec(); delete A[old]; if (BOX === old) BOX = null; } PICK[pi.shape] = d.pick; render(); } return; }   // v1.0.9: one proof of a set
+      if (d.ok || d.chg) setPick(d.ok || d.chg);   // v1.0.11: one choice a set
       if (d.ok) { A[d.ok] = { kind: 'ok' }; render(); return; }
       if (d.chg) { A[d.chg] = { kind: 'chg', step: 'mic', like: '', change: '', said: '', typed: '', files: [], err: '' }; render(); return; }
       if (d.undo) { if (rec && rec.key === d.undo) stopRec(); delete A[d.undo]; if (BOX === d.undo) BOX = null; render(); return; }
