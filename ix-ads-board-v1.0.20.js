@@ -1,4 +1,9 @@
-// ix-ads-board-v1.0.19.js
+// ix-ads-board-v1.0.20.js
+// v1.0.20 (3 Dec 2026, Ad Maker Build S8 · Test 5) — CSS v1.0.20. SEND AGAIN ON A PROOF SENDS ITS WHOLE SET.
+//   Jeff (3 Dec): after taking an email back he had no way to send two proofs in one email again. Send again (or Send
+//   for approval) on a card named "… · Proof A/B/C/D" now sends every proof of that name still waiting (not sent, with
+//   the publisher, answered, or with the advertiser) in one email, in letter order; the pop-up shows each proof's
+//   picture. A card that is not a proof sends itself only, as before.
 // ============================================================
 // INBXIFY · ix-ads-board · the Ads board, shared by the Publisher Portal and the T-A Ads tab
 //
@@ -219,7 +224,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.19', CSS_VERSION = '1.0.18', FILE = 'ix-ads-board-v' + VERSION + '.js';
+  var VERSION = '1.0.20', CSS_VERSION = '1.0.20', FILE = 'ix-ads-board-v' + VERSION + '.js';
   var SH = ['banner', 'sidebar', 'splash', 'text'];                        // HC-P-PP8-8
   var MAKES = { banner: 1, sidebar: 1, splash: 1, text: 1 };   // v1.0.17 · HC-P-AMS7-2: the shapes Ad Maker makes
   var SHN = { banner: 'Banner', sidebar: 'Sidebar', splash: 'Splash', text: 'Text ad' };
@@ -614,26 +619,33 @@
         '<div>' + esc(X.withHead) + ' ' + esc(w.join(', ')) + '.</div>' + (li ? '<div class="gl">' + esc(X.left) + '</div><ul>' + li + '</ul>' : '') + '</div>';
     }
     // ── v1.0.15 · B2: Send for approval opens the shared approval email pop-up (ix-approval-mail), not a box in the card ──
+    var PROOF_NAME = / · Proof ([A-D])$/;                               // v1.0.20 · HC-P-AMS8-1 letters
+    function proofSet(f) {                                             // the waiting proofs that share this proof's name
+      var v = f.v, m = PROOF_NAME.exec(v.name || ''); if (!m) return [v];
+      var base = v.name.replace(PROOF_NAME, ''), waiting = { unsent: 1, needs: 1, answered: 1, adv: 1 };
+      var set = vOf(f.c, f.sh).filter(function (x) { var k = PROOF_NAME.exec(x.name || ''); return k && x.name.replace(PROOF_NAME, '') === base && (x.id === v.id || waiting[x.state]); });
+      return set.sort(function (a, b) { return PROOF_NAME.exec(a.name)[1] < PROOF_NAME.exec(b.name)[1] ? -1 : 1; });
+    }
     function openSend(id) {
       var f = findV(id); if (!f) return;
-      var X = W.ix.send, v = f.v, again = !!v.sent;
+      var X = W.ix.send, v = f.v, again = !!v.sent, set = proofSet(f), items = set.map(function (x) { return { adId: x.id, shape: f.sh }; });
       if (!(window.IxApprovalMail && IxApprovalMail.open)) { toast(X.missing, 'error', 'send'); return; }
       S.send = { id: id }; render();   // the card's button shows it is the one open
       IxApprovalMail.open({
         sub: SHN[f.sh] + ' · ' + (f.c.name || '') + ' · ' + (again ? fill(X.again, { name: v.sent.test ? v.sent.to : (v.sent.toName || v.sent.to), on: day(v.sent.sentAt) }) : X.first),
         load: function () {
-          return ctx.api('/ads/send-approval', { method: 'POST', body: { publisher: ctx.publisher.id, items: [{ adId: id, shape: f.sh }], to: 'publisher', preview: true }, label: X.loading })
+          return ctx.api('/ads/send-approval', { method: 'POST', body: { publisher: ctx.publisher.id, items: items, to: 'publisher', preview: true }, label: X.loading })
             .then(function (r) { if (!r.ok) throw new Error((r.json && r.json.error) || ('HTTP ' + r.status)); return r.json; });
         },
-        picture: function () { return v.picture || ''; },
+        picture: function (shape, L) { var i = L ? 'ABCD'.indexOf(L) : 0, x = set[i] || v; return x.picture || ''; },   // v1.0.20: the email letters the set in this order
         go: X.go,
         bar: function (to) { return fill(X.bar, { to: to }); },
         send: function (words) {
-          var body = { publisher: ctx.publisher.id, items: [{ adId: id, shape: f.sh }], to: words.to };
+          var body = { publisher: ctx.publisher.id, items: items, to: words.to };
           if (words.subject != null) body.subject = words.subject; if (words.message != null) body.message = words.message;
           return ctx.api('/ads/send-approval', { method: 'POST', body: body, label: X.going }).then(function (r) {
             if (!r.ok || !r.json || !r.json.mailId) throw new Error(fill(X.fail, { msg: (r.json && r.json.error) || ('HTTP ' + r.status) }));
-            delete S.took[id];
+            set.forEach(function (x) { delete S.took[x.id]; });
             var j = r.json, to = j.test ? j.sentTo : (j.sentToName || j.sentTo);
             load().then(render);
             return { head: fill(j.test ? X.doneTest : X.done, { to: to }), line: fill(X.doneLine, { until: day(j.until) }) };
