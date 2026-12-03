@@ -1,4 +1,5 @@
-/* ps-review-v1.0.10.css */
+/* ps-review-v1.0.11.css */
+/* v1.0.11 (2 Dec 2026, Ad Maker Build S8, Jeff's phone review of the approval page; ps-review v1.0.10): the publisher's logo is smaller (40 px, 32 px on a phone); the approval page is one column (no side panel), with the business name in sans serif and the ad types under it; the one Submit sits in a bar fixed along the bottom of the screen, on a phone too, and the page leaves room for it. Token values only. Nothing else changed. */
 /* v1.0.10 (2 Dec 2026, Ad Maker Build S8): proof sets and the client hop (ps-review v1.0.9). A set card holds its proofs side by side (.ps-rv-pfs, two to a row; one column on a phone), each proof card the same anatomy: head (Proof A, a state tag), picture stage, choices. A chosen proof wears the gold edge; a proof kept as not approved goes quiet. "Approve for future use" is a square tick, not a round choice. The publisher page gains the client card (.ps-rv-ask) and the "your client answered" note (.ps-rv-client). Token values only. Nothing above changed. */
 /* ============================================================
    INBXIFY · the advertiser review page (/review?t=…)
@@ -192,3 +193,19 @@
 .ps-rv-client ul{margin:0;padding-left:18px;font-size:var(--ix-fs-14)}
 .ps-rv-client li + li{margin-top:6px}
 @media (max-width:560px){.ps-rv-pfs{grid-template-columns:1fr}}
+/* ── v1.0.11 · a smaller logo; the approval page in one column with one bar at the bottom ── */
+.ps-rv-plate{height:40px}
+.ps-rv-plate img{height:40px}
+.ps-rv-brand{padding:14px 20px 10px}
+.ps-rv-main:has(.ps-rv-apcol){grid-template-columns:minmax(0,1fr);max-width:900px;padding-bottom:120px}
+.ps-rv-apwho{margin:2px 0 10px}
+.ps-rv-apwho b{display:block;font-family:Sen,Helvetica,Arial,sans-serif;font-size:var(--ix-fs-19);font-weight:700;line-height:1.25;color:var(--rv-ink)}
+.ps-rv-apwho span{display:block;font-family:Sen,Helvetica,Arial,sans-serif;font-size:var(--ix-fs-14);color:var(--rv-muted)}
+.ps-rv-apbar{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--rv-paper);border-top:1px solid var(--rv-rule);box-shadow:0 -6px 18px var(--rv-gold-glow);padding:12px 20px calc(12px + env(safe-area-inset-bottom,0px))}
+.ps-rv-apbarin{max-width:860px;margin:0 auto;display:flex;align-items:center;gap:16px}
+.ps-rv-apbar .what{flex:1 1 auto;min-width:0;font-size:var(--ix-fs-14)}
+.ps-rv-apbar .what b{font-size:var(--ix-fs-15)}
+.ps-rv-apbar .what .ps-rv-err{margin-top:4px}
+.ps-rv-apbar .acts{display:flex;align-items:center;gap:16px;flex:none}
+.ps-rv-apbar .ps-rv-btn{min-width:140px;text-align:center}
+@media (max-width:560px){.ps-rv-plate,.ps-rv-plate img{height:32px}.ps-rv-apbar{padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px))}.ps-rv-apbar .ps-rv-btn{min-width:110px;flex:none}}

@@ -1,6 +1,19 @@
-// ps-review-v1.0.9.js
+// ps-review-v1.0.10.js
 // ============================================================
 // INBXIFY · the advertiser review page (www.inbxify.com/review?t=<token>)
+//
+// v1.0.10 (2 Dec 2026, Ad Maker Build S8, Jeff's phone review of the approval page). CSS v1.0.11. THE PUBLISHER'S PAGE:
+//   · Header: "Ready for your OK" on its own line (serif); under it the business name, smaller and sans serif, and the ad
+//     types under that (e.g. "Banner A and B"). The publisher's logo is smaller (CSS).
+//   · The instructions say what must be done, and nothing obvious: "There are 2 banners here: Banner A and Banner B.
+//     Choose one to run now, or ask for changes on one." No "Nothing changes until you click Submit", no "Goes to
+//     inbxify when you click Submit".
+//   · Proofs are named by shape: Banner A, Banner B (not Proof A).
+//   · ONE Submit: the "Your decision" panel and every card's own Cancel and Submit are gone. A bar fixed along the bottom
+//     of the screen (on a phone too) holds "1 of 2 decided", a Cancel link once anything is chosen, and Submit, which
+//     lights up only when every ad (every set, by its one pick) has a choice. Deciding some now and the rest later is
+//     no longer offered.
+//   The client's page is unchanged.
 //
 // v1.0.9 (2 Dec 2026, Ad Maker Build S8): SEVERAL PROOFS OF ONE SHAPE, AND THE CLIENT'S HOP. CSS v1.0.10. Needs ix-sales v1.3.28.
 //   Rulings (Jeff, 2 Dec, canvas "Ad Maker S8 · Several proofs per shape", text and voice):
@@ -101,7 +114,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.9', FILE = 'ps-review-v' + VERSION + '.js';
+  var VERSION = '1.0.10', FILE = 'ps-review-v' + VERSION + '.js';
   var REC_MAX_MS = 4 * 60 * 1000;
   var BOX = null;                                                        // v1.0.2: which ad's message box is open                                        // HC-P-PP8-10
   var W = {                                                              // HC-P-PP8-9
@@ -154,14 +167,17 @@
     sendFail: 'Your answers did not send: {msg}',
     needName: 'Add your name to send.',
     // v1.0.9 · the client's page, a proof set
-    set: { head: '{shape} · pick one of {n} proofs', sub: 'Pick the one you like, then approve it or ask for changes on it.', proof: 'Proof {L}', pick: 'Pick this one', picked: 'Picked',
-      ledeSet: '{person} would like your OK. Where there are proofs, pick the one you like, then approve it or ask for changes.', barPick: 'Proof {L} · ', notPicked: 'Pick a proof' },
+    set: { head: '{shape} · pick one of {n}', sub: 'Pick the one you like, then approve it or ask for changes on it.', proof: '{shape} {L}',   // v1.0.10: Banner A pick: 'Pick this one', picked: 'Picked',
+      ledeSet: '{person} would like your OK. Where there are proofs, pick the one you like, then approve it or ask for changes.', barPick: '{shape} {L} · ', notPicked: 'Pick a proof' },
     closedH: 'This link is closed', closed: '{person} has already decided on these ads, or closed the link. You do not need to do anything.',
     // v1.0.3 · the publisher's approval page (an inbxify "Send for approval" link)
     ap: {
-      h1: 'Ready for your OK: {customer}', loading: 'Opening the ad\u2026',
-      lede: 'Choose what to do with {n}. Nothing changes until you click Submit.', one: 'this ad', many: 'each of these {n} ads',
-      ledeSmall: 'This link is only for you \u00b7 works until {until}.',
+      h1: 'Ready for your OK', loading: 'Opening the ad\u2026',   // v1.0.10: the business name and ad types sit under it
+      lede: 'Choose what to do with {n}.', one: 'this ad', many: 'each of these {n} ads',
+      ledeSet: 'There are {n} {shapes} here: {names}. Choose one to run now, or ask for changes on one.',   // v1.0.10
+      ledeOne: 'There is 1 ad here.', ledeMany: 'There are {n} ads here.',
+      ledeSmall: 'This link works until {until}.',
+      barLeft: '{done} of {n} decided', barReady: 'Every ad has a choice', barNone: 'Choose what to do with the ad',
       running: 'Running now', nothingRunning: 'No {shape} is running for {customer} now.',
       opts: {
         'approve-current': ['Approve and make current', 'It becomes the {shape} that runs for {customer}.', 'It replaces the {shape} running now.'],
@@ -177,7 +193,7 @@
       doneH: 'Thank you{name}.', doneNote: 'inbxify has your decision. You can close this page.',
       doneLine: { 'approve-current': '{shape}: approved, and it is the one that runs now', 'approve-hold': '{shape}: approved for future use', 'send-back': '{shape}: sent back with your note', 'not-approved': '{shape}: kept by inbxify, not approved' },
       // v1.0.9 · a proof set
-      set: { head: '{shape} · {n} proofs', sub: 'Choose one: make it current, or ask for changes on it. With one made current, you can also approve others for future use.', proof: 'Proof {L}',
+      set: { head: '{shape}', sub: '', proof: '{shape} {L}',   // v1.0.10: Banner A, Banner B
         cur: 'Approve and make current', curSub: 'It runs now, in place of the {shape} running now.', curSubNone: 'It becomes the {shape} that runs for {customer}.',
         chg: 'Ask for changes on this one', chgSub: 'Say what to change. inbxify fixes it and sends it again.',
         fut: 'Approve for future use', futSub: 'Optional. Ready to run later.',
@@ -267,15 +283,15 @@
   // v1.0.9 · proof sets: items grouped as they are listed; a set is two or more of one shape
   var PICK = {};                                                         // the client's page: shape → the picked item's key
   function units(items) { var out = [], seen = {}; items.forEach(function (it) { if ((it.setSize || 1) > 1) { if (seen[it.shape]) { seen[it.shape].list.push(it); return; } seen[it.shape] = { set: true, shape: it.shape, list: [it] }; out.push(seen[it.shape]); } else out.push({ set: false, it: it }); }); return out; }
-  function labelOf(it) { return (it.label || '') + (it.proof && (it.setSize || 1) > 1 ? ' \u00b7 ' + fill(W.set.proof, { L: it.proof }) : ''); }
+  function labelOf(it) { return it.proof && (it.setSize || 1) > 1 ? fill(W.ap.set.proof, { shape: it.label || '', L: it.proof }) : (it.label || ''); }   // v1.0.10: Banner A
   function setCard(u) {
     var Q = W.set, list = u.list, pk = PICK[u.shape], pit = pk ? item(pk) : null;
     var tiles = list.map(function (it) { var on = pk === it.key, k = esc(it.key);
-      return '<div class="ps-rv-pf' + (on ? ' on' : '') + '"><div class="ps-rv-pfh"><b>' + esc(fill(Q.proof, { L: it.proof })) + '</b>' + (on ? '<span class="ps-rv-state s-ok">' + esc(Q.picked) + '</span>' : '') + '</div>' +
+      return '<div class="ps-rv-pf' + (on ? ' on' : '') + '"><div class="ps-rv-pfh"><b>' + esc(fill(Q.proof, { L: it.proof, shape: it.label })) + '</b>' + (on ? '<span class="ps-rv-state s-ok">' + esc(Q.picked) + '</span>' : '') + '</div>' +
         '<div class="ps-rv-stage">' + art(it) + '</div><button type="button" class="ps-rv-btn' + (on ? '' : ' ghost') + '" data-pick="' + k + '"' + (on ? ' aria-pressed="true"' : '') + '>' + esc(on ? Q.picked : Q.pick) + '</button></div>'; }).join('');
     return '<section class="ps-rv-ad ps-rv-setcard' + (pit && A[pk] ? ' chg' : '') + '"><div class="ps-rv-adhead"><h2>' + esc(fill(Q.head, { shape: list[0].label, n: list.length })) + '</h2><span class="where">' + esc(W.where[u.shape] || '') + '</span></div>' +
       '<p class="ps-rv-quiet ps-rv-setsub">' + esc(Q.sub) + '</p><div class="ps-rv-pfs s-' + esc(u.shape) + '">' + tiles + '</div>' +
-      (pit ? '<div class="ps-rv-pfans"><b>' + esc(fill(Q.proof, { L: pit.proof })) + '</b>' + answerUI(pit) + '</div>' : '') + '</section>';
+      (pit ? '<div class="ps-rv-pfans"><b>' + esc(fill(Q.proof, { L: pit.proof, shape: pit.label })) + '</b>' + answerUI(pit) + '</div>' : '') + '</section>';
   }
   function header() {
     var p = (D && D.publisher) || {};
@@ -313,7 +329,7 @@
     var rows = units(D.items).map(function (u) {   // v1.0.9: one row a set
       if (!u.set) return '<li><span>' + esc(u.it.label) + '</span><span>' + esc(stOf(A[u.it.key])) + '</span></li>';
       var pk = PICK[u.shape], pit = pk ? item(pk) : null;
-      return '<li><span>' + esc(u.list[0].label) + '</span><span>' + esc(pit ? fill(W.set.barPick, { L: pit.proof }) + stOf(A[pk]) : W.set.notPicked) + '</span></li>'; }).join('');
+      return '<li><span>' + esc(u.list[0].label) + '</span><span>' + esc(pit ? fill(W.set.barPick, { L: pit.proof, shape: pit.label }) + stOf(A[pk]) : W.set.notPicked) + '</span></li>'; }).join('');
     var hint = working ? W.hintWorking : rd.length ? '' : W.hintStart;
     var can = rd.length && !working && who.trim() && !sending;
     return '<div id="ps-rv-bar"><div class="ps-rv-sidepanel" role="region" aria-label="' + esc(W.panelH) + '"><h3>' + esc(W.panelH) + '</h3><ul>' + rows + '</ul>' + (sendErr ? '<div class="ps-rv-err">' + esc(sendErr) + '</div>' : '') +
@@ -337,7 +353,7 @@
   }
   function apClientBanner() {
     var got = D.items.filter(function (it) { return it.client; }); if (!got.length) return '';
-    var C = W.ap.client, c0 = got[0].client, rows = got.map(function (it) { var c = it.client, pr = it.proof && (it.setSize || 1) > 1 ? 'Proof ' + it.proof + ' ' : '';
+    var C = W.ap.client, c0 = got[0].client, rows = got.map(function (it) { var c = it.client, pr = it.proof && (it.setSize || 1) > 1 ? it.label + ' ' + it.proof + ' ' : '';
       return '<li>' + esc(fill(c.answer === 'change' ? C.change : C.approve, { label: it.label, proof: pr })) + (c.answer === 'change' && (c.change || '').trim() ? '<br><span class="ps-rv-quiet">' + esc(C.changes + c.change.trim()) + '</span>' : '') + '</li>'; }).join('');
     return '<div class="ps-rv-client" role="status"><h3>' + esc(fill(C.h, { who: c0.by || 'Your client', on: day(c0.at) })) + '</h3><p>' + esc(C.sub) + '</p><ul>' + rows + '</ul></div>';
   }
@@ -374,11 +390,11 @@
           (isPick && a.act === 'send-back' ? '<div class="ps-rv-note"><label class="ps-rv-f" for="n-' + k + '">' + esc(P.noteLabel) + '</label><textarea id="n-' + k + '" data-apnote="' + k + '" placeholder="' + esc(P.notePh) + '" class="' + ((a.note || '').trim() ? 'chg' : '') + '">' + esc(a.note || '') + '</textarea></div>' : '') +
           '<button type="button" class="ps-rv-opt ps-rv-tick' + (a.act === 'approve-hold' ? ' on' : '') + '" role="checkbox" aria-checked="' + (a.act === 'approve-hold') + '" data-apset="' + k + '" data-v="approve-hold"' + (futOk || a.act === 'approve-hold' ? '' : ' disabled') + '><i aria-hidden="true"></i><span><b>' + esc(Q.fut) + '</b><small>' + esc(Q.futSub) + '</small></span></button></div>';
       }
-      return '<div class="ps-rv-pf' + (tk === 'cur' || tk === 'chg' || tk === 'fut' ? ' on' : '') + (tk === 'not' ? ' quiet' : '') + '"><div class="ps-rv-pfh"><b>' + esc(fill(Q.proof, { L: it.proof })) + '</b>' + tag + '</div><div class="ps-rv-stage">' + art(it) + '</div>' + opts + '</div>';
+      return '<div class="ps-rv-pf' + (tk === 'cur' || tk === 'chg' || tk === 'fut' ? ' on' : '') + (tk === 'not' ? ' quiet' : '') + '"><div class="ps-rv-pfh"><b>' + esc(fill(Q.proof, { L: it.proof, shape: it.label })) + '</b>' + tag + '</div><div class="ps-rv-stage">' + art(it) + '</div>' + opts + '</div>';
     }).join('');
-    var staged = !done && pick ? '<div class="ps-rv-picked ps-rv-staged"><span>' + esc(P.staged) + '</span><span class="ps-rv-stacts"><button type="button" class="ps-rv-cancel" data-apundo="' + esc(pick.key) + '">' + esc(P.cancel) + '</button><button type="button" class="ps-rv-btn" data-apsubmit="' + esc(pick.key) + '"' + (apState().can ? '' : ' disabled') + '>' + esc(apSending ? P.sending : P.send) + '</button></span></div>' + (sendErr ? '<div class="ps-rv-err" data-aperr="1">' + esc(sendErr) + '</div>' : '') : '';
+    var staged = '';   // v1.0.10: one Submit, in the bar at the bottom
     return '<section class="ps-rv-ad ps-rv-setcard' + (pick ? ' chg' : '') + '"><div class="ps-rv-adhead"><h2>' + esc(fill(Q.head, { shape: it0.label, n: list.length })) + '</h2><span class="where">' + esc(W.where[u.shape] || '') + '</span></div>' +
-      (done ? '' : '<p class="ps-rv-quiet ps-rv-setsub">' + esc(Q.sub) + '</p>') + cur + '<div class="ps-rv-pfs s-' + esc(u.shape) + '">' + cards + '</div>' + staged + '</section>';
+      cur + '<div class="ps-rv-pfs s-' + esc(u.shape) + '">' + cards + '</div>' + staged + '</section>';
   }
   function apFirst() { return ((D && D.publisher && D.publisher.person) || '').split(' ')[0]; }
   function apReady(a) { return !!a && !!a.act && (a.act !== 'send-back' || !!(a.note || '').trim()); }
@@ -394,40 +410,23 @@
         var o = P.opts[act], on = a && a.act === act, sub = fill(it.current && o[2] ? o[2] : o[1], { shape: low, customer: D.customer || '' });
         return '<button type="button" class="ps-rv-opt' + (on ? ' on' : '') + '" role="radio" aria-checked="' + (on ? 'true' : 'false') + '" data-apact="' + k + '" data-v="' + act + '"><i aria-hidden="true"></i><span><b>' + esc(o[0]) + '</b><small>' + esc(sub) + '</small></span></button>' +
           (on && act === 'send-back' ? '<div class="ps-rv-note"><label class="ps-rv-f" for="n-' + k + '">' + esc(P.noteLabel) + '</label><textarea id="n-' + k + '" data-apnote="' + k + '" placeholder="' + esc(P.notePh) + '" class="' + ((a.note || '').trim() ? 'chg' : '') + '">' + esc(a.note || '') + '</textarea></div>' : '');
-      }).join('') + '</div>' + (a && a.act ? '<div class="ps-rv-picked ps-rv-staged"><span>' + esc(P.staged) + '</span><span class="ps-rv-stacts"><button type="button" class="ps-rv-cancel" data-apundo="' + k + '">' + esc(P.cancel) + '</button><button type="button" class="ps-rv-btn" data-apsubmit="' + k + '"' + (apState().can ? '' : ' disabled') + '>' + esc(apSending ? P.sending : P.send) + '</button></span></div>' + (sendErr ? '<div class="ps-rv-err" data-aperr="1">' + esc(sendErr) + '</div>' : '') : '');
+      }).join('') + '</div>';   // v1.0.10: one Submit, in the bar at the bottom
     return '<section class="ps-rv-ad' + (a && a.act ? ' chg' : '') + '" aria-labelledby="h-' + k + '"><div class="ps-rv-adhead"><h2 id="h-' + k + '">' + esc(it.label) + '</h2><span class="where">' + esc(W.where[it.shape] || '') + '</span>' + st + '</div>' +
       '<div class="ps-rv-stage">' + art(it) + '</div>' + cur + body + '</section>';
   }
-  function apBar() {
-    var P = W.ap, open = D.items.filter(function (it) { return !it.decision; });
-    var S0 = apState(), picked = S0.picked, rdy = S0.rdy;
-    var rows = units(D.items).map(function (u) {   // v1.0.9: one row a set
-      if (!u.set) { var it = u.it, a = AP[it.key], st = it.decision ? P.st[it.decision] : !a || !a.act ? P.st.none : apReady(a) ? P.st[a.act] : P.st.needNote;
-        return '<li><span>' + esc(it.label) + '</span><span>' + esc(st || '') + '</span></li>'; }
-      var open = u.list.filter(function (x) { return !x.decision; }), pk = pickOf(open), dpk = u.list.filter(function (x) { return x.decision === 'approve-current' || x.decision === 'send-back'; })[0];
-      var st2 = dpk ? fill(P.set.stPick, { L: dpk.proof, what: P.st[dpk.decision] }) : pk ? (apReady(AP[pk.key]) ? fill(P.set.stPick, { L: pk.proof, what: P.st[AP[pk.key].act] }) : P.st.needNote) : P.set.stNone;
-      return '<li><span>' + esc(u.list[0].label) + '</span><span>' + esc(st2) + '</span></li>'; }).join('');
-    var can = S0.can;
-    var hint = !picked.length ? P.hintStart : rdy.length !== picked.length ? P.hintNote : picked.length < open.length ? P.left : '';
-    return '<div id="ps-rv-bar"><div class="ps-rv-sidepanel" role="region" aria-label="' + esc(P.panelH) + '"><h3>' + esc(P.panelH) + '</h3><ul>' + rows + '</ul>' + (sendErr ? '<div class="ps-rv-err">' + esc(sendErr) + '</div>' : '') +
-      '<div class="acts"><button type="button" class="ps-rv-cancel" id="ps-rv-apcancel"' + (picked.length ? '' : ' style="visibility:hidden"') + '>' + esc(P.cancel) + '</button><button type="button" class="ps-rv-btn" id="ps-rv-apsend"' + (can ? '' : ' disabled') + '>' + esc(apSending ? P.sending : P.send) + '</button></div>' +
-      (hint ? '<p class="hint">' + esc(hint) + '</p>' : '') + '</div></div>';
+  function apBar() {   // v1.0.10: one bar fixed along the bottom; Submit lights up when every ad has a choice
+    var P = W.ap, S0 = apState();
+    var what = S0.can ? P.barReady : S0.units === 1 && !S0.done ? P.barNone : fill(P.barLeft, { done: S0.done, n: S0.units });
+    return '<div id="ps-rv-bar" class="ps-rv-apbar" role="region" aria-label="' + esc(P.send) + '"><div class="ps-rv-apbarin"><div class="what"><b>' + esc(what) + '</b>' + (sendErr ? '<div class="ps-rv-err">' + esc(sendErr) + '</div>' : '') + '</div>' +
+      '<div class="acts">' + (S0.picked.length ? '<button type="button" class="ps-rv-cancel" id="ps-rv-apcancel">' + esc(P.cancel) + '</button>' : '') + '<button type="button" class="ps-rv-btn" id="ps-rv-apsend"' + (S0.can ? '' : ' disabled') + '>' + esc(apSending ? P.sending : P.send) + '</button></div></div></div>';
   }
-  // v1.0.7: one state for both Submits (the panel's and the chosen card's)
-  function apState() {
+  function apState() {   // v1.0.10: every ad needs a choice; a set needs its one pick
     var open = D.items.filter(function (it) { return !it.decision; });
     var picked = open.filter(function (it) { return AP[it.key] && AP[it.key].act; }), rdy = picked.filter(function (it) { return apReady(AP[it.key]); });
-    var setsOk = picked.every(function (it) { return (it.setSize || 1) < 2 || !!pickOf(sibsOf(it)); });   // v1.0.9: a touched set needs its one pick
-    return { open: open, picked: picked, rdy: rdy, can: !!rdy.length && rdy.length === picked.length && setsOk && !apSending };
+    var U = units(open), done = U.filter(function (u) { if (!u.set) return !!(AP[u.it.key] && apReady(AP[u.it.key])); var pk = pickOf(u.list); return !!(pk && apReady(AP[pk.key])); }).length;
+    return { open: open, picked: picked, rdy: rdy, units: U.length, done: done, can: U.length > 0 && done === U.length && rdy.length === picked.length && !apSending };
   }
-  function apRepaintBar() {
-    var b = root.querySelector('#ps-rv-bar'); if (b) b.outerHTML = apBar();
-    var st = apState(), P = W.ap;
-    root.querySelectorAll('[data-apsubmit]').forEach(function (x) { x.disabled = !st.can; x.textContent = apSending ? P.sending : P.send;
-      var row = x.closest('.ps-rv-staged'), e = row && row.nextElementSibling && row.nextElementSibling.matches('[data-aperr]') ? row.nextElementSibling : null;
-      if (sendErr && !e && row) { e = document.createElement('div'); e.className = 'ps-rv-err'; e.setAttribute('data-aperr', '1'); row.after(e); }
-      if (e) { if (sendErr) e.textContent = sendErr; else e.remove(); } });
-  }
+  function apRepaintBar() { var b = root.querySelector('#ps-rv-bar'); if (b) b.outerHTML = apBar(); }
   function apList(items, map) { return '<ul class="ps-rv-donelist">' + items.map(function (it) { return '<li>' + esc(fill(map[it.decision || it.action] || '', { shape: it.label || '' })) + (it.note ? '<br><span class="ps-rv-quiet">' + esc(it.note) + '</span>' : '') + '</li>'; }).join('') + '</ul>'; }
   function apMain() {
     var P = W.ap, p = (D && D.publisher) || {}, f = apFirst();
@@ -442,8 +441,13 @@
       var bad = (apResult.failed || []).map(function (z) { var it = item(z.adId + '|' + z.shape) || {}; return '<li class="bad">' + esc(fill(P.failLine, { shape: it.label ? labelOf(it) : z.shape, msg: z.error || '' })) + '</li>'; }).join('');
       return endCard(fill(P.doneH, { name: f ? ', ' + f : '' }), apList(okItems, P.doneLine) + (bad ? '<ul class="ps-rv-donelist">' + bad + '</ul>' : '') + '<p style="margin-top:12px!important">' + esc(P.doneNote) + '</p>', 'thanks');
     }
-    return '<div class="ps-rv-col"><h1>' + esc(fill(P.h1, { customer: D.customer || p.company || '' })) + '</h1><p class="ps-rv-lede">' + esc(fill(P.lede, { n: D.items.length === 1 ? P.one : fill(P.many, { n: D.items.length }) })) +
-      ' <small>' + esc(fill(P.ledeSmall, { until: day(D.until) })) + '</small></p>' + apClientBanner() + units(D.items).map(function (u) { return u.set ? apSetCard(u) : apCard(u.it); }).join('') + apAskCard() + '</div><aside class="ps-rv-aside">' + apBar() + '</aside>';   // v1.0.9
+    var U = units(D.items), types = U.map(function (u) { return u.set ? u.list[0].label + ' ' + u.list.map(function (x) { return x.proof; }).join(u.list.length === 2 ? ' and ' : ', ') : u.it.label; });   // v1.0.10
+    var lede = U.map(function (u) { if (!u.set) return ''; var low = u.list[0].label.toLowerCase();
+      return fill(P.ledeSet, { n: u.list.length, shapes: low + 's', names: u.list.map(function (x) { return fill(P.set.proof, { shape: x.label, L: x.proof }); }).join(u.list.length === 2 ? ' and ' : ', ') }); }).filter(Boolean);
+    var singles = U.filter(function (u) { return !u.set; }).length;
+    if (singles) lede.push(U.length === singles ? fill(P.lede, { n: singles === 1 ? P.one : fill(P.many, { n: singles }) }) : fill(P.lede, { n: singles === 1 ? 'the ' + U.filter(function (u) { return !u.set; })[0].it.label.toLowerCase() : fill(P.many, { n: singles }) }));
+    return '<div class="ps-rv-col ps-rv-apcol"><h1>' + esc(P.h1) + '</h1><div class="ps-rv-apwho"><b>' + esc(D.customer || p.company || '') + '</b><span>' + esc(types.join(' \u00b7 ')) + '</span></div>' +
+      '<p class="ps-rv-lede">' + esc(lede.join(' ')) + ' <small>' + esc(fill(P.ledeSmall, { until: day(D.until) })) + '</small></p>' + apClientBanner() + U.map(function (u) { return u.set ? apSetCard(u) : apCard(u.it); }).join('') + apAskCard() + '</div>' + apBar();
   }
   async function apSend() {
     var todo = D.items.filter(function (it) { return !it.decision && apReady(AP[it.key]); }); if (!todo.length || apSending) return;
@@ -466,7 +470,7 @@
     if (d.apcopy) { if (ASK && ASK.link && navigator.clipboard) navigator.clipboard.writeText(ASK.link).then(function () { ASK.copied = true; render(); }, function () {}); return true; }
     if (d.apundo) { var ui = item(d.apundo); if (ui && (ui.setSize || 1) > 1) sibsOf(ui).forEach(function (o) { delete AP[o.key]; }); else delete AP[d.apundo]; render(); return true; }
     if (t.id === 'ps-rv-apcancel') { AP = {}; sendErr = ''; render(); return true; }
-    if (t.id === 'ps-rv-apsend' || d.apsubmit) { apSend(); return true; }   // v1.0.6: the card's Submit too
+    if (t.id === 'ps-rv-apsend') { apSend(); return true; }   // v1.0.10: the one Submit   // v1.0.6: the card's Submit too
     return false;
   }
 

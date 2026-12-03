@@ -9,9 +9,9 @@
     "ix-tokens-v1.0.6.css",
     "ix-buttons-v1.0.7.css",
     "ix-form-controls-v1.2.0.css",
-    "ps-review-v1.0.10.css"
+    "ps-review-v1.0.11.css"
   ],
   "body": [
-    "ps-review-v1.0.9.js"
+    "ps-review-v1.0.10.js"
   ]
 }
