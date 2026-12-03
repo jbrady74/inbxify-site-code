@@ -1,4 +1,5 @@
-/* ps-review-v1.0.16.css */
+/* ps-review-v1.0.17.css */
+/* v1.0.17 (3 Dec 2026, Ad Maker Build S9; ps-review v1.0.17): a proof whose choice was cleared by a moved pick goes grey (its picture) and says "Choose again" until a choice is clicked. Token values only. */
 /* v1.0.16 (3 Dec 2026): no rule change; renamed with ps-review v1.0.16 (client words). */
 /* v1.0.15 (3 Dec 2026, Ad Maker Build S8; ps-review v1.0.15): the client page has no bottom bar; Send to Doug, Cancel and the "what is left" line sit in the name card. Token sizes only. */
 /* v1.0.14 (3 Dec 2026, Ad Maker Build S8; ps-review v1.0.14): the client page in one column with the name box under the ads and one bar fixed at the bottom; "Select one" over each set of choices, the choices indented a little. Token sizes only. */
@@ -239,3 +240,7 @@
 .ps-rv-clisend .what .hint{font-size:var(--ix-fs-13);color:var(--rv-muted);margin-top:2px}
 .ps-rv-clisend .acts{display:flex;align-items:center;gap:16px;flex:none}
 .ps-rv-clisend .ps-rv-btn{min-width:140px;text-align:center}
+
+/* v1.0.17 · a cleared proof asks again */
+.ps-rv-pf.again .ps-rv-stage{opacity:.45;filter:grayscale(1)}
+.ps-rv-againl{font-size:var(--ix-fs-14)!important;font-weight:700;color:var(--ix-salmon-ink);margin:12px 0 0!important}

@@ -1,0 +1,32 @@
+/* ix-celebrate-v1.0.0.css · the finish moment (with ix-celebrate-v1.0.0.js). Ad Maker Build S9, 3 Dec 2026.
+   Colours and sizes from ix-tokens only. Full screen, above every pop-up (ix-overlay is 99999). */
+.ix-cel { position: fixed; inset: 0; z-index: 100000; display: flex; align-items: center; justify-content: center; cursor: pointer; overflow: hidden; animation: ix-cel-in .25s ease-out both; }
+.ix-cel--out { animation: ix-cel-fade .3s ease-in forwards; }
+.ix-cel-veil { position: absolute; inset: 0; background: var(--ix-cream); opacity: .86; }
+.ix-cel-bits { position: absolute; inset: 0; pointer-events: none; }
+.ix-cel-bit { position: absolute; top: -20px; width: 10px; height: 16px; border-radius: 2px; animation: ix-cel-fall 2.3s cubic-bezier(.2,.6,.4,1) forwards; }
+.ix-cel-bit.dot { width: 8px; height: 8px; border-radius: 50%; }
+.ix-cel-bit.t0 { background: var(--ix-gold); }
+.ix-cel-bit.t1 { background: var(--ix-ok); }
+.ix-cel-bit.t2 { background: var(--ix-salmon); }
+.ix-cel-bit.t3 { background: var(--ix-blue); }
+.ix-cel-bit.t4 { background: var(--ix-gold-light); }
+.ix-cel-bit.t5 { background: var(--ix-teal-deep); }
+.ix-cel-mid { position: relative; display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 0 24px; text-align: center; }
+.ix-cel-ring { animation: ix-cel-pop .5s ease-out both; }
+.ix-cel-ring circle { fill: var(--ix-ok); }
+.ix-cel-tick { fill: none; stroke: var(--ix-surface); stroke-width: 10; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 90; stroke-dashoffset: 90; animation: ix-cel-draw .45s .35s ease-out forwards; }
+.ix-cel-title { font-family: var(--ix-font-display); font-size: var(--ix-fs-34); line-height: 1.1; color: var(--ix-teal-deep); opacity: 0; animation: ix-cel-rise .4s .55s ease-out forwards; }
+.ix-cel-sub { font-family: var(--ix-font-body); font-size: var(--ix-fs-17); color: var(--ix-teal-deep); opacity: 0; animation: ix-cel-rise .4s .65s ease-out forwards; }
+@keyframes ix-cel-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ix-cel-fade { to { opacity: 0; } }
+@keyframes ix-cel-fall { 0% { transform: translate3d(0, 0, 0) rotate(0deg); } 100% { transform: translate3d(var(--ix-cel-dx), 110vh, 0) rotate(var(--ix-cel-r)); } }
+@keyframes ix-cel-pop { 0% { transform: scale(.4); opacity: 0; } 60% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); opacity: 1; } }
+@keyframes ix-cel-draw { to { stroke-dashoffset: 0; } }
+@keyframes ix-cel-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .ix-cel, .ix-cel--out, .ix-cel-ring { animation: none; }
+  .ix-cel-bits { display: none; }
+  .ix-cel-tick { animation: none; stroke-dashoffset: 0; }
+  .ix-cel-title, .ix-cel-sub { animation: none; opacity: 1; }
+}
