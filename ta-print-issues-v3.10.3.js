@@ -1,4 +1,4 @@
-/* ta-print-issues-v3.10.2.js
+/* ta-print-issues-v3.10.3.js
    ════════════════════════════════════════════════════════════════
    INBXIFY T-A — PRINT ISSUES (the list; was "Print Issue Allocator")
    Companions: ta-print-issues-v3.2.0.css (unchanged)
@@ -6,6 +6,12 @@
                                            drafts strip; unchanged)
                ta-print-review-v1.5.4.js  (Print Issue · Intake Review)
                ta-cadence-board-v0.7.36.js (Print Issue · Allocator)
+
+   ── v3.10.3 (3 Dec 2026, ASF Rethink C1) — THE ADD PRINT ISSUE WINDOW, PROPERLY LAID OUT ──
+   Jeff (3 Dec): the window's formatting was "juvenile". It is now a compact 440px card in the Publisher Portal look:
+   title and one-line note stacked at the top, Name full width, Month and Year side by side on one grid at equal
+   heights, and a footer with the Cancel link and Add on the right. Its own classes (tpi-ai-*), so it no longer
+   borrows the upload window's. Nothing else changes. HARDCODING: none new.
 
    ── v3.10.2 (3 Dec 2026, ASF Rethink C1) — EVERY ISSUE SHOWS; BLANK ISSUES CAN COME OFF THE SCHEDULE ──
    Jeff (3 Dec) did not want "12 issues planned for 2026", "2 of 12 published issues parsed" or the Show next issue /
@@ -307,7 +313,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '3.10.2';
+  var VERSION = '3.10.3';
 
   /* v3.2.3 — the surface name, once. Read by headHtml() for both
      the canonical header and its fallback, and by the breadcrumb
@@ -1364,7 +1370,7 @@
     AI = { y: n.y, m: n.m, name: MONTHS[n.m] + ' ' + n.y, typed: false, busy: false, err: '' };
     var ov = document.createElement('div');
     ov.className = 'ix-overlay tpi-ai-ov';
-    ov.innerHTML = '<div class="ix-modal tpi-pz-modal" role="dialog" aria-modal="true" aria-label="Add print issue"></div>';
+    ov.innerHTML = '<div class="tpi-ai" role="dialog" aria-modal="true" aria-label="Add print issue"></div>';
     document.body.appendChild(ov);
     ov.addEventListener('click', onAiClick);
     ov.addEventListener('input', onAiInput);
@@ -1373,20 +1379,42 @@
     var f = ov.querySelector('[data-ai-name]'); if (f) f.focus();
   }
   function closeAi() { var ov = document.querySelector('.tpi-ai-ov'); if (ov) ov.parentNode.removeChild(ov); AI = null; }
+  var AI_CSS =
+    '.tpi-ai-ov{display:flex;align-items:center;justify-content:center}' +
+    '.tpi-ai{width:440px;max-width:calc(100vw - 32px);background:#fff;border-radius:12px;box-shadow:0 20px 50px rgba(34,37,43,.22);' +
+      'font-family:Sen,system-ui,sans-serif;color:#22252B;overflow:hidden}' +
+    '.tpi-ai-hd{padding:22px 24px 14px}' +
+    '.tpi-ai-t{margin:0;font-family:Newsreader,Georgia,serif;font-size:22px;font-weight:600;line-height:1.2;letter-spacing:-.01em}' +
+    '.tpi-ai-s{margin:4px 0 0;font-size:13px;color:#5A5E66}' +
+    '.tpi-ai-bd{padding:6px 24px 20px;display:grid;grid-template-columns:1fr 112px;gap:14px 12px}' +
+    '.tpi-ai-f{display:flex;flex-direction:column;gap:6px;min-width:0}.tpi-ai-f--w{grid-column:1 / -1}' +
+    '.tpi-ai-l{font-family:"Josefin Sans",Sen,sans-serif;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#5A5E66}' +
+    '.tpi-ai-i{box-sizing:border-box;width:100%;height:40px;padding:0 12px;border:1px solid #D9D2C3;border-radius:8px;background:#fff;' +
+      'font:inherit;font-size:14px;color:#22252B;outline:none}' +
+    '.tpi-ai-i:focus{border-color:#C4A35A;box-shadow:0 0 0 3px rgba(196,163,90,.2)}' +
+    'select.tpi-ai-i{appearance:none;-webkit-appearance:none;padding-right:32px;cursor:pointer;' +
+      'background:#fff url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2710%27 height=%276%27%3E%3Cpath d=%27M1 1l4 4 4-4%27 fill=%27none%27 stroke=%27%235A5E66%27 stroke-width=%271.5%27/%3E%3C/svg%3E") no-repeat right 12px center}' +
+    '.tpi-ai-err{grid-column:1 / -1;padding:8px 12px;border-radius:8px;background:#FBECEA;color:#A8322D;font-size:13px}' +
+    '.tpi-ai-ft{display:flex;align-items:center;justify-content:flex-end;gap:16px;padding:14px 24px;border-top:1px solid #EEE8DC;background:#FAF6EE}' +
+    '.tpi-ai-x{background:none;border:0;padding:0;font:inherit;font-size:13px;color:#5A5E66;text-decoration:underline;cursor:pointer}' +
+    '.tpi-ai-go{height:36px;padding:0 20px;border:0;border-radius:8px;background:#22252B;color:#fff;font:inherit;font-size:14px;font-weight:600;cursor:pointer}' +
+    '.tpi-ai-go:disabled{opacity:.5;cursor:default}';
   function renderAi() {
-    var m = document.querySelector('.tpi-ai-ov .ix-modal'); if (!m || !AI) return;
-    m.innerHTML = '<div class="ix-modal-head"><h3 class="ix-modal-title">Add print issue</h3>' +
-        '<div class="ix-modal-sub">Adds it to this title’s print schedule</div></div>' +
-      '<div class="ix-modal-body">' +
-        '<label class="tpi-pz-lab">Name</label><span class="tpi-pz-f"><input class="ix-picker-input" data-ai-name="1" value="' + esc(AI.name) + '" maxlength="60"></span>' +
-        '<div style="display:flex;gap:12px;margin-top:10px"><span style="display:flex;flex-direction:column"><label class="tpi-pz-lab">Month</label>' +
-          '<select class="ix-picker-input" data-ai-m="1" style="width:180px">' + MONTHS.map(function (mn, i) { return '<option value="' + i + '"' + (i === AI.m ? ' selected' : '') + '>' + mn + '</option>'; }).join('') + '</select></span>' +
-        '<span style="display:flex;flex-direction:column"><label class="tpi-pz-lab">Year</label>' +
-          '<input class="ix-picker-input" data-ai-y="1" inputmode="numeric" value="' + AI.y + '" style="width:100px"></span></div>' +
-        (AI.err ? '<div class="ix-modal-banner tpi-pz-warn">' + esc(AI.err) + '</div>' : '') +
+    var m = document.querySelector('.tpi-ai-ov .tpi-ai'); if (!m || !AI) return;
+    m.innerHTML = '<style>' + AI_CSS + '</style>' +
+      '<div class="tpi-ai-hd"><h3 class="tpi-ai-t">Add print issue</h3>' +
+        '<p class="tpi-ai-s">Adds it to this title’s print schedule.</p></div>' +
+      '<div class="tpi-ai-bd">' +
+        '<label class="tpi-ai-f tpi-ai-f--w"><span class="tpi-ai-l">Name</span>' +
+          '<input class="tpi-ai-i" data-ai-name="1" value="' + esc(AI.name) + '" maxlength="60"></label>' +
+        '<label class="tpi-ai-f"><span class="tpi-ai-l">Month</span>' +
+          '<select class="tpi-ai-i" data-ai-m="1">' + MONTHS.map(function (mn, i) { return '<option value="' + i + '"' + (i === AI.m ? ' selected' : '') + '>' + mn + '</option>'; }).join('') + '</select></label>' +
+        '<label class="tpi-ai-f"><span class="tpi-ai-l">Year</span>' +
+          '<input class="tpi-ai-i" data-ai-y="1" inputmode="numeric" maxlength="4" value="' + AI.y + '"></label>' +
+        (AI.err ? '<div class="tpi-ai-err">' + esc(AI.err) + '</div>' : '') +
       '</div>' +
-      '<div class="ix-modal-foot"><button type="button" class="ix-revert" data-ai-cancel="1">Cancel</button>' +
-        '<button type="button" class="ix-btn ix-btn--primary" data-ai-add="1"' + (AI.busy ? ' disabled' : '') + '>' + (AI.busy ? 'Adding…' : 'Add') + '</button></div>';
+      '<div class="tpi-ai-ft"><button type="button" class="tpi-ai-x" data-ai-cancel="1">Cancel</button>' +
+        '<button type="button" class="tpi-ai-go" data-ai-add="1"' + (AI.busy ? ' disabled' : '') + '>' + (AI.busy ? 'Adding…' : 'Add') + '</button></div>';
   }
   function onAiInput(e) {
     var t = e.target; if (!AI) return;
