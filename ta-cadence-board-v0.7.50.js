@@ -1,4 +1,13 @@
-/* ta-cadence-board-v0.7.49.js
+/* ta-cadence-board-v0.7.50.js
+   ── v0.7.50 (3 Dec 2026, ASF Rethink C1) — THE TICK BOX GETS ITS OWN COLUMN; ROWS ONE HEIGHT ──
+   Jeff, on v0.7.49 live: "unacceptable table display". The tick box had been squeezed into the 3% status cell beside
+   the rail mark, which crushed the mark into a dark sliver and set the box higher than the row's text. Now the tick
+   box has its own narrow first column (header blank), the status mark is back in its own cell exactly as before,
+   and every cell of a row is centred on one line, so the tick box, page number, type, title, plan chips, Asset
+   exists and Hide · Done sit on the same middle. The status mark in its own cell is now a round badge (same colours
+   and glyphs), so it no longer reads as a second tick box beside the real one. Every manifest row is the same height (64px), whether its type is
+   locked or still editable. Ad rows and band rows span the extra column. CSS stays v0.6.44 (rules injected).
+   HARDCODING: none new.
    ── v0.7.49 (3 Dec 2026, ASF Rethink C1, part 2b) — TICK SEVERAL STORIES, SEND THEM TO ONE PLAN ──
    Ruled (Jeff, 3 Dec): "a tick box where I could pick multiple stories" and put them into one issue (e.g. 125, or
    126). Every live row that can take a plan gets a tick box in its first cell, beside the rail mark. Ticking one or
@@ -2431,7 +2440,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.7.49';
+  var VERSION = '0.7.50';
   var TAG = '[cadence-board v' + VERSION + ']';
 
   var RAIL_PX = 44;           // D-CB-3 — matches the mockup lock
@@ -5293,7 +5302,7 @@
     var rows = '', shown = 0, lastBand = -1, lastGrp = -1;
     _cust = null;   /* v0.7.0 - re-read the customer list each pass */
     var ord = slateOrdered();
-    var SPAN = 7;   /* v0.7.7 - rail, pg, type, title, assignment, asset exists, hide */
+    var SPAN = 8;   /* v0.7.50 - tick, rail, pg, type, title, assignment, asset exists, hide · done */
     var nHidden = 0, nDone = 0;
     for (var hq = 0; hq < S.slate.length; hq++) {
       var bq = slateBand(S.slate[hq]);
@@ -5362,6 +5371,7 @@
         var PA = false;   /* v0.7.44 - live print ads are in ix-print-ads' own table */
         rows +=
           '<tr class="ixcb-sl-row ixcb-r--none ixcb-r--ad">' +
+            '<td class="ixcb-pk"></td>' +   /* v0.7.50 */
             '<td class="ixcb-st"><span class="ixcb-rail ixcb-rail--none"></span></td>' +
             '<td class="ixcb-sl-pg">' + pageBtn(r) + '</td>' +
             '<td class="ixcb-asn ixcb-typ-td' + (popOpen && S.slatePop.kind === 'typ' ? ' ixcb-asn--open' : '') + '">' +
@@ -5386,11 +5396,11 @@
       var canPick = band === 0 && !assignBlock(r), picked = canPick && !!S.slatePick[r.id];
       rows +=
         '<tr class="ixcb-sl-row ixcb-r--' + rail[0] + (picked ? ' ixcb-sl-row--pick' : '') + '">' +
-          '<td class="ixcb-st"><span class="ixcb-st-in">' +
+          '<td class="ixcb-pk">' +
             (canPick ? '<input type="checkbox" class="ixcb-pick" data-ixcb-pick="' + esc(r.id) + '"' + (picked ? ' checked' : '') +
-                       ' title="Tick to add this row to a plan with others" aria-label="Tick ' + esc(r.name) + '">' : '') +
-            '<span class="ixcb-rail ixcb-rail--' + rail[0] +
-            '" title="' + rail[2] + '">' + rail[1] + '</span></span></td>' +
+                       ' title="Tick to add this row to a plan with others" aria-label="Tick ' + esc(r.name) + '">' : '') + '</td>' +
+          '<td class="ixcb-st"><span class="ixcb-rail ixcb-rail--' + rail[0] +
+            '" title="' + rail[2] + '">' + rail[1] + '</span></td>' +
           '<td class="ixcb-sl-pg">' + pageBtn(r) + '</td>' +
           '<td class="ixcb-asn ixcb-typ-td' + (popOpen && S.slatePop.kind === 'typ' ? ' ixcb-asn--open' : '') + '">' +
             slateTypeEdit(r) + '</td>' +
@@ -5419,8 +5429,11 @@
      that silently does nothing. */
   /* v0.7.49 - TICK SEVERAL ROWS, ADD THEM TO ONE PLAN */
   var PICK_CSS =
-    '.ixcb-root .ixcb-st-in{display:inline-flex;align-items:center;justify-content:center;gap:4px}' +
-    '.ixcb-root .ixcb-pick{width:14px;height:14px;margin:0;cursor:pointer;accent-color:#C4A35A}' +
+    '.ixcb-root .ixcb-sl-tbl col.ixcb-c-pk{width:34px}' +
+    '.ixcb-root .ixcb-sl-tbl td.ixcb-pk,.ixcb-root .ixcb-sl-tbl th.ixcb-pk{text-align:center;padding:0 0 0 6px!important}' +
+    '.ixcb-root .ixcb-sl-tbl tr.ixcb-sl-row > td{height:64px;vertical-align:middle!important;box-sizing:border-box}' +
+    '.ixcb-root .ixcb-pick{display:block;margin:0 auto;width:14px;height:14px;cursor:pointer;accent-color:#C4A35A}' +
+    '.ixcb-root .ixcb-sl-tbl td.ixcb-st .ixcb-rail{width:18px;height:18px;border-radius:50%;font-size:10px}' +
     '.ixcb-root .ixcb-sl-row--pick > td{background:rgba(196,163,90,.08)}' +
     '.ixcb-root .ixcb-pickbar{display:flex;align-items:center;gap:12px;margin:0 0 10px;padding:8px 12px;border:2px solid #C4A35A;' +
       'border-radius:8px;background:#FAF6EE;font-size:13px;color:#22252B}' +
@@ -6015,14 +6028,14 @@
       slatePickBar() +   /* v0.7.49 */
       '<div class="ixcb-sl-tw"><table class="ixcb-sl-tbl" data-lanes="' + laneCount + '">' +
         '<colgroup>' +
-          '<col class="ixcb-c-st"><col class="ixcb-c-pg"><col class="ixcb-c-ty">' +
+          '<col class="ixcb-c-pk"><col class="ixcb-c-st"><col class="ixcb-c-pg"><col class="ixcb-c-ty">' +
           '<col class="ixcb-c-ttl">' +
           '<col class="ixcb-c-iss">' +
           '<col class="ixcb-c-ax">' +
           '<col class="ixcb-c-term">' +
         '</colgroup>' +
         '<thead><tr>' +
-          '<th class="ixcb-st"></th>' +
+          '<th class="ixcb-pk"></th><th class="ixcb-st"></th>' +
           '<th class="ixcb-sl-pg">Pg</th><th class="ixcb-typ-td">Type</th><th>Title</th>' +
           '<th>PubPlan Assignment</th>' +
           '<th class="ixcb-ax-td">Asset exists</th>' +
