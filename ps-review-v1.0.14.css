@@ -1,4 +1,5 @@
-/* ps-review-v1.0.13.css */
+/* ps-review-v1.0.14.css */
+/* v1.0.14 (3 Dec 2026, Ad Maker Build S8; ps-review v1.0.14): the client page in one column with the name box under the ads and one bar fixed at the bottom; "Select one" over each set of choices, the choices indented a little. Token sizes only. */
 /* v1.0.13 (3 Dec 2026, Ad Maker Build S8, Test 3; ps-review v1.0.13): a proof that is not the pick stays at full strength (no fading of the card or its picture); the client note and client card headings read in ink, not the site's heading orange. Token values only. Nothing else changed. */
 /* v1.0.12 (3 Dec 2026, Ad Maker Build S8; ps-review v1.0.12): the four choices on each proof of a set. On the client's page they stack as four full-width buttons in one column; a proof marked for deletion reads in red. Token values only. Nothing else changed. */
 /* v1.0.11 (2 Dec 2026, Ad Maker Build S8, Jeff's phone review of the approval page; ps-review v1.0.10): the publisher's logo is smaller (40 px, 32 px on a phone); the approval page is one column (no side panel), with the business name in sans serif and the ad types under it; the one Submit sits in a bar fixed along the bottom of the screen, on a phone too, and the page leaves room for it. Token values only. Nothing else changed. */
@@ -219,3 +220,12 @@
 /* ── v1.0.13 · no fading; headings in ink ── */
 .ps-rv-pf.quiet{opacity:1}
 .ps-rv-ask h3,.ps-rv-client h3{color:var(--rv-ink)!important}
+/* ── v1.0.14 · the client page in one column, one bar at the bottom; "Select one" and indented choices ── */
+.ps-rv-main:has(.ps-rv-clicol){grid-template-columns:minmax(0,1fr);max-width:900px;padding-bottom:130px}
+.ps-rv-namecard{background:var(--rv-paper);border:1px solid var(--rv-rule);padding:14px 18px;margin-top:18px}
+.ps-rv-namecard label{display:block;font-size:var(--ix-fs-13);font-weight:700;color:var(--rv-ink-2);margin:0 0 6px}
+.ps-rv-namecard input{width:100%;box-sizing:border-box}
+.ps-rv-clibar .what .hint{font-size:var(--ix-fs-13);color:var(--rv-muted);margin-top:2px}
+.ps-rv-pickone{font-size:var(--ix-fs-13)!important;font-weight:700;color:var(--rv-ink-2);margin:12px 0 6px!important}
+.ps-rv-answer.ps-rv-indent{padding-left:16px}
+@media (max-width:560px){.ps-rv-answer.ps-rv-indent{padding-left:12px}}

@@ -1,6 +1,13 @@
-// ps-review-v1.0.13.js
+// ps-review-v1.0.14.js
 // ============================================================
 // INBXIFY · the advertiser review page (www.inbxify.com/review?t=<token>)
+//
+// v1.0.14 (3 Dec 2026, Ad Maker Build S8). CSS v1.0.14.
+//   · The client's page takes the publisher page's layout: one column, the name box below the ads, and one bar fixed
+//     at the bottom of the screen ("1 of 2 decided", Cancel, Send to Doug). Send lights up only when every ad has a
+//     choice and the name is filled in. The side panel is gone.
+//   · "Select one" sits under each picture, above its choices, and the choices are indented a little (CSS).
+//   · Fix: typing a name no longer lit Send while a set was still without its pick (the name box used an older test).
 //
 // v1.0.13 (3 Dec 2026, Ad Maker Build S8, Test 3). CSS v1.0.13.
 //   · A proof that is not the pick is no longer faded (CSS): it stays at full strength; its tag says what happens to it.
@@ -137,7 +144,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.13', FILE = 'ps-review-v' + VERSION + '.js';
+  var VERSION = '1.0.14', FILE = 'ps-review-v' + VERSION + '.js';
   var REC_MAX_MS = 4 * 60 * 1000;
   var BOX = null;                                                        // v1.0.2: which ad's message box is open                                        // HC-P-PP8-10
   var W = {                                                              // HC-P-PP8-9
@@ -176,7 +183,9 @@
     barReady: '{parts}', barNone: 'Nothing ready to send', parts: { ok: '{n} approved', chg: '{n} with changes' },
     barWorking: 'Finish the change you are describing first.',
     barLeft: '{n} still without an answer. You can send now and {first} will see that.', barLeft1: '1 ad still without an answer. You can send now and {first} will see that.',
-    yourName: 'Your name', send: 'Send to {first}', sending: 'Sending\u2026',
+    yourName: 'Your name', pickOne: 'Select one',   // v1.0.14
+    cli: { left: '{done} of {n} decided', ready: 'Every ad has a choice', name: 'Add your name, then send', none: 'Choose what to do with the ad' },   // v1.0.14: the bottom bar
+    send: 'Send to {first}', sending: 'Sending\u2026',
     thanks: 'We have your answers{name}.',
     thanksLine: { approve: '{shape}: approved', change: '{shape}: changes asked for', none: '{shape}: no answer' },
     thanksNote: '{first} will be in touch. You can close this page.',
@@ -294,7 +303,7 @@
   }
   function answerUI(it) {   // v1.0.9: the answer part of a card, alone (a set's picked proof uses it)
     var a = A[it.key], k = esc(it.key), low = it.label.toLowerCase(), ans;
-    if (!a) ans = '<div class="ps-rv-answer"><button type="button" class="ps-rv-btn" data-ok="' + k + '">' + esc(W.approve) + '</button><button type="button" class="ps-rv-btn ghost" data-chg="' + k + '">' + esc(W.change) + '</button></div>';
+    if (!a) ans = '<p class="ps-rv-pickone">' + esc(W.pickOne) + '</p><div class="ps-rv-answer ps-rv-indent"><button type="button" class="ps-rv-btn" data-ok="' + k + '">' + esc(W.approve) + '</button><button type="button" class="ps-rv-btn ghost" data-chg="' + k + '">' + esc(W.change) + '</button></div>';
     else if (a.kind === 'ok') ans = '<div class="ps-rv-picked"><span><b>' + esc(fill(W.approved, { shape: low, first: first() })) + '</b></span><button type="button" class="ps-rv-cancel" data-undo="' + k + '">' + esc(W.cancel) + '</button></div>';
     else ans = panel(it);
     return ans;
@@ -320,7 +329,7 @@
     var tiles = list.map(function (it) { var on = chosen === it.key, k = esc(it.key), a = A[it.key], kd = a ? a.kind : chosen ? 'keep' : '';
       var tag = on ? '<span class="ps-rv-state ' + (a.kind === 'ok' ? 's-ok' : 's-chg') + '">' + esc(a.kind === 'ok' ? W.stApproved : W.stChanges) + '</span>' : kd === 'del' ? '<span class="ps-rv-pftag t-del">' + esc(Q.delT) + '</span>' : kd === 'keep' ? '<span class="ps-rv-pftag">' + esc(Q.keepT) + '</span>' : '';
       var b2 = function (attr, label, onv) { return '<button type="button" class="ps-rv-btn' + (onv ? '' : ' ghost') + '" ' + attr + '="' + k + '"' + (onv ? ' aria-pressed="true"' : '') + '>' + esc(label) + '</button>'; };
-      var body = on ? answerUI(it) : '<div class="ps-rv-answer ps-rv-four">' + b2('data-ok', Q.ok, false) + b2('data-chg', Q.chg, false) + b2('data-keep', Q.keep, kd === 'keep') + b2('data-del', Q.del, kd === 'del') + '</div>';
+      var body = on ? answerUI(it) : '<p class="ps-rv-pickone">' + esc(W.pickOne) + '</p><div class="ps-rv-answer ps-rv-four ps-rv-indent">' + b2('data-ok', Q.ok, false) + b2('data-chg', Q.chg, false) + b2('data-keep', Q.keep, kd === 'keep') + b2('data-del', Q.del, kd === 'del') + '</div>';
       return '<div class="ps-rv-pf' + (on ? ' on' : '') + (kd === 'keep' || kd === 'del' ? ' quiet' : '') + '"><div class="ps-rv-pfh"><b>' + esc(fill(Q.proof, { L: it.proof, shape: it.label })) + '</b>' + tag + '</div>' +
         '<div class="ps-rv-stage">' + art(it) + '</div>' + body + '</div>'; }).join('');
     return '<section class="ps-rv-ad ps-rv-setcard' + (chosen ? ' chg' : '') + '"><div class="ps-rv-adhead"><h2>' + esc(fill(Q.head, { shape: list[0].label, n: list.length })) + '</h2><span class="where">' + esc(W.where[u.shape] || '') + '</span></div>' +
@@ -348,28 +357,30 @@
       h += endCard(fill(W.thanks, { name: who ? ', ' + who.split(' ')[0] : '', first: f }), '<p>' + esc(fill(W.thanksNote, { first: f })) + '</p>', 'thanks');
     } else {
       var U = units(D.items), anySet = U.some(function (u) { return u.set; });   // v1.0.9
-      h += '<div class="ps-rv-col"><h1>' + esc(fill(W.h1, { title: D.title || p.company })) + '</h1><p class="ps-rv-lede">' + esc(fill(anySet ? W.set.ledeSet : W.lede, { person: p.person || p.company, company: p.company, n: D.items.length === 1 ? W.one : fill(W.many, { n: D.items.length }), first: f })) +
-        ' <small>' + esc(fill(W.ledeSmall, { until: day(D.until) })) + '</small></p>' + U.map(function (u) { return u.set ? setCard(u) : card(u.it); }).join('') + '</div><aside class="ps-rv-aside">' + renderBar() + '</aside>';
+      h += '<div class="ps-rv-col ps-rv-clicol"><h1>' + esc(fill(W.h1, { title: D.title || p.company })) + '</h1><p class="ps-rv-lede">' + esc(fill(anySet ? W.set.ledeSet : W.lede, { person: p.person || p.company, company: p.company, n: D.items.length === 1 ? W.one : fill(W.many, { n: D.items.length }), first: f })) +
+        ' <small>' + esc(fill(W.ledeSmall, { until: day(D.until) })) + '</small></p>' + U.map(function (u) { return u.set ? setCard(u) : card(u.it); }).join('') + nameCard() + '</div>' + renderBar();   // v1.0.14: one column, bar at the bottom
     }
     h += '</main>' + box() + '<div id="ps-rv-toast"></div>';
     var y = window.scrollY; root.innerHTML = h; window.scrollTo(0, y);
     if (BOX) { var ta = root.querySelector('#ps-rv-boxt'); if (ta && document.activeElement !== ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } }
   }
-  function renderBar() {
-    var keys = Object.keys(A), f = first();
-    var rd = keys.filter(function (k) { return ready(A[k]); }), working = keys.length - rd.length;
-    var stOf = function (a) { return !a ? W.notYet : a.kind === 'ok' ? W.stApproved : ready(a) ? W.stChanges : W.describing; };
-    var rows = units(D.items).map(function (u) {   // v1.0.9: one row a set
-      if (!u.set) return '<li><span>' + esc(u.it.label) + '</span><span>' + esc(stOf(A[u.it.key])) + '</span></li>';
-      var pk = PICK[u.shape] && A[PICK[u.shape]] ? PICK[u.shape] : '', pit = pk ? item(pk) : null;
-      return '<li><span>' + esc(u.list[0].label) + '</span><span>' + esc(pit ? fill(W.set.barPick, { L: pit.proof, shape: pit.label }) + stOf(A[pk]) : W.set.notPicked) + '</span></li>'; }).join('');
-    var noPick = units(D.items).filter(function (u) { return u.set && !(PICK[u.shape] && A[PICK[u.shape]] && (A[PICK[u.shape]].kind === 'ok' || A[PICK[u.shape]].kind === 'chg')) && (u.list.some(function (x) { return A[x.key]; })); });   // v1.0.12: a touched set needs its pick
-    var hint = working ? W.hintWorking : noPick.length ? fill(W.set.needPick, { shape: noPick[0].list[0].label.toLowerCase() }) : rd.length ? '' : W.hintStart;
-    var can = rd.length && !working && !noPick.length && who.trim() && !sending;
-    return '<div id="ps-rv-bar"><div class="ps-rv-sidepanel" role="region" aria-label="' + esc(W.panelH) + '"><h3>' + esc(W.panelH) + '</h3><ul>' + rows + '</ul>' + (sendErr ? '<div class="ps-rv-err">' + esc(sendErr) + '</div>' : '') +
-      '<div class="name"><label for="ps-rv-who">' + esc(W.yourName) + '</label><input type="text" id="ps-rv-who" autocomplete="name" value="' + esc(who) + '" class="' + (who ? 'chg' : '') + '" placeholder="' + esc(fill(W.namePh, { first: f })) + '"></div>' +
-      '<div class="acts"><button type="button" class="ps-rv-cancel" id="ps-rv-cancelall"' + (keys.length ? '' : ' style="visibility:hidden"') + '>' + esc(W.cancel) + '</button><button type="button" class="ps-rv-btn" id="ps-rv-send"' + (can ? '' : ' disabled') + '>' + esc(sending ? W.sending : fill(W.send, { first: f })) + '</button></div>' +
-      (hint ? '<p class="hint">' + esc(hint) + '</p>' : '') + '</div></div>';
+  function cliState() {   // v1.0.14: every ad needs an answer; a set needs its one pick
+    var U = units(D.items), keys = Object.keys(A), working = keys.filter(function (k) { return !ready(A[k]); }).length;
+    var isPick = function (k) { return A[k] && (A[k].kind === 'ok' || A[k].kind === 'chg'); };
+    var noPick = U.filter(function (u) { return u.set && !(PICK[u.shape] && isPick(PICK[u.shape])) && u.list.some(function (x) { return A[x.key]; }); });
+    var done = U.filter(function (u) { if (!u.set) return !!(A[u.it.key] && ready(A[u.it.key])); var pk = PICK[u.shape]; return !!(pk && isPick(pk) && ready(A[pk])); }).length;
+    var all = U.length > 0 && done === U.length && !working;
+    return { units: U.length, done: done, working: working, noPick: noPick, all: all, any: keys.length > 0, can: all && !!who.trim() && !sending };
+  }
+  function nameCard() {   // v1.0.14: the name box sits under the ads
+    return '<div class="ps-rv-namecard"><label for="ps-rv-who">' + esc(W.yourName) + '</label><input type="text" id="ps-rv-who" autocomplete="name" value="' + esc(who) + '" class="' + (who ? 'chg' : '') + '" placeholder="' + esc(fill(W.namePh, { first: first() })) + '"></div>';
+  }
+  function renderBar() {   // v1.0.14: one bar fixed along the bottom, as on the publisher's page
+    var S0 = cliState(), C = W.cli, f = first();
+    var what = S0.all ? (who.trim() ? C.ready : C.name) : S0.units === 1 && !S0.done ? C.none : fill(C.left, { done: S0.done, n: S0.units });
+    var hint = S0.working ? W.hintWorking : S0.noPick.length ? fill(W.set.needPick, { shape: S0.noPick[0].list[0].label.toLowerCase() }) : '';
+    return '<div id="ps-rv-bar" class="ps-rv-apbar ps-rv-clibar" role="region" aria-label="' + esc(W.panelH) + '"><div class="ps-rv-apbarin"><div class="what"><b>' + esc(what) + '</b>' + (hint ? '<div class="hint">' + esc(hint) + '</div>' : '') + (sendErr ? '<div class="ps-rv-err">' + esc(sendErr) + '</div>' : '') + '</div>' +
+      '<div class="acts">' + (S0.any ? '<button type="button" class="ps-rv-cancel" id="ps-rv-cancelall">' + esc(W.cancel) + '</button>' : '') + '<button type="button" class="ps-rv-btn" id="ps-rv-send"' + (S0.can ? '' : ' disabled') + '>' + esc(sending ? W.sending : fill(W.send, { first: f })) + '</button></div></div></div>';
   }
   function repaintBar() { var b = root.querySelector('#ps-rv-bar'); if (b) b.outerHTML = renderBar(); }
   function item(key) { return D.items.find(function (it) { return it.key === key; }); }
@@ -552,6 +563,7 @@
     inp.click();
   }
   async function send() {
+    if (!cliState().can) return;   // v1.0.14
     var keys = Object.keys(A).filter(function (k) { return ready(A[k]); }); if (!keys.length || !who.trim()) return;
     sending = true; sendErr = ''; repaintBar();
     var items = keys.map(function (k) { var a = A[k], it = item(k); return { adId: it.adId, shape: it.shape, answer: a.kind === 'ok' ? 'approve' : a.kind === 'keep' ? 'keep' : a.kind === 'del' ? 'delete' : 'change',   /* v1.0.12 */ like: a.like || '', change: a.change || '', said: a.said || '', files: a.files || [] }; });
@@ -585,7 +597,7 @@
     root.addEventListener('input', function (e) {
       var t = e.target, d = t.dataset || {};
       if (d.apnote) { var an = AP[d.apnote]; if (an) { an.note = t.value; t.classList.toggle('chg', !!t.value.trim()); apRepaintBar(); var sec = t.closest('.ps-rv-ad'), stt = sec && sec.querySelector('.ps-rv-state'); if (stt) { stt.textContent = apReady(an) ? W.ap.st[an.act] : W.ap.st.needNote; stt.className = 'ps-rv-state ' + (apReady(an) ? 's-ok' : 's-chg'); } } return; }   // v1.0.3
-      if (t.id === 'ps-rv-who') { who = t.value; t.classList.toggle('chg', !!who); var s = root.querySelector('#ps-rv-send'); if (s) { var rd = Object.keys(A).filter(function (k) { return ready(A[k]); }), working = Object.keys(A).length - rd.length; s.disabled = !(rd.length && !working && who.trim()); } return; }
+      if (t.id === 'ps-rv-who') { who = t.value; t.classList.toggle('chg', !!who); repaintBar(); return; }   // v1.0.14
       if (d.txt) { var a = A[d.txt]; a.typed = t.value; t.classList.toggle('chg', !!t.value); var b = root.querySelector('[data-done="' + CSS.escape(d.txt) + '"]'); if (b) b.disabled = !t.value.trim(); return; }
       if (d.like) { A[d.like].like = t.value; repaintBar(); return; }
       if (d.change) { A[d.change].change = t.value; var bb = root.querySelector('[data-done="' + CSS.escape(d.change) + '"]'); if (bb) bb.disabled = !t.value.trim(); return; }
