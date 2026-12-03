@@ -1,7 +1,13 @@
-/* ix-print-compare-v1.0.5.js */
+/* ix-print-compare-v1.0.6.js */
 /* ============================================================
-   ix-print-compare-v1.0.5.js
+   ix-print-compare-v1.0.6.js
    INBXIFY · ix component series · COMPARE WITH PRINT (full screen)
+
+   v1.0.6 (2 Dec 2026, A5b Test 1) — THE REAL PAGE THROUGH OUR OWN ADDRESS. The Data Worker gives the article's
+     address on the title's own domain (www.wyckoffliving.com), and that domain refuses to be shown in another
+     site's frame (Content-Security-Policy frame-ancestors 'self'). The same page is loaded at the same path on
+     this page's own address (www.inbxify.com/articles-blog-posts/<slug>), which can be framed and read. If it
+     does not draw the article there, the simple view is shown, as before.
 
    v1.0.5 (2 Dec 2026, A5b, Jeff: "Is the article a true rendering of what it looks like online?") — THE RIGHT
      SIDE IS THE REAL ARTICLE PAGE. Ruled: Article page shows the title's live article page, as the form's
@@ -131,8 +137,8 @@
   'use strict';
   if (window.IxPrintCompare) return;
 
-  var VERSION = '1.0.5';
-  var FILE = 'ix-print-compare-v1.0.5.js';
+  var VERSION = '1.0.6';
+  var FILE = 'ix-print-compare-v1.0.6.js';
   var TAG = '[ix-print-compare v' + VERSION + ']';
 
   var HC = {
@@ -1162,6 +1168,10 @@
           paint();
         })();
       });
+      try {   // v1.0.6: the same path on this page's own address (a title domain will not be framed)
+        var u0 = new URL(w.url, location.href);
+        if (u0.origin !== location.origin) w.url = location.origin + u0.pathname + u0.search;
+      } catch (e) {}
       fr.src = w.url;
       return;
     }
