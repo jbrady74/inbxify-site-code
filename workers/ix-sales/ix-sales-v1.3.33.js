@@ -1,5 +1,8 @@
-// ix-sales-v1.3.32.js
+// ix-sales-v1.3.33.js
 // INBXIFY · Cloudflare Worker · ix-sales
+//
+// v1.3.33 (3 Dec 2026, Ad Maker Build S8 · Test 5b) — THE PROOF-SET EMAIL MATCHES THE FOUR CHOICES. Its words still
+//   offered "approve others for future use", which the publisher's page no longer has on a set (ruled 3 Dec). Words only.
 //
 // v1.3.32 (3 Dec 2026, Ad Maker Build S8, Step 2) — DELETE NEVER TAKES A PICTURE SOMETHING ELSE USES.
 //   Ruling (Jeff, 3 Dec): delete keeps any picture row that an article, event or listing uses, as it keeps one another
@@ -588,7 +591,7 @@
 //           month falls back to the calendar month end.
 // ============================================================
 
-const VERSION = '1.3.32';
+const VERSION = '1.3.33';
 // v1.3.16 the obligations table sections, in order (HC-P-PP14-1)
 const SECTIONS = [{ key: 'needs', label: 'Needs you' }, { key: 'running', label: 'Running now' }, { key: 'later', label: 'Starting later' }, { key: 'ended', label: 'Ended' }];
 // v1.3.7 · CUSTOMERS slugs that make up a customer's brand record (HC-P-AMB1-1)
@@ -1819,10 +1822,10 @@ const APPROVAL_WORDS = {
   subject: (o) => o.proofs ? capFirst(o.what) + ' for ' + o.customer + ' are ready for your OK'   // v1.3.28: a proof set
     : (o.count === 1 ? 'An ad' : o.count + ' ads') + ' for ' + o.customer + ' ' + (o.count === 1 ? 'is' : 'are') + ' ready for your OK',
   hello: (first) => first ? 'Hi ' + first + ',' : 'Hello,',
-  lede: (o) => o.proofs ? 'There are ' + o.what + ' for ' + o.customer + (o.title ? ' for ' + o.title : '') + '. Choose the one to run now. You can also approve others for future use.'
+  lede: (o) => o.proofs ? 'There are ' + o.what + ' for ' + o.customer + (o.title ? ' for ' + o.title : '') + '. Approve the one to run, or the one to use with changes first.'
     : (o.count === 1 ? 'The new ' + o.shapes + ' for ' + o.customer + ' is' : 'New ads for ' + o.customer + ' (' + o.shapes + ') are') + ' ready' + (o.title ? ' for ' + o.title : '') + '. Take a look and tell us what to do with ' + (o.count === 1 ? 'it' : 'each one') + '.',
   choices: 'You can approve it and make it the ad that runs, approve it for future use, or send it back with a note.',
-  choicesSet: 'Any proof you do not approve is kept by inbxify and not used. If none is right, ask for changes on the closest one. You can also send the proofs to your client to pick first.',   // v1.3.28
+  choicesSet: 'Any other proof is kept and not used, unless you choose to delete it. You can also send the proofs to your client to pick first.',   // v1.3.33   // v1.3.28
   button: 'Review and decide', until: (d) => 'The link needs no login and works until ' + d + '.',
   signoff: 'inbxify',
   byInbxify: (login) => 'inbxify for the publisher' + (login ? ' \u00b7 ' + login : ''),
