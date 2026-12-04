@@ -1,5 +1,29 @@
-// ix-sales-v1.3.34.js
+// ix-sales-v1.3.35.js
 // INBXIFY · Cloudflare Worker · ix-sales
+//
+// v1.3.35 (3 Dec 2026, Ad Maker Build S10) — JOB NUMBERS, AND EXISTING ADS RENAMED TO THE NEW FORMAT. Rulings (Jeff, 3 Dec):
+//   a job number like BA-005 is one running count per publisher per shape code (BA banner, SB sidebar, SPL splash,
+//   TXA text ad), kept on the server, never repeating, handed out when a job starts. Saved ads are named
+//   "BA-005 · Dec 3, 2026 · Got Rubbish" (· Proof A when the ad is one of a set); the date is the day of the first save
+//   and never changes. The existing ADS rows are renamed, numbered oldest first.
+//   1 · POST /ads/job-number { publisher, shape } → { jobNo: "BA-006", code, n }. The count lives in D1 (table
+//       job_numbers, schema v1.8.0) through the IX_DB binding (the ix-content database): one statement adds one and
+//       reads it back, so two jobs started at the same moment never share a number. KV could not promise that.
+//   2 · POST /ads/job-numbers/seed { publisher } → { seeded, renamed, now }. Once per publisher, before its first
+//       number: every ADS row of its customers (house ads apart) not yet in the new format gets one, oldest first per
+//       shape. Rows of one proof set (same customer, shape and name before " · Proof A–D", saved within 30 minutes of
+//       the set's first row) share one number. The count then starts after the highest. The new name is
+//       "<code>-<nnn> · <day of the first row, IX_CONFIG.timeZone> · <customer's name now>[ · Proof X]". Webflow
+//       renames go 100 rows a call; only rows that were already published are published again (a draft stays a draft).
+//       What was renamed is kept in job_number_seeds.report_json. /ads/job-number seeds first by itself, so a number
+//       can never be handed out before the publisher's old rows are numbered.
+//   3 · A seed already running for the publisher (another tab) answers 503 "being set up"; Ad Maker asks again.
+//       A seed left half-done for over 5 minutes is taken over.
+//   NEEDS: the IX_DB D1 binding on this Worker (the ix-content database), with schema v1.8.0's two tables.
+//   HARDCODING (provisional ids for the HC delta)
+//   · HC-P-AMS10-1  JOB_CODES banner BA, sidebar SB, splash SPL, text TXA (mirrors ta-admaker NAME_CODES, HC-P-AMS4-3)
+//   · HC-P-AMS10-2  JOB_PAD 3 digits (BA-001; BA-1000 after 999); SEED_SET_MIN 30; SEED_STALE_MIN 5
+//   · HC-P-AMS10-3  the date in a renamed row's name uses IX_CONFIG.timeZone, else America/New_York
 //
 // v1.3.34 (3 Dec 2026, Ad Maker Build S9) — GET /ads ANSWERS EACH TITLE'S SHAPE BUNDLES. Ruling (Jeff, 3 Dec): Ad Maker's
 //   Saved screen offers "Make the sidebar next" only when the title's TITLES-ADMIN `shape-bundles` pairs the saved shape
@@ -597,7 +621,7 @@
 //           month falls back to the calendar month end.
 // ============================================================
 
-const VERSION = '1.3.34';
+const VERSION = '1.3.35';
 // v1.3.16 the obligations table sections, in order (HC-P-PP14-1)
 const SECTIONS = [{ key: 'needs', label: 'Needs you' }, { key: 'running', label: 'Running now' }, { key: 'later', label: 'Starting later' }, { key: 'ended', label: 'Ended' }];
 // v1.3.7 · CUSTOMERS slugs that make up a customer's brand record (HC-P-AMB1-1)
@@ -707,6 +731,8 @@ export default {
       if (p === '/ads/delete' && m === 'POST') return run.out(await deleteAd(run, await run.body()), 200);                 // v1.3.12
       if (p === '/ads/send-approval' && m === 'POST') return run.out(await sendApproval(run, await run.body()), 200);   // v1.3.9
       if (p === '/ads/ask' && m === 'POST') return run.out(await ask(run, await run.body()), 200);           // v1.3.0
+      if (p === '/ads/job-number' && m === 'POST') return run.out(await jobNumber(run, await run.body()), 200);           // v1.3.35
+      if (p === '/ads/job-numbers/seed' && m === 'POST') return run.out(await jobSeed(run, await run.body()), 200);    // v1.3.35
       if (id[1] === 'ads' && id[3] === 'decide' && m === 'POST') return run.out(await decide(run, id[2], await run.body()), 200);   // v1.3.0
       if (p === '/pool' && m === 'GET') return run.out(await pool(run, url), 200);
       if (p === '/products' && m === 'GET') return run.out(await products(run, url), 200);
@@ -1934,6 +1960,106 @@ async function versionsFor(run, customerIds) {                        // { custo
     Object.assign(out, j.customers || {});
   }
   return out;
+}
+
+// ── v1.3.35 · JOB NUMBERS (Ad Maker Build S10) ──────────────────────────────────────────────────────────────────
+const JOB_CODES = { banner: 'BA', sidebar: 'SB', splash: 'SPL', text: 'TXA' };   // HC-P-AMS10-1
+const JOB_PAD = 3, SEED_SET_MIN = 30, SEED_STALE_MIN = 5;                          // HC-P-AMS10-2
+const JOB_NEW = /^(BA|SB|SPL|TXA)-(\d{3,}) · /;
+const JOB_PROOF = / · Proof ([A-D])$/;
+function jobDb(run) {
+  const db = run.env.IX_DB;
+  if (!db || typeof db.prepare !== 'function') throw httpErr(500, 'The IX_DB binding (the ix-content D1 database) is not set on this Worker, so job numbers cannot be counted.');
+  return db;
+}
+function jobNoOf(code, n) { return code + '-' + String(n).padStart(JOB_PAD, '0'); }
+function jobDay(run, iso) {                                             // HC-P-AMS10-3
+  const tz = run.cfg.timeZone || 'America/New_York';
+  try { return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: tz }); }
+  catch (e) { return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' }); }
+}
+async function jobNumber(run, b) {
+  const sc = await scope(run, b && b.publisher);
+  const code = JOB_CODES[String((b && b.shape) || '')];
+  if (!code) throw httpErr(400, 'shape must be banner, sidebar, splash or text.');
+  const seed = await jobSeedCore(run, sc);
+  const now = new Date().toISOString();
+  const r = await jobDb(run).prepare('INSERT INTO job_numbers (publisher_id, code, last, updated_at) VALUES (?, ?, 1, ?) ON CONFLICT (publisher_id, code) DO UPDATE SET last = last + 1, updated_at = excluded.updated_at RETURNING last')
+    .bind(sc.publisherId, code, now).first();
+  const n = r && Number(r.last);
+  if (!n) throw httpErr(502, 'D1 did not answer with the new number.');
+  return { ok: true, jobNo: jobNoOf(code, n), code, n, seeded: seed.now ? { renamed: seed.renamed } : null };
+}
+async function jobSeed(run, b) {
+  const sc = await scope(run, b && b.publisher);
+  return Object.assign({ ok: true }, await jobSeedCore(run, sc));
+}
+async function jobSeedCore(run, sc) {
+  const db = jobDb(run), pub = sc.publisherId, now = new Date().toISOString();
+  const row = await db.prepare('SELECT started_at, done_at, renamed FROM job_number_seeds WHERE publisher_id = ?').bind(pub).first();
+  if (row && row.done_at) return { seeded: true, renamed: Number(row.renamed) || 0, now: false };
+  if (row) {
+    const age = Date.now() - new Date(row.started_at).getTime();
+    if (age < SEED_STALE_MIN * 60000) throw httpErr(503, 'Job numbers are being set up for this publisher (its existing ads are being renamed). Try again in a moment.');
+    const took = await db.prepare('UPDATE job_number_seeds SET started_at = ? WHERE publisher_id = ? AND started_at = ? AND done_at IS NULL').bind(now, pub, row.started_at).run();
+    if (!took || !took.meta || !took.meta.changes) throw httpErr(503, 'Job numbers are being set up for this publisher. Try again in a moment.');
+  } else {
+    const ins = await db.prepare('INSERT INTO job_number_seeds (publisher_id, started_at) VALUES (?, ?) ON CONFLICT (publisher_id) DO NOTHING').bind(pub, now).run();
+    if (!ins || !ins.meta || !ins.meta.changes) throw httpErr(503, 'Job numbers are being set up for this publisher. Try again in a moment.');
+  }
+  let rep;
+  try { rep = await jobRename(run, sc); }
+  catch (e) { await db.prepare('DELETE FROM job_number_seeds WHERE publisher_id = ? AND done_at IS NULL').bind(pub).run().catch(() => null); throw e; }
+  const stmts = Object.keys(rep.highest).map(code => db.prepare('INSERT INTO job_numbers (publisher_id, code, last, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT (publisher_id, code) DO UPDATE SET last = MAX(last, excluded.last), updated_at = excluded.updated_at')
+    .bind(pub, code, rep.highest[code], now));
+  stmts.push(db.prepare('UPDATE job_number_seeds SET done_at = ?, renamed = ?, report_json = ? WHERE publisher_id = ?').bind(new Date().toISOString(), rep.rows.length, JSON.stringify(rep.rows).slice(0, 900000), pub));
+  await db.batch(stmts);
+  return { seeded: true, renamed: rep.rows.length, now: true, highest: rep.highest };
+}
+async function jobRename(run, sc) {
+  const C = run.cfg.collections;
+  const ids = await customerIds(run, sc);
+  const [custRows, versions] = await Promise.all([run.listAll(C.customers), versionsFor(run, ids)]);
+  const custName = new Map(custRows.map(c => [c.id, String(fd(c).name || '').trim()]));
+  const used = {}, highest = {}, todo = [];
+  Object.keys(JOB_CODES).forEach(k => { used[JOB_CODES[k]] = new Set(); highest[JOB_CODES[k]] = 0; });
+  const seen = new Set(), rows = [];
+  Object.keys(versions).forEach(cid => {
+    const v = versions[cid] || {}, vs = v.versions || {};
+    SHAPE_KEYS.forEach(shape => { (vs[shape] || []).forEach(x => {
+      const key = x.id + '|' + shape; if (seen.has(key)) return; seen.add(key);
+      rows.push({ id: x.id, name: String(x.name || ''), shape, customer: cid, createdOn: x.createdOn || '', draft: !!x.draft });
+    }); });
+  });
+  rows.forEach(r => { const m = JOB_NEW.exec(r.name); if (!m) return; const n = Number(m[2]); used[m[1]].add(n); if (n > highest[m[1]]) highest[m[1]] = n; });
+  const old = rows.filter(r => !JOB_NEW.test(r.name) && JOB_CODES[r.shape]).sort((a, b) => String(a.createdOn).localeCompare(String(b.createdOn)) || a.id.localeCompare(b.id));
+  const jobs = [], open = {};
+  old.forEach(r => {
+    const pm = JOB_PROOF.exec(r.name), base = pm ? r.name.replace(JOB_PROOF, '') : null;
+    const k = r.customer + '|' + r.shape + '|' + base, t = new Date(r.createdOn || 0).getTime();
+    const g = base !== null ? open[k] : null;
+    if (g && t - g.t0 <= SEED_SET_MIN * 60000) { g.rows.push(r); return; }
+    const ng = { shape: r.shape, customer: r.customer, t0: t, first: r.createdOn, rows: [r] };
+    jobs.push(ng); if (base !== null) open[k] = ng;
+  });
+  jobs.forEach(g => {
+    const code = JOB_CODES[g.shape];
+    let n = 0; do { n++; } while (used[code].has(n));
+    used[code].add(n); if (n > highest[code]) highest[code] = n;
+    const no = jobNoOf(code, n), day = g.first ? jobDay(run, g.first) : jobDay(run, new Date().toISOString());
+    const who = custName.get(g.customer) || 'Customer';
+    g.rows.forEach(r => { const pm = JOB_PROOF.exec(r.name);
+      todo.push({ id: r.id, draft: r.draft, from: r.name, to: no + ' · ' + day + ' · ' + who + (pm && g.rows.length > 1 ? ' · Proof ' + pm[1] : '') }); });
+  });
+  const coll = C.ads;
+  for (let i = 0; i < todo.length; i += 100) {
+    const part = todo.slice(i, i + 100);
+    await run.wf('/collections/' + coll + '/items', { method: 'PATCH', body: { items: part.map(t => ({ id: t.id, fieldData: { name: t.to } })) } });
+    const live = part.filter(t => !t.draft).map(t => t.id);
+    if (live.length) await run.publish(coll, live);
+  }
+  Object.keys(highest).forEach(k => { if (!highest[k]) delete highest[k]; });
+  return { rows: todo.map(t => ({ id: t.id, from: t.from, to: t.to })), highest };
 }
 
 // ── PUBLISHER REVIEWS rows ──

@@ -1,4 +1,5 @@
-/* ta-admaker-v4.12.20.css */
+/* ta-admaker-v4.12.21.css */
+/* v4.12.21 CSS (3 Dec 2026, Ad Maker Build S10 · job numbers, ta-admaker v4.12.63): the job tab leads with the job number (.am-jno, large) and the customer small after it (.am-jcu); the "BA-006 is back from Canva" moment before Check (.am-back), full screen over the page, about 2.6 s, a click ends it, no animation under reduce motion. Appended at the end; token values only. */
 /* v4.12.20 CSS (2 Dec 2026, Ad Maker Build S8 · Test 1): on Check, a proof's main picture now fills its stage. Jeff's Test 1 screenshot showed it drawn about 300 px wide, smaller than its own phone view (a page-level image rule won). A banner fills the stage width; a sidebar or splash fills its height (at most 320 px). Nothing else changed. */
 /* v4.12.19 CSS (2 Dec 2026, Ad Maker Build S8 · Step 1): THE PROOF CARDS ON CHECK (ta-admaker v4.12.56). With two or more Canva pages, each page is one proof card in one row of equal cards (.am-pfs, two to a row): head (Proof A · Canva page 1, a green "Runs now" pill when Approve and make current is picked), the picture filling its stage, the phone view, then Send and Hold as two equal buttons. A card marked Send has a teal edge; a held card is dashed and quiet. Gold stays for edits. Token values only. Nothing above changed. */
 /* v4.12.18 CSS (2 Dec 2026, Ad Maker Build S7, after Test 31): an open 01 row drew as a pale oval with a dashed green outline, from the page's own rule for the class "open". The open row is now .ta-ads-nsr-open, and every 01 row and its details panel are pinned square: no radius, no outline, no shadow, plain borders. Nothing else changed. */
@@ -1306,3 +1307,15 @@ button.am-step.done:hover, section.publisher-wrapper button.am-step.done:hover {
 /* ── v4.12.20 · the proof picture fills its stage ── */
 .am-pfpic img, section.publisher-wrapper .am-pfpic img { width: 100% !important; max-width: 100% !important; height: auto !important; }
 .am-pfs.s-sidebar .am-pfpic img, .am-pfs.s-splash .am-pfpic img, section.publisher-wrapper .am-pfs.s-sidebar .am-pfpic img, section.publisher-wrapper .am-pfs.s-splash .am-pfpic img { width: auto !important; height: 320px !important; max-height: 320px !important; }
+
+/* v4.12.21 · job numbers (Ad Maker Build S10) */
+.am-tabb .nm.jn { display: flex; align-items: baseline; gap: 8px; }
+.am-tabb .am-jno { flex: none; font: 700 var(--ix-fs-16) var(--am-body); color: var(--am-ink); }
+.am-tabb .am-jcu { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 500 var(--ix-fs-12) var(--am-body); color: var(--am-mid); }
+.am-back { position: fixed; inset: 0; z-index: var(--ix-z-modal); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: color-mix(in srgb, var(--ix-cream) 92%, transparent); cursor: pointer; animation: amBackVeil 2.6s ease forwards; }
+.am-back .chip { background: var(--am-teal); color: var(--ix-white); border-radius: 14px; padding: 14px 34px; font: 500 calc(var(--ix-fs-30) * 2)/1 var(--ix-font-display); animation: amBackPop .45s ease-out both; }
+.am-back .is { font: 500 var(--ix-fs-30)/1.2 var(--ix-font-display); color: var(--am-ink); }
+.am-back .sub { font: 500 var(--ix-fs-16) var(--am-body); color: var(--am-mid); }
+@keyframes amBackVeil { 0% { opacity: 0; } 12% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes amBackPop { 0% { transform: scale(.6); opacity: 0; } 70% { transform: scale(1.05); opacity: 1; } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .am-back, .am-back .chip { animation: none; } }
