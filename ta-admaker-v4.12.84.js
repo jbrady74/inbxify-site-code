@@ -1,4 +1,31 @@
-/* ta-admaker-v4.12.81.js
+/* ta-admaker-v4.12.84.js
+   v4.12.84 (4 Dec 2026, Ad Maker Build S12 · build C) — CSS stays v4.12.25. Built on S11b's v4.12.83. THE OTHER WAYS IN.
+     Ruled S11 step 3 (4 Dec): every way into the asset form for an ad goes through Ad Maker; house ads stay on the form.
+     · TaAdMaker.newAd(): opens the Ads tab, Ad Maker, and a new job on Start (Asset Library → Ads → + New; Studio's
+       create menu → Ad).
+     · TaAdMaker.startFinished({ custId, shape, picture, name }) now opens the Ads tab first (it assumed it was open),
+       waits for the customer list, and when no shape is given picks the one the picture fits (Canvas; Intake bundles).
+     · TaAdMaker.openAd(adId): a saved ad opens on Check under its own number, as Finish this ad does (Asset Workbench
+       → Edit; Asset Library → Edit on an ad). A house ad (house-kind set, or Ad Type "House Ad") opens the asset form
+       as before; an ad with no customer says so.
+     Hardcoding (provisional): HC-P-AMS12-5 WAYIN_WORDS.
+   v4.12.83 (4 Dec 2026, Ad Maker Build S11b · Test 2) — CSS v4.12.25. Built on S12's v4.12.82. SET UP, TIDIED.
+     Jeff's screenshot of Set up:
+     · the word boxes were tall with a drag handle (the page's own textarea rule won); CSS v4.12.25 makes each box one
+       line high, growing only when the words wrap, with no handle;
+     · a piece read "IMG___Got Rubbish …": Set up now uses the same tidy name as Start (pieceName0(), shared);
+     · the gold bar's line was cut off at the left: it is shorter ("Page 1 · 5 lines, 1 piece · page 2 · the ad, 700 × 235").
+   v4.12.82 (4 Dec 2026, Ad Maker Build S12 · B3) — CSS stays v4.12.24. THE JOB-NUMBER SAFETY NET (ruled S11, 4 Dec).
+     An ad Ad Maker opens that has no job number (made in the Webflow editor or by Make) quietly gets the publisher's next
+     number for its shape, and its name is rewritten with its own first-save date ("BA-012 · Nov 18, 2026 · Got Rubbish").
+     · Where: Finish this ad (one ad or a proof set: the set shares one number), a saved text ad, Edit in Canva on a saved
+       ad (a fix into the same row), a sent-back fix, and Rebuild in Canva. Each asks ix-sales v1.3.36
+       POST /ads/job-number/assign { publisher, shape, adIds } once; the tab, Check's "Saved as" line and the page's copy
+       of the row take the new name at once, and the Task list is read again.
+     · Before v4.12.82 such a job was handed a fresh number on its tab while the ad kept its old name (two names for one
+       ad). A job that opened an existing ad now never asks /ads/job-number; only new ads do.
+     · Needs ix-sales v1.3.36. If ix-sales cannot give the number, one red notice says why, and the job carries on unnumbered.
+     Hardcoding (provisional): HC-P-AMS12-4 JOB_SAFE_WORDS. Built on S11b’s v4.12.81.
    v4.12.81 (4 Dec 2026, Ad Maker Build S11b · Test 2) — CSS stays v4.12.24. Built on S12's v4.12.80. SET UP OPENS AGAIN.
      Jeff: "Next: set up for Canva is a dead button"; the console showed "afterRender" over 100,000 times. Set up started
      the match-sheet read and queued a redraw as an after-drawing job (later(render)). The after-drawing list was run
@@ -1546,7 +1573,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.81', CSS_FILE = 'ta-admaker-v4.12.24.css';
+  var VERSION = '4.12.84', CSS_FILE = 'ta-admaker-v4.12.25.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.2 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -1679,6 +1706,7 @@
   function finToPicture() { if (!cust() || !S.shape) return; finOf(); finClickDefault(); go('picture'); }
   function finPut(job, cv, im, o) {
     cv.img = im; cv.blob = o.blob || null; cv.fc = null; cv.pages = null;
+    if (!job.shape && job.mode === 'finished') withS(job, function () { ['banner', 'sidebar', 'splash'].some(function (sh) { S.shape = sh; cv.img = im; cv.fin = { w: im.naturalWidth || im.width || 0, h: im.naturalHeight || im.height || 0 }; if (finVerdict().ok) return true; S.shape = ''; return false; }); });   // v4.12.84: no shape given: the one the picture fits
     cv.fin = { name: o.name || FIN_WORDS.fromLink, from: o.from, link: o.link || '', linkTyped: o.link || '', type: o.type || '', w: im.naturalWidth || im.width || 0, h: im.naturalHeight || im.height || 0, loading: false, err: '' };
     job.touched = true; render();
   }
@@ -1756,9 +1784,43 @@
   function finExt() { var cv = S.canva || {}, F = cv.fin || {}, t = (cv.blob && cv.blob.type) || F.type || '', m = /(png|jpe?g|webp|gif)/i.exec(t) || /\.(png|jpe?g|webp|gif)(\?|$)/i.exec(F.link || ''); return m ? '.' + m[1].toLowerCase().replace('jpeg', 'jpg') : '.png'; }
   function finMime() { var e = finExt().slice(1); return 'image/' + (e === 'jpg' ? 'jpeg' : e); }
   function finUpload(fname) { var cv = S.canva || {}; return cv.blob ? upload(cv.blob, fname) : uploadUrl(cv.fin.link, fname); }
-  function startFinished(o) {   // v4.12.80: Canvas and Intake (build C) open the finished-ad path with the picture filled in
-    o = o || {}; A.tab = 'maker'; try { adsShowTab(); } catch (e) { log('startFinished tab', e); }
+  // ── v4.12.84 · S12 build C: the other ways in ──
+  var WAYIN_WORDS = { noMaker: 'Ad Maker did not open on this page.', noCust: 'This ad has no customer on its ADS row, so Ad Maker cannot open it. Set its customer first.', noAd: 'That ad is not on this page’s list of ads. Click Refresh on the Ads tab and try again.', readFail: 'The ads could not be read: {why}' };   // HC-P-AMS12-5
+  function adsGo(then, custId) {   // the Ads tab with Ad Maker open and mounted; then() once the customer list (and custId) is there
+    var lk = document.querySelector('.w-tab-link[data-w-tab="Ads"]'); if (lk) lk.click();
     setTimeout(function () {
+      try { adsMount(); } catch (e) { log('adsGo mount', e); }
+      A.tab = 'maker'; if (A.page !== 'tabs') { A.page = 'tabs'; try { adsRender(); } catch (e) { log('adsGo render', e); } }
+      try { adsShowTab(); } catch (e) { log('adsGo tab', e); }
+      var n = 0;
+      (function wait() {
+        var ok = mount();
+        if (ok && (custId ? custById(custId) : CUST.length)) { then(); return; }
+        if (n++ < 40) { setTimeout(wait, 150); return; }
+        if (ok) then(); else toast(WAYIN_WORDS.noMaker, 'err');
+      })();
+    }, 0);
+  }
+  function newAd() { adsGo(function () { openJob({ id: 'new-' + (++newN), custId: '' }); }); }
+  function isHouseAd(fd) { return !!(fd && (fd['house-kind'] || /^house/i.test(String(optName('add-type', fd['add-type']) || '')))); }
+  function openAd(adId) {   // Asset Workbench → Edit, Asset Library → Edit: a saved ad, on Check, as Finish this ad
+    var go = function () {
+      var it = (S.ads || []).filter(function (x) { return x.id === adId; })[0];
+      if (!it) { toast(WAYIN_WORDS.noAd, 'err'); return; }
+      var fd = it.fieldData || {};
+      if (isHouseAd(fd)) { if (window.InbxASF && InbxASF.open) InbxASF.open({ mode: 'edit', assetType: 'ad', assetId: adId, articleId: adId }); return; }   // house ads stay on the asset form (ruled S11)
+      var cid = adCustomerId(fd), sh = adShapeOf(fd);
+      if (!cid) { toast(WAYIN_WORDS.noCust, 'err'); return; }
+      adsGo(function () {
+        var c = custById(cid) || { id: cid, name: 'Customer' };
+        adsAction({ kind: 'finish', customer: c, shape: sh || 'banner', version: { id: adId, name: fd.name || '', picture: sh === 'text' ? '' : picOf(fd, sh || 'banner') } });
+      }, cid);
+    };
+    if (S.ads) go(); else loadAds().then(go, function (e) { toast(fillW(WAYIN_WORDS.readFail, { why: (e && e.message) || String(e) }), 'err'); });
+  }
+  function startFinished(o) {   // v4.12.80: Canvas and Intake (build C) open the finished-ad path with the picture filled in
+    o = o || {};
+    adsGo(function () {   // v4.12.84: the Ads tab first
       if (!mount()) { toast('Ad Maker is not on this page, so the finished ad cannot open here.', 'err'); return; }
       var c = o.custId ? CUST.filter(function (x) { return x.id === o.custId; })[0] : null, sh = /^(banner|sidebar|splash)$/.test(o.shape || '') ? o.shape : '';
       if (o.custId && !c) toast('That customer is not in Ad Maker’s list. Pick the customer on Start.', 'err');
@@ -1767,7 +1829,7 @@
         if (c && sh) { finClickDefault(); S.screen = 'picture'; } else S.screen = 'start';
         render(); finFrom(o.picture, o.name);
       });
-    }, 0);
+    }, o.custId);
   }
   var PARTS_WORDS = { title: 'Parts to put in', sub: 'as many as you like \u00b7 kept on the customer for every job', look: 'A look to follow', lookSub: 'one ad, or none \u00b7 Read takes its layout, colours, fonts and wording',
     how: 'How it\u2019s made', howSub: 'decides which questions follow', following: 'Following', noLookYet: 'Nothing yet. Pick one ad, or No look.', noLook: 'No look: Read is skipped. The logo, colours and parts come from the customer.',
@@ -2191,11 +2253,42 @@
   function jobNosFor(shapes) { var u = []; shapes.forEach(function (x) { if (u.indexOf(x) < 0) u.push(x); }); return Promise.all(u.map(function (x) { return jobNoGet(x); })); }
   function jobNoAuto() {   // a job past Start with a shape gets its number; a fix takes the number of the ad it fixes
     if (!S.sel) return; S.jobNos = S.jobNos || {};
-    if ((S.screen === 'fix' || S.screen === 'fixdone') && S.fix) { if (!S.jobNos[S.fix.shape]) { var fx = jobNoOfName(adNameNow(S.fix.adId, S.fix.name)); if (fx) S.jobNos[S.fix.shape] = fx; } return; }
-    var cv = S.canva || {};
+    if ((S.screen === 'fix' || S.screen === 'fixdone') && S.fix) { if (!S.jobNos[S.fix.shape]) { var fx = jobNoOfName(adNameNow(S.fix.adId, S.fix.name)); if (fx) S.jobNos[S.fix.shape] = fx; else jobNoEnsure(S.fix.shape, [S.fix.adId]); } return; }   // v4.12.82
+    var cv = S.canva || {}, ex0 = cv.existing, tx0 = S.txa && S.txa.existing;
+    if (S.shape && S.jobNos[S.shape]) return;
+    if (ex0 && S.shape) { var en = jobNoOfName(adNameNow(ex0.adId, ex0.name)); if (en) S.jobNos[S.shape] = en; else jobNoEnsure(S.shape, ex0.set && ex0.set.length ? ex0.set : [ex0.adId]); return; }   // v4.12.82: a saved ad keeps (or is given) its own number
+    if (S.shape === 'text' && tx0) { var tn = jobNoOfName(adNameNow(tx0.id, tx0.name)); if (tn) S.jobNos.text = tn; else jobNoEnsure('text', [tx0.id]); return; }
+    if (S.replaceAd && S.replaceAd.id && S.shape) { if (S.replaceAd.no) S.jobNos[S.shape] = S.replaceAd.no; else jobNoEnsure(S.shape, [S.replaceAd.id]); return; }
     if (!S.shape || S.screen === 'start' || cv.busy || S.jobNos[S.shape] || S.jobNoErr) return;
-    if (cv.fromVersion) { var fv = jobNoOfName(adNameNow(cv.fromVersion.id, cv.fromVersion.name)); if (fv) { S.jobNos[S.shape] = fv; return; } }
+    if (cv.fromVersion) { var fv = jobNoOfName(adNameNow(cv.fromVersion.id, cv.fromVersion.name)); if (fv) S.jobNos[S.shape] = fv; else jobNoEnsure(S.shape, [cv.fromVersion.id]); return; }   // v4.12.82: never a fresh number for a fix
     jobNoGet(S.shape).catch(function (e) { toast(fillW(JOB_WORDS.fail, { why: (e && e.message) || String(e) }), 'err'); });
+  }
+  // ── v4.12.82 · S12 B3 · the safety net: an ad opened with no number gets one (ix-sales /ads/job-number/assign) ──
+  var JOB_SAFE_WORDS = { fail: 'This ad has no job number, and ix-sales could not give it one: {why}' };   // HC-P-AMS12-4
+  var JN_SAFE = { busy: {}, fail: {} };
+  function jobNoEnsure(sh, ids) {   // ids: the ADS rows the job opened (a proof set shares one number)
+    ids = (ids || []).filter(function (x) { return /^[0-9a-f]{24}$/.test(x || ''); });
+    var k = ids.join(','), job = S, pub = pagePublisher();
+    if (!ids.length || !NAME_CODES[sh] || !pub || JN_SAFE.busy[k] || JN_SAFE.fail[k]) return;
+    JN_SAFE.busy[k] = 1;
+    salesCall('/ads/job-number/assign', { publisher: pub, shape: sh, adIds: ids }, 'Job number').then(function (j) {
+      delete JN_SAFE.busy[k];
+      if (!j || !j.jobNo) throw new Error('ix-sales answered no number.');
+      job.jobNos = job.jobNos || {}; job.jobNos[sh] = j.jobNo;
+      jobNamesLocal(job, j.names || {});
+      log('job number given', { ads: k, jobNo: j.jobNo, already: !!j.already });
+      render(); if (window.IxAdsTab) IxAdsTab.refresh();
+    }).catch(function (e) { delete JN_SAFE.busy[k]; JN_SAFE.fail[k] = (e && e.message) || String(e); toast(fillW(JOB_SAFE_WORDS.fail, { why: JN_SAFE.fail[k] }), 'err'); });
+  }
+  function jobNamesLocal(job, names) {   // the new names, everywhere this page holds the old ones
+    (S.ads || []).forEach(function (it) { if (names[it.id] && it.fieldData) it.fieldData.name = names[it.id]; });
+    var cv = job.canva || {}, ex = cv.existing;
+    if (ex && names[ex.adId]) ex.name = names[ex.adId];
+    (cv.pages || []).forEach(function (q) { if (q.adId && names[q.adId]) q.name = names[q.adId]; });
+    if (cv.fromVersion && names[cv.fromVersion.id]) cv.fromVersion.name = names[cv.fromVersion.id];
+    if (job.txa && job.txa.existing && names[job.txa.existing.id]) job.txa.existing.name = names[job.txa.existing.id];
+    if (job.fix && names[job.fix.adId]) job.fix.name = names[job.fix.adId];
+    if (job.replaceAd && names[job.replaceAd.id]) { job.replaceAd.name = names[job.replaceAd.id]; job.replaceAd.no = jobNoOfName(job.replaceAd.name); }
   }
   function jobRenamed(n) { toast(fillW(JOB_WORDS.renamed, { n: n }), 'ok'); loadAds().then(render); if (window.IxAdsTab) IxAdsTab.refresh(); }
   function jobSeedOnce() {   // once per page: the publisher's existing ADS rows get their numbers (ix-sales does it once ever)
@@ -2539,6 +2632,7 @@
     return h;
   }
   // v4.12.78 · one look: the newest pick wins; a saved piece is a part, never a look
+  function pieceName0(n, c) { var t = String(n || '').replace(/^IMG_+/i, ''), cn = String((c || {}).name || ''); [cn + ' - ', cn.replace(/\s+/g, '-') + '-', cn + '-'].forEach(function (pre) { if (pre.length > 2 && t.toLowerCase().indexOf(pre.toLowerCase()) === 0) t = t.slice(pre.length); }); return t.replace(/\.(png|jpe?g|webp|gif)$/i, '') || 'Picture'; }   // v4.12.83
   function oneLook() { S.srcs = (S.srcs || []).filter(function (r) { return r.kind !== 'piece'; }); if (S.srcs.length > 1) S.srcs = S.srcs.slice(-1); }
   function partsOf() { if (!S.parts || S.parts.cust !== S.custId) S.parts = { cust: S.custId, logo: true, logoLight: false, pics: {}, words: { phone: true, website: true, email: true }, adding: false }; return S.parts; }
   function partsCount() { var c = cust() || {}, P = partsOf(), k = 0; if (c.logo && P.logo) k++; if (c.logoLight && P.logoLight) k++;
@@ -2548,7 +2642,7 @@
     var tile = function (grp, key, img, name, from, on, checker) { return '<button type="button" class="am-st am-part' + (on ? ' on' : '') + (img === null ? ' am-pword' : '') + '" data-act="partTick" data-k="' + grp + '" data-v="' + esc(key) + '" title="' + esc(name) + '"><span class="ck">' + (on ? '\u2713' : '') + '</span>' + (img === null ? '' : '<span class="bx' + (checker ? ' checker' : '') + '">' + (img ? '<img src="' + esc(img) + '" alt="">' : '<i></i>') + '</span>') + '<b>' + esc(name) + '</b><small>' + esc(from) + '</small></button>'; };
     var grp = function (k, body) { return '<div class="am-pgrp"><div class="k">' + esc(k) + '</div><div class="am-strip">' + body + '</div></div>'; };
     var logos = (c.logo ? tile('logo', 'logo', c.logo, PARTS_WORDS.logo, PARTS_WORDS.custFile, P.logo, true) : '') + (c.logoLight ? tile('logo', 'logoLight', c.logoLight, PARTS_WORDS.lightLogo, PARTS_WORDS.custFile, P.logoLight, true) : '');
-    var pname = function (n) { var t = String(n || '').replace(/^IMG_+/i, ''), cn = String(c.name || ''); [cn + ' - ', cn.replace(/\s+/g, '-') + '-', cn + '-'].forEach(function (pre) { if (pre.length > 2 && t.toLowerCase().indexOf(pre.toLowerCase()) === 0) t = t.slice(pre.length); }); return t.replace(/\.(png|jpe?g|webp|gif)$/i, '') || 'Picture'; };
+    var pname = function (n) { return pieceName0(n, c); };   // v4.12.83: shared with Set up
     var pics = ps.map(function (q) { return tile('pic', q.id, q.url, pname(q.name), / - cut \d+/i.test(q.name) ? PARTS_WORDS.cut : PARTS_WORDS.added, !!P.pics[q.id]); }).join('');   // v4.12.79
     var add = '<button type="button" class="am-st am-padd" data-act="partAdd"' + (P.adding ? ' disabled' : '') + '><b>' + esc(P.adding ? PARTS_WORDS.adding : PARTS_WORDS.addPic) + '</b><small>' + esc(PARTS_WORDS.addPicSub) + '</small></button>';
     var words = ['phone', 'website', 'email'].filter(function (w) { return c[w]; }).map(function (w) { return tile('word', w, null, c[w], PARTS_WORDS.record + ' \u00b7 ' + PARTS_WORDS[w], P.words[w] !== false); }).join('');
@@ -5617,7 +5711,7 @@
     var P = partsOf();   // v4.12.78: the parts picked on Start
     if (c.logo) out.push({ key: 'logo-file', url: c.logo, label: 'Logo (customer’s file)', kind: 'logo', on: !!P.logo });
     if (c.logoLight) out.push({ key: 'logo-light', url: c.logoLight, label: 'Light logo (for dark panels)', kind: 'logo', on: !!P.logoLight });
-    piecesOf(c.id).forEach(function (q) { if (P.pics[q.id]) out.push({ key: 'part-' + q.id, url: q.url, label: q.name, kind: 'photo', on: true }); });
+    piecesOf(c.id).forEach(function (q) { if (P.pics[q.id]) out.push({ key: 'part-' + q.id, url: q.url, label: pieceName0(q.name, c), kind: 'photo', on: true }); });
     if (S.whole && S.whole.img) out.push({ key: 'whole', img: S.whole.img, label: 'The whole ad, as read', kind: 'whole', on: false });
     return out;
   }
@@ -5683,7 +5777,7 @@
     later(cvwFit);
     var nl = canvaWordRows().length, reading = cv.sheetState === 'reading';
     shell('<div class="am-boxcols">' + col('', 'flex:1;min-width:0', left) + col('', 'width:560px;flex:none', right) + '</div>',
-      barHTML(cv.err ? '<span class="am-err inline">' + esc(cv.err) + '</span>' : cv.busy ? esc(cv.busyWord || CANVA_WORDS.going) : reading ? CVW_WORDS.sheetReading : 'Edit in Canva makes <b>page 1 \u00b7 Words</b> (' + nl + ' line' + (nl === 1 ? '' : 's') + ', ' + ticked.length + ' piece' + (ticked.length === 1 ? '' : 's') + ') and <b>page 2 \u00b7 the ad</b>, ' + dims.w + ' \u00d7 ' + dims.h, ghost('back', W.back) + btn('cvGo', cv.busy ? (cv.busyWord || CANVA_WORDS.going) : CANVA_WORDS.go, 'primary', !!cv.busy || reading)), { right: null });
+      barHTML(cv.err ? '<span class="am-err inline">' + esc(cv.err) + '</span>' : cv.busy ? esc(cv.busyWord || CANVA_WORDS.going) : reading ? CVW_WORDS.sheetReading : '<b>Page 1</b> \u00b7 ' + nl + ' line' + (nl === 1 ? '' : 's') + ', ' + ticked.length + ' piece' + (ticked.length === 1 ? '' : 's') + ' \u00b7 <b>page 2</b> \u00b7 the ad, ' + dims.w + ' \u00d7 ' + dims.h, ghost('back', W.back) + btn('cvGo', cv.busy ? (cv.busyWord || CANVA_WORDS.going) : CANVA_WORDS.go, 'primary', !!cv.busy || reading)), { right: null });
   }
   function cvwFit() { Array.prototype.forEach.call(document.querySelectorAll('#' + MOUNT_ID + ' textarea[data-cvw]'), function (ta) { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; }); }
   function canvaDataUrl(img, max) { var cv0 = img.getContext ? img : imgToCanvas(img); return scaled(cv0, max || 2400).toDataURL('image/png'); }
@@ -8091,6 +8185,6 @@
     return true;
   }
   window.addEventListener('std:panel:admaker', function () { setTimeout(mount, 0); });
-  window.TaAdMaker = { mount: mount, VERSION: VERSION, startFinished: startFinished, _state: function () { return S; }, _render: render, _restoreKit: function (r, sh) { return restoreKit(r, sh); }, _bizDefault: function () { businessDefault(); } };
+  window.TaAdMaker = { mount: mount, VERSION: VERSION, startFinished: startFinished, newAd: newAd, openAd: openAd, _state: function () { return S; }, _render: render, _restoreKit: function (r, sh) { return restoreKit(r, sh); }, _bizDefault: function () { businessDefault(); } };
   log('loaded, listening for std:panel:admaker');
 })();
