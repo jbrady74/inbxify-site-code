@@ -1,6 +1,10 @@
-/* ta-admaker-v4.12.68.js
+/* ta-admaker-v4.12.69.js
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
+   v4.12.69 (4 Dec 2026, Ad Maker Build S10 · Test 1) — CSS stays v4.12.21. A CANVA DRAFT KEEPS ITS NUMBER. Jeff (4 Dec):
+     Finish this ad on the BA-005 In Canva row, then Edit in Canva again, and the job came back as BA-006. Opening a
+     draft from the Task list (adsDraftOpen) passed only the design and shape to canvaEditAgain, not the draft's job
+     number or title, so a new number was asked for. Both are passed now; the job keeps the draft's number.
    v4.12.68 (4 Dec 2026, Ad Maker Build S10 · Test 1) — CSS stays v4.12.21. THE BACK-FROM-CANVA MOMENT WAITS FOR YOU.
      Jeff (4 Dec): BA-005 reached Check, but "BA-005 is back from Canva" was never seen. The inbxify tab picks the
      design up by itself while the Canva tab is in front, so the moment played on a hidden tab. Now, when the page is
@@ -1432,7 +1436,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.68', CSS_FILE = 'ta-admaker-v4.12.21.css';
+  var VERSION = '4.12.69', CSS_FILE = 'ta-admaker-v4.12.21.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.2 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -6716,9 +6720,9 @@
     var sh = d.shape || 'banner';
     A.tab = 'maker'; adsShowTab();
     var open = JOBS.filter(function (j) { return j.canva && j.canva.job && j.canva.job.designId === d.designId; })[0];   // v4.12.24: the tab that already holds this design
-    if (open && mount()) { switchTo(open); if (S === open) { S.shape = sh; S.mode = 'canva'; canvaEditAgain(null, { designId: d.designId, shape: sh }, { noTab: mode === 'check' }); } return; }
+    if (open && mount()) { switchTo(open); if (S === open) { S.shape = sh; S.mode = 'canva'; canvaEditAgain(null, { designId: d.designId, shape: sh, jobNo: d.jobNo || '', title: d.title || '' }, { noTab: mode === 'check' }); } return; }
     var it = { kind: 'needed', id: 'draft-' + d.designId, custId: c.id, shape: sh, title: c.name, what: shapeLabel(sh), m: 'Draft in Canva', q: '', coming: false };
-    openJob(it, function () { S.shape = sh; S.mode = 'canva'; S.srcs = []; canvaEditAgain(null, { designId: d.designId, shape: sh }, { noTab: mode === 'check' }); });
+    openJob(it, function () { S.shape = sh; S.mode = 'canva'; S.srcs = []; canvaEditAgain(null, { designId: d.designId, shape: sh, jobNo: d.jobNo || '', title: d.title || '' }, { noTab: mode === 'check' }); });   // v4.12.69: keep the draft's number
   }
   function adsDraftRemove(designId, del) {
     var D = A.drafts, d = (D.list || []).filter(function (x) { return x.designId === designId; })[0]; if (!d) return;
