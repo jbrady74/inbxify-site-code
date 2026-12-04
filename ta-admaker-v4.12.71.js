@@ -1,6 +1,10 @@
-/* ta-admaker-v4.12.70.js
+/* ta-admaker-v4.12.71.js
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
+   v4.12.71 (4 Dec 2026, Ad Maker Build S10) — CSS stays v4.12.21. THE MOMENT IS FOR A TRIP TO CANVA. Ruled (Jeff, 4 Dec): the
+     "BA-007 is back from Canva" moment plays only when the ad comes back after a trip to Canva (Canva's Return to inbxify
+     button, or Fetch from Canva after Edit in Canva). Finish this ad on the Task list brings the picture back without
+     leaving inbxify, so it goes straight to Check with no moment and no "back from Canva" toast.
    v4.12.70 (4 Dec 2026, Ad Maker Build S10 · Test 1b) — CSS stays v4.12.21. ONE DESIGN, ONE NUMBER. Jeff (4 Dec): the BA-006
      In Canva row came back BA-006, then after a reload BA-007. Opening a Canva design again (canvaEditAgain) now looks
      for the number in three places before asking ix-sales for a new one: what the caller passed, the design's In Canva
@@ -1441,7 +1445,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.70', CSS_FILE = 'ta-admaker-v4.12.21.css';
+  var VERSION = '4.12.71', CSS_FILE = 'ta-admaker-v4.12.21.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.2 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -5443,6 +5447,7 @@
         var lead = cvSend()[0] || pages[0]; cv.blob = lead.blob; cv.img = lead.img;
         cv.fetching = false; cv.fc = null; canvaPollStop(); S.screen = 'check'; render();
         var no = jobNoOf(S, S.shape), cB = cust();   // v4.12.63: the job announces itself before Check
+        if (cv.quiet) { cv.quiet = false; return; }   // v4.12.71: no trip to Canva, no moment
         if (no) jobBackMoment(no, (cB ? cB.name + ' \u00b7 ' : '') + shapeLabel(S.shape).toLowerCase() + ' \u00b7 ' + fillW(JOB_WORDS.pages, { n: pages.length, s: pages.length === 1 ? '' : 's' }));
         else toast(pages.length > 1 ? fillW(PF_WORDS.back, { n: pages.length }) : 'The ad is back from Canva.', 'ok'); })
       .catch(function (e) { cv.fetching = false; cv.err = e.message; render(); });
@@ -6083,7 +6088,7 @@
     var c = cust(), cv = S.canva || (S.canva = {}); if (cv.busy) return;
     o = o || {};
     var tab = o.noTab ? null : canvaBlankTab();   // v4.11.2
-    cv.busy = true; cv.err = ''; cv.existing = null; cv.what = null; cv.fromVersion = null; cv.copyNote = ''; cv.backNote = o.note || '';
+    cv.busy = true; cv.err = ''; cv.existing = null; cv.what = null; cv.fromVersion = null; cv.copyNote = ''; cv.backNote = o.note || ''; cv.quiet = !!o.noTab;   // v4.12.71: Finish this ad is no trip to Canva
     var me = S; S.mode = 'canva'; S.shape = rec.shape || S.shape || 'banner'; S.screen = 'canva'; render();
     var dr = ((A.drafts && A.drafts.list) || []).filter(function (x) { return x.designId === rec.designId; })[0] || {};   // v4.12.70: the In Canva record knows the design's number
     var frozen = versionApproved(v, S.shape), had = frozen ? '' : (rec.jobNo || jobNoOfName(v && adNameNow(v.id, v.name)) || jobNoOfName(rec.title) || dr.jobNo || jobNoOfName(dr.title));   // v4.12.63: a fix keeps its number; an approved ad's copy is a new job
@@ -7166,7 +7171,7 @@
       case 'cvOpen': if (S.canva && S.canva.editUrl) window.open(S.canva.editUrl, '_blank'); break;
       case 'cvFetch': canvaFetch(); break;
       case 'cvAsk': canvaAsk(); break;
-      case 'cvAgain': if (S.canva && S.canva.editUrl) { S.screen = 'canva'; S.canva.seenExport = S.canva.job && S.canva.job.exportedAt; render(); window.open(S.canva.editUrl, '_blank'); canvaPollStart(); } break;
+      case 'cvAgain': if (S.canva && S.canva.editUrl) { S.canva.quiet = false; S.screen = 'canva'; S.canva.seenExport = S.canva.job && S.canva.job.exportedAt; render(); window.open(S.canva.editUrl, '_blank'); canvaPollStart(); } break;
       case 'cvSave': canvaSave(); break;
       case 'pfSend': { var pq = cvPages().filter(function (q) { return q.n === +t.getAttribute('data-n'); })[0]; if (pq) { pq.send = t.getAttribute('data-v') === '1'; pfLead(); render(); } } break;   // v4.12.56
       case 'pfUse': cvPages().forEach(function (q) { q.send = q.n === +t.getAttribute('data-n'); }); pfLead(); render(); break;
