@@ -1,6 +1,15 @@
-/* ta-admaker-v4.12.65.js
+/* ta-admaker-v4.12.66.js
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
+   v4.12.66 (4 Dec 2026, Ad Maker Build S10) — CSS stays v4.12.21; needs ix-ads-board v1.0.25 (CSS v1.0.23). TASK LIST
+     OPTION E. Jeff (4 Dec): client first on every row; where the ad is, a small pill; no groups by where; each stage one
+     list A to Z by client, a client's jobs newest first. The In Canva and In Ad Maker panels and the Not started table
+     are gone: every one of their lines is now a row the board sorts in with its own (opts.slotItems), built with
+     IxAdsBoard.taskRow, so all rows read alike: client, shape code, job number (a Canva draft's from ix-canva, an Ad
+     Maker job's from the job; "No number" before job numbers or before a shape), one line, the pill, the picture, the
+     buttons. On In Canva rows "Finish this ad" is the main button and "Edit in Canva" the second. A Not started row keeps
+     its sold/due words at the front of its line, its Make button in the shape colour and its chevron with the details.
+     The autosaved job record keeps jobNo for its row.
    v4.12.65 (4 Dec 2026, Ad Maker Build S10) — CSS stays v4.12.21. A SAVED AD READ ON READ NO LONGER COMES BACK AS AN
      UPLOAD. Jeff (4 Dec, BA-005, Back to Start): "BA-004 · Dec 3, 2026 · Got Rubbish · Proof B" three times under Picked,
      and Upload or paste counted 2. The cause: a saved ad with no recipe is read from its picture, which Read held as
@@ -1412,7 +1421,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.65', CSS_FILE = 'ta-admaker-v4.12.21.css';
+  var VERSION = '4.12.66', CSS_FILE = 'ta-admaker-v4.12.21.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.2 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -6210,7 +6219,8 @@
     A.board = IxAdsBoard.mount(host, { side: 'inbxify', view: A.tab === 'advs' ? 'advs' : 'tasks', title: '', api: adsApi, publisher: pub, who: { staff: true, email: '', name: '' }, info: null, ownNew: true,   // v4.12.54: 01 is drawn here
       onLoad: function (custs, ans) { A.draftCusts = custs; adsBrand(custs); if (ans) { A.bundles = ans.bundles || null; A.contact = ans.contact || null; A.you = ans.you || null; A.linkDays = ans.linkDays || 14; } adsDraftsLoad(custs); adsNeedsBoot(); adsDeepReq(); },
       onAction: function (a) { adsAction(a); }, designUrl: adsDesignUrl, onDeleted: adsDeleted,   // v4.11.7
-      slot: function (st) { return st === 'wip' ? adsDraftsNode() : st === 'new' ? adsNeedsNode() : null; }, slotCount: function (st) { return st === 'wip' ? (A.drafts.list ? A.drafts.list.length : 0) + asActiveCount() : st === 'new' ? nsRows().length : 0; } });   // v4.12.39: the queue's jobs under Not started   // v4.12.2
+      slotItems: function (st) { return st === 'wip' ? adsWipItems() : st === 'new' ? adsNewItems() : []; },   // v4.12.66: Option E
+      onRender: function (el) { thumbFit(el); adsDraftPngs(); } });   // v4.12.39: the queue's jobs under Not started   // v4.12.2
   }
   function adsDeepReq() {   // v4.12.0 · Quill's ?admaker=open&request=<id>: once, after the board's first read
     var id = A.deepReq; if (!id || !A.board || !A.board.findRequest) return; A.deepReq = '';
@@ -6369,22 +6379,19 @@
       : '<button type="button" class="ix-btn ix-btn--secondary ta-ads-drbtn" data-ads="nsClose" data-v="' + esc(r.key) + '">' + esc(NW.close) + '</button>';
     return '<div class="ta-ads-nsd"><div class="ln">' + (ln.length ? ln.join('<br>') : esc(NW.none)) + '</div>' + (acts ? '<div class="ac">' + acts + '</div>' : '') + '</div>';
   }
-  function adsNeedsRender() {
-    var host = A.needsEl; if (!host) return;
-    var NW = NS_WORDS, L = nsRows(); A.nsRowsNow = L;
-    if (!L.length) { host.innerHTML = ''; return; }
+  function adsNeedsRender() { adsBoardRedraw(); }   // v4.12.66: the rows are the board's now (adsNewItems)
+  function adsNewItems() {   // v4.12.66: Not started lines as Task list rows (Option E)
+    var NW = NS_WORDS, L = nsRows(), R = window.IxAdsBoard && IxAdsBoard.taskRow, Wh = (window.IxAdsBoard && IxAdsBoard.words && IxAdsBoard.words.where) || {}; A.nsRowsNow = L;
+    if (!R) return [];
     var chev = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
-    var h = '<div class="ta-ads-ns"><div class="ta-ads-nsh">' + NW.cols.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '<span></span><span></span></div>';
-    h += L.map(function (r) {
+    return L.map(function (r) {
       var open = A.nsOpen === r.key, sh = r.shape || 'banner';
-      var btn = r.err ? '<button type="button" class="ix-btn ix-btn--secondary ta-ads-drbtn" data-ads="needRetry">' + esc(NW.retry) + '</button>'
-        : '<button type="button" class="ix-btn ta-ads-drbtn ta-ads-nsmk' + (r.kind === 'note' ? ' ix-btn--secondary' : ' ps-ad-mk ps-ad-mk-' + sh) + '" data-ads="nsMake" data-v="' + esc(r.key) + '">' + esc(r.kind === 'note' ? NW.open : fillW(NW.make, { shape: shapeLabel(sh).toLowerCase() })) + '</button>';
-      return '<div class="ta-ads-nsr' + (r.sold ? ' sold' : '') + (open ? ' ta-ads-nsr-open' : '') + '"><span class="tg' + (r.sold ? ' sold' : '') + '">' + esc(nsTag(r)) + '</span>' +
-        '<span class="tx"><b title="' + esc(r.cust) + '">' + esc(r.cust) + '</b><span>' + esc(r.what) + '</span></span><span class="fr">' + esc(r.from || '') + '</span><span class="sr">' + esc(r.src || '') + '</span>' +
-        '<span class="ac">' + btn + '</span>' + (r.err ? '<span></span>' : '<button type="button" class="chv" data-ads="nsOpen" data-v="' + esc(r.key) + '" aria-expanded="' + open + '" aria-label="Details for ' + esc(r.cust) + '">' + chev + '</button>') + '</div>' +
-        (open ? nsDetails(r) : '');
-    }).join('');
-    host.innerHTML = h + '</div>';
+      if (r.err) return { key: r.key, name: r.cust || '', at: '', html: R({ name: r.cust, sh: '', no: null, line: r.what || '', pill: '', acts: '<button type="button" class="ix-btn ix-btn--secondary ta-ads-drbtn" data-ads="needRetry">' + esc(NW.retry) + '</button>' }) };
+      var btn = '<button type="button" class="ix-btn ta-ads-drbtn ta-ads-nsmk' + (r.kind === 'note' ? ' ix-btn--secondary' : ' ps-ad-mk ps-ad-mk-' + sh) + '" data-ads="nsMake" data-v="' + esc(r.key) + '">' + esc(r.kind === 'note' ? NW.open : fillW(NW.make, { shape: shapeLabel(sh).toLowerCase() })) + '</button>';
+      var line = [nsTag(r), r.what, r.from, r.src].filter(Boolean).join(' · ');
+      var tail = '<button type="button" class="chv" data-ads="nsOpen" data-v="' + esc(r.key) + '" aria-expanded="' + open + '" aria-label="Details for ' + esc(r.cust) + '">' + chev + '</button>';
+      return { key: r.key, name: r.cust || '', at: r.added || r.due || '', html: R({ name: r.cust, sh: r.kind === 'note' ? '' : sh, no: null, line: line, pill: Wh.todo || 'Not started', pk: 'todo', pic: '', acts: btn, tail: tail, cls: (r.sold ? 'sold' : '') + (open ? ' ps-ad-openrow' : '') }) + (open ? nsDetails(r) : '') };
+    });
   }
   function nsFind(key) { return (A.nsRowsNow || nsRows()).filter(function (r) { return r.key === key; })[0] || null; }
   function nsMake(key) {
@@ -6531,7 +6538,7 @@
       .then(function (r) {
         if (AS.gone[key] || asPast(s)) return;   // v4.12.24: taken off (or reached Canva) while this save was being made
         var pairs = r[0].filter(function (p) { return p[1]; });
-        var rec = { key: key, fmt: AS.fmt, pub: pg.pub, ta: pg.ta, sel: s.sel || '', custId: s.custId || '', custName: c ? c.name : '', shape: s.shape || '', step: stepWordOf(s), savedAt: now, front: s === S, open: JOBS.indexOf(s) > -1, thumb: s.shape === 'text' ? '' : (r[1] || ''), txa: s.shape === 'text' && s.txa ? { title: s.txa.title || '', text: s.txa.text || '', meta: s.txa.meta || '' } : null, what: asWhat(s), blobIds: blobs.refs.filter(function (id, i, a) { return a.indexOf(id) === i; }), data: data };
+        var rec = { key: key, fmt: AS.fmt, pub: pg.pub, ta: pg.ta, sel: s.sel || '', custId: s.custId || '', custName: c ? c.name : '', shape: s.shape || '', jobNo: (s.jobNos && s.shape && s.jobNos[s.shape]) || '', step: stepWordOf(s), savedAt: now, front: s === S, open: JOBS.indexOf(s) > -1, thumb: s.shape === 'text' ? '' : (r[1] || ''), txa: s.shape === 'text' && s.txa ? { title: s.txa.title || '', text: s.txa.text || '', meta: s.txa.meta || '' } : null, what: asWhat(s), blobIds: blobs.refs.filter(function (id, i, a) { return a.indexOf(id) === i; }), data: data };
         return asTx(['jobs', 'blobs'], 'readwrite', function (t) {
           var bs = t.objectStore('blobs'); pairs.forEach(function (p) { bs.put(p[1], p[0]); });
           var js = t.objectStore('jobs'), g = js.get(key);
@@ -6638,24 +6645,30 @@
   }
   function asActiveCount() { return (AS.list || []).filter(function (r) { return !asDormant(r); }).length; }
   window.addEventListener('pagehide', function () { if (S && S.sel) asSaveJob(S); });   // best effort on the way out
-  function adsDraftsRender() {
-    var host = adsDraftsNode();
-    var D = A.drafts, DW = DRAFT_WORDS, n = D.list ? D.list.length : 0, nAll = n + asActiveCount();
-    if (nAll !== A.draftsN) { A.draftsN = nAll; if (A.board && A.board.rerender) setTimeout(function () { A.board.rerender(); }, 0); }   // the stage's count (v4.12.23: In Canva plus In Ad Maker)
-    if (!D.err && (!D.list || !n)) { host.innerHTML = asPanelsHTML(); thumbFit(host); return; }   // nothing in Canva: only the autosaved jobs, if any
-    var h = '<div class="ta-ads-dr"><div class="ta-ads-drh"><h3>' + DW.head + '</h3>' + (D.list ? '<span class="n">' + n + '</span>' : '') + '<span class="s">' + DW.sub + '</span></div>';
-    if (D.err) h += '<div class="am-err">' + esc(D.err) + '</div>';
-    else if (!D.list) h += '<div class="ta-ads-drnone">' + (D.loading ? DW.loading : '') + '</div>';
-    else if (!n) h += '<div class="ta-ads-drnone">' + DW.none + '</div>';
-    else h += D.list.map(function (d) {
+  function adsBoardRedraw() { if (!A.board || !A.board.rerender) return; clearTimeout(A.rrT); A.rrT = setTimeout(function () { A.board.rerender(); }, 0); }   // v4.12.66
+  function adsDraftsRender() { adsBoardRedraw(); }   // v4.12.66: the rows are the board's now (adsWipItems)
+  function adsWipItems() {   // v4.12.66: In Canva and In Ad Maker lines as Task list rows (Option E)
+    var D = A.drafts, DW = DRAFT_WORDS, AW = AS_WORDS, out = [], R = window.IxAdsBoard && IxAdsBoard.taskRow, Wh = (window.IxAdsBoard && IxAdsBoard.words && IxAdsBoard.words.where) || {};
+    if (!R) return out;
+    if (D.err) out.push({ key: 'cv-err', name: '', at: '', html: '<div class="am-err">' + esc(D.err) + '</div>' });
+    (D.list || []).forEach(function (d) {
       var id = esc(d.designId), sh = d.shape || '', busy = D.busy === d.designId;
       var acts = D.ask === d.designId ? '<span class="q">' + DW.removeAsk + '</span><button type="button" class="ix-btn ix-btn--danger ta-ads-drbtn" data-ads="drRemoveYes" data-v="' + id + '" title="' + esc(DW.yesNote) + '">' + DW.yes + '</button><button type="button" class="ix-btn ix-btn--danger ta-ads-drbtn" data-ads="drRemoveDel" data-v="' + id + '" title="' + esc(DW.delNote) + '">' + DW.del + '</button><a href="#" class="ta-ads-drx" data-ads="drRemoveNo">' + DW.no + '</a>'
-        : '<button type="button" class="ix-btn ix-btn--primary ta-ads-drbtn" data-ads="drEdit" data-v="' + id + '"' + (busy ? ' disabled' : '') + '>' + DW.edit + '</button><button type="button" class="ix-btn ix-btn--secondary ta-ads-drbtn" data-ads="drCheck" data-v="' + id + '"' + (busy ? ' disabled' : '') + '>' + DW.check + '</button><a href="#" class="ta-ads-drx" data-ads="drRemove" data-v="' + id + '">' + DW.remove + '</a>';
-      var line = esc(sh ? shapeLabel(sh) : DW.noShape) + ' \u00b7 ' + (d.copiedFrom ? esc(DW.copy) + ' \u00b7 ' : '') + esc(fillW(DW.worked, { on: fmtDate(d.canvaUpdated || d.updated) })) + ' \u00b7 ' + esc(d.exportedAt ? fillW(DW.back, { on: fmtDate(d.exportedAt) }) : DW.notBack) + (A.drPngFail[d.designId] && !d.thumb ? ' \u00b7 <span class="np">' + esc(d.thumbError ? DW.noPic + ': ' + d.thumbError : DW.noPicYet) + '</span>' : '');   // v4.12.16: one line under the name
-      return '<div class="ta-ads-drrow' + (D.ask === d.designId ? ' asking' : '') + '"><span class="tx"><span class="cu" title="' + esc(d.customer.name) + '">' + esc(d.customer.name) + '</span><span class="l2" title="' + esc(d.title || '') + '">' + line + '</span></span>' +
-        '<span class="th">' + rowThumb({ shape: sh || '', src: A.drPng[drPngKey(d)] || (A.drPngFail[d.designId] && d.thumb) || '', imgAttrs: ' data-drpng="' + esc(d.designId) + '"', biz: d.customer.name }) + '</span><span class="pill">' + esc(DW.pill) + '</span><span class="ac">' + acts + '</span><span class="sp"></span></div>'; }).join('');
-    host.innerHTML = h + '</div>' + asPanelsHTML(); thumbFit(host);   // v4.12.23: In Ad Maker and Dormant under In Canva
-    adsDraftPngs();
+        : '<button type="button" class="ix-btn ix-btn--secondary ta-ads-drbtn" data-ads="drEdit" data-v="' + id + '"' + (busy ? ' disabled' : '') + '>' + DW.edit + '</button><button type="button" class="ix-btn ix-btn--primary ta-ads-drbtn" data-ads="drCheck" data-v="' + id + '"' + (busy ? ' disabled' : '') + '>' + DW.check + '</button><a href="#" class="ta-ads-drx" data-ads="drRemove" data-v="' + id + '">' + DW.remove + '</a>';
+      var line = (sh ? '' : DW.noShape + ' · ') + (d.copiedFrom ? DW.copy + ' · ' : '') + fillW(DW.worked, { on: fmtDate(d.canvaUpdated || d.updated) }) + ' · ' + (d.exportedAt ? fillW(DW.back, { on: fmtDate(d.exportedAt) }) : DW.notBack) + (A.drPngFail[d.designId] && !d.thumb ? ' · ' + (d.thumbError ? DW.noPic + ': ' + d.thumbError : DW.noPicYet) : '');
+      out.push({ key: 'cv|' + d.designId, name: d.customer.name, at: d.canvaUpdated || d.updated || '', html: R({ name: d.customer.name, sh: sh, no: d.jobNo || jobNoOfName(d.title), line: line, pill: Wh.canva || DW.pill, pk: 'canva',
+        pic: rowThumb({ shape: sh || '', src: A.drPng[drPngKey(d)] || (A.drPngFail[d.designId] && d.thumb) || '', imgAttrs: ' data-drpng="' + esc(d.designId) + '"', biz: d.customer.name }), acts: acts, cls: D.ask === d.designId ? 'asking' : '' }) });
+    });
+    (AS.list || []).forEach(function (r) {
+      var dormant = asDormant(r), k = esc(r.key), old = r.fmt !== AS.fmt, end = new Date(new Date(r.savedAt).getTime() + (AS.activeDays + AS.dormantDays) * 86400000);
+      var rq0 = r.custId && r.shape ? openReqsFor(r.custId, r.shape)[0] : null, rqW = rq0 ? fillW(AW.reqFor, { who: (A.contact && A.contact.person) || 'the publisher', on: reqDay(rq0.askedAt) }) : '';
+      var line = old ? AW.old : fillW(dormant ? AW.dLine : AW.line, { req: rqW, shape: r.shape ? shapeLabel(r.shape) : AW.noShape, step: r.step || 'Start', what: r.what ? ' · ' + r.what : '', start: asWhen(asStarted(r)), on: asWhen(r.savedAt, asStarted(r)), end: fmtDate(end) });
+      var acts = AS.ask === r.key ? '<span class="q">' + AW.ask + '</span><button type="button" class="ix-btn ix-btn--danger ta-ads-drbtn" data-ads="asDiscardYes" data-v="' + k + '">' + AW.yes + '</button><a href="#" class="ta-ads-drx" data-ads="asDiscardNo">' + AW.no + '</a>'
+        : (old ? '' : '<button type="button" class="ix-btn ix-btn--primary ta-ads-drbtn" data-ads="asFinish" data-v="' + k + '">' + AW.finish + '</button>') + '<a href="#" class="ta-ads-drx" data-ads="asDiscard" data-v="' + k + '">' + AW.discard + '</a>';
+      out.push({ key: 'as|' + r.key, name: r.custName || W.newC, at: r.savedAt || '', html: R({ name: r.custName || W.newC, sh: r.shape || '', no: r.jobNo || '', line: line, pill: dormant ? (Wh.idle || AW.dPill) : (Wh.maker || AW.pill), pk: dormant ? 'idle' : 'maker',
+        pic: r.shape ? rowThumb({ shape: r.shape, src: r.thumb, text: r.txa, biz: r.custName }) : '', acts: acts, cls: AS.ask === r.key ? 'asking' : '' }) });
+    });
+    return out;
   }
   // v4.12.20 · the row's picture is the design as it last came back from Canva (ix-canva v0.3.5 GET /draft/png), not Canva's
   // thumbnail, which Canva draws when a design is made (a design started from scratch shows white) and does not redraw.
@@ -6667,10 +6680,10 @@
       A.drPngBusy[k] = 1;
       canvaApi('/draft/png?design=' + encodeURIComponent(d.designId) + '&updated=' + encodeURIComponent(d.canvaUpdated || '') + '&shape=' + encodeURIComponent(d.shape || ''), { raw: true }).then(function (blob) {
         A.drPng[k] = URL.createObjectURL(blob); delete A.drPngBusy[k];
-        var img = document.querySelector('#ta-ads-drafts img[data-drpng="' + d.designId.replace(/"/g, '') + '"]'); if (img) img.src = A.drPng[k];
+        var img = document.querySelector('img[data-drpng="' + d.designId.replace(/"/g, '') + '"]'); if (img) img.src = A.drPng[k];
       }, function (e) {
         log('draft png', d.designId, e && e.message); A.drPngFail[d.designId] = 1; setTimeout(adsDraftsRender, 0);
-        if (d.thumb) { var img = document.querySelector('#ta-ads-drafts img[data-drpng="' + d.designId.replace(/"/g, '') + '"]'); if (img) img.src = d.thumb; }   // fall back to Canva's thumbnail
+        if (d.thumb) { var img = document.querySelector('img[data-drpng="' + d.designId.replace(/"/g, '') + '"]'); if (img) img.src = d.thumb; }   // fall back to Canva's thumbnail
       });   // a failed picture is not asked for again until the page reloads
     });
   }
