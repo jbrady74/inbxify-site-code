@@ -1,6 +1,12 @@
-/* ta-admaker-v4.12.71.js
+/* ta-admaker-v4.12.72.js
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
+   v4.12.72 (4 Dec 2026, Ad Maker Build S10 · Test 1d) — CSS stays v4.12.21. THE MOMENT PLAYS WHEN YOU ARE THERE. Jeff (4 Dec):
+     back on the inbxify tab after Return to inbxify, Check showed with no moment; he left to write to Claude, came back,
+     and the moment played then, late. v4.12.68 waited only for the browser's "tab in view" signal, which did not fire as
+     expected. The moment now plays the first time you are plainly on the page: the tab in view and the window in front,
+     or your mouse or keyboard on the page. Once it has played, or a new one replaces it, it never plays again; one
+     waiting more than 10 minutes is dropped.
    v4.12.71 (4 Dec 2026, Ad Maker Build S10) — CSS stays v4.12.21. THE MOMENT IS FOR A TRIP TO CANVA. Ruled (Jeff, 4 Dec): the
      "BA-007 is back from Canva" moment plays only when the ad comes back after a trip to Canva (Canva's Return to inbxify
      button, or Fetch from Canva after Edit in Canva). Finish this ad on the Task list brings the picture back without
@@ -1445,7 +1451,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.71', CSS_FILE = 'ta-admaker-v4.12.21.css';
+  var VERSION = '4.12.72', CSS_FILE = 'ta-admaker-v4.12.21.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.2 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -1950,11 +1956,17 @@
       else if (!r.ok && r.status !== 503) log('err', 'Job numbers: ' + ((r.json && r.json.error) || ('HTTP ' + r.status)));
     });
   }
+  var JBM = { pend: null, maxMs: 600000 };   // HC-P-AMS10-8: a waiting moment is dropped after 10 minutes
   function jobBackMoment(no, line) {   // "BA-006 is back from Canva", before Check (Job number artboard)
-    if (document.hidden) {   // v4.12.68: played on a hidden tab, it is never seen; wait until the tab is in front
-      var onVis = function () { if (document.hidden) return; document.removeEventListener('visibilitychange', onVis); jobBackMoment(no, line); };
-      document.addEventListener('visibilitychange', onVis); return;
-    }
+    if (JBM.pend) JBM.pend();   // v4.12.72: only the newest moment waits
+    var here = function () { return document.visibilityState === 'visible' && (!document.hasFocus || document.hasFocus()); };
+    if (here()) { jobBackShow(no, line); return; }
+    var at = Date.now(), evs = [[document, 'visibilitychange'], [window, 'focus'], [document, 'pointermove'], [document, 'pointerdown'], [document, 'keydown']];
+    var on = function (e) { if (document.visibilityState !== 'visible') return; if (e.type === 'visibilitychange' || e.type === 'focus') { if (!here()) return; } off(); if (Date.now() - at <= JBM.maxMs) jobBackShow(no, line); };
+    var off = function () { evs.forEach(function (x) { x[0].removeEventListener(x[1], on, true); }); if (JBM.pend === off) JBM.pend = null; };
+    evs.forEach(function (x) { x[0].addEventListener(x[1], on, true); }); JBM.pend = off;
+  }
+  function jobBackShow(no, line) {
     var el = document.createElement('div'); el.className = 'am-back'; el.setAttribute('role', 'status');
     el.innerHTML = '<div class="chip">' + esc(no) + '</div><div class="is">' + esc(JOB_WORDS.back) + '</div>' + (line ? '<div class="sub">' + esc(line) + '</div>' : '');
     var done = false, t = 0; function end() { if (done) return; done = true; clearTimeout(t); el.remove(); }
