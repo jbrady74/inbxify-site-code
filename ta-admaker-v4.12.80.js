@@ -1,4 +1,35 @@
-/* ta-admaker-v4.12.78.js
+/* ta-admaker-v4.12.80.js
+   v4.12.80 (4 Dec 2026, Ad Maker Build S12 · B1) — CSS stays v4.12.24. THE FINISHED-AD PATH: START · PICTURE · CHECK · SAVE.
+     Ruled in S11 (canvas "Finish moment · confetti and check", artboard AdFormIn §3) and S11b (Start step 3 "How it's made").
+     · Start step 3's "Use a finished ad" is on (FINISHED_READY true). Picking it hides "A look to follow" and "Parts to put in";
+       the bar's button is "Next: add the picture".
+     · Picture (new screen): drop the finished picture, click to choose a file, or paste a link to a picture already hosted.
+       The size is checked against the shape on this step: the picture must have the shape's proportions (within 2%) and be
+       at least the shape's own size; anything else is refused here with its size and the shape's, never at Save.
+       The right-hand column is "Where a click goes", with the customer's website picked to start (empty = the website).
+       A shape changed on Start checks the same picture again.
+     · Check: the picture at size and on a phone, Final check (second look), What happens with three choices: Send for
+       approval · Approve and make current · Approve for future use (no Keep as draft: nothing is in Canva). It says
+       "finished picture", never Canva. The click shows as one line with Change (back to Picture).
+     · Closing the tab keeps the job on the Task list under In Ad Maker, picture and all (a finished job is "past" only
+       once it is saved).
+     · Save: Uploadcare (a file is uploaded; a link is fetched by Uploadcare from_url) → MEDIA (Scenario B Route 4) →
+       ADS row (Scenario 104) under the job number, no recipe (a picture-only ad: Finish this ad later offers Rebuild in
+       Canva), then the usual ix-sales steps (send-approval or decide), the publisher's open requests closed.
+     · TaAdMaker.startFinished({ custId, shape, picture, name }): opens Ad Maker on this path with the picture filled in
+       (picture = a File/Blob or a link). For Canvas and Intake (build C). Without a customer or shape it opens on Start.
+     · Repo tidy in the same PR: ta-admaker-v4.12.77.js, v4.12.78.js and ta-admaker-v4.12.23.css deleted (v4.12.79 / CSS v4.12.24 live).
+     Hardcoding (provisional): HC-P-AMS12-1 FIN (2% proportion tolerance; smallest = the shape's size), HC-P-AMS12-2 FIN_WORDS,
+     HC-P-AMS12-3 UC_FROM_URL (Uploadcare's from_url endpoints, 1 s poll, 60 s limit).
+   v4.12.79 (4 Dec 2026, Ad Maker Build S11b · Test 1 step 5) — CSS stays v4.12.24. PICTURES ARE PIECES, NOT SAVED ADS.
+     Jeff (screenshot): under Parts → Pictures, besides the picture he added, three tiles were saved ads
+     ("IMG___Got-Rubbish-banner-2026-12-03.png"). Save records every finished ad as a MEDIA row too, and the Pictures
+     row listed every MEDIA row pointing at the customer. Now a MEDIA row is left out when its picture is one of the
+     customer's saved ads (same Uploadcare file), or its name is a saved-ad file name (<customer>-<shape>-<date>.png).
+     · A picture's name drops the "IMG___" prefix and the customer's name; the line under it says "Cut from an ad"
+       only for a cut ("… - cut N"), otherwise "Added picture".
+     · When the customer's pieces cannot be read (ix-asset-list answered an error), the Pictures row says so,
+       and + Add a picture says it was saved but cannot be shown, instead of a plain success.
    v4.12.78 (4 Dec 2026, Ad Maker Build S11b · build A) — CSS v4.12.24. A LOOK TO FOLLOW, PARTS TO PUT IN, AND A WORDS PAGE
      IN CANVA. Jeff's rulings (4 Dec, canvas artboards "S11b step 1" and "S11b step 1b", and three hand tests in Canva).
      Pairs with ix-canva v0.3.12.
@@ -1509,7 +1540,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.78', CSS_FILE = 'ta-admaker-v4.12.24.css';
+  var VERSION = '4.12.80', CSS_FILE = 'ta-admaker-v4.12.24.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.2 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -1597,16 +1628,146 @@
   var HOW_TILES = [
     ['canva', 'Design it in Canva', 'Canva gets the parts, the words and a match sheet. You lay the ad out there.'],
     ['ideas', 'Give me ideas', 'Concepts from the look and the parts, in the customer\u2019s brand colours, fonts and logo. Banner and sidebar.'],
-    ['finished', 'Use a finished ad', 'The picture is final: add the click link, check it, save. Arrives with the finished-ad build.']
+    ['finished', 'Use a finished ad', 'The picture is final: add the click link, check it, save.']   // v4.12.80
   ];
-  // The finished-ad path (S11 → S12, ruled 4 Dec): S12 builds it as finishedAdStart() and sets FINISHED_READY true.
-  var FINISHED_READY = false;
-  function finishedAdStart() { toast('Use a finished ad arrives with the finished-ad build.', 'err'); }   // S12 replaces this
+  // ── v4.12.80 · S12 B1 · THE FINISHED-AD PATH: Start · Picture · Check · Save (ruled 4 Dec, canvas AdFormIn §3) ──
+  var FINISHED_READY = true, FIN_STEP_OF = { start: 1, picture: 2, check: 3, save: 4, done: 4 }, FIN_SCREEN = { 1: 'start', 2: 'picture', 3: 'check' };
+  var FIN = { tol: 0.02 };   // HC-P-AMS12-1: the picture's proportions may differ from the shape's by 2%; it must be at least the shape's own size
+  var FIN_WORDS = {   // HC-P-AMS12-2
+    steps: ['Start', 'Picture', 'Check', 'Save'], subs: ['Who, which shape, how it’s made', 'The finished picture, where a click goes', 'The finished ad, on a phone', 'Then save'],
+    startMsg: 'Using a finished {shape} · next, add the picture', startNext: 'Next: add the picture', startLine: 'The picture is used as it is: it is not opened in Canva. You add it on the next step.',
+    head: 'The finished {shape}', sub: 'used as it is · it is not opened in Canva',
+    drop: 'Drop the finished {shape} here', dropSub: 'or click here to choose a file', size: 'a {shape} is {sw} × {sh} px, or the same shape larger',
+    linkH: 'Or paste a link to a picture already hosted', linkGo: 'Use this link', fromLink: 'Picture from a link',
+    loading: 'Opening the picture…', replace: 'Use a different picture',
+    fits: '{w} × {h} px · fits a {shape} ({sw} × {sh})',
+    wrongShape: 'This picture is {w} × {h} px. A {shape} is {sw} × {sh} px, or the same shape larger (such as {sw2} × {sh2}). It is {off}% too {dir}, so it was not used. Make it the {shape}’s shape, then add it again.',
+    tooSmall: 'This picture is {w} × {h} px, smaller than a {shape} ({sw} × {sh} px). It would look blurry, so it was not used. Add a larger one.',
+    notPic: 'That file is not a picture. Add a PNG, JPG, WebP or GIF.', linkBad: 'That link did not open as a picture: {url}', linkNotWeb: 'Paste a link that starts with https://',
+    noDims: 'TA_CONFIG has no size for the {shape} (elementTypes.ads), so the picture cannot be checked.',
+    need: 'Add the finished picture to go on', needClick: 'Pick where a click goes to go on', ready: '<b>{name}</b> · {w} × {h} px · a click goes to {url}', next: 'Next: Check',
+    checkSub: 'check it on a phone before Save', made: 'finished picture', clickLine: 'A click goes to <b>{url}</b>', clickChange: 'Change',
+    stepUp: 'uploading the finished picture', stepUpLink: 'Uploadcare fetching the picture from its link', stepRow: 'ADS row “{name}”',
+    askAbout: 'supplied as a finished picture (not made in Ad Maker or Canva)', nextNote: 'Making the {shape} after the {was} you just saved. Add its own finished picture on the next step.'
+  };
+  var UC_FROM_URL = { start: 'https://upload.uploadcare.com/from_url/', status: 'https://upload.uploadcare.com/from_url/status/?token=', pollMs: 1000, maxMs: 60000 };   // HC-P-AMS12-3
+  function finMode() { return S.mode === 'finished' && S.shape !== 'text'; }
+  function finCv() { return { fin: { name: '', from: '', link: '', linkTyped: '', type: '', w: 0, h: 0, loading: false, err: '' }, img: null, blob: null, what: null, fc: null, pages: null, existing: null, busy: false, err: '' }; }
+  function finOf() { if (!S.canva || !S.canva.fin) S.canva = finCv(); return S.canva; }
+  function finVerdict() {   // fits the shape picked now, or the words that say why not
+    var cv = S.canva || {}, F = cv.fin || {}, d = shapeDims(S.shape), low = shapeLabel(S.shape).toLowerCase();
+    if (!cv.img || !F.w || !F.h) return { ok: false, msg: '' };
+    if (!d || !d.w || !d.h) return { ok: false, msg: fillW(FIN_WORDS.noDims, { shape: low }) };
+    var o = { w: F.w, h: F.h, shape: low, sw: d.w, sh: d.h, sw2: d.w * 2, sh2: d.h * 2 }, off = (F.w / F.h) / (d.w / d.h) - 1;
+    if (Math.abs(off) > FIN.tol) { o.off = Math.max(1, Math.round(Math.abs(off) * 100)); o.dir = off > 0 ? 'wide' : 'tall'; return { ok: false, msg: fillW(FIN_WORDS.wrongShape, o) }; }
+    if (F.w < d.w) return { ok: false, msg: fillW(FIN_WORDS.tooSmall, o) };
+    return { ok: true, msg: fillW(FIN_WORDS.fits, o) };
+  }
+  function finReady() { return finMode() && !!cust() && finVerdict().ok && !!S.click; }
+  function finishedAdStart() {   // Start step 3's "Use a finished ad" (S11b's tile)
+    finOf(); S.mode = 'finished'; render();
+  }
+  function finClickDefault() {   // empty = the customer's website, as ruled
+    if (S.click) return; var w = clickChoices().filter(function (q) { return q.kind === 'website'; })[0]; if (w) S.click = asClick(w);
+  }
+  function finToPicture() { if (!cust() || !S.shape) return; finOf(); finClickDefault(); go('picture'); }
+  function finPut(job, cv, im, o) {
+    cv.img = im; cv.blob = o.blob || null; cv.fc = null; cv.pages = null;
+    cv.fin = { name: o.name || FIN_WORDS.fromLink, from: o.from, link: o.link || '', linkTyped: o.link || '', type: o.type || '', w: im.naturalWidth || im.width || 0, h: im.naturalHeight || im.height || 0, loading: false, err: '' };
+    job.touched = true; render();
+  }
+  function finTake(file, name) {   // a dropped or chosen file
+    var cv = finOf(), job = S; if (!file) return;
+    if (!/^image\/(png|jpe?g|webp|gif)$/i.test(file.type || '')) { cv.fin.err = FIN_WORDS.notPic; render(); return; }
+    cv.fin.loading = true; cv.fin.err = ''; render();
+    var im = new Image();
+    im.onload = function () { finPut(job, cv, im, { from: 'file', name: name || file.name || 'picture', type: file.type, blob: file }); };
+    im.onerror = function () { cv.fin.loading = false; cv.fin.err = FIN_WORDS.notPic; render(); };
+    im.src = URL.createObjectURL(file);
+  }
+  function finLink(raw) {   // a link to a picture already hosted: measured here; Uploadcare fetches it at Save
+    var cv = finOf(), job = S, u = String(raw || '').trim();
+    cv.fin.linkTyped = u;
+    if (!/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(u)) { cv.fin.err = FIN_WORDS.linkNotWeb; render(); return; }
+    cv.fin.loading = true; cv.fin.err = ''; render();
+    var load = function (cors) { return new Promise(function (ok, bad) { var im = new Image(); if (cors) im.crossOrigin = 'anonymous'; im.onload = function () { ok(im); }; im.onerror = bad; im.src = u; }); };
+    load(true).catch(function () { return load(false); }).then(function (im) {   // a host that refuses CORS still shows; only the second look cannot read it
+      var last = ''; try { last = decodeURIComponent(new URL(u).pathname.split('/').filter(Boolean).pop() || ''); } catch (e) {}
+      finPut(job, cv, im, { from: 'link', name: /\.[a-z0-9]{2,5}$/i.test(last) ? last : FIN_WORDS.fromLink, link: u });
+    }, function () { cv.fin.loading = false; cv.fin.err = fillW(FIN_WORDS.linkBad, { url: u }); render(); });
+  }
+  function finFrom(p, name) {   // startFinished's picture: a File or Blob, a link, or { blob } / { url }
+    if (!p) return;
+    if (window.Blob && p instanceof Blob) { finTake(p, name || p.name); return; }
+    if (typeof p === 'string') { finLink(p); return; }
+    if (p.blob) { finTake(p.blob, p.name || name); return; }
+    if (p.url) finLink(p.url);
+  }
+  function finClear() { var cv = finOf(); cv.img = null; cv.blob = null; cv.fc = null; cv.what = null; cv.fin = finCv().fin; render(); }
+  function finWire() {   // the Picture step's drop zone and link box (after each render)
+    var z = document.getElementById('am-findrop'), f = document.getElementById('am-finfile'), u = document.getElementById('am-finurl');
+    if (z && f && !z.__fw) {
+      z.__fw = 1;
+      z.addEventListener('click', function (e) { if (e.target === f) return; f.click(); });
+      z.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); f.click(); } });
+      f.addEventListener('change', function () { finTake(f.files && f.files[0]); });
+      z.addEventListener('dragover', function (e) { e.preventDefault(); z.classList.add('over'); });
+      z.addEventListener('dragleave', function () { z.classList.remove('over'); });
+      z.addEventListener('drop', function (e) { e.preventDefault(); z.classList.remove('over'); var dt = e.dataTransfer || {}, fl = dt.files && dt.files[0];
+        if (fl) { finTake(fl); return; } var lk = dt.getData ? (dt.getData('text/uri-list') || dt.getData('text/plain') || '').split('\n')[0] : ''; if (lk) finLink(lk); });   // a picture dragged from another web page arrives as its link
+    }
+    if (u && !u.__fw) { u.__fw = 1; u.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); finLink(u.value); } }); }
+  }
+  function vPicture() {
+    var cv = finOf(), F = cv.fin, FW = FIN_WORDS, low = shapeLabel(S.shape).toLowerCase(), vd = finVerdict(), d = shapeDims(S.shape);
+    var drop = '<div class="am-drop" id="am-findrop" tabindex="0" role="button"><div class="t"><b>' + esc(fillW(FW.drop, { shape: low })) + '</b> ' + esc(FW.dropSub) + (d ? ' · ' + esc(fillW(FW.size, { shape: low, sw: d.w, sh: d.h })) : '') + '</div><input type="file" id="am-finfile" accept="image/png,image/jpeg,image/webp,image/gif" style="display:none"></div>';
+    var link = '<div style="display:flex;gap:8px;align-items:center;margin-top:12px"><label for="am-finurl" class="am-srcl" style="white-space:nowrap;margin:0">' + esc(FW.linkH) + '</label><input class="am-inp" id="am-finurl" style="flex:1;min-width:0" placeholder="https://…" value="' + esc(F.linkTyped || '') + '">' + btn('finLink', FW.linkGo, 'secondary') + '</div>';
+    var body;
+    if (F.loading) body = '<div class="am-prog"><b>' + esc(FW.loading) + '</b><div class="bar"><i></i></div></div>';
+    else if (cv.img && vd.ok) body = '<div class="am-card am-sum"><div class="am-fch"><b>' + esc(F.name) + '</b><span>' + esc(vd.msg) + '</span><a href="#" class="am-up" data-act="finClear">' + esc(FW.replace) + '</a></div><div class="pic" id="am-finpic"></div></div>';
+    else body = (vd.msg ? '<div class="am-err">' + esc((F.name ? F.name + ': ' : '') + vd.msg) + '</div>' : '') + (F.err ? '<div class="am-err">' + esc(F.err) + '</div>' : '') + drop + link;
+    later(function () { var b = document.getElementById('am-finpic'); if (!b || !cv.img) return; var i1 = new Image(); i1.src = cv.img.src; i1.alt = F.name || ''; i1.style.width = Math.min((d && d.w) || 700, 700) + 'px'; i1.style.maxWidth = '100%'; i1.style.display = 'block'; b.innerHTML = ''; b.appendChild(i1); });
+    var msg = !(cv.img && vd.ok) ? FW.need : !S.click ? '<b' + (S.clickNudge ? ' class="am-bad"' : '') + '>' + FW.needClick + '</b>' : fillW(FW.ready, { name: esc(F.name), w: F.w, h: F.h, url: esc(S.click.url) });
+    shell(colh(fillW(FW.head, { shape: low }), FW.sub) + body, barHTML(msg, ghost('back', W.back) + btn('finCheck', FW.next, 'primary', !finReady())), { right: clickCardHTML() });
+  }
+  function finGoCheck() { if (!finReady()) { if (finVerdict().ok && !S.click) clickNudge(); return; } var cv = finOf(); cv.fc = null; go('check'); }
+  function uploadUrl(url, name) {   // Uploadcare fetches a hosted picture itself (no CORS needed)
+    var pub = CFG().uploadcarePublicKey; if (!pub) return Promise.reject(new Error('TA_CONFIG.uploadcarePublicKey is missing.'));
+    var fd = new FormData(); fd.append('pub_key', pub); fd.append('source_url', url); fd.append('store', '1'); if (name) fd.append('filename', name);
+    var base = (CFG().uploadcareBase || 'https://ucarecdn.com').replace(/\/$/, ''), t0 = Date.now();
+    var done = function (uuid) { if (!uuid) throw new Error('Uploadcare returned no file id.'); return { uuid: uuid, cdnUrl: base + '/' + uuid + '/' }; };
+    return fetch(UC_FROM_URL.start, { method: 'POST', body: fd, ixLabel: 'Uploadcare' }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.type === 'file_info' && j.uuid) return done(j.uuid);
+      if (!j || !j.token) throw new Error('Uploadcare did not take the link' + (j && (j.error || j.detail) ? ': ' + (j.error || j.detail) : '.'));
+      var poll = function () { return new Promise(function (ok) { setTimeout(ok, UC_FROM_URL.pollMs); }).then(function () { return fetch(UC_FROM_URL.status + encodeURIComponent(j.token)).then(function (r) { return r.json(); }); }).then(function (s) {
+        if (s && s.status === 'success') return done(s.uuid || s.file_id);
+        if (s && (s.status === 'error' || s.status === 'unknown')) throw new Error('Uploadcare could not fetch the picture: ' + (s.error || s.status));
+        if (Date.now() - t0 > UC_FROM_URL.maxMs) throw new Error('Uploadcare took more than ' + Math.round(UC_FROM_URL.maxMs / 1000) + ' seconds to fetch the picture.');
+        return poll(); }); };
+      return poll();
+    });
+  }
+  function finExt() { var cv = S.canva || {}, F = cv.fin || {}, t = (cv.blob && cv.blob.type) || F.type || '', m = /(png|jpe?g|webp|gif)/i.exec(t) || /\.(png|jpe?g|webp|gif)(\?|$)/i.exec(F.link || ''); return m ? '.' + m[1].toLowerCase().replace('jpeg', 'jpg') : '.png'; }
+  function finMime() { var e = finExt().slice(1); return 'image/' + (e === 'jpg' ? 'jpeg' : e); }
+  function finUpload(fname) { var cv = S.canva || {}; return cv.blob ? upload(cv.blob, fname) : uploadUrl(cv.fin.link, fname); }
+  function startFinished(o) {   // v4.12.80: Canvas and Intake (build C) open the finished-ad path with the picture filled in
+    o = o || {}; A.tab = 'maker'; try { adsShowTab(); } catch (e) { log('startFinished tab', e); }
+    setTimeout(function () {
+      if (!mount()) { toast('Ad Maker is not on this page, so the finished ad cannot open here.', 'err'); return; }
+      var c = o.custId ? CUST.filter(function (x) { return x.id === o.custId; })[0] : null, sh = /^(banner|sidebar|splash)$/.test(o.shape || '') ? o.shape : '';
+      if (o.custId && !c) toast('That customer is not in Ad Maker’s list. Pick the customer on Start.', 'err');
+      openJob({ id: 'new-' + (++newN), custId: c ? c.id : '' }, function () {
+        if (sh) S.shape = sh; S.mode = 'finished'; finOf(); S.touched = true;
+        if (c && sh) { finClickDefault(); S.screen = 'picture'; } else S.screen = 'start';
+        render(); finFrom(o.picture, o.name);
+      });
+    }, 0);
+  }
   var PARTS_WORDS = { title: 'Parts to put in', sub: 'as many as you like \u00b7 kept on the customer for every job', look: 'A look to follow', lookSub: 'one ad, or none \u00b7 Read takes its layout, colours, fonts and wording',
     how: 'How it\u2019s made', howSub: 'decides which questions follow', following: 'Following', noLookYet: 'Nothing yet. Pick one ad, or No look.', noLook: 'No look: Read is skipped. The logo, colours and parts come from the customer.',
     logo: 'Logo', people: 'People', pictures: 'Pictures', words: 'Words', custFile: 'Customer file', lightLogo: 'Light logo', noLogo: 'No logo file on the customer record.',
     noPeople: 'People come from the PEOPLE collection: names, titles and headshots, checked before they are offered here. Not read yet.',
-    addPic: '+ Add a picture', addPicSub: 'Drop or choose a file. It is kept on the customer.', adding: 'Saving the picture to the customer\u2026', cut: 'Cut from an ad', record: 'Customer record',
+    added: 'Added picture', readFail: 'The customer\u2019s pictures could not be read: {why}', addedHidden: 'The picture was saved to the customer, but the pictures list could not be read ({why}).', addPic: '+ Add a picture', addPicSub: 'Drop or choose a file. It is kept on the customer.', adding: 'Saving the picture to the customer\u2026', cut: 'Cut from an ad', record: 'Customer record',
     phone: 'Phone', website: 'Website', email: 'Email', noWords: 'No phone, website or email on the customer record.', loading: 'Reading the customer\u2019s pieces\u2026' };
   var SRC_TYPES = [['banner', 'Banner'], ['sidebar', 'Sidebar'], ['splash', 'Splash'], ['print', 'Print ad'], ['other', 'Something else']];   // HC-P-SSB8-1
   var TYPE_GUESS_TOL = 1.3, AS_IS_GROUNDS = 3;                                                // HC-P-SSB8-2, HC-P-SSB8-3
@@ -1689,6 +1850,7 @@
   }
   function dirtyOf(s) { return lostOf(s).length > 0; }
   function stepWordOf(s) { if (s.screen === 'fix' || s.screen === 'fixdone') return W.fixing;
+    if (s.mode === 'finished' && s.shape !== 'text') return FIN_WORDS.steps[(FIN_STEP_OF[s.screen] || 1) - 1];   // v4.12.80
     if (s.shape === 'text') return TXA_WORDS.steps[({ start: 1, txa: 2, save: 3, done: 3 }[s.screen] || 1) - 1];   // v4.12.38: a text ad's own steps (Start · Write · Save)
     return STEP_NAMES[(SCREEN_STEP[s.screen] || 1) - 1]; }
   function tabName(s) {
@@ -1949,9 +2111,12 @@
       }).catch(function (e) { S.loading.media = (e && e.message) || 'The MEDIA list could not be read.'; });
   }
   function refersTo(fd, id) { return Object.keys(fd || {}).some(function (k) { var v = fd[k]; if (Array.isArray(v)) return v.some(function (x) { return (x && x.id) === id || x === id; }); return v === id || (v && typeof v === 'object' && v.id === id); }); }
+  var AD_PIC_NAME = /-(banner|sidebar|splash)-\d{4}-\d{2}-\d{2}(-v\d+)?\.png$/i;   // HC-P-AMS11B-8 · the file name Save gives a finished ad (fileName())
+  function ucId(u) { var m = String(u || '').match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i); return m ? m[0].toLowerCase() : ''; }
   function piecesOf(custId) {
     if (!custId) return [];
-    return (S.media || []).filter(function (it) { var fd = it.fieldData || {}; return refersTo(fd, custId) && (fd['image-url'] || (fd.image && fd.image.url)); })
+    var adPics = {}; versionsOf(custId).forEach(function (v) { [v.banner, v.sidebar, v.splash].forEach(function (u) { var k = ucId(u); if (k) adPics[k] = 1; }); });   // v4.12.79: saved ads are not pieces
+    return (S.media || []).filter(function (it) { var fd = it.fieldData || {}, u = fd['image-url'] || (fd.image && fd.image.url); return refersTo(fd, custId) && u && !adPics[ucId(u)] && !AD_PIC_NAME.test(String(fd.name || '')); })
       .map(function (it) { var fd = it.fieldData || {}, roleMap = S.mediaOpts && S.mediaOpts['component-role'] || {};
         return { id: it.id, name: fd.name || 'Picture', url: fd['image-url'] || fd.image.url, w: +fd['pixel-width'] || 0, h: +fd['pixel-height'] || 0, role: roleMap[fd['component-role']] || '' }; });
   }
@@ -2084,6 +2249,7 @@
   function canStep(n) {
     if (S.saving) return false;
     if (n === 1) return true;
+    if (finMode()) return n === 2 ? !!(cust() && S.shape) : n === 3 ? finReady() : false;   // v4.12.80
     if (textMode()) return n === 2 && !!cust();   // v4.12.29
     if (canvaMode()) { var cv0 = S.canva || {}; if (n === 2) return !!(S.read || S.src === 'none'); if (n === 3) return !!(S.read || S.src === 'none') && S.screen !== 'start'; if (n === 4) return !!cv0.job; if (n === 5) return !!cv0.img; return false; }   // v4.11.0
     if (improveMode()) { if (n === 2) return !!(S.read || S.ed); if (n === 3) return !!(S.ed && !S.ed.clean && forward()); if (n === 4) return !!(S.ed && keptItems().length); return false; }   // v4.3.0
@@ -2097,9 +2263,9 @@
   function improveMode() { return S.mode === 'improve'; }
   var CANVA_STEPS = ['Start', 'Read', 'Set up', 'Canva', 'Check', 'Save'], CANVA_SUBS = ['Who, which shape, from what', 'The ad, and what we found', 'What goes to Canva', 'Lay it out there', 'The finished ad, on a phone', 'Then save'];   // v4.11.0
   var CANVA_STEP_OF = { start: 1, read: 2, setup: 3, canva: 4, check: 5, save: 6, done: 6 }, CANVA_SCREEN = { 1: 'start', 2: 'read', 3: 'setup', 4: 'canva', 5: 'check', 6: 'save' };
-  function stepNames() { if (textMode()) return TXA_WORDS.steps; return canvaMode() ? CANVA_STEPS : improveMode() ? ['Start', 'Read', 'Improve', 'Save'] : STEP_NAMES; }
-  function stepSubs() { if (textMode()) return TXA_WORDS.subs; return canvaMode() ? CANVA_SUBS : improveMode() ? ['Who, which shape, from what', 'The ad, and what we found', 'This shape, better online', 'Final check, then save'] : STEP_SUBS; }
-  function stepOf(scr) { if (textMode()) return { start: 1, txa: 2, save: 3, done: 3 }[scr] || 1; return canvaMode() ? (CANVA_STEP_OF[scr] || 1) : improveMode() ? ({ start: 1, read: 2, finetune: 3, tune: 3, save: 4, done: 4 }[scr] || 1) : (SCREEN_STEP[scr] || 1); }
+  function stepNames() { if (textMode()) return TXA_WORDS.steps; if (finMode()) return FIN_WORDS.steps; return canvaMode() ? CANVA_STEPS : improveMode() ? ['Start', 'Read', 'Improve', 'Save'] : STEP_NAMES; }
+  function stepSubs() { if (textMode()) return TXA_WORDS.subs; if (finMode()) return FIN_WORDS.subs; return canvaMode() ? CANVA_SUBS : improveMode() ? ['Who, which shape, from what', 'The ad, and what we found', 'This shape, better online', 'Final check, then save'] : STEP_SUBS; }
+  function stepOf(scr) { if (textMode()) return { start: 1, txa: 2, save: 3, done: 3 }[scr] || 1; if (finMode()) return FIN_STEP_OF[scr] || 1; return canvaMode() ? (CANVA_STEP_OF[scr] || 1) : improveMode() ? ({ start: 1, read: 2, finetune: 3, tune: 3, save: 4, done: 4 }[scr] || 1) : (SCREEN_STEP[scr] || 1); }
   function stepsHTML() {
     if (S.screen === 'fix' || S.screen === 'fixdone') return '<div class="am-steps"><div class="am-step now wide"><em>!</em><div><b>' + W.fixing + '</b><span>Replaces the returned shape only</span></div></div></div>';
     var k = stepOf(S.screen), saved = S.screen === 'save' && S.saving && (S.saving.done || S.saving.err), names = stepNames(), subs = stepSubs();
@@ -2314,15 +2480,16 @@
     else if (it && it.err) mid = colh(it.title) + '<div class="am-err">' + esc(it.m) + '</div>';
     else mid = startCentre(it);
     var oneSrc = S.srcs && S.srcs.length === 1 && S.srcs[0].kind !== 'none';
-    var ready = S.shape === 'text' ? !!c : !!(c && S.shape && S.srcs && S.srcs.length && S.mode && S.mode !== 'finished' && (S.mode !== 'improve' || oneSrc) && !(S.shape === 'splash' && S.mode !== 'canva'));   // v3.1.0 · v4.3.0 · v4.11.0: splash is Canva only · v4.12.78: finished waits for S11
+    var ready = S.shape === 'text' ? !!c : !!(c && S.shape && S.srcs && S.srcs.length && S.mode && S.mode !== 'finished' && (S.mode !== 'improve' || oneSrc) && !(S.shape === 'splash' && S.mode !== 'canva'));
+    var finGo = finMode() && !!(c && S.shape);   // v4.12.80: the finished-ad path needs only who and which shape   // v3.1.0 · v4.3.0 · v4.11.0: splash is Canva only · v4.12.78: finished waits for S11
     var pend = (S.col.main ? 1 : 0) + (S.col.accent ? 1 : 0);
     var srcWord = { print: W.srcPrint, drop: W.srcDrop, paste: 'a screenshot', version: W.srcVersion, piece: 'a saved piece', none: W.srcNone }[S.src] || '';
     var fv = S.src === 'version' && S.fromVersion ? versionsOf(S.custId).filter(function (v) { return v.id === S.fromVersion; })[0] : null;
     var lk0 = S.srcs && S.srcs[0], np0 = partsCount();
-    var msg = S.sel && c && S.shape && S.shape !== 'text' && S.mode !== 'improve' ? (!S.mode ? 'How is it made?' : S.mode === 'finished' ? 'Use a finished ad arrives with the finished-ad build' : S.shape === 'splash' && S.mode !== 'canva' ? 'A splash is made in Canva \u00b7 pick Design it in Canva' : !lk0 ? 'Pick a look to follow, or No look' :
+    var msg = S.sel && c && S.shape && S.shape !== 'text' && S.mode !== 'improve' ? (!S.mode ? 'How is it made?' : S.mode === 'finished' ? fillW(FIN_WORDS.startMsg, { shape: shapeLabel(S.shape).toLowerCase() }) : S.shape === 'splash' && S.mode !== 'canva' ? 'A splash is made in Canva \u00b7 pick Design it in Canva' : !lk0 ? 'Pick a look to follow, or No look' :
       'Making a ' + S.shape + (S.mode === 'canva' ? ' in Canva' : ' from ideas') + ' \u00b7 ' + (lk0.kind === 'none' ? 'no look' : 'following <b>' + esc(lk0.name || 'this ad') + '</b>') + ' \u00b7 <b>' + np0 + ' part' + (np0 === 1 ? '' : 's') + '</b> going in' + (pend ? ' \u00b7 ' + pend + ' brand colour' + (pend > 1 ? 's' : '') + ' to the customer on Save' : '')) :   // v4.12.78
       S.sel ? (c ? (!S.shape ? W.whichShape + '?' : S.srcs && S.srcs.length && !S.mode ? 'What do you need: design it in Canva, or ideas?' : S.shape === 'splash' && S.mode && S.mode !== 'canva' ? 'A splash is made in Canva \u00b7 pick Design in Canva' : S.mode === 'improve' && S.srcs && S.srcs.length > 1 ? 'Improve works from one ad \u00b7 take the others out of Picked' : S.mode === 'improve' && S.srcs && S.srcs.length && !oneSrc ? 'Improve needs an ad to start from, not Scratch' : S.srcs && S.srcs.length && S.mode === 'improve' ? 'Improving <b>' + esc(S.srcs[0].name || 'this ad') + '</b> as a ' + S.shape : S.srcs && S.srcs.length ? 'Making a ' + S.shape + ' from <b>' + S.srcs.length + ' source' + (S.srcs.length > 1 ? 's' : '') + '</b>' + (pend ? ' \u00b7 ' + pend + ' brand colour' + (pend > 1 ? 's' : '') + ' to the customer on Save' : '') : W.howStart) : W.custFirst) : 'Open a job from the Task list, or click + New ad.';
-    shell(mid, barHTML(msg, (S.sel ? ghost('startCancel', W.cancel) : '') + (S.sel && !(it && (it.coming || it.err)) ? btn('toRead', S.shape === 'text' ? TXA_WORDS.next : scratchOnly() ? (canvaMode() ? 'Next: set up for Canva' : 'Show the concepts') : W.readAd, 'primary', !ready) : '')));
+    shell(mid, barHTML(msg, (S.sel ? ghost('startCancel', W.cancel) : '') + (S.sel && !(it && (it.coming || it.err)) && finMode() ? btn('finNext', FIN_WORDS.startNext, 'primary', !finGo) : S.sel && !(it && (it.coming || it.err)) ? btn('toRead', S.shape === 'text' ? TXA_WORDS.next : scratchOnly() ? (canvaMode() ? 'Next: set up for Canva' : 'Show the concepts') : W.readAd, 'primary', !ready) : '')));
   }
   function jobWord(it) { return S.shape ? 'Making a ' + S.shape : (it && it.what ? String(it.what) : 'Not on the list'); }
   function startCentre(it) {
@@ -2344,7 +2511,8 @@
     // v4.12.78 · S11b: 3 How it's made, 4 A look to follow (one), 5 Parts to put in
     h += ask(3, PARTS_WORDS.how, PARTS_WORDS.howSub, '<div class="am-needs am-how">' + HOW_TILES.map(function (q) {
       var off = (q[0] === 'finished' && !FINISHED_READY) || (S.shape === 'splash' && q[0] === 'ideas');
-      return '<button type="button" class="am-need' + (off ? ' off' : S.mode === q[0] ? ' on' : '') + '"' + (off ? ' disabled' : ' data-act="needPick" data-v="' + q[0] + '"') + '><b>' + esc(q[1]) + '</b><small>' + esc(q[2]) + '</small></button>'; }).join('') + '</div>', !S.mode);
+      return '<button type="button" class="am-need' + (off ? ' off' : S.mode === q[0] ? ' on' : '') + '"' + (off ? ' disabled' : ' data-act="needPick" data-v="' + q[0] + '"') + '><b>' + esc(q[1]) + '</b><small>' + esc(q[2]) + '</small></button>'; }).join('') + '</div>' + (S.mode === 'finished' ? '<div class="am-srcl">' + esc(FIN_WORDS.startLine) + '</div>' : ''), !S.mode);
+    if (S.mode === 'finished') return h;   // v4.12.80: no look to follow, no parts: the picture is final
     absorbDrop(); oneLook();
     var vs = versionsOf(c.id), chip = LOOK_CHIPS.some(function (k) { return k[0] === S.srcChip; }) ? S.srcChip : 'saved';   // v4.12.78
     var countOf = { print: printAdsOf(c).length, saved: vs.length, upload: '', none: '' };
@@ -2374,12 +2542,13 @@
     var tile = function (grp, key, img, name, from, on, checker) { return '<button type="button" class="am-st am-part' + (on ? ' on' : '') + (img === null ? ' am-pword' : '') + '" data-act="partTick" data-k="' + grp + '" data-v="' + esc(key) + '" title="' + esc(name) + '"><span class="ck">' + (on ? '\u2713' : '') + '</span>' + (img === null ? '' : '<span class="bx' + (checker ? ' checker' : '') + '">' + (img ? '<img src="' + esc(img) + '" alt="">' : '<i></i>') + '</span>') + '<b>' + esc(name) + '</b><small>' + esc(from) + '</small></button>'; };
     var grp = function (k, body) { return '<div class="am-pgrp"><div class="k">' + esc(k) + '</div><div class="am-strip">' + body + '</div></div>'; };
     var logos = (c.logo ? tile('logo', 'logo', c.logo, PARTS_WORDS.logo, PARTS_WORDS.custFile, P.logo, true) : '') + (c.logoLight ? tile('logo', 'logoLight', c.logoLight, PARTS_WORDS.lightLogo, PARTS_WORDS.custFile, P.logoLight, true) : '');
-    var pics = ps.map(function (q) { return tile('pic', q.id, q.url, q.name, PARTS_WORDS.cut, !!P.pics[q.id]); }).join('');
+    var pname = function (n) { var t = String(n || '').replace(/^IMG_+/i, ''), cn = String(c.name || ''); [cn + ' - ', cn.replace(/\s+/g, '-') + '-', cn + '-'].forEach(function (pre) { if (pre.length > 2 && t.toLowerCase().indexOf(pre.toLowerCase()) === 0) t = t.slice(pre.length); }); return t.replace(/\.(png|jpe?g|webp|gif)$/i, '') || 'Picture'; };
+    var pics = ps.map(function (q) { return tile('pic', q.id, q.url, pname(q.name), / - cut \d+/i.test(q.name) ? PARTS_WORDS.cut : PARTS_WORDS.added, !!P.pics[q.id]); }).join('');   // v4.12.79
     var add = '<button type="button" class="am-st am-padd" data-act="partAdd"' + (P.adding ? ' disabled' : '') + '><b>' + esc(P.adding ? PARTS_WORDS.adding : PARTS_WORDS.addPic) + '</b><small>' + esc(PARTS_WORDS.addPicSub) + '</small></button>';
     var words = ['phone', 'website', 'email'].filter(function (w) { return c[w]; }).map(function (w) { return tile('word', w, null, c[w], PARTS_WORDS.record + ' \u00b7 ' + PARTS_WORDS[w], P.words[w] !== false); }).join('');
     return grp(PARTS_WORDS.logo, logos || '<div class="am-srcl">' + esc(PARTS_WORDS.noLogo) + '</div>') +
       grp(PARTS_WORDS.people, '<div class="am-srcl">' + esc(PARTS_WORDS.noPeople) + '</div>') +
-      grp(PARTS_WORDS.pictures, (S.loading.media === true && !ps.length ? '<div class="am-srcl">' + esc(PARTS_WORDS.loading) + '</div>' : pics) + add) +
+      grp(PARTS_WORDS.pictures, (S.loading.media === true && !ps.length ? '<div class="am-srcl">' + esc(PARTS_WORDS.loading) + '</div>' : typeof S.loading.media === 'string' ? '<div class="am-err">' + esc(fillW(PARTS_WORDS.readFail, { why: S.loading.media })) + '</div>' : pics) + add) +   // v4.12.79: a failed read is said
       grp(PARTS_WORDS.words, words || '<div class="am-srcl">' + esc(PARTS_WORDS.noWords) + '</div>');
   }
   // v4.12.78 · + Add a picture: a file becomes one of the customer's pieces (Uploadcare, then MEDIA through Scenario B)
@@ -2388,7 +2557,7 @@
     f.addEventListener('change', function () { var fl = f.files && f.files[0]; f.remove(); if (!fl) return; var P = partsOf(), c = cust(); P.adding = true; render();
       var nm = (c.name + ' - ' + (fl.name || 'picture')).replace(/[^A-Za-z0-9._ -]+/g, '-');
       upload(fl, nm).then(function (u) { return mediaRow(u, nm, 'other'); }).then(function (id) { P.pics[id] = true; return loadMedia(); })
-        .then(function () { P.adding = false; toast('The picture is one of ' + c.name + '\u2019s pieces now.', 'ok'); render(); })
+        .then(function () { P.adding = false; if (typeof S.loading.media === 'string') toast(fillW(PARTS_WORDS.addedHidden, { why: S.loading.media }), 'err'); else toast('The picture is one of ' + c.name + '\u2019s pieces now.', 'ok'); render(); })
         .catch(function (e) { P.adding = false; toast('The picture was not saved: ' + ((e && e.message) || e), 'err'); render(); }); });
     document.body.appendChild(f); f.click();
   }
@@ -5173,10 +5342,10 @@
     chain.then(function () { S.savingPieces = false; var bad = todo.filter(function (p) { return p.state === 'bad'; }).length; toast(bad ? bad + ' piece' + (bad > 1 ? 's' : '') + ' did not save; the rest are in MEDIA.' : todo.length + ' piece' + (todo.length > 1 ? 's' : '') + ' saved to ' + cust().name + '\u2019s media.', bad ? 'err' : 'ok'); render(); return loadMedia(); }).then(function () { render(); });
   }
   function cartIndex(p) { var cart = S.pics.filter(function (x) { return x.marked; }); return cart.indexOf(p) + 1; }
-  function mediaRow(up, name, role) {
+  function mediaRow(up, name, role, mime) {   // v4.12.80: mime (a finished JPG is not a PNG)
     var cfg = CFG(), c = cust() || {}; if (!cfg.makeConditioner) return Promise.reject(new Error('TA_CONFIG.makeConditioner is missing.'));
     return fetchJson(cfg.makeConditioner, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
-      action: 'createMediaFromBrowserUpload', uploadcareUuid: up.uuid, uploadcareUrl: up.cdnUrl, originalFilename: name, mimeType: 'image/png',
+      action: 'createMediaFromBrowserUpload', uploadcareUuid: up.uuid, uploadcareUrl: up.cdnUrl, originalFilename: name, mimeType: mime || 'image/png',
       titleSlug: cfg.titleSlug || '', taItemId: cfg.taItemId || '', componentRole: role || '', customerId: c.id || '', customerName: c.name || '', autoAttach: false, sourceChannel: 'reformatter', source: 'ta-admaker-v' + VERSION }) })
       .then(function (r) { if (!r.ok || !r.j || r.j.ok !== true || !(r.j.mediaId || r.j.mediaItemId)) throw new Error('Scenario B did not confirm the MEDIA row for ' + name + '.' + said(r)); return r.j.mediaId || r.j.mediaItemId; });
   }
@@ -5725,10 +5894,11 @@
       (fc.issues && fc.issues.length ? '<div class="am-fclist">' + fc.issues.map(function (q) { return '<div class="am-fc"><span class="am-flag warn" style="background:#FBF3DF !important">Second look</span><span class="tx">' + esc(q) + '</span></div>'; }).join('') + '</div>' : '');
     if (cv.job && cv.job.wordsPage) fcHead += '<div class="am-srcl">' + esc(WP_WORDS.checkNote) + '</div>';   // v4.12.78
     if (cvMulti()) { vCheckProofs(fcHead); return; }   // v4.12.56: two or more Canva pages
-    var mid = colh(cv.existing ? SAVED_WORDS.head : CANVA_WORDS.checkHead, (img && img.naturalWidth ? img.naturalWidth + ' × ' + img.naturalHeight + ' px · ' : '') + CANVA_WORDS.checkSub2) +   // v4.12.76
-      '<div class="am-card am-sum">' + fcHead + '<div class="am-sumrow big"><div class="pic" id="am-cvbig"></div><div class="am-sumr"><b>' + esc(shapeLabel(S.shape)) + '</b> · ' + (cv.existing ? 'saved' : 'made in Canva') + '<div class="am-srcl">' + checkNameLine(cv, c) + '</div>' +
+    var fin = finMode() && !cv.existing;   // v4.12.80: the finished-ad path
+    var mid = colh(cv.existing ? SAVED_WORDS.head : fin ? fillW(FIN_WORDS.head, { shape: shapeLabel(S.shape).toLowerCase() }) : CANVA_WORDS.checkHead, (img && img.naturalWidth ? img.naturalWidth + ' × ' + img.naturalHeight + ' px · ' : '') + (fin ? FIN_WORDS.checkSub : CANVA_WORDS.checkSub2)) +   // v4.12.76
+      '<div class="am-card am-sum">' + fcHead + '<div class="am-sumrow big"><div class="pic" id="am-cvbig"></div><div class="am-sumr"><b>' + esc(shapeLabel(S.shape)) + '</b> · ' + (cv.existing ? 'saved' : fin ? FIN_WORDS.made : 'made in Canva') + '<div class="am-srcl">' + checkNameLine(cv, c) + '</div>' + (fin && S.click ? '<div class="am-srcl">' + fillW(FIN_WORDS.clickLine, { url: esc(S.click.url) }) + ' · <a href="#" class="am-up" data-act="finClick">' + esc(FIN_WORDS.clickChange) + '</a></div>' : '') +
       '<div class="am-phoneh" style="margin-top:8px">On a phone <span>' + PHONE_W + ' px</span></div><div class="am-phonepic" id="am-cvphone"></div></div></div>' +
-      (cv.existing && img && !img.naturalWidth ? '<div class="am-err">' + esc(fillW(SAVED_WORDS.broken, { url: cv.existing.picture })) + '</div>' : '') + (cv.existing && !cv.existing.designId ? '<div class="am-note">' + esc(SAVED_WORDS.noDesign) + '</div>' : '') + '</div>' + (cv.existing ? '' : clickCardHTML());   // v4.12.76   // v4.11.5: What happens moved to the right-hand column
+      (cv.existing && img && !img.naturalWidth ? '<div class="am-err">' + esc(fillW(SAVED_WORDS.broken, { url: cv.existing.picture })) + '</div>' : '') + (cv.existing && !cv.existing.designId ? '<div class="am-note">' + esc(SAVED_WORDS.noDesign) + '</div>' : '') + '</div>' + (cv.existing || fin ? '' : clickCardHTML());   // v4.12.80: the finished path picks the click on Picture   // v4.12.76   // v4.11.5: What happens moved to the right-hand column
     later(function () { if (!img) return; var b = document.getElementById('am-cvbig'), p = document.getElementById('am-cvphone'); if (b) { var i1 = new Image(); i1.src = img.src; i1.style.width = Math.min(dims.w || 700, 700) + 'px'; i1.style.display = 'block'; b.innerHTML = ''; b.appendChild(i1); } if (p) { var i2 = new Image(); i2.src = img.src; i2.style.width = PHONE_W + 'px'; i2.style.display = 'block'; p.innerHTML = ''; p.appendChild(i2); } });
     shell(mid, barHTML(whatBarMsg(), ghost('back', W.back) + againBtn(cv) + (cv.what ? btn('cvSave', (cv.what === 'send' ? SAVE_WORDS.pop.next : W.saveBtn), 'primary', !whatCanBut()) : btn('railWhat', W.saveBtn, 'primary')), { choice: whatChoice() }), { right: '' });   // v4.12.32: What happens is on the rail   // v4.11.3: one Save; the choice above it decides what it does
   }
@@ -5777,7 +5947,7 @@
     var content = [];
     var looks = cvMulti() ? cvSend() : [{ img: cv.img }];   // v4.12.56: each proof marked Send
     looks.forEach(function (q) { try { if (cvMulti()) content.push({ type: 'text', text: 'Proof ' + cvLetter(q) + ':' }); var sc = scaled(imgToCanvas(q.img), 900); content.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: sc.toDataURL('image/jpeg', 0.85).split(',')[1] } }); } catch (e) {} });
-    content.push({ type: 'text', text: (cvMulti() ? 'These are ' + looks.length + ' proofs of a finished ' + shapeLabel(S.shape).toLowerCase() + ' ad (name the proof in each issue, ' : 'This is a finished ' + shapeLabel(S.shape).toLowerCase() + ' ad (') + (shapeDims(S.shape) || {}).w + '×' + (shapeDims(S.shape) || {}).h + ' px) for ' + (cust() || {}).name + ', made in Canva from these words:\n' + canvaWordsText() + '\n\nList anything a reader on a phone would stumble on: typos, words cut off, type too small (under 11 px at the design size), crowding, a missing phone or website, low contrast. Answer ONLY with JSON: {"issues":["..."]}. An empty list means it is fine.' });
+    content.push({ type: 'text', text: (cvMulti() ? 'These are ' + looks.length + ' proofs of a finished ' + shapeLabel(S.shape).toLowerCase() + ' ad (name the proof in each issue, ' : 'This is a finished ' + shapeLabel(S.shape).toLowerCase() + ' ad (') + (shapeDims(S.shape) || {}).w + '×' + (shapeDims(S.shape) || {}).h + ' px) for ' + (cust() || {}).name + (finMode() && !cv.existing ? ', ' + FIN_WORDS.askAbout + '.' : ', made in Canva from these words:\n' + canvaWordsText()) + '\n\nList anything a reader on a phone would stumble on: typos, words cut off, type too small (under 11 px at the design size), crowding, a missing phone or website, low contrast. Answer ONLY with JSON: {"issues":["..."]}. An empty list means it is fine.' });
     fetchJson(cfg.anthropicProxy, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: CHECK_MODEL, max_tokens: 800, system: 'You check finished newsletter ads before they are sent to a client. You answer ONLY with JSON, no prose, no code fences.', messages: [{ role: 'user', content: content }] }) })
       .then(function (r) {
         if (!r.ok || !r.j) throw new Error('The Anthropic proxy answered HTTP ' + r.status + '.');
@@ -5826,7 +5996,7 @@
     remake: 'Rebuild in Canva', head: 'Saved, not sent', noDesign: 'No Canva design is on record for this ad, so Edit in Canva cannot open it. Rebuild in Canva starts a new design from this picture; Save then replaces this ad, under the same number.', broken: 'The saved picture did not load: {url}',   // v4.12.76
     txaUpd: 'Text ad · {name}: changed words into the same row', txaUpdFail: 'Scenario G did not keep {f}. Is the updateAd route mapping the text ad fields?' };   // v4.12.74 · HC-P-AMS10-5
   function fillW(t, o) { return String(t).replace(/\{(\w+)\}/g, function (_, k) { return o[k] == null ? '' : o[k]; }); }
-  function whatKeys() { var cv = S.canva || {}; return cv.existing || (textMode() && S.txa && S.txa.existing) ? ['send', 'current', 'hold'] : ['draft', 'send', 'current', 'hold']; }   // v4.12.74: a saved text ad   // v4.12.27: a splash has the same four
+  function whatKeys() { var cv = S.canva || {}; return cv.existing || finMode() || (textMode() && S.txa && S.txa.existing) ? ['send', 'current', 'hold'] : ['draft', 'send', 'current', 'hold']; }   // v4.12.74: a saved text ad   // v4.12.27: a splash has the same four
   // v4.12.19 · B2: the approval email opens in the shared pop-up (ix-approval-mail) when Save is pressed with Send for
   // approval picked. Send to, the subject and the message are chosen there; nothing is saved or sent until its
   // "Save and send". Its words come back in cv.mailWords and canvaSave() runs with them.
@@ -5907,7 +6077,7 @@
     if (what === 'draft') { canvaKeepDraft(); return; }
     var sendPages = ex ? (ex.set ? cvSend() : []) : cvSend(), multi = !fromV && sendPages.length > 1;   // v4.12.74: a saved proof set sends its proofs marked Send
     if (!ex && fromV && sendPages.length) cv.blob = sendPages[0].blob;   // a fix: the page picked to replace it
-    if (!ex && !cv.blob && !sendPages.length) return;
+    if (!ex && !cv.blob && !sendPages.length && !(finMode() && cv.img && cv.fin && cv.fin.link)) return;   // v4.12.80: a linked picture has no blob; Uploadcare fetches it
     if (ex && ex.set && !sendPages.length) return;   // v4.12.74
     if (what !== 'plain' && !pub) { toast('This page names no publisher (TA_CONFIG.publisherId or #title-admin-id data-pub), so ix-sales cannot be asked.', 'err'); return; }
     // v4.12.27: ADS has splash-approval (28 Nov); Scenario 104 v3.20 writes it
@@ -5925,15 +6095,15 @@
     var designId = ex ? (ex.designId || '') : (cv.job ? cv.job.designId : ''), chain = Promise.resolve(), rows = S.saving.rows;
     function rowOf(name, id, link, page) { var r = { name: name, id: id, shape: sh, banner: sh === 'banner' ? link : '', sidebar: sh === 'sidebar' ? link : '', splash: sh === 'splash' ? link : '', designId: designId, page: page || 0 }; rows.push(r); return r; }
     function writeNew(name, blob, n, page) {   // Uploadcare, MEDIA, then the ADS row (Scenario 104), each echo checked
-      var label = shapeLabel(sh) + ' · ' + name, up = null, mediaId = null, recipe = canvaRecipe(cv, page), fname = fileName(c, sh, n);
-      return run(step(label + ': uploading the PNG from Canva' + (page ? ' (page ' + page + ')' : ''), 'Uploadcare'), upload(blob, fname)).then(function (u) { up = u; })
-        .then(function () { return run(step(label + ': recording in MEDIA', 'Scenario B Route 4'), mediaRow(up, fname)).then(function (id) { mediaId = id; }); })
+      var fin = finMode(), label = shapeLabel(sh) + ' · ' + name, up = null, mediaId = null, recipe = fin ? '' : canvaRecipe(cv, page), fname = fin ? fileName(c, sh, n).replace(/\.png$/, finExt()) : fileName(c, sh, n);   // v4.12.80: a finished picture has no recipe
+      return run(step(label + ': ' + (fin ? (cv.blob ? FIN_WORDS.stepUp : FIN_WORDS.stepUpLink) : 'uploading the PNG from Canva' + (page ? ' (page ' + page + ')' : '')), 'Uploadcare'), fin ? finUpload(fname) : upload(blob, fname)).then(function (u) { up = u; })
+        .then(function () { return run(step(label + ': recording in MEDIA', 'Scenario B Route 4'), mediaRow(up, fname, '', fin ? finMime() : '')).then(function (id) { mediaId = id; }); })
         .then(function () {
           var fields = { adName: name, customerId: c.id, customerName: c.name, addType: addT, reformatRecipe: recipe, redirectLink: S.click ? clickSafe(S.click.url) : '', clickKind: S.click ? S.click.kind : '' };
           if (sh === 'banner') { fields.bannerImageMediaId = mediaId; fields.bannerImageSrc = up.cdnUrl; fields.bannerApproval = pend; }
           else if (sh === 'sidebar') { fields.sidebarImageMediaId = mediaId; fields.sidebarImageSrc = up.cdnUrl; fields.sidebarApproval = pend; }
           else { fields.splashImageMediaId = mediaId; fields.splashImageSrc = up.cdnUrl; fields.splashApproval = pend; }
-          return run(step(label + ': ADS row "' + name + '" with the Canva design id', 'Scenario 104'),
+          return run(step(label + ': ' + (fin ? fillW(FIN_WORDS.stepRow, { name: name }) : 'ADS row "' + name + '" with the Canva design id'), 'Scenario 104'),
             fetchJson(cfg.makeCreateAssets, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ assetType: 'ad', titleSlug: cfg.titleSlug, taItemId: cfg.taItemId, fields: fields, source: 'ta-admaker-v' + VERSION }) })
               .then(function (r) {
                 if (!r.ok || !r.j || r.j.ok !== true) throw new Error('Scenario 104 did not confirm the ADS row.' + said(r));
@@ -6833,7 +7003,8 @@
   // ── which jobs are kept ──
   function asKeyOf(s) { if (!s.asKey) s.asKey = 'j' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); return s.asKey; }
   function asWorth(s) { return !!(s && s.sel && (s.touched || (s.screen && s.screen !== 'start' && s.shape !== 'text') || (s.txa && (s.txa.title || s.txa.text || s.txa.meta)))); }   // v4.12.53: worked on, not merely opened
-  function asPast(s) { return !!(s && ((s.txa && s.txa.existing) || (s.canva && s.canva.existing) || (s.canva && s.canva.job) || s.screen === 'canva' || s.screen === 'check' || s.screen === 'fixdone' || (s.saving && s.saving.done && !s.saving.err))); }   // reached Canva, or saved
+  function asPast(s) { if (s && s.mode === 'finished' && s.shape !== 'text') return !!(s.saving && s.saving.done && !s.saving.err);   // v4.12.80: a finished ad stays under In Ad Maker until it is saved
+    return !!(s && ((s.txa && s.txa.existing) || (s.canva && s.canva.existing) || (s.canva && s.canva.job) || s.screen === 'canva' || s.screen === 'check' || s.screen === 'fixdone' || (s.saving && s.saving.done && !s.saving.err))); }   // reached Canva, or saved
   function asSchedule() { if (AS.restoring) return; clearTimeout(AS.timer); AS.timer = setTimeout(function () { asSaveJob(S); }, 1200); }
   // v4.12.53 · telling kept jobs apart, and leaving untouched ones out
   function asStarted(r) { var m = /^j([0-9a-z]{8})/.exec((r && r.key) || ''), t = m ? parseInt(m[1], 36) : NaN; return isNaN(t) ? (r && r.savedAt) || '' : new Date(t).toISOString(); }   // the key carries the time it was first kept
@@ -6843,6 +7014,7 @@
     return !isNaN(b) && b.toDateString() === d.toDateString() ? tm : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ', ' + tm;
   }
   function asWhat(s) {   // what is in the job, in a few words
+    if (s.mode === 'finished' && s.shape !== 'text') { var ff = s.canva && s.canva.fin; return ff && ff.w ? 'finished picture ' + ff.name : 'finished picture, not added yet'; }   // v4.12.80
     if (s.shape === 'text') { var tt = s.txa && String(s.txa.title || '').trim(); return tt ? '“' + (tt.length > 40 ? tt.slice(0, 38) + '…' : tt) + '”' : ''; }
     var src = (s.srcs || []).filter(Boolean)[0]; if (!src || !src.name) return s.drop && s.drop.name ? 'from ' + s.drop.name : '';
     var n = (s.srcs || []).filter(Boolean).length; return 'from ' + src.name + (n > 1 ? ' +' + (n - 1) : '');
@@ -7185,12 +7357,13 @@
     jobNoAuto();   // v4.12.63
     // v2.0.2: every column keeps its scroll position across a re-render (a click on a sidebar draft used to jump the centre back to the top)
     var keep = {}; ['am-left', 'am-main', 'am-right'].forEach(function (k) { var el = document.querySelector('#' + MOUNT_ID + ' .am-col.' + k); keep[k] = el ? el.scrollTop : 0; });
-    var v = { start: vStart, read: vRead, clean: vClean, improvewait: vImproveWait, drafts: vPick, make: vPick, pick: vPick, finetune: vMake, tune: vMake, fix: vTune, save: vSave, setup: vSetup, canva: vCanva, check: vCheck, txa: vTxa }[S.screen] || vStart;   // v4.11.0: the Canva screens   // v3.0.0 · v4.2.0: clean
+    var v = { start: vStart, read: vRead, clean: vClean, improvewait: vImproveWait, drafts: vPick, make: vPick, pick: vPick, finetune: vMake, tune: vMake, fix: vTune, save: vSave, setup: vSetup, canva: vCanva, check: vCheck, txa: vTxa, picture: vPicture }[S.screen] || vStart;   // v4.12.80: picture   // v4.11.0: the Canva screens   // v3.0.0 · v4.2.0: clean
     if (S.screen === 'fix' && S.reading) { shell(colh(W.fixing) + '<div class="am-prog"><b>Rebuilding the version from its recipe</b><div class="bar"><i></i></div></div>', '<div class="am-msg"></div><div class="am-grow"></div>' + ghost('startCancel', W.cancel)); return; }
     v();
     if (S.sel) asSchedule();   // v4.12.23: autosave
     Object.keys(keep).forEach(function (k) { var el = document.querySelector('#' + MOUNT_ID + ' .am-col.' + k); if (el && keep[k]) el.scrollTop = keep[k]; });
     if (S.screen === 'start' && (S.src === 'drop' || S.src === 'paste' || S.srcChip === 'upload') && !S.drop) wireDrop();
+    if (S.screen === 'picture') finWire();   // v4.12.80
   }
   function wireDrop() {
     var z = document.getElementById('am-dropzone'), f = document.getElementById('am-file'); if (!z || !f) return;
@@ -7243,7 +7416,7 @@
     if (t.hasAttribute('data-drop-piece')) { var di = +t.getAttribute('data-drop-piece'), dp = S.pics.filter(function (p) { return p.i === di; })[0]; if (dp && !dp.mediaId) { S.pics = S.pics.filter(function (p) { return p.i !== di; }); S.marks = S.marks.filter(function (m, k) { return S.pics.some(function (p) { return p.marked && p.bbox && p.bbox[0] === m.x && p.bbox[1] === m.y; }); }); if (S.photo && S.photo.i === di) { S.photo = S.photoFound ? Object.assign({}, S.photoFound) : null; S.usePhoto = !!(S.photo && !S.photo.whole); } } render(); return; }
     if (t.hasAttribute('data-piece')) { S.src = 'piece'; S.fromPiece = t.getAttribute('data-piece'); S.drop = null; S.fromVersion = ''; render(); return; }
     if (t.hasAttribute('data-ver')) { var v = versionsOf(S.custId).filter(function (x) { return x.id === t.getAttribute('data-ver'); })[0]; if (v) { S.src = 'version'; S.drop = null; loadVersion(v); } render(); return; }
-    if (t.hasAttribute('data-step')) { var sn = +t.getAttribute('data-step'); if (!canStep(sn)) return; if (textMode()) { if (sn === 2) txaInit(); go({ 1: 'start', 2: 'txa', 3: 'save' }[sn]); return; } if (canvaMode()) { go(CANVA_SCREEN[sn]); return; } if (improveMode()) { go({ 1: 'start', 2: 'read', 3: 'finetune', 4: 'save' }[sn]); return; } if (sn === 3) { openClean(); return; } if (S.screen === 'clean' && sn > 3) return; go(STEP_SCREEN[sn]); return; }   // v4.2.0
+    if (t.hasAttribute('data-step')) { var sn = +t.getAttribute('data-step'); if (!canStep(sn)) return; if (textMode()) { if (sn === 2) txaInit(); go({ 1: 'start', 2: 'txa', 3: 'save' }[sn]); return; } if (finMode()) { if (sn === 2) finToPicture(); else if (sn === 3) finGoCheck(); else go(FIN_SCREEN[sn]); return; } if (canvaMode()) { go(CANVA_SCREEN[sn]); return; } if (improveMode()) { go({ 1: 'start', 2: 'read', 3: 'finetune', 4: 'save' }[sn]); return; } if (sn === 3) { openClean(); return; } if (S.screen === 'clean' && sn > 3) return; go(STEP_SCREEN[sn]); return; }   // v4.2.0
     if (t.hasAttribute('data-photo')) { S.usePhoto = t.getAttribute('data-photo') === '1'; render(); return; }
     if (t.hasAttribute('data-mshape')) { S.markShape = t.getAttribute('data-mshape'); render(); return; }
     if (t.hasAttribute('data-pick')) { var pk = S.pics[+t.getAttribute('data-pick')]; if (pk) { S.photo = Object.assign({}, pk); S.usePhoto = !pk.whole; var fx = S.ed && forward(); if (fx) { pushHist(); fx.picRef = picKey(pk); fx.picImg = pk.img; repaint(fx); } } render(); return; }   // v4.0.3
@@ -7292,7 +7465,8 @@
       case 'printOpen': printOpen(t.getAttribute('data-v'), +t.getAttribute('data-p') || 1); break;   // v4.12.43
       case 'invOpen': invOpen(t.getAttribute('data-v')); break;   // v4.12.44
       case 'readAgain': S.err = ''; S.readFresh = true; readAd(); break;   // v4.0.9: always afresh
-      case 'back': if (S.screen === 'check' && S.canva && S.canva.existing) { A.tab = 'all'; adsShowTab(); break; }   // v4.12.74: a saved ad came from the Task list
+      case 'back': if (S.screen === 'check' && S.canva && S.canva.existing) { A.tab = 'all'; adsShowTab(); break; }
+                   if (finMode()) { go({ picture: 'start', check: 'picture', save: 'check' }[S.screen] || 'start'); break; }   // v4.12.80   // v4.12.74: a saved ad came from the Task list
                    if (textMode() && S.screen === 'txa') { if (S.txa && S.txa.existing) { A.tab = 'all'; adsShowTab(); break; } go('start'); break; } if (canvaMode()) { if (S.screen === 'canva') canvaPollStop(); go({ read: 'start', setup: scratchOnly() ? 'start' : 'read', canva: 'setup', check: (S.canva && S.canva.job) ? 'canva' : 'setup', save: 'check' }[S.screen] || 'start'); break; } if (improveMode() && (S.screen === 'finetune' || S.screen === 'tune')) { go('read'); break; } if (improveMode() && S.screen === 'save') { go('finetune'); break; } if ((S.screen === 'pick' || S.screen === 'drafts' || S.screen === 'make') && S.cleanReady) { openClean(); break; } go({ read: 'start', clean: 'read', drafts: 'read', make: 'read', pick: 'read', finetune: 'pick', tune: 'pick', save: (S.ed && forward()) ? 'finetune' : 'pick' }[S.screen] || 'start'); break;   // v3.0.0 · v4.2.0: Pick goes back to Clean up
       case 'wCancel': var k = t.getAttribute('data-k'); S.words[k] = S.base[k]; render(); break;
       case 'logoCancel': S.logoUse = 'file'; S.logoScope = 'version'; render(); if (S.ed) repaintAll(); break;
@@ -7358,6 +7532,7 @@
       case 'nextShape': { var made = S.ed ? keptItems()[0] : null, was = S.shape, other = was === 'banner' ? 'sidebar' : 'banner';   // v3.0.1
         if (made && made.paint && made.paint.canvas) S.srcCanvas = made.paint.canvas;
         if (canvaMode() && S.canva && S.canva.img) { S.srcCanvas = imgToCanvas(S.canva.img); S.canva = { ticks: null }; }   // v4.11.0
+        if (finMode()) { S.saving = null; S.shape = other; S.canva = finCv(); S.startNote = fillW(FIN_WORDS.nextNote, { shape: other, was: was }); go('start'); break; }   // v4.12.80: a finished picture is one shape only
         S.saving = null; S.shape = other; S.drafts = null; S.draftErr = ''; S.ed = null; S.short = { banner: [], sidebar: [] }; S.savePick = { banner: [], sidebar: [] };
         S.startNote = 'Making the ' + other + ' from the ' + was + ' you just saved. Its wording, photo and logo carry over; Read shows that ' + was + '.';
         go('start'); } break;
@@ -7375,7 +7550,8 @@
       case 'addFill': { var fxf = forward(), af = addOf(fxf, t.getAttribute('data-k')); if (!af) break; pushHist(); af.fill = t.getAttribute('data-v') === 'none' ? 'none' : t.getAttribute('data-v'); repaint(fxf); render(); } break;
       case 'addCancel': { var fxk = forward(), ak = t.getAttribute('data-k'), o9 = S.ed.aOrig; if (!fxk || !o9 || o9.id !== ak || !o9.snap) break; pushHist(); var sn9 = JSON.parse(o9.snap), at9 = fxk.sr.adds.map(function (q) { return q.id; }).indexOf(ak); if (at9 > -1) { fxk.sr.adds.splice(at9, 1); fxk.sr.adds.splice(Math.min(o9.at < 0 ? at9 : o9.at, fxk.sr.adds.length), 0, sn9.a); } fxk.sr.style = fxk.sr.style || {}; fxk.sr.sizes = fxk.sr.sizes || {}; if (sn9.st) fxk.sr.style[ak] = sn9.st; else delete fxk.sr.style[ak]; if (sn9.sz != null) fxk.sr.sizes[ak] = sn9.sz; else delete fxk.sr.sizes[ak]; repaint(fxk); render(); } break;
       case 'layer': { var fxy = forward(), ly = t.getAttribute('data-k'); if (!fxy) break; pushHist(); if (layerMove(fxy, ly, t.getAttribute('data-v'))) { repaint(fxy); render(); } } break;
-      case 'needPick': { var nv = t.getAttribute('data-v'); if (nv === 'finished') { if (FINISHED_READY) finishedAdStart(); break; } if (S.mode !== nv) { S.mode = nv; if (S.ed) { S.ed = null; S.drafts = null; S.cleanReady = false; } } render(); } break;   // v4.3.0
+      case 'needPick': { var nv = t.getAttribute('data-v'); if (nv === 'finished') { if (FINISHED_READY) finishedAdStart(); break; } if (S.mode !== nv) { if (S.canva && S.canva.fin) S.canva = null;   // v4.12.80
+ S.mode = nv; if (S.ed) { S.ed = null; S.drafts = null; S.cleanReady = false; } } render(); } break;   // v4.3.0
       case 'advAsk': askAdvice(); break;
       case 'kitOn': case 'kitOff': { var kx = forward(); if (!kx || !kx.sr.magic) break; pushHist(); var kids = t.getAttribute('data-v').split(','); if (act === 'kitOn') { kitPut(kx, kids, null); S.ed.piece = kids[0]; } else { kids.forEach(function (id) { pieceOf(kx.sr, id).show = false; }); if (kids.indexOf(S.ed.piece) > -1) S.ed.piece = null; } repaint(kx); render(); } break;   // v4.5.0
       case 'kitMore': { var mx = forward(); if (!mx || !mx.sr.magic) break; pushHist(); kitMore(mx, t.getAttribute('data-k'), t.getAttribute('data-v')); repaint(mx); render(); } break;   // v4.5.1
@@ -7503,6 +7679,11 @@
       case 'cvAsk': canvaAsk(); break;
       case 'cvAgain': if (S.canva && S.canva.editUrl) { S.canva.quiet = false; S.screen = 'canva'; S.canva.seenExport = S.canva.job && S.canva.job.exportedAt; render(); window.open(S.canva.editUrl, '_blank'); canvaPollStart(); } break;
       case 'cvSave': canvaSave(); break;
+      case 'finNext': finToPicture(); break;   // v4.12.80: the finished-ad path
+      case 'finLink': { var fu = document.getElementById('am-finurl'); finLink(fu ? fu.value : ''); } break;
+      case 'finClear': finClear(); break;
+      case 'finCheck': finGoCheck(); break;
+      case 'finClick': go('picture'); break;
       case 'pfSend': { var pq = cvPages().filter(function (q) { return q.n === +t.getAttribute('data-n'); })[0]; if (pq) { pq.send = t.getAttribute('data-v') === '1'; pfLead(); render(); } } break;   // v4.12.56
       case 'pfUse': cvPages().forEach(function (q) { q.send = q.n === +t.getAttribute('data-n'); }); pfLead(); render(); break;
       case 'pfRun': if (S.canva) { S.canva.runPage = +t.getAttribute('data-n'); render(); } break;
@@ -7904,6 +8085,6 @@
     return true;
   }
   window.addEventListener('std:panel:admaker', function () { setTimeout(mount, 0); });
-  window.TaAdMaker = { mount: mount, VERSION: VERSION, _state: function () { return S; }, _render: render, _restoreKit: function (r, sh) { return restoreKit(r, sh); }, _bizDefault: function () { businessDefault(); } };
+  window.TaAdMaker = { mount: mount, VERSION: VERSION, startFinished: startFinished, _state: function () { return S; }, _render: render, _restoreKit: function (r, sh) { return restoreKit(r, sh); }, _bizDefault: function () { businessDefault(); } };
   log('loaded, listening for std:panel:admaker');
 })();
