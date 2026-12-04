@@ -1,6 +1,10 @@
-/* ta-admaker-v4.12.63.js
+/* ta-admaker-v4.12.64.js
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
+   v4.12.64 (4 Dec 2026, Ad Maker Build S10) — CSS stays v4.12.21. ONE TAB PER SOURCE. Jeff (4 Dec, BA-005 on Read): the
+     same saved ad "BA-004 · Dec 3, 2026 · Got Rubbish · Proof B" showed as two source tabs. A job's sources are now
+     kept unique by key every time the job is drawn, so a source added twice (from the board's Edit in Ad Maker and
+     again on Start) shows once; the tab in front stays in front. Jobs saved with a doubled source are put right on open.
    v4.12.63 (3 Dec 2026, Ad Maker Build S10 · steps 1 and 4) — CSS v4.12.21. JOB NUMBERS, AND SAVED ADS NAMED BY THEM.
      Needs ix-sales v1.3.35 (with the IX_DB binding and schema v1.9.0) and ix-canva v0.3.9. Rulings (Jeff, 3 Dec, canvas
      "Finish moment · confetti and check", artboards Job number and Saved ad names):
@@ -1401,7 +1405,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.63', CSS_FILE = 'ta-admaker-v4.12.21.css';
+  var VERSION = '4.12.64', CSS_FILE = 'ta-admaker-v4.12.21.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.2 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -6789,7 +6793,17 @@
     popping = true; try { bk.click(); } finally { popping = false; }
     if (histWants()) { guard = true; restoring = true; history.forward(); }   // still past Start, or a tab to return to: stand on the guard again
   });
+  function srcDedupe() {   // v4.12.64: one tab per source
+    if (!S.srcs || S.srcs.length < 2) return;
+    var seen = {}, front = S.srcs[S.srcAt], out = [];
+    S.srcs.forEach(function (r) { var k = r && (r.key || (r.kind + '|' + r.id)); if (!r || seen[k]) return; seen[k] = 1; out.push(r); });
+    if (out.length === S.srcs.length) return;
+    S.srcs = out; var at = front ? out.indexOf(front) : -1;
+    if (at < 0 && front) out.forEach(function (r, i) { if ((r.key || (r.kind + '|' + r.id)) === (front.key || (front.kind + '|' + front.id))) at = i; });
+    S.srcAt = at > -1 ? at : 0;
+  }
   function render() {
+    srcDedupe();
     histNote();
     jobNoAuto();   // v4.12.63
     // v2.0.2: every column keeps its scroll position across a re-render (a click on a sidebar draft used to jump the centre back to the top)
