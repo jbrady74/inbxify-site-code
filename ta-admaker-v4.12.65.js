@@ -1,6 +1,13 @@
-/* ta-admaker-v4.12.64.js
+/* ta-admaker-v4.12.65.js
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
+   v4.12.65 (4 Dec 2026, Ad Maker Build S10) — CSS stays v4.12.21. A SAVED AD READ ON READ NO LONGER COMES BACK AS AN
+     UPLOAD. Jeff (4 Dec, BA-005, Back to Start): "BA-004 · Dec 3, 2026 · Got Rubbish · Proof B" three times under Picked,
+     and Upload or paste counted 2. The cause: a saved ad with no recipe is read from its picture, which Read held as
+     the job's dropped picture under the ad's name; back on Start, absorbDrop() took that picture in as a new upload,
+     once per trip to Read. v4.12.64's check missed it (each copy had its own key). Now the picture is marked as the
+     saved ad's own and is never taken in as an upload. Copies already in a job (an upload with no file and no PDF,
+     named like a saved ad among its sources) are taken out when the job is drawn.
    v4.12.64 (4 Dec 2026, Ad Maker Build S10) — CSS stays v4.12.21. ONE TAB PER SOURCE. Jeff (4 Dec, BA-005 on Read): the
      same saved ad "BA-004 · Dec 3, 2026 · Got Rubbish · Proof B" showed as two source tabs. A job's sources are now
      kept unique by key every time the job is drawn, so a source added twice (from the board's Edit in Ad Maker and
@@ -1405,7 +1412,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.64', CSS_FILE = 'ta-admaker-v4.12.21.css';
+  var VERSION = '4.12.65', CSS_FILE = 'ta-admaker-v4.12.21.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.2 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -6793,10 +6800,12 @@
     popping = true; try { bk.click(); } finally { popping = false; }
     if (histWants()) { guard = true; restoring = true; history.forward(); }   // still past Start, or a tab to return to: stand on the guard again
   });
-  function srcDedupe() {   // v4.12.64: one tab per source
+  function srcDedupe() {   // v4.12.64: one tab per source · v4.12.65: no upload copies of a saved ad
     if (!S.srcs || S.srcs.length < 2) return;
-    var seen = {}, front = S.srcs[S.srcAt], out = [];
-    S.srcs.forEach(function (r) { var k = r && (r.key || (r.kind + '|' + r.id)); if (!r || seen[k]) return; seen[k] = 1; out.push(r); });
+    var seen = {}, front = S.srcs[S.srcAt], out = [], verNames = {};
+    S.srcs.forEach(function (r) { if (r && r.kind === 'version') verNames[r.name] = 1; });
+    function ghost(r) { var d = r.drop; return (r.kind === 'drop' || r.kind === 'paste') && d && !d.file && !d.pages && !d.print && verNames[r.name]; }
+    S.srcs.forEach(function (r) { var k = r && (r.key || (r.kind + '|' + r.id)); if (!r || seen[k] || ghost(r)) return; seen[k] = 1; out.push(r); });
     if (out.length === S.srcs.length) return;
     S.srcs = out; var at = front ? out.indexOf(front) : -1;
     if (at < 0 && front) out.forEach(function (r, i) { if ((r.key || (r.kind + '|' + r.id)) === (front.key || (front.kind + '|' + front.id))) at = i; });
@@ -7286,6 +7295,7 @@
   // a dropped or pasted file joins the sources once it has opened
   function absorbDrop() {
     if (!S.drop || !(S.drop.img || S.drop.pages)) return;
+    if (S.drop.fromVer) return;   // v4.12.65: a saved ad's picture, read for that ad: never an upload
     var d = S.drop; S.drop = null; S.srcN = (S.srcN || 0) + 1;
     var still = ''; try { if (d.img) { var tc = document.createElement('canvas'), tw = 224, th = Math.max(1, Math.round(tw * (d.img.naturalHeight || d.img.height || 1) / (d.img.naturalWidth || d.img.width || 1))); tc.width = tw; tc.height = th; tc.getContext('2d').drawImage(d.img, 0, 0, tw, th); still = tc.toDataURL('image/jpeg', 0.8); } } catch (ex) { still = ''; }   // v4.0.0
     S.srcs.push({ key: 'd|' + S.srcN, kind: d.pages ? 'drop' : (S.srcPasting ? 'paste' : 'drop'), id: 'd' + S.srcN, name: d.name, thumb: still || (d.img ? d.img.src : '') || d.thumb || '', drop: d });
@@ -7391,7 +7401,7 @@
     } else {
       // no recipe: read the banner picture through the Worker, as a dropped picture
       S.screen = 'read'; S.reading = true; render();
-      loadImg(v.banner || v.sidebar || v.splash).then(function (img) { if (!img) throw new Error('The version\u2019s picture could not be loaded.'); S.drop = { name: v.name, img: img }; S.box = null; S.boxed = true; readAd(); }).catch(function (e) { S.reading = false; S.err = e.message; render(); });
+      loadImg(v.banner || v.sidebar || v.splash).then(function (img) { if (!img) throw new Error('The version\u2019s picture could not be loaded.'); S.drop = { name: v.name, img: img, fromVer: v.id }; S.box = null; S.boxed = true; readAd(); }).catch(function (e) { S.reading = false; S.err = e.message; render(); });
     }
   }
   function onInput(e) {
