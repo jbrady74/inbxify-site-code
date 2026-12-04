@@ -1,3 +1,4 @@
+/* ix-ads-board-v1.0.22.css (4 Dec 2026, Ad Maker Build S10): copy of v1.0.21 plus the block at the end. The List tab gains tick boxes (inbxify side), the "3 selected" bar and its red delete box above the table, a ticked row's tint and a refused row's red status. */
 /* ix-ads-board-v1.0.21.css (4 Dec 2026, Ad Maker Build S10): copy of v1.0.20 plus the block at the end. The List tab (ix-ads-board v1.0.23): a plain table, every ad of the customer, newest first; one line per cell, long names cut with an ellipsis. */
 /* ix-ads-board-v1.0.20.css (3 Dec 2026, Ad Maker Build S8, Step 2 · Test 4): copy of v1.0.19 plus the block at the end. The "Left for you to do" link in the Deleted notice drew in the page's large serif heading size on TA Studio; it now takes the notice's own type. Token values only. */
 /* ix-ads-board-v1.0.19.css (3 Dec 2026, Ad Maker Build S8): copy of v1.0.18 plus the block at the end. An open Task list row on the inbxify side keeps a little room at its left and right, so the business name no longer sits on the edge of the beige; the pending card buttons wrap their words inside the card ("Approve for future use" ran past the card edge). Token values only. Loaded by manifest; ix-ads-board-v1.0.19.js still names CSS 1.0.18 in its about-line only. */
@@ -435,3 +436,16 @@ textarea.ps-ad-sendin{min-height:128px;resize:vertical}
 .ps-ad-vlist th{text-align:left;font-size:var(--ix-fs-12);font-weight:600;color:var(--ps-muted);padding:10px 14px;border-bottom:1px solid var(--ps-rule)}
 .ps-ad-vlist td{font-size:var(--ix-fs-14);padding:10px 14px;border-bottom:1px solid var(--ps-rule);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ps-ad-vlist tbody tr:last-child td{border-bottom:0}
+
+/* v1.0.22 · List tab: tick and delete (inbxify side) */
+.ps-ad-vlist col.k{width:48px}
+.ps-ad-vlist th:first-child,.ps-ad-vlist td.k{padding-right:0}
+.ps-ad-vlist tr.on td{background:var(--ps-cream)}
+.ps-ad-vlist td.bad{color:var(--ps-red-deep)}
+.ps-ad-lck{width:20px;height:20px;padding:0;border:1.5px solid var(--ps-muted);border-radius:4px;background:var(--ps-paper);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle}
+.ps-ad-lck i{font-style:normal;font-size:var(--ix-fs-12);line-height:1;color:var(--ix-white)}
+.ps-ad-lck.on{background:var(--ps-ink);border-color:var(--ps-ink)}
+.ps-ad-lck:disabled{opacity:.5;cursor:default}
+.ps-ad-lbar{display:flex;align-items:center;gap:14px;margin:0 0 10px;min-height:44px}
+.ps-ad-lbar b{font-size:var(--ix-fs-14)}
+.ps-ad-lbox{margin:0 0 10px}
