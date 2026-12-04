@@ -1,4 +1,6 @@
-// ix-ads-board-v1.0.28.js
+// ix-ads-board-v1.0.29.js
+// v1.0.29 (4 Dec 2026, Ad Maker Build S11 · Test 2) — CSS v1.0.26: the board's Task list rows line up with Ad Maker's.
+//   JS unchanged apart from the version names.
 // v1.0.28 (4 Dec 2026, Ad Maker Build S11 · Test 1) — CSS stays v1.0.25. Finish this ad passes each proof's picture
 //   (v.picture, the one the cards show) with the set, so Ad Maker shows the saved picture on Check.
 // v1.0.27 (4 Dec 2026, Ad Maker Build S11) — CSS v1.0.25. AD MAKER IS THE ONE WAY OUT; SAVED-AD ROWS WITHOUT A FOLD-OUT.
@@ -285,7 +287,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.28', CSS_VERSION = '1.0.25', FILE = 'ix-ads-board-v' + VERSION + '.js';
+  var VERSION = '1.0.29', CSS_VERSION = '1.0.26', FILE = 'ix-ads-board-v' + VERSION + '.js';
   var SH = ['banner', 'sidebar', 'splash', 'text'];                        // HC-P-PP8-8
   var MAKES = { banner: 1, sidebar: 1, splash: 1, text: 1 };   // v1.0.17 · HC-P-AMS7-2: the shapes Ad Maker makes
   var SHN = { banner: 'Banner', sidebar: 'Sidebar', splash: 'Splash', text: 'Text ad' };

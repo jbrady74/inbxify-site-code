@@ -1,4 +1,4 @@
-/* ix-ads-board-v1.0.25.css (4 Dec 2026, Ad Maker Build S11): v1.0.24 plus the Task list name as a link to Advertisers (.en-a) and the saved-ad row's trash and in-row question; the rows are no longer click targets. */
+/* ix-ads-board-v1.0.26.css (4 Dec 2026, Ad Maker Build S11 · Test 2): v1.0.25 with the board's own Task list rows given the same 18px side padding as Ad Maker's rows (an older .side-inbxify .ps-ad-brow rule set 14px, so ZZZ Delete Me sat off the line). Was: v1.0.24 plus the Task list name as a link to Advertisers (.en-a) and the saved-ad row's trash and in-row question; the rows are no longer click targets. */
 /* was: ix-ads-board-v1.0.24.css (4 Dec 2026, Ad Maker Build S10 · Task list option E2): v1.0.23 with its option E block replaced by option E2 — five fixed columns, no picture, ink-outline main buttons that outrank the page button style, empty chip, gold due words. Earlier: (4 Dec 2026, Ad Maker Build S10 · Task list option E): copy of v1.0.22 plus the block at the end. One Task list row (.ps-ad-erow) for every line: client first, code, job number and one line under it, a where-pill of fixed width, the picture in a fixed box, outline main buttons, the chevron. Soft pill colours; no dark blocks. */
 /* ix-ads-board-v1.0.22.css (4 Dec 2026, Ad Maker Build S10): copy of v1.0.21 plus the block at the end. The List tab gains tick boxes (inbxify side), the "3 selected" bar and its red delete box above the table, a ticked row's tint and a refused row's red status. */
 /* ix-ads-board-v1.0.21.css (4 Dec 2026, Ad Maker Build S10): copy of v1.0.20 plus the block at the end. The List tab (ix-ads-board v1.0.23): a plain table, every ad of the customer, newest first; one line per cell, long names cut with an ellipsis. */
@@ -497,3 +497,6 @@ textarea.ps-ad-sendin{min-height:128px;resize:vertical}
 .ps-ad-erow.ps-ad-brow{cursor:default}
 .ps-ad-erow.asking{background:var(--ps-red-pale)}
 .ps-ad-erow .eask .ps-ad-cancel{white-space:nowrap}
+
+/* v1.0.26 · Test 2: the board's Task list rows line up with Ad Maker's (same padding and height as .ps-ad-erow) */
+.side-inbxify .ps-ad-brow.ps-ad-erow,section.publisher-wrapper .side-inbxify .ps-ad-brow.ps-ad-erow{padding:12px 18px!important;min-height:72px}
