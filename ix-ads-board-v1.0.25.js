@@ -1,4 +1,16 @@
-// ix-ads-board-v1.0.24.js
+// ix-ads-board-v1.0.25.js
+// v1.0.25 (4 Dec 2026, Ad Maker Build S10) — CSS v1.0.23. TASK LIST OPTION E: CLIENT FIRST, ONE A TO Z LIST A STAGE.
+//   Jeff (4 Dec, canvas "Task list · option E", both questions yes): "I'm looking for clients. So client has to be
+//   first"; where the ad is (In Canva, In Ad Maker …) is a small pill on the line, not a group of its own; no stark dark
+//   contrast. Ruled: each stage is one list, A to Z by client, a client's jobs newest first.
+//   · One row for every Task list line, from the board or the host (IxAdsBoard.taskRow): the client's name first; under
+//     it the shape code, the job number (read from the ad's name; "No number" when it has none) and one line; a pill of
+//     fixed width for where it is; the picture; the buttons; the chevron. The main button is an outline, not a block.
+//   · Host hook opts.slotItems(stage) → [{ key, name, at, html }]: the host's rows (Ad Maker's In Canva, In Ad Maker and
+//     Not started lines) are sorted in with the board's own; the stage's count is the list's length. opts.onRender(el)
+//     runs after each draw. opts.slot / opts.slotCount still work for a host without slotItems.
+//   · Pills (HC-P-AMS10-7, W.where): Not started · In Canva · In Ad Maker · In Ad Maker, idle · Saved, not sent ·
+//     With <the publisher's contact> · With the client · Sent back.
 // v1.0.24 (4 Dec 2026, Ad Maker Build S10) — CSS v1.0.22. DELETE FROM THE LIST TAB, SEVERAL AT ONCE. inbxify side only.
 //   Jeff (4 Dec): "Add ability to delete on the List tab. Ideally a multi select approach to delete via a select button".
 //   · Each row but the live ad has a tick box at its left; the header box ticks every row that can go (or clears them).
@@ -250,7 +262,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.24', CSS_VERSION = '1.0.22', FILE = 'ix-ads-board-v' + VERSION + '.js';
+  var VERSION = '1.0.25', CSS_VERSION = '1.0.23', FILE = 'ix-ads-board-v' + VERSION + '.js';
   var SH = ['banner', 'sidebar', 'splash', 'text'];                        // HC-P-PP8-8
   var MAKES = { banner: 1, sidebar: 1, splash: 1, text: 1 };   // v1.0.17 · HC-P-AMS7-2: the shapes Ad Maker makes
   var SHN = { banner: 'Banner', sidebar: 'Sidebar', splash: 'Splash', text: 'Text ad' };
@@ -287,6 +299,8 @@
     noteNeed: 'Add a note before you save.',
     rail: { current: 'Current versions', process: 'Pending versions', ready: 'Approved, in inventory', idea: 'Not approved, kept for ideas', other: 'Other versions', archived: 'Archived', list: 'List' },
     notSoldShort: 'Not sold', noRunShort: 'Nothing running yet',
+    where: { todo: 'Not started', canva: 'In Canva', maker: 'In Ad Maker', idle: 'In Ad Maker, idle', saved: 'Saved, not sent', pub: 'With {who}', client: 'With the client', back: 'Sent back' },   // v1.0.25
+    noNo: 'No number',
     list: { date: 'Date', name: 'Name', type: 'Type', status: 'Status', none: 'No ads yet.',   // v1.0.23
             st: { current: 'Live', unsent: 'Not sent', needs: 'Needs you', answered: 'Needs you', adv: 'With advertiser', back: 'Sent back', ready: 'Approved for future use', idea: 'Not approved', earlier: 'Archived' },
             stIx: { needs: 'With publisher', answered: 'With publisher' },
@@ -357,6 +371,16 @@
   var CHEV = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   var BOARD_ROWS_PX = 268;   // HC-P-PP9-7 (publisher side only)
 
+  // v1.0.25 · one Task list row for the board and its host (Option E)
+  var JOB_NO = /^(BA|SB|SPL|TXA)-(\d{3,})(?= \u00b7 |$)/, CODE_OF = { banner: 'BA', sidebar: 'SB', splash: 'SPL', text: 'TXA' };
+  function jobNoOf(name) { var m = JOB_NO.exec(String(name || '')); return m ? m[1] + '-' + m[2] : ''; }
+  function taskRow(o) {   // { name, sh, no (null = no number line), line, pill, pk, pic (html), acts (html), tail (html), cls, attrs }
+    var code = CODE_OF[o.sh] || '', noH = o.no === null ? '' : o.no ? '<b class="eno">' + esc(o.no) + '</b>' : '<span class="enn">' + esc(W.noNo) + '</span>';
+    return '<div class="ps-ad-erow ' + (o.cls || '') + '"' + (o.attrs || '') + '><span class="ec"><span class="en" title="' + esc(o.name || '') + '">' + esc(o.name || '') + '</span><span class="e2">' +
+      (code ? '<span class="ecode c-' + esc(o.sh) + '">' + code + '</span>' : '') + noH + '<span class="el" title="' + esc(o.line || '') + '">' + esc(o.line || '') + '</span></span></span>' +
+      '<span class="ep">' + (o.pill ? '<span class="ps-ad-wp wp-' + esc(o.pk || 'todo') + '" title="' + esc(o.pill) + '">' + esc(o.pill) + '</span>' : '') + '</span>' +
+      '<span class="ei">' + (o.pic || '') + '</span><span class="ea">' + (o.acts || '') + '</span><span class="et">' + (o.tail || '') + '</span></div>';
+  }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
   function fill(t, o) { return String(t).replace(/\{(\w+)\}/g, function (_, k) { return o[k] == null ? '' : o[k]; }); }
   function day(v) { if (!v) return ''; var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v)); var d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(v); if (isNaN(d)) return String(v).slice(0, 10); return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
@@ -488,9 +512,14 @@
     }
     function boardRow(c, it, n, task) {   // v1.0.13: task = a Task list row (no coverage column; the customer's cards open under it)
       var a = ixActionFor(c, it), key = task ? c.id + '|' + it.tab + '|' + (it.kind || '') + '|' + (it.sh || '') : '';
-      if (task) { var open = S.open === c.id && (S.openAt === key || (!S.openShown && !S.openAt)); if (open) S.openShown = true;
-        return '<div class="ps-ad-brow nocov' + (a ? ' has-act' : '') + (open ? ' ps-ad-openrow' : '') + '" data-go="' + esc(c.id + '|' + it.tab + '|' + key) + '" data-anchor="' + esc(c.id) + '" role="button" tabindex="0" aria-expanded="' + open + '"><span class="tx"><span class="cn">' + esc(c.name) + '</span><span class="l2">' + stepHTML(it) +
-          (n > 1 ? '<span class="wh">· ' + esc(fill(B().count, { n: n })) + '</span>' : '') + (it.at ? '<span class="wh">· ' + esc(fill(W.board.since, { on: day(it.at) })) + '</span>' : '') + '</span></span>' + (a ? '<span class="act">' + actBtn(a, c, 'ix-btn--primary') + '</span>' : '') + '<span class="chv">' + CHEV + '</span></div>' + (open ? renderOpen(c) : ''); }
+      if (task) { var open = S.open === c.id && (S.openAt === key || (!S.openShown && !S.openAt)); if (open) S.openShown = true;   // v1.0.25: Option E
+        var v = it.v || null, who = String(approver()).split(' ')[0] || 'the publisher';
+        var pk = { needs: 'pub', answered: 'pub', adv: 'client', back: 'back', unsent: 'saved', req: 'todo', gap: 'todo' }[it.kind] || 'todo';
+        var line = it.words + (n > 1 ? ' · ' + fill(B().count, { n: n }) : '') + (it.at ? ' · ' + fill(W.board.since, { on: day(it.at) }) : '');
+        var pic = v && v.picture ? '<img src="' + esc(v.picture) + '" alt="">' : '';
+        return taskRow({ name: c.name, sh: it.sh, no: v ? jobNoOf(v.name) : null, line: line, pill: fill(W.where[pk], { who: who }), pk: pk, pic: pic,
+          acts: a ? actBtn(a, c, 'ix-btn--primary') : '', tail: CHEV, cls: 'ps-ad-brow nocov' + (open ? ' ps-ad-openrow' : ''),
+          attrs: ' data-go="' + esc(c.id + '|' + it.tab + '|' + key) + '" data-anchor="' + esc(c.id) + '" role="button" tabindex="0" aria-expanded="' + open + '"' }) + (open ? renderOpen(c) : ''); }
       return '<div class="ps-ad-brow' + (a ? ' has-act' : '') + '" data-go="' + esc(c.id + '|' + it.tab) + '" role="button" tabindex="0"><span class="tx"><span class="cn">' + esc(c.name) + '</span><span class="l2">' + stepHTML(it) +
         (n > 1 ? '<span class="wh">· ' + esc(fill(B().count, { n: n })) + '</span>' : '') + (it.at ? '<span class="wh">· ' + esc(it.kind === 'done' ? day(it.at) : fill(W.board.since, { on: day(it.at) })) + '</span>' : '') + '</span></span>' + (a ? '<span class="act">' + actBtn(a, c, 'ix-btn--primary') + '</span>' : '') + covRow(c) + '<span class="chv">' + CHEV + '</span></div>';
     }
@@ -501,7 +530,14 @@
       var byAt = function (a, b) { return String(a.it.at || '9').localeCompare(String(b.it.at || '9')); };
       var fold = function (list) { var seen = {}, out = []; list.forEach(function (x) { var k = x.c.id + '|' + x.it.tab + '|' + stepHTML(x.it); if (seen[k]) seen[k].n++; else { seen[k] = { c: x.c, it: x.it, n: 1 }; out.push(seen[k]); } }); return out; };
       return '<div class="ps-ad-stages">' + ['new', 'wip', 'wait', 'todo'].map(function (st) {
-        var list = st === 'new' && O.ownNew ? [] : fold(by[st].sort(byAt)), extra = O.slotCount ? (+O.slotCount(st) || 0) : 0, count = list.length + extra;   // v1.0.18: the host draws 01
+        var list = st === 'new' && O.ownNew ? [] : fold(by[st].sort(byAt));
+        if (O.slotItems) {   // v1.0.25: one list, A to Z by client, a client's newest first
+          var rows = list.map(function (x) { return { name: x.c.name, at: x.it.at || '', html: boardRow(x.c, x.it, x.n, true) }; }).concat(O.slotItems(st) || []);
+          rows.sort(function (a, b) { return String(a.name || '').localeCompare(String(b.name || ''), 'en', { sensitivity: 'base' }) || String(b.at || '').localeCompare(String(a.at || '')); });
+          return '<section class="ps-ad-box st-' + st + '"><div class="bh"><b>' + esc(Bd.stage[st]) + '</b><span class="n">' + rows.length + '</span><span class="sp"></span></div>' +
+            '<div class="bb">' + (rows.length ? rows.map(function (x) { return x.html; }).join('') : '<div class="none">' + esc(fill(Bd.none[st], { n: n })) + '</div>') + '</div></section>';
+        }
+        var extra = O.slotCount ? (+O.slotCount(st) || 0) : 0, count = list.length + extra;   // v1.0.18: the host draws 01
         return '<section class="ps-ad-box st-' + st + '"><div class="bh"><b>' + esc(Bd.stage[st]) + '</b><span class="n">' + count + '</span><span class="sp"></span></div>' +
           '<div class="bb">' + (O.slot ? '<div class="ps-ad-slot" data-slot="' + st + '"></div>' : '') + (list.length ? list.map(function (x) { return boardRow(x.c, x.it, x.n, true); }).join('') : extra ? '' : '<div class="none">' + esc(fill(Bd.none[st], { n: n })) + '</div>') + '</div></section>';
       }).join('') + '</div>';
@@ -822,6 +858,7 @@
       else h += (IX && S.gone && S.open !== S.gone.cust ? goneHTML() : '') + (IX ? (S.mode === 'advs' ? renderList() : renderStages()) : renderBoard() + renderList());   // v1.0.13: two views on the inbxify side
       h += renderMail() + '<div id="ps-ad-savewrap">' + renderSave() + '</div>' + renderReq() + '</div>';
       el.innerHTML = h;
+      if (O.onRender) { try { O.onRender(el); } catch (e) { console.error('[ix-ads-board] onRender', e); } }   // v1.0.25
       if (IX && O.slot) el.querySelectorAll('[data-slot]').forEach(function (sl) { var node = O.slot(sl.getAttribute('data-slot')); if (node) sl.appendChild(node); });   // v1.0.11
       if (keep) { var q = el.querySelector('#ps-ad-q'); if (q) { q.focus(); try { q.setSelectionRange(keep.s, keep.e); } catch (e) {} } }
       window.scrollTo(0, y);
@@ -1086,5 +1123,5 @@
     };
   }
 
-  window.IxAdsBoard = { VERSION: VERSION, FILE: FILE, mount: create, SHAPES: SH.slice(), words: W };
+  window.IxAdsBoard = { VERSION: VERSION, FILE: FILE, mount: create, taskRow: taskRow, jobNoOf: jobNoOf, SHAPES: SH.slice(), words: W };
 })();
