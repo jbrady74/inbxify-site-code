@@ -1,7 +1,14 @@
-// workers/ix-canva/ix-canva-v0.3.10.js
+// workers/ix-canva/ix-canva-v0.3.11.js
 // ============================================================
 // INBXIFY · Cloudflare Worker · ix-canva
 // Host: ix-canva.jeff-2cd.workers.dev
+//
+// v0.3.11 (4 Dec 2026, Ad Maker Build S10) — ONE DESIGN, ONE NUMBER. Jeff (4 Dec, Test 1b): Finish this ad on the
+//   BA-006 In Canva row came back BA-006, then after a reload the same row came back BA-007. A design already carrying
+//   a job number now keeps it: POST /job/from-design uses the draft record's jobNo for that design and ignores a
+//   different one sent in. Only a design with no number yet takes the one sent (a copy of an approved design is a new
+//   design, so it takes the new number Ad Maker sends). The answer's job.jobNo is the number in use; Ad Maker v4.12.70
+//   takes it from there. Nothing else changed.
 //
 // v0.3.10 (4 Dec 2026, Ad Maker Build S10) — THE RETURN PAGE SAYS IT ONCE. Jeff (4 Dec): the page read "Back from Canva ·
 //   Fetching the finished picture" above "BA-005 is back from Canva". The waiting heading now goes away once the
@@ -161,7 +168,7 @@
 // v0.1.3 (18 Nov 2026) — the test Worker: /connect, /test, /return; see the git history for its notes.
 // ============================================================
 
-const VERSION = '0.3.10';
+const VERSION = '0.3.11';
 const JOB_NO = /^(BA|SB|SPL|TXA)-\d{3,}$/;   // v0.3.9: a job number from ix-sales
 function jobNoIn(b) { const v = String((b && b.jobNo) || '').trim(); return JOB_NO.test(v) ? v : ''; }
 const SHEET_MAX = 65536;   // HC-P-CANVA1-10
@@ -476,7 +483,8 @@ async function jobFromDesign(env, b, who) {
   }
   const id = rnd(9);
   const job = { ...carried, id, designId, customer, shape, title: (d.design && d.design.title) || designId, taUrl: String(b.taUrl || ''), status: 'open', notes, by: who.email || who.memberId, made: new Date().toISOString() };
-  if (jobNoIn(b)) job.jobNo = jobNoIn(b);   // v0.3.9
+  const kept = !copiedFrom && rec && JOB_NO.test(String(rec.jobNo || '')) ? String(rec.jobNo) : '';   // v0.3.11: a design keeps its number
+  if (kept || jobNoIn(b)) job.jobNo = kept || jobNoIn(b);   // v0.3.9
   if (folderId) job.folderId = folderId;
   await saveJob(env, job);
   if (copiedFrom) await env.CANVA_KV.put('design:' + designId, id, { expirationTtl: JOB_TTL });
