@@ -1,4 +1,13 @@
-// ix-ads-board-v1.0.25.js
+// ix-ads-board-v1.0.26.js
+// v1.0.26 (4 Dec 2026, Ad Maker Build S10) — CSS v1.0.24. TASK LIST OPTION E2 (canvas artboard "Task list · option E2",
+//   Jeff 4 Dec: "that looks good … move this to build"). Rows line up: five fixed columns on every row — client and
+//   line · a small where-pill · one main button of fixed width · a second slot (Edit in Canva, or empty) · an end slot
+//   (trash or chevron). No picture. Equal padding left and right. Main buttons are ink outlines on every row, never a
+//   dark block (a stronger rule than the page's button style; Make keeps its shape colour). A Not started row shows
+//   no number: in its place, in gold, why it is due ("Sold · due Dec 10", "Asked Dec 2", "Note Dec 3"). A row whose
+//   shape is not known yet shows an empty chip of the same size (dashed outline), so the columns stay put.
+//   IxAdsBoard.taskRow takes { name, sh, chip, no, tag, line, pill, pk, main, second, end, ask, cls, attrs }; ask, when
+//   given, fills the three button columns (a "Discard this draft?" question and its buttons).
 // v1.0.25 (4 Dec 2026, Ad Maker Build S10) — CSS v1.0.23. TASK LIST OPTION E: CLIENT FIRST, ONE A TO Z LIST A STAGE.
 //   Jeff (4 Dec, canvas "Task list · option E", both questions yes): "I'm looking for clients. So client has to be
 //   first"; where the ad is (In Canva, In Ad Maker …) is a small pill on the line, not a group of its own; no stark dark
@@ -262,7 +271,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.25', CSS_VERSION = '1.0.23', FILE = 'ix-ads-board-v' + VERSION + '.js';
+  var VERSION = '1.0.26', CSS_VERSION = '1.0.24', FILE = 'ix-ads-board-v' + VERSION + '.js';
   var SH = ['banner', 'sidebar', 'splash', 'text'];                        // HC-P-PP8-8
   var MAKES = { banner: 1, sidebar: 1, splash: 1, text: 1 };   // v1.0.17 · HC-P-AMS7-2: the shapes Ad Maker makes
   var SHN = { banner: 'Banner', sidebar: 'Sidebar', splash: 'Splash', text: 'Text ad' };
@@ -374,12 +383,13 @@
   // v1.0.25 · one Task list row for the board and its host (Option E)
   var JOB_NO = /^(BA|SB|SPL|TXA)-(\d{3,})(?= \u00b7 |$)/, CODE_OF = { banner: 'BA', sidebar: 'SB', splash: 'SPL', text: 'TXA' };
   function jobNoOf(name) { var m = JOB_NO.exec(String(name || '')); return m ? m[1] + '-' + m[2] : ''; }
-  function taskRow(o) {   // { name, sh, no (null = no number line), line, pill, pk, pic (html), acts (html), tail (html), cls, attrs }
-    var code = CODE_OF[o.sh] || '', noH = o.no === null ? '' : o.no ? '<b class="eno">' + esc(o.no) + '</b>' : '<span class="enn">' + esc(W.noNo) + '</span>';
-    return '<div class="ps-ad-erow ' + (o.cls || '') + '"' + (o.attrs || '') + '><span class="ec"><span class="en" title="' + esc(o.name || '') + '">' + esc(o.name || '') + '</span><span class="e2">' +
-      (code ? '<span class="ecode c-' + esc(o.sh) + '">' + code + '</span>' : '') + noH + '<span class="el" title="' + esc(o.line || '') + '">' + esc(o.line || '') + '</span></span></span>' +
-      '<span class="ep">' + (o.pill ? '<span class="ps-ad-wp wp-' + esc(o.pk || 'todo') + '" title="' + esc(o.pill) + '">' + esc(o.pill) + '</span>' : '') + '</span>' +
-      '<span class="ei">' + (o.pic || '') + '</span><span class="ea">' + (o.acts || '') + '</span><span class="et">' + (o.tail || '') + '</span></div>';
+  function taskRow(o) {   // v1.0.26 · option E2: { name, sh, chip, no, tag, line, pill, pk, main, second, end, ask, cls, attrs }
+    var code = CODE_OF[o.sh] || '', chip = code ? '<span class="ecode c-' + esc(o.sh) + '">' + code + '</span>' : o.chip ? '<span class="ecode empty" aria-hidden="true"></span>' : '';
+    var noH = o.no ? '<b class="eno">' + esc(o.no) + '</b>' : o.tag ? '<b class="etag">' + esc(o.tag) + '</b>' : o.no === '' ? '<span class="enn">' + esc(W.noNo) + '</span>' : '';
+    var acts = o.ask ? '<span class="eask">' + o.ask + '</span>' : '<span class="em">' + (o.main || '') + '</span><span class="es">' + (o.second || '') + '</span><span class="et">' + (o.end || '') + '</span>';
+    return '<div class="ps-ad-erow ' + (o.cls || '') + '"' + (o.attrs || '') + '><span class="ec"><span class="en" title="' + esc(o.name || '') + '">' + esc(o.name || '') + '</span><span class="e2">' + chip + noH +
+      '<span class="el" title="' + esc(o.line || '') + '">' + esc(o.line || '') + '</span></span></span>' +
+      '<span class="ep">' + (o.pill ? '<span class="ps-ad-wp wp-' + esc(o.pk || 'todo') + '" title="' + esc(o.pill) + '">' + esc(o.pill) + '</span>' : '') + '</span>' + acts + '</div>';
   }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
   function fill(t, o) { return String(t).replace(/\{(\w+)\}/g, function (_, k) { return o[k] == null ? '' : o[k]; }); }
@@ -516,9 +526,8 @@
         var v = it.v || null, who = String(approver()).split(' ')[0] || 'the publisher';
         var pk = { needs: 'pub', answered: 'pub', adv: 'client', back: 'back', unsent: 'saved', req: 'todo', gap: 'todo' }[it.kind] || 'todo';
         var line = it.words + (n > 1 ? ' · ' + fill(B().count, { n: n }) : '') + (it.at ? ' · ' + fill(W.board.since, { on: day(it.at) }) : '');
-        var pic = v && v.picture ? '<img src="' + esc(v.picture) + '" alt="">' : '';
-        return taskRow({ name: c.name, sh: it.sh, no: v ? jobNoOf(v.name) : null, line: line, pill: fill(W.where[pk], { who: who }), pk: pk, pic: pic,
-          acts: a ? actBtn(a, c, 'ix-btn--primary') : '', tail: CHEV, cls: 'ps-ad-brow nocov' + (open ? ' ps-ad-openrow' : ''),
+        return taskRow({ name: c.name, sh: it.sh, chip: true, no: v ? jobNoOf(v.name) : null, line: line, pill: fill(W.where[pk], { who: who }), pk: pk,
+          main: a ? actBtn(a, c, 'ix-btn--primary') : '', end: CHEV, cls: 'ps-ad-brow nocov' + (open ? ' ps-ad-openrow' : ''),
           attrs: ' data-go="' + esc(c.id + '|' + it.tab + '|' + key) + '" data-anchor="' + esc(c.id) + '" role="button" tabindex="0" aria-expanded="' + open + '"' }) + (open ? renderOpen(c) : ''); }
       return '<div class="ps-ad-brow' + (a ? ' has-act' : '') + '" data-go="' + esc(c.id + '|' + it.tab) + '" role="button" tabindex="0"><span class="tx"><span class="cn">' + esc(c.name) + '</span><span class="l2">' + stepHTML(it) +
         (n > 1 ? '<span class="wh">· ' + esc(fill(B().count, { n: n })) + '</span>' : '') + (it.at ? '<span class="wh">· ' + esc(it.kind === 'done' ? day(it.at) : fill(W.board.since, { on: day(it.at) })) + '</span>' : '') + '</span></span>' + (a ? '<span class="act">' + actBtn(a, c, 'ix-btn--primary') + '</span>' : '') + covRow(c) + '<span class="chv">' + CHEV + '</span></div>';
