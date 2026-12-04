@@ -1,4 +1,4 @@
-/* ix-ads-board-v1.0.23.css (4 Dec 2026, Ad Maker Build S10 · Task list option E): copy of v1.0.22 plus the block at the end. One Task list row (.ps-ad-erow) for every line: client first, code, job number and one line under it, a where-pill of fixed width, the picture in a fixed box, outline main buttons, the chevron. Soft pill colours; no dark blocks. */
+/* ix-ads-board-v1.0.24.css (4 Dec 2026, Ad Maker Build S10 · Task list option E2): v1.0.23 with its option E block replaced by option E2 — five fixed columns, no picture, ink-outline main buttons that outrank the page button style, empty chip, gold due words. Earlier: (4 Dec 2026, Ad Maker Build S10 · Task list option E): copy of v1.0.22 plus the block at the end. One Task list row (.ps-ad-erow) for every line: client first, code, job number and one line under it, a where-pill of fixed width, the picture in a fixed box, outline main buttons, the chevron. Soft pill colours; no dark blocks. */
 /* ix-ads-board-v1.0.22.css (4 Dec 2026, Ad Maker Build S10): copy of v1.0.21 plus the block at the end. The List tab gains tick boxes (inbxify side), the "3 selected" bar and its red delete box above the table, a ticked row's tint and a refused row's red status. */
 /* ix-ads-board-v1.0.21.css (4 Dec 2026, Ad Maker Build S10): copy of v1.0.20 plus the block at the end. The List tab (ix-ads-board v1.0.23): a plain table, every ad of the customer, newest first; one line per cell, long names cut with an ellipsis. */
 /* ix-ads-board-v1.0.20.css (3 Dec 2026, Ad Maker Build S8, Step 2 · Test 4): copy of v1.0.19 plus the block at the end. The "Left for you to do" link in the Deleted notice drew in the page's large serif heading size on TA Studio; it now takes the notice's own type. Token values only. */
@@ -451,35 +451,41 @@ textarea.ps-ad-sendin{min-height:128px;resize:vertical}
 .ps-ad-lbar b{font-size:var(--ix-fs-14)}
 .ps-ad-lbox{margin:0 0 10px}
 
-/* v1.0.23 · Task list option E (.ps-ad-erow, from IxAdsBoard.taskRow) */
-.ps-ad-erow,.ps-ad-brow.ps-ad-erow{display:grid;grid-template-columns:minmax(0,1fr) 160px 180px auto 26px;gap:18px;align-items:center;width:100%;box-sizing:border-box;min-height:84px;padding:12px 16px;border:0;border-top:1px solid var(--ps-rule-soft);background:var(--ps-paper);text-align:left}
+/* v1.0.24 · Task list option E2 (.ps-ad-erow, from IxAdsBoard.taskRow) */
+.ps-ad-erow,.ps-ad-brow.ps-ad-erow{display:grid;grid-template-columns:minmax(0,1fr) 120px 170px 120px 32px;gap:14px;align-items:center;width:100%;box-sizing:border-box;min-height:72px;padding:12px 18px;border:0;border-top:1px solid var(--ps-rule-soft);background:var(--ps-paper);text-align:left}
 .ps-ad-erow .ec{min-width:0;display:block}
 .ps-ad-erow .en{display:block;font-weight:700;font-size:var(--ix-fs-16);color:var(--ps-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ps-ad-erow .e2{display:flex;align-items:center;gap:8px;min-width:0;margin-top:6px}
-.ps-ad-erow .ecode{flex:none;font-size:var(--ix-fs-11);font-weight:700;line-height:1;padding:3px 6px;border-radius:4px;color:var(--ps-paper);background:var(--ps-muted)}
-.ps-ad-erow .ecode.c-banner{background:var(--ps-blue-text)}
-.ps-ad-erow .ecode.c-sidebar{background:var(--ps-coral);color:var(--ps-ink)}
-.ps-ad-erow .ecode.c-splash{background:var(--ps-amber);color:var(--ps-ink)}
-.ps-ad-erow .ecode.c-text{background:var(--ps-green)}
+.ps-ad-erow .ecode{flex:none;box-sizing:border-box;min-width:30px;text-align:center;font-size:var(--ix-fs-11);font-weight:700;line-height:14px;padding:1px 5px;border-radius:4px;border:1px solid var(--ps-muted);color:var(--ps-paper);background:var(--ps-muted)}
+.ps-ad-erow .ecode.c-banner{background:var(--ps-blue-text);border-color:var(--ps-blue-text)}
+.ps-ad-erow .ecode.c-sidebar{background:var(--ps-coral);border-color:var(--ps-coral);color:var(--ps-ink)}
+.ps-ad-erow .ecode.c-splash{background:var(--ps-amber);border-color:var(--ps-amber);color:var(--ps-ink)}
+.ps-ad-erow .ecode.c-text{background:var(--ps-green);border-color:var(--ps-green)}
+.ps-ad-erow .ecode.empty{background:transparent;border:1px dashed var(--ps-rule);height:16px}
 .ps-ad-erow .eno{flex:none;font-size:var(--ix-fs-14);font-weight:700;color:var(--ps-ink)}
+.ps-ad-erow .etag{flex:none;font-size:var(--ix-fs-13);font-weight:700;color:var(--ps-gold-deep)}
 .ps-ad-erow .enn{flex:none;font-size:var(--ix-fs-12);color:var(--ps-muted)}
 .ps-ad-erow .el{min-width:0;font-size:var(--ix-fs-13);color:var(--ps-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ps-ad-wp{display:inline-block;width:150px;box-sizing:border-box;text-align:center;padding:5px 8px;border-radius:999px;border:1px solid var(--ps-rule);background:var(--ps-cream);font-size:var(--ix-fs-12);font-weight:700;color:var(--ps-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ps-ad-wp{display:block;width:100%;box-sizing:border-box;text-align:center;padding:3px 6px;border-radius:999px;border:1px solid var(--ps-rule);background:var(--ps-cream);font-size:var(--ix-fs-11);font-weight:700;color:var(--ps-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ps-ad-wp.wp-canva{background:var(--ps-blue-pale);border-color:var(--ps-blue-line)}
 .ps-ad-wp.wp-maker{background:var(--ps-gold-glow);border-color:var(--ps-gold)}
 .ps-ad-wp.wp-idle{background:var(--ps-ground);border-color:var(--ps-rule);color:var(--ps-muted)}
 .ps-ad-wp.wp-saved,.ps-ad-wp.wp-back{background:var(--ps-red-pale);border-color:var(--ps-coral)}
 .ps-ad-wp.wp-pub,.ps-ad-wp.wp-client{background:var(--ps-ok-pale);border-color:var(--ps-green-pale)}
-.ps-ad-erow .ei{width:180px;height:60px;border:1px solid var(--ps-rule);border-radius:6px;background:var(--ps-ground);display:flex;align-items:center;justify-content:center;overflow:hidden}
-.ps-ad-erow .ei img{max-width:100%;max-height:100%;object-fit:contain;display:block}
-.ps-ad-erow .ea{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:nowrap}
-.ps-ad-erow .ea .ix-btn--primary:not(.ps-ad-mk){background:transparent!important;color:var(--ps-ink)!important;border:1.5px solid var(--ps-ink)!important}
-.ps-ad-erow .ea .ix-btn--secondary{background:transparent!important;color:var(--ps-ink)!important;border:1px solid var(--ps-rule)!important}
-.ps-ad-erow .ea .ix-btn--danger{background:var(--ps-red-deep)!important;border-color:var(--ps-red-deep)!important;color:var(--ps-paper)!important}
-.ps-ad-erow .ea a,.ps-ad-erow .ea .q{font-size:var(--ix-fs-12);color:var(--ps-muted);white-space:nowrap}
+.ps-ad-erow .em,.ps-ad-erow .es{display:flex;min-width:0}
+.ps-ad .ps-ad-erow .em>*,.ps-ad .ps-ad-erow .es>*{width:100%!important;flex:1 1 auto}
+.ps-ad .ps-ad-erow button.ix-btn{height:38px!important;padding:0 8px!important;font-size:var(--ix-fs-13)!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:none!important}
+.ps-ad .ps-ad-erow button.ix-btn.ix-btn--primary:not(.ps-ad-mk){background:transparent!important;background-image:none!important;color:var(--ps-ink)!important;border:1.5px solid var(--ps-ink)!important}
+.ps-ad .ps-ad-erow button.ix-btn.ix-btn--secondary{background:transparent!important;background-image:none!important;color:var(--ps-ink)!important;border:1px solid var(--ps-rule)!important}
+.ps-ad .ps-ad-erow button.ix-btn.ix-btn--danger{background:var(--ps-red-deep)!important;background-image:none!important;border-color:var(--ps-red-deep)!important;color:var(--ps-paper)!important;width:auto!important}
 .ps-ad-erow .et{display:flex;align-items:center;justify-content:center;color:var(--ps-muted)}
+.ps-ad-erow .et button{display:flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0!important;border:0!important;background:transparent!important;color:var(--ps-muted);cursor:pointer;border-radius:6px}
+.ps-ad-erow .et button:hover{color:var(--ps-red-deep);background:var(--ps-row-hover)!important}
+.ps-ad-erow .et .chv:hover{color:var(--ps-ink)}
+.ps-ad-erow .et .chv[aria-expanded="true"] svg{transform:rotate(180deg)}
+.ps-ad-erow .eask{grid-column:3 / 6;display:flex;align-items:center;justify-content:flex-end;gap:10px;min-width:0}
+.ps-ad-erow .eask .q{font-size:var(--ix-fs-12);color:var(--ps-ink);white-space:nowrap}
+.ps-ad-erow .eask a{font-size:var(--ix-fs-12);color:var(--ps-muted);white-space:nowrap}
 .ps-ad-erow:hover{background:var(--ps-row-hover)}
 .ps-ad-erow.ps-ad-openrow{background:var(--ps-row-open)}
-.ps-ad-erow .et .chv{display:flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0!important;border:0!important;background:transparent!important;color:var(--ps-muted);cursor:pointer}
-.ps-ad-erow .et .chv[aria-expanded="true"] svg{transform:rotate(180deg)}
-.ps-ad-box .ta-ads-nsd{padding-left:16px!important}
+.ps-ad-box .ta-ads-nsd{padding-left:18px!important}
