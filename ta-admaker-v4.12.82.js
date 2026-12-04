@@ -1,4 +1,21 @@
-/* ta-admaker-v4.12.80.js
+/* ta-admaker-v4.12.82.js
+   v4.12.82 (4 Dec 2026, Ad Maker Build S12 · B3) — CSS stays v4.12.24. THE JOB-NUMBER SAFETY NET (ruled S11, 4 Dec).
+     An ad Ad Maker opens that has no job number (made in the Webflow editor or by Make) quietly gets the publisher's next
+     number for its shape, and its name is rewritten with its own first-save date ("BA-012 · Nov 18, 2026 · Got Rubbish").
+     · Where: Finish this ad (one ad or a proof set: the set shares one number), a saved text ad, Edit in Canva on a saved
+       ad (a fix into the same row), a sent-back fix, and Rebuild in Canva. Each asks ix-sales v1.3.36
+       POST /ads/job-number/assign { publisher, shape, adIds } once; the tab, Check's "Saved as" line and the page's copy
+       of the row take the new name at once, and the Task list is read again.
+     · Before v4.12.82 such a job was handed a fresh number on its tab while the ad kept its old name (two names for one
+       ad). A job that opened an existing ad now never asks /ads/job-number; only new ads do.
+     · Needs ix-sales v1.3.36. If ix-sales cannot give the number, one red notice says why, and the job carries on unnumbered.
+     Hardcoding (provisional): HC-P-AMS12-4 JOB_SAFE_WORDS. Built on S11b’s v4.12.81.
+   v4.12.81 (4 Dec 2026, Ad Maker Build S11b · Test 2) — CSS stays v4.12.24. Built on S12's v4.12.80. SET UP OPENS AGAIN.
+     Jeff: "Next: set up for Canva is a dead button"; the console showed "afterRender" over 100,000 times. Set up started
+     the match-sheet read and queued a redraw as an after-drawing job (later(render)). The after-drawing list was run
+     before it was emptied, so the redraw ran the same list again, which held the redraw: a loop, and Set up never drew.
+     Now the list is taken and emptied before its jobs run (a job that draws again starts a fresh list), and the
+     match-sheet read asks for its redraw with a timer, never through the list. The look is still read once.
    v4.12.80 (4 Dec 2026, Ad Maker Build S12 · B1) — CSS stays v4.12.24. THE FINISHED-AD PATH: START · PICTURE · CHECK · SAVE.
      Ruled in S11 (canvas "Finish moment · confetti and check", artboard AdFormIn §3) and S11b (Start step 3 "How it's made").
      · Start step 3's "Use a finished ad" is on (FINISHED_READY true). Picking it hides "A look to follow" and "Parts to put in";
@@ -1540,7 +1557,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.80', CSS_FILE = 'ta-admaker-v4.12.24.css';
+  var VERSION = '4.12.82', CSS_FILE = 'ta-admaker-v4.12.24.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.2 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -2185,11 +2202,42 @@
   function jobNosFor(shapes) { var u = []; shapes.forEach(function (x) { if (u.indexOf(x) < 0) u.push(x); }); return Promise.all(u.map(function (x) { return jobNoGet(x); })); }
   function jobNoAuto() {   // a job past Start with a shape gets its number; a fix takes the number of the ad it fixes
     if (!S.sel) return; S.jobNos = S.jobNos || {};
-    if ((S.screen === 'fix' || S.screen === 'fixdone') && S.fix) { if (!S.jobNos[S.fix.shape]) { var fx = jobNoOfName(adNameNow(S.fix.adId, S.fix.name)); if (fx) S.jobNos[S.fix.shape] = fx; } return; }
-    var cv = S.canva || {};
+    if ((S.screen === 'fix' || S.screen === 'fixdone') && S.fix) { if (!S.jobNos[S.fix.shape]) { var fx = jobNoOfName(adNameNow(S.fix.adId, S.fix.name)); if (fx) S.jobNos[S.fix.shape] = fx; else jobNoEnsure(S.fix.shape, [S.fix.adId]); } return; }   // v4.12.82
+    var cv = S.canva || {}, ex0 = cv.existing, tx0 = S.txa && S.txa.existing;
+    if (S.shape && S.jobNos[S.shape]) return;
+    if (ex0 && S.shape) { var en = jobNoOfName(adNameNow(ex0.adId, ex0.name)); if (en) S.jobNos[S.shape] = en; else jobNoEnsure(S.shape, ex0.set && ex0.set.length ? ex0.set : [ex0.adId]); return; }   // v4.12.82: a saved ad keeps (or is given) its own number
+    if (S.shape === 'text' && tx0) { var tn = jobNoOfName(adNameNow(tx0.id, tx0.name)); if (tn) S.jobNos.text = tn; else jobNoEnsure('text', [tx0.id]); return; }
+    if (S.replaceAd && S.replaceAd.id && S.shape) { if (S.replaceAd.no) S.jobNos[S.shape] = S.replaceAd.no; else jobNoEnsure(S.shape, [S.replaceAd.id]); return; }
     if (!S.shape || S.screen === 'start' || cv.busy || S.jobNos[S.shape] || S.jobNoErr) return;
-    if (cv.fromVersion) { var fv = jobNoOfName(adNameNow(cv.fromVersion.id, cv.fromVersion.name)); if (fv) { S.jobNos[S.shape] = fv; return; } }
+    if (cv.fromVersion) { var fv = jobNoOfName(adNameNow(cv.fromVersion.id, cv.fromVersion.name)); if (fv) S.jobNos[S.shape] = fv; else jobNoEnsure(S.shape, [cv.fromVersion.id]); return; }   // v4.12.82: never a fresh number for a fix
     jobNoGet(S.shape).catch(function (e) { toast(fillW(JOB_WORDS.fail, { why: (e && e.message) || String(e) }), 'err'); });
+  }
+  // ── v4.12.82 · S12 B3 · the safety net: an ad opened with no number gets one (ix-sales /ads/job-number/assign) ──
+  var JOB_SAFE_WORDS = { fail: 'This ad has no job number, and ix-sales could not give it one: {why}' };   // HC-P-AMS12-4
+  var JN_SAFE = { busy: {}, fail: {} };
+  function jobNoEnsure(sh, ids) {   // ids: the ADS rows the job opened (a proof set shares one number)
+    ids = (ids || []).filter(function (x) { return /^[0-9a-f]{24}$/.test(x || ''); });
+    var k = ids.join(','), job = S, pub = pagePublisher();
+    if (!ids.length || !NAME_CODES[sh] || !pub || JN_SAFE.busy[k] || JN_SAFE.fail[k]) return;
+    JN_SAFE.busy[k] = 1;
+    salesCall('/ads/job-number/assign', { publisher: pub, shape: sh, adIds: ids }, 'Job number').then(function (j) {
+      delete JN_SAFE.busy[k];
+      if (!j || !j.jobNo) throw new Error('ix-sales answered no number.');
+      job.jobNos = job.jobNos || {}; job.jobNos[sh] = j.jobNo;
+      jobNamesLocal(job, j.names || {});
+      log('job number given', { ads: k, jobNo: j.jobNo, already: !!j.already });
+      render(); if (window.IxAdsTab) IxAdsTab.refresh();
+    }).catch(function (e) { delete JN_SAFE.busy[k]; JN_SAFE.fail[k] = (e && e.message) || String(e); toast(fillW(JOB_SAFE_WORDS.fail, { why: JN_SAFE.fail[k] }), 'err'); });
+  }
+  function jobNamesLocal(job, names) {   // the new names, everywhere this page holds the old ones
+    (S.ads || []).forEach(function (it) { if (names[it.id] && it.fieldData) it.fieldData.name = names[it.id]; });
+    var cv = job.canva || {}, ex = cv.existing;
+    if (ex && names[ex.adId]) ex.name = names[ex.adId];
+    (cv.pages || []).forEach(function (q) { if (q.adId && names[q.adId]) q.name = names[q.adId]; });
+    if (cv.fromVersion && names[cv.fromVersion.id]) cv.fromVersion.name = names[cv.fromVersion.id];
+    if (job.txa && job.txa.existing && names[job.txa.existing.id]) job.txa.existing.name = names[job.txa.existing.id];
+    if (job.fix && names[job.fix.adId]) job.fix.name = names[job.fix.adId];
+    if (job.replaceAd && names[job.replaceAd.id]) { job.replaceAd.name = names[job.replaceAd.id]; job.replaceAd.no = jobNoOfName(job.replaceAd.name); }
   }
   function jobRenamed(n) { toast(fillW(JOB_WORDS.renamed, { n: n }), 'ok'); loadAds().then(render); if (window.IxAdsTab) IxAdsTab.refresh(); }
   function jobSeedOnce() {   // once per page: the publisher's existing ADS rows get their numbers (ix-sales does it once ever)
@@ -2289,7 +2337,7 @@
       '<div class="am-body">' + col('am-main', '', body + keptStrip()) + (right === null || right === '' ? '' : col('am-right', '', right)) + '</div>' +
       (/^<div class="ix-save-rail/.test(bar) ? bar : '<div class="am-savebar">' + bar + '</div>') + '</div></div></div></div>';   // v4.12.32: the rail is full width, fixed
     placeBar();
-    afterRender.forEach(function (f) { try { f(); } catch (e) { log('afterRender', e); } }); afterRender = [];
+    var q0 = afterRender; afterRender = []; q0.forEach(function (f) { try { f(); } catch (e) { log('afterRender', e); } });   // v4.12.81: emptied before it runs
     try { trackSel(); pinBar(); } catch (e) { /* no toolbar on this screen */ }   // v4.8.1: a redrawn toolbar takes its pinned place at once
   }
   var afterRender = [];
@@ -5814,9 +5862,9 @@
   // v4.12.78: the sheet is read when Set up opens (no job yet) and sent to the job once there is one
   function sheetRead(cv) {
     var cfg = CFG(), src = sheetSource(); if (!src) return;
-    cv.sheetState = 'reading'; cv.sheet = null; later(render);   // called from inside vSetup: draw again afterwards
+    cv.sheetState = 'reading'; cv.sheet = null; setTimeout(render, 0);   // v4.12.81: called from inside vSetup: draw again once this drawing is done
     var fail = function (why) { cv.sheetState = 'failed'; cv.sheetErr = why; render(); sheetSend(cv); };
-    if (!cfg.anthropicProxy) { later(function () { fail('TA_CONFIG.anthropicProxy is not set on this page.'); }); return; }
+    if (!cfg.anthropicProxy) { setTimeout(function () { fail('TA_CONFIG.anthropicProxy is not set on this page.'); }, 0); return; }
     var content = [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: src.canvas.toDataURL('image/jpeg', 0.9).split(',')[1] } }, { type: 'text', text: sheetPrompt(src) }];
     fetchJson(cfg.anthropicProxy, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: CHECK_MODEL, max_tokens: 3000, system: 'You are a print designer reading an ad precisely. You answer ONLY with JSON.', messages: [{ role: 'user', content: content }] }) })
       .then(function (r) {
