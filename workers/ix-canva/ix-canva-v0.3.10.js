@@ -1,7 +1,11 @@
-// workers/ix-canva/ix-canva-v0.3.9.js
+// workers/ix-canva/ix-canva-v0.3.10.js
 // ============================================================
 // INBXIFY · Cloudflare Worker · ix-canva
 // Host: ix-canva.jeff-2cd.workers.dev
+//
+// v0.3.10 (4 Dec 2026, Ad Maker Build S10) — THE RETURN PAGE SAYS IT ONCE. Jeff (4 Dec): the page read "Back from Canva ·
+//   Fetching the finished picture" above "BA-005 is back from Canva". The waiting heading now goes away once the
+//   picture is back; the result carries its own heading (the job number block, or the job's title). Nothing else changed.
 //
 // v0.3.9 (3 Dec 2026, Ad Maker Build S10) — THE JOB NUMBER RIDES WITH THE JOB. Ruling (Jeff, 3 Dec, canvas artboard
 //   "Job number"): the Canva design title and Canva's Return page carry the same number as the job's tab in inbxify.
@@ -157,7 +161,7 @@
 // v0.1.3 (18 Nov 2026) — the test Worker: /connect, /test, /return; see the git history for its notes.
 // ============================================================
 
-const VERSION = '0.3.9';
+const VERSION = '0.3.10';
 const JOB_NO = /^(BA|SB|SPL|TXA)-\d{3,}$/;   // v0.3.9: a job number from ix-sales
 function jobNoIn(b) { const v = String((b && b.jobNo) || '').trim(); return JOB_NO.test(v) ? v : ''; }
 const SHEET_MAX = 65536;   // HC-P-CANVA1-10
@@ -789,7 +793,7 @@ async function verifyJwt(env, jwt, aud) {   // v0.3.0: aud is the id the token m
 }
 function returnShell(url) {
   const q = url.search || '';
-  const body = `<h1>Back from Canva</h1><p class="sub">Fetching the finished picture</p>
+  const body = `<div id="rt-head"><h1>Back from Canva</h1><p class="sub">Fetching the finished picture</p></div>
 <div id="rt-wait" style="margin-top:24px;background:#fff;border:1px solid #D9D2C3;border-radius:3px;padding:24px;display:flex;gap:20px;align-items:center">
   <div id="rt-lot" style="width:96px;height:96px;flex:none"><div style="display:flex;gap:8px;justify-content:center;align-items:center;height:96px"><i class="rt-dot"></i><i class="rt-dot" style="animation-delay:.2s"></i><i class="rt-dot" style="animation-delay:.4s"></i></div></div>
   <div><div style="font:400 22px/1.2 Newsreader,Georgia,serif" id="rt-w1">Exporting from Canva</div><div class="quiet" id="rt-w2">Asking Canva for the PNG at twice the ad size.</div><div class="quiet" style="margin-top:6px"><span id="rt-sec">0</span> s</div></div>
@@ -803,7 +807,7 @@ function returnShell(url) {
   try { var sc=document.createElement('script'); sc.src='https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js'; sc.onload=function(){ try{ var h=document.getElementById('rt-lot'); h.innerHTML=''; lottie.loadAnimation({container:h,renderer:'svg',loop:true,autoplay:true,animationData:${JSON.stringify(LOTTIE)}}); }catch(e){} }; document.head.appendChild(sc); } catch(e){}
   var run='/return/run' + ${JSON.stringify(q)};
   fetch(run).then(function(r){ return r.text().then(function(t){ return {ok:r.ok,status:r.status,text:t}; }); }).then(function(res){
-    clearInterval(tick); document.getElementById('rt-wait').style.display='none';
+    clearInterval(tick); document.getElementById('rt-wait').style.display='none'; if (res.ok) document.getElementById('rt-head').style.display='none';
     var d=document.createElement('div'); d.innerHTML=res.text; var m=d.querySelector('main');
     document.getElementById('rt-out').innerHTML = (m ? m.innerHTML : res.text) + (res.ok ? '' : '<p class="bad">(Worker answered ' + res.status + ')</p>');
   }).catch(function(e){ clearInterval(tick); document.getElementById('rt-w1').textContent='The export call failed'; w2.innerHTML='<span class="bad">'+e+'</span> · <a href="'+run+'">open the call directly</a>'; });
