@@ -2,7 +2,7 @@
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
    v4.12.63 (3 Dec 2026, Ad Maker Build S10 · steps 1 and 4) — CSS v4.12.21. JOB NUMBERS, AND SAVED ADS NAMED BY THEM.
-     Needs ix-sales v1.3.35 (with the IX_DB binding and schema v1.8.0) and ix-canva v0.3.9. Rulings (Jeff, 3 Dec, canvas
+     Needs ix-sales v1.3.35 (with the IX_DB binding and schema v1.9.0) and ix-canva v0.3.9. Rulings (Jeff, 3 Dec, canvas
      "Finish moment · confetti and check", artboards Job number and Saved ad names):
      · A job gets a number like BA-006 from ix-sales (POST /ads/job-number) as soon as it leaves Start with a shape:
        one running count per publisher per shape code (BA, SB, SPL, TXA), never repeating. Text ads use the same count.

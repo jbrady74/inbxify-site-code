@@ -7,7 +7,7 @@
 //   "BA-005 · Dec 3, 2026 · Got Rubbish" (· Proof A when the ad is one of a set); the date is the day of the first save
 //   and never changes. The existing ADS rows are renamed, numbered oldest first.
 //   1 · POST /ads/job-number { publisher, shape } → { jobNo: "BA-006", code, n }. The count lives in D1 (table
-//       job_numbers, schema v1.8.0) through the IX_DB binding (the ix-content database): one statement adds one and
+//       job_numbers, schema v1.9.0) through the IX_DB binding (the ix-content database): one statement adds one and
 //       reads it back, so two jobs started at the same moment never share a number. KV could not promise that.
 //   2 · POST /ads/job-numbers/seed { publisher } → { seeded, renamed, now }. Once per publisher, before its first
 //       number: every ADS row of its customers (house ads apart) not yet in the new format gets one, oldest first per
@@ -19,7 +19,7 @@
 //       can never be handed out before the publisher's old rows are numbered.
 //   3 · A seed already running for the publisher (another tab) answers 503 "being set up"; Ad Maker asks again.
 //       A seed left half-done for over 5 minutes is taken over.
-//   NEEDS: the IX_DB D1 binding on this Worker (the ix-content database), with schema v1.8.0's two tables.
+//   NEEDS: the IX_DB D1 binding on this Worker (the ix-content database), with schema v1.9.0's two tables.
 //   HARDCODING (provisional ids for the HC delta)
 //   · HC-P-AMS10-1  JOB_CODES banner BA, sidebar SB, splash SPL, text TXA (mirrors ta-admaker NAME_CODES, HC-P-AMS4-3)
 //   · HC-P-AMS10-2  JOB_PAD 3 digits (BA-001; BA-1000 after 999); SEED_SET_MIN 30; SEED_STALE_MIN 5
