@@ -1,6 +1,11 @@
-/* ta-admaker-v4.12.69.js
+/* ta-admaker-v4.12.70.js
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
+   v4.12.70 (4 Dec 2026, Ad Maker Build S10 · Test 1b) — CSS stays v4.12.21. ONE DESIGN, ONE NUMBER. Jeff (4 Dec): the BA-006
+     In Canva row came back BA-006, then after a reload BA-007. Opening a Canva design again (canvaEditAgain) now looks
+     for the number in three places before asking ix-sales for a new one: what the caller passed, the design's In Canva
+     record on the Task list, and its title. And ix-canva v0.3.11 answers the number the design already carries; the job
+     takes that answer, so the tab, Check and the saved name always match Canva's Return page.
    v4.12.69 (4 Dec 2026, Ad Maker Build S10 · Test 1) — CSS stays v4.12.21. A CANVA DRAFT KEEPS ITS NUMBER. Jeff (4 Dec):
      Finish this ad on the BA-005 In Canva row, then Edit in Canva again, and the job came back as BA-006. Opening a
      draft from the Task list (adsDraftOpen) passed only the design and shape to canvaEditAgain, not the draft's job
@@ -1436,7 +1441,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.69', CSS_FILE = 'ta-admaker-v4.12.21.css';
+  var VERSION = '4.12.70', CSS_FILE = 'ta-admaker-v4.12.21.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.2 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -6079,12 +6084,14 @@
     o = o || {};
     var tab = o.noTab ? null : canvaBlankTab();   // v4.11.2
     cv.busy = true; cv.err = ''; cv.existing = null; cv.what = null; cv.fromVersion = null; cv.copyNote = ''; cv.backNote = o.note || '';
-    S.mode = 'canva'; S.shape = rec.shape || S.shape || 'banner'; S.screen = 'canva'; render();
-    var frozen = versionApproved(v, S.shape), had = frozen ? '' : (rec.jobNo || jobNoOfName(v && adNameNow(v.id, v.name)) || jobNoOfName(rec.title));   // v4.12.63: a fix keeps its number; an approved ad's copy is a new job
+    var me = S; S.mode = 'canva'; S.shape = rec.shape || S.shape || 'banner'; S.screen = 'canva'; render();
+    var dr = ((A.drafts && A.drafts.list) || []).filter(function (x) { return x.designId === rec.designId; })[0] || {};   // v4.12.70: the In Canva record knows the design's number
+    var frozen = versionApproved(v, S.shape), had = frozen ? '' : (rec.jobNo || jobNoOfName(v && adNameNow(v.id, v.name)) || jobNoOfName(rec.title) || dr.jobNo || jobNoOfName(dr.title));   // v4.12.63: a fix keeps its number; an approved ad's copy is a new job
     S.jobNos = S.jobNos || {}; if (had) S.jobNos[S.shape] = had;
     (had ? Promise.resolve(had) : jobNoGet(S.shape)).then(function (no) {
       return canvaApi('/job/from-design', { method: 'POST', body: { designId: rec.designId, shape: S.shape, customer: { id: c.id, name: c.name }, taUrl: location.origin + location.pathname + '#ads', copy: frozen, jobNo: no } }); })
-      .then(function (j) { cv.busy = false; cv.job = j.job; cv.editUrl = j.editUrl; cv.img = null; cv.blob = null; cv.pages = null; cv.seenExport = null; cv.copied = !!j.copied;
+      .then(function (j) { if (j.job && JOB_RE.test(j.job.jobNo || '')) { me.jobNos = me.jobNos || {}; me.jobNos[me.shape] = j.job.jobNo; }   // v4.12.70: ix-canva answers the number the design carries
+        cv.busy = false; cv.job = j.job; cv.editUrl = j.editUrl; cv.img = null; cv.blob = null; cv.pages = null; cv.seenExport = null; cv.copied = !!j.copied;
         cv.fromVersion = (v && v.id && (!j.copied || !frozen)) ? { id: v.id, name: v.name || '', shape: S.shape } : null;   // v4.12.60: a copy made for a sister page's approval still fixes this one
         cv.fixPage = cv.fromVersion ? (+rec.page || 1) : 0;   // v4.12.56: a fix uses the proof's own page
         cv.copyNote = j.copied ? (frozen || !cv.fromVersion ? SAVE_WORDS.copy : fillW(SAVE_WORDS.copySister, { name: cv.fromVersion.name })) : '';   // v4.12.61: a line on Canva and Check, not a toast
