@@ -1,6 +1,10 @@
-/* ta-admaker-v4.12.67.js
+/* ta-admaker-v4.12.68.js
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
+   v4.12.68 (4 Dec 2026, Ad Maker Build S10 · Test 1) — CSS stays v4.12.21. THE BACK-FROM-CANVA MOMENT WAITS FOR YOU.
+     Jeff (4 Dec): BA-005 reached Check, but "BA-005 is back from Canva" was never seen. The inbxify tab picks the
+     design up by itself while the Canva tab is in front, so the moment played on a hidden tab. Now, when the page is
+     hidden, the moment waits and plays (about 2.6 s) the first time the tab comes back into view.
    v4.12.67 (4 Dec 2026, Ad Maker Build S10) — CSS stays v4.12.21; needs ix-ads-board v1.0.26 (CSS v1.0.24). TASK LIST
      OPTION E2. Rulings (Jeff, 4 Dec): "In progress has to implicitly mean that there's intent to finish it" — a job is
      In progress once a shape is picked and it has been taken past Start (that is also when it gets its number); a job
@@ -1428,7 +1432,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.67', CSS_FILE = 'ta-admaker-v4.12.21.css';
+  var VERSION = '4.12.68', CSS_FILE = 'ta-admaker-v4.12.21.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.2 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -1934,6 +1938,10 @@
     });
   }
   function jobBackMoment(no, line) {   // "BA-006 is back from Canva", before Check (Job number artboard)
+    if (document.hidden) {   // v4.12.68: played on a hidden tab, it is never seen; wait until the tab is in front
+      var onVis = function () { if (document.hidden) return; document.removeEventListener('visibilitychange', onVis); jobBackMoment(no, line); };
+      document.addEventListener('visibilitychange', onVis); return;
+    }
     var el = document.createElement('div'); el.className = 'am-back'; el.setAttribute('role', 'status');
     el.innerHTML = '<div class="chip">' + esc(no) + '</div><div class="is">' + esc(JOB_WORDS.back) + '</div>' + (line ? '<div class="sub">' + esc(line) + '</div>' : '');
     var done = false, t = 0; function end() { if (done) return; done = true; clearTimeout(t); el.remove(); }
