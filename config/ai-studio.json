@@ -1,5 +1,6 @@
 {
-  "about": "The AI studio's platform defaults (ASF Rethink B1, HC-P-B1-1 to HC-P-B1-4). Read by ix-ai-studio from the same commit as the script. A title overrides a field's standing instruction in ix-content (D1 table ai_standing); everything else here is platform-wide. Change a value by editing this file in a PR; no code changes.",
+  "about": "The AI studio's platform defaults (ASF Rethink B1, HC-P-B1-1 to HC-P-B1-4). Read by ix-ai-studio from the same commit as the script. A title overrides a field's standing instruction in ix-content (D1 table ai_standing); everything else here is platform-wide. Change a value by editing this file in a PR; no code changes. B2 (4 Dec 2026) added nouns (the word the prompt uses for each asset type) and fields.article.caption, whose max is a soft aim for the studio only, since MEDIA Caption has no limit on record (HC-P-B2-1, HC-P-B2-2), and fields.event.eventDescription, whose limit comes from config/field-limits.json (HC-P-B2-3).",
+  "nouns": { "article": "article", "event": "event listing" },
   "model": "claude-sonnet-4-6",
   "maxTokens": 3000,
   "attemptsPerCall": 2,
@@ -42,6 +43,19 @@
         "label": "Email teaser",
         "job": "the email teaser, printed in full on the email tile. It is one complete thought and is never cut off.",
         "standing": "One complete thought that makes a reader want to click."
+      },
+      "caption": {
+        "label": "Caption",
+        "job": "the caption printed under one photo of the article. It says who or what the photo shows, using only what the article says or the photo plainly shows.",
+        "standing": "One sentence. Say who or what is shown and where, when the article says. Never guess a name.",
+        "max": 200
+      }
+    },
+    "event": {
+      "eventDescription": {
+        "label": "Event description",
+        "job": "the description of a local event, shown on the event's page and in the newsletter's event listings. It tells a reader what happens, when and where, who it is for, and what it costs or how to sign up, when the event page says.",
+        "standing": "Plain and inviting. Lead with what happens. Keep every date, time, place, price and sign-up step exactly as the event page gives it."
       }
     }
   }

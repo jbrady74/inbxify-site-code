@@ -1,0 +1,62 @@
+/* ix-picture-cleanup-v1.0.0.css
+   ============================================================
+   INBXIFY · ix component series · PICTURE CLEAN-UP (ASF Rethink B2)
+   Companion of ix-picture-cleanup-v1.0.0.js. Canvas "ASF B2 · AI studio everywhere mockup v0.1", board 4.
+   Tokens only (ix-tokens v1.0.6). The purple buttons are ix-ai-assist's (.ix-ai-btn); the others ix-buttons'.
+   Marks are blue (#2F6BD8 at 55%), never orange. The open tab is the ix-header underline, no green fill.
+   Every rule carries the .ixcu scope; layout rules are !important because the page's resets reach into overlays.
+   ============================================================ */
+html.ixcu-lock, html.ixcu-lock body { overflow: hidden !important; }
+.ixcu { position: fixed !important; inset: 0 !important; z-index: 100200 !important; background: var(--ix-scrim) !important; display: flex !important; align-items: stretch !important; justify-content: stretch !important; font-family: var(--ix-font-body); color: var(--ix-text-dark); }
+.ixcu *, .ixcu *::before, .ixcu *::after { box-sizing: border-box; }
+.ixcu .ixcu-modal { position: relative !important; flex: 1 1 auto !important; display: flex !important; flex-direction: column !important; background: var(--ix-canvas) !important; margin: 24px !important; border-radius: var(--ix-radius); overflow: hidden !important; }
+.ixcu .ixcu-mh { display: flex !important; align-items: center !important; gap: var(--ix-sp-24) !important; padding: 14px 28px !important; background: var(--ix-surface) !important; border-bottom: 1px solid var(--ix-border-soft) !important; }
+.ixcu .ixcu-crumb { font-size: var(--ix-fs-11); text-transform: uppercase; letter-spacing: .06em; color: var(--ix-text-mid); }
+.ixcu .ixcu-ttl h2 { margin: 2px 0 0; font-family: var(--ix-font-display); font-size: 22px; font-weight: 600; line-height: 1.2; white-space: nowrap; }
+.ixcu .ixcu-tabs { display: flex !important; gap: 0 !important; border-bottom: 1px solid var(--ix-border-soft) !important; }
+.ixcu .ixcu-tabs button { height: 36px; padding: 0 16px; border: 0; border-bottom: 3px solid transparent; background: transparent; font: inherit; font-size: var(--ix-fs-13); color: var(--ix-text-mid); cursor: pointer; }
+.ixcu .ixcu-tabs button.is-on { border-bottom-color: var(--ix-text-dark); color: var(--ix-text-dark); font-weight: 700; cursor: default; }
+.ixcu .ixcu-body { flex: 1 1 auto !important; display: flex !important; gap: var(--ix-sp-24) !important; padding: 20px 28px !important; min-height: 0 !important; }
+.ixcu .ixcu-left { flex: 1 1 auto !important; min-width: 0 !important; display: flex !important; flex-direction: column !important; gap: 10px !important; }
+.ixcu .ixcu-view { flex: 1 1 auto !important; min-height: 0 !important; overflow: auto !important; border-radius: var(--ix-radius); background: #2A2D33; display: flex !important; }
+.ixcu .ixcu-box { position: relative !important; margin: auto !important; flex: none !important; }
+.ixcu .ixcu-box canvas { position: absolute !important; inset: 0 !important; width: 100% !important; height: 100% !important; display: block !important; }
+.ixcu .ixcu-box .ixcu-ov { pointer-events: none; }
+.ixcu .ixcu-wait { padding: 40px; color: #D9D2C3; font-size: var(--ix-fs-13); white-space: nowrap; }
+.ixcu .ixcu-zoom { display: flex !important; align-items: center !important; gap: 10px !important; font-size: var(--ix-fs-12); color: var(--ix-text-mid); }
+.ixcu .ixcu-zoom .ixcu-zh { margin-left: auto; }
+.ixcu .ixcu-b { height: 30px; min-width: 30px; padding: 0 10px; border: 1px solid var(--ix-border); border-radius: 6px; background: var(--ix-surface); font: inherit; cursor: pointer; }
+.ixcu .ixcu-side { flex: 0 0 340px !important; display: flex !important; flex-direction: column !important; gap: 14px !important; overflow-y: auto !important; }
+.ixcu .ixcu-card { background: var(--ix-surface); border: 1px solid var(--ix-border-soft); border-radius: var(--ix-radius); padding: 14px; display: flex !important; flex-direction: column !important; gap: 10px !important; }
+.ixcu .ixcu-tools { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
+.ixcu .ixcu-tool { height: 40px; border-radius: 6px; border: 1px solid var(--ix-border); background: var(--ix-surface); font: inherit; font-size: var(--ix-fs-13); cursor: pointer; white-space: nowrap; }
+.ixcu .ixcu-tool.is-on { border: 2px solid var(--ix-text-dark); background: var(--ix-text-dark); color: #fff; font-weight: 600; }
+.ixcu .ixcu-tool:disabled, .ixcu .ixcu-b:disabled { opacity: .5; cursor: default; }
+.ixcu .ixcu-help, .ixcu .ixcu-note, .ixcu .ixcu-found { margin: 0; font-size: var(--ix-fs-12); line-height: 1.5; color: var(--ix-text-mid); }
+.ixcu .ixcu-found:empty { display: none; }
+.ixcu .ixcu-found { color: #1F4E9E; font-weight: 600; }
+.ixcu .ixcu-sl { display: flex !important; align-items: center !important; gap: 8px !important; font-size: var(--ix-fs-12); }
+.ixcu .ixcu-sl[hidden] { display: none !important; }
+.ixcu .ixcu-sl span { white-space: nowrap; }
+.ixcu .ixcu-sl input { flex: 1 1 auto; min-width: 0; }
+.ixcu .ixcu-row { display: flex !important; gap: 8px !important; }
+.ixcu .ixcu-wide { flex: 1 1 0 !important; height: 40px !important; }
+.ixcu .ixcu-links { display: flex !important; gap: 14px !important; flex-wrap: wrap !important; }
+.ixcu .ixcu-stat { font-size: var(--ix-fs-12); color: var(--ix-ai-purple-deep); font-weight: 600; min-height: 16px; }
+.ixcu .ixcu-mf { position: relative !important; display: flex !important; align-items: center !important; gap: 12px !important; padding: 12px 28px !important; background: var(--ix-surface) !important; border-top: 1px solid var(--ix-border-soft) !important; }
+.ixcu .ixcu-done { font-size: var(--ix-fs-12); color: var(--ix-text-mid); }
+.ixcu .ixcu-right { margin-left: auto !important; display: flex !important; gap: 10px !important; }
+.ixcu .ixcu-sure { position: absolute !important; inset: 0 !important; display: flex !important; align-items: center !important; justify-content: flex-end !important; gap: 10px !important; padding: 0 28px !important; background: var(--ix-surface) !important; font-size: var(--ix-fs-13); }
+.ixcu .ixcu-sure span { margin-right: auto; font-weight: 600; }
+.ixcu .ixcu-prog { position: absolute !important; inset: 0 !important; display: flex !important; align-items: center !important; justify-content: center !important; background: rgba(250, 249, 245, .82) !important; }
+.ixcu .ixcu-prog[hidden] { display: none !important; }
+.ixcu .ixcu-pcard { min-width: 340px; background: var(--ix-surface); border: 1px solid var(--ix-border-soft); border-radius: var(--ix-radius); padding: 20px 24px; box-shadow: 0 12px 40px rgba(0, 0, 0, .18); }
+.ixcu .ixcu-pcard h4 { margin: 0 0 12px; font-size: var(--ix-fs-14); }
+.ixcu .ixcu-pstep { display: flex; align-items: center; gap: 10px; padding: 5px 0; font-size: var(--ix-fs-13); color: var(--ix-text-mid); }
+.ixcu .ixcu-pstep i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--ix-border); flex: none; }
+.ixcu .ixcu-pstep.run i { border-color: var(--ix-ai-purple); border-top-color: transparent; animation: ixcu-spin .8s linear infinite; }
+.ixcu .ixcu-pstep.run { color: var(--ix-text-dark); font-weight: 600; }
+.ixcu .ixcu-pstep.done i { border-color: #1F6B35; background: #1F6B35; }
+.ixcu .ixcu-pstep.bad i { border-color: #B42318; background: #B42318; }
+@keyframes ixcu-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ixcu .ixcu-pstep.run i { animation: none; } }
