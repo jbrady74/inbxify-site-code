@@ -1,4 +1,15 @@
-// ix-ads-board-v1.0.23.js
+// ix-ads-board-v1.0.24.js
+// v1.0.24 (4 Dec 2026, Ad Maker Build S10) — CSS v1.0.22. DELETE FROM THE LIST TAB, SEVERAL AT ONCE. inbxify side only.
+//   Jeff (4 Dec): "Add ability to delete on the List tab. Ideally a multi select approach to delete via a select button".
+//   · Each row but the live ad has a tick box at its left; the header box ticks every row that can go (or clears them).
+//     Shift-click ticks the range from the last box clicked. The live ad has none: ix-sales refuses to delete it.
+//   · With one or more ticked, a bar above the table reads "3 selected", with Delete selected and clear.
+//   · Delete selected opens the same red box as a card's Delete this ad: "Delete 3 ads for good?", what goes,
+//     "This cannot be undone.", Delete 3 for good, cancel. It then calls the same ix-sales POST /ads/delete for each,
+//     one after another ("Deleting 2 of 3…").
+//   · Then one notice in the open customer's area says what was deleted and what is left to do (each ad's Canva design,
+//     each line ix-sales keeps). An ad ix-sales refused stays ticked, and its Status reads "Not deleted: <why>".
+//   HC-P-AMS10-6 gains W.list's select and delete words.
 // v1.0.23 (4 Dec 2026, Ad Maker Build S10) — CSS v1.0.21. A FOURTH TAB, LIST. Jeff (4 Dec): "a 4th tab called List to the
 //   right of Other versions that merely lists in reverse date order all the ads for this client - basic table with date,
 //   name, type, status". Every version of every shape the customer has (current, pending, approved, not approved,
@@ -239,7 +250,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.23', CSS_VERSION = '1.0.21', FILE = 'ix-ads-board-v' + VERSION + '.js';
+  var VERSION = '1.0.24', CSS_VERSION = '1.0.22', FILE = 'ix-ads-board-v' + VERSION + '.js';
   var SH = ['banner', 'sidebar', 'splash', 'text'];                        // HC-P-PP8-8
   var MAKES = { banner: 1, sidebar: 1, splash: 1, text: 1 };   // v1.0.17 · HC-P-AMS7-2: the shapes Ad Maker makes
   var SHN = { banner: 'Banner', sidebar: 'Sidebar', splash: 'Splash', text: 'Text ad' };
@@ -278,7 +289,9 @@
     notSoldShort: 'Not sold', noRunShort: 'Nothing running yet',
     list: { date: 'Date', name: 'Name', type: 'Type', status: 'Status', none: 'No ads yet.',   // v1.0.23
             st: { current: 'Live', unsent: 'Not sent', needs: 'Needs you', answered: 'Needs you', adv: 'With advertiser', back: 'Sent back', ready: 'Approved for future use', idea: 'Not approved', earlier: 'Archived' },
-            stIx: { needs: 'With publisher', answered: 'With publisher' } },
+            stIx: { needs: 'With publisher', answered: 'With publisher' },
+            selAll: 'Tick every ad that can be deleted', sel: 'Tick {name}', live: 'The live ad cannot be deleted.', nSel: '{n} selected', del: 'Delete selected', clear: 'clear',
+            askN: 'Delete {n} ads for good?', goN: 'Delete {n} for good', going: 'Deleting {i} of {n}\u2026', notDel: 'Not deleted: {msg}', goneN: '{n} ads' },   // v1.0.24
     colNone: { process: 'Nothing pending.', ready: 'None in inventory.', idea: 'None kept for ideas.', archived: 'None archived.' },
     linkOut: 'Approval link out: good until {until}', linkOpened: 'Opened {on}', linkNotOpened: 'Not opened yet', copyLink: 'Copy link', copied: 'Link copied.', copyFail: 'Could not copy. The link is: {url}',
     answeredBox: '{who} answered on {on}.',
@@ -630,7 +643,7 @@
       var m = Number(G.d.media) || 0, l = Number(G.d.links) || 0, w = [X.withAd, m === 1 ? X.withMedia1 : m ? fill(X.withMediaN, { n: m }) : X.withMedia0];
       var fl = Number(G.d.files) || 0; if (fl) w.push(fl === 1 ? X.withFiles1 : fill(X.withFilesN, { n: fl }));
       if (l) w.push(l === 1 ? X.withLinks1 : fill(X.withLinksN, { n: l }));
-      var li = (G.url ? '<li><a href="' + esc(G.url) + '" target="_blank" rel="noopener">' + esc(X.canva) + '</a></li>' : '') + G.kept.map(function (k) {
+      var li = (G.url ? '<li><a href="' + esc(G.url) + '" target="_blank" rel="noopener">' + esc(X.canva) + '</a></li>' : '') + (G.urls || []).map(function (u) { return '<li><a href="' + esc(u.url) + '" target="_blank" rel="noopener">' + esc(X.canva) + '</a> \u00b7 ' + esc(u.name) + '</li>'; }).join('') + G.kept.map(function (k) {
         var pics = /Uploadcare/.test(k) ? G.pics.map(function (u, i) { return ' <a href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(X.pic + (G.pics.length > 1 ? ' ' + (i + 1) : '')) + '</a>'; }).join('') : '';
         return '<li>' + esc(k) + pics + '</li>'; }).join('');
       return '<div class="ps-ad-gone" role="status"><div class="gh"><b>' + esc(fill(X.done, { name: G.name })) + '</b><button type="button" class="ps-ad-cancel" data-goneclose="1">' + esc(X.close) + '</button></div>' +
@@ -742,13 +755,48 @@
       }
       return th + '<div class="ps-ad-tabbody" role="tabpanel">' + (IX && S.gone && S.gone.cust === c.id ? goneHTML() : '') + body + '</div>';   // v1.0.7: the notice sits where the work is
     }
-    function renderVList(all) {   // v1.0.23: every ad of the customer, newest first
+    function renderVList(all) {   // v1.0.23: every ad of the customer, newest first · v1.0.24: tick and delete (inbxify side)
       if (!all.length) return '<div class="ps-ad-quiet">' + esc(W.list.none) + '</div>';
-      var L = W.list, rows = all.slice().sort(function (a, b) { return String(b.v.createdOn || '').localeCompare(String(a.v.createdOn || '')); });
+      var L = W.list, X = W.ix.del, rows = all.slice().sort(function (a, b) { return String(b.v.createdOn || '').localeCompare(String(a.v.createdOn || '')); });
       function full(v) { if (!v) return ''; var d = new Date(v); return isNaN(d) ? String(v).slice(0, 10) : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); }
       function st(v) { return (IX && L.stIx[v.state]) || L.st[v.state] || String(v.state || ''); }
-      return '<table class="ps-ad-vlist"><colgroup><col class="d"><col class="n"><col class="t"><col class="s"></colgroup><thead><tr><th>' + esc(L.date) + '</th><th>' + esc(L.name) + '</th><th>' + esc(L.type) + '</th><th>' + esc(L.status) + '</th></tr></thead><tbody>' +
-        rows.map(function (x) { var nm = x.v.name || ''; return '<tr><td>' + esc(full(x.v.createdOn)) + '</td><td title="' + esc(nm) + '">' + esc(nm) + '</td><td>' + esc(SHN[x.sh]) + '</td><td>' + esc(st(x.v)) + '</td></tr>'; }).join('') + '</tbody></table>';
+      var can = rows.filter(function (x) { return x.v.state !== 'current'; }).map(function (x) { return x.v.id; });
+      S.lorder = can; var D = S.ldel, busy = !!(D && D.busy);
+      var picked = can.filter(function (id) { return S.lsel[id]; }), allOn = can.length && picked.length === can.length;
+      function box(on, attr, label, off) { return '<button type="button" class="ps-ad-lck' + (on ? ' on' : '') + '" role="checkbox" aria-checked="' + !!on + '" aria-label="' + esc(label) + '" ' + attr + (busy || off ? ' disabled' : '') + '><i aria-hidden="true">' + (on ? '✓' : '') + '</i></button>'; }
+      var bar = '';
+      if (IX && (picked.length || busy)) {
+        if (D && (D.ask || busy)) bar = '<div class="ps-ad-delbox ps-ad-lbox" role="alertdialog"><b>' + esc(picked.length === 1 ? X.ask : fill(L.askN, { n: picked.length })) + '</b><div>' + esc(X.what) + '</div><div class="never">' + esc(X.never) + '</div>' +
+          '<div class="dba"><button type="button" class="ix-btn ix-btn--danger" data-ldelgo="1"' + (busy ? ' disabled' : '') + '>' + esc(busy ? fill(L.going, { i: D.i, n: D.n }) : picked.length === 1 ? X.go : fill(L.goN, { n: picked.length })) + '</button>' + (busy ? '' : '<button type="button" class="ps-ad-cancel" data-ldelcancel="1">' + esc(X.cancel) + '</button>') + '</div></div>';
+        else bar = '<div class="ps-ad-lbar"><b>' + esc(fill(L.nSel, { n: picked.length })) + '</b><button type="button" class="ix-btn ix-btn--danger" data-ldelask="1">' + esc(L.del) + '</button><button type="button" class="ps-ad-cancel" data-lclear="1">' + esc(L.clear) + '</button></div>';
+      }
+      var errs = (D && D.err) || {};
+      return bar + '<table class="ps-ad-vlist' + (IX ? ' ix' : '') + '"><colgroup>' + (IX ? '<col class="k">' : '') + '<col class="d"><col class="n"><col class="t"><col class="s"></colgroup><thead><tr>' +
+        (IX ? '<th>' + (can.length ? box(allOn, 'data-lselall="1"', L.selAll) : '') + '</th>' : '') + '<th>' + esc(L.date) + '</th><th>' + esc(L.name) + '</th><th>' + esc(L.type) + '</th><th>' + esc(L.status) + '</th></tr></thead><tbody>' +
+        rows.map(function (x) { var v = x.v, nm = v.name || '', ok = v.state !== 'current', on = ok && S.lsel[v.id];
+          return '<tr' + (on ? ' class="on"' : '') + '>' + (IX ? '<td class="k"' + (ok ? '' : ' title="' + esc(L.live) + '"') + '>' + (ok ? box(on, 'data-lsel="' + esc(v.id) + '"', fill(L.sel, { name: nm })) : '') + '</td>' : '') +
+            '<td>' + esc(full(v.createdOn)) + '</td><td title="' + esc(nm) + '">' + esc(nm) + '</td><td>' + esc(SHN[x.sh]) + '</td><td' + (errs[v.id] ? ' class="bad" title="' + esc(errs[v.id]) + '"' : '') + '>' + esc(errs[v.id] ? fill(L.notDel, { msg: errs[v.id] }) : st(v)) + '</td></tr>'; }).join('') + '</tbody></table>';
+    }
+    async function goDeleteMany() {   // v1.0.24: the ticked ads, one after another, then one notice
+      var ids = (S.lorder || []).filter(function (id) { return S.lsel[id]; }); if (!ids.length || (S.ldel && S.ldel.busy)) return;
+      var D = S.ldel = { busy: true, i: 0, n: ids.length, err: {} }, done = [], cid = null; render();
+      for (var k = 0; k < ids.length; k++) {
+        var id = ids[k], f = findV(id); D.i = k + 1; render(); if (!f) continue; cid = f.c.id;
+        var url = ''; try { url = (O.designUrl && O.designUrl(id)) || ''; } catch (e) { url = ''; }
+        var r = await ctx.api('/ads/delete', { method: 'POST', body: { publisher: ctx.publisher.id, adId: id }, label: W.ix.del.deleting });
+        if (!r.ok || !r.json || !r.json.ok) { D.err[id] = (r.json && r.json.error) || ('HTTP ' + r.status); continue; }
+        done.push({ id: id, name: r.json.name || f.v.name || '', url: url, j: r.json }); delete S.lsel[id]; delete S.staged[id]; if (S.send && S.send.id === id) S.send = null;
+        try { if (O.onDeleted) O.onDeleted(id, r.json); } catch (e) { console.error('[ix-ads-board] onDeleted', e); }
+      }
+      if (done.length) {
+        var sum = { media: 0, files: 0, links: 0 }, kept = [], pics = [];
+        done.forEach(function (x) { var dd = x.j.deleted || {}; ['media', 'files', 'links'].forEach(function (k2) { sum[k2] += Number(dd[k2]) || 0; });
+          (x.j.kept || []).forEach(function (k2) { if (kept.indexOf(k2) < 0) kept.push(k2); }); (x.j.pictures || []).forEach(function (u) { pics.push(u); }); });
+        S.gone = { cust: cid, name: done.length === 1 ? done[0].name : fill(W.list.goneN, { n: done.length }) + ': ' + done.map(function (x) { return x.name; }).join('; '), kept: kept, url: done.length === 1 ? done[0].url : '',
+          urls: done.length > 1 ? done.filter(function (x) { return x.url; }).map(function (x) { return { url: x.url, name: x.name }; }) : [], d: sum, pics: pics };
+      }
+      D.busy = false; if (!Object.keys(D.err).length) S.ldel = null;
+      await load(); render();
     }
     function renderOpen(c) {
       var probs = (c.problems || []).length && ctx.who.staff ? '<div class="ps-ad-probs">' + c.problems.map(esc).join('<br>') + '</div>' : '';
@@ -941,6 +989,16 @@
         var t = e.target.closest('button,[data-c],[data-go]'); if (!t || !el.contains(t)) return;
         var d = t.dataset;
         if (d.send) { if (S.send && S.send.id === d.send) { S.send = null; render(); } else openSend(d.send); return; }   // v1.0.4
+        if (d.lsel) {   // v1.0.24: tick a List row; Shift-click ticks the range from the last box clicked
+          var on1 = !S.lsel[d.lsel], ord = S.lorder || [], ia = ord.indexOf(S.lanchor), ib = ord.indexOf(d.lsel);
+          if (e.shiftKey && ia > -1 && ib > -1) ord.slice(Math.min(ia, ib), Math.max(ia, ib) + 1).forEach(function (id) { if (on1) S.lsel[id] = true; else delete S.lsel[id]; });
+          else if (on1) S.lsel[d.lsel] = true; else delete S.lsel[d.lsel];
+          S.lanchor = d.lsel; if (S.ldel && !S.ldel.busy) S.ldel = null; render(); return; }
+        if (d.lselall) { var ord2 = S.lorder || [], every = ord2.length && ord2.every(function (id) { return S.lsel[id]; }); ord2.forEach(function (id) { if (every) delete S.lsel[id]; else S.lsel[id] = true; }); S.ldel = null; render(); return; }
+        if (d.lclear) { (S.lorder || []).forEach(function (id) { delete S.lsel[id]; }); S.ldel = null; render(); return; }
+        if (d.ldelask) { S.ldel = { ask: true, err: (S.ldel && S.ldel.err) || {} }; render(); return; }
+        if (d.ldelcancel) { S.ldel = null; render(); return; }
+        if (d.ldelgo) { goDeleteMany(); return; }
         if (d.del) { S.del = { id: d.del, busy: false, err: '' }; S.tb = null; render(); return; }   // v1.0.6
         if (d.delcancel) { S.del = null; render(); return; }
         if (d.tb) { S.tb = { id: d.tb, busy: false, err: '' }; S.del = null; render(); return; }   // v1.0.9
@@ -1002,7 +1060,7 @@
 
     // ── mount ──
     var deep = O.deepCustomer || '';
-    S = { mode: O.view === 'advs' ? 'advs' : 'tasks', openAt: '', openShown: false, customers: [], loaded: false, loadErr: '', q: '', open: null, view: {}, staged: {}, saving: null, mail: [], tab: {}, linkDays: 14, staleMonths: 6,
+    S = { lsel: {}, lorder: [], lanchor: null, ldel: null, mode: O.view === 'advs' ? 'advs' : 'tasks', openAt: '', openShown: false, customers: [], loaded: false, loadErr: '', q: '', open: null, view: {}, staged: {}, saving: null, mail: [], tab: {}, linkDays: 14, staleMonths: 6,
           req: null, wd: null, tb: null, took: {}, flash: {}, deep: /^[0-9a-f]{24}$/.test(deep) ? deep : null };
     wire(); render();
     load().then(render);
