@@ -1,4 +1,11 @@
-// ix-ads-board-v1.0.22.js
+// ix-ads-board-v1.0.23.js
+// v1.0.23 (4 Dec 2026, Ad Maker Build S10) — CSS v1.0.21. A FOURTH TAB, LIST. Jeff (4 Dec): "a 4th tab called List to the
+//   right of Other versions that merely lists in reverse date order all the ads for this client - basic table with date,
+//   name, type, status". Every version of every shape the customer has (current, pending, approved, not approved,
+//   archived), newest first by the day it was saved (createdOn). Columns: Date (Dec 3, 2026), Name, Type (Banner …),
+//   Status (the state in words: Live, Not sent, With publisher / Needs you, With advertiser, Sent back, Approved for
+//   future use, Not approved, Archived). No buttons: the other tabs act. The tab's count is the number of ads. This file
+//   serves the T-A Ads tab and the Publisher Portal, so both get the tab. HC-P-AMS10-6: W.rail.list, W.list.
 // v1.0.22 (3 Dec 2026, Ad Maker Build S9 · Test 2) — CSS stays v1.0.20. NOT APPROVED PROOFS SHOW UNDER OTHER VERSIONS.
 //   Jeff (3 Dec): after Doug's page saved "… v2 · Proof B" as Not approved, it was nowhere on the board. A version in
 //   state 'idea' (ix-sales: approval "Not approved") was given its badge, words and Edit in Ad Maker in v1.0.19, but
@@ -232,7 +239,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.22', CSS_VERSION = '1.0.20', FILE = 'ix-ads-board-v' + VERSION + '.js';
+  var VERSION = '1.0.23', CSS_VERSION = '1.0.21', FILE = 'ix-ads-board-v' + VERSION + '.js';
   var SH = ['banner', 'sidebar', 'splash', 'text'];                        // HC-P-PP8-8
   var MAKES = { banner: 1, sidebar: 1, splash: 1, text: 1 };   // v1.0.17 · HC-P-AMS7-2: the shapes Ad Maker makes
   var SHN = { banner: 'Banner', sidebar: 'Sidebar', splash: 'Splash', text: 'Text ad' };
@@ -267,8 +274,11 @@
     noteLabel: 'What should change? inbxify sees this note.',
     notePh: 'For example: use the new logo, make the phone number bigger',
     noteNeed: 'Add a note before you save.',
-    rail: { current: 'Current versions', process: 'Pending versions', ready: 'Approved, in inventory', idea: 'Not approved, kept for ideas', other: 'Other versions', archived: 'Archived' },
+    rail: { current: 'Current versions', process: 'Pending versions', ready: 'Approved, in inventory', idea: 'Not approved, kept for ideas', other: 'Other versions', archived: 'Archived', list: 'List' },
     notSoldShort: 'Not sold', noRunShort: 'Nothing running yet',
+    list: { date: 'Date', name: 'Name', type: 'Type', status: 'Status', none: 'No ads yet.',   // v1.0.23
+            st: { current: 'Live', unsent: 'Not sent', needs: 'Needs you', answered: 'Needs you', adv: 'With advertiser', back: 'Sent back', ready: 'Approved for future use', idea: 'Not approved', earlier: 'Archived' },
+            stIx: { needs: 'With publisher', answered: 'With publisher' } },
     colNone: { process: 'Nothing pending.', ready: 'None in inventory.', idea: 'None kept for ideas.', archived: 'None archived.' },
     linkOut: 'Approval link out: good until {until}', linkOpened: 'Opened {on}', linkNotOpened: 'Not opened yet', copyLink: 'Copy link', copied: 'Link copied.', copyFail: 'Could not copy. The link is: {url}',
     answeredBox: '{who} answered on {on}.',
@@ -714,7 +724,7 @@
       var hot = pend.some(function (x) { return IX ? x.v.state === 'back' : (x.v.state === 'needs' || x.v.state === 'answered'); });
       var ready = all.filter(function (x) { return x.v.state === 'ready'; }), old = all.filter(function (x) { return x.v.state === 'earlier'; }), idea = all.filter(function (x) { return x.v.state === 'idea'; });   // v1.0.22: Not approved
       var tab = S.tab[c.id] || (pend.length ? 'process' : 'current');
-      var th = '<div class="ps-ad-tabs" role="tablist">' + [['current', W.rail.current, ''], ['process', W.rail.process, pend.length ? perShape(pend) : ''], ['other', W.rail.other, (ready.length + idea.length + old.length) ? perShape(ready.concat(idea, old)) : '']].map(function (t) {
+      var th = '<div class="ps-ad-tabs" role="tablist">' + [['current', W.rail.current, ''], ['process', W.rail.process, pend.length ? perShape(pend) : ''], ['other', W.rail.other, (ready.length + idea.length + old.length) ? perShape(ready.concat(idea, old)) : ''], ['list', W.rail.list, all.length ? String(all.length) : '']].map(function (t) {
         return '<button type="button" role="tab" class="ps-ad-tab' + (tab === t[0] ? ' on' : '') + (t[0] === 'process' && hot ? ' hot' : '') + '" aria-selected="' + (tab === t[0]) + '" data-tab="' + esc(c.id) + '|' + t[0] + '">' + esc(t[1]) + (t[2] ? ' <span class="cnt">' + t[2] + '</span>' : '') + '</button>'; }).join('') + '<span class="sp"></span>' +
         (IX ? '' : '<button type="button" class="ix-btn ix-btn--secondary ps-ad-reqbtn" data-reqopen="' + esc(c.id) + '">' + PLUS + esc(W.req.button) + '</button>') + '</div>';
       var body;
@@ -724,12 +734,21 @@
         var lh = Object.keys(links).map(function (k) { var L = links[k];
           return '<div class="ps-ad-linkbox"><b>' + esc(fill(W.linkOut, { until: day(L.until) })) + '</b>' + (L.url ? ' · <button type="button" class="ps-ad-link" data-copy="' + esc(L.url) + '">' + esc(W.copyLink) + '</button>' : '') + '<span class="s">' + esc(L.openedAt ? fill(W.linkOpened, { on: day(L.openedAt) }) : W.linkNotOpened) + '</span></div>'; }).join('');
         body = lh + (pend.length ? '<div class="ps-ad-grid' + (S.send || S.del ? ' sending' : '') + '">' + pend.map(function (x) { return vCard(c, x.sh, x.v); }).join('') + '</div>' : '<div class="ps-ad-quiet">' + esc(W.colNone.process) + '</div>');
-      } else {
+      } else if (tab === 'list') body = renderVList(all);   // v1.0.23
+      else {
         body = '<div class="ps-ad-sub">' + esc(W.rail.ready) + (ready.length ? ' <span>· ' + perShape(ready) + '</span>' : '') + '</div>' + (ready.length ? '<div class="ps-ad-grid' + (S.del ? ' sending' : '') + '">' + ready.map(function (x) { return vCard(c, x.sh, x.v, { badge: false }); }).join('') + '</div>' : '<div class="ps-ad-quiet">' + esc(W.colNone.ready) + '</div>') +
           '<div class="ps-ad-sub">' + esc(W.rail.idea) + (idea.length ? ' <span>· ' + perShape(idea) + '</span>' : '') + '</div>' + (idea.length ? '<div class="ps-ad-grid' + (S.del ? ' sending' : '') + '">' + idea.map(function (x) { return vCard(c, x.sh, x.v, { badge: false }); }).join('') + '</div>' : '<div class="ps-ad-quiet">' + esc(W.colNone.idea) + '</div>') +
           '<div class="ps-ad-sub">' + esc(W.rail.archived) + (old.length ? ' <span>· ' + perShape(old) + '</span>' : '') + '</div>' + (old.length ? '<div class="ps-ad-grid' + (S.del ? ' sending' : '') + '">' + old.map(function (x) { return vCard(c, x.sh, x.v, { badge: false }); }).join('') + '</div>' : '<div class="ps-ad-quiet">' + esc(W.colNone.archived) + '</div>');
       }
       return th + '<div class="ps-ad-tabbody" role="tabpanel">' + (IX && S.gone && S.gone.cust === c.id ? goneHTML() : '') + body + '</div>';   // v1.0.7: the notice sits where the work is
+    }
+    function renderVList(all) {   // v1.0.23: every ad of the customer, newest first
+      if (!all.length) return '<div class="ps-ad-quiet">' + esc(W.list.none) + '</div>';
+      var L = W.list, rows = all.slice().sort(function (a, b) { return String(b.v.createdOn || '').localeCompare(String(a.v.createdOn || '')); });
+      function full(v) { if (!v) return ''; var d = new Date(v); return isNaN(d) ? String(v).slice(0, 10) : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); }
+      function st(v) { return (IX && L.stIx[v.state]) || L.st[v.state] || String(v.state || ''); }
+      return '<table class="ps-ad-vlist"><colgroup><col class="d"><col class="n"><col class="t"><col class="s"></colgroup><thead><tr><th>' + esc(L.date) + '</th><th>' + esc(L.name) + '</th><th>' + esc(L.type) + '</th><th>' + esc(L.status) + '</th></tr></thead><tbody>' +
+        rows.map(function (x) { var nm = x.v.name || ''; return '<tr><td>' + esc(full(x.v.createdOn)) + '</td><td title="' + esc(nm) + '">' + esc(nm) + '</td><td>' + esc(SHN[x.sh]) + '</td><td>' + esc(st(x.v)) + '</td></tr>'; }).join('') + '</tbody></table>';
     }
     function renderOpen(c) {
       var probs = (c.problems || []).length && ctx.who.staff ? '<div class="ps-ad-probs">' + c.problems.map(esc).join('<br>') + '</div>' : '';
