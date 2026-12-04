@@ -1,4 +1,18 @@
-// ix-ads-board-v1.0.26.js
+// ix-ads-board-v1.0.28.js
+// v1.0.28 (4 Dec 2026, Ad Maker Build S11 · Test 1) — CSS stays v1.0.25. Finish this ad passes each proof's picture
+//   (v.picture, the one the cards show) with the set, so Ad Maker shows the saved picture on Check.
+// v1.0.27 (4 Dec 2026, Ad Maker Build S11) — CSS v1.0.25. AD MAKER IS THE ONE WAY OUT; SAVED-AD ROWS WITHOUT A FOLD-OUT.
+//   Jeff (4 Dec, canvas artboards "S11 step 1" and "S11 step 2", all yes).
+//   · Step 1: a Saved, not sent row's one button is Finish this ad (no direct Send). On the inbxify side a pending
+//     card's Send for approval and Send again do the same: both hand { kind: 'finish' } to the host (Ad Maker opens
+//     the saved ad, or its whole proof set, on Check). The Publisher Portal side is unchanged.
+//   · Step 2: a saved-ad row (Saved, not sent; With <who>; With the client; Sent back) has no chevron and no fold-out.
+//     Its end slot is a trash: it asks in the row ("Delete this ad for good?", or "Delete these 2 proofs for good?" on
+//     a proof set row, which deletes every waiting proof of the set), then the same ix-sales /ads/delete as a card.
+//     The notice of what was deleted shows at the top of that stage. The row itself is no longer a click target.
+//   · The client's name on every Task list row (taskRow o.cid) is a link: it opens Advertisers with that client open
+//     (host hook opts.onOpenClient(cid); without one the board switches itself).
+//   HC-P-AMS10-7 gains W.ix.act.finish, W.ix.del.askSet, W.task.openClient.
 // v1.0.26 (4 Dec 2026, Ad Maker Build S10) — CSS v1.0.24. TASK LIST OPTION E2 (canvas artboard "Task list · option E2",
 //   Jeff 4 Dec: "that looks good … move this to build"). Rows line up: five fixed columns on every row — client and
 //   line · a small where-pill · one main button of fixed width · a second slot (Edit in Canva, or empty) · an end slot
@@ -271,7 +285,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.26', CSS_VERSION = '1.0.24', FILE = 'ix-ads-board-v' + VERSION + '.js';
+  var VERSION = '1.0.28', CSS_VERSION = '1.0.25', FILE = 'ix-ads-board-v' + VERSION + '.js';
   var SH = ['banner', 'sidebar', 'splash', 'text'];                        // HC-P-PP8-8
   var MAKES = { banner: 1, sidebar: 1, splash: 1, text: 1 };   // v1.0.17 · HC-P-AMS7-2: the shapes Ad Maker makes
   var SHN = { banner: 'Banner', sidebar: 'Sidebar', splash: 'Splash', text: 'Text ad' };
@@ -308,6 +322,7 @@
     noteNeed: 'Add a note before you save.',
     rail: { current: 'Current versions', process: 'Pending versions', ready: 'Approved, in inventory', idea: 'Not approved, kept for ideas', other: 'Other versions', archived: 'Archived', list: 'List' },
     notSoldShort: 'Not sold', noRunShort: 'Nothing running yet',
+    task: { openClient: 'Open {name} on Advertisers' },   // v1.0.27
     where: { todo: 'Not started', canva: 'In Canva', maker: 'In Ad Maker', idle: 'In Ad Maker, idle', saved: 'Saved, not sent', pub: 'With {who}', client: 'With the client', back: 'Sent back' },   // v1.0.25
     noNo: 'No number',
     list: { date: 'Date', name: 'Name', type: 'Type', status: 'Status', none: 'No ads yet.',   // v1.0.23
@@ -358,9 +373,9 @@
                stage: { 'new': 'Not started', wip: 'In progress', wait: 'With the publisher, waiting', todo: 'From the publisher, to do' },   // v1.0.11 (v1.0.13: no Resolved)
                advs: 'Advertisers', advsNote: 'Clients of this publisher with an ad, ad space sold or an ad request. Every client is on the Clients tab.',
                none: { 'new': 'Nothing waiting to be started.', wip: 'Nothing in progress.', wait: 'Nothing is out with the publisher or an advertiser.', todo: 'Nothing has come back from the publisher.' } },
-      act: { edit: 'Edit in Ad Maker', open: 'Open in Ad Maker', make: 'Make {shape}', approve: 'Approve & make current', makeCurrent: 'Make current', coming: 'Tool coming', send: 'Send for approval', sendAgain: 'Send again', hold: 'Approve for future use', reqDone: 'Mark this request done', sendRow: 'Send for approval' },
+      act: { edit: 'Edit in Ad Maker', open: 'Open in Ad Maker', make: 'Make {shape}', approve: 'Approve & make current', makeCurrent: 'Make current', coming: 'Tool coming', send: 'Send for approval', sendAgain: 'Send again', hold: 'Approve for future use', reqDone: 'Mark this request done', sendRow: 'Send for approval', finish: 'Finish this ad' },   // v1.0.27: finish
         reqDone: { going: 'Closing the request', done: 'Request closed: {shape} for {name}.', fail: 'The request was not closed: {msg}' },
-        del: { link: 'Delete this ad', ask: 'Delete this ad for good?', what: 'The ad comes off the site. Any approval link for it stops working.', never: 'This cannot be undone.', go: 'Delete for good', going: 'Deleting\u2026', cancel: 'cancel',
+        del: { link: 'Delete this ad', ask: 'Delete this ad for good?', askSet: 'Delete these {n} proofs for good?', trash: 'Delete for good', what: 'The ad comes off the site. Any approval link for it stops working.', never: 'This cannot be undone.', go: 'Delete for good', going: 'Deleting\u2026', cancel: 'cancel',
           done: 'Deleted: {name}', withHead: 'Deleted with it:', withAd: 'the ADS row', withMedia1: '1 MEDIA row (the one holding its picture)', withMediaN: '{n} MEDIA rows (the ones holding its pictures)', withMedia0: 'no MEDIA row (none held its picture)', withFiles1: 'its picture file on Uploadcare', withFilesN: '{n} picture files on Uploadcare', withLinks1: '1 open link stopped', withLinksN: '{n} open links stopped', pic: 'picture file', left: 'Left for you to do:', canva: 'Open the design in Canva and move it to trash (File > Move to trash).', close: 'close', fail: 'Not deleted: {msg}', deleting: 'Deleting the ad' },
         tb: { link: 'Take back this email', ask: 'Take back the approval email to {to}?', what: 'The link in it stops working. If it is opened, the page says the link is closed. The ad stays pending, and you can send a new email at any time.',
           two: '{n} approval emails for this ad are open. All of them stop.', others1: 'That email also carries 1 other ad. Its link stops for that ad too.', othersN: 'That email also carries {n} other ads. Its link stops for them too.',
@@ -377,17 +392,19 @@
     }
   };
   var PLUS = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>';
+  var TRASH = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';   // v1.0.27
   var CHEV = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   var BOARD_ROWS_PX = 268;   // HC-P-PP9-7 (publisher side only)
 
   // v1.0.25 · one Task list row for the board and its host (Option E)
   var JOB_NO = /^(BA|SB|SPL|TXA)-(\d{3,})(?= \u00b7 |$)/, CODE_OF = { banner: 'BA', sidebar: 'SB', splash: 'SPL', text: 'TXA' };
   function jobNoOf(name) { var m = JOB_NO.exec(String(name || '')); return m ? m[1] + '-' + m[2] : ''; }
-  function taskRow(o) {   // v1.0.26 · option E2: { name, sh, chip, no, tag, line, pill, pk, main, second, end, ask, cls, attrs }
+  function taskRow(o) {   // v1.0.26 · option E2: { name, cid, sh, chip, no, tag, line, pill, pk, main, second, end, ask, cls, attrs } (v1.0.27: cid makes the name a link to Advertisers)
     var code = CODE_OF[o.sh] || '', chip = code ? '<span class="ecode c-' + esc(o.sh) + '">' + code + '</span>' : o.chip ? '<span class="ecode empty" aria-hidden="true"></span>' : '';
     var noH = o.no ? '<b class="eno">' + esc(o.no) + '</b>' : o.tag ? '<b class="etag">' + esc(o.tag) + '</b>' : o.no === '' ? '<span class="enn">' + esc(W.noNo) + '</span>' : '';
     var acts = o.ask ? '<span class="eask">' + o.ask + '</span>' : '<span class="em">' + (o.main || '') + '</span><span class="es">' + (o.second || '') + '</span><span class="et">' + (o.end || '') + '</span>';
-    return '<div class="ps-ad-erow ' + (o.cls || '') + '"' + (o.attrs || '') + '><span class="ec"><span class="en" title="' + esc(o.name || '') + '">' + esc(o.name || '') + '</span><span class="e2">' + chip + noH +
+    var nm = o.cid ? '<button type="button" class="en en-a" data-advopen="' + esc(o.cid) + '" title="' + esc(fill(W.task.openClient, { name: o.name || '' })) + '">' + esc(o.name || '') + '</button>' : '<span class="en" title="' + esc(o.name || '') + '">' + esc(o.name || '') + '</span>';   // v1.0.27
+    return '<div class="ps-ad-erow ' + (o.cls || '') + '"' + (o.attrs || '') + '><span class="ec">' + nm + '<span class="e2">' + chip + noH +
       '<span class="el" title="' + esc(o.line || '') + '">' + esc(o.line || '') + '</span></span></span>' +
       '<span class="ep">' + (o.pill ? '<span class="ps-ad-wp wp-' + esc(o.pk || 'todo') + '" title="' + esc(o.pill) + '">' + esc(o.pill) + '</span>' : '') + '</span>' + acts + '</div>';
   }
@@ -509,7 +526,7 @@
       if (!IX || it.who !== 'ix') return null;
       var tool = !!MAKES[it.sh];   // v1.0.17
       if (it.kind === 'back') return { kind: 'open', label: W.ix.act.open, sh: it.sh, v: it.v, coming: false };
-      if (it.kind === 'unsent') return { kind: 'sendrow', label: W.ix.act.sendRow, sh: it.sh, v: it.v, coming: !tool };   // v1.0.10
+      if (it.kind === 'unsent') return { kind: 'finish', label: W.ix.act.finish, sh: it.sh, v: it.v, coming: !tool };   // v1.0.27: Ad Maker sends it (was sendrow)
       if (it.kind === 'req' && !tool) return { kind: 'reqdone', label: W.ix.act.reqDone, sh: it.sh, v: null, req: it.req, coming: false };   // v1.0.9
       if (it.kind === 'gap' || it.kind === 'req') return { kind: 'make', label: tool ? fill(W.ix.act.make, { shape: SHN[it.sh].toLowerCase() }) : W.ix.act.coming, sh: it.sh, v: null, req: it.req || null, coming: !tool };
       return null;
@@ -522,13 +539,16 @@
     }
     function boardRow(c, it, n, task) {   // v1.0.13: task = a Task list row (no coverage column; the customer's cards open under it)
       var a = ixActionFor(c, it), key = task ? c.id + '|' + it.tab + '|' + (it.kind || '') + '|' + (it.sh || '') : '';
-      if (task) { var open = S.open === c.id && (S.openAt === key || (!S.openShown && !S.openAt)); if (open) S.openShown = true;   // v1.0.25: Option E
-        var v = it.v || null, who = String(approver()).split(' ')[0] || 'the publisher';
+      if (task) {   // v1.0.27: no fold-out; the end slot is a trash that asks in the row; the name opens Advertisers
+        var v = it.v || null, who = String(approver()).split(' ')[0] || 'the publisher', X = W.ix.del;
         var pk = { needs: 'pub', answered: 'pub', adv: 'client', back: 'back', unsent: 'saved', req: 'todo', gap: 'todo' }[it.kind] || 'todo';
         var line = it.words + (n > 1 ? ' · ' + fill(B().count, { n: n }) : '') + (it.at ? ' · ' + fill(W.board.since, { on: day(it.at) }) : '');
-        return taskRow({ name: c.name, sh: it.sh, chip: true, no: v ? jobNoOf(v.name) : null, line: line, pill: fill(W.where[pk], { who: who }), pk: pk,
-          main: a ? actBtn(a, c, 'ix-btn--primary') : '', end: CHEV, cls: 'ps-ad-brow nocov' + (open ? ' ps-ad-openrow' : ''),
-          attrs: ' data-go="' + esc(c.id + '|' + it.tab + '|' + key) + '" data-anchor="' + esc(c.id) + '" role="button" tabindex="0" aria-expanded="' + open + '"' }) + (open ? renderOpen(c) : ''); }
+        var ids = v ? rowIds(c, v, it.sh) : [], R = S.rdel && S.rdel.key === key ? S.rdel : null;
+        var ask = R ? '<span class="q">' + esc(R.err || (ids.length > 1 ? fill(X.askSet, { n: ids.length }) : X.ask)) + '</span><button type="button" class="ix-btn ix-btn--danger" data-rowdelgo="1"' + (R.busy ? ' disabled' : '') + '>' + esc(R.busy ? X.going : X.go) + '</button>' +
+          '<button type="button" class="ps-ad-cancel" data-rowdelcancel="1">' + esc(X.cancel) + '</button>' : '';
+        var end = v && ids.length ? '<button type="button" data-rowdel="' + esc(key) + '" aria-label="' + esc(X.trash) + '" title="' + esc(X.trash) + '">' + TRASH + '</button>' : '';
+        return taskRow({ name: c.name, cid: c.id, sh: it.sh, chip: true, no: v ? jobNoOf(v.name) : null, line: line, pill: fill(W.where[pk], { who: who }), pk: pk,
+          main: a ? actBtn(a, c, 'ix-btn--primary') : '', end: end, ask: ask, cls: 'ps-ad-brow nocov' + (R ? ' asking' : ''), attrs: ' data-anchor="' + esc(c.id) + '" data-rowkey="' + esc(key) + '"' }); }
       return '<div class="ps-ad-brow' + (a ? ' has-act' : '') + '" data-go="' + esc(c.id + '|' + it.tab) + '" role="button" tabindex="0"><span class="tx"><span class="cn">' + esc(c.name) + '</span><span class="l2">' + stepHTML(it) +
         (n > 1 ? '<span class="wh">· ' + esc(fill(B().count, { n: n })) + '</span>' : '') + (it.at ? '<span class="wh">· ' + esc(it.kind === 'done' ? day(it.at) : fill(W.board.since, { on: day(it.at) })) + '</span>' : '') + '</span></span>' + (a ? '<span class="act">' + actBtn(a, c, 'ix-btn--primary') + '</span>' : '') + covRow(c) + '<span class="chv">' + CHEV + '</span></div>';
     }
@@ -544,11 +564,11 @@
           var rows = list.map(function (x) { return { name: x.c.name, at: x.it.at || '', html: boardRow(x.c, x.it, x.n, true) }; }).concat(O.slotItems(st) || []);
           rows.sort(function (a, b) { return String(a.name || '').localeCompare(String(b.name || ''), 'en', { sensitivity: 'base' }) || String(b.at || '').localeCompare(String(a.at || '')); });
           return '<section class="ps-ad-box st-' + st + '"><div class="bh"><b>' + esc(Bd.stage[st]) + '</b><span class="n">' + rows.length + '</span><span class="sp"></span></div>' +
-            '<div class="bb">' + (rows.length ? rows.map(function (x) { return x.html; }).join('') : '<div class="none">' + esc(fill(Bd.none[st], { n: n })) + '</div>') + '</div></section>';
+            '<div class="bb">' + (S.gone && S.gone.stage === st ? goneHTML() : '') + (rows.length ? rows.map(function (x) { return x.html; }).join('') : '<div class="none">' + esc(fill(Bd.none[st], { n: n })) + '</div>') + '</div></section>';   // v1.0.27: a row's delete notice in its stage
         }
         var extra = O.slotCount ? (+O.slotCount(st) || 0) : 0, count = list.length + extra;   // v1.0.18: the host draws 01
         return '<section class="ps-ad-box st-' + st + '"><div class="bh"><b>' + esc(Bd.stage[st]) + '</b><span class="n">' + count + '</span><span class="sp"></span></div>' +
-          '<div class="bb">' + (O.slot ? '<div class="ps-ad-slot" data-slot="' + st + '"></div>' : '') + (list.length ? list.map(function (x) { return boardRow(x.c, x.it, x.n, true); }).join('') : extra ? '' : '<div class="none">' + esc(fill(Bd.none[st], { n: n })) + '</div>') + '</div></section>';
+          '<div class="bb">' + (S.gone && S.gone.stage === st ? goneHTML() : '') + (O.slot ? '<div class="ps-ad-slot" data-slot="' + st + '"></div>' : '') + (list.length ? list.map(function (x) { return boardRow(x.c, x.it, x.n, true); }).join('') : extra ? '' : '<div class="none">' + esc(fill(Bd.none[st], { n: n })) + '</div>') + '</div></section>';
       }).join('') + '</div>';
     }
     function renderBoard() {
@@ -608,9 +628,8 @@
         var tool = !!MAKES[sh];   // v1.0.17
         if (v.state === 'current') h += actBtn({ kind: 'edit', label: W.ix.act.edit, sh: sh, v: v, coming: !tool }, c);
         else if (v.state === 'needs' || v.state === 'unsent' || v.state === 'answered' || v.state === 'adv') {   // v1.0.4: both approvals and Send for approval live on the card (v1.0.10: unsent too)
-          var sending = S.send && S.send.id === v.id;
           h += '<button type="button" class="ix-btn ix-btn--primary" data-act="current|' + esc(v.id) + '">' + esc(W.ix.act.approve) + '</button><button type="button" class="ix-btn ix-btn--primary" data-act="hold|' + esc(v.id) + '">' + esc(W.ix.act.hold) + '</button>' +
-            (!tool ? '' : '<button type="button" class="ix-btn ix-btn--secondary' + (sending ? ' ps-ad-btnon' : '') + '" data-send="' + esc(v.id) + '">' + esc(v.sent ? W.ix.act.sendAgain : W.ix.act.send) + '</button>') + actBtn({ kind: 'edit', label: W.ix.act.edit, sh: sh, v: v, coming: !tool }, c);
+            (!tool ? '' : actBtn({ kind: 'finish', label: v.sent ? W.ix.act.sendAgain : W.ix.act.send, sh: sh, v: v, coming: false }, c)) + actBtn({ kind: 'edit', label: W.ix.act.edit, sh: sh, v: v, coming: !tool }, c);
           return '<div class="ps-ad-acts' + (!tool ? ' three' : '') + '">' + h + '</div>';
         }
         else if (v.state === 'back') h += actBtn({ kind: 'open', label: W.ix.act.open, sh: sh, v: v, coming: !tool }, c, 'ix-btn--primary');
@@ -822,6 +841,32 @@
           return '<tr' + (on ? ' class="on"' : '') + '>' + (IX ? '<td class="k"' + (ok ? '' : ' title="' + esc(L.live) + '"') + '>' + (ok ? box(on, 'data-lsel="' + esc(v.id) + '"', fill(L.sel, { name: nm })) : '') + '</td>' : '') +
             '<td>' + esc(full(v.createdOn)) + '</td><td title="' + esc(nm) + '">' + esc(nm) + '</td><td>' + esc(SHN[x.sh]) + '</td><td' + (errs[v.id] ? ' class="bad" title="' + esc(errs[v.id]) + '"' : '') + '>' + esc(errs[v.id] ? fill(L.notDel, { msg: errs[v.id] }) : st(v)) + '</td></tr>'; }).join('') + '</tbody></table>';
     }
+    function rowIds(c, v, sh) {   // v1.0.27: what a row's trash deletes: the ad, or every waiting proof of its set; never the live ad
+      var set = (typeof proofSet === 'function' ? proofSet({ c: c, v: v, sh: sh }) : [v]) || [v];
+      return set.filter(function (x) { return x && x.state !== 'current'; }).map(function (x) { return x.id; });
+    }
+    async function goDeleteRow() {   // v1.0.27: a Task list row's trash, after its question
+      var R = S.rdel; if (!R || R.busy) return;
+      var f0 = findV(R.vid); if (!f0) { S.rdel = null; render(); return; }
+      var ids = rowIds(f0.c, f0.v, f0.sh || (f0.v && f0.v.shape)), done = [], fail = ''; R.busy = true; R.err = ''; render();
+      for (var k = 0; k < ids.length; k++) {
+        var id = ids[k], f = findV(id); if (!f) continue;
+        var url = ''; try { url = (O.designUrl && O.designUrl(id)) || ''; } catch (e) { url = ''; }
+        var r = await ctx.api('/ads/delete', { method: 'POST', body: { publisher: ctx.publisher.id, adId: id }, label: W.ix.del.deleting });
+        if (!r.ok || !r.json || !r.json.ok) { fail = fill(W.ix.del.fail, { msg: (r.json && r.json.error) || ('HTTP ' + r.status) }); break; }
+        done.push({ id: id, name: r.json.name || f.v.name || '', url: url, j: r.json }); delete S.staged[id]; if (S.send && S.send.id === id) S.send = null;
+        try { if (O.onDeleted) O.onDeleted(id, r.json); } catch (e) { console.error('[ix-ads-board] onDeleted', e); }
+      }
+      if (done.length) {
+        var sum = { media: 0, files: 0, links: 0 }, kept = [], pics = [];
+        done.forEach(function (x) { var dd = x.j.deleted || {}; ['media', 'files', 'links'].forEach(function (k2) { sum[k2] += Number(dd[k2]) || 0; });
+          (x.j.kept || []).forEach(function (k2) { if (kept.indexOf(k2) < 0) kept.push(k2); }); (x.j.pictures || []).forEach(function (u) { pics.push(u); }); });
+        S.gone = { cust: f0.c.id, stage: R.stage, name: done.length === 1 ? done[0].name : fill(W.list.goneN, { n: done.length }) + ': ' + done.map(function (x) { return x.name; }).join('; '), kept: kept, url: done.length === 1 ? done[0].url : '',
+          urls: done.length > 1 ? done.filter(function (x) { return x.url; }).map(function (x) { return { url: x.url, name: x.name }; }) : [], d: sum, pics: pics };
+      }
+      if (fail) { R.busy = false; R.err = fail; } else S.rdel = null;
+      await load(); render();
+    }
     async function goDeleteMany() {   // v1.0.24: the ticked ads, one after another, then one notice
       var ids = (S.lorder || []).filter(function (id) { return S.lsel[id]; }); if (!ids.length || (S.ldel && S.ldel.busy)) return;
       var D = S.ldel = { busy: true, i: 0, n: ids.length, err: {} }, done = [], cid = null; render();
@@ -842,6 +887,10 @@
       }
       D.busy = false; if (!Object.keys(D.err).length) S.ldel = null;
       await load(); render();
+    }
+    function openClient(cid) {   // v1.0.27: a Task list name opens Advertisers with that client open
+      if (O.onOpenClient) { try { O.onOpenClient(cid); return; } catch (e) { console.error('[ix-ads-board] onOpenClient', e); } }
+      S.mode = 'advs'; S.open = cid; S.scrollTo = cid; render();
     }
     function renderOpen(c) {
       var probs = (c.problems || []).length && ctx.who.staff ? '<div class="ps-ad-probs">' + c.problems.map(esc).join('<br>') + '</div>' : '';
@@ -864,7 +913,7 @@
       var h = '<div class="ps-ad ix-ab ix-own side-' + side + '">' + (O.title === '' ? '' : '<div class="ps-titlerow"><h1>' + esc(O.title || W.title) + '</h1>' + infoHTML() + '<div class="sp"></div></div>');
       if (!S.loaded) h += ctx.placeholder ? '<div class="ps-ad-tbl"><table style="width:100%"><tbody>' + ctx.placeholder(5, 6) + '</tbody></table></div>' : '<div class="ps-ad-empty">' + esc(W.api.ads) + '…</div>';
       else if (S.loadErr) h += '<div class="ps-err" role="alert">' + esc(fill(W.loadFail, { msg: S.loadErr })) + '</div>';
-      else h += (IX && S.gone && S.open !== S.gone.cust ? goneHTML() : '') + (IX ? (S.mode === 'advs' ? renderList() : renderStages()) : renderBoard() + renderList());   // v1.0.13: two views on the inbxify side
+      else h += (IX && S.gone && !(S.gone.stage && S.mode !== 'advs') && S.open !== S.gone.cust ? goneHTML() : '') + (IX ? (S.mode === 'advs' ? renderList() : renderStages()) : renderBoard() + renderList());   // v1.0.13: two views on the inbxify side
       h += renderMail() + '<div id="ps-ad-savewrap">' + renderSave() + '</div>' + renderReq() + '</div>';
       el.innerHTML = h;
       if (O.onRender) { try { O.onRender(el); } catch (e) { console.error('[ix-ads-board] onRender', e); } }   // v1.0.25
@@ -1054,12 +1103,19 @@
         if (d.reqdone) { e.stopPropagation(); reqDone(d.reqdone, t); return; }   // v1.0.9
         if (d.sendrow) { var sr = d.sendrow.split('|'), rw = t.closest('[data-go]'), gk = rw ? rw.getAttribute('data-go').split('|') : []; S.open = sr[0]; S.openAt = gk.length > 2 ? gk.slice(2).join('|') : ''; S.tab[sr[0]] = 'process'; S.scrollTo = sr[0]; openSend(sr[1]); return; }   // v1.0.10 (v1.0.13: under its task row)
         if (d.delgo) { goDelete(); return; }
+        if (d.advopen) { e.stopPropagation(); openClient(d.advopen); return; }   // v1.0.27
+        if (d.rowdel) { var rw0 = t.closest('[data-rowkey]'), st0 = t.closest('.ps-ad-box'), k0 = d.rowdel.split('|'), f1 = null;
+          (function () { var c1 = cust(k0[0]); if (!c1) return; var it1 = itemsOf(c1).filter(function (x) { return c1.id + '|' + x.tab + '|' + (x.kind || '') + '|' + (x.sh || '') === d.rowdel; })[0]; if (it1 && it1.v) f1 = it1.v; })();
+          if (!f1) return; S.rdel = { key: d.rowdel, vid: f1.id, stage: st0 ? (st0.className.match(/st-(\w+)/) || [])[1] : '', busy: false, err: '' }; S.gone = null; render(); return; }
+        if (d.rowdelcancel) { S.rdel = null; render(); return; }
+        if (d.rowdelgo) { goDeleteRow(); return; }
         if (d.goneclose) { S.gone = null; render(); return; }
         if (d.ix) {   // inbxify side: hand the action to the host (Ad Maker)
           var ix = d.ix.split('|'), c0 = cust(ix[1]); if (!c0 || !O.onAction) return;
           var v0 = ix[3] ? (vOf(c0, ix[2]).find(function (x) { return x.id === ix[3]; }) || null) : null;
           var q0 = ix[4] ? (reqsOf(c0, ix[2]).find(function (x) { return x.id === ix[4]; }) || null) : null;   // v1.0.9
-          O.onAction({ kind: ix[0], customer: c0, shape: ix[2], version: v0, request: q0 }); return;
+          var set0 = ix[0] === 'finish' && v0 ? proofSet({ c: c0, v: v0, sh: ix[2] }).map(function (x) { return { id: x.id, name: x.name, state: x.state, picture: x.picture || '' }; }) : null;   // v1.0.27: a proof's whole set goes to Ad Maker
+          O.onAction({ kind: ix[0], customer: c0, shape: ix[2], version: v0, request: q0, set: set0 }); return;
         }
         if (d.reqopen) { openReq(d.reqopen); return; }
         if (d.reqcancel) { closeReq(); return; }
@@ -1106,7 +1162,7 @@
 
     // ── mount ──
     var deep = O.deepCustomer || '';
-    S = { lsel: {}, lorder: [], lanchor: null, ldel: null, mode: O.view === 'advs' ? 'advs' : 'tasks', openAt: '', openShown: false, customers: [], loaded: false, loadErr: '', q: '', open: null, view: {}, staged: {}, saving: null, mail: [], tab: {}, linkDays: 14, staleMonths: 6,
+    S = { rdel: null, lsel: {}, lorder: [], lanchor: null, ldel: null, mode: O.view === 'advs' ? 'advs' : 'tasks', openAt: '', openShown: false, customers: [], loaded: false, loadErr: '', q: '', open: null, view: {}, staged: {}, saving: null, mail: [], tab: {}, linkDays: 14, staleMonths: 6,
           req: null, wd: null, tb: null, took: {}, flash: {}, deep: /^[0-9a-f]{24}$/.test(deep) ? deep : null };
     wire(); render();
     load().then(render);
