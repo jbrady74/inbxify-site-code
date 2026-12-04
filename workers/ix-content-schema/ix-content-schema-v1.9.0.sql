@@ -1,7 +1,15 @@
--- ix-content-schema-v1.8.0.sql
--- INBXIFY · D1 database "ix-content" (Worker binding IX_DB, HC-P-CH1-1) · Content Home phases 1 to 4, ASF Rethink B1, Print ads inventory, ASF Rethink C1, ASF Rethink A6.
+-- ix-content-schema-v1.9.0.sql
+-- INBXIFY · D1 database "ix-content" (Worker binding IX_DB, HC-P-CH1-1) · Content Home phases 1 to 4, ASF Rethink B1, Print ads inventory, ASF Rethink C1, ASF Rethink A6, Ad Maker S10 job numbers.
 -- A NEW, EMPTY database: paste the whole file into the D1 Console and run it once. Every CREATE is IF NOT EXISTS.
 -- The D1 Console flattens a paste to one line, so for a live database use the comment-free single lines below.
+--
+-- v1.9.0 (3 Dec 2026, Ad Maker Build S10 · job numbers; ix-sales v1.3.35 reads and writes these through its IX_DB binding):
+--   job_numbers: the last job number handed out, one row per publisher and shape code (BA, SB, SPL, TXA). ix-sales adds
+--   one and reads the result back in one statement, so two jobs started together never get the same number.
+--   job_number_seeds: one row per publisher once its existing ADS rows have been numbered and renamed (oldest first).
+--   started_at alone (no done_at) = a rename is running; report_json = what was renamed, for checking in the D1 Console.
+--   The live database (at v1.8.0) takes it as one line in the D1 Console:
+--   CREATE TABLE IF NOT EXISTS job_numbers (publisher_id TEXT NOT NULL, code TEXT NOT NULL, last INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL, PRIMARY KEY (publisher_id, code)); CREATE TABLE IF NOT EXISTS job_number_seeds (publisher_id TEXT PRIMARY KEY, started_at TEXT NOT NULL, done_at TEXT, renamed INTEGER NOT NULL DEFAULT 0, report_json TEXT);
 --
 -- v1.8.0 (3 Dec 2026, ASF Rethink A6 · how a section's print page is read; ix-content v1.7.3 reads and writes this):
 --   section_reading: one row per SECTIONS item whose pages are read as one kind (Recipe Corner reads as recipe). No row =
@@ -347,4 +355,19 @@ CREATE TABLE IF NOT EXISTS section_reading (
   updated_at      TEXT NOT NULL,
   updated_by      TEXT,
   PRIMARY KEY (publisher_id, section_id)
+);
+
+CREATE TABLE IF NOT EXISTS job_numbers (
+  publisher_id TEXT NOT NULL,
+  code TEXT NOT NULL,
+  last INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL,
+  PRIMARY KEY (publisher_id, code)
+);
+CREATE TABLE IF NOT EXISTS job_number_seeds (
+  publisher_id TEXT PRIMARY KEY,
+  started_at TEXT NOT NULL,
+  done_at TEXT,
+  renamed INTEGER NOT NULL DEFAULT 0,
+  report_json TEXT
 );

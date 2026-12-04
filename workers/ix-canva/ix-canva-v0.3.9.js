@@ -1,7 +1,16 @@
-// workers/ix-canva/ix-canva-v0.3.8.js
+// workers/ix-canva/ix-canva-v0.3.9.js
 // ============================================================
 // INBXIFY · Cloudflare Worker · ix-canva
 // Host: ix-canva.jeff-2cd.workers.dev
+//
+// v0.3.9 (3 Dec 2026, Ad Maker Build S10) — THE JOB NUMBER RIDES WITH THE JOB. Ruling (Jeff, 3 Dec, canvas artboard
+//   "Job number"): the Canva design title and Canva's Return page carry the same number as the job's tab in inbxify.
+//   POST /job and POST /job/from-design take jobNo ("BA-006"; ix-sales v1.3.35 hands it out, Ad Maker sends it). It is
+//   kept on the job and on the design's draft record, and GET /job, GET /drafts answer it. Ad Maker puts it first in
+//   a new design's title ("BA-006 · Got Rubbish · banner"). A copy of an approved design keeps the title Canva gives
+//   it (the API has no rename), so the number shows on the Return page and the inbxify tab, not in that copy's title.
+//   The Return page shows the number large, then "is back from Canva", the pages exported, and which inbxify tab to
+//   go back to. A jobNo that is not a code and digits is ignored. Nothing else changed.
 //
 // v0.3.8 (3 Dec 2026, Ad Maker Build S9) — CANVA'S RETURN BUTTON BRINGS THE AD BACK BY ITSELF AGAIN. In v0.3.7 the
 //   line setting a job's exportedAt (and exportFrom, error) ended up inside a comment, so every export left
@@ -148,7 +157,9 @@
 // v0.1.3 (18 Nov 2026) — the test Worker: /connect, /test, /return; see the git history for its notes.
 // ============================================================
 
-const VERSION = '0.3.8';
+const VERSION = '0.3.9';
+const JOB_NO = /^(BA|SB|SPL|TXA)-\d{3,}$/;   // v0.3.9: a job number from ix-sales
+function jobNoIn(b) { const v = String((b && b.jobNo) || '').trim(); return JOB_NO.test(v) ? v : ''; }
 const SHEET_MAX = 65536;   // HC-P-CANVA1-10
 const APPROVED_FOLDER = 'Approved';   // HC-P-CANVA1-12 · v0.3.1: the subfolder approved designs move to
 const DRAFT_THUMBS = 24;              // HC-P-CANVA1-13 · v0.3.1: designs looked up in Canva per GET /drafts
@@ -413,7 +424,7 @@ async function exportPng(env, designId, shape) { return (await exportPngs(env, d
 function jobKey(id) { return 'job:' + id; }
 async function loadJob(env, id) { const j = await env.CANVA_KV.get(jobKey(id), 'json'); if (!j) throw httpErr(404, 'No job ' + id + ' (jobs are kept 30 days).'); return j; }
 async function saveJob(env, j) { await env.CANVA_KV.put(jobKey(j.id), JSON.stringify(j), { expirationTtl: JOB_TTL }); if (j.designId) await env.CANVA_KV.put('design:' + j.designId, j.id, { expirationTtl: JOB_TTL }); return j; }   // v0.3.0: design → newest job
-function jobOut(j) { return { id: j.id, designId: j.designId, customer: j.customer, shape: j.shape, title: j.title, status: j.status, exportedAt: j.exportedAt || null, pages: j.pages || (j.exportUrl ? 1 : 0), exportFrom: j.exportFrom || '', folderId: j.folderId || '', notes: j.notes || [], error: j.error || '', taUrl: j.taUrl || '' }; }
+function jobOut(j) { return { id: j.id, designId: j.designId, customer: j.customer, shape: j.shape, title: j.title, jobNo: j.jobNo || '', status: j.status, exportedAt: j.exportedAt || null, pages: j.pages || (j.exportUrl ? 1 : 0), exportFrom: j.exportFrom || '', folderId: j.folderId || '', notes: j.notes || [], error: j.error || '', taUrl: j.taUrl || '' }; }
 async function jobCreate(env, b, who) {
   const customer = b.customer && typeof b.customer === 'object' ? { id: String(b.customer.id || ''), name: String(b.customer.name || '').trim() } : null;
   if (!customer || !customer.name) throw httpErr(400, 'customer.name is required.');
@@ -434,7 +445,7 @@ async function jobCreate(env, b, who) {
   const d = await api(env, '/designs', { method: 'POST', body: { design_type: { type: 'custom', width: S.w, height: S.h }, title } });
   const design = d.design; await moveTo(env, folderId, design.id); notes.push('Blank ' + S.label + ' design, ' + S.w + ' × ' + S.h);
   const id = rnd(9);
-  const job = { id, designId: design.id, customer, shape, title, taUrl: String(b.taUrl || ''), folderId, assets: assets.map(a => a.id), status: 'open', notes, by: who.email || who.memberId, made: new Date().toISOString(), ms: Date.now() - t0,
+  const job = { id, designId: design.id, customer, shape, title, jobNo: jobNoIn(b), taUrl: String(b.taUrl || ''), folderId, assets: assets.map(a => a.id), status: 'open', notes, by: who.email || who.memberId, made: new Date().toISOString(), ms: Date.now() - t0,
     words: cleanWords(b.words), colours: cleanColours(b.colours), sheetState: b.sheetPending ? 'pending' : 'none' };   // v0.3.0
   await saveJob(env, job);
   await draftTouch(env, job, { folderId });   // v0.3.1
@@ -461,6 +472,7 @@ async function jobFromDesign(env, b, who) {
   }
   const id = rnd(9);
   const job = { ...carried, id, designId, customer, shape, title: (d.design && d.design.title) || designId, taUrl: String(b.taUrl || ''), status: 'open', notes, by: who.email || who.memberId, made: new Date().toISOString() };
+  if (jobNoIn(b)) job.jobNo = jobNoIn(b);   // v0.3.9
   if (folderId) job.folderId = folderId;
   await saveJob(env, job);
   if (copiedFrom) await env.CANVA_KV.put('design:' + designId, id, { expirationTtl: JOB_TTL });
@@ -533,6 +545,7 @@ async function draftTouch(env, job, patch) {   // makes or updates the record of
   const now = new Date().toISOString(), prev = await draftGet(env, c.id, job.designId);
   const d = Object.assign({ designId: job.designId, customer: { id: c.id, name: c.name || '' }, shape: job.shape || '', title: job.title || '', state: 'draft', adId: '', made: job.made || now, by: job.by || '', folderId: job.folderId || '', exportedAt: '', copiedFrom: '' }, prev || {}, patch || {}, { updated: now, jobId: job.id || (prev && prev.jobId) || '' });
   if (!d.shape && job.shape) d.shape = job.shape;
+  if (job.jobNo) d.jobNo = job.jobNo;   // v0.3.9: the newest job's number
   if (!d.customer.name && c.name) d.customer.name = c.name;
   await env.CANVA_KV.put(draftKey(c.id, job.designId), JSON.stringify(d));   // no expirationTtl: a draft stays until it is removed
   return d;
@@ -575,7 +588,7 @@ async function draftsList(env, url) {
   }
   return { ok: true, drafts: recs.map(draftOut), looked, backfilled };
 }
-function draftOut(d) { return { designId: d.designId, customer: d.customer, shape: d.shape || '', title: d.title || '', state: DRAFT_STATES.includes(d.state) ? d.state : 'draft', adId: d.adId || '', made: d.made || '', updated: d.updated || '', exportedAt: d.exportedAt || '', copiedFrom: d.copiedFrom || '', thumb: d.thumb || '', canvaUpdated: d.canvaUpdated || '', thumbError: d.thumbError || '', hasPng: !!d.exportedAt }; }   // v0.3.5: hasPng
+function draftOut(d) { return { designId: d.designId, customer: d.customer, shape: d.shape || '', title: d.title || '', jobNo: d.jobNo || '', state: DRAFT_STATES.includes(d.state) ? d.state : 'draft', adId: d.adId || '', made: d.made || '', updated: d.updated || '', exportedAt: d.exportedAt || '', copiedFrom: d.copiedFrom || '', thumb: d.thumb || '', canvaUpdated: d.canvaUpdated || '', thumbError: d.thumbError || '', hasPng: !!d.exportedAt }; }   // v0.3.5: hasPng
 async function approvedFolder(env, parentId) {   // the customer's "Approved" subfolder: remembered, else found, else made
   const key = 'folder-approved:' + parentId, known = await env.CANVA_KV.get(key);
   if (known) { try { await api(env, '/folders/' + encodeURIComponent(known)); return known; } catch (e) { await env.CANVA_KV.delete(key); } }
@@ -812,8 +825,11 @@ async function returned(env, url) {
   } catch (e) { err = e.message; }
   const back = job && job.taUrl ? job.taUrl : '';
   return html(page('Back from Canva', `
-<h1>${job ? esc(job.title) : 'Back from Canva'}</h1>
-<p class="sub">${job ? 'Exported and ready in inbxify.' : 'This design was not opened from a job inbxify knows; it was exported anyway.'}</p>
+${job && job.jobNo ? `<div style="text-align:center;margin:8px 0 18px"><div style="display:inline-block;background:#1E3A3A;color:#fff;border-radius:14px;padding:14px 34px;font:500 60px/1 Newsreader,Georgia,serif">${esc(job.jobNo)}</div>
+<div style="font:500 30px/1.3 Newsreader,Georgia,serif;margin-top:10px">is back from Canva</div>
+<p class="sub" style="margin-top:6px">${esc((job.customer && job.customer.name) || '')}${SHAPES[job.shape] ? ' · ' + SHAPES[job.shape].label.toLowerCase() : ''} · ${(job.pages || 1)} page${(job.pages || 1) === 1 ? '' : 's'} exported · go back to the ${esc(job.jobNo)} tab in inbxify</p></div>`
+  : `<h1>${job ? esc(job.title) : 'Back from Canva'}</h1>
+<p class="sub">${job ? 'Exported and ready in inbxify.' : 'This design was not opened from a job inbxify knows; it was exported anyway.'}</p>`}
 <div class="card">
 ${pngUrl ? `<p><img class="ad" src="${esc(pngUrl)}" alt="Exported ad"></p><p class="quiet">Export took ${Math.round((Date.now() - t0) / 100) / 10} s${job && SHAPES[job.shape] ? ' · PNG at ' + SHAPES[job.shape].w * EXPORT_SCALE + ' × ' + SHAPES[job.shape].h * EXPORT_SCALE : ''}</p>` : `<p class="bad">Export did not come back: ${esc(err || 'no URL')}</p>`}
 ${back ? `<p><a class="btn" href="${esc(back)}">Back to inbxify</a> <span class="quiet">or switch to the inbxify tab you left open: it has already picked this up.</span></p>` : `<p class="quiet">design id <code>${esc(designId)}</code></p>`}
