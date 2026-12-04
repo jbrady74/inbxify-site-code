@@ -1,7 +1,9 @@
-/* ta-admaker-v4.12.74.js
+/* ta-admaker-v4.12.75.js
+   v4.12.75 (4 Dec 2026, S11 build A) — CSS v4.12.23. v4.12.74 before it was merged, with the CSS file's hand-typed values
+     replaced by tokens (scan-css); v4.12.74 and CSS v4.12.22 were never live.
    ════════════════════════════════════════════════════════════════
    INBXIFY TA Studio — AD MAKER (sub-tab)
-   v4.12.74 (4 Dec 2026, Ad Maker Build S11 · build A) — CSS v4.12.22. AD MAKER IS THE ONE WAY OUT. Jeff (4 Dec, canvas
+   v4.12.74 (4 Dec 2026, Ad Maker Build S11 · build A) — CSS v4.12.22 (never live). AD MAKER IS THE ONE WAY OUT. Jeff (4 Dec, canvas
      artboards "S11 step 1", "S11 step 2", "S11 step 4", all yes). Pairs with ix-ads-board v1.0.27 (CSS v1.0.25).
      · Step 1 · a saved ad that is not sent opens on Check, as saved. The board's Finish this ad (Saved, not sent rows)
        and a pending card's Send for approval / Send again hand { kind: 'finish', set } here. The ad opens in its own
@@ -1473,7 +1475,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.74', CSS_FILE = 'ta-admaker-v4.12.22.css';
+  var VERSION = '4.12.75', CSS_FILE = 'ta-admaker-v4.12.23.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.2 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26

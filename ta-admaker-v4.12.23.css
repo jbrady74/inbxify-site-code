@@ -1,4 +1,4 @@
-/* ta-admaker-v4.12.22.css (4 Dec 2026, Ad Maker Build S11): v4.12.21 plus the "No job open" box (S11 step 4). */
+/* ta-admaker-v4.12.23.css (4 Dec 2026, Ad Maker Build S11): v4.12.21 plus the "No job open" box (S11 step 4). */
 /* was: ta-admaker-v4.12.21.css */
 /* v4.12.21 CSS (3 Dec 2026, Ad Maker Build S10 · job numbers, ta-admaker v4.12.63): the job tab leads with the job number (.am-jno, large) and the customer small after it (.am-jcu); the "BA-006 is back from Canva" moment before Check (.am-back), full screen over the page, about 2.6 s, a click ends it, no animation under reduce motion. Appended at the end; token values only. */
 /* v4.12.20 CSS (2 Dec 2026, Ad Maker Build S8 · Test 1): on Check, a proof's main picture now fills its stage. Jeff's Test 1 screenshot showed it drawn about 300 px wide, smaller than its own phone view (a page-level image rule won). A banner fills the stage width; a sidebar or splash fills its height (at most 320 px). Nothing else changed. */
@@ -1321,10 +1321,10 @@ button.am-step.done:hover, section.publisher-wrapper button.am-step.done:hover {
 @keyframes amBackPop { 0% { transform: scale(.6); opacity: 0; } 70% { transform: scale(1.05); opacity: 1; } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .am-back, .am-back .chip { animation: none; } }
 
-/* v4.12.22 · S11 step 4: Ad Maker with no job open */
+/* v4.12.23 · S11 step 4: Ad Maker with no job open */
 .am-empty.am-nojob { border: 0; }
-.am-nojobbox { width: 520px; max-width: 100%; box-sizing: border-box; border: 1px solid var(--am-border); border-radius: 14px; padding: 32px 36px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; background: var(--am-panel, #fff); }
-.am-nojobbox h3 { margin: 0; font-family: var(--ps-serif, Georgia, serif); font-weight: 400; font-size: 30px; line-height: 1.1; color: var(--am-ink, #1d2b2b); }
-.am-nojobbox p { margin: 0; max-width: none; font-size: 14px; color: var(--am-mid); }
+.am-nojobbox { width: 520px; max-width: 100%; box-sizing: border-box; border: 1px solid var(--am-border); border-radius: 14px; padding: 32px 36px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; background: var(--ps-paper); }
+.am-nojobbox h3 { margin: 0; font-family: var(--ps-serif); font-weight: 400; font-size: var(--ix-fs-30); line-height: 1.1; color: var(--am-ink); }
+.am-nojobbox p { margin: 0; max-width: none; font-size: var(--ix-fs-14); color: var(--am-mid); }
 .am-nojobbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; margin-top: 6px; }
 .am-nojobbtns > * { width: 100%; min-height: 44px; justify-content: center; }
