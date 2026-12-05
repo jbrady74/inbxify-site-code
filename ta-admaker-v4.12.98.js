@@ -1,4 +1,8 @@
-/* ta-admaker-v4.12.97.js
+/* ta-admaker-v4.12.98.js
+   v4.12.98 (5 Dec 2026, Ad Maker Build S13) — CSS stays v4.12.25. v4.12.97 (never live) plus: the Start over question's
+     three answers no longer spill out of their buttons (Jeff's screenshot: the words ran past both edges). Each answer is
+     a full-width box, left aligned, its name in bold on the first line and what it does on the second, wrapping as
+     needed; the page's button rules (no wrap, fixed height, centred) no longer reach it.
    v4.12.97 (5 Dec 2026, Ad Maker Build S13 · Test T3) — CSS stays v4.12.25. Built on v4.12.96. REBUILD GOES STRAIGHT TO
      CANVA. Jeff (T3, by voice): "why do we make everybody click things that have already been clicked?" Rebuild in
      Canva knows the customer, the shape, the picture and the number, so it no longer stops on Start, Read and Set up:
@@ -1633,7 +1637,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.97', CSS_FILE = 'ta-admaker-v4.12.25.css';
+  var VERSION = '4.12.98', CSS_FILE = 'ta-admaker-v4.12.25.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.3 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -5872,7 +5876,9 @@
     binLine: 'The old design is off the Task list. To delete it: open it, then in Canva choose File \u203a Move to trash.', binGo: 'Open the old design', removeFail: 'The old design is still on the Task list: {msg}' };   // v4.12.94 · HC-P-AMS10-5
   function overPick() {   // v4.12.94 (Jeff, 5 Dec): Start over in Canva asks; the button pressed is the decision
     var cv = S.canva || {}, no = (S.jobNos && S.jobNos[S.shape]) || 'This ad', W2 = OVER_WORDS;
-    var choice = function (k, main, sub, primary) { return '<button type="button" class="ix-btn ' + (primary ? 'ix-btn--primary' : 'ix-btn--secondary') + '" data-k="' + k + '" style="display:block;width:100%;height:auto;text-align:left;padding:10px 16px;margin:0 0 10px;white-space:normal"><b>' + esc(main) + '</b><span style="display:block;font-weight:400;font-size:13px;margin-top:2px">' + esc(sub) + '</span></button>'; };
+    var choice = function (k, main, sub, primary) {   // v4.12.98: its own box, not ix-btn (whose no-wrap, fixed height and centring made the words spill out)
+      return '<button type="button" data-k="' + k + '" style="display:block;box-sizing:border-box;width:100%;height:auto;min-height:56px;margin:0 0 10px;padding:10px 16px;text-align:left;white-space:normal;line-height:1.35;cursor:pointer;border-radius:6px;' +
+        (primary ? 'background:#22252B;color:#fff;border:1.5px solid #22252B' : 'background:#fff;color:#22252B;border:1.5px solid #C4A35A') + '"><span style="display:block;font-weight:700;font-size:15px">' + esc(main) + '</span><span style="display:block;font-weight:400;font-size:13px;margin-top:3px;opacity:.85">' + esc(sub) + '</span></button>'; };
     var ov = document.createElement('div'); ov.className = 'ix-overlay am-ov';
     ov.innerHTML = '<div class="ix-modal" role="dialog" aria-modal="true" aria-label="' + esc(fillW(W2.ask, { no: no })) + '" style="max-width:560px"><div class="ix-modal-banner">' + esc(fillW(W2.ask, { no: no })) + '</div>' +
       '<div class="ix-modal-body">' + choice('keep', W2.keep, W2.keepSub, true) + choice('del', W2.del, W2.delSub) + choice('keepOld', W2.keepOld, W2.keepOldSub) + '</div>' +
