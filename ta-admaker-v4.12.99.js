@@ -1,4 +1,9 @@
-/* ta-admaker-v4.12.98.js
+/* ta-admaker-v4.12.99.js
+   v4.12.99 (5 Dec 2026, Ad Maker Build S13) — CSS stays v4.12.25. v4.12.98 (never live) plus: THE START OVER QUESTION,
+     REDRAWN (Jeff: "fix the juvenile design and alignment"). Its own card, not the shared modal parts: the question as
+     a serif title with the job's number, customer and shape under it; three answers of one size, left aligned, each a
+     bold name over one line of what it does; Cancel a real button at the bottom right, not a large blue link. Nothing
+     spills or centres.
    v4.12.98 (5 Dec 2026, Ad Maker Build S13) — CSS stays v4.12.25. v4.12.97 (never live) plus: the Start over question's
      three answers no longer spill out of their buttons (Jeff's screenshot: the words ran past both edges). Each answer is
      a full-width box, left aligned, its name in bold on the first line and what it does on the second, wrapping as
@@ -1637,7 +1642,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.98', CSS_FILE = 'ta-admaker-v4.12.25.css';
+  var VERSION = '4.12.99', CSS_FILE = 'ta-admaker-v4.12.25.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.3 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -5876,13 +5881,16 @@
     binLine: 'The old design is off the Task list. To delete it: open it, then in Canva choose File \u203a Move to trash.', binGo: 'Open the old design', removeFail: 'The old design is still on the Task list: {msg}' };   // v4.12.94 · HC-P-AMS10-5
   function overPick() {   // v4.12.94 (Jeff, 5 Dec): Start over in Canva asks; the button pressed is the decision
     var cv = S.canva || {}, no = (S.jobNos && S.jobNos[S.shape]) || 'This ad', W2 = OVER_WORDS;
-    var choice = function (k, main, sub, primary) {   // v4.12.98: its own box, not ix-btn (whose no-wrap, fixed height and centring made the words spill out)
-      return '<button type="button" data-k="' + k + '" style="display:block;box-sizing:border-box;width:100%;height:auto;min-height:56px;margin:0 0 10px;padding:10px 16px;text-align:left;white-space:normal;line-height:1.35;cursor:pointer;border-radius:6px;' +
-        (primary ? 'background:#22252B;color:#fff;border:1.5px solid #22252B' : 'background:#fff;color:#22252B;border:1.5px solid #C4A35A') + '"><span style="display:block;font-weight:700;font-size:15px">' + esc(main) + '</span><span style="display:block;font-weight:400;font-size:13px;margin-top:3px;opacity:.85">' + esc(sub) + '</span></button>'; };
+    var F = "font-family:var(--am-body,'DM Sans',system-ui,sans-serif);", c0 = cust() || {};
+    var choice = function (k, main, sub, primary) {   // v4.12.99: one size, left aligned, name over one line of what it does
+      return '<button type="button" data-k="' + k + '" style="' + F + 'display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:3px;box-sizing:border-box;width:100%;height:68px;margin:0;padding:0 18px;text-align:left;white-space:normal;cursor:pointer;border-radius:6px;' +
+        (primary ? 'background:#1E2A3A;color:#fff;border:1.5px solid #1E2A3A' : 'background:#fff;color:#1E2A3A;border:1.5px solid #C4A35A') + '"><span style="font-weight:700;font-size:15px;line-height:1.25">' + esc(main) + '</span><span style="font-weight:400;font-size:13px;line-height:1.3;opacity:.82">' + esc(sub) + '</span></button>'; };
     var ov = document.createElement('div'); ov.className = 'ix-overlay am-ov';
-    ov.innerHTML = '<div class="ix-modal" role="dialog" aria-modal="true" aria-label="' + esc(fillW(W2.ask, { no: no })) + '" style="max-width:560px"><div class="ix-modal-banner">' + esc(fillW(W2.ask, { no: no })) + '</div>' +
-      '<div class="ix-modal-body">' + choice('keep', W2.keep, W2.keepSub, true) + choice('del', W2.del, W2.delSub) + choice('keepOld', W2.keepOld, W2.keepOldSub) + '</div>' +
-      '<div class="ix-modal-footer"><div class="ix-modal-footer-right"><a href="#" class="am-up" data-k="no">' + esc(W2.cancel) + '</a></div></div></div>';
+    ov.innerHTML = '<div role="dialog" aria-modal="true" aria-label="' + esc(fillW(W2.ask, { no: no })) + '" style="' + F + 'box-sizing:border-box;width:600px;max-width:calc(100vw - 32px);background:#fff;border-radius:10px;padding:28px 28px 24px;box-shadow:0 18px 48px rgba(30,42,58,.28);color:#1E2A3A">' +
+      '<h2 style="margin:0;font-family:var(--am-display,Fraunces,Georgia,serif);font-weight:600;font-size:22px;line-height:1.25;color:#1E2A3A">' + esc(fillW(W2.ask, { no: no })) + '</h2>' +
+      '<p style="margin:6px 0 20px;font-size:13px;color:#5A6478">' + esc([no, c0.name || '', shapeLabel(S.shape).toLowerCase()].filter(Boolean).join(' \u00b7 ')) + '</p>' +
+      '<div style="display:flex;flex-direction:column;gap:10px">' + choice('keep', W2.keep, W2.keepSub, true) + choice('del', W2.del, W2.delSub) + choice('keepOld', W2.keepOld, W2.keepOldSub) + '</div>' +
+      '<div style="display:flex;justify-content:flex-end;margin-top:20px"><button type="button" data-k="no" style="' + F + 'height:40px;padding:0 20px;border-radius:6px;background:#fff;color:#1E2A3A;border:1.5px solid #1E2A3A;font-weight:700;font-size:14px;cursor:pointer">' + esc(W2.cancel) + '</button></div></div>';
     document.body.appendChild(ov);
     ov.addEventListener('click', function (e) {
       var b = e.target.closest('[data-k]'); if (!b && e.target !== ov) return; e.preventDefault(); ov.remove(); if (!b) return;
