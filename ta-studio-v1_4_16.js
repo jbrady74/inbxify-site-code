@@ -1,5 +1,13 @@
 // ============================================================
-// ta-studio-v1.4.14.js
+// ta-studio-v1.4.16.js
+//
+// v1.4.16 (4 Dec 2026, Ad Maker Build S12 · build C): THE CREATE BUTTON IS GONE (Jeff, 4 Dec: "remove").
+//   The gold Create button and its menu (Article, Ad, RE Listing, Event) are no longer drawn on Studio's tab strip.
+//   A new ad starts from the Ads tab's + New ad (Ad Maker); Article, Event and Real Estate from Content Library's
+//   + New. The click handlers stay and find nothing. Nothing else changed.
+//
+// v1.4.15 (4 Dec 2026, Ad Maker Build S12 · build C): AN AD GOES THROUGH AD MAKER (ruled S11 step 3, 4 Dec; needs ta-admaker v4.12.84).
+//   The create menu's Ad opens Ad Maker with a new job (TaAdMaker.newAd). Article, Real Estate and Event are unchanged.
 //
 // v1.4.14 (18 Nov 2026, Ad Maker Build S1): AD MAKER LEAVES STUDIO.
 //   Ad Maker now lives in the T-A Ads rail tab (ta-admaker v4.11.0 draws that tab into #ta-ads-mount). The
@@ -1504,7 +1512,7 @@
     //    Previously the header badge hardcoded 'v1.4.1' and drifted
     //    eight patches out of date. Bump THIS on every version bump;
     //    the ⓘ popover reads it. ──
-    var STD_VERSION = '1.4.14';
+    var STD_VERSION = '1.4.16';
 
     // ── v1.4.10: live TITLE name for the .ix-hdr subheader.
     //    Reads the same already-Webflow-bound hidden element PubPlan
@@ -1655,42 +1663,7 @@
           '<button class="ix-btn ix-btn--tab" data-std-panel="converter">' +
             '<span>Convert</span>' +
           '</button>' +
-          // v1.3.8: Create tab — visually distinct (gold pill, pushed
-          // right via margin-left:auto). Click does NOT switch panels;
-          // it toggles the create dropdown below via data-std-create.
-          '<button class="ix-btn ix-btn--tab std-create-tab" data-std-create="toggle"' +
-            ' style="margin-left:auto;background:#C4A35A;color:#1A3A3A;font-weight:600;border-color:#C4A35A;">' +
-            '<span>Create</span>' +
-          '</button>' +
-        '</div>' +
-        // v1.3.8: Create dropdown — hidden by default, shown when
-        // std-create-tab is clicked. Position is set dynamically from
-        // the Create button's bounding rect in the click handler (v1.3.9 fix).
-        '<div class="std-create-menu" data-std-create-menu' +
-          ' style="display:none;position:absolute;z-index:200;' +
-                  'background:#fff;border:1px solid #E8E2D0;border-radius:6px;' +
-                  'box-shadow:0 8px 24px rgba(26,58,58,0.18);min-width:200px;' +
-                  'padding:6px 0;font-family:\'DM Sans\',sans-serif;">' +
-          '<button class="std-create-item" data-std-create-type="article"' +
-            ' style="display:block;width:100%;padding:10px 16px;border:0;background:transparent;' +
-                    'text-align:left;font-size:14px;color:#1A3A3A;cursor:pointer;font-weight:500;">' +
-            'Article' +
-          '</button>' +
-          '<button class="std-create-item" data-std-create-type="ad"' +
-            ' style="display:block;width:100%;padding:10px 16px;border:0;background:transparent;' +
-                    'text-align:left;font-size:14px;color:#1A3A3A;cursor:pointer;font-weight:500;">' +
-            'Ad' +
-          '</button>' +
-          '<button class="std-create-item" data-std-create-type="re"' +
-            ' style="display:block;width:100%;padding:10px 16px;border:0;background:transparent;' +
-                    'text-align:left;font-size:14px;color:#1A3A3A;cursor:pointer;font-weight:500;">' +
-            'RE Listing' +
-          '</button>' +
-          '<button class="std-create-item" data-std-create-type="event"' +
-            ' style="display:block;width:100%;padding:10px 16px;border:0;background:transparent;' +
-                    'text-align:left;font-size:14px;color:#1A3A3A;cursor:pointer;font-weight:500;">' +
-            'Event' +
-          '</button>' +
+          // v1.4.16: the Create button is gone (Jeff, 4 Dec): ads start in Ad Maker, the rest from Content Library's + New.
         '</div>' +
         '</div>' +  // close .std-tabs-wrap (v1.3.8)
         // ── Tab 1: Inputs (S14 Step 2 — monitor-only surface) ──
@@ -1793,6 +1766,10 @@
     // maps to the ASF assetType — re → 'realestate' (ta-asf rejects
     // the bare 're' key and would silently fall back to Article).
     function handleCreateType(type) {
+      if (type === 'ad') {   // v1.4.15: a new ad starts in Ad Maker
+        if (window.TaAdMaker && typeof window.TaAdMaker.newAd === 'function') window.TaAdMaker.newAd(); else showStudioToast('Ad Maker is not loaded on this page');
+        return;
+      }
       if (!window.InbxASF || typeof window.InbxASF.open !== 'function') {
         showStudioToast('ASF not loaded on this page — cannot create');
         console.warn('[ta-studio v1.4.1] window.InbxASF is not available');
