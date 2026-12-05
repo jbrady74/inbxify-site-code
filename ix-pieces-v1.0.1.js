@@ -1,4 +1,7 @@
-/* ix-pieces-v1.0.0.js · INBXIFY ix series · the customer page's Pieces tab
+/* ix-pieces-v1.0.1.js · INBXIFY ix series · the customer page's Pieces tab
+   v1.0.1 (5 Dec 2026, Test 8) — the pictures were blank. ix-sales keeps a find's copy as https://ucarecdn.com/<id>/, which this
+   Uploadcare project does not serve; its pictures live on TA_CONFIG.uploadcareBase. Every picture shown, and the address given
+   to Scenario B on Keep, now uses that host (pic()), sized through IxUc (thumb) when it is on the page.
    v1.0.0 (5 Dec 2026, Ad Maker Build S11b · step 3). Mockup "S11b step 3 · Customer page Pieces tab", ruled yes (Jeff, 5 Dec).
    One tab per customer for every part Ad Maker can use:
    · Website: when it was last read, the outcome (or "Website refuses automated reads"), and Read their website again
@@ -20,7 +23,7 @@
    AD_PIC_NAME (finished-ad pictures, as ta-admaker HC-P-AMS11B-8). */
 (function () {
   'use strict';
-  var VERSION = '1.0.0';
+  var VERSION = '1.0.1';
   var KIND_ROLE = { person: 'headshot' };                                            // HC-P-AMS11B-12
   var ROLE_CHOICES = [['Headshot', 'Headshot'], ['Logo', 'Logo'], ['Other', 'Picture']];   // [Component Role label, shown as]
   var AD_PIC_NAME = /-(banner|sidebar|splash)-\d{4}-\d{2}-\d{2}(-v\d+)?\.png$/i;
@@ -39,6 +42,8 @@
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function fill(t, o) { return String(t).replace(/\{(\w+)\}/g, function (m, k) { return o[k] != null ? o[k] : m; }); }
   function toast(m, k) { if (window.IxToast && window.IxToast.show) window.IxToast.show(m, k || 'ok'); else console[k === 'err' ? 'warn' : 'log']('[ix-pieces] ' + m); }
+  function host(u) { var b = String(cfg().uploadcareBase || '').replace(/\/+$/, ''), id = ucId(u); return b && id ? b + '/' + id + '/' : String(u || ''); }   // v1.0.1
+  function pic(u) { var h = host(u); return window.IxUc && window.IxUc.sized ? window.IxUc.sized(h, 'thumb') : h; }
   function ucId(u) { var m = String(u || '').match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i); return m ? m[0].toLowerCase() : ''; }
   function token() {
     return new Promise(function (res) { var n = 0; (function wait() { var ms = window.$memberstackDom;
@@ -77,7 +82,7 @@
     var key = cfg().uploadcarePublicKey; if (!key) return Promise.reject(new Error('TA_CONFIG.uploadcarePublicKey is missing.'));
     var fd = new FormData(); fd.append('UPLOADCARE_PUB_KEY', key); fd.append('UPLOADCARE_STORE', 'auto'); fd.append('file', file, file.name || 'picture');
     return fetch('https://upload.uploadcare.com/base/', { method: 'POST', body: fd }).then(function (r) { return r.json(); })
-      .then(function (j) { if (!j || !j.file) throw new Error('The upload did not land on Uploadcare.'); return { uuid: j.file, url: 'https://ucarecdn.com/' + j.file + '/' }; });
+      .then(function (j) { if (!j || !j.file) throw new Error('The upload did not land on Uploadcare.'); return { uuid: j.file, url: host('https://ucarecdn.com/' + j.file + '/') }; });
   }
   function refersTo(fdata, id) { return Object.keys(fdata || {}).some(function (k) { var v = fdata[k]; if (Array.isArray(v)) return v.some(function (x) { return (x && x.id) === id || x === id; }); return v === id || (v && typeof v === 'object' && v.id === id); }); }
 
@@ -134,7 +139,7 @@
     h += '</div>';
     if (!wl.length) h += '<p class="ixpc-muted">' + W.none + '</p>';
     else { h += '<div class="ixpc-grid">'; wl.forEach(function (f) { var e = T.edits['f:' + f.id], busy = T.busy[f.id], lab = e != null ? e : (f.person ? f.person.name : f.label);
-      h += '<div class="ixpc-card' + (busy ? ' is-busy' : '') + '"><div class="ixpc-img"><img src="' + esc(f.url) + '-/preview/400x300/" alt="" loading="lazy"></div>' +
+      h += '<div class="ixpc-card' + (busy ? ' is-busy' : '') + '"><div class="ixpc-img"><img src="' + esc(pic(f.url)) + '" alt="" loading="lazy"></div>' +
         '<input class="ixpc-in' + (e != null && e !== (f.person ? f.person.name : f.label) ? ' is-changed' : '') + '" data-e="f:' + esc(f.id) + '" value="' + esc(lab) + '">' +
         '<span class="ixpc-muted">' + esc(f.person ? (f.person.job || 'Person') : (KIND_WORD[f.kind] || 'Other')) + ' · ' + esc(pageWord(f.page)) + '</span>' +
         '<div class="ixpc-row"><button type="button" class="ixpc-btn is-keep" data-a="keep" data-id="' + esc(f.id) + '"' + (busy ? ' disabled' : '') + '>' + (busy === 'keep' ? 'Keeping…' : (f.person ? W.keepPerson : W.keep)) + '</button>' +
@@ -157,7 +162,7 @@
   function tile(T, kind, id, url, name, sub) {
     var on = T.open === kind + ':' + id;
     return '<button type="button" class="ixpc-tile' + (on ? ' is-open' : '') + '" data-a="' + (kind === 'logo' ? 'none' : 'open') + '" data-k="' + kind + '" data-id="' + esc(id) + '">' +
-      '<span class="ixpc-img sm">' + (url ? '<img src="' + esc(String(url).replace(/\/$/, '') + (/ucarecdn\.com/.test(url) ? '/-/preview/300x200/' : '')) + '" alt="" loading="lazy">' : '') + '</span><b>' + esc(name) + '</b><small>' + esc(sub) + '</small></button>';
+      '<span class="ixpc-img sm">' + (url ? '<img src="' + esc(ucId(url) ? pic(url) : url) + '" alt="" loading="lazy">' : '') + '</span><b>' + esc(name) + '</b><small>' + esc(sub) + '</small></button>';
   }
   function editor(T) {
     var p = T.open.split(':'), kind = p[0], id = p[1], row, f, sl = T.peopleSlugs, cur;
@@ -166,7 +171,7 @@
     if (!row) return '';
     var e = T.edits[T.open] || {}, v = function (k) { return e[k] != null ? e[k] : cur[k]; }, ch = function (k) { return e[k] != null && e[k] !== cur[k] ? ' is-changed' : ''; };
     var url = kind === 'person' ? row.headshotUrl : (f['image-url'] || (f.image && f.image.url));
-    var h = '<div class="ixpc-ed"><div class="ixpc-img lg">' + (url ? '<img src="' + esc(url) + '" alt="">' : '') + '</div><div class="ixpc-edf">';
+    var h = '<div class="ixpc-ed"><div class="ixpc-img lg">' + (url ? '<img src="' + esc(ucId(url) ? pic(url) : url) + '" alt="">' : '') + '</div><div class="ixpc-edf">';
     h += '<label><b>' + W.name + '</b><input class="ixpc-in' + ch('name') + '" data-e2="name" value="' + esc(v('name')) + '"></label>';
     if (kind === 'person') h += '<label><b>' + W.job + '</b><input class="ixpc-in' + ch('job') + '" data-e2="job" value="' + esc(v('job')) + '"></label>';
     else h += '<label><b>' + W.kind + '</b><select class="ixpc-in' + ch('role') + '" data-e2="role">' + ROLE_CHOICES.map(function (r) { return '<option value="' + esc(r[0]) + '"' + (v('role') === r[0] ? ' selected' : '') + '>' + esc(r[1]) + '</option>'; }).join('') + '</select></label>';
@@ -215,7 +220,7 @@
     var name = String(T.edits['f:' + f.id] != null ? T.edits['f:' + f.id] : (f.person ? f.person.name : f.label)).trim() || f.label;
     T.busy[f.id] = 'keep'; draw(T);
     var role = f.person ? 'headshot' : (KIND_ROLE[f.kind] || 'other');
-    return scenarioB(ucId(f.url), f.url, name, role, T.cust, T.o.customerName, 'image/jpeg').then(function (mediaId) {
+    return scenarioB(ucId(f.url), host(f.url), name, role, T.cust, T.o.customerName, 'image/jpeg').then(function (mediaId) {
       if (!f.person) return { mediaId: mediaId };
       return sales('/people/create', { publisher: publisherId(), customerId: T.cust, name: name, job: f.person.job || '', mediaId: mediaId, source: 'Their website' }).then(function (j) { return { mediaId: mediaId, personId: j.personId }; });
     }).then(function (ids) { delete T.busy[f.id]; return mark(T, f, 'kept', ids); })
