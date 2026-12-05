@@ -1,4 +1,5 @@
-/* ix-ads-board-v1.0.29.css (5 Dec 2026, Ad Maker Build S13 · Test T3): v1.0.28 plus the block at the end: the line under a pending card's buttons keeps a two-line height, so button rows line up across cards. */
+/* ix-ads-board-v1.0.30.css (5 Dec 2026, Ad Maker Build S13): v1.0.29 plus the block at the end: a button that darkens on hover turns its words white, so Finish this ad stays readable (Jeff, 5 Dec). */
+/* was: ix-ads-board-v1.0.29.css (5 Dec 2026, Ad Maker Build S13 · Test T3): v1.0.28 plus the block at the end: the line under a pending card's buttons keeps a two-line height, so button rows line up across cards. */
 /* was: ix-ads-board-v1.0.28.css (5 Dec 2026, Ad Maker Build S13): v1.0.27 plus the block at the end: the line under an out-for-approval card's buttons (how to change the ad). */
 /* was: ix-ads-board-v1.0.27.css (5 Dec 2026, Ad Maker Build S13): v1.0.26 plus the block at the end. A Task list row that asks a question (Discard this draft?, Delete this ad for good?) puts the question and its buttons on their own line under the row, right-aligned, so they no longer run over the where-pill. */
 /* was: ix-ads-board-v1.0.26.css (4 Dec 2026, Ad Maker Build S11 · Test 2): v1.0.25 with the board's own Task list rows given the same 18px side padding as Ad Maker's rows (an older .side-inbxify .ps-ad-brow rule set 14px, so ZZZ Delete Me sat off the line). Was: v1.0.24 plus the Task list name as a link to Advertisers (.en-a) and the saved-ad row's trash and in-row question; the rows are no longer click targets. */
@@ -512,3 +513,11 @@ textarea.ps-ad-sendin{min-height:128px;resize:vertical}
 
 /* v1.0.29 · S13: the line under the buttons is always two lines tall, so every card's buttons sit at the same height */
 .ps-ad-lockline,section.publisher-wrapper .ps-ad-lockline{min-height:2.9em;box-sizing:content-box}
+
+/* v1.0.30 · S13: hover on a Task list row's button or a card's outline button fills it with ink and turns its words white (Finish this ad went dark with dark words) */
+.ps-ad .ps-ad-erow button.ix-btn.ix-btn--primary:not(.ps-ad-mk):hover:not(:disabled),
+.ps-ad .ps-ad-erow button.ix-btn.ix-btn--secondary:hover:not(:disabled),
+section.publisher-wrapper .ps-ad .ps-ad-erow button.ix-btn.ix-btn--primary:not(.ps-ad-mk):hover:not(:disabled),
+section.publisher-wrapper .ps-ad .ps-ad-erow button.ix-btn.ix-btn--secondary:hover:not(:disabled),
+.side-inbxify .ps-ad-acts button.ix-btn.ix-btn--secondary:hover:not(:disabled),
+section.publisher-wrapper .side-inbxify .ps-ad-acts button.ix-btn.ix-btn--secondary:hover:not(:disabled){background:var(--ps-ink)!important;background-image:none!important;border-color:var(--ps-ink)!important;color:var(--ps-paper)!important}
