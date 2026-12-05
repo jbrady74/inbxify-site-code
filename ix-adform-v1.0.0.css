@@ -1,0 +1,70 @@
+/* ix-adform-v1.0.0.css
+   INBXIFY · ix-adform · the parts every advertiser-facing form shares (header with the publisher's logo, colours, the
+   instructions box, numbered sections, buttons and boxes, the one-line "what is left" status, the short centred end card).
+   v1.0.0 (5 Dec 2026, Ad Maker Build S11d · Send us your pictures). Ruled (Jeff, 5 Dec): every advertiser-facing form shares
+   one set of parts, so publisher branding (header, colours, the publisher's picture, more instructions) is added in one
+   place later. First user: the "Send us your pictures" page (ix-pictures-page). The review page moves onto these when it
+   is next bumped. Everything is namespaced .ixaf-; colours are custom properties on .ixaf so a publisher's own colours
+   can be set on the root later (IxAdForm.theme). The Morning Edition palette, from the Portal-look tokens (ix-tokens-portal-look, loaded on the page after ix-tokens): no colour or size is typed here (tools/scan-css). Light only for now.
+   Companion JS: ix-adform-v1.0.0.js. */
+.ixaf{--af-ground:var(--ix-cream);--af-ground-2:var(--ix-cream-deep);--af-paper:var(--ix-white);--af-ink:var(--ix-text-dark);--af-ink-2:var(--ix-text-mid);--af-muted:var(--ix-text-light);--af-rule:var(--ix-border);--af-rule-soft:var(--ix-border-soft);--af-field:var(--ix-hair);
+ --af-btn:var(--ix-blue-deep);--af-btn-ink:var(--ix-text-invert);--af-btn-off:var(--ix-blue-light);--af-link:var(--ix-blue-deep);--af-red:var(--ix-danger);--af-ok:var(--ix-ok);--af-gold:var(--ix-gold);--af-focus:var(--ix-blue);--af-plate:transparent;
+ background:var(--af-ground);color:var(--af-ink);font-family:Sen,system-ui,sans-serif!important;font-size:var(--ix-fs-15);line-height:1.5;min-height:100vh;padding:0 24px 56px;box-sizing:border-box}
+.ixaf *{box-sizing:border-box}
+.ixaf button,.ixaf input,.ixaf textarea{font-family:inherit!important}
+.ixaf :focus-visible{outline:2px solid var(--af-focus);outline-offset:2px}
+.ixaf [hidden]{display:none!important}
+.ixaf-wrap{max-width:960px;margin:0 auto}
+/* header: the publisher's logo (or name), a hairline */
+.ixaf-head{display:flex;flex-direction:column;align-items:center;gap:10px;padding:22px 0 18px}
+.ixaf-plate{height:48px;display:flex;align-items:center;background:var(--af-plate);border-radius:4px;padding:0 6px}
+.ixaf-plate img{display:block;height:48px;width:auto;max-width:280px;object-fit:contain}
+.ixaf-coname{font-family:Newsreader,Georgia,serif;font-size:var(--ix-fs-24);color:var(--af-ink)}
+.ixaf-hair{width:100%;height:1px;background:var(--af-rule)}
+.ixaf-powered{display:flex;align-items:center;gap:7px;font-size:var(--ix-fs-11);color:var(--af-muted)}.ixaf-powered img{height:16px;width:auto;display:block}
+/* the page's title, the line under it */
+.ixaf h1.ixaf-h1{font-family:Newsreader,Georgia,serif!important;font-weight:400!important;font-size:var(--ix-fs-40)!important;line-height:1.1!important;letter-spacing:-.5px;margin:6px 0 4px!important;color:var(--af-ink);text-align:left}
+.ixaf-sub{font-size:var(--ix-fs-16);color:var(--af-ink-2);margin:0 0 18px}
+/* the instructions box */
+.ixaf-help{background:var(--af-ground-2);padding:14px 18px;margin:0 0 24px;font-size:var(--ix-fs-14);color:var(--af-ink-2)}
+.ixaf-kick{font-family:'Josefin Sans',system-ui,sans-serif;font-size:var(--ix-fs-11);font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--af-muted);margin:0 0 4px;display:block}
+.ixaf-help-more{margin-top:8px}
+/* a numbered section */
+.ixaf-sec{background:var(--af-paper);border:1px solid var(--af-rule);padding:18px 20px;margin:0 0 16px}
+.ixaf-sech{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 12px}
+.ixaf-sect{font-family:'Josefin Sans',system-ui,sans-serif;font-size:var(--ix-fs-13);font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--af-ink);display:block}
+.ixaf-sect small{font-family:Sen,system-ui,sans-serif;font-weight:400;letter-spacing:0;text-transform:none;color:var(--af-muted);font-size:var(--ix-fs-13);margin-left:8px}
+.ixaf-aside{font-size:var(--ix-fs-13);color:var(--af-muted)}
+/* buttons */
+.ixaf-btn{height:44px;padding:0 22px;border:0;background:var(--af-btn);color:var(--af-btn-ink);font-size:var(--ix-fs-15);font-weight:600;cursor:pointer;border-radius:0;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;line-height:1}
+.ixaf-btn:disabled{background:var(--af-btn-off);color:var(--af-btn-ink);cursor:not-allowed}
+.ixaf-btn.ghost{background:transparent;color:var(--af-btn);border:1px solid var(--af-btn);padding:0 18px}
+.ixaf-btn.ghost:disabled{color:var(--af-muted);border-color:var(--af-rule);background:transparent}
+/* boxes */
+.ixaf-in{display:block;width:100%;height:40px;border:1px solid var(--af-field);background:var(--af-paper);color:var(--af-ink);padding:0 10px;font-size:var(--ix-fs-14);border-radius:0}
+.ixaf-in.chg{border-color:var(--af-gold);box-shadow:0 0 0 2px var(--ix-gold-shadow)}
+textarea.ixaf-in{height:auto;min-height:84px;padding:10px;resize:vertical;line-height:1.45}
+.ixaf-lab{display:block;font-size:var(--ix-fs-12);color:var(--af-muted);margin:0 0 3px}
+/* the one-line status: what is left (red open circle) or ready (green check) */
+.ixaf-state{display:inline-flex;align-items:center;gap:6px;font-size:var(--ix-fs-13-5);color:var(--af-red);font-weight:600}
+.ixaf-state.ok{color:var(--af-ok)}.ixaf-state.quiet{color:var(--af-muted);font-weight:400}
+.ixaf-state svg{flex:none}
+.ixaf-err{color:var(--af-red);font-size:var(--ix-fs-13-5);margin:8px 0 0}
+/* the end card: centred and short */
+.ixaf-end{max-width:520px;margin:40px auto 0;background:var(--af-paper);border:1px solid var(--af-rule);padding:32px 28px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+.ixaf-end h2{margin:0!important;font-family:Newsreader,Georgia,serif!important;font-weight:400!important;font-size:var(--ix-fs-32)!important;color:var(--af-ink)}
+.ixaf-end p{margin:0!important;font-size:var(--ix-fs-15);color:var(--af-ink-2)}
+.ixaf-end p.small{font-size:var(--ix-fs-13);color:var(--af-muted)}
+.ixaf-end .ixaf-btn{margin-top:6px}
+.ixaf-loading{text-align:center;color:var(--af-muted);padding:48px 0}
+@media (max-width:640px){
+ .ixaf{padding:0 16px 40px;font-size:var(--ix-fs-15)}
+ .ixaf-head{padding:16px 0 12px;gap:8px}.ixaf-plate,.ixaf-plate img{height:36px}.ixaf-coname{font-size:var(--ix-fs-21)}
+ .ixaf h1.ixaf-h1{font-size:var(--ix-fs-32)!important}
+ .ixaf-sub{font-size:var(--ix-fs-14);margin-bottom:14px}
+ .ixaf-help{padding:12px 14px;margin-bottom:16px;font-size:var(--ix-fs-13-5)}
+ .ixaf-sec{padding:14px;margin-bottom:12px}
+ .ixaf-sect{font-size:var(--ix-fs-12)}
+ .ixaf-btn{height:48px}
+ .ixaf-in{height:44px;font-size:var(--ix-fs-15)}
+}
