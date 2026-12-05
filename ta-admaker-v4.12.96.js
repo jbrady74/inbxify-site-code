@@ -1,4 +1,9 @@
-/* ta-admaker-v4.12.95.js
+/* ta-admaker-v4.12.96.js
+   v4.12.96 (5 Dec 2026, Ad Maker Build S13 · Test T3) — CSS stays v4.12.25. v4.12.95 (never live) plus: A REBUILD STARTS
+     WITH THE AD ON THE PAGE. Jeff (T3, by voice and screenshot): Rebuild in Canva on BA-013 came back as a blank white
+     banner. Since S11b a saved ad is a look to follow: it went to Canva small, on page 1 (the words page), and page 2,
+     the ad, started empty. Now, on a rebuild (Save replaces the saved ad), page 2 starts with the saved ad's own
+     picture filling the page, so the designer edits it rather than starting from nothing. Every other job is unchanged.
    v4.12.95 (5 Dec 2026, Ad Maker Build S13 · Test T3) — CSS stays v4.12.25. Built on v4.12.94. BACK FROM CANVA AT ONCE.
      Jeff (T3, by voice): after Return to inbxify the ad did not come back on its own; he had to press Fetch from Canva,
      and the "BA-013 is back" moment showed late, once he clicked around and came back. Cause: Ad Maker only checked
@@ -1623,7 +1628,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.95', CSS_FILE = 'ta-admaker-v4.12.25.css';
+  var VERSION = '4.12.96', CSS_FILE = 'ta-admaker-v4.12.25.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.3 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -5984,7 +5989,12 @@
               try { p1.drawText(o.text, { x: o.x * PX_PT, y: (H0 - o.y) * PX_PT - asc, size: o.size * PX_PT, font: o.font, color: rgbOf(o.colour) }); } catch (e) { /* a line the font cannot set is left out */ }
             });
             var p2 = doc.addPage([d.w * PX_PT, d.h * PX_PT]); p2.drawRectangle({ x: 0, y: 0, width: d.w * PX_PT, height: d.h * PX_PT, color: L.rgb(1, 1, 1) });
-            return doc.save();
+            var reb = S.replaceAd && S.replaceAd.shape === S.shape ? ((S.whole && S.whole.img) || S.srcCanvas || null) : null, rcv = reb ? (reb.getContext ? reb : imgToCanvas(reb)) : null, rb = null;   // v4.12.96: a rebuild starts with the saved ad on page 2
+            try { rb = rcv && rcv.width ? pngBytes(rcv) : null; } catch (e) { rb = null; }
+            return (rb ? doc.embedPng(rb).catch(function () { return null; }) : Promise.resolve(null)).then(function (rim) {
+              if (rim) p2.drawImage(rim, { x: 0, y: 0, width: d.w * PX_PT, height: d.h * PX_PT });
+              return doc.save();
+            });
           });
         })
         .then(function (u8) { return bytesDataUrl(u8, 'application/pdf'); });
