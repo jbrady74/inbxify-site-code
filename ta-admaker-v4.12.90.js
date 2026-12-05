@@ -1,4 +1,10 @@
-/* ta-admaker-v4.12.88.js
+/* ta-admaker-v4.12.90.js
+   v4.12.90 (5 Dec 2026, Ad Maker Build S12) — CSS stays v4.12.25. Built on S11b's v4.12.89. A picture handed in by link keeps
+     the name its caller gives, less a trailing Uploadcare id (startFinished({ picture: { url, name } }) or { picture: url, name }): Intake and Canvas show the
+     MEDIA file's name on the Picture step, not "Picture from a link". When the caller names the customer and no shape, and the
+     picture fits a shape, the job goes straight on to Picture (no stop on Start). finVerdict answers "not yet" when no shape is picked
+     (it threw on an empty shape: a customer given without a shape broke the step strip). Nothing else changed.
+   v4.12.89 (5 Dec 2026, Ad Maker Build S11b) — CSS stays v4.12.25. Built on v4.12.88. Set up's gold bar on a job that already has a design no longer runs off the left: it says only '{no} has a Canva design · Start over makes a new one' (the page counts are in the Goes to Canva card).
    v4.12.88 (5 Dec 2026, Ad Maker Build S11b) — CSS stays v4.12.25. Built on v4.12.87. The ONE WAY BACK IN part of v4.12.87's notes below, which missed the #315 merge: In Canva rows keep only Finish this ad; Check shows the reminder line.
    v4.12.87 (5 Dec 2026, Ad Maker Build S11b) — CSS stays v4.12.25. Built on v4.12.86. ONE WAY BACK IN (Jeff, 5 Dec): the Task list's In Canva rows lose their second button; Finish this ad lands on Check with a reminder line, and Open in Canva is on the gold bar. THE WORK STAYS AFTER CANVA (Jeff, 5 Dec: "the work we do should persist refresh and reload"; replaces the S6 rule that a job left the store when it reached Canva). A job that has gone to Canva and is not saved is still kept in this browser, under the key cv-<designId>, with everything: the look, Read, the parts ticked, the words table and its added lines. Opening its In Canva row on the Task list (Finish this ad, Open in Canva) brings the whole job back, so Back to Set up shows what was sent. The kept copy goes on Save or on Discard draft. Such jobs are not listed under In Ad Maker (they are already under In Canva) and do not reopen as tabs on their own. HC-P-AMS11B-9: the cv- key.
    v4.12.86 (5 Dec 2026, Ad Maker Build S11b) — CSS stays v4.12.25. Built on v4.12.85. ONE WORD PER ACTION (Jeff, 5 Dec): Set up's button makes a new design and says so (Make it in Canva; Start over in Canva when the job already has one, with a note); every button that reopens a design says Open in Canva (Canva step, Check, saved ad, Task list row).
@@ -1577,7 +1583,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.88', CSS_FILE = 'ta-admaker-v4.12.25.css';
+  var VERSION = '4.12.90', CSS_FILE = 'ta-admaker-v4.12.25.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.2 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -1692,6 +1698,7 @@
   function finCv() { return { fin: { name: '', from: '', link: '', linkTyped: '', type: '', w: 0, h: 0, loading: false, err: '' }, img: null, blob: null, what: null, fc: null, pages: null, existing: null, busy: false, err: '' }; }
   function finOf() { if (!S.canva || !S.canva.fin) S.canva = finCv(); return S.canva; }
   function finVerdict() {   // fits the shape picked now, or the words that say why not
+    if (!S.shape) return { ok: false, msg: '' };   // v4.12.90: no shape yet (a caller gave a customer, not a shape)
     var cv = S.canva || {}, F = cv.fin || {}, d = shapeDims(S.shape), low = shapeLabel(S.shape).toLowerCase();
     if (!cv.img || !F.w || !F.h) return { ok: false, msg: '' };
     if (!d || !d.w || !d.h) return { ok: false, msg: fillW(FIN_WORDS.noDims, { shape: low }) };
@@ -1712,7 +1719,9 @@
     cv.img = im; cv.blob = o.blob || null; cv.fc = null; cv.pages = null;
     if (!job.shape && job.mode === 'finished') withS(job, function () { ['banner', 'sidebar', 'splash'].some(function (sh) { S.shape = sh; cv.img = im; cv.fin = { w: im.naturalWidth || im.width || 0, h: im.naturalHeight || im.height || 0 }; if (finVerdict().ok) return true; S.shape = ''; return false; }); });   // v4.12.84: no shape given: the one the picture fits
     cv.fin = { name: o.name || FIN_WORDS.fromLink, from: o.from, link: o.link || '', linkTyped: o.link || '', type: o.type || '', w: im.naturalWidth || im.width || 0, h: im.naturalHeight || im.height || 0, loading: false, err: '' };
-    job.touched = true; render();
+    job.touched = true;
+    if (job.screen === 'start' && job.mode === 'finished' && job.custId && job.shape) withS(job, function () { if (finVerdict().ok) { finClickDefault(); S.screen = 'picture'; } });   // v4.12.90: customer given, shape found: on to Picture
+    render();
   }
   function finTake(file, name) {   // a dropped or chosen file
     var cv = finOf(), job = S; if (!file) return;
@@ -1723,7 +1732,7 @@
     im.onerror = function () { cv.fin.loading = false; cv.fin.err = FIN_WORDS.notPic; render(); };
     im.src = URL.createObjectURL(file);
   }
-  function finLink(raw) {   // a link to a picture already hosted: measured here; Uploadcare fetches it at Save
+  function finLink(raw, given) {   // a link to a picture already hosted: measured here; Uploadcare fetches it at Save · v4.12.90: given = the caller's name for it
     var cv = finOf(), job = S, u = String(raw || '').trim();
     cv.fin.linkTyped = u;
     if (!/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(u)) { cv.fin.err = FIN_WORDS.linkNotWeb; render(); return; }
@@ -1731,15 +1740,15 @@
     var load = function (cors) { return new Promise(function (ok, bad) { var im = new Image(); if (cors) im.crossOrigin = 'anonymous'; im.onload = function () { ok(im); }; im.onerror = bad; im.src = u; }); };
     load(true).catch(function () { return load(false); }).then(function (im) {   // a host that refuses CORS still shows; only the second look cannot read it
       var last = ''; try { last = decodeURIComponent(new URL(u).pathname.split('/').filter(Boolean).pop() || ''); } catch (e) {}
-      finPut(job, cv, im, { from: 'link', name: /\.[a-z0-9]{2,5}$/i.test(last) ? last : FIN_WORDS.fromLink, link: u });
+      finPut(job, cv, im, { from: 'link', name: String(given || '').trim().replace(/-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, '') || (/\.[a-z0-9]{2,5}$/i.test(last) ? last : FIN_WORDS.fromLink), link: u });
     }, function () { cv.fin.loading = false; cv.fin.err = fillW(FIN_WORDS.linkBad, { url: u }); render(); });
   }
   function finFrom(p, name) {   // startFinished's picture: a File or Blob, a link, or { blob } / { url }
     if (!p) return;
     if (window.Blob && p instanceof Blob) { finTake(p, name || p.name); return; }
-    if (typeof p === 'string') { finLink(p); return; }
+    if (typeof p === 'string') { finLink(p, name); return; }
     if (p.blob) { finTake(p.blob, p.name || name); return; }
-    if (p.url) finLink(p.url);
+    if (p.url) finLink(p.url, p.name || name);
   }
   function finClear() { var cv = finOf(); cv.img = null; cv.blob = null; cv.fc = null; cv.what = null; cv.fin = finCv().fin; render(); }
   function finWire() {   // the Picture step's drop zone and link box (after each render)
@@ -5682,7 +5691,7 @@
     tile: 'Design in Canva', tileSub: 'The pieces go to Canva; you lay the ad out there with Canva’s tools, then it comes back here to check and save. Banner, sidebar or splash.',
     setup: 'Set up', setupSub: 'What goes to Canva', canva: 'Canva', canvaSub: 'Lay it out there', check: 'Check', checkSub: 'The finished ad, before Save',
     pieces: 'Pieces', piecesSub: 'tick what should go to the customer’s Canva folder', words: 'The words', wordsSub: 'keep this list beside Canva; the text boxes are typed there',
-    go: 'Make it in Canva', goOver: 'Start over in Canva', overNote: '{no} already has a design in Canva \u00b7 this starts a new one', going: 'Sending to Canva…', again: 'Open in Canva', fetch: 'Fetch from Canva', fetching: 'Fetching the finished picture…',
+    go: 'Make it in Canva', goOver: 'Start over in Canva', overNote: '{no} has a Canva design \u00b7 Start over makes a new one', going: 'Sending to Canva…', again: 'Open in Canva', fetch: 'Fetch from Canva', fetching: 'Fetching the finished picture…',
     waiting: 'Canva is open in another tab. When you are done, click Canva’s <b>Return to inbxify</b> button (top right), or press Fetch from Canva here.',
     open: 'Open in Canva', sentOk: 'In Canva. Your pieces are in Projects → the customer’s folder, beside the design.',
     copy: 'Copy the words', copied: 'Words copied.', looks: 'Looks right', noPieces: 'Nothing ticked: only the blank design goes to Canva.',
@@ -5781,7 +5790,7 @@
     later(cvwFit);
     var nl = canvaWordRows().length, reading = cv.sheetState === 'reading';
     shell('<div class="am-boxcols">' + col('', 'flex:1;min-width:0', left) + col('', 'width:560px;flex:none', right) + '</div>',
-      barHTML(cv.err ? '<span class="am-err inline">' + esc(cv.err) + '</span>' : cv.busy ? esc(cv.busyWord || CANVA_WORDS.going) : reading ? CVW_WORDS.sheetReading : (cvHas(cv) ? esc(fillW(CANVA_WORDS.overNote, { no: (S.jobNos && S.jobNos[S.shape]) || 'This ad' })) + ' \u00b7 ' : '') + '<b>Page 1</b> \u00b7 ' + nl + ' line' + (nl === 1 ? '' : 's') + ', ' + ticked.length + ' piece' + (ticked.length === 1 ? '' : 's') + ' \u00b7 <b>page 2</b> \u00b7 the ad, ' + dims.w + ' \u00d7 ' + dims.h, ghost('back', W.back) + btn('cvGo', cv.busy ? (cv.busyWord || CANVA_WORDS.going) : (cvHas(cv) ? CANVA_WORDS.goOver : CANVA_WORDS.go), 'primary', !!cv.busy || reading)), { right: null });
+      barHTML(cv.err ? '<span class="am-err inline">' + esc(cv.err) + '</span>' : cv.busy ? esc(cv.busyWord || CANVA_WORDS.going) : reading ? CVW_WORDS.sheetReading : cvHas(cv) ? esc(fillW(CANVA_WORDS.overNote, { no: (S.jobNos && S.jobNos[S.shape]) || 'This ad' })) : '<b>Page 1</b> \u00b7 ' + nl + ' line' + (nl === 1 ? '' : 's') + ', ' + ticked.length + ' piece' + (ticked.length === 1 ? '' : 's') + ' \u00b7 <b>page 2</b> \u00b7 the ad, ' + dims.w + ' \u00d7 ' + dims.h, ghost('back', W.back) + btn('cvGo', cv.busy ? (cv.busyWord || CANVA_WORDS.going) : (cvHas(cv) ? CANVA_WORDS.goOver : CANVA_WORDS.go), 'primary', !!cv.busy || reading)), { right: null });
   }
   function cvwFit() { Array.prototype.forEach.call(document.querySelectorAll('#' + MOUNT_ID + ' textarea[data-cvw]'), function (ta) { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; }); }
   function canvaDataUrl(img, max) { var cv0 = img.getContext ? img : imgToCanvas(img); return scaled(cv0, max || 2400).toDataURL('image/png'); }
