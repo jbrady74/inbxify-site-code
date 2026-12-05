@@ -1,4 +1,23 @@
-/* ta-admaker-v4.12.100.js
+/* ta-admaker-v4.12.102.js
+   v4.12.102 (5 Dec 2026, Ad Maker Build S13 · Test T3) — CSS stays v4.12.25. Built on v4.12.101. THE BACK-FROM-CANVA
+     MOMENT PLAYS ONLY IF YOU ARE THERE WHEN THE AD COMES BACK (Jeff, 5 Dec, ruling; replaces v4.12.68, .72 and .73,
+     which held the moment until you returned). "If I'm there, if I get it, awesome. If not, no big deal." The moment
+     plays only when Ad Maker found the returned ad while its tab was in view and in front, by its own regular check or
+     Fetch from Canva, and you stayed on the tab until Check opened. Found by the check that runs when you come back to
+     the tab, found while the tab was hidden, or the tab left or came back while the ad was being fetched: no moment,
+     no toast, Check is simply there. Each case logs one line starting "[ix-admaker] moment".
+     · Set up on a rebuild says what goes to Canva: a words page, then the saved ad's picture as page 2 (it said "a
+       blank banner page").
+   v4.12.101 (5 Dec 2026, Ad Maker Build S13 · Test T3) — CSS stays v4.12.25. Built on v4.12.100. ONE JOB, ONE DESIGN,
+     EVERY WAY IN (Jeff, 5 Dec: three BA-013 rows after three rebuilds; "everywhere… any place where we don't want
+     duplicative work"). Ad Maker makes a new Canva design in two places, and both now look first:
+     · Make a design (Make it in Canva, Start over, Rebuild in Canva): when the job's number already has a design on
+       the Task list (In Canva), or the job itself has one, it asks the Start over question first (Keep working on
+       that design · Start over and delete the old design · Start over and keep the old design in Canva · Cancel).
+       Keep working opens the newest of them on this job, no new design. Starting over takes every older design of
+       that number off the Task list.
+     · Copy an approved design (Edit in Ad Maker on an approved ad): when a copy of that ad is already on the Task
+       list, the copy is opened again instead of making another.
    v4.12.100 (5 Dec 2026, Ad Maker Build S13) — CSS stays v4.12.25. v4.12.99 (never live) plus: NO TWO CANVA TABS THAT LOOK
      THE SAME (Jeff: after Start over he had two Canva tabs with the same title, the old design and the new). Start over
      now: names the new design "<no> · <customer> · <shape> · design 2" (3, 4…), so the tabs differ; with "keep the old
@@ -1648,7 +1667,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.100', CSS_FILE = 'ta-admaker-v4.12.25.css';
+  var VERSION = '4.12.101', CSS_FILE = 'ta-admaker-v4.12.25.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.3 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -2395,6 +2414,9 @@
       else if (!r.ok && r.status !== 503) log('err', 'Job numbers: ' + ((r.json && r.json.error) || ('HTTP ' + r.status)));
     });
   }
+  var VIS = { gen: 0 };   // v4.12.102: counts every time the tab leaves view or comes back; a moment needs it unchanged
+  (function () { var bump = function () { VIS.gen++; }; document.addEventListener('visibilitychange', bump); window.addEventListener('blur', bump); window.addEventListener('focus', bump); })();
+  function hereNow() { return document.visibilityState === 'visible' && (!document.hasFocus || document.hasFocus()); }
   var JBM = { end: null, showMs: 2600 };   // HC-P-AMS10-8: the moment stays on screen until you are on the page, then 2.6 s
   function jbmLog(w, o) { try { console.info('[ix-admaker] moment · ' + w, o || ''); } catch (e) {} }
   function jobBackMoment(no, line) {   // "BA-006 is back from Canva", before Check (Job number artboard)
@@ -5863,7 +5885,7 @@
       var on = !!cv.ticks[p.key];
       return '<button type="button" class="am-cvpiece' + (on ? ' on' : '') + '" data-act="cvTick" data-v="' + esc(p.key) + '"><span class="ck">' + (on ? '✓' : '') + '</span><span class="im' + (p.kind === 'logo' ? ' checker' : '') + '" data-cvim="' + esc(p.key) + '">' + (p.url ? '<img src="' + esc(p.url) + '" alt="">' : '') + '</span><b>' + esc(p.label) + '</b></button>';
     }).join('') + (pcs.length ? '' : '<div class="am-note">' + CANVA_WORDS.noPieces + '</div>') + '</div>' +
-      '<div class="am-card" style="margin-top:12px"><b>Goes to Canva</b><div class="am-note" style="margin-top:4px">A words page, then a blank ' + esc(shapeLabel(S.shape).toLowerCase()) + ' page, ' + dims.w + ' × ' + dims.h + ' px, in the folder <b>inbxify · ' + esc(c.name) + '</b> under Projects, with ' + ticked.length + ' piece' + (ticked.length === 1 ? '' : 's') + '.' + (c.main ? ' Brand colours: <span class="am-pchip"><i style="background:' + esc(c.main) + ' !important"></i>' + esc(c.main) + '</span>' + (c.accent ? ' <span class="am-pchip"><i style="background:' + esc(c.accent) + ' !important"></i>' + esc(c.accent) + '</span>' : '') : '') + '</div></div>';
+      '<div class="am-card" style="margin-top:12px"><b>Goes to Canva</b><div class="am-note" style="margin-top:4px">A words page, then ' + (S.replaceAd && S.replaceAd.shape === S.shape ? esc((S.replaceAd.no || 'the saved ad') + '\u2019s saved ' + shapeLabel(S.shape).toLowerCase() + ' as page 2') : 'a blank ' + esc(shapeLabel(S.shape).toLowerCase()) + ' page') + ', ' + dims.w + ' × ' + dims.h + ' px, in the folder <b>inbxify · ' + esc(c.name) + '</b> under Projects, with ' + ticked.length + ' piece' + (ticked.length === 1 ? '' : 's') + '.' + (c.main ? ' Brand colours: <span class="am-pchip"><i style="background:' + esc(c.main) + ' !important"></i>' + esc(c.main) + '</span>' + (c.accent ? ' <span class="am-pchip"><i style="background:' + esc(c.accent) + ' !important"></i>' + esc(c.accent) + '</span>' : '') : '') + '</div></div>';
     later(function () { pcs.forEach(function (p) { if (!p.img) return; var el = document.querySelector('#' + MOUNT_ID + ' [data-cvim="' + p.key + '"]'); if (el) { el.innerHTML = ''; el.appendChild(canvasView(p.img.getContext ? p.img : imgToCanvas(p.img), 120, true)); } }); });
     var wr = cvwRows(), sheetLine = cv.sheetState === 'reading' ? CVW_WORDS.sheetReading : cv.sheetState === 'failed' ? fillW(CVW_WORDS.sheetFailed, { why: cv.sheetErr || '' }) : cv.sheetState === 'ready' ? CVW_WORDS.sheetReady : '';
     var right = colh(CVW_WORDS.head, CVW_WORDS.sub) + (sheetLine ? '<div class="am-srcl am-cvwsheet">' + esc(sheetLine) + '</div>' : '') + '<div class="am-card am-cvwords am-cvw">' +
@@ -5886,7 +5908,8 @@
     keepOld: 'Start over and keep the old design in Canva', keepOldSub: 'Makes a new design from Set up. The old one leaves the Task list and stays in the customer\u2019s Canva folder.', cancel: 'Cancel',
     binLine: 'The old design is off the Task list. To delete it: go to its Canva tab (the one without \u201cdesign {n}\u201d in its title), choose File \u203a Move to trash, then close that tab.',
     closeOld: 'The old design is off the Task list and stays in the customer\u2019s Canva folder. If its Canva tab is still open (the one without \u201cdesign {n}\u201d in its title), close it.', binGo: 'Open the old design', removeFail: 'The old design is still on the Task list: {msg}' };   // v4.12.94 · HC-P-AMS10-5
-  function overPick() {   // v4.12.94 (Jeff, 5 Dec): Start over in Canva asks; the button pressed is the decision
+  function overPick(others) {   // v4.12.94 (Jeff, 5 Dec): Start over in Canva asks; the button pressed is the decision · v4.12.101: others = the number's designs on the Task list
+    others = others || [];
     var cv = S.canva || {}, no = (S.jobNos && S.jobNos[S.shape]) || 'This ad', W2 = OVER_WORDS;
     var F = "font-family:var(--am-body,'DM Sans',system-ui,sans-serif);", c0 = cust() || {};
     var choice = function (k, main, sub, primary) {   // v4.12.99: one size, left aligned, name over one line of what it does
@@ -5901,20 +5924,29 @@
     document.body.appendChild(ov);
     ov.addEventListener('click', function (e) {
       var b = e.target.closest('[data-k]'); if (!b && e.target !== ov) return; e.preventDefault(); ov.remove(); if (!b) return;
-      var k = b.getAttribute('data-k'), old = cv.job && cv.job.designId ? cv.job.designId : '';
+      var k = b.getAttribute('data-k'), mineId = cv.job && cv.job.designId ? cv.job.designId : '', old = mineId || (others[0] && others[0].designId) || '', all = (mineId ? [mineId] : []).concat(others.map(function (d) { return d.designId; }));   // v4.12.101
+      if (k === 'keep' && !mineId && others[0]) { var R = S.replaceAd; canvaEditAgain(R ? { id: R.id, name: R.name } : null, { designId: others[0].designId, shape: S.shape, page: 2 }); return; }   // v4.12.101: carry on with the design already on the list
       if (k === 'keep') { var u = cv.editUrl || (old ? CANVA_DESIGN_URL.replace('{id}', encodeURIComponent(old)) : ''); if (!u) return; cv.quiet = false; S.screen = 'canva'; cv.seenExport = cv.job && cv.job.exportedAt; render(); window.open(u, '_blank'); canvaPollStart(); return; }
-      if (k === 'del' || k === 'keepOld') canvaGo({ old: old, bin: k === 'del' });
+      if (k === 'del' || k === 'keepOld') canvaGo({ decided: true, old: old, olds: all, bin: k === 'del' });
     });
   }
   function overRetire(o, cv) {   // v4.12.94: the old design leaves the Task list (ix-canva); delete keeps a line to open it for the bin
     if (!o || !o.old) return;
     var c = cust(), D = A.drafts || {};
+    (o.olds || []).filter(function (x) { return x && x !== o.old; }).forEach(function (id) { canvaApi('/draft/remove', { method: 'POST', body: { designId: id, customerId: c ? c.id : '' } }).then(function () { D.list = (D.list || []).filter(function (x) { return x.designId !== id; }); asDel(AS_CV + id); adsDraftsRender(); }).catch(function () {}); });   // v4.12.101: every older design of the number
     if (o.bin) cv.binUrl = CANVA_DESIGN_URL.replace('{id}', encodeURIComponent(o.old));
     canvaApi('/draft/remove', { method: 'POST', body: { designId: o.old, customerId: c ? c.id : '' } })
       .then(function () { D.list = (D.list || []).filter(function (x) { return x.designId !== o.old; }); asDel(AS_CV + o.old); adsDraftsRender(); })
       .catch(function (e) { toast(fillW(OVER_WORDS.removeFail, { msg: (e && e.message) || String(e) }), 'err'); });
   }
+  function sameNoDrafts() {   // v4.12.101: designs on the Task list (In Canva) under this job's number, this customer, newest first
+    var no = (S.jobNos && S.jobNos[S.shape]) || (S.replaceAd && S.replaceAd.no) || '', c = cust(); if (!no || !c) return [];
+    var mine = S.canva && S.canva.job ? S.canva.job.designId : '';
+    return ((A.drafts && A.drafts.list) || []).filter(function (d) { return d.customer && d.customer.id === c.id && d.designId !== mine && (d.jobNo || jobNoOfName(d.title)) === no; })
+      .sort(function (a, b) { return String(b.canvaUpdated || b.updated || '').localeCompare(String(a.canvaUpdated || a.updated || '')); });
+  }
   function canvaGo(o) {
+    if (!(o && o.decided) && !(S.canva && S.canva.busy)) { var dup = sameNoDrafts(); if (dup.length) { overPick(dup); return; } }   // v4.12.101: one job, one design, every way in
     var c = cust(), cv = S.canva || (S.canva = {}); if (cv.busy) return;
     var tab = canvaBlankTab();   // v4.11.2: open on the click, so it is not a blocked pop-up
     var oldTab = cv.tabRef || null; cv.tabRef = tab;   // v4.12.100: the Canva tab this visit opened, to close on Start over
@@ -6099,13 +6131,13 @@
   var CANVA_WAKE = false;
   function canvaWakeOn() {   // v4.12.95: check Canva the moment the tab is back in view (hidden tabs' timers are slowed)
     if (CANVA_WAKE) return; CANVA_WAKE = true;
-    var wake = function () { if (document.visibilityState === 'visible' && CANVA_TIMER && S && S.screen === 'canva') canvaPollOnce(); };
+    var wake = function () { if (document.visibilityState === 'visible' && CANVA_TIMER && S && S.screen === 'canva') canvaPollOnce('wake'); };
     document.addEventListener('visibilitychange', wake); window.addEventListener('focus', wake);
   }
   function canvaPollStop() { if (CANVA_TIMER) { clearInterval(CANVA_TIMER); CANVA_TIMER = null; } }
-  function canvaPollOnce() {
+  function canvaPollOnce(why) {
     var cv = S.canva; if (!cv || !cv.job || S.screen !== 'canva' || cv.fetching) { if (!cv || S.screen !== 'canva') canvaPollStop(); return; }
-    canvaApi('/job/' + encodeURIComponent(cv.job.id)).then(function (j) { cv.job = j.job; if (j.job.status === 'exported' && j.job.exportedAt !== cv.seenExport) { cv.seenExport = j.job.exportedAt; canvaFetch(); } else { var el = document.querySelector('#' + MOUNT_ID + ' .am-cvstatus'); if (el) el.textContent = canvaStatusWord(); } }).catch(function () {});
+    canvaApi('/job/' + encodeURIComponent(cv.job.id)).then(function (j) { cv.job = j.job; if (j.job.status === 'exported' && j.job.exportedAt !== cv.seenExport) { cv.seenExport = j.job.exportedAt; cv.found = { here: why !== 'wake' && hereNow(), gen: VIS.gen, why: why === 'wake' ? 'found on coming back' : hereNow() ? '' : 'found while away' }; canvaFetch(); } else { var el = document.querySelector('#' + MOUNT_ID + ' .am-cvstatus'); if (el) el.textContent = canvaStatusWord(); } }).catch(function () {});
   }
   function canvaStatusWord() { var cv = S.canva || {}, j = cv.job || {}; return j.status === 'exported' ? 'Exported ' + fmtDate(j.exportedAt) : 'Waiting for Canva’s Return button · checked ' + new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
   function canvaFetch() {
@@ -6127,6 +6159,8 @@
         cv.fetching = false; cv.fc = null; canvaPollStop(); S.screen = 'check'; render();
         var no = jobNoOf(S, S.shape), cB = cust();   // v4.12.63: the job announces itself before Check
         if (cv.quiet) { cv.quiet = false; jbmLog('none: Finish this ad', no); return; }   // v4.12.71: no trip to Canva, no moment
+        var fd = cv.found || { here: false, gen: -1, why: 'not found by a check' }; cv.found = null;   // v4.12.102: there when it came back, or no moment
+        if (!(fd.here && fd.gen === VIS.gen && hereNow())) { jbmLog('none: ' + (fd.why || 'you left or came back while it was fetched'), no); return; }
         if (!no) jbmLog('none: the job has no number');
         if (no) jobBackMoment(no, (cB ? cB.name + ' \u00b7 ' : '') + shapeLabel(S.shape).toLowerCase() + ' \u00b7 ' + fillW(JOB_WORDS.pages, { n: pages.length, s: pages.length === 1 ? '' : 's' }));
         else toast(pages.length > 1 ? fillW(PF_WORDS.back, { n: pages.length }) : 'The ad is back from Canva.', 'ok'); })
@@ -6793,6 +6827,8 @@
     var tab = o.noTab ? null : (o.tab || canvaBlankTab());   // v4.11.2 · v4.12.87: a tab opened on the click
     cv.busy = true; cv.err = ''; cv.existing = null; cv.what = null; cv.fromVersion = null; cv.copyNote = ''; cv.backNote = o.note || ''; cv.quiet = !!o.noTab; cv.resumed = !!o.noTab;   // v4.12.71 · v4.12.87: resumed shows the reminder on Check: Finish this ad is no trip to Canva
     var me = S; S.mode = 'canva'; S.shape = rec.shape || S.shape || 'banner'; S.screen = 'canva'; render();
+    var cpy = ((A.drafts && A.drafts.list) || []).filter(function (x) { return x.copiedFrom && x.copiedFrom === rec.designId; })[0];   // v4.12.101: a copy of this approved ad is already in Canva: open it again, make no other
+    if (cpy) rec = Object.assign({}, rec, { designId: cpy.designId, jobNo: cpy.jobNo || rec.jobNo });
     var dr = ((A.drafts && A.drafts.list) || []).filter(function (x) { return x.designId === rec.designId; })[0] || {};   // v4.12.70: the In Canva record knows the design's number
     var frozen = versionApproved(v, S.shape), had = frozen ? '' : (rec.jobNo || jobNoOfName(v && adNameNow(v.id, v.name)) || jobNoOfName(rec.title) || dr.jobNo || jobNoOfName(dr.title));   // v4.12.63: a fix keeps its number; an approved ad's copy is a new job
     S.jobNos = S.jobNos || {}; if (had) S.jobNos[S.shape] = had;
@@ -7964,9 +8000,9 @@
       case 'saveBack': { var fromSv = S.saving && S.saving.from; S.saving = null; S.screen = fromSv || 'save'; render(); break; }   // v4.12.8: back to the screen before Save
       case 'cvTick': { var cvk = t.getAttribute('data-v'); canvaTicked(); S.canva.ticks[cvk] = !S.canva.ticks[cvk]; render(); } break;   // v4.11.0
       case 'cvCopy': { var ctx0 = canvaWordsText(); (navigator.clipboard ? navigator.clipboard.writeText(ctx0) : Promise.reject()).then(function () { toast(CANVA_WORDS.copied, 'ok'); }, function () { toast('Could not copy. Select the list and copy it by hand.', 'err'); }); } break;
-      case 'cvGo': if (S.canva && cvHas(S.canva) && !S.canva.busy) overPick(); else canvaGo(); break;   // v4.12.94: Start over asks
+      case 'cvGo': if (S.canva && cvHas(S.canva) && !S.canva.busy) overPick(); else canvaGo(); break;   // v4.12.94: Start over asks (v4.12.101: canvaGo also asks when the number has a design on the Task list)
       case 'cvOpen': if (S.canva && S.canva.editUrl) window.open(S.canva.editUrl, '_blank'); break;
-      case 'cvFetch': canvaFetch(); break;
+      case 'cvFetch': if (S.canva) S.canva.found = { here: true, gen: VIS.gen, why: '' }; canvaFetch(); break;   // v4.12.102: you pressed it, so you are here
       case 'cvAsk': canvaAsk(); break;
       case 'cvAgain': if (S.canva && S.canva.editUrl) { S.canva.quiet = false; S.screen = 'canva'; S.canva.seenExport = S.canva.job && S.canva.job.exportedAt; render(); window.open(S.canva.editUrl, '_blank'); canvaPollStart(); } break;
       case 'cvSave': canvaSave(); break;
