@@ -5788,7 +5788,7 @@
   function canvaGo() {
     var c = cust(), cv = S.canva || (S.canva = {}); if (cv.busy) return;
     var tab = canvaBlankTab();   // v4.11.2: open on the click, so it is not a blocked pop-up
-    cv.busy = true; cv.err = ''; cv.pdfErr = ''; cv.busyWord = CANVA_WORDS.going; render();
+    cv.busy = true; cv.err = ''; cv.pdfErr = ''; cv.resumed = false; cv.busyWord = CANVA_WORDS.going; render();
     var ticked = canvaTicked(), pieces = [], links = [];
     ticked.forEach(function (p, i) { if (p.img) pieces.push({ name: (c.name + ' - ' + p.label + '.png').replace(/[^\w .()\-]+/g, '-'), dataUrl: canvaDataUrl(p.img) }); else if (p.url) links.push(p.url); });
     var taUrl = location.origin + location.pathname + '#ads';
@@ -5999,7 +5999,7 @@
     var fcHead = '<div class="am-fch"><b>Final check</b><span>' + (fc.issues ? (fc.issues.length ? fc.issues.length + ' thing' + (fc.issues.length > 1 ? 's' : '') + ' to look at' : 'The second look found nothing') : 'Look at it on a phone; ask for a second look if you like') + '</span>' +
       (fc.busy ? '<span class="am-note">Asking for a second look…</span>' : '<button type="button" class="am-btn2 ix-ai-btn ix-ai-btn--quiet" data-act="cvAsk">' + (fc.asked ? 'Ask again' : 'Ask for a second look') + '</button>') + '</div>' + (fc.err ? '<div class="am-err">' + esc(fc.err) + '</div>' : '') +
       (fc.issues && fc.issues.length ? '<div class="am-fclist">' + fc.issues.map(function (q) { return '<div class="am-fc"><span class="am-flag warn" style="background:#FBF3DF !important">Second look</span><span class="tx">' + esc(q) + '</span></div>'; }).join('') + '</div>' : '');
-    if (cv.quiet && S.screen === 'check') fcHead += '<div class="am-card am-cvback">' + esc(fillW(WP_WORDS.resumed, { no: (S.jobNos && S.jobNos[S.shape]) || 'This ad' })) + '</div>';   // v4.12.87: Finish this ad, the reminder
+    if (cv.resumed && S.screen === 'check') fcHead += '<div class="am-card am-cvback">' + esc(fillW(WP_WORDS.resumed, { no: (S.jobNos && S.jobNos[S.shape]) || 'This ad' })) + '</div>';   // v4.12.87: Finish this ad, the reminder
     if (cv.job && cv.job.wordsPage) fcHead += '<div class="am-srcl">' + esc(WP_WORDS.checkNote) + '</div>';   // v4.12.78
     if (cvMulti()) { vCheckProofs(fcHead); return; }   // v4.12.56: two or more Canva pages
     var fin = finMode() && !cv.existing;   // v4.12.80: the finished-ad path
@@ -6642,7 +6642,7 @@
     var c = cust(), cv = S.canva || (S.canva = {}); if (cv.busy) return;
     o = o || {};
     var tab = o.noTab ? null : (o.tab || canvaBlankTab());   // v4.11.2 · v4.12.87: a tab opened on the click
-    cv.busy = true; cv.err = ''; cv.existing = null; cv.what = null; cv.fromVersion = null; cv.copyNote = ''; cv.backNote = o.note || ''; cv.quiet = !!o.noTab;   // v4.12.71: Finish this ad is no trip to Canva
+    cv.busy = true; cv.err = ''; cv.existing = null; cv.what = null; cv.fromVersion = null; cv.copyNote = ''; cv.backNote = o.note || ''; cv.quiet = !!o.noTab; cv.resumed = !!o.noTab;   // v4.12.71 · v4.12.87: resumed shows the reminder on Check: Finish this ad is no trip to Canva
     var me = S; S.mode = 'canva'; S.shape = rec.shape || S.shape || 'banner'; S.screen = 'canva'; render();
     var dr = ((A.drafts && A.drafts.list) || []).filter(function (x) { return x.designId === rec.designId; })[0] || {};   // v4.12.70: the In Canva record knows the design's number
     var frozen = versionApproved(v, S.shape), had = frozen ? '' : (rec.jobNo || jobNoOfName(v && adNameNow(v.id, v.name)) || jobNoOfName(rec.title) || dr.jobNo || jobNoOfName(dr.title));   // v4.12.63: a fix keeps its number; an approved ad's copy is a new job
