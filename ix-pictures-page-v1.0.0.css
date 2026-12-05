@@ -1,0 +1,52 @@
+/* ix-pictures-page-v1.0.0.css
+   INBXIFY · "Send us your pictures" · the customer's page (www.inbxify.com/review?p=<token>).
+   v1.0.0 (5 Dec 2026, Ad Maker Build S11d). Only what this page adds to the shared parts (ix-adform-v1.0.0.css): the drop
+   area, the file cards (one row of equal cards, four across on a desktop, two on a tablet, one on a phone; every card the
+   same anatomy and height; the picture shown whole, never cropped), the three choices (our guess: dashed edge; confirmed:
+   filled), and the name row with Cancel and Send. Uses the --af-* colours of ix-adform. Companion JS: ix-pictures-page-v1.0.0.js. */
+.ixaf .ixpp-drop{border:2px dashed var(--af-field);background:var(--af-ground);padding:26px;display:flex;flex-direction:column;align-items:center;gap:10px;color:var(--af-muted);text-align:center;transition:background .12s,border-color .12s}
+.ixaf .ixpp-drop.is-on{border-color:var(--af-btn);background:var(--af-ground-2)}
+.ixaf .ixpp-lead{font-size:var(--ix-fs-15);color:var(--af-ink)}
+.ixaf .ixpp-hint{font-size:var(--ix-fs-12-5);color:var(--af-muted)}
+.ixaf .ixpp-narrow{display:none}
+.ixaf .ixpp-none{margin:0;color:var(--af-muted);font-size:var(--ix-fs-14)}
+.ixaf .ixpp-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.ixaf .ixpp-card{border:1px solid var(--af-rule);display:flex;flex-direction:column;background:var(--af-paper);min-width:0}
+.ixaf .ixpp-card.is-open{border-color:var(--af-red)}
+.ixaf .ixpp-stage{height:150px;background:var(--af-rule-soft);display:flex;align-items:center;justify-content:center;position:relative;padding:8px}
+.ixaf .ixpp-stage img{display:block;max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
+.ixaf .ixpp-ext{font-family:'Josefin Sans',system-ui,sans-serif;font-weight:700;letter-spacing:2px;font-size:var(--ix-fs-15);color:var(--af-muted);border:1px solid var(--af-field);padding:10px 14px;background:var(--af-paper)}
+.ixaf .ixpp-x{position:absolute;top:6px;right:6px;width:30px;height:30px;border:0;background:var(--ix-white);color:var(--ix-text-mid);font-size:var(--ix-fs-17);line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.ixaf .ixpp-body{padding:10px 10px 12px;display:flex;flex-direction:column;gap:8px;flex:1}
+.ixaf .ixpp-fname{font-size:var(--ix-fs-12-5);color:var(--af-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ixaf .ixpp-st{min-height:38px;display:flex;align-items:flex-start}
+.ixaf .ixpp-st .ixaf-state{font-size:var(--ix-fs-12);line-height:1.35;align-items:flex-start}.ixaf .ixpp-st .ixaf-state svg{margin-top:1px}
+.ixaf .ixpp-picks{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.ixaf .ixpp-pick{height:36px;border:1px solid var(--af-field);background:var(--af-paper);color:var(--af-ink);font-size:var(--ix-fs-12-5);cursor:pointer;padding:0 2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ixaf .ixpp-pick.is-guess{border:2px dashed var(--af-btn);color:var(--af-btn);font-weight:600}
+.ixaf .ixpp-pick.is-on{border-color:var(--af-btn);background:var(--af-btn);color:var(--af-btn-ink);font-weight:600}
+.ixaf .ixpp-pick:disabled{opacity:.45;cursor:default}
+.ixaf .ixpp-fields{display:flex;flex-direction:column;gap:6px;min-height:104px}
+.ixaf .ixpp-fields .ixaf-lab{margin:0;font-size:var(--ix-fs-11-5)}
+.ixaf .ixpp-fields .ixaf-in{height:34px;font-size:var(--ix-fs-13);margin-top:2px}
+.ixaf .ixpp-nothing{margin:0;font-size:var(--ix-fs-12-5);color:var(--af-ink-2)}
+.ixaf .ixpp-last{display:flex;flex-direction:column;gap:12px}
+.ixaf .ixpp-who{max-width:520px}
+.ixaf .ixpp-send{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.ixaf .ixpp-what{flex:1 1 260px;min-width:0}
+.ixaf .ixpp-acts{display:flex;gap:10px}
+@media (max-width:900px){.ixaf .ixpp-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){
+ .ixaf .ixpp-wide{display:none}.ixaf .ixpp-narrow{display:inline}
+ .ixaf .ixpp-drop{border:0;background:transparent;padding:0;gap:8px}
+ .ixaf .ixpp-drop>svg{display:none}
+ .ixaf .ixpp-drop .ixaf-btn{width:100%}
+ .ixaf .ixpp-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+ .ixaf .ixpp-stage{height:180px}
+ .ixaf .ixpp-x{width:44px;height:44px;font-size:var(--ix-fs-19)}
+ .ixaf .ixpp-pick{height:44px;font-size:var(--ix-fs-13)}
+ .ixaf .ixpp-fields{min-height:0}
+ .ixaf .ixpp-fields .ixaf-in{height:44px;font-size:var(--ix-fs-15)}
+ .ixaf .ixpp-who{max-width:none}
+ .ixaf .ixpp-acts{display:grid;grid-template-columns:1fr 2fr;width:100%}
+}
