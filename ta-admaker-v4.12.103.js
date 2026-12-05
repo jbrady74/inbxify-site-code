@@ -1,4 +1,6 @@
-/* ta-admaker-v4.12.102.js
+/* ta-admaker-v4.12.103.js
+   v4.12.103 (5 Dec 2026, Ad Maker Build S13) — CSS stays v4.12.25. v4.12.102 with its version line fixed: v4.12.102 still
+     said 4.12.101 on screen (Jeff, 5 Dec). Nothing else changed.
    v4.12.102 (5 Dec 2026, Ad Maker Build S13 · Test T3) — CSS stays v4.12.25. Built on v4.12.101. THE BACK-FROM-CANVA
      MOMENT PLAYS ONLY IF YOU ARE THERE WHEN THE AD COMES BACK (Jeff, 5 Dec, ruling; replaces v4.12.68, .72 and .73,
      which held the moment until you returned). "If I'm there, if I get it, awesome. If not, no big deal." The moment
@@ -1667,7 +1669,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.101', CSS_FILE = 'ta-admaker-v4.12.25.css';
+  var VERSION = '4.12.103', CSS_FILE = 'ta-admaker-v4.12.25.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.3 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
