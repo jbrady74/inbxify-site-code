@@ -91,9 +91,9 @@
   function fields(f) {
     var k = esc(f.key);
     if (f.state !== 'ready' || !f.kind) return '';
-    if (f.kind === 'person') return '<label class="ixaf-lab">' + esc(W.pname) + '<input class="ixaf-in' + (f.pname ? ' chg' : '') + '" data-f="pname" data-k="' + k + '" maxlength="' + LIM.name + '" value="' + esc(f.pname) + '" autocomplete="off"></label>' +
-      '<label class="ixaf-lab">' + esc(W.pjob) + '<input class="ixaf-in' + (f.pjob ? ' chg' : '') + '" data-f="pjob" data-k="' + k + '" maxlength="' + LIM.job + '" value="' + esc(f.pjob) + '" autocomplete="off"></label>';
-    if (f.kind === 'picture') return '<label class="ixaf-lab">' + esc(W.label) + '<input class="ixaf-in' + (f.label ? ' chg' : '') + '" data-f="label" data-k="' + k + '" maxlength="' + LIM.label + '" value="' + esc(f.label) + '" autocomplete="off"></label>';
+    if (f.kind === 'person') return '<label class="ixaf-lab">' + esc(W.pname) + '<input class="ixaf-in' + (f.typed && f.typed.pname ? ' chg' : '') + '" data-f="pname" data-k="' + k + '" maxlength="' + LIM.name + '" value="' + esc(f.pname) + '" autocomplete="off"></label>' +
+      '<label class="ixaf-lab">' + esc(W.pjob) + '<input class="ixaf-in' + (f.typed && f.typed.pjob ? ' chg' : '') + '" data-f="pjob" data-k="' + k + '" maxlength="' + LIM.job + '" value="' + esc(f.pjob) + '" autocomplete="off"></label>';
+    if (f.kind === 'picture') return '<label class="ixaf-lab">' + esc(W.label) + '<input class="ixaf-in' + (f.typed && f.typed.label ? ' chg' : '') + '" data-f="label" data-k="' + k + '" maxlength="' + LIM.label + '" value="' + esc(f.label) + '" autocomplete="off"></label>';
     return '<p class="ixpp-nothing">' + esc(W.logoNote) + '</p>';
   }
   function card(f) {
@@ -138,7 +138,7 @@
       h += A.title(W.h1, fill(W.sub, { customer: D.customer || '', first: f, company: p.company || '' })) + A.help(W.helpK, W.help, p.instructions || '');
       h += A.section({ n: 1, title: W.s1, body: '<div class="ixpp-drop' + (dragOn ? ' is-on' : '') + '" id="ixpp-drop">' +
         '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>' +
-        '<span class="ixpp-wide">' + esc(dragOn ? W.dropHere : W.drop) + '</span><button type="button" class="ixaf-btn" id="ixpp-choose"><span class="ixpp-wide">' + esc(W.choose) + '</span><span class="ixpp-narrow">' + esc(W.choosePhone) + '</span></button>' +
+        '<span class="ixpp-wide ixpp-lead">' + esc(dragOn ? W.dropHere : W.drop) + '</span><button type="button" class="ixaf-btn" id="ixpp-choose"><span class="ixpp-wide">' + esc(W.choose) + '</span><span class="ixpp-narrow">' + esc(W.choosePhone) + '</span></button>' +
         '<span class="ixpp-hint"><span class="ixpp-wide">' + esc(W.s1sub) + '</span><span class="ixpp-narrow">' + esc(W.s1subPhone) + '</span></span></div>' });
       h += A.section({ n: 2, title: W.s2, aside: n ? plural(n) : '', body: n ? '<div class="ixpp-grid">' + files.map(card).join('') + '</div>' : '<p class="ixpp-none">' + esc(W.none) + '</p>' });
       h += A.section({ n: 3, title: fill(W.s3, { first: f }), note: W.s3note, labelFor: 'ixpp-note', body: '<textarea id="ixpp-note" class="ixaf-in' + (note ? ' chg' : '') + '" rows="3" maxlength="' + LIM.note + '">' + esc(note) + '</textarea>' });
@@ -232,7 +232,7 @@
       var t = e.target, d = t.dataset || {};
       if (t.id === 'ixpp-who') { who = t.value; t.classList.toggle('chg', !!who); repaintSend(); return; }
       if (t.id === 'ixpp-note') { note = t.value; t.classList.toggle('chg', !!note); return; }
-      if (d.f && d.k) { var f = find(d.k); if (!f) return; f[d.f] = t.value; f.ok = true; t.classList.toggle('chg', !!t.value); repaintCard(f); }
+      if (d.f && d.k) { var f = find(d.k); if (!f) return; f[d.f] = t.value; f.ok = true; (f.typed = f.typed || {})[d.f] = true; t.classList.add('chg'); repaintCard(f); }
     });
     root.addEventListener('error', function (e) { var t = e.target; if (t && t.tagName === 'IMG' && t.dataset.imgk) { var f = find(t.dataset.imgk); if (f) { f.url = ''; var ext = (String(f.name).match(/\.([a-z0-9]{2,5})$/i) || [, 'file'])[1].toUpperCase(); var s = document.createElement('span'); s.className = 'ixpp-ext'; s.textContent = ext; t.replaceWith(s); } } }, true);
     var over = function (e) { if (page !== 'open' || !e.dataTransfer || Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') < 0) return; e.preventDefault(); if (!dragOn) { dragOn = true; var z = root.querySelector('#ixpp-drop'); if (z) z.classList.add('is-on'); } };

@@ -79,7 +79,7 @@
     notOpened: 'link not opened yet', opened: 'link opened {d}', emailed: 'emailed to {to} {d}', lastOff: 'The last link was turned off {d}.',
     off: 'Turn off this link', offAsk: 'Turn off the pictures link for {c}? It stops working at once. You can make a new one later.', offDone: 'The pictures link is off.',
     email: 'Send email', emailAgain: 'Email it again', to: 'To', subject: 'Subject', message: 'Message', sendMail: 'Send email', sending: 'Sending…',
-    fromLine: 'Goes in {from}’s name, as approval emails do. Replies go to {reply}.', noReply: 'Goes in {from}’s name. PUBLISHERS has no Business Email, so replies go to inbxify.',
+    fromLine: 'From: {from}, as approval emails go. Replies go to {reply}.', noReply: 'From: {from}. PUBLISHERS has no Business Email, so replies go to inbxify.',
     mailed: 'Email sent to {to}.', lastSend: 'Last sent {d} by {who}: {n}', failedPart: ' ({f} did not arrive)', noteFor: 'Their note: ',
     waiting: 'Sent headshot waiting', offerH: 'They sent a new headshot for {n}', useSent: 'Use the sent headshot instead', keepOld: 'Keep this one', used: 'The sent headshot is on {n} now.', kept2: 'Kept the headshot {n} had.'
   };
@@ -225,6 +225,7 @@
     h += '</div>';
     if (T.open) h += editor(T);
     T.el.innerHTML = h + '</div>';
+    Array.prototype.forEach.call(T.el.querySelectorAll('textarea[data-m]'), fit);   // v1.0.6: the message box shows all its words
   }
   function grp(k, body) { return '<div class="ixpc-grp"><b class="ixpc-k">' + esc(k) + '</b><div class="ixpc-strip">' + body + '</div></div>'; }
   function tile(T, kind, id, url, name, sub, src) {   // v1.0.6: src 'sent' | 'site' → where it came from
@@ -260,7 +261,7 @@
   function onInput(T, e) {
     var t = e.target;
     if (t.hasAttribute('data-e')) { T.edits[t.getAttribute('data-e')] = t.value; if (e.type === 'change') draw(T); return; }
-    if (t.hasAttribute('data-m')) { if (T.mail) { T.mail[t.getAttribute('data-m')] = t.value; t.classList.toggle('is-changed', t.value !== T.mail['_' + t.getAttribute('data-m')]); if (t.tagName === 'TEXTAREA') t.rows = rowsFor(t.value); } return; }   // v1.0.6: the message box grows, never scrolls
+    if (t.hasAttribute('data-m')) { if (T.mail) { T.mail[t.getAttribute('data-m')] = t.value; t.classList.toggle('is-changed', t.value !== T.mail['_' + t.getAttribute('data-m')]); if (t.tagName === 'TEXTAREA') fit(t); } return; }   // v1.0.6: the message box grows, never scrolls
     if (t.hasAttribute('data-e2')) { var o = T.edits[T.open] || (T.edits[T.open] = {}); o[t.getAttribute('data-e2')] = t.value; if (e.type === 'change' || t.tagName === 'SELECT') draw(T); }
   }
   function onClick(T, e) {
@@ -389,6 +390,7 @@
   }
   function offerFor(T, personId) { return ((T.pics && T.pics.kept) || []).filter(function (k) { return k.offerPersonId === personId && k.offerStatus === 'open'; })[0] || null; }
   function day(iso) { try { return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); } catch (e) { return ''; } }
+  function fit(t) { t.style.height = 'auto'; t.style.height = (t.scrollHeight + 4) + 'px'; }
   function rowsFor(v) { return Math.max(4, String(v || '').split('\n').length + 1); }
   function picsBox(T) {
     var P = T.pics, c = T.o.customerName || 'this customer', h = '<div class="ixpc-pics"><div class="ixpc-pics-h"><b>' + W.own + '</b> <span class="ixpc-muted">\u00b7 ' + esc(fill(W.ownSub, { c: c })) + '</span></div>';

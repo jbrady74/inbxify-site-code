@@ -6,7 +6,7 @@
    filled), and the name row with Cancel and Send. Uses the --af-* colours of ix-adform. Companion JS: ix-pictures-page-v1.0.0.js. */
 .ixaf .ixpp-drop{border:2px dashed var(--af-field);background:var(--af-ground);padding:26px;display:flex;flex-direction:column;align-items:center;gap:10px;color:var(--af-muted);text-align:center;transition:background .12s,border-color .12s}
 .ixaf .ixpp-drop.is-on{border-color:var(--af-btn);background:var(--af-ground-2)}
-.ixaf .ixpp-drop .ixpp-wide:first-of-type{font-size:var(--ix-fs-15);color:var(--af-ink)}
+.ixaf .ixpp-lead{font-size:var(--ix-fs-15);color:var(--af-ink)}
 .ixaf .ixpp-hint{font-size:var(--ix-fs-12-5);color:var(--af-muted)}
 .ixaf .ixpp-narrow{display:none}
 .ixaf .ixpp-none{margin:0;color:var(--af-muted);font-size:var(--ix-fs-14)}
