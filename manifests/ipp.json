@@ -19,8 +19,10 @@
     "ipp-shell-v1.22.css",
     "ipp-picker-v1.43.css",
     "ix-ai-v1.3.1.css",
+    "ix-ai-studio-v1.0.4.css",
+    "ix-save-rail-v1.0.3.css",
     "ipp-publish-v2.30.css",
-    "ipp-words-v1.0.5.css",
+    "ipp-words-v1.1.0.css",
     "ipp-revenue-v1.6.9.css",
     "ipp-layout-v1.0.28.css",
     "ix-buttons-v1.0.7.css"
@@ -36,7 +38,9 @@
     "ipp-revenue-v1.10.5.js",
     "ipp-layout-v1.0.63.js",
     "ix-ai-v1.5.0.js",
-    "ipp-words-v1.2.4.js",
+    "ix-ai-studio-v1.0.4.js",
+    "ix-save-rail-v1.0.3.js",
+    "ipp-words-v1.3.0.js",
     "ipp-publish-v2.88.js"
   ]
 }

@@ -1,6 +1,6 @@
 {
-  "about": "The AI studio's platform defaults (ASF Rethink B1, HC-P-B1-1 to HC-P-B1-4). Read by ix-ai-studio from the same commit as the script. A title overrides a field's standing instruction in ix-content (D1 table ai_standing); everything else here is platform-wide. Change a value by editing this file in a PR; no code changes. B2 (4 Dec 2026) added nouns (the word the prompt uses for each asset type) and fields.article.caption, whose max is a soft aim for the studio only, since MEDIA Caption has no limit on record (HC-P-B2-1, HC-P-B2-2), and fields.event.eventDescription, whose limit comes from config/field-limits.json (HC-P-B2-3).",
-  "nouns": { "article": "article", "event": "event listing" },
+  "about": "The AI studio's platform defaults (ASF Rethink B1, HC-P-B1-1 to HC-P-B1-4). Read by ix-ai-studio from the same commit as the script. A title overrides a field's standing instruction in ix-content (D1 table ai_standing); everything else here is platform-wide. Change a value by editing this file in a PR; no code changes. B2 (4 Dec 2026) added nouns (the word the prompt uses for each asset type) and fields.article.caption, whose max is a soft aim for the studio only, since MEDIA Caption has no limit on record (HC-P-B2-1, HC-P-B2-2), and fields.event.eventDescription, whose limit comes from config/field-limits.json (HC-P-B2-3). IPP Words Redesign S1 (5 Dec 2026) added nouns.newsletter and fields.newsletter: the six Words parts. Each part's job is the rule the AI follows for that part ({mid} becomes the middle-of-the-page positions); its standing is the platform default voice, which a title overrides in ix-content (asset type newsletter). The ranges stay on the Data Worker (words.ranges).",
+  "nouns": { "article": "article", "event": "event listing", "newsletter": "newsletter issue" },
   "model": "claude-sonnet-4-6",
   "maxTokens": 3000,
   "attemptsPerCall": 2,
@@ -56,6 +56,44 @@
         "label": "Event description",
         "job": "the description of a local event, shown on the event's page and in the newsletter's event listings. It tells a reader what happens, when and where, who it is for, and what it costs or how to sign up, when the event page says.",
         "standing": "Plain and inviting. Lead with what happens. Keep every date, time, place, price and sign-up step exactly as the event page gives it."
+      }
+    },
+    "newsletter": {
+      "subject": {
+        "label": "Subject line",
+        "short": "Subject",
+        "job": "What the inbox shows as the subject. Name two or three items, not one; the first 35 characters carry the hook, because phones cut it there. At least one option names the community (from the newsletter name). Each option leads with a different item. If an article introduces local people (a neighbour profile, often in a Meet or Neighbors section), every option names it somewhere, not necessarily first. Sentence case: a capital on the first word and on proper names only.",
+        "standing": "Warm and neighbourly, in the publisher's voice: plain English, always positive, speaking to local readers."
+      },
+      "preview": {
+        "label": "Preview text",
+        "short": "Preview",
+        "job": "The grey line after the subject in the inbox; it finishes the subject’s thought. It names only items the subject does not name at all: no item, person, place or topic from the subject appears in it, not even reworded. Catchy and specific. Each option leads with a different item. Sentence case: a capital on the first word and on proper names only.",
+        "standing": "Warm and neighbourly, in the publisher's voice: plain English, always positive, speaking to local readers."
+      },
+      "title": {
+        "label": "Greeting title",
+        "short": "Title",
+        "job": "A heading over the greeting; it prints in the masthead. Sentence case, no colon, no item the subject led with.",
+        "standing": "Warm and neighbourly, in the publisher's voice: plain English, always positive, speaking to local readers."
+      },
+      "supershort": {
+        "label": "Short greeting",
+        "short": "Short",
+        "job": "One sentence under the masthead in the email. Name one or two items the subject and preview did not lead with.",
+        "standing": "Warm and neighbourly, in the publisher's voice: plain English, always positive, speaking to local readers."
+      },
+      "paragraph": {
+        "label": "Greeting paragraph",
+        "short": "Paragraph",
+        "job": "The greeting on the web page. Open with an item from the middle of the page (positions {mid}), then the feature, then community news and one event, as the facts allow. Name the writers only when given. End with “Enjoy.”",
+        "standing": "Warm and neighbourly, in the publisher's voice: plain English, always positive, speaking to local readers."
+      },
+      "closing": {
+        "label": "Closing",
+        "short": "Closing",
+        "job": "The last line before the footer: a variation on “That’s all for this week” plus one sentence tied to the season or the date. Nothing about any article.",
+        "standing": "Warm and neighbourly, in the publisher's voice: plain English, always positive, speaking to local readers."
       }
     }
   }
