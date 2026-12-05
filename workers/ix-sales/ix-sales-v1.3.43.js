@@ -1,6 +1,14 @@
-// ix-sales-v1.3.42.js
+// ix-sales-v1.3.43.js
 // INBXIFY · Cloudflare Worker · ix-sales
 //
+// v1.3.43 (5 Dec 2026, Ad Maker Build S11c; replaces v1.3.42 before its night ran) — THE CATCH-UP CANNOT GET STUCK ON ONE SITE.
+//   Jeff asked what stops tonight's run from getting stuck. Two changes:
+//   · Before each read the customer is marked "failed: the read started at <time> and did not finish". The read's own
+//     outcome replaces that mark. So a site that hangs until Cloudflare ends the run is not tried again in the next run;
+//     it shows on the Pieces tab as failed, with Read their website again.
+//   · CATCHUP_BUDGET_MS is 6 minutes (was 8): no new read starts after 6 minutes, so a read in progress (a minute or two)
+//     ends before the next run starts 10 minutes after this one, and two runs never read the same customer at once.
+//   HARDCODING: HC-P-AMS11C-1 CATCHUP_BUDGET_MS 6 minutes. Nothing else changed.
 // v1.3.42 (5 Dec 2026, Ad Maker Build S11c) — ONE NIGHT'S CATCH-UP OF CUSTOMER WEBSITES, THEN NOTHING. Ruled (Jeff, 5 Dec): the
 //   Clients list holds views of the list only, so the "Website pictures" view and its button go (client-manager v1.4.24);
 //   every existing customer's website is read once, overnight, 1 to 5 am Eastern on 6 Dec, and the catch-up is then removed.
@@ -702,10 +710,10 @@
 //           month falls back to the calendar month end.
 // ============================================================
 
-const VERSION = '1.3.42';
+const VERSION = '1.3.43';
 const CATCHUP_CRON = '*/10 6-9 * * *';                         // HC-P-AMS11C-1 · 1:00–4:50 am Eastern
 const CATCHUP_UNTIL = '2026-12-06T10:00:00Z';                   // HC-P-AMS11C-1 · tonight only
-const CATCHUP_BUDGET_MS = 8 * 60 * 1000;                        // HC-P-AMS11C-1 · per run, under the 10-minute gap
+const CATCHUP_BUDGET_MS = 6 * 60 * 1000;                        // HC-P-AMS11C-1 · v1.3.43: no new read after 6 min of a run
 // v1.3.16 the obligations table sections, in order (HC-P-PP14-1)
 const SECTIONS = [{ key: 'needs', label: 'Needs you' }, { key: 'running', label: 'Running now' }, { key: 'later', label: 'Starting later' }, { key: 'ended', label: 'Ended' }];
 // v1.3.7 · CUSTOMERS slugs that make up a customer's brand record (HC-P-AMB1-1)
@@ -3218,7 +3226,10 @@ async function findsCatchup(run) {
       .sort((a, b) => String(fd(a).name || '').localeCompare(String(fd(b).name || '')));
     for (const c of todo) {
       if (Date.now() - t0 > CATCHUP_BUDGET_MS) { left++; continue; }
-      try { const r = await findReadOne(run, sc, c); read++; console.log('[ix-sales] catch-up ' + String(fd(c).name || c.id) + ': ' + r.status + (r.added ? ', ' + r.added + ' to check' : '') + (r.error ? ' (' + r.error + ')' : '')); }
+      try {
+        await db.prepare('INSERT INTO site_reads (customer_id, publisher_id, site_url, read_at, status, error, pages_json, found, added) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0) ON CONFLICT (customer_id) DO UPDATE SET status = excluded.status, error = excluded.error, read_at = excluded.read_at')
+          .bind(c.id, pub, String(brandOf(fd(c)).website || '').trim(), new Date().toISOString(), 'failed', 'The read started at ' + new Date().toISOString() + ' and did not finish.', '[]').run();   // v1.3.43
+        const r = await findReadOne(run, sc, c); read++; console.log('[ix-sales] catch-up ' + String(fd(c).name || c.id) + ': ' + r.status + (r.added ? ', ' + r.added + ' to check' : '') + (r.error ? ' (' + r.error + ')' : '')); }
       catch (e) { console.log('[ix-sales] catch-up ' + String(fd(c).name || c.id) + ' failed: ' + ((e && e.message) || e)); }
     }
   }
