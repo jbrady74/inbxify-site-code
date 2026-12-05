@@ -1,6 +1,12 @@
-/* ta-intake-manager-v3.0.8.js
+/* ta-intake-manager-v3.0.10.js
    ============================================================
-   ta-intake-manager-v3.0.8.js
+   ta-intake-manager-v3.0.10.js
+   v3.0.10 (5 Dec 2026, Ad Maker Build S12): the MEDIA row's customer field is slug customer-2 (seen in /intake, 5 Dec);
+     v3.0.9 read "customer" and never found it. Reads customer-2 first, then customer. Nothing else changed.
+   v3.0.9 (5 Dec 2026, Ad Maker Build S12): an Ad bundle hands Ad Maker the picture's own name (the MEDIA row's
+     original-filename, else its name without the trailing Uploadcare id) and, when the MEDIA row has a customer,
+     that customer, so the Picture step reads "IMG___TEST 001.png", not "Picture from a link", and Start skips the
+     customer pick. Nothing else changed.
    v3.0.8 (5 Dec 2026, Ad Maker Build S12 · build C): with Ad picked, the create cascade's button reads
      "Continue to Ad Maker →" and its line "Ready — will open Ad Maker with the first picture as the finished ad",
      since v3.0.7 sends an Ad bundle to Ad Maker, not the asset form. Nothing else changed.
@@ -521,7 +527,7 @@
 (function () {
   'use strict';
 
-  var FILE_VERSION = '3.0.8';
+  var FILE_VERSION = '3.0.10';
   var DEBUG        = false;
 
   // ─── Scenario I config (unchanged from v1.0.1) ───
@@ -1534,7 +1540,9 @@
       var pic = buildPrefilledMedia(mediaIds).filter(function (m) { return m.imageUrl; })[0];
       if (!pic) { flashCascadeStatus('Pick a picture for the ad first.', 'error'); return; }
       if (!window.TaAdMaker || typeof window.TaAdMaker.startFinished !== 'function') { flashCascadeStatus('Ad Maker is not loaded on this page.', 'error'); return; }
-      window.TaAdMaker.startFinished({ picture: pic.imageUrl });
+      var pr = (_findMediaById(pic.id) || {}).fieldData || {}, pc0 = pr['customer-2'] || pr.customer, pcust = Array.isArray(pc0) ? pc0[0] : pc0;   // v3.0.9 · v3.0.10: customer-2
+      var pname = String(pr['original-filename'] || pr.name || '').replace(/-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, '');
+      window.TaAdMaker.startFinished({ picture: { url: pic.imageUrl, name: pname }, custId: typeof pcust === 'string' ? pcust : '' });
       S.cascade = null; S.selectedIds = {}; renderCascadeAnchor();
       return;
     }
