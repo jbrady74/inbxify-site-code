@@ -1,6 +1,27 @@
-// ix-sales-v1.3.41.js
+// ix-sales-v1.3.43.js
 // INBXIFY · Cloudflare Worker · ix-sales
 //
+// v1.3.43 (5 Dec 2026, Ad Maker Build S11c; replaces v1.3.42 before its night ran) — THE CATCH-UP CANNOT GET STUCK ON ONE SITE.
+//   Jeff asked what stops tonight's run from getting stuck. Two changes:
+//   · Before each read the customer is marked "failed: the read started at <time> and did not finish". The read's own
+//     outcome replaces that mark. So a site that hangs until Cloudflare ends the run is not tried again in the next run;
+//     it shows on the Pieces tab as failed, with Read their website again.
+//   · CATCHUP_BUDGET_MS is 6 minutes (was 8): no new read starts after 6 minutes, so a read in progress (a minute or two)
+//     ends before the next run starts 10 minutes after this one, and two runs never read the same customer at once.
+//   HARDCODING: HC-P-AMS11C-1 CATCHUP_BUDGET_MS 6 minutes. Nothing else changed.
+// v1.3.42 (5 Dec 2026, Ad Maker Build S11c) — ONE NIGHT'S CATCH-UP OF CUSTOMER WEBSITES, THEN NOTHING. Ruled (Jeff, 5 Dec): the
+//   Clients list holds views of the list only, so the "Website pictures" view and its button go (client-manager v1.4.24);
+//   every existing customer's website is read once, overnight, 1 to 5 am Eastern on 6 Dec, and the catch-up is then removed.
+//   · A second cron trigger, CATCHUP_CRON "*/10 6-9 * * *" (UTC: every 10 minutes from 1:00 to 4:50 am Eastern), runs
+//     findsCatchup: for every publisher with titles, the customers with a website and no website read yet (as
+//     /finds/backfill picks them), one at a time, until about 8 minutes have passed in that run or none are left. Each
+//     read is the same as Read their website again (findReadOne): new pictures wait under To check on the Pieces tab; a
+//     site that refuses automated reads is recorded as such. Progress goes to the Worker's log ("[ix-sales] catch-up …").
+//   · After CATCHUP_UNTIL (6 Dec 2026, 10:00 UTC) the trigger does nothing, so a trigger left in place is harmless.
+//   · Any other cron is the daily sweep, as before.
+//   · GET /finds/summary (v1.3.41, only for the retired view) is gone.
+//   HARDCODING (provisional): HC-P-AMS11C-1 CATCHUP_CRON, CATCHUP_UNTIL, CATCHUP_BUDGET_MS 8 minutes. Retire: the next
+//   ix-sales version removes the catch-up.
 // v1.3.41 (5 Dec 2026, Ad Maker Build S11c · step 2) — WHERE EVERY CUSTOMER'S WEBSITE READ STANDS. Ruled (Jeff, 5 Dec): the
 //   Clients list gets a "Website pictures" view beside Brand colours (option A) that reads every customer's website.
 //   · GET /finds/summary?publisher= → { ok, customers: [{ id, name, site, read: { status, error, at, found, added } | null,
@@ -689,7 +710,10 @@
 //           month falls back to the calendar month end.
 // ============================================================
 
-const VERSION = '1.3.41';
+const VERSION = '1.3.43';
+const CATCHUP_CRON = '*/10 6-9 * * *';                         // HC-P-AMS11C-1 · 1:00–4:50 am Eastern
+const CATCHUP_UNTIL = '2026-12-06T10:00:00Z';                   // HC-P-AMS11C-1 · tonight only
+const CATCHUP_BUDGET_MS = 6 * 60 * 1000;                        // HC-P-AMS11C-1 · v1.3.43: no new read after 6 min of a run
 // v1.3.16 the obligations table sections, in order (HC-P-PP14-1)
 const SECTIONS = [{ key: 'needs', label: 'Needs you' }, { key: 'running', label: 'Running now' }, { key: 'later', label: 'Starting later' }, { key: 'ended', label: 'Ended' }];
 // v1.3.7 · CUSTOMERS slugs that make up a customer's brand record (HC-P-AMB1-1)
@@ -804,7 +828,6 @@ export default {
       if (p === '/ads/job-numbers/seed' && m === 'POST') return run.out(await jobSeed(run, await run.body()), 200);    // v1.3.35
       if (id[1] === 'ads' && id[3] === 'decide' && m === 'POST') return run.out(await decide(run, id[2], await run.body()), 200);   // v1.3.0
       if (p === '/finds' && m === 'GET') return run.out(await findsList(run, url), 200);                      // v1.3.37
-      if (p === '/finds/summary' && m === 'GET') return run.out(await findsSummary(run, url), 200);            // v1.3.41
       if (p === '/finds/read' && m === 'POST') return run.out(await findsRead(run, await run.body()), 200);   // v1.3.37
       if (p === '/finds/mark' && m === 'POST') return run.out(await findsMark(run, await run.body()), 200);          // v1.3.39
       if (p === '/people/create' && m === 'POST') return run.out(await peopleCreate(run, await run.body()), 200);   // v1.3.39
@@ -824,8 +847,9 @@ export default {
       return o({ ok: false, error: (e && e.message) || String(e), version: VERSION, meta: run ? run.meta() : null }, status);
     }
   },
-  async scheduled(event, env, ctx) {                                   // the daily sweep
+  async scheduled(event, env, ctx) {                                   // the daily sweep; v1.3.42: tonight's website catch-up
     const run = new Run(env, ctx, loadConfig(env), null);
+    if (event && event.cron === CATCHUP_CRON) { ctx.waitUntil(findsCatchup(run).catch(e => console.log('[ix-sales] catch-up failed: ' + ((e && e.message) || e)))); return; }
     ctx.waitUntil(sweep(run).catch(e => console.log('sweep failed: ' + ((e && e.message) || e))));
   },
 };
@@ -3187,24 +3211,30 @@ async function findsBackfill(run, b) {
   for (const c of todo.slice(0, max)) { const r = await findReadOne(run, sc, c); out.push({ customerId: c.id, name: String(fd(c).name || ''), status: r.status, added: r.added, error: r.error }); }
   return { ok: true, done: out, left: Math.max(0, todo.length - out.length) };
 }
-// v1.3.41 · every customer of the publisher with where its website read stands (the Clients list's Website pictures view)
-async function findsSummary(run, url) {
-  const sc = await scope(run, url.searchParams.get('publisher')), db = findDb(run);
-  const ids = await customerIds(run, sc);
-  const custs = (await run.listAll(run.cfg.collections.customers)).filter(c => ids.has(c.id) && !c.isArchived && !c.isDraft)
-    .sort((a, c2) => String(fd(a).name || '').localeCompare(String(fd(c2).name || '')));
-  const reads = new Map(((await db.prepare('SELECT * FROM site_reads WHERE publisher_id = ?').bind(sc.publisherId).all()).results || []).map(r => [r.customer_id, r]));
-  const wait = new Map(((await db.prepare("SELECT customer_id, COUNT(*) AS n FROM site_finds WHERE publisher_id = ? AND status = 'to-check' GROUP BY customer_id").bind(sc.publisherId).all()).results || []).map(r => [r.customer_id, Number(r.n) || 0]));
-  let toRead = 0, noSite = 0;
-  const customers = custs.map(c => {
-    const site = String(brandOf(fd(c)).website || '').trim(), r = reads.get(c.id);
-    if (!site) noSite++; else if (!r) toRead++;
-    return { id: c.id, name: String(fd(c).name || ''), site, waiting: wait.get(c.id) || 0,
-      read: r ? { status: r.status, error: r.error || '', at: r.read_at, found: r.found || 0, added: r.added || 0 } : null };
-  });
-  return { ok: true, customers, toRead, noSite };
+// v1.3.42 · tonight's catch-up: every publisher's customers with a website and no read yet, one at a time, within the budget
+async function findsCatchup(run) {
+  if (Date.now() > Date.parse(CATCHUP_UNTIL)) { console.log('[ix-sales] catch-up: past ' + CATCHUP_UNTIL + ', nothing to do.'); return; }
+  const t0 = Date.now(), db = findDb(run), C = run.cfg.collections;
+  const pubs = [...new Set((await run.listAll(C.titles)).filter(t => !t.isArchived).map(t => refId(fd(t)[JOIN.ta.publisher])).filter(Boolean))];
+  const custs = await run.listAll(C.customers);
+  let read = 0, left = 0;
+  for (const pub of pubs) {
+    let sc; try { sc = await scope(run, pub); } catch (e) { continue; }
+    const ids = await customerIds(run, sc);
+    const done = new Set(((await db.prepare('SELECT customer_id FROM site_reads WHERE publisher_id = ?').bind(pub).all()).results || []).map(x => x.customer_id));
+    const todo = custs.filter(c => ids.has(c.id) && !c.isArchived && !c.isDraft && !done.has(c.id) && String(brandOf(fd(c)).website || '').trim())
+      .sort((a, b) => String(fd(a).name || '').localeCompare(String(fd(b).name || '')));
+    for (const c of todo) {
+      if (Date.now() - t0 > CATCHUP_BUDGET_MS) { left++; continue; }
+      try {
+        await db.prepare('INSERT INTO site_reads (customer_id, publisher_id, site_url, read_at, status, error, pages_json, found, added) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0) ON CONFLICT (customer_id) DO UPDATE SET status = excluded.status, error = excluded.error, read_at = excluded.read_at')
+          .bind(c.id, pub, String(brandOf(fd(c)).website || '').trim(), new Date().toISOString(), 'failed', 'The read started at ' + new Date().toISOString() + ' and did not finish.', '[]').run();   // v1.3.43
+        const r = await findReadOne(run, sc, c); read++; console.log('[ix-sales] catch-up ' + String(fd(c).name || c.id) + ': ' + r.status + (r.added ? ', ' + r.added + ' to check' : '') + (r.error ? ' (' + r.error + ')' : '')); }
+      catch (e) { console.log('[ix-sales] catch-up ' + String(fd(c).name || c.id) + ' failed: ' + ((e && e.message) || e)); }
+    }
+  }
+  console.log('[ix-sales] catch-up run: ' + read + ' read, ' + left + ' left for the next run.');
 }
-
 
 // ── v1.3.39 · keep, drop, people, and kept pieces (the Pieces tab) ──────────────────────────────────────────────
 const MEDIA_SLUGS = { title: 'title-admin', customer: 'customer', role: 'component-role' };   // as Scenario B and ix-asset-list use them
