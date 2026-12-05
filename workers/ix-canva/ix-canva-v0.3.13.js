@@ -1,7 +1,14 @@
-// workers/ix-canva/ix-canva-v0.3.12.js
+// workers/ix-canva/ix-canva-v0.3.13.js
 // ============================================================
 // INBXIFY · Cloudflare Worker · ix-canva
 // Host: ix-canva.jeff-2cd.workers.dev
+//
+// v0.3.13 (5 Dec 2026, Ad Maker Build S13 · Test T3) — A STATUS CHECK THAT FAILS ON CANVA'S SIDE IS TRIED AGAIN.
+//   Seen (Jeff, 5 Dec): Rebuild on BA-013 opened a blank one-page design. Canva took the words-page PDF, then answered
+//   500 "server error" to one GET /imports/{id} status check, and poll() gave up at once, so /job fell back to a blank
+//   design. poll() now treats a 5xx or a network error on a status check as a hiccup: it waits and checks again, up to
+//   POLL_HICCUPS times in a row (HC-P-AMS13-1), before it gives up. A job Canva marks "failed" still stops at once.
+//   Nothing else changed.
 //
 // v0.3.12 (4 Dec 2026, Ad Maker Build S11b) — THE DESIGN STARTS WITH A WORDS PAGE. Ruled (Jeff, 4 Dec, after three
 //   hand tests in Canva: a PDF imports as live text boxes and separate pictures, and two pages keep their own sizes).
@@ -180,7 +187,7 @@
 // v0.1.3 (18 Nov 2026) — the test Worker: /connect, /test, /return; see the git history for its notes.
 // ============================================================
 
-const VERSION = '0.3.12';
+const VERSION = '0.3.13';
 const JOB_NO = /^(BA|SB|SPL|TXA)-\d{3,}$/;   // v0.3.9: a job number from ix-sales
 function jobNoIn(b) { const v = String((b && b.jobNo) || '').trim(); return JOB_NO.test(v) ? v : ''; }
 const SHEET_MAX = 65536;   // HC-P-CANVA1-10
@@ -194,6 +201,7 @@ const CANVA_AUTH = 'https://www.canva.com/api/oauth/authorize';
 const SCOPES = ['asset:read', 'asset:write', 'design:content:read', 'design:content:write', 'design:meta:read', 'design:meta:write', 'folder:read', 'folder:write', 'profile:read'];   // HC-P-CANVA1-2
 const SHAPES = { banner: { w: 700, h: 235, label: 'Banner' }, sidebar: { w: 480, h: 400, label: 'Sidebar' }, splash: { w: 1080, h: 1280, label: 'Splash' } };   // HC-P-CANVA1-1
 const POLL_MS = 1500, POLL_MAX = 60;   // HC-P-CANVA1-3
+const POLL_HICCUPS = 5;   // HC-P-AMS13-1 · v0.3.13: Canva 5xx or network errors in a row on one status check before the job gives up
 const EXPORT_SCALE = 2;                // HC-P-CANVA1-4
 const JOB_TTL = 86400 * 30;            // HC-P-CANVA1-5
 const FOLDER_PREFIX = '';   // HC-P-CANVA1-6 · v0.2.1: none (Jeff, 18 Nov); the folder carries the customer's name alone
@@ -368,7 +376,9 @@ async function api(env, path, opts) {
 }
 async function poll(env, path, pick) {
   for (let i = 0; i < POLL_MAX; i++) {
-    const j = await api(env, path), job = j.job || {};
+    let j, miss = 0;   // v0.3.13: a 5xx or a dropped connection on a status check is tried again
+    for (;;) { try { j = await api(env, path); break; } catch (e) { const cs = e && e.canvaStatus; if (++miss > POLL_HICCUPS || (cs && cs < 500) || (!cs && e && e.status === 503)) throw e; await sleep(POLL_MS * miss); } }
+    const job = j.job || {};
     if (job.status === 'success') return pick ? pick(job) : job;
     if (job.status === 'failed') throw httpErr(502, 'Canva job failed: ' + ((job.error && (job.error.code + ' · ' + job.error.message)) || 'no reason given'));
     await sleep(POLL_MS);
