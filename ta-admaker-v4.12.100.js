@@ -1,4 +1,10 @@
-/* ta-admaker-v4.12.99.js
+/* ta-admaker-v4.12.100.js
+   v4.12.100 (5 Dec 2026, Ad Maker Build S13) — CSS stays v4.12.25. v4.12.99 (never live) plus: NO TWO CANVA TABS THAT LOOK
+     THE SAME (Jeff: after Start over he had two Canva tabs with the same title, the old design and the new). Start over
+     now: names the new design "<no> · <customer> · <shape> · design 2" (3, 4…), so the tabs differ; with "keep the old
+     design", closes the old design's Canva tab when Ad Maker opened it in this visit, or else the Canva step says
+     which tab to close; with "delete the old design", the Canva step says to go to the old tab (the one without
+     "design 2"), choose File › Move to trash, and close it, and still offers Open the old design.
    v4.12.99 (5 Dec 2026, Ad Maker Build S13) — CSS stays v4.12.25. v4.12.98 (never live) plus: THE START OVER QUESTION,
      REDRAWN (Jeff: "fix the juvenile design and alignment"). Its own card, not the shared modal parts: the question as
      a serif title with the job's number, customer and shape under it; three answers of one size, left aligned, each a
@@ -1642,7 +1648,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.12.99', CSS_FILE = 'ta-admaker-v4.12.25.css';
+  var VERSION = '4.12.100', CSS_FILE = 'ta-admaker-v4.12.25.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.25 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.3 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -5878,7 +5884,8 @@
   var OVER_WORDS = { ask: '{no} already has a design in Canva. Which do you want?', keep: 'Keep working on that design', keepSub: 'Opens it in Canva. Nothing new is made.',
     del: 'Start over and delete the old design', delSub: 'Makes a new design from Set up. You then open the old one and bin it in Canva.',
     keepOld: 'Start over and keep the old design in Canva', keepOldSub: 'Makes a new design from Set up. The old one leaves the Task list and stays in the customer\u2019s Canva folder.', cancel: 'Cancel',
-    binLine: 'The old design is off the Task list. To delete it: open it, then in Canva choose File \u203a Move to trash.', binGo: 'Open the old design', removeFail: 'The old design is still on the Task list: {msg}' };   // v4.12.94 · HC-P-AMS10-5
+    binLine: 'The old design is off the Task list. To delete it: go to its Canva tab (the one without \u201cdesign {n}\u201d in its title), choose File \u203a Move to trash, then close that tab.',
+    closeOld: 'The old design is off the Task list and stays in the customer\u2019s Canva folder. If its Canva tab is still open (the one without \u201cdesign {n}\u201d in its title), close it.', binGo: 'Open the old design', removeFail: 'The old design is still on the Task list: {msg}' };   // v4.12.94 · HC-P-AMS10-5
   function overPick() {   // v4.12.94 (Jeff, 5 Dec): Start over in Canva asks; the button pressed is the decision
     var cv = S.canva || {}, no = (S.jobNos && S.jobNos[S.shape]) || 'This ad', W2 = OVER_WORDS;
     var F = "font-family:var(--am-body,'DM Sans',system-ui,sans-serif);", c0 = cust() || {};
@@ -5910,6 +5917,8 @@
   function canvaGo(o) {
     var c = cust(), cv = S.canva || (S.canva = {}); if (cv.busy) return;
     var tab = canvaBlankTab();   // v4.11.2: open on the click, so it is not a blocked pop-up
+    var oldTab = cv.tabRef || null; cv.tabRef = tab;   // v4.12.100: the Canva tab this visit opened, to close on Start over
+    if (o && o.old) cv.take = (cv.take || 1) + 1;   // v4.12.100: design 2, 3… so the tabs differ
     cv.busy = true; cv.err = ''; cv.pdfErr = ''; cv.resumed = false; cv.busyWord = CANVA_WORDS.going; render();
     var ticked = canvaTicked(), pieces = [], links = [];
     ticked.forEach(function (p, i) { if (p.img) pieces.push({ name: (c.name + ' - ' + p.label + '.png').replace(/[^\w .()\-]+/g, '-'), dataUrl: canvaDataUrl(p.img) }); else if (p.url) links.push(p.url); });
@@ -5919,7 +5928,7 @@
       cv.busyWord = WP_WORDS.building; render();
       return canvaPdf(no, rows, ticked).catch(function (e) { cv.pdfErr = (e && e.message) || String(e); return null; }); })   // v4.12.78: the words page
       .then(function (pdf) { cv.busyWord = CANVA_WORDS.going; render();
-        var title = no + ' \u00b7 ' + c.name + ' \u00b7 ' + shapeLabel(S.shape).toLowerCase();
+        var title = no + ' \u00b7 ' + c.name + ' \u00b7 ' + shapeLabel(S.shape).toLowerCase() + (cv.take > 1 ? ' \u00b7 design ' + cv.take : '');   // v4.12.100
         var body = { customer: { id: c.id, name: c.name }, shape: S.shape, title: title, jobNo: no, taUrl: taUrl, pieces: pieces, links: links,
           words: rows.map(function (r) { return { slot: r.slot, text: r.text, font: r.font, weight: r.weight, size: r.size, colour: r.colour }; }),
           colours: (S.adColours || []).map(function (x) { return { hex: hex(x) || '', where: 'in the ad' }; }), sheetPending: !!src };
@@ -5927,7 +5936,8 @@
         return canvaApi('/job', { method: 'POST', body: body }); })
       .then(function (j) { cv.busy = false; cv.busyWord = ''; cv.job = j.job; cv.editUrl = j.editUrl; cv.png = null; cv.img = null; cv.blob = null; cv.pages = null; cv.fixPage = 0; cv.status = 'open'; S.screen = 'canva';
         if (rep) { cv.fromVersion = { id: rep.id, name: rep.name, shape: S.shape }; S.jobNos = S.jobNos || {}; if (rep.no) S.jobNos[S.shape] = rep.no; }   // v4.12.93 (v4.12.77): Save replaces the saved ad; its first ad page
-        cv.binUrl = ''; overRetire(o, cv);   // v4.12.94: Start over takes the old design off the list
+        cv.binUrl = ''; cv.oldTabNote = ''; overRetire(o, cv);   // v4.12.94: Start over takes the old design off the list
+        if (o && o.old && !o.bin) { var closed = false; try { if (oldTab && !oldTab.closed) { oldTab.close(); closed = oldTab.closed; } } catch (x) {} if (!closed) cv.oldTabNote = fillW(OVER_WORDS.closeOld, { n: cv.take || 2 }); }   // v4.12.100
         render();
         canvaPointTab(tab, j.editUrl); canvaPollStart(); sheetSend(cv);
         if (cv.pdfErr) toast(fillW(WP_WORDS.notBuilt, { why: cv.pdfErr }), 'err'); else if (j.job && j.job.importErr) toast(fillW(WP_WORDS.notTaken, { why: j.job.importErr }), 'err'); })
@@ -6124,7 +6134,7 @@
   }
   function vCanva() {
     var cv = S.canva || {}, c = cust();
-    var mid = colh(CANVA_WORDS.canva, CANVA_WORDS.canvaSub) + (cv.backNote ? '<div class="am-card am-cvback"><b>Sent back</b> ' + esc(cv.backNote) + '</div>' : '') + (cv.binUrl ? '<div class="am-note" style="margin-bottom:10px">' + esc(OVER_WORDS.binLine) + ' <a href="' + esc(cv.binUrl) + '" target="_blank" rel="noopener">' + esc(OVER_WORDS.binGo) + '</a></div>' : '') + (cv.copyNote ? '<div class="am-note" style="margin-bottom:10px">' + esc(cv.copyNote) + '</div>' : '') + '<div class="am-card am-cvwait">' + (cv.fetching ? '<div class="am-prog"><b>' + CANVA_WORDS.fetching + '</b><div class="bar"><i></i></div></div>' :
+    var mid = colh(CANVA_WORDS.canva, CANVA_WORDS.canvaSub) + (cv.backNote ? '<div class="am-card am-cvback"><b>Sent back</b> ' + esc(cv.backNote) + '</div>' : '') + (cv.oldTabNote ? '<div class="am-note" style="margin-bottom:10px">' + esc(cv.oldTabNote) + '</div>' : '') + (cv.binUrl ? '<div class="am-note" style="margin-bottom:10px">' + esc(fillW(OVER_WORDS.binLine, { n: cv.take || 2 })) + ' <a href="' + esc(cv.binUrl) + '" target="_blank" rel="noopener">' + esc(OVER_WORDS.binGo) + '</a></div>' : '') + (cv.copyNote ? '<div class="am-note" style="margin-bottom:10px">' + esc(cv.copyNote) + '</div>' : '') + '<div class="am-card am-cvwait">' + (cv.fetching ? '<div class="am-prog"><b>' + CANVA_WORDS.fetching + '</b><div class="bar"><i></i></div></div>' :
       '<div class="am-cvdots"><i></i><i></i><i></i></div><p>' + CANVA_WORDS.waiting + '</p><div class="am-cvstatus am-light">' + esc(canvaStatusWord()) + '</div>' +
       '<div class="am-cvacts">' + btn('cvOpen', CANVA_WORDS.open, 'secondary') + btn('cvFetch', CANVA_WORDS.fetch, 'primary') + '</div>' + (cv.err ? '<div class="am-err" style="margin-top:10px">' + esc(cv.err) + '</div>' : '')) + '</div>' +
       '<div class="am-note" style="margin-top:10px">' + CANVA_WORDS.sentOk + ' Design <code>' + esc(cv.job ? cv.job.designId : '') + '</code>.</div>';
