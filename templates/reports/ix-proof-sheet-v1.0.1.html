@@ -1,12 +1,15 @@
 <!DOCTYPE html>
-<!-- templates/reports/ix-proof-sheet-v1.0.0.html
+<!-- templates/reports/ix-proof-sheet-v1.0.1.html
      INBXIFY · Ad proofs sheet (two letter pages): proofs and "what we need from you", then common questions.
      v1.0.0 (5 Dec 2026, Ad Maker Build S13): made from the Kitchen Wise BA-046 sheet sent 5 Dec. Blank: every word,
      picture and colour comes from the JSON in <script id="proof-data">. No customer data in this file (public repo).
+     v1.0.1 (5 Dec 2026): adds "When someone clicks your ad" (ruling 24): the whole banner is one link, so the advertiser
+     picks what a click does (form, call, page, email) and where it goes. Shown under the asks; set click:null to hide.
      Fill: replace the JSON (or set window.PROOF_DATA before this script runs), open in Chrome, print to PDF, letter, no margins.
      Fields: publisher{name,tagline,logo}, tag, customer, title, sub, accent, proofs[{label,name,img}],
              steps[{head,text}], ruleBar (true shows the 40/40/20 bar under step 2), asks[], askNote,
-             faqTitle, faqSub, faqs[{q,a}], contact, footNote -->
+             faqTitle, faqSub, faqs[{q,a}], contact, footNote,
+             click{title,note,options[{label,detail,value,pick}]} (pick:true marks our suggestion; value pre-fills the line) -->
 <html><head><meta charset="utf-8"><title>Ad proofs</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&display=swap" rel="stylesheet">
 <style>
@@ -33,7 +36,7 @@ body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#22252B}
 .pf img{width:100%;display:block;border:1px solid #D8D2C4}
 .right{flex:1}
 .right h2{font:600 17px Fraunces,Georgia,serif;margin:0 0 10px;color:#1E2A3A}
-.st{display:flex;gap:10px;margin-bottom:13px}
+.st{display:flex;gap:10px;margin-bottom:9px}
 .st .n{flex:none;width:22px;height:22px;border-radius:11px;background:#78862C;color:#fff;font:700 12px Arial;display:flex;align-items:center;justify-content:center;margin-top:1px}
 .st .t{font-size:11.4px;line-height:1.48}
 .st .t b{display:block;font-size:12.4px;margin-bottom:2px;color:#1E2A3A}
@@ -47,9 +50,18 @@ body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#22252B}
 .q{break-inside:avoid;margin-bottom:.22in;font-size:12px;line-height:1.55}
 .q b{display:block;font:600 15px Fraunces,Georgia,serif;color:#1E2A3A;margin-bottom:4px}
 .pg{page-break-after:always}
-.foot{background:#F3EEE4;margin-top:.2in;padding:.18in .5in;font-size:11px;color:#3C4250;display:flex;justify-content:space-between;align-items:center}
+.foot{background:#F3EEE4;margin-top:.12in;padding:.18in .5in;font-size:11px;color:#3C4250;display:flex;justify-content:space-between;align-items:center}
 .foot b{color:#1E2A3A}
-
+.clk{border:1px solid #D8D2C4;border-radius:4px;padding:7px 12px 8px;margin-top:8px;font-size:11px;line-height:1.4}
+.clk h3{font:600 13.5px Fraunces,Georgia,serif;color:#1E2A3A;margin:0 0 1px}
+.clk .nt{color:#5A6478;margin-bottom:5px;font-size:10.4px}
+.clk .o{display:flex;gap:7px;align-items:flex-end;margin-top:5px}
+.clk .bx{flex:none;width:11px;height:11px;border:1.5px solid #1E2A3A;border-radius:2px;margin-bottom:1px;display:flex;align-items:center;justify-content:center;font:700 9px Arial;color:#fff}
+.clk .o b{color:#1E2A3A;flex:none}
+.clk .o .dt{flex:none;color:#5A6478;font-size:9.6px}
+.clk .o .ln{flex:1;border-bottom:1px solid #B8B0A0;min-height:13px;font-size:10.2px;color:#22252B;padding-left:3px;overflow:hidden;white-space:nowrap}
+.clk .vl{margin:1px 0 0 18px;border-bottom:1px solid #B8B0A0;font-weight:700;font-size:10.2px;word-break:break-all;color:#22252B}
+.clk .sg{flex:none;font-size:9px;font-weight:700;letter-spacing:.5px;text-transform:uppercase}
 .ph{background:#EEE9DD;border:1px dashed #B8B0A0;aspect-ratio:700/235;display:flex;align-items:center;justify-content:center;color:#8A8270;font-size:12px}
 </style></head><body><div id="root"></div>
 <script id="proof-data" type="application/json">
@@ -69,7 +81,14 @@ body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#22252B}
  "faqSub": "About your newsletter banner and the offer on it",
  "faqs": [],
  "contact": "Reply to this email.",
- "footNote": "Proofs only · not yet running"
+ "footNote": "Proofs only · not yet running",
+ "click": {"title": "When someone clicks your ad",
+  "note": "The whole banner is one link. Tick one and fill in where it goes.",
+  "options": [
+   {"label": "Opens a form", "detail": "web address", "value": "", "pick": false},
+   {"label": "Calls you", "detail": "number · works on phones", "value": "", "pick": false},
+   {"label": "Visits a page", "detail": "web address", "value": "", "pick": false},
+   {"label": "Emails you", "detail": "address", "value": "", "pick": false}]}
 }
 </script>
 <script>
@@ -81,8 +100,9 @@ body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#22252B}
   function foot(){ return '<div class="foot"><span><b>Questions?</b> '+(D.contact||'')+'</span><span>'+(D.footNote||'')+'</span></div>'; }
   var left=(D.proofs||[]).map(function(p){ return '<div class="pf"><div class="lb"><b>'+p.label+'</b> '+(p.name||'')+'</div>'+(p.img?'<img src="'+p.img+'">':'<div class="ph">Proof '+p.label+' picture</div>')+'</div>'; }).join('');
   var steps=(D.steps||[]).map(function(s,i){ return '<div class="st"><div class="n" style="background:'+a+'">'+(i+1)+'</div><div class="t"><b>'+s.head+'</b>'+s.text+(i===1&&D.ruleBar?'<div class="bar"><i style="width:40%;background:#1E2A3A"></i><i style="width:40%;background:'+a+'"></i><i style="width:20%;background:#C9CFB0"></i></div><div class="legend"><span>Readers · our newsletter</span><span>Offer · yours</span><span>Design</span></div>':'')+'</div></div>'; }).join('');
-  var ask='<div class="ask" style="border-left-color:'+a+'"><b>Please tell us '+((D.asks||[]).length===3?'three':'these')+' things</b><ol>'+(D.asks||[]).map(function(x){return '<li>'+x+'</li>';}).join('')+'</ol>'+(D.askNote||'')+'</div>';
-  var p1='<div class="pg">'+band()+head(D.title,D.sub)+'<div class="main"><div class="left">'+left+'</div><div class="right"><h2>What we made, and what we need from you</h2>'+steps+ask+'</div></div>'+foot()+'</div>';
+  var ask='<div class="ask" style="border-left-color:'+a+'"><b>Please tell us '+(['','one','two','three','four','five'][(D.asks||[]).length]||'these')+' things</b><ol>'+(D.asks||[]).map(function(x){return '<li>'+x+'</li>';}).join('')+'</ol>'+(D.askNote||'')+'</div>';
+  var ck=D.click; var clk=ck&&(ck.options||[]).length?'<div class="clk"><h3>'+(ck.title||'')+'</h3><div class="nt">'+(ck.note||'')+'</div>'+ck.options.map(function(o){ return '<div class="o"><span class="bx" style="'+(o.pick?'background:'+a+';border-color:'+a:'')+'">'+(o.pick?'&#10003;':'')+'</span><b>'+o.label+'</b>'+(o.detail&&!o.value?'<span class="dt">'+o.detail+'</span>':'')+(o.value?'<span style="flex:1"></span>':'<span class="ln"></span>')+(o.pick?'<span class="sg" style="color:'+a+'">we suggest</span>':'')+'</div>'+(o.value?'<div class="vl">'+o.value+'</div>':''); }).join('')+'</div>':'';
+  var p1='<div class="pg">'+band()+head(D.title,D.sub)+'<div class="main"><div class="left">'+left+'</div><div class="right"><h2>What we made, and what we need from you</h2>'+steps+ask+clk+'</div></div>'+foot()+'</div>';
   var p2=(D.faqs||[]).length?'<div class="pg">'+band()+head(D.faqTitle,D.faqSub)+'<div class="faq">'+D.faqs.map(function(f){return '<div class="q"><b>'+f.q+'</b>'+f.a+'</div>';}).join('')+'</div><div style="flex:1"></div>'+foot()+'</div>':'';
   document.getElementById('root').innerHTML=p1+p2;
 })();
