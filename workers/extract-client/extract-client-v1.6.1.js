@@ -1,6 +1,11 @@
-// extract-client-v1.6.0.js
+// extract-client-v1.6.1.js
 /* ============================================================
-   extract-client-worker.js  (v1.6.0)
+   extract-client-worker.js  (v1.6.1)
+   v1.6.1 (5 Dec 2026, Ad Maker Build S11c, Test 3) — THE BRAND COLOUR READER NO LONGER FAILS ON A FOUND ANSWER. Carbon Health &
+   Wellness: the model found #31BAAA and #215D8F but the reply did not parse ("bad JSON in reply (end_turn)": a quote inside
+   the evidence, or words after the JSON). The reply is now read in three tries: as written; the first complete {…} (quotes
+   and escapes respected); and, failing both, the found, main, accent and evidence values picked out one by one. An error
+   now shows up to 200 characters of the reply, not 80. Nothing else changed.
    v1.6.0 (5 Dec 2026, Ad Maker Build S11b) — POST /site-pictures · the customer website's pictures.
    { url } → { ok, url, pages: [{ url, title }], pictures: [{ src, page, alt, kind, label, person, bytes, type }],
    seen, dropped, model }. Reads the home page and the same-site pages whose link or path says About, Team, Staff,
@@ -224,7 +229,7 @@
    against REF_DATA.majors → id), not run through SCRAPE_FIELD_MAP.
    ============================================================ */
 
-const VERSION = '1.6.0';
+const VERSION = '1.6.1';
 const PB_MAX_TOKENS = 1200;   // v1.5.0, HC-P-TB1-6
 const PAGE_TEXT_MAX = 9000;   // HC-P-AMS6-9
 const MODEL = 'claude-haiku-4-5-20251001';        // default; env.EXTRACT_MODEL overrides (v1.2.0)
@@ -888,14 +893,28 @@ async function askBrandModel(key, model, sig) {
       ? 'reply cut short (' + BRAND_MAX_TOKENS + ' tokens)'
       : 'no JSON in reply (' + stop + '): ' + clean.slice(0, 80));
   }
-  let j;
-  try { j = JSON.parse(clean.slice(a, b + 1)); }
-  catch { throw new Error('bad JSON in reply (' + stop + '): ' + clean.slice(0, 80)); }
+  const j = brandParse(clean, a, b);   // v1.6.1: three tries
+  if (!j) throw new Error('bad JSON in reply (' + stop + '): ' + clean.slice(0, 200));
   // Guard: a chosen colour must be a candidate or come with a logo.
   const ok = (h) => !h || sig.logo || sig.cands.some(c => c.hex === normHex(h)) || normHex(h) === sig.theme;
   if (!ok(j.main)) return { found:false, evidence:'The suggested colour was not found on the website.' };
   if (!ok(j.accent)) j.accent = '';
   return j;
+}
+// v1.6.1 · read the brand colour reply: as written, the first balanced {…}, else the four values one by one
+function brandParse(clean, a, b) {
+  try { return JSON.parse(clean.slice(a, b + 1)); } catch {}
+  let depth = 0, inStr = false, esc = false, end = -1;
+  for (let i = a; i < clean.length; i++) {
+    const ch = clean[i];
+    if (inStr) { if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') inStr = false; continue; }
+    if (ch === '"') inStr = true; else if (ch === '{') depth++; else if (ch === '}') { depth--; if (!depth) { end = i; break; } }
+  }
+  if (end > a) { try { return JSON.parse(clean.slice(a, end + 1)); } catch {} }
+  const f = clean.match(/"found"\s*:\s*(true|false)/i), m = clean.match(/"main"\s*:\s*"(#?[0-9a-f]{6})"/i);
+  if (!f) return null;
+  const ac = clean.match(/"accent"\s*:\s*"(#?[0-9a-f]{6})"/i), ev = clean.match(/"evidence"\s*:\s*"([\s\S]*?)"\s*[,}]/);
+  return { found: f[1].toLowerCase() === 'true' && !!m, main: m ? m[1] : '', accent: ac ? ac[1] : '', evidence: ev ? ev[1].replace(/\\"/g, '"').slice(0, 280) : '' };
 }
 
 // ── v1.4.0 · /logo · tone and transparency of a logo file, read server-side ──

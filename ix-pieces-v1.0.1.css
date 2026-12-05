@@ -1,4 +1,7 @@
-/* ix-pieces-v1.0.0.css · INBXIFY ix series · the customer page's Pieces tab (ix-pieces v1.0.0)
+/* ix-pieces-v1.0.1.css · INBXIFY ix series · the customer page's Pieces tab (ix-pieces v1.0.4)
+   v1.0.1 (5 Dec 2026, Ad Maker Build S11c, Test 3; Jeff: "I want to see full logos and full pictures"): every picture on the tab
+   (to check, kept logo, people, pictures) shows whole inside its box, scaled to fit, never cropped (object-fit: contain on
+   the cream stage). The stored files were always whole; only the view cropped them. Nothing else changed.
    v1.0.0 (5 Dec 2026, Ad Maker Build S11b · step 3). Token colours and sizes only (ix-tokens, ix-tokens-portal-look); layout px allowed.
    Backgrounds repeat their class and are !important, as ix-print-ads does, to win over the T-A page's reset. */
 .ixpc { display: flex; flex-direction: column; gap: 18px; color: var(--ix-text-dark); }
@@ -18,7 +21,7 @@
 .ixpc-img.ixpc-img.ixpc-img { height: 110px; border-radius: var(--ix-radius-sm); background: var(--ix-cream-deep) !important; overflow: hidden; display: flex; align-items: center; justify-content: center; }
 .ixpc-img.sm { height: 80px; width: 100%; }
 .ixpc-img.lg { height: 150px; width: 200px; flex: none; }
-.ixpc-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ixpc-img img { width: 100%; height: 100%; object-fit: contain; display: block; }   /* v1.0.1: whole picture, never cropped */
 .ixpc-in { width: 100%; box-sizing: border-box; font: inherit; font-size: var(--ix-fs-13); font-weight: 700; color: var(--ix-text-dark); border: 1.5px solid var(--ix-border-input); border-radius: var(--ix-radius-sm); padding: 5px 8px; background: var(--ix-white); }
 .ixpc-in.is-changed { border-color: var(--ix-changed-border); }
 .ixpc-row { display: flex; gap: 8px; align-items: center; }
