@@ -1,5 +1,10 @@
-/* client-manager-v1.4.24.js
+/* client-manager-v1.4.25.js
    ============================================================
+   v1.4.25 (5 Dec 2026, Ad Maker Build S11c) — LOOK AT THEIR WEBSITE AGAIN, FROM INSIDE THE CLIENT. The Pieces tab (ix-pieces
+     v1.0.4) gets the client's website, saved brand colours and the colour reader's address, and onUseColours: when staff
+     click "Use these colours" there, the two colours and their evidence are written through Scenario 114 (brand114, the
+     echo checked, as the Brand kit always was) and the record's Brand kit shows them without a dirty edge. HARDCODING: none.
+   client-manager-v1.4.24.js
    v1.4.24 (5 Dec 2026, Ad Maker Build S11c) — THE CLIENTS LIST HOLDS VIEWS OF THE LIST ONLY. Ruled (Jeff, 5 Dec): the row
      under the Clients title shows All, Active, Prospect, Paused and Inactive, nothing else; what belongs to one client
      lives inside that client's record. The Brand colours pill and the Website pictures pill (v1.4.5, v1.4.23) and their
@@ -919,7 +924,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var PUBLISHER_NAME = firstCustEl?.dataset?.publisherName || '';
   var PUBLISHER_ID = firstCustEl?.dataset?.publisherId || '';
 
-  var CM_VERSION = '1.4.24';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
+  var CM_VERSION = '1.4.25';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
 
   var CUSTOMERS = [];
   document.querySelectorAll('.customers-wrapper').forEach(function (el) {
@@ -1524,6 +1529,11 @@ document.addEventListener('DOMContentLoaded', function () {
   function drawPieces(M) {
     var el = document.getElementById('cm-pieces'); if (!el) return;
     window.IxPieces.tab.mount(el, { customerId: M.custId, customerName: M.edit.name || '', logo: M.edit['logo-link'] || '', logoLight: M.edit['logo-link-light'] || '',
+      website: M.orig['business-website'] || M.edit['business-website'] || '', brandMain: M.orig['brand-color-main'] || '', brandAccent: M.orig['brand-color-accent'] || '', brandUrl: CFG.brandUrl,   // v1.4.25
+      onUseColours: function (main, accent, ev) { return brand114({ id: M.custId }, main, accent, String(ev || '').slice(0, 300)).then(function () {   // v1.4.25
+        var put = { 'brand-color-main': main, 'brand-color-accent': accent || M.orig['brand-color-accent'] || '', 'brand-color-evidence': String(ev || '').slice(0, 300) };
+        var rec = CUSTOMERS.find(function (x) { return x.id === M.custId; });
+        Object.keys(put).forEach(function (k) { if (M.edit[k] === M.orig[k]) M.edit[k] = put[k]; M.orig[k] = put[k]; if (rec) rec[k] = put[k]; }); }); },
       onCount: function (n) { if (MODAL !== M) return; var was = M.piecesN; M.piecesN = n; if (was !== n) { var keep = document.getElementById('cm-pieces'); if (keep) { var tabs = mount.querySelectorAll('.cm-tab'); tabs.forEach(function (b) { if (/^Pieces/.test(b.textContent)) b.innerHTML = 'Pieces' + (n ? '<span class="cm-ct">' + n + '</span>' : ''); }); } } } });
   }
   function alertLine(msg) { if (window.IxToast && window.IxToast.show) window.IxToast.show(msg, 'err'); else console.warn('[client-manager]', msg); }
