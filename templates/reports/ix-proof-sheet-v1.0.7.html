@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- templates/reports/ix-proof-sheet-v1.0.6.html
+<!-- templates/reports/ix-proof-sheet-v1.0.7.html
      INBXIFY · Ad proofs sheet (letter pages): 1 proofs + what we need, 2 why + common questions, 3 looking ahead (optional).
      v1.0.0 (5 Dec 2026, Ad Maker Build S13): made from the Kitchen Wise BA-046 sheet sent 5 Dec.
      v1.0.1 (5 Dec 2026): "When someone clicks your ad" (ruling 24).
@@ -19,6 +19,8 @@
      v1.0.6 (6 Dec 2026): three proofs is the standard (ruling 25): the proofs column spreads down the whole page, each
        proof with an optional one-line note on what it leads with;
        page 3 gets back some ceremony (tinted month cards, larger idea lines) while still reading as a plan, not ads.
+     v1.0.7 (6 Dec 2026): "Help us get it right" moves to page 1, under the proofs (also with four proofs, when the
+       proofs column narrows a little to make room).
      Blank: every word, picture and colour comes from the JSON in <script id="proof-data">. No customer data in this
      file (public repo). Fill: replace the JSON (or set window.PROOF_DATA before this script runs), open in Chrome,
      print to PDF, letter, no margins.
@@ -121,6 +123,11 @@ body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#22252B}
 .inp .go{flex:none;text-align:center;max-width:2.3in}
 .inp .bt{display:inline-block;color:#fff;font:700 12.5px Arial;padding:9px 14px;border-radius:4px;text-decoration:none}
 .inp .ul{font-size:10px;color:#5A6478;margin-top:5px;word-break:break-all}
+.lft-inp{border:1.5px solid;border-radius:5px;padding:9px 12px;background:#FAF8F3;font-size:10.8px;line-height:1.45;color:#22252B;margin-top:.06in}
+.lft-inp h3{font:600 14.5px Fraunces,Georgia,serif;color:#1E2A3A;margin:0 0 3px}
+.lft-inp .bt{display:inline-block;color:#fff;font:700 11px Arial;padding:6px 10px;border-radius:4px;text-decoration:none;margin-top:6px}
+.lft-inp .ul{font-size:9.6px;color:#5A6478;margin-top:3px;word-break:break-all}
+.left.four{width:4.0in}
 .foot{background:#F3EEE4;margin-top:auto;padding:.18in .5in;font-size:11px;color:#3C4250;display:flex;justify-content:space-between;align-items:center}
 .foot b{color:#1E2A3A}
 </style></head><body><div id="root"></div>
@@ -242,6 +249,8 @@ body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#22252B}
 
   function inputBox(){ var I=D.input; if(!I||!I.title) return ''; if(!I.link) return '<div class="inp" style="border-color:'+a+'"><div class="tx"><h3>'+esc(I.title)+'</h3>'+I.text+(I.replyNote?' '+esc(I.replyNote):'')+'</div></div>'; var btn=I.link?'<a class="bt" style="background:'+a+'" href="'+I.link+'">'+esc(I.linkLabel)+'</a>':'<span class="bt" style="background:'+a+'">'+esc(I.linkLabel)+'</span>'; return '<div class="inp" style="border-color:'+a+'"><div class="tx"><h3>'+esc(I.title)+'</h3>'+I.text+'</div><div class="go">'+btn+'<div class="ul">'+(I.link?esc(I.link.replace(/^https?:\/\//,''))+'<br>':'')+esc(I.linkNote)+'</div></div></div>'; }
 
+  function inputLeft(){ var I=D.input; if(!I||!I.title) return ''; return '<div class="lft-inp" style="border-color:'+a+'"><h3>'+esc(I.title)+'</h3>'+I.text+(I.link?'':(I.replyNote?' '+esc(I.replyNote):''))+(I.link?'<div><a class="bt" style="background:'+a+'" href="'+I.link+'">'+esc(I.linkLabel)+'</a><div class="ul">'+esc(I.link.replace(/^https?:\/\//,''))+(I.linkNote?' · '+esc(I.linkNote):'')+'</div></div>':'')+'</div>'; }
+
   // Page 1
   var left=(D.proofs||[]).map(function(p){ return '<div class="pf"><div class="lb"><b>'+p.label+'</b> '+esc(p.name)+'</div>'+(p.img?'<img src="'+p.img+'">':'<div class="ph">Proof '+p.label+' picture</div>')+(p.note?'<div class="pn">'+p.note+'</div>':'')+'</div>'; }).join('');
   var M=D.made||{}; var made=(M.items||[]).length?'<h2>'+esc(M.title||'What we made')+'</h2>'+M.items.map(function(m){ return '<div class="mi"><b>'+m.head+'</b>'+m.text+'</div>'; }).join(''):'';
@@ -251,13 +260,13 @@ body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#22252B}
           :'<div class="rsp"><div class="rt"><b>'+esc(R.title||'How to answer')+'</b>'+esc(R.text||'Reply to us by email or phone.')+'</div></div>';
   var need='<div class="need nd" style="border-left-color:'+a+'"><h3>'+esc(N.title||'What we need from you')+'</h3><ol>'+(N.asks||[]).map(function(x){ return '<li>'+x+'</li>'; }).join('')+'</ol>'+how+'</div>';
   var chip=D.run&&D.run.suggest?'Suggested run · '+D.run.suggest:'';
-  var p1='<div class="pg">'+band()+head(D.title,D.sub,chip)+'<div class="main"><div class="left">'+left+'</div><div class="right">'+made+asm+need+'</div></div>'+foot()+'</div>';
+  var p1='<div class="pg">'+band()+head(D.title,D.sub,chip)+'<div class="main"><div class="left'+((D.proofs||[]).length>3?' four':'')+'">'+left+inputLeft()+'</div><div class="right">'+made+asm+need+'</div></div>'+foot()+'</div>';
 
   // Page 2: why + common questions
   var W=D.why||{}, why=(W.items||[]).length?'<div class="sec"><div class="why">'+W.items.map(function(w){ return '<div class="w"><b>'+w.head+'</b>'+w.text+(w.bar?'<div class="bar"><i style="width:40%;background:#1E2A3A"></i><i style="width:40%;background:'+a+'"></i><i style="width:20%;background:#C9CFB0"></i></div><div class="legend"><span>Readers · our newsletter</span><span>Offer · yours</span><span>Design</span></div>':'')+'</div>'; }).join('')+'</div></div>':'';
   var faq=(D.faqs||[]).length?'<div class="sec"><h2>'+esc(D.faqTitle||'Common questions')+'</h2><div class="faq">'+D.faqs.map(function(f){ return '<div class="q"><b>'+f.q+'</b>'+f.a+'</div>'; }).join('')+'</div></div>':'';
   var A0=D.ahead, has3=!!(A0&&(A0.items||[]).length);
-  var p2=(why||faq)?'<div class="pg">'+band()+head(W.title||'Why we made these choices',W.sub||'')+why+(why&&faq?'<hr class="rule">':'')+faq+(has3?'':inputBox())+foot()+'</div>':'';
+  var p2=(why||faq)?'<div class="pg">'+band()+head(W.title||'Why we made these choices',W.sub||'')+why+(why&&faq?'<hr class="rule">':'')+faq+foot()+'</div>':'';
 
   // Page 3: looking ahead (optional)
   var A=D.ahead, p3='';
@@ -265,7 +274,7 @@ body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#22252B}
     var cards='<div class="plan">'+A.items.map(function(c){ return '<div class="pr" style="border-left-color:'+a+'"><div><div class="mo" style="color:'+a+'">'+c.when+'</div><div class="th">'+esc(c.theme)+'</div></div><div class="bd"><span class="tg" style="color:'+a+';border-color:'+a+'">Idea</span><span class="qq">&ldquo;'+c.headline+'&rdquo;</span><div>'+esc(c.text)+'</div>'+(c.offer?'<div class="of">Possible offer: '+c.offer+'</div>':'')+'</div></div>'; }).join('')+'</div>';
     var yr='', months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], hot=(A.months||[]);
     if(hot.length){ yr='<div class="yr">'+months.map(function(m,k){ var s=hot[k]||''; var st=s==='now'?'background:'+a+';color:#fff':(s==='next'?'border:1.5px solid '+a+';color:'+a:'border:1px dashed #C9C2B2;color:#A39B8A'); return '<div style="'+st+'">'+m+'</div>'; }).join('')+'</div>'; }
-    p3='<div class="pg">'+band()+head(A.title||'Looking ahead',A.sub||'')+'<div class="sec">'+(A.intro?'<p class="intro">'+A.intro+'</p>':'')+'<div class="notad"><b>Ideas, not ads.</b><span>'+esc(A.notAds||'Nothing here is designed or scheduled. If one appeals, we make proofs for you to review first, as we did for this month.')+'</span></div>'+cards+yr+(A.note?'<p class="intro" style="margin-top:.16in;font-size:11.4px;color:#5A6478">'+A.note+'</p>':'')+'</div>'+inputBox()+foot()+'</div>';
+    p3='<div class="pg">'+band()+head(A.title||'Looking ahead',A.sub||'')+'<div class="sec">'+(A.intro?'<p class="intro">'+A.intro+'</p>':'')+'<div class="notad"><b>Ideas, not ads.</b><span>'+esc(A.notAds||'Nothing here is designed or scheduled. If one appeals, we make proofs for you to review first, as we did for this month.')+'</span></div>'+cards+yr+(A.note?'<p class="intro" style="margin-top:.16in;font-size:11.4px;color:#5A6478">'+A.note+'</p>':'')+'</div>'+foot()+'</div>';
   }
   document.getElementById('root').innerHTML=p1+p2+p3;
 })();
