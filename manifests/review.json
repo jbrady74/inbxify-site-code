@@ -12,13 +12,13 @@
     "ix-form-controls-v1.2.0.css",
     "ix-celebrate-v1.0.0.css",
     "ix-adform-v1.0.0.css",
-    "ix-pictures-page-v1.0.0.css",
+    "ix-pictures-page-v1.0.1.css",
     "ps-review-v1.0.17.css"
   ],
   "body": [
     "ix-celebrate-v1.0.0.js",
     "ix-adform-v1.0.0.js",
-    "ix-pictures-page-v1.0.0.js",
+    "ix-pictures-page-v1.0.1.js",
     "ps-review-v1.0.17.js"
   ]
 }

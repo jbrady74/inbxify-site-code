@@ -1,0 +1,20 @@
+{
+  "page": "pictures",
+  "webflowPage": "pictures (static page, /pictures) · Send us your pictures",
+  "confirmed": true,
+  "head": [
+    { "link": { "rel": "preconnect", "href": "https://fonts.googleapis.com" } },
+    { "link": { "rel": "preconnect", "href": "https://fonts.gstatic.com", "crossorigin": true } },
+    { "css": "https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&family=Josefin+Sans:wght@400;600;700&family=Sen:wght@400;500;600;700&display=swap" },
+    "ix-tokens-v1.0.7.css",
+    "ix-tokens-portal-look-v1.0.6.css",
+    "ix-celebrate-v1.0.0.css",
+    "ix-adform-v1.0.0.css",
+    "ix-pictures-page-v1.0.1.css"
+  ],
+  "body": [
+    "ix-celebrate-v1.0.0.js",
+    "ix-adform-v1.0.0.js",
+    "ix-pictures-page-v1.0.1.js"
+  ]
+}
