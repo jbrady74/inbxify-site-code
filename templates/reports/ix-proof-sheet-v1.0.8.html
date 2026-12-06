@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- templates/reports/ix-proof-sheet-v1.0.7.html
+<!-- templates/reports/ix-proof-sheet-v1.0.8.html
      INBXIFY · Ad proofs sheet (letter pages): 1 proofs + what we need, 2 why + common questions, 3 looking ahead (optional).
      v1.0.0 (5 Dec 2026, Ad Maker Build S13): made from the Kitchen Wise BA-046 sheet sent 5 Dec.
      v1.0.1 (5 Dec 2026): "When someone clicks your ad" (ruling 24).
@@ -21,6 +21,8 @@
        page 3 gets back some ceremony (tinted month cards, larger idea lines) while still reading as a plan, not ads.
      v1.0.7 (6 Dec 2026): "Help us get it right" moves to page 1, under the proofs (also with four proofs, when the
        proofs column narrows a little to make room).
+     v1.0.8 (6 Dec 2026): Looking ahead says plainly it is concepts, not ads: the note's bold label and each card's tag
+       are data (ahead.notAdsLabel, default "Concepts, not ads."; ahead.tag, default "Concept").
      Blank: every word, picture and colour comes from the JSON in <script id="proof-data">. No customer data in this
      file (public repo). Fill: replace the JSON (or set window.PROOF_DATA before this script runs), open in Chrome,
      print to PDF, letter, no margins.
@@ -28,7 +30,7 @@
              made{title,items[{head,text}]}, need{title,asks[]}, assumed{title,items[{label,value}],note}, run{suggest} (title chip; null hides),
              respond{mode:'reply'|'link',title,text,link,qr,linkLabel,linkNote},
              why{title,sub,items[{head,text,bar}]} (bar:true draws the 40/40/20 bar), faqTitle, faqs[{q,a}],
-             ahead{title,sub,intro,notAds,items[{when,theme,headline,text,offer}],months[],note},
+             ahead{title,sub,intro,notAdsLabel,notAds,tag,items[{when,theme,headline,text,offer}],months[],note},
              input{title,text,linkLabel,link,linkNote,replyNote} (null hides; no link = no button) (null or no items hides page 3),
              contact, footNote -->
 <html><head><meta charset="utf-8"><title>Ad proofs</title>
@@ -271,10 +273,10 @@ body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#22252B}
   // Page 3: looking ahead (optional)
   var A=D.ahead, p3='';
   if(A&&(A.items||[]).length){
-    var cards='<div class="plan">'+A.items.map(function(c){ return '<div class="pr" style="border-left-color:'+a+'"><div><div class="mo" style="color:'+a+'">'+c.when+'</div><div class="th">'+esc(c.theme)+'</div></div><div class="bd"><span class="tg" style="color:'+a+';border-color:'+a+'">Idea</span><span class="qq">&ldquo;'+c.headline+'&rdquo;</span><div>'+esc(c.text)+'</div>'+(c.offer?'<div class="of">Possible offer: '+c.offer+'</div>':'')+'</div></div>'; }).join('')+'</div>';
+    var cards='<div class="plan">'+A.items.map(function(c){ return '<div class="pr" style="border-left-color:'+a+'"><div><div class="mo" style="color:'+a+'">'+c.when+'</div><div class="th">'+esc(c.theme)+'</div></div><div class="bd"><span class="tg" style="color:'+a+';border-color:'+a+'">'+esc(A.tag||'Concept')+'</span><span class="qq">&ldquo;'+c.headline+'&rdquo;</span><div>'+esc(c.text)+'</div>'+(c.offer?'<div class="of">Possible offer: '+c.offer+'</div>':'')+'</div></div>'; }).join('')+'</div>';
     var yr='', months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], hot=(A.months||[]);
     if(hot.length){ yr='<div class="yr">'+months.map(function(m,k){ var s=hot[k]||''; var st=s==='now'?'background:'+a+';color:#fff':(s==='next'?'border:1.5px solid '+a+';color:'+a:'border:1px dashed #C9C2B2;color:#A39B8A'); return '<div style="'+st+'">'+m+'</div>'; }).join('')+'</div>'; }
-    p3='<div class="pg">'+band()+head(A.title||'Looking ahead',A.sub||'')+'<div class="sec">'+(A.intro?'<p class="intro">'+A.intro+'</p>':'')+'<div class="notad"><b>Ideas, not ads.</b><span>'+esc(A.notAds||'Nothing here is designed or scheduled. If one appeals, we make proofs for you to review first, as we did for this month.')+'</span></div>'+cards+yr+(A.note?'<p class="intro" style="margin-top:.16in;font-size:11.4px;color:#5A6478">'+A.note+'</p>':'')+'</div>'+foot()+'</div>';
+    p3='<div class="pg">'+band()+head(A.title||'Looking ahead',A.sub||'')+'<div class="sec">'+(A.intro?'<p class="intro">'+A.intro+'</p>':'')+'<div class="notad"><b>'+esc(A.notAdsLabel||'Concepts, not ads.')+'</b><span>'+esc(A.notAds||'Nothing here is designed or scheduled. If one appeals, we make proofs for you to review first, as we did for this month.')+'</span></div>'+cards+yr+(A.note?'<p class="intro" style="margin-top:.16in;font-size:11.4px;color:#5A6478">'+A.note+'</p>':'')+'</div>'+foot()+'</div>';
   }
   document.getElementById('root').innerHTML=p1+p2+p3;
 })();
