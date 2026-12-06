@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- templates/reports/ix-proof-sheet-v1.0.8.html
+<!-- templates/reports/ix-proof-sheet-v1.0.9.html
      INBXIFY · Ad proofs sheet (letter pages): 1 proofs + what we need, 2 why + common questions, 3 looking ahead (optional).
      v1.0.0 (5 Dec 2026, Ad Maker Build S13): made from the Kitchen Wise BA-046 sheet sent 5 Dec.
      v1.0.1 (5 Dec 2026): "When someone clicks your ad" (ruling 24).
@@ -23,6 +23,8 @@
        proofs column narrows a little to make room).
      v1.0.8 (6 Dec 2026): Looking ahead says plainly it is concepts, not ads: the note's bold label and each card's tag
        are data (ahead.notAdsLabel, default "Concepts, not ads."; ahead.tag, default "Concept").
+     v1.0.9 (6 Dec 2026): a larger closing block on the last page (closing: the publisher's contact with photo, name,
+       role, email, phone, and the publisher's logo); the year strip and closing note show only when given.
      Blank: every word, picture and colour comes from the JSON in <script id="proof-data">. No customer data in this
      file (public repo). Fill: replace the JSON (or set window.PROOF_DATA before this script runs), open in Chrome,
      print to PDF, letter, no margins.
@@ -30,7 +32,7 @@
              made{title,items[{head,text}]}, need{title,asks[]}, assumed{title,items[{label,value}],note}, run{suggest} (title chip; null hides),
              respond{mode:'reply'|'link',title,text,link,qr,linkLabel,linkNote},
              why{title,sub,items[{head,text,bar}]} (bar:true draws the 40/40/20 bar), faqTitle, faqs[{q,a}],
-             ahead{title,sub,intro,notAdsLabel,notAds,tag,items[{when,theme,headline,text,offer}],months[],note},
+             closing{photo,name,role,org,email,phone,line} (null hides), ahead{title,sub,intro,notAdsLabel,notAds,tag,items[{when,theme,headline,text,offer}],months[],note},
              input{title,text,linkLabel,link,linkNote,replyNote} (null hides; no link = no button) (null or no items hides page 3),
              contact, footNote -->
 <html><head><meta charset="utf-8"><title>Ad proofs</title>
@@ -130,6 +132,12 @@ body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#22252B}
 .lft-inp .bt{display:inline-block;color:#fff;font:700 11px Arial;padding:6px 10px;border-radius:4px;text-decoration:none;margin-top:6px}
 .lft-inp .ul{font-size:9.6px;color:#5A6478;margin-top:3px;word-break:break-all}
 .left.four{width:4.0in}
+.cls{margin:auto .5in .22in;border-top:2px solid #1E2A3A;padding-top:.2in;display:flex;gap:.22in;align-items:center}
+.cls .pic{flex:none;width:.95in;height:.95in;border-radius:50%;object-fit:cover;border:3px solid #fff;box-shadow:0 0 0 1px #D8D2C4}
+.cls .tx{flex:1;font-size:12px;line-height:1.5;color:#3C4250}
+.cls .tx .ln{font:600 16px Fraunces,Georgia,serif;color:#1E2A3A;margin-bottom:2px}
+.cls .tx b{color:#1E2A3A;font-size:14px}
+.cls .lg{flex:none;height:.7in}
 .foot{background:#F3EEE4;margin-top:auto;padding:.18in .5in;font-size:11px;color:#3C4250;display:flex;justify-content:space-between;align-items:center}
 .foot b{color:#1E2A3A}
 </style></head><body><div id="root"></div>
@@ -253,6 +261,8 @@ body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#22252B}
 
   function inputLeft(){ var I=D.input; if(!I||!I.title) return ''; return '<div class="lft-inp" style="border-color:'+a+'"><h3>'+esc(I.title)+'</h3>'+I.text+(I.link?'':(I.replyNote?' '+esc(I.replyNote):''))+(I.link?'<div><a class="bt" style="background:'+a+'" href="'+I.link+'">'+esc(I.linkLabel)+'</a><div class="ul">'+esc(I.link.replace(/^https?:\/\//,''))+(I.linkNote?' · '+esc(I.linkNote):'')+'</div></div>':'')+'</div>'; }
 
+  function closing(){ var C=D.closing; if(!C||!C.name) return ''; var P=D.publisher||{}; return '<div class="cls">'+(C.photo?'<img class="pic" src="'+C.photo+'">':'')+'<div class="tx">'+(C.line?'<div class="ln">'+esc(C.line)+'</div>':'')+'<b>'+esc(C.name)+'</b>'+(C.role?' · '+esc(C.role):'')+(C.org?', '+esc(C.org):'')+'<br>'+[C.email,C.phone].filter(Boolean).map(esc).join(' · ')+'</div>'+(P.logo?'<img class="lg" src="'+P.logo+'">':'')+'</div>'; }
+
   // Page 1
   var left=(D.proofs||[]).map(function(p){ return '<div class="pf"><div class="lb"><b>'+p.label+'</b> '+esc(p.name)+'</div>'+(p.img?'<img src="'+p.img+'">':'<div class="ph">Proof '+p.label+' picture</div>')+(p.note?'<div class="pn">'+p.note+'</div>':'')+'</div>'; }).join('');
   var M=D.made||{}; var made=(M.items||[]).length?'<h2>'+esc(M.title||'What we made')+'</h2>'+M.items.map(function(m){ return '<div class="mi"><b>'+m.head+'</b>'+m.text+'</div>'; }).join(''):'';
@@ -268,7 +278,7 @@ body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#22252B}
   var W=D.why||{}, why=(W.items||[]).length?'<div class="sec"><div class="why">'+W.items.map(function(w){ return '<div class="w"><b>'+w.head+'</b>'+w.text+(w.bar?'<div class="bar"><i style="width:40%;background:#1E2A3A"></i><i style="width:40%;background:'+a+'"></i><i style="width:20%;background:#C9CFB0"></i></div><div class="legend"><span>Readers · our newsletter</span><span>Offer · yours</span><span>Design</span></div>':'')+'</div>'; }).join('')+'</div></div>':'';
   var faq=(D.faqs||[]).length?'<div class="sec"><h2>'+esc(D.faqTitle||'Common questions')+'</h2><div class="faq">'+D.faqs.map(function(f){ return '<div class="q"><b>'+f.q+'</b>'+f.a+'</div>'; }).join('')+'</div></div>':'';
   var A0=D.ahead, has3=!!(A0&&(A0.items||[]).length);
-  var p2=(why||faq)?'<div class="pg">'+band()+head(W.title||'Why we made these choices',W.sub||'')+why+(why&&faq?'<hr class="rule">':'')+faq+foot()+'</div>':'';
+  var p2=(why||faq)?'<div class="pg">'+band()+head(W.title||'Why we made these choices',W.sub||'')+why+(why&&faq?'<hr class="rule">':'')+faq+(has3?'':closing())+foot()+'</div>':'';
 
   // Page 3: looking ahead (optional)
   var A=D.ahead, p3='';
@@ -276,7 +286,7 @@ body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#22252B}
     var cards='<div class="plan">'+A.items.map(function(c){ return '<div class="pr" style="border-left-color:'+a+'"><div><div class="mo" style="color:'+a+'">'+c.when+'</div><div class="th">'+esc(c.theme)+'</div></div><div class="bd"><span class="tg" style="color:'+a+';border-color:'+a+'">'+esc(A.tag||'Concept')+'</span><span class="qq">&ldquo;'+c.headline+'&rdquo;</span><div>'+esc(c.text)+'</div>'+(c.offer?'<div class="of">Possible offer: '+c.offer+'</div>':'')+'</div></div>'; }).join('')+'</div>';
     var yr='', months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], hot=(A.months||[]);
     if(hot.length){ yr='<div class="yr">'+months.map(function(m,k){ var s=hot[k]||''; var st=s==='now'?'background:'+a+';color:#fff':(s==='next'?'border:1.5px solid '+a+';color:'+a:'border:1px dashed #C9C2B2;color:#A39B8A'); return '<div style="'+st+'">'+m+'</div>'; }).join('')+'</div>'; }
-    p3='<div class="pg">'+band()+head(A.title||'Looking ahead',A.sub||'')+'<div class="sec">'+(A.intro?'<p class="intro">'+A.intro+'</p>':'')+'<div class="notad"><b>'+esc(A.notAdsLabel||'Concepts, not ads.')+'</b><span>'+esc(A.notAds||'Nothing here is designed or scheduled. If one appeals, we make proofs for you to review first, as we did for this month.')+'</span></div>'+cards+yr+(A.note?'<p class="intro" style="margin-top:.16in;font-size:11.4px;color:#5A6478">'+A.note+'</p>':'')+'</div>'+foot()+'</div>';
+    p3='<div class="pg">'+band()+head(A.title||'Looking ahead',A.sub||'')+'<div class="sec">'+(A.intro?'<p class="intro">'+A.intro+'</p>':'')+'<div class="notad"><b>'+esc(A.notAdsLabel||'Concepts, not ads.')+'</b><span>'+esc(A.notAds||'Nothing here is designed or scheduled. If one appeals, we make proofs for you to review first, as we did for this month.')+'</span></div>'+cards+yr+(A.note?'<p class="intro" style="margin-top:.16in;font-size:11.4px;color:#5A6478">'+A.note+'</p>':'')+'</div>'+closing()+foot()+'</div>';
   }
   document.getElementById('root').innerHTML=p1+p2+p3;
 })();
