@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- templates/reports/ix-proof-sheet-v1.0.4.html
+<!-- templates/reports/ix-proof-sheet-v1.0.5.html
      INBXIFY · Ad proofs sheet (letter pages): 1 proofs + what we need, 2 why + common questions, 3 looking ahead (optional).
      v1.0.0 (5 Dec 2026, Ad Maker Build S13): made from the Kitchen Wise BA-046 sheet sent 5 Dec.
      v1.0.1 (5 Dec 2026): "When someone clicks your ad" (ruling 24).
@@ -12,15 +12,19 @@
        no coloured blocks or ad-like headlines.
      v1.0.4 (6 Dec 2026): "Help us get it right" box (input) at the foot of page 3, or of page 2 when there is no page 3:
        asks for honest feedback and links to the client's "Tell us about your business" page (no login).
+     v1.0.5 (6 Dec 2026, ruling 28): the PDF is for reading, one page is for answering. Nothing on the sheet looks
+       fillable: page 1 states "What we assumed" (plain statements) and "What we need from you" (a short list, no lines or
+       boxes) with one way to answer (respond): mode "reply" (reply to the publisher's contact) until the answers page
+       exists, mode "link" (link + QR picture) after. The run and click form parts are gone (they are assumptions now).
      Blank: every word, picture and colour comes from the JSON in <script id="proof-data">. No customer data in this
      file (public repo). Fill: replace the JSON (or set window.PROOF_DATA before this script runs), open in Chrome,
      print to PDF, letter, no margins.
      Fields: publisher{name,tagline,logo}, tag, customer, title, sub, accent, proofs[{label,name,img}],
-             made{title,items[{head,text}]}, need{title,asks[],note},
-             run{suggest,why} (null hides), click{title,note,options[{label,detail,value,pick}]} (null hides),
+             made{title,items[{head,text}]}, need{title,asks[]}, assumed{title,items[{label,value}],note}, run{suggest} (title chip; null hides),
+             respond{mode:'reply'|'link',title,text,link,qr,linkLabel,linkNote},
              why{title,sub,items[{head,text,bar}]} (bar:true draws the 40/40/20 bar), faqTitle, faqs[{q,a}],
              ahead{title,sub,intro,notAds,items[{when,theme,headline,text,offer}],months[],note},
-             input{title,text,linkLabel,link,linkNote} (null hides) (null or no items hides page 3),
+             input{title,text,linkLabel,link,linkNote,replyNote} (null hides; no link = no button) (null or no items hides page 3),
              contact, footNote -->
 <html><head><meta charset="utf-8"><title>Ad proofs</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&display=swap" rel="stylesheet">
@@ -52,7 +56,7 @@ body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#22252B}
 .right h2{font:600 17px Fraunces,Georgia,serif;margin:0 0 8px;color:#1E2A3A}
 .mi{font-size:11.4px;line-height:1.48;margin-bottom:10px}
 .mi b{display:block;font-size:12.4px;margin-bottom:2px;color:#1E2A3A}
-.need{background:#EEF1E2;border-left:4px solid;padding:11px 13px 12px;font-size:11.2px;line-height:1.45}
+.need{background:#F5F1E8;border-left:4px solid;padding:11px 13px 12px;font-size:11.2px;line-height:1.45}
 .need h3{font:600 16px Fraunces,Georgia,serif;color:#1E2A3A;margin:0 0 7px}
 .nq{display:flex;gap:9px;margin-bottom:8px}
 .nq .n{flex:none;width:19px;height:19px;border-radius:10px;color:#fff;font:700 11px Arial;display:flex;align-items:center;justify-content:center}
@@ -68,6 +72,20 @@ body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#22252B}
 .co .sg{flex:none;font-size:9px;font-weight:700;letter-spacing:.5px;text-transform:uppercase}
 .vl{margin:1px 0 0 17px;border-bottom:1px solid #A9AE92;font-weight:700;font-size:10.2px;word-break:break-all}
 .need .nt{margin-top:6px;color:#3C4250;font-size:10.8px}
+.asm{border:1px solid #D8D2C4;border-radius:5px;padding:10px 13px 11px;margin-bottom:12px;font-size:11.4px;line-height:1.45}
+.asm h3{font:600 15px Fraunces,Georgia,serif;color:#1E2A3A;margin:0 0 6px}
+.asm .r{display:flex;gap:10px;padding:4px 0;border-top:1px solid #EEE9DD}
+.asm .r:first-of-type{border-top:0}
+.asm .r .k{flex:none;width:.85in;color:#5A6478;font-size:10.6px;text-transform:uppercase;letter-spacing:.5px;padding-top:1px}
+.asm .r .v{flex:1;color:#22252B;font-weight:600}
+.asm .nt{margin-top:6px;color:#5A6478;font-size:10.6px}
+.nd ol{margin:0 0 8px;padding-left:18px}
+.nd li{margin-bottom:4px}
+.rsp{display:flex;gap:12px;align-items:center;border-top:1px solid #C9CFB0;padding-top:9px;margin-top:4px}
+.rsp .rt{flex:1}
+.rsp .rt b{display:block;color:#1E2A3A;font-size:12px;margin-bottom:2px}
+.rsp img{flex:none;width:.85in;height:.85in;background:#fff;padding:3px;border:1px solid #C9CFB0}
+.rsp .ul{font-size:10px;color:#5A6478;word-break:break-all;margin-top:3px}
 .sec{padding:.24in .5in 0}
 .sec h2{font:600 18px Fraunces,Georgia,serif;color:#1E2A3A;margin:0 0 8px}
 .why{display:grid;grid-template-columns:1fr 1fr;gap:.3in}
@@ -102,35 +120,111 @@ body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#22252B}
 .foot{background:#F3EEE4;margin-top:auto;padding:.18in .5in;font-size:11px;color:#3C4250;display:flex;justify-content:space-between;align-items:center}
 .foot b{color:#1E2A3A}
 </style></head><body><div id="root"></div>
-<script id="proof-data" type="application/json">
-{
- "publisher": {"name": "Publisher name", "tagline": "Publisher line", "logo": ""},
+<script id="proof-data" type="application/json">{
+ "publisher": {
+  "name": "Publisher name",
+  "tagline": "Publisher line",
+  "logo": ""
+ },
  "tag": "Ad proofs · for your review",
  "customer": "Customer name",
  "title": "Banner proofs",
  "sub": "Newsletter banner, 700 × 235 · Month Year",
  "accent": "#78862C",
- "proofs": [{"label":"A","name":"Proof A","img":""},{"label":"B","name":"Proof B","img":""},{"label":"C","name":"Proof C","img":""}],
- "made": {"title": "What we made", "items": [{"head": "Three messages, one layout", "text": "One line per proof."}]},
- "need": {"title": "What we need from you", "asks": ["Your offer, in 3 to 6 words.", "The date it ends.", "Which proof you prefer, or what to change."], "note": "We'll put your offer on the button, send you the final ad to approve, and run it in the newsletter. Why we made these choices, and common questions, are on the back."},
- "run": {"suggest": "Now through Month Day", "why": "The offer ends then, so the ad should too."},
- "click": {"title": "When someone clicks your ad", "note": "The whole banner is one link. Tick one and fill in where it goes. A call works on phones only.",
-  "options": [
-   {"label": "Opens a form", "detail": "web address", "value": "", "pick": false},
-   {"label": "Calls you", "detail": "number", "value": "", "pick": false},
-   {"label": "Visits a page", "detail": "web address", "value": "", "pick": false},
-   {"label": "Emails you", "detail": "address", "value": "", "pick": false}]},
- "why": {"title": "Why we made these choices", "items": [
-   {"head": "The look is the smaller part", "text": "An old rule of thumb from direct mail (Ed Mayer&rsquo;s 40/40/20) puts most of the weight on who sees an ad and what it offers. Design matters, but it is the smaller share.", "bar": true},
-   {"head": "Give readers a reason to act", "text": "An offer that ends on a date gives readers a reason to act now."}]},
+ "proofs": [
+  {
+   "label": "A",
+   "name": "Proof A",
+   "img": ""
+  },
+  {
+   "label": "B",
+   "name": "Proof B",
+   "img": ""
+  },
+  {
+   "label": "C",
+   "name": "Proof C",
+   "img": ""
+  }
+ ],
+ "made": {
+  "title": "What we made",
+  "items": [
+   {
+    "head": "Three messages, one layout",
+    "text": "One line per proof."
+   }
+  ]
+ },
+ "need": {
+  "title": "What we need from you",
+  "asks": [
+   "Pick the proof you like, or tell us what to change.",
+   "Correct anything above we got wrong.",
+   "Your offer and the date it ends, if you have one."
+  ]
+ },
+ "run": {
+  "suggest": "now through Month Day"
+ },
+ "why": {
+  "title": "Why we made these choices",
+  "items": [
+   {
+    "head": "The look is the smaller part",
+    "text": "An old rule of thumb from direct mail (Ed Mayer&rsquo;s 40/40/20) puts most of the weight on who sees an ad and what it offers. Design matters, but it is the smaller share.",
+    "bar": true
+   },
+   {
+    "head": "Give readers a reason to act",
+    "text": "An offer that ends on a date gives readers a reason to act now."
+   }
+  ]
+ },
  "faqTitle": "Common questions",
  "faqs": [],
  "ahead": null,
- "input": {"title": "Help us get it right", "text": "These ideas are our best guess. The more we know about your business, the better your ads will work: who your best customers are, what makes them hesitate, and what you want more of this year. Tell us where we're off.", "linkLabel": "Tell us about your business ›", "link": "", "linkNote": "About 5 minutes, no login"},
+ "input": {
+  "title": "Help us get it right",
+  "text": "These proofs are our best guess. The more we know about your business, the better your ads will work: who your best customers are, what makes them hesitate, and what you want more of this year. Tell us where we're off.",
+  "linkLabel": "Tell us about your business ›",
+  "link": "",
+  "linkNote": "About 5 minutes, no login"
+ },
  "contact": "Reply to this email.",
- "footNote": "Proofs only · not yet running"
-}
-</script>
+ "footNote": "Proofs only · not yet running",
+ "assumed": {
+  "title": "What we assumed",
+  "items": [
+   {
+    "label": "Offer",
+    "value": "(our stand-in)"
+   },
+   {
+    "label": "Runs",
+    "value": "now through Month Day"
+   },
+   {
+    "label": "A click",
+    "value": "opens your contact form"
+   },
+   {
+    "label": "Phone",
+    "value": "000-000-0000"
+   }
+  ],
+  "note": ""
+ },
+ "respond": {
+  "mode": "reply",
+  "title": "How to answer",
+  "text": "Reply to us by email or phone. A quick note is fine.",
+  "link": "",
+  "qr": "",
+  "linkNote": "about 5 minutes, no login"
+ }
+}</script>
 <script>
 (function(){
   var D = window.PROOF_DATA || JSON.parse(document.getElementById('proof-data').textContent);
@@ -142,18 +236,18 @@ body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#22252B}
   function num(i){ return '<span class="n" style="background:'+a+'">'+i+'</span>'; }
   function tick(on){ return '<span class="bx" style="'+(on?'background:'+a+';border-color:'+a:'')+'">'+(on?'&#10003;':'')+'</span>'; }
 
-  function inputBox(){ var I=D.input; if(!I||!I.title) return ''; var btn=I.link?'<a class="bt" style="background:'+a+'" href="'+I.link+'">'+esc(I.linkLabel)+'</a>':'<span class="bt" style="background:'+a+'">'+esc(I.linkLabel)+'</span>'; return '<div class="inp" style="border-color:'+a+'"><div class="tx"><h3>'+esc(I.title)+'</h3>'+I.text+'</div><div class="go">'+btn+'<div class="ul">'+(I.link?esc(I.link.replace(/^https?:\/\//,''))+'<br>':'')+esc(I.linkNote)+'</div></div></div>'; }
+  function inputBox(){ var I=D.input; if(!I||!I.title) return ''; if(!I.link) return '<div class="inp" style="border-color:'+a+'"><div class="tx"><h3>'+esc(I.title)+'</h3>'+I.text+(I.replyNote?' '+esc(I.replyNote):'')+'</div></div>'; var btn=I.link?'<a class="bt" style="background:'+a+'" href="'+I.link+'">'+esc(I.linkLabel)+'</a>':'<span class="bt" style="background:'+a+'">'+esc(I.linkLabel)+'</span>'; return '<div class="inp" style="border-color:'+a+'"><div class="tx"><h3>'+esc(I.title)+'</h3>'+I.text+'</div><div class="go">'+btn+'<div class="ul">'+(I.link?esc(I.link.replace(/^https?:\/\//,''))+'<br>':'')+esc(I.linkNote)+'</div></div></div>'; }
 
   // Page 1
   var left=(D.proofs||[]).map(function(p){ return '<div class="pf"><div class="lb"><b>'+p.label+'</b> '+esc(p.name)+'</div>'+(p.img?'<img src="'+p.img+'">':'<div class="ph">Proof '+p.label+' picture</div>')+'</div>'; }).join('');
   var M=D.made||{}; var made=(M.items||[]).length?'<h2>'+esc(M.title||'What we made')+'</h2>'+M.items.map(function(m){ return '<div class="mi"><b>'+m.head+'</b>'+m.text+'</div>'; }).join(''):'';
-  var N=D.need||{}, i=0, rows='';
-  (N.asks||[]).forEach(function(x){ rows+='<div class="nq">'+num(++i)+'<div class="t">'+x+'<span class="wl"></span></div></div>'; });
-  if(D.run&&D.run.suggest){ rows+='<div class="nq">'+num(++i)+'<div class="t"><b>Run dates.</b> We suggest <b>'+D.run.suggest+'</b>.'+(D.run.why?' '+D.run.why:'')+'<div class="rk"><span>'+tick(false)+'Yes</span><span style="flex:1;display:flex;align-items:flex-end;gap:4px">'+tick(false)+'Change to <span class="ln" style="flex:1;border-bottom:1px solid #A9AE92;min-height:13px"></span></span></div></div></div>'; }
-  var C=D.click; if(C&&(C.options||[]).length){ rows+='<div class="nq">'+num(++i)+'<div class="t"><b>'+esc(C.title)+'.</b> '+esc(C.note)+C.options.map(function(o){ return '<div class="co">'+tick(o.pick)+'<b>'+o.label+'</b>'+(o.detail&&!o.value?'<span class="dt">'+o.detail+'</span>':'')+(o.value?'<span style="flex:1"></span>':'<span class="ln"></span>')+(o.pick?'<span class="sg" style="color:'+a+'">we suggest</span>':'')+'</div>'+(o.value?'<div class="vl">'+o.value+'</div>':''); }).join('')+'</div></div>'; }
-  var need='<div class="need" style="border-left-color:'+a+'"><h3>'+esc(N.title||'What we need from you')+'</h3>'+rows+(N.note?'<div class="nt">'+N.note+'</div>':'')+'</div>';
+  var S=D.assumed||{}, asm=(S.items||[]).length?'<div class="asm"><h3>'+esc(S.title||'What we assumed')+'</h3>'+S.items.map(function(r){ return '<div class="r"><span class="k">'+esc(r.label)+'</span><span class="v">'+r.value+'</span></div>'; }).join('')+(S.note?'<div class="nt">'+S.note+'</div>':'')+'</div>':'';
+  var N=D.need||{}, R=D.respond||{};
+  var how=R.mode==='link'&&R.link?'<div class="rsp"><div class="rt"><b>'+esc(R.title||'Give us your answers')+'</b>'+esc(R.text||'')+'<div class="ul">'+esc(R.link.replace(/^https?:\/\//,''))+(R.linkNote?' · '+esc(R.linkNote):'')+'</div></div>'+(R.qr?'<img src="'+R.qr+'">':'')+'</div>'
+          :'<div class="rsp"><div class="rt"><b>'+esc(R.title||'How to answer')+'</b>'+esc(R.text||'Reply to us by email or phone.')+'</div></div>';
+  var need='<div class="need nd" style="border-left-color:'+a+'"><h3>'+esc(N.title||'What we need from you')+'</h3><ol>'+(N.asks||[]).map(function(x){ return '<li>'+x+'</li>'; }).join('')+'</ol>'+how+'</div>';
   var chip=D.run&&D.run.suggest?'Suggested run · '+D.run.suggest:'';
-  var p1='<div class="pg">'+band()+head(D.title,D.sub,chip)+'<div class="main"><div class="left">'+left+'</div><div class="right">'+made+need+'</div></div>'+foot()+'</div>';
+  var p1='<div class="pg">'+band()+head(D.title,D.sub,chip)+'<div class="main"><div class="left">'+left+'</div><div class="right">'+made+asm+need+'</div></div>'+foot()+'</div>';
 
   // Page 2: why + common questions
   var W=D.why||{}, why=(W.items||[]).length?'<div class="sec"><div class="why">'+W.items.map(function(w){ return '<div class="w"><b>'+w.head+'</b>'+w.text+(w.bar?'<div class="bar"><i style="width:40%;background:#1E2A3A"></i><i style="width:40%;background:'+a+'"></i><i style="width:20%;background:#C9CFB0"></i></div><div class="legend"><span>Readers · our newsletter</span><span>Offer · yours</span><span>Design</span></div>':'')+'</div>'; }).join('')+'</div></div>':'';
