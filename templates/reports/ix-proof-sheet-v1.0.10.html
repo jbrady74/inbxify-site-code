@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- templates/reports/ix-proof-sheet-v1.0.9.html
+<!-- templates/reports/ix-proof-sheet-v1.0.10.html
      INBXIFY · Ad proofs sheet (letter pages): 1 proofs + what we need, 2 why + common questions, 3 looking ahead (optional).
      v1.0.0 (5 Dec 2026, Ad Maker Build S13): made from the Kitchen Wise BA-046 sheet sent 5 Dec.
      v1.0.1 (5 Dec 2026): "When someone clicks your ad" (ruling 24).
@@ -25,11 +25,13 @@
        are data (ahead.notAdsLabel, default "Concepts, not ads."; ahead.tag, default "Concept").
      v1.0.9 (6 Dec 2026): a larger closing block on the last page (closing: the publisher's contact with photo, name,
        role, email, phone, and the publisher's logo); the year strip and closing note show only when given.
+     v1.0.10 (6 Dec 2026): "What we need from you" is a styled to-do list with more room: each ask is a string or
+       {text, sub[]} (sub = the ways they can answer, e.g. pick one, or like them all and say which runs first).
      Blank: every word, picture and colour comes from the JSON in <script id="proof-data">. No customer data in this
      file (public repo). Fill: replace the JSON (or set window.PROOF_DATA before this script runs), open in Chrome,
      print to PDF, letter, no margins.
      Fields: publisher{name,tagline,logo}, tag, customer, title, sub, accent, proofs[{label,name,img,note}],
-             made{title,items[{head,text}]}, need{title,asks[]}, assumed{title,items[{label,value}],note}, run{suggest} (title chip; null hides),
+             made{title,items[{head,text}]}, need{title,asks[string|{text,sub[]}]}, assumed{title,items[{label,value}],note}, run{suggest} (title chip; null hides),
              respond{mode:'reply'|'link',title,text,link,qr,linkLabel,linkNote},
              why{title,sub,items[{head,text,bar}]} (bar:true draws the 40/40/20 bar), faqTitle, faqs[{q,a}],
              closing{photo,name,role,org,email,phone,line} (null hides), ahead{title,sub,intro,notAdsLabel,notAds,tag,items[{when,theme,headline,text,offer}],months[],note},
@@ -96,6 +98,12 @@ body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#22252B}
 .rsp .rt b{display:block;color:#1E2A3A;font-size:12px;margin-bottom:2px}
 .rsp img{flex:none;width:.85in;height:.85in;background:#fff;padding:3px;border:1px solid #C9CFB0}
 .rsp .ul{font-size:10px;color:#5A6478;word-break:break-all;margin-top:3px}
+.todo{list-style:none;margin:0 0 8px;padding:0}
+.todo>li{display:flex;gap:9px;margin-bottom:9px;font-size:12px;line-height:1.45;color:#22252B}
+.todo>li .sq{flex:none;width:13px;height:13px;border:2px solid;border-radius:3px;margin-top:2px}
+.todo>li b{color:#1E2A3A}
+.todo ul{margin:4px 0 0;padding-left:15px;font-size:11.2px;color:#3C4250}
+.todo ul li{margin-bottom:2px}
 .sec{padding:.24in .5in 0}
 .sec h2{font:600 18px Fraunces,Georgia,serif;color:#1E2A3A;margin:0 0 8px}
 .why{display:grid;grid-template-columns:1fr 1fr;gap:.3in}
@@ -270,7 +278,7 @@ body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#22252B}
   var N=D.need||{}, R=D.respond||{};
   var how=R.mode==='link'&&R.link?'<div class="rsp"><div class="rt"><b>'+esc(R.title||'Give us your answers')+'</b>'+esc(R.text||'')+'<div class="ul">'+esc(R.link.replace(/^https?:\/\//,''))+(R.linkNote?' · '+esc(R.linkNote):'')+'</div></div>'+(R.qr?'<img src="'+R.qr+'">':'')+'</div>'
           :'<div class="rsp"><div class="rt"><b>'+esc(R.title||'How to answer')+'</b>'+esc(R.text||'Reply to us by email or phone.')+'</div></div>';
-  var need='<div class="need nd" style="border-left-color:'+a+'"><h3>'+esc(N.title||'What we need from you')+'</h3><ol>'+(N.asks||[]).map(function(x){ return '<li>'+x+'</li>'; }).join('')+'</ol>'+how+'</div>';
+  var need='<div class="need nd" style="border-left-color:'+a+'"><h3>'+esc(N.title||'What we need from you')+'</h3><ul class="todo">'+(N.asks||[]).map(function(x){ var t=typeof x==='string'?{text:x}:x; return '<li><span class="sq" style="border-color:'+a+'"></span><div><b>'+t.text+'</b>'+((t.sub||[]).length?'<ul>'+t.sub.map(function(y){ return '<li>'+y+'</li>'; }).join('')+'</ul>':'')+'</div></li>'; }).join('')+'</ul>'+how+'</div>';
   var chip=D.run&&D.run.suggest?'Suggested run · '+D.run.suggest:'';
   var p1='<div class="pg">'+band()+head(D.title,D.sub,chip)+'<div class="main"><div class="left'+((D.proofs||[]).length>3?' four':'')+'">'+left+inputLeft()+'</div><div class="right">'+made+asm+need+'</div></div>'+foot()+'</div>';
 
