@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- templates/reports/ix-proof-sheet-v1.0.2.html
+<!-- templates/reports/ix-proof-sheet-v1.0.3.html
      INBXIFY · Ad proofs sheet (letter pages): 1 proofs + what we need, 2 why + common questions, 3 looking ahead (optional).
      v1.0.0 (5 Dec 2026, Ad Maker Build S13): made from the Kitchen Wise BA-046 sheet sent 5 Dec.
      v1.0.1 (5 Dec 2026): "When someone clicks your ad" (ruling 24).
@@ -7,6 +7,9 @@
        (asks, run dates, where a click goes); the reasoning moves to page 2 ("Why"), balancing the pages; suggested run
        dates (run) shown under the title and confirmed in the box; optional page 3 "Looking ahead" with the next
        months' message ideas.
+     v1.0.3 (6 Dec 2026): page 3 restyled as a plan, not ads (Jeff: the cards could be mistaken for real ads): a ruled
+       month-by-month list in plain type, each idea in quotes and tagged "Idea", a standing note that these are not ads,
+       no coloured blocks or ad-like headlines.
      Blank: every word, picture and colour comes from the JSON in <script id="proof-data">. No customer data in this
      file (public repo). Fill: replace the JSON (or set window.PROOF_DATA before this script runs), open in Chrome,
      print to PDF, letter, no margins.
@@ -14,7 +17,7 @@
              made{title,items[{head,text}]}, need{title,asks[],note},
              run{suggest,why} (null hides), click{title,note,options[{label,detail,value,pick}]} (null hides),
              why{title,sub,items[{head,text,bar}]} (bar:true draws the 40/40/20 bar), faqTitle, faqs[{q,a}],
-             ahead{title,sub,intro,items[{when,theme,headline,text,offer}],note} (null or no items hides page 3),
+             ahead{title,sub,intro,notAds,items[{when,theme,headline,text,offer}],months[],note} (null or no items hides page 3),
              contact, footNote -->
 <html><head><meta charset="utf-8"><title>Ad proofs</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&display=swap" rel="stylesheet">
@@ -74,16 +77,18 @@ body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#22252B}
 .q{break-inside:avoid;margin-bottom:.16in;font-size:11.6px;line-height:1.52}
 .q b{display:block;font:600 14px Fraunces,Georgia,serif;color:#1E2A3A;margin-bottom:3px}
 .rule{border:0;border-top:1px solid #D8D2C4;margin:.2in .5in 0}
-.intro{font-size:12.4px;line-height:1.55;color:#3C4250;max-width:6.6in;margin:0 0 .18in}
-.ah{display:flex;flex-direction:column;gap:.26in}
-.ac{display:flex;border:1px solid #D8D2C4;border-radius:4px;overflow:hidden}
-.ac .m{flex:none;width:1.5in;color:#fff;padding:.26in .18in;display:flex;flex-direction:column;justify-content:center}
-.ac .m .mo{font:600 23px Fraunces,Georgia,serif;line-height:1.1}
-.ac .m .th{font-size:10.5px;letter-spacing:.6px;text-transform:uppercase;opacity:.9;margin-top:5px}
-.ac .b{flex:1;padding:.26in .26in;font-size:12.4px;line-height:1.55}
-.ac .b .hl{font:600 23px Fraunces,Georgia,serif;color:#1E2A3A;line-height:1.2;margin-bottom:5px}
-.ac .b .of{margin-top:5px;font-size:10.8px;color:#5A6478}
-.yr{display:flex;gap:4px;margin-top:.24in}
+.intro{font-size:12.4px;line-height:1.55;color:#3C4250;max-width:6.6in;margin:0 0 .14in}
+.notad{display:flex;gap:10px;align-items:flex-start;border:1px dashed #B8B0A0;border-radius:4px;padding:9px 12px;font-size:11.4px;line-height:1.45;color:#3C4250;margin-bottom:.2in;background:#FAF8F3}
+.notad b{color:#1E2A3A;flex:none}
+.plan{border-top:2px solid #1E2A3A}
+.pr{display:grid;grid-template-columns:1.25in 1fr;gap:.25in;padding:.26in 0;border-bottom:1px solid #D8D2C4}
+.pr .mo{font:600 17px Fraunces,Georgia,serif;color:#1E2A3A;line-height:1.2}
+.pr .th{font-size:10.4px;letter-spacing:.6px;text-transform:uppercase;color:#5A6478;margin-top:3px}
+.pr .bd{font-size:11.8px;line-height:1.55;color:#22252B}
+.pr .tg{display:inline-block;font:700 9.4px Arial;letter-spacing:.7px;text-transform:uppercase;border:1px solid;border-radius:3px;padding:1px 5px;margin-right:7px;vertical-align:1px}
+.pr .qq{font:italic 14px Georgia,serif;color:#1E2A3A}
+.pr .of{margin-top:4px;color:#5A6478;font-size:11px}
+.yr{display:flex;gap:4px;margin-top:.22in}
 .yr div{flex:1;text-align:center;font:700 9.5px Arial;letter-spacing:.4px;padding:6px 0;border-radius:3px}
 .foot{background:#F3EEE4;margin-top:auto;padding:.18in .5in;font-size:11px;color:#3C4250;display:flex;justify-content:space-between;align-items:center}
 .foot b{color:#1E2A3A}
@@ -146,10 +151,10 @@ body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#22252B}
   // Page 3: looking ahead (optional)
   var A=D.ahead, p3='';
   if(A&&(A.items||[]).length){
-    var cards=A.items.map(function(c){ return '<div class="ac"><div class="m" style="background:'+a+'"><div class="mo">'+c.when+'</div><div class="th">'+esc(c.theme)+'</div></div><div class="b"><div class="hl">'+c.headline+'</div>'+esc(c.text)+(c.offer?'<div class="of"><b>Offer idea:</b> '+c.offer+'</div>':'')+'</div></div>'; }).join('');
+    var cards='<div class="plan">'+A.items.map(function(c){ return '<div class="pr"><div><div class="mo">'+c.when+'</div><div class="th">'+esc(c.theme)+'</div></div><div class="bd"><span class="tg" style="color:'+a+';border-color:'+a+'">Idea</span><span class="qq">&ldquo;'+c.headline+'&rdquo;</span><div>'+esc(c.text)+'</div>'+(c.offer?'<div class="of">Possible offer: '+c.offer+'</div>':'')+'</div></div>'; }).join('')+'</div>';
     var yr='', months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], hot=(A.months||[]);
     if(hot.length){ yr='<div class="yr">'+months.map(function(m,k){ var s=hot[k]||''; var st=s==='now'?'background:'+a+';color:#fff':(s==='next'?'border:1.5px solid '+a+';color:'+a:'border:1px dashed #C9C2B2;color:#A39B8A'); return '<div style="'+st+'">'+m+'</div>'; }).join('')+'</div>'; }
-    p3='<div class="pg">'+band()+head(A.title||'Looking ahead',A.sub||'')+'<div class="sec">'+(A.intro?'<p class="intro">'+A.intro+'</p>':'')+'<div class="ah">'+cards+'</div>'+yr+(A.note?'<p class="intro" style="margin-top:.16in;font-size:11.4px;color:#5A6478">'+A.note+'</p>':'')+'</div>'+foot()+'</div>';
+    p3='<div class="pg">'+band()+head(A.title||'Looking ahead',A.sub||'')+'<div class="sec">'+(A.intro?'<p class="intro">'+A.intro+'</p>':'')+'<div class="notad"><b>Ideas, not ads.</b><span>'+esc(A.notAds||'Nothing here is designed or scheduled. If one appeals, we make proofs for you to review first, as we did for this month.')+'</span></div>'+cards+yr+(A.note?'<p class="intro" style="margin-top:.16in;font-size:11.4px;color:#5A6478">'+A.note+'</p>':'')+'</div>'+foot()+'</div>';
   }
   document.getElementById('root').innerHTML=p1+p2+p3;
 })();
