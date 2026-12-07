@@ -1,4 +1,14 @@
-/* ix-print-ads-v1.0.16.js
+/* ix-print-ads-v1.0.17.js
+   v1.0.17 (7 Dec 2026, Ad Maker Build S14; Jeff ruled the audit and the mockup): KEPT ARTWORK IS NOT A TASK.
+     · The Allocator only accounts for the print issue and files each print ad on its client. "Make a task" (the tick,
+       the shape chips, and "Make a task" in the saved summary) is gone: it filed a request in the publisher's name
+       (ix-sales /ads/request, note "Made on the Allocator"), which showed on the Portal as the publisher's own. Requests it
+       already made are closed quietly by the S14 back-fill (ix-sales v1.3.51 /jobs/backfill). A row's old task record
+       is kept on the check, unchanged, and no longer shown.
+     · The client Print ads tab's "Make an ad from this" becomes "Make ads from this": a card opens Banner · Sidebar ·
+       Splash (Banner and Sidebar ticked), with Start N jobs and cancel. onMake(customerId, tileId, shapes) hands the
+       shapes to the page (client-manager v1.4.29 passes them to Ad Maker); an older page that takes two arguments still works.
+     · The headshot code switched off in v1.0.14 is removed (Audit E8; people live on the People tab).
    v1.0.16 (2 Dec 2026, Ad Maker Build S7 · Step 3): THE PRINT ADS TABLE GETS A DONE COLUMN. JS + CSS v1.0.9.
      · table(rows, { done }) — the board (ta-cadence-board v0.7.46) passes done(row) → the Done cell (its own tick,
        staged and saved by the board like Hide). The column sits before the chevron. A click on that cell does not
@@ -124,14 +134,13 @@
 (function () {
   'use strict';
   if (window.IxPrintAds) return;
-  var VERSION = '1.0.16', TAG = '[ix-print-ads v' + VERSION + ']';
+  var VERSION = '1.0.17', TAG = '[ix-print-ads v' + VERSION + ']';
   var FP_SAME = 10, FP_ASK = 20;                                         // HC-P-AMS6-17
   var TASK_SHAPES = ['banner', 'sidebar'];                               // HC-P-AMS6-18: the guess for a display ad
   var SHAPES = [['banner', 'Banner'], ['sidebar', 'Sidebar'], ['text', 'Text ad']];   // v1.0.10: the chips (ix-sales /ads/request shapes)
   var TEXT_HINT = /expert|contributor|directory|listing|classified|text\b|business card|professional/i;   // v1.0.10 · HC-P-AMS6-23
   var BOX_MODEL = 'claude-sonnet-5-5';   // v1.0.4: claude-sonnet-4-5 retired 30 Nov 2026                                   // HC-P-AMS6-19
-  var PAGE_W = 900, READ_PAGE_W = 2000, TILE_W = 420, HS_PAGE_W = 3200, HS_MAX = 1200;   // v1.0.13 · HC-P-AMS6-25
-  var HEADSHOTS = false;   // v1.0.14: Jeff ruled C, 1 Dec 2026 (no headshots cut from print)
+  var PAGE_W = 900, READ_PAGE_W = 2000, TILE_W = 420;
   var W = {                                                              // HC-P-AMS6-20
     toCheck: 'To check', open: 'Open', checked: '\u2713 Submitted', kept: 'kept', taskMade: 'task made', notCust: 'Not a customer',
     matched: 'Matched', saved: 'Saved', guess: 'Best guess', isNew: 'New', created: 'New \u00b7 created', picked: 'You picked',
@@ -146,7 +155,7 @@
     task: 'Make a task', taskSub: 'Jobs in 01 Not started, with this page as the source',
     guessDisplay: 'My guess: a display ad, so a banner and a sidebar. Change the chips if not.',
     guessText: 'My guess: mostly words, so a text ad for The Find. Change the chips if not.', guessWait: 'Reading the ad to guess the shapes\u2026',
-    pickShape: 'Pick at least one shape for the task, or untick Make a task.', makeN: 'Make {n} job{s}',
+    
     hsSave: 'Save as the customer\u2019s headshot', hsReplace: 'Replace the headshot on file', hsSub: 'Found in the ad \u00b7 cut at full size, {w} \u00d7 {h}',
     hsReplaceSub: 'Left as it is unless you tick this', hsAdjust: 'Adjust', hsDrawing: 'Draw a box round the face on the page.', hsCutting: 'Cutting the headshot\u2026',
     hsOnFile: 'On file', hsThis: 'This ad', hsPerson: 'Person {n}', hsBoth: 'Both', hsAll: 'All', hsYours: 'Your box',
@@ -161,7 +170,7 @@
     tabTitle: 'Print ads', tabSub: 'one tile per ad, newest first \u00b7 when the same ad runs again, its issue is added to the tile',
     tabNone: 'No print ads kept for this customer yet. They are kept from the Allocator on the Print Issues tab.',
     ranIn: 'Ran in: {i}', remove: 'Remove {n} from the inventory', removeOff: 'Remove selected', removeAsk: 'Remove {n}? It stays in the print issue.',
-    yes: 'Remove', makeAd: 'Make an ad from this', select: 'Select', loading: 'Reading the print ads\u2026',
+    yes: 'Remove', makeAds: 'Make ads from this', makeFrom: 'Make from this print ad', makeNote: 'One job per shape ticked, linked, all from one brief.', makeN: 'Start {n} job{s}', select: 'Select', loading: 'Reading the print ads\u2026',
     noStore: 'TA_CONFIG.contentUrl is not on this page, so the print ads inventory cannot be read.',
     // v1.0.8 · the saved summary and the quiet same-ad decision
     sumSavedNow: '\u2713 Saved at {t}', sumSaved: '\u2713 Saved {d}', sumCust: 'Customer', sumAd: 'Ad', sumTask: 'Task',
@@ -203,18 +212,6 @@
     }).then(function (r) {
       return r.json().catch(function () { return null; }).then(function (j) {
         if (!r.ok || !j || j.ok !== true) throw new Error((j && j.error) || ('ix-content answered HTTP ' + r.status));
-        return j;
-      });
-    });
-  }
-  function salesApi(path, body) {
-    var u = String(cfg().salesUrl || '').replace(/\/+$/, '');
-    if (!u) return Promise.reject(new Error('TA_CONFIG.salesUrl (ix-sales) is not on this page, so the task cannot be made.'));
-    return token().then(function (t) {
-      return fetch(u + path, { method: 'POST', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'omit' });
-    }).then(function (r) {
-      return r.json().catch(function () { return null; }).then(function (j) {
-        if (!r.ok || !j || j.ok === false) throw new Error((j && j.error) || ('ix-sales answered HTTP ' + r.status));
         return j;
       });
     });
@@ -317,8 +314,7 @@
     var proxy = cfg().anthropicProxy; if (!proxy) return Promise.resolve(null);
     var b64 = String(dataUrl).split(',')[1] || '';
     var ask = 'This is one page of a printed local magazine. Find the advertisement for "' + read + '"' + (size ? ' (a ' + size + ' ad)' : '') +
-      '. Answer ONLY with JSON ' + (HEADSHOTS ? '{"x":0.0,"y":0.0,"w":0.0,"h":0.0,"found":true,"kind":"display","faces":[{"x":0.0,"y":0.0,"w":0.0,"h":0.0}]}' : '{"x":0.0,"y":0.0,"w":0.0,"h":0.0,"found":true,"kind":"display"}') + ': the ad\u2019s outer edge as fractions of the page width and height, ' +
-      'x and y from the top left. ' + (HEADSHOTS ? 'faces lists each person\u2019s photo (head and shoulders) inside that ad only, as fractions of the page; [] when there is no person. ' : '') +
+      '. Answer ONLY with JSON ' + '{"x":0.0,"y":0.0,"w":0.0,"h":0.0,"found":true,"kind":"display"}' + ': the ad\u2019s outer edge as fractions of the page width and height, ' +
       'x and y from the top left. kind is "text" when the ad is mostly words (an expert column, an advice piece, a listing or business-card block), ' +
       'else "display" (pictures, logo, an offer). If no such ad is on the page, answer {"found":false}.';
     return fetch(proxy, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: BOX_MODEL, max_tokens: 400,
@@ -330,15 +326,8 @@
         var m = t.match(/\{[\s\S]*\}/); if (!m) return null;
         var o = JSON.parse(m[0]); if (!o || o.found === false) return null;
         var bx = clampBox(o); if (bx && (o.kind === 'text' || o.kind === 'display')) bx.kind = o.kind;   // v1.0.11
-        if (bx) bx.faces = (Array.isArray(o.faces) ? o.faces : []).map(function (q) { return clampFace(q); }).filter(Boolean).slice(0, 6);   // v1.0.13
         return bx;
       }).catch(function (e) { console.warn(TAG, 'suggested box:', e && e.message); return null; });
-  }
-  function clampFace(q) {   // v1.0.13: a face may be small
-    var x = +(q && q.x), y = +(q && q.y), w = +(q && q.w), h = +(q && q.h);
-    if (![x, y, w, h].every(isFinite) || w < 0.01 || h < 0.01) return null;
-    x = Math.max(0, Math.min(0.99, x)); y = Math.max(0, Math.min(0.99, y));
-    return { x: x, y: y, w: Math.min(w, 1 - x), h: Math.min(h, 1 - y) };
   }
   function clampBox(o) {
     var x = +o.x, y = +o.y, w = +o.w, h = +o.h;
@@ -377,14 +366,6 @@
   function issueOf(r) { return r.issueName || r.source || 'this issue'; }
   function isTextAd(r) { return TEXT_HINT.test([r.customer, r.name, r.adSize, r.kind, r.type].join(' ')); }   // v1.0.10
   function guessShapes(r) { return isTextAd(r) ? ['text'] : TASK_SHAPES.slice(); }
-  function shapeWords(list) { return (list || []).map(function (k) { var x = SHAPES.filter(function (p) { return p[0] === k; })[0]; return x ? x[1].toLowerCase() : k; }).join(', '); }
-  function chipsHtml(r, e, dis) {   // v1.0.10: Banner · Sidebar · Text ad
-    return '<div class="ixpa-chips">' + SHAPES.map(function (p) {
-      var on = e.shapes.indexOf(p[0]) > -1;
-      return '<button type="button" class="ixpa-chipx' + (on ? ' on' : '') + '" data-ixpa="shape" data-v="' + p[0] + '" data-id="' + esc(r.id) + '" aria-pressed="' + on + '"' + (dis ? ' disabled' : '') + '>' + (on ? '\u2713 ' : '') + esc(p[1]) + '</button>';
-    }).join('') + '</div>';
-  }
-  function taskNote(r, shapes) { return 'From the print ad: ' + issueOf(r) + ', page ' + (r.page || '') + (r.adSize ? ' (' + sizeWord(r.adSize) + ')' : '') + '. Made on the Allocator.' + (shapes.indexOf('text') > -1 ? ' Text ad: its words are on that page.' : ''); }
   function editOf(r) {
     var e = A.E[r.id]; if (e) return e;
     var c = A.checks[r.id];
@@ -490,7 +471,6 @@
     aiBox(e.pageSrc, r.customer || r.name, sz).then(function (b) {
       e.aiBusy = false;
       if (b && b.kind) { var kd = b.kind; delete b.kind; e.kindAi = kd; }   // v1.0.11
-      if (b && b.faces && HEADSHOTS) { var fs = b.faces; delete b.faces; if (fs.length && !e.hsBox) { e.faces = fs; hsPick(r, e, fs.length > 1 ? 'all' : 0); } }   // v1.0.13
       guessDone(r, e);   // v1.0.12
       if (b && e.boxBy !== 'you') { e.box = b; e.boxBy = 'ai'; }
       else if (!e.box) { e.box = sizeGuess(sz); e.boxBy = 'guess'; }   // v1.0.4: every ad starts with a box
@@ -524,8 +504,7 @@
     // left: the page and the box
     h += '<div class="ixpa-l">';
     if (e.pageState === 'ok') {
-      h += '<div class="ixpa-pg' + (e.hsDraw ? ' ixpa-pg--hs' : '') + '" data-ixpa-pg><img src="' + e.pageSrc + '" alt="Page ' + esc(r.page || '') + '" draggable="false">';
-      if (e.hsBox && !e.hsDraw) h += '<div class="ixpa-hsb" style="left:' + (e.hsBox.x * 100) + '%;top:' + (e.hsBox.y * 100) + '%;width:' + (e.hsBox.w * 100) + '%;height:' + (e.hsBox.h * 100) + '%"></div>';   // v1.0.13
+      h += '<div class="ixpa-pg' + '' + '" data-ixpa-pg><img src="' + e.pageSrc + '" alt="Page ' + esc(r.page || '') + '" draggable="false">';
       if (e.box) h += '<div class="ixpa-bx' + (e.boxBy === 'you' ? ' you' : '') + '" style="left:' + (e.box.x * 100) + '%;top:' + (e.box.y * 100) + '%;width:' + (e.box.w * 100) + '%;height:' + (e.box.h * 100) + '%">' +
         '<i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i><span>' + esc(W.boxBy[e.boxBy] || W.boxBy.ai) + '</span></div>';
       h += '</div><div class="ixpa-note">' + esc(e.aiBusy ? W.boxAi : e.box ? W.boxHint : W.boxNone) + ' <button type="button" class="ixpa-lk" data-ixpa="open-page" data-id="' + esc(r.id) + '">See the page larger</button></div>';
@@ -555,12 +534,6 @@
     var keepSub = keepWhy || (sameT && tileHas(sameT, r.id) ? fill(W.keepOwn, { t: tileLabel(sameT) }) : sameT ? fill(W.keepAdd, { i: issueOf(r), t: tileLabel(sameT) }) : fill(W.keepNew, { i: issueOf(r), p: r.page || '' }));
     h += '<label class="ixpa-tick' + (e.changed.keep ? ' ixpa-dirty' : '') + (canKeep ? '' : ' off') + '"><input type="checkbox" data-ixpa-in="keep" data-id="' + esc(r.id) + '"' +
       (e.keep && canKeep ? ' checked' : '') + (canKeep ? '' : ' disabled') + '><span><b>' + esc(W.keep) + '</b><small>' + esc(keepSub) + '</small></span></label>';
-    var taskDone = c && c.task && c.task.requestIds && c.task.requestIds.length;
-    h += '<label class="ixpa-tick' + (e.changed.task ? ' ixpa-dirty' : '') + (canKeep && !taskDone ? '' : ' off') + '"><input type="checkbox" data-ixpa-in="task" data-id="' + esc(r.id) + '"' +
-      ((e.task || taskDone) && canKeep ? ' checked' : '') + (canKeep && !taskDone ? '' : ' disabled') + '><span><b>' + esc(W.task) + '</b><small>' +
-      esc(taskDone ? fill(W.taskDone, { d: String(c.task.at || c.checkedAt || '').slice(0, 10) }) + ': ' + shapeWords(c.task.shapes || TASK_SHAPES) : W.taskSub) + '</small></span></label>';
-    if (HEADSHOTS) h += hsHtml(r, e);   // v1.0.13; off in v1.0.14
-    if (canKeep && !taskDone) h += '<div class="ixpa-tasks">' + chipsHtml(r, e, false) + (e.shapesGuess ? '<div class="ixpa-note">' + esc(e.shapesWait ? W.guessWait : (e.kindAi ? e.kindAi === 'text' : isTextAd(r)) ? W.guessText : W.guessDisplay) + '</div>' : '') + '</div>';   // v1.0.10
 
     h += '<div class="ixpa-act"><button type="button" class="ixpa-btn" data-ixpa="submit" data-id="' + esc(r.id) + '"' + (e.saving ? ' disabled' : '') + '>' +
       esc(e.saving ? W.submitting : W.submit) + '</button><button type="button" class="ixpa-lk" data-ixpa="cancel" data-id="' + esc(r.id) + '">' + esc(W.cancel) + '</button>' +
@@ -577,10 +550,9 @@
       if (ev.button !== 0) return; ev.preventDefault();
       var R = pg.getBoundingClientRect(), fx = function (x) { return Math.max(0, Math.min(1, (x - R.left) / R.width)); }, fy = function (y) { return Math.max(0, Math.min(1, (y - R.top) / R.height)); };
       var hnd = ev.target.getAttribute && ev.target.getAttribute('data-h'), inBox = ev.target.closest && ev.target.closest('.ixpa-bx');
-      var hsMode = !!e.hsDraw;   // v1.0.13: drawing the headshot box leaves the ad's box alone
-      var x0 = fx(ev.clientX), y0 = fy(ev.clientY), b0 = e.box && !hsMode ? Object.assign({}, e.box) : null, mode = hsMode ? 'd' : hnd ? 'h' : inBox && b0 ? 'm' : 'd';
-      var bx = hsMode ? null : pg.querySelector('.ixpa-bx');
-      if (mode === 'd') { if (bx) bx.remove(); bx = document.createElement('div'); bx.className = hsMode ? 'ixpa-hsb' : 'ixpa-bx you'; pg.appendChild(bx); }
+      var x0 = fx(ev.clientX), y0 = fy(ev.clientY), b0 = e.box ? Object.assign({}, e.box) : null, mode = hnd ? 'h' : inBox && b0 ? 'm' : 'd';
+      var bx = pg.querySelector('.ixpa-bx');
+      if (mode === 'd') { if (bx) bx.remove(); bx = document.createElement('div'); bx.className = 'ixpa-bx you'; pg.appendChild(bx); }
       function draw(b) { bx.style.left = b.x * 100 + '%'; bx.style.top = b.y * 100 + '%'; bx.style.width = b.w * 100 + '%'; bx.style.height = b.h * 100 + '%'; }
       var cur = b0;
       function mv(m) {
@@ -597,7 +569,6 @@
       }
       function up() {
         document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up);
-        if (hsMode) { if (cur && cur.w >= 0.01 && cur.h >= 0.01) { e.hsDraw = false; e.hsBox = cur; e.hsWhich = 'you'; e.hsSave = null; hsCut(r, e); } else repaint(r.id); return; }   // v1.0.13
         if (!cur || cur.w < 0.02 || cur.h < 0.02) { repaint(r.id); return; }
         e.box = cur; e.boxBy = 'you'; e.changed.box = true; afterBox(r, e); repaint(r.id);
       }
@@ -610,73 +581,6 @@
     for (var k = i + 1; k < A.rows.length; k++) if (!A.checks[A.rows[k].id]) return A.rows[k].id;
     for (var j = 0; j < i; j++) if (!A.checks[A.rows[j].id]) return A.rows[j].id;
     return null;
-  }
-  // ── v1.0.13 · the headshot ────────────────────────────────────
-  var HS = {};   // customer id → '<url>' | '' | 'wait' | 'err'
-  function hsOf(cust, cb) {
-    if (!cust) return '';
-    if (HS[cust] == null) { HS[cust] = 'wait'; api('/customers/headshot?id=' + encodeURIComponent(cust)).then(function (j) { HS[cust] = j.headshot || ''; if (cb) cb(); }).catch(function () { HS[cust] = 'err'; if (cb) cb(); }); }
-    return HS[cust];
-  }
-  function unionBox(list) {
-    var L = 1, T = 1, R = 0, B = 0; list.forEach(function (q) { L = Math.min(L, q.x); T = Math.min(T, q.y); R = Math.max(R, q.x + q.w); B = Math.max(B, q.y + q.h); });
-    return { x: L, y: T, w: R - L, h: B - T };
-  }
-  function squareOf(b, img) {   // square, with room round the face (30%), kept on the page
-    var W0 = img.naturalWidth, H0 = img.naturalHeight, cx = (b.x + b.w / 2) * W0, cy = (b.y + b.h / 2) * H0;
-    var side = Math.min(Math.max(b.w * W0, b.h * H0) * 1.3, W0, H0), x = Math.max(0, Math.min(W0 - side, cx - side / 2)), y = Math.max(0, Math.min(H0 - side, cy - side / 2));
-    return { x: x / W0, y: y / H0, w: side / W0, h: side / H0 };
-  }
-  function hsPick(r, e, which) {
-    e.hsWhich = which;
-    e.hsBox = which === 'all' ? unionBox(e.faces || []) : which === 'you' ? e.hsBox : (e.faces || [])[which] || null;
-    hsCut(r, e);
-  }
-  function hsCut(r, e) {
-    if (!e.hsBox) return;
-    var seq = (e.hsSeq || 0) + 1; e.hsSeq = seq; e.hsSrc = ''; e.hsCutting = true; repaint(r.id);
-    pageImg(r.pdfUrl, r.pdfPage || r.page || 1, HS_PAGE_W).then(loadImg).then(function (img) {
-      if (e.hsSeq !== seq) return;
-      var cv = cropCanvas(img, squareOf(e.hsBox, img), HS_MAX);
-      e.hsSrc = cv.toDataURL('image/jpeg', 0.92); e.hsSize = cv.width + ' \u00d7 ' + cv.height; e.hsCutting = false;
-      if (e.hsSave == null) { var on = hsOf(e.cust, function () { if (e.hsSave == null) { e.hsSave = !HS[e.cust]; } repaint(r.id); }); if (on !== 'wait') e.hsSave = !on; }
-      repaint(r.id);
-    }).catch(function (x) { if (e.hsSeq !== seq) return; e.hsCutting = false; e.hsErr = (x && x.message) || String(x); repaint(r.id); });
-  }
-  function hsHtml(r, e) {
-    if (!e.cust || !(e.hsBox || e.hsDraw)) return '';
-    var on = hsOf(e.cust, function () { repaint(r.id); }), has = on && on !== 'wait' && on !== 'err';
-    var h = '<div class="ixpa-hs' + (e.hsSave ? ' ixpa-dirty' : '') + '">';
-    if (e.hsDraw) return h + '<span class="ixpa-note">' + esc(W.hsDrawing) + '</span> <button type="button" class="ixpa-lk" data-ixpa="hs-cancel" data-id="' + esc(r.id) + '">' + esc(W.cancel) + '</button></div>';
-    if (has) h += '<span class="ixpa-hsp"><img src="' + esc(on) + '-/scale_crop/112x112/" alt=""><small>' + esc(W.hsOnFile) + '</small></span><span class="ixpa-hsar">\u2192</span>';
-    h += '<span class="ixpa-hsp">' + (e.hsSrc ? '<img src="' + e.hsSrc + '" alt="">' : '<i></i>') + (has ? '<small>' + esc(W.hsThis) + '</small>' : '') + '</span>';
-    h += '<label class="ixpa-hst"><input type="checkbox" data-ixpa-in="hs" data-id="' + esc(r.id) + '"' + (e.hsSave ? ' checked' : '') + (e.hsSrc ? '' : ' disabled') + '><span><b>' + esc(has ? W.hsReplace : W.hsSave) + '</b><small>' +
-      esc(e.hsCutting ? W.hsCutting : e.hsErr ? e.hsErr : has ? W.hsReplaceSub : fill(W.hsSub, { w: (e.hsSize || '').split(' ')[0], h: (e.hsSize || '').split(' ').pop() })) + '</small></span></label>';
-    h += '<button type="button" class="ixpa-lk" data-ixpa="hs-adjust" data-id="' + esc(r.id) + '">' + esc(W.hsAdjust) + '</button>';
-    var fs = e.faces || [];
-    if (fs.length > 1 || e.hsWhich === 'you') {
-      h += '<div class="ixpa-chips ixpa-hsc">';
-      fs.forEach(function (q, i) { h += '<button type="button" class="ixpa-chipx' + (e.hsWhich === i ? ' on' : '') + '" data-ixpa="hs-pick" data-v="' + i + '" data-id="' + esc(r.id) + '">' + esc(fill(W.hsPerson, { n: i + 1 })) + '</button>'; });
-      if (fs.length > 1) h += '<button type="button" class="ixpa-chipx' + (e.hsWhich === 'all' ? ' on' : '') + '" data-ixpa="hs-pick" data-v="all" data-id="' + esc(r.id) + '">' + esc(fs.length > 2 ? W.hsAll : W.hsBoth) + '</button>';
-      if (e.hsWhich === 'you') h += '<button type="button" class="ixpa-chipx on" disabled>' + esc(W.hsYours) + '</button>';
-      h += '</div>';
-    }
-    return h + '</div>';
-  }
-  function hsUpload(dataUrl, name) {
-    var key = cfg().uploadcarePublicKey || cfg().uploadcareKey; if (!key) return Promise.reject(new Error('TA_CONFIG.uploadcarePublicKey is missing.'));
-    return fetch(dataUrl).then(function (x) { return x.blob(); }).then(function (blob) {
-      var fd = new FormData(); fd.append('UPLOADCARE_PUB_KEY', key); fd.append('UPLOADCARE_STORE', '1'); fd.append('file', blob, name);
-      return fetch('https://upload.uploadcare.com/base/', { method: 'POST', body: fd });
-    }).then(function (x) { if (!x.ok) throw new Error('Uploadcare answered ' + x.status + '.'); return x.json(); })
-      .then(function (d) { if (!d || !d.file) throw new Error('Uploadcare returned no file.'); return (cfg().uploadcareBase || 'https://ucarecdn.com').replace(/\/$/, '') + '/' + d.file + '/'; });
-  }
-  function hsSaveNow(r, e, cust) {   // after the row is saved
-    if (!e.hsSave || !e.hsSrc || !cust) return Promise.resolve(null);
-    var name = ((custName(cust) || 'customer') + ' headshot.jpg').replace(/[^A-Za-z0-9._ -]+/g, '-');
-    return hsUpload(e.hsSrc, name).then(function (u) { return api('/customers/headshot', { customerId: cust, url: u }); })
-      .then(function (j) { HS[cust] = j.headshot; return { ok: true }; })
-      .catch(function (x) { return { ok: false, msg: (x && x.message) || String(x) }; });
   }
   // ── v1.0.8 · the same-ad line in the form ─────────────────────
   function sameHtml(r, e, ts) {
@@ -760,46 +664,14 @@
     var t = c.adId ? A.tiles.filter(function (x) { return x.id === c.adId; })[0] : null;
     var issues = t ? tileLabel(t) : '', n = t ? (function () { var seen = {}, k = 0; (t.runs || []).forEach(function (x) { var q = x.issueName || x.issueKey || x.allocId; if (!seen[q]) { seen[q] = 1; k++; } }); return k; })() : 0;
     var adLine = !c.keep || !c.customerId ? W.sumNotKept : (t && (t.runs || []).length > 1 ? W.sumSameTile : W.sumNewTile);
-    var tk = c.task && c.task.requestIds && c.task.requestIds.length ? c.task : null;
     h += '<dl class="ixpa-sum">';
     h += '<dt>' + esc(W.sumCust) + '</dt><dd>' + esc(name || W.sumNotCust) + '</dd><dd class="ixpa-sa"><button type="button" class="ixpa-lk" data-ixpa="edit" data-id="' + esc(r.id) + '">' + esc(W.change) + '</button></dd>';
     h += '<dt>' + esc(W.sumAd) + '</dt><dd>' + esc(adLine) + (t ? '<small>' + esc(fill(W.sumRan, { n: n + (n === 1 ? ' issue' : ' issues'), i: issues })) + '</small>' : '') + '</dd>' +
       '<dd class="ixpa-sa"><button type="button" class="ixpa-lk" data-ixpa="edit" data-id="' + esc(r.id) + '">' + esc(W.change) + '</button></dd>';
-    if (!tk && e.taskOpen && c.customerId) {   // v1.0.10: the chips, then Make N jobs
-      var nn = e.shapes.length;
-      h += '<dt>' + esc(W.sumTask) + '</dt><dd>' + chipsHtml(r, e, !!e.tasking) + '</dd><dd class="ixpa-sa">' + (e.tasking ? '<span class="ixpa-note">' + esc(W.makingTask) + '</span>' :
-        '<button type="button" class="ixpa-btn2" data-ixpa="task-now" data-id="' + esc(r.id) + '"' + (nn ? '' : ' disabled') + '>' + esc(fill(W.makeN, { n: nn, s: nn === 1 ? '' : 's' })) + '</button> <button type="button" class="ixpa-lk" data-ixpa="task-cancel" data-id="' + esc(r.id) + '">' + esc(W.cancel) + '</button>') + '</dd>';
-    } else
-    h += '<dt>' + esc(W.sumTask) + '</dt><dd>' + esc(tk ? fill(W.sumTaskMade, { d: String(tk.at || '').slice(0, 10), s: shapeWords(tk.shapes) }) : W.sumNoTask) + '</dd><dd class="ixpa-sa">' +
-      (tk || !c.customerId ? '' : '<button type="button" class="ixpa-lk" data-ixpa="task-open" data-id="' + esc(r.id) + '">' + esc(W.makeTask) + '</button>') + '</dd>';
-    if (HEADSHOTS && c.customerId) {   // v1.0.13: the headshot on the customer (off in v1.0.14)
-      var hon = hsOf(c.customerId, function () { repaint(r.id); }), hhas = hon && hon !== 'wait' && hon !== 'err';
-      h += '<dt>' + esc(W.sumHs) + '</dt><dd>' + (hhas ? '<span class="ixpa-hsp ixpa-hsp--s"><img src="' + esc(hon) + '-/scale_crop/80x80/" alt=""></span> ' + esc(W.sumHsOn) : esc(hon === 'wait' ? W.sumHsWait : W.sumHsNone)) + '</dd><dd class="ixpa-sa">' +
-        (hon === 'wait' ? '' : '<button type="button" class="ixpa-lk" data-ixpa="hs-add" data-id="' + esc(r.id) + '">' + esc(hhas ? W.change : W.sumHsAdd) + '</button>') + '</dd>';
-    }
     h += '</dl>';
     if (e.err) h += '<div class="ixpa-err">' + esc(e.err) + '</div>';
     h += '<div class="ixpa-note ixpa-sumf">' + esc(W.sumEditNote) + ' <button type="button" class="ixpa-lk" data-ixpa="edit" data-id="' + esc(r.id) + '">' + esc(W.sumEdit) + '</button></div>';
     return h + '</div>';
-  }
-  // ── v1.0.8 · Make a task from the summary, without sending the row's answers again ──
-  function makeTask(r, e) {
-    var c = A.checks[r.id], pub = publisherId();
-    if (!c || !c.customerId || e.tasking) return;
-    if (!e.shapes.length) { e.err = W.pickShape; repaint(r.id); return; }   // v1.0.10
-    var shapes = e.shapes.slice();
-    if (!pub) { e.err = 'This page has no publisher id on its customer list, so the task cannot be made.'; repaint(r.id); return; }
-    e.tasking = true; e.err = ''; repaint(r.id);
-    salesApi('/ads/request', { publisher: pub, customer: c.customerId, shapes: shapes, note: taskNote(r, shapes) })
-      .then(function (j) {
-        var task = { shapes: shapes, requestIds: (j.requests || []).map(function (x) { return x.id; }), at: new Date().toISOString() };
-        return api('/print-ads/submit', { taId: cfg().taItemId, publisherId: pub, allocId: r.id, issue: { key: c.issueKey || r.source || '', name: c.issueName || r.issueName || '', pdfUrl: c.pdfUrl || r.pdfUrl || '' },
-          pdfPage: c.pdfPage || r.pdfPage || r.page || null, page: c.page == null ? (r.page == null ? null : r.page) : c.page, size: c.size || r.adSize || '', readName: c.readName || r.customer || r.name || '',
-          box: c.box, customerId: c.customerId, customerName: c.customerName || custName(c.customerId), keep: !!c.keep, sameAs: c.keep && c.adId ? c.adId : '', fp: '', task: task });
-      }).then(function (j) {
-        A.checks[r.id] = j.check; e.tasking = false; e.taskOpen = false;
-        toast('Task made: banner, then sidebar, in 01 Not started.', 'ok'); repaint(r.id); if (A.rerender) A.rerender();
-      }).catch(function (x) { e.tasking = false; e.err = 'The task was not made: ' + ((x && x.message) || x); repaint(r.id); });
   }
   function toast(msg, kind) { if (window.IxToast && IxToast.show) IxToast.show(msg, kind); else console.log(TAG, msg); }
 
@@ -850,18 +722,14 @@
 
   function submit(r, e) {
     if (e.saving) return;
-    var c = A.checks[r.id], taskDone = c && c.task && c.task.requestIds && c.task.requestIds.length;
-    if (!e.cust && e.how === 'new' && (e.keep || e.task)) { e.err = 'Create the customer first, or pick Not a customer.'; repaint(r.id); return; }
+    var c = A.checks[r.id];
+    if (!e.cust && e.how === 'new' && e.keep) { e.err = 'Create the customer first, or pick Not a customer.'; repaint(r.id); return; }
     if (e.keep && !e.box) { e.err = W.keepNoBox + '.'; repaint(r.id); return; }
-    if (e.task && !taskDone && !e.shapes.length) { e.err = W.pickShape; repaint(r.id); return; }   // v1.0.10
     if (e.keep && e.sameNear && !e.changed.same) { e.err = W.askNeed; repaint(r.id); return; }   // v1.0.8
     var pub = publisherId(); if (e.keep && !pub) { e.err = 'This page has no publisher id on its customer list, so the ad cannot be kept.'; repaint(r.id); return; }
     e.saving = true; e.err = ''; repaint(r.id);
     var cname = custName(e.cust) || (c && c.customerName) || '';
-    var taskP = e.task && e.cust && !taskDone
-      ? salesApi('/ads/request', { publisher: pub, customer: e.cust, shapes: e.shapes.slice(), note: taskNote(r, e.shapes) })
-          .then(function (j) { return { shapes: e.shapes.slice(), requestIds: (j.requests || []).map(function (x) { return x.id; }), at: new Date().toISOString() }; })
-      : Promise.resolve(taskDone ? c.task : null);
+    var taskP = Promise.resolve(c && c.task ? c.task : null);   // v1.0.17: no new task; an old record is kept as it was
     taskP.then(function (task) {
       return api('/print-ads/submit', { taId: cfg().taItemId, publisherId: pub, allocId: r.id, issue: { key: r.source || '', name: r.issueName || '', pdfUrl: r.pdfUrl || '' },
         pdfPage: r.pdfPage || r.page || null, page: r.page == null ? null : r.page, size: r.adSize || '', readName: r.customer || r.name || '', box: e.box,
@@ -870,12 +738,8 @@
       A.checks[r.id] = j.check;
       return pub ? api('/print-ads?publisherId=' + encodeURIComponent(pub)).then(function (t) { A.tiles = t.tiles || []; }) : null;
     }).then(function () {
-      if (e.hsSave && e.hsSrc && e.cust) { e.saveNote = W.hsSaving; repaint(r.id); }
-      return hsSaveNow(r, e, e.cust);   // v1.0.13
-    }).then(function (hs) {
       delete A.E[r.id];
       var ne = editOf(r); ne.savedAt = new Date();   // v1.0.5: stay on this row and say it saved
-      if (hs && !hs.ok) ne.err = fill(W.hsFail, { m: hs.msg }); else if (hs) toast(W.hsSaved, 'ok');
       toast('Saved: ' + (cname || r.customer || r.name || 'print ad') + ', page ' + (r.page || '') + '.', 'ok');
       if (A.rerender) A.rerender();
     }).catch(function (x) { e.saving = false; e.err = 'Not saved: ' + ((x && x.message) || x); repaint(r.id); });
@@ -897,16 +761,6 @@
     if (act === 'cancel') { var back = A.checks[r.id] && e.editing; delete A.E[r.id]; if (!back) A.open = null; if (A.rerender) A.rerender(); return; }   // v1.0.8: editing a saved row goes back to its summary
     if (act === 'edit') { e.editing = true; e.savedAt = null; repaint(r.id); return; }
     if (act === 'compare') { openCompare(r, e); return; }
-    if (act === 'task-now') { makeTask(r, e); return; }
-    if (act === 'hs-adjust') { e.hsDraw = true; repaint(r.id); return; }   // v1.0.13
-    if (act === 'hs-cancel') { e.hsDraw = false; repaint(r.id); return; }
-    if (act === 'hs-pick') { var hv = t.getAttribute('data-v'); hsPick(r, e, hv === 'all' ? 'all' : +hv); e.hsSave = null; return; }
-    if (act === 'hs-add') { e.editing = true; e.savedAt = null; e.hsDraw = true; repaint(r.id); return; }
-    if (act === 'task-open') { e.taskOpen = true; e.err = ''; repaint(r.id); return; }   // v1.0.10
-    if (act === 'task-cancel') { e.taskOpen = false; e.shapes = e.kindAi ? (e.kindAi === 'text' ? ['text'] : TASK_SHAPES.slice()) : guessShapes(r); e.err = ''; repaint(r.id); return; }
-    if (act === 'shape') { var sv = t.getAttribute('data-v'), at = e.shapes.indexOf(sv); if (at > -1) e.shapes.splice(at, 1); else e.shapes.push(sv);
-      e.shapes.sort(function (a, b) { return SHAPES.map(function (p) { return p[0]; }).indexOf(a) - SHAPES.map(function (p) { return p[0]; }).indexOf(b); });
-      e.shapesGuess = false; e.err = ''; if (!e.taskOpen && e.shapes.length) { e.task = true; e.changed.task = true; } repaint(r.id); return; }
     if (act === 'create') { createCustomer(r, e); return; }
     if (act === 'same') { e.same = t.getAttribute('data-v') || ''; e.changed.same = true; e.err = ''; closeCompare(); repaint(r.id); return; }
     if (act === 'submit') { submit(r, e); return; }
@@ -928,8 +782,6 @@
       e.changed.cust = true; e.same = null; e.sameNote = ''; e.sameNear = null; e.keep = !!e.cust; e.fromCheck = false; afterBox(r, e);
     }
     if (k === 'keep') { e.keep = !!t.checked; e.changed.keep = true; }
-    if (k === 'task') { e.task = !!t.checked; e.changed.task = true; }
-    if (k === 'hs') { e.hsSave = !!t.checked; }   // v1.0.13
     repaint(r.id);
     if (A.rerender && k === 'cust') A.rerender();
   });
@@ -973,12 +825,23 @@
           '<div class="ixpa-pic">' + (t._big && t._big.indexOf('data:') === 0 ? '<img src="' + t._big + '" alt="">' : '') + '</div>' +
           '<b>' + esc(fill(W.ranIn, { i: tileLabel(t) })) + '</b>' +
           '<span class="ixpa-note">' + esc(run ? (sizeWord(run.size) + (run.page ? ' \u00b7 first seen p. ' + (t.runs[t.runs.length - 1].page || run.page) : '')) : '') + '</span>' +
-          '<button type="button" class="ixpa-btn2" data-ixpa="tab-make" data-v="' + esc(t.id) + '">' + esc(W.makeAd) + '</button></div>';
+          makeHtml(t) + '</div>';
       });
       h += '</div>';
     }
     h += '</div>';
     T.el.innerHTML = h;
+  }
+  // v1.0.17 · Make ads from this: one linked job per shape ticked (Jeff, 7 Dec: banner, sidebar or splash)
+  var MAKE_SHAPES = [['banner', 'Banner'], ['sidebar', 'Sidebar'], ['splash', 'Splash']];   // HC-P-AMS14-3
+  function makeHtml(t) {
+    var mk = T.make && T.make.tile === t.id ? T.make : null;
+    if (!mk) return '<button type="button" class="ixpa-btn2" data-ixpa="tab-make" data-v="' + esc(t.id) + '">' + esc(W.makeAds) + '</button>';
+    var n = MAKE_SHAPES.filter(function (p) { return mk.shapes[p[0]]; }).length;
+    return '<div class="ixpa-mk" style="border:2px solid #C4A35A;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:8px;background:#FFFCF3"><b>' + esc(W.makeFrom) + '</b><span class="ixpa-mk-s" style="display:flex;gap:16px">' + MAKE_SHAPES.map(function (p) {
+      return '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-ixpa-tab="shape" data-v="' + p[0] + '"' + (mk.shapes[p[0]] ? ' checked' : '') + '> ' + esc(p[1]) + '</label>'; }).join('') +
+      '</span><small>' + esc(W.makeNote) + '</small><span class="ixpa-mk-a"><button type="button" class="ixpa-btn" data-ixpa="tab-start" data-v="' + esc(t.id) + '"' + (n ? '' : ' disabled') + '>' +
+      esc(fill(W.makeN, { n: n, s: n === 1 ? '' : 's' })) + '</button><button type="button" class="ixpa-lk" data-ixpa="tab-mk-cancel">' + esc(W.cancel) + '</button></span></div>';
   }
   document.addEventListener('click', function (ev) {
     var t = ev.target.closest && ev.target.closest('[data-ixpa^="tab-"]'); if (!t || !T.el || !T.el.contains(t)) return;
@@ -994,10 +857,17 @@
       }).catch(function (x) { T.busy = false; T.err = 'Not removed: ' + ((x && x.message) || x); paintTab(); });
       return;
     }
-    if (act === 'tab-make' && T.opts.onMake) T.opts.onMake(T.cust, t.getAttribute('data-v'));
+    if (act === 'tab-make') { T.make = { tile: t.getAttribute('data-v'), shapes: { banner: true, sidebar: true, splash: false } }; paintTab(); return; }
+    if (act === 'tab-mk-cancel') { T.make = null; paintTab(); return; }
+    if (act === 'tab-start' && T.make && T.opts.onMake) {
+      var sh = MAKE_SHAPES.map(function (p) { return p[0]; }).filter(function (k) { return T.make.shapes[k]; }); if (!sh.length) return;
+      var tile = T.make.tile; T.make = null; paintTab(); T.opts.onMake(T.cust, tile, sh);
+    }
   });
   document.addEventListener('change', function (ev) {
-    var t = ev.target; if (!t || !t.getAttribute || t.getAttribute('data-ixpa-tab') !== 'pick') return;
+    var t = ev.target; if (!t || !t.getAttribute) return;
+    if (t.getAttribute('data-ixpa-tab') === 'shape' && T.make) { T.make.shapes[t.getAttribute('data-v')] = !!t.checked; paintTab(); return; }
+    if (t.getAttribute('data-ixpa-tab') !== 'pick') return;
     T.pick[t.getAttribute('data-v')] = !!t.checked; T.asking = false; paintTab();
   });
 
