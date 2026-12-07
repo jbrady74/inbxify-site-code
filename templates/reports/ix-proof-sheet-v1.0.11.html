@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<!-- templates/reports/ix-proof-sheet-v1.0.11.html
+     INBXIFY · Ad proofs sheet (letter pages): 1 proofs + what we need, 2 why + common questions, 3 looking ahead (optional).
+     v1.0.0 (5 Dec 2026, Ad Maker Build S13): made from the Kitchen Wise BA-046 sheet sent 5 Dec.
+     v1.0.1 (5 Dec 2026): "When someone clicks your ad" (ruling 24).
+     v1.0.2 (6 Dec 2026, Jeff's critique): page 1 keeps only "What we made" and ONE box holding everything we need
+       (asks, run dates, where a click goes); the reasoning moves to page 2 ("Why"), balancing the pages; suggested run
+       dates (run) shown under the title and confirmed in the box; optional page 3 "Looking ahead" with the next
+       months' message ideas.
+     v1.0.3 (6 Dec 2026): page 3 restyled as a plan, not ads (Jeff: the cards could be mistaken for real ads): a ruled
+       month-by-month list in plain type, each idea in quotes and tagged "Idea", a standing note that these are not ads,
+       no coloured blocks or ad-like headlines.
+     v1.0.4 (6 Dec 2026): "Help us get it right" box (input) at the foot of page 3, or of page 2 when there is no page 3:
+       asks for honest feedback and links to the client's "Tell us about your business" page (no login).
+     v1.0.5 (6 Dec 2026, ruling 28): the PDF is for reading, one page is for answering. Nothing on the sheet looks
+       fillable: page 1 states "What we assumed" (plain statements) and "What we need from you" (a short list, no lines or
+       boxes) with one way to answer (respond): mode "reply" (reply to the publisher's contact) until the answers page
+       exists, mode "link" (link + QR picture) after. The run and click form parts are gone (they are assumptions now).
+     v1.0.6 (6 Dec 2026): three proofs is the standard (ruling 25): the proofs column spreads down the whole page, each
+       proof with an optional one-line note on what it leads with;
+       page 3 gets back some ceremony (tinted month cards, larger idea lines) while still reading as a plan, not ads.
+     v1.0.7 (6 Dec 2026): "Help us get it right" moves to page 1, under the proofs (also with four proofs, when the
+       proofs column narrows a little to make room).
+     v1.0.8 (6 Dec 2026): Looking ahead says plainly it is concepts, not ads: the note's bold label and each card's tag
+       are data (ahead.notAdsLabel, default "Concepts, not ads."; ahead.tag, default "Concept").
+     v1.0.9 (6 Dec 2026): a larger closing block on the last page (closing: the publisher's contact with photo, name,
+       role, email, phone, and the publisher's logo); the year strip and closing note show only when given.
+     v1.0.10 (6 Dec 2026): "What we need from you" is a styled to-do list with more room: each ask is a string or
+       {text, sub[]} (sub = the ways they can answer, e.g. pick one, or like them all and say which runs first).
+     v1.0.11 (6 Dec 2026): every sheet asks the advertiser to confirm where the ad's link goes: an ask may carry
+       {text, label, url, thumb}, shown as a to-do item with a small picture of the page the click opens.
+     Blank: every word, picture and colour comes from the JSON in <script id="proof-data">. No customer data in this
+     file (public repo). Fill: replace the JSON (or set window.PROOF_DATA before this script runs), open in Chrome,
+     print to PDF, letter, no margins.
+     Fields: publisher{name,tagline,logo}, tag, customer, title, sub, accent, proofs[{label,name,img,note}],
+             made{title,items[{head,text}]}, need{title,asks[string|{text,sub[],label,url,thumb}]}, assumed{title,items[{label,value}],note}, run{suggest} (title chip; null hides),
+             respond{mode:'reply'|'link',title,text,link,qr,linkLabel,linkNote},
+             why{title,sub,items[{head,text,bar}]} (bar:true draws the 40/40/20 bar), faqTitle, faqs[{q,a}],
+             closing{photo,name,role,org,email,phone,line} (null hides), ahead{title,sub,intro,notAdsLabel,notAds,tag,items[{when,theme,headline,text,offer}],months[],note},
+             input{title,text,linkLabel,link,linkNote,replyNote} (null hides; no link = no button) (null or no items hides page 3),
+             contact, footNote -->
+<html><head><meta charset="utf-8"><title>Ad proofs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600&display=swap" rel="stylesheet">
+<style>
+@page{size:8.5in 11in;margin:0}
+*{box-sizing:border-box}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#22252B}
+.pg{width:8.5in;height:11in;display:flex;flex-direction:column;page-break-after:always;overflow:hidden}
+.band{background:#1E2A3A;color:#fff;padding:.24in .5in;display:flex;justify-content:space-between;align-items:center}
+.band .lbl{font:700 11px Arial;letter-spacing:1.6px;text-transform:uppercase;padding:6px 10px;border-radius:3px}
+.band .bl{display:flex;align-items:center;gap:14px}
+.band .tile{background:#fff;border-radius:4px;padding:5px 8px;height:52px;display:flex;align-items:center}
+.band .tile img{height:42px;display:block}
+.band .pub{font:600 11px Arial;letter-spacing:1.6px;text-transform:uppercase;opacity:.85}
+.band .tag{font:italic 12px Georgia,serif;opacity:.8;margin-top:3px}
+.hd{padding:.28in 0 .14in;border-bottom:2px solid #1E2A3A;margin:0 .5in}
+.hd .cust{font:600 30px Fraunces,Georgia,serif;color:#1E2A3A;line-height:1.1;margin-bottom:6px}
+.hd h1{font:600 21px Fraunces,Georgia,serif;margin:0 0 4px}
+.hd .sub{font-size:12px;color:#5A6478;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.chip{font:700 10.5px Arial;letter-spacing:.4px;color:#fff;padding:3px 8px;border-radius:10px}
+.main{flex:1;min-height:0;display:flex;gap:.3in;padding:.22in .5in 0}
+.left{width:4.35in;flex:none;display:flex;flex-direction:column;justify-content:space-between;padding-bottom:.12in}
+.pf{margin-bottom:.08in}
+.pf .pn{font-size:11px;color:#3C4250;margin-top:5px;line-height:1.4}
+.pf .lb{display:flex;align-items:baseline;gap:8px;font-size:11px;color:#5A6478;margin-bottom:4px}
+.pf .lb b{font:700 14px Fraunces,Georgia,serif;color:#1E2A3A}
+.pf img{width:100%;display:block;border:1px solid #D8D2C4}
+.ph{background:#EEE9DD;border:1px dashed #B8B0A0;aspect-ratio:700/235;display:flex;align-items:center;justify-content:center;color:#8A8270;font-size:12px}
+.right{flex:1;min-width:0}
+.right h2{font:600 17px Fraunces,Georgia,serif;margin:0 0 8px;color:#1E2A3A}
+.mi{font-size:11.4px;line-height:1.48;margin-bottom:10px}
+.mi b{display:block;font-size:12.4px;margin-bottom:2px;color:#1E2A3A}
+.need{background:#F5F1E8;border-left:4px solid;padding:11px 13px 12px;font-size:11.2px;line-height:1.45}
+.need h3{font:600 16px Fraunces,Georgia,serif;color:#1E2A3A;margin:0 0 7px}
+.nq{display:flex;gap:9px;margin-bottom:8px}
+.nq .n{flex:none;width:19px;height:19px;border-radius:10px;color:#fff;font:700 11px Arial;display:flex;align-items:center;justify-content:center}
+.nq .t{flex:1;min-width:0}
+.nq .t b{color:#1E2A3A}
+.wl{display:block;border-bottom:1px solid #A9AE92;height:15px;margin-top:3px}
+.rk{display:flex;gap:14px;margin-top:4px;align-items:flex-end}
+.bx{flex:none;display:inline-flex;width:11px;height:11px;border:1.5px solid #1E2A3A;border-radius:2px;align-items:center;justify-content:center;font:700 9px Arial;color:#fff;margin-right:5px;vertical-align:-1px;background:#fff}
+.co{display:flex;align-items:flex-end;gap:6px;margin-top:5px}
+.co b{flex:none}
+.co .dt{flex:none;color:#5A6478;font-size:9.6px}
+.co .ln{flex:1;border-bottom:1px solid #A9AE92;min-height:13px}
+.co .sg{flex:none;font-size:9px;font-weight:700;letter-spacing:.5px;text-transform:uppercase}
+.vl{margin:1px 0 0 17px;border-bottom:1px solid #A9AE92;font-weight:700;font-size:10.2px;word-break:break-all}
+.need .nt{margin-top:6px;color:#3C4250;font-size:10.8px}
+.asm{border:1px solid #D8D2C4;border-radius:5px;padding:10px 13px 11px;margin-bottom:12px;font-size:11.4px;line-height:1.45}
+.asm h3{font:600 15px Fraunces,Georgia,serif;color:#1E2A3A;margin:0 0 6px}
+.asm .r{display:flex;gap:10px;padding:4px 0;border-top:1px solid #EEE9DD}
+.asm .r:first-of-type{border-top:0}
+.asm .r .k{flex:none;width:.85in;color:#5A6478;font-size:10.6px;text-transform:uppercase;letter-spacing:.5px;padding-top:1px}
+.asm .r .v{flex:1;color:#22252B;font-weight:600}
+.asm .nt{margin-top:6px;color:#5A6478;font-size:10.6px}
+.nd ol{margin:0 0 8px;padding-left:18px}
+.nd li{margin-bottom:4px}
+.rsp{display:flex;gap:12px;align-items:center;border-top:1px solid #C9CFB0;padding-top:9px;margin-top:4px}
+.rsp .rt{flex:1}
+.rsp .rt b{display:block;color:#1E2A3A;font-size:12px;margin-bottom:2px}
+.rsp img{flex:none;width:.85in;height:.85in;background:#fff;padding:3px;border:1px solid #C9CFB0}
+.rsp .ul{font-size:10px;color:#5A6478;word-break:break-all;margin-top:3px}
+.todo{list-style:none;margin:0 0 8px;padding:0}
+.todo>li{display:flex;gap:9px;margin-bottom:9px;font-size:12px;line-height:1.45;color:#22252B}
+.todo>li .sq{flex:none;width:13px;height:13px;border:2px solid;border-radius:3px;margin-top:2px}
+.todo>li b{color:#1E2A3A}
+.todo ul{margin:4px 0 0;padding-left:15px;font-size:11.2px;color:#3C4250}
+.todo ul li{margin-bottom:2px}
+.lnk{display:flex;gap:9px;align-items:flex-start;margin-top:2px}
+.lnk .lt{flex:1;min-width:0}
+.lnk .lu{font-size:10px;color:#5A6478;word-break:break-all;margin-top:2px}
+.lnk .th{flex:none;width:1.15in;border:1px solid #C9C2B2;border-radius:3px;background:#fff;overflow:hidden}
+.lnk .th img{display:block;width:100%}
+.lnk .th .tp{height:.75in;display:flex;align-items:center;justify-content:center;font-size:9.5px;color:#8A8270;background:#EEE9DD}
+.sec{padding:.24in .5in 0}
+.sec h2{font:600 18px Fraunces,Georgia,serif;color:#1E2A3A;margin:0 0 8px}
+.why{display:grid;grid-template-columns:1fr 1fr;gap:.3in}
+.why .w{font-size:11.6px;line-height:1.52}
+.why .w b{display:block;font:600 14px Fraunces,Georgia,serif;color:#1E2A3A;margin-bottom:3px}
+.bar{display:flex;height:9px;border-radius:4px;overflow:hidden;margin:7px 0 4px}
+.bar i{display:block}
+.legend{font-size:10px;color:#5A6478;display:flex;justify-content:space-between}
+.faq{columns:2;column-gap:.4in}
+.q{break-inside:avoid;margin-bottom:.16in;font-size:11.6px;line-height:1.52}
+.q b{display:block;font:600 14px Fraunces,Georgia,serif;color:#1E2A3A;margin-bottom:3px}
+.rule{border:0;border-top:1px solid #D8D2C4;margin:.2in .5in 0}
+.intro{font-size:12.4px;line-height:1.55;color:#3C4250;max-width:6.6in;margin:0 0 .14in}
+.notad{display:flex;gap:10px;align-items:flex-start;border:1px dashed #B8B0A0;border-radius:4px;padding:9px 12px;font-size:11.4px;line-height:1.45;color:#3C4250;margin-bottom:.2in;background:#FAF8F3}
+.notad b{color:#1E2A3A;flex:none}
+.plan{display:flex;flex-direction:column;gap:.16in}
+.pr{display:grid;grid-template-columns:1.35in 1fr;gap:.22in;padding:.2in .22in;background:#FAF6EE;border-left:4px solid;border-radius:0 5px 5px 0}
+.pr .mo{font:600 24px Fraunces,Georgia,serif;line-height:1.1}
+.pr .th{font-size:10.4px;letter-spacing:.7px;text-transform:uppercase;color:#5A6478;margin-top:5px}
+.pr .bd{font-size:12px;line-height:1.55;color:#22252B}
+.pr .tg{display:inline-block;font:700 9.4px Arial;letter-spacing:.7px;text-transform:uppercase;border:1px solid;border-radius:3px;padding:1px 5px;margin-bottom:6px}
+.pr .qq{display:block;font:italic 19px Georgia,serif;color:#1E2A3A;line-height:1.3;margin-bottom:5px}
+.pr .of{margin-top:5px;color:#5A6478;font-size:11px}
+.yr{display:flex;gap:4px;margin-top:.22in}
+.yr div{flex:1;text-align:center;font:700 9.5px Arial;letter-spacing:.4px;padding:6px 0;border-radius:3px}
+.inp{margin:.24in .5in 0;border:1.5px solid;border-radius:5px;padding:.17in .2in;display:flex;gap:.25in;align-items:center;background:#FAF8F3}
+.inp .tx{flex:1;font-size:11.8px;line-height:1.55;color:#22252B}
+.inp h3{font:600 17px Fraunces,Georgia,serif;color:#1E2A3A;margin:0 0 4px}
+.inp .go{flex:none;text-align:center;max-width:2.3in}
+.inp .bt{display:inline-block;color:#fff;font:700 12.5px Arial;padding:9px 14px;border-radius:4px;text-decoration:none}
+.inp .ul{font-size:10px;color:#5A6478;margin-top:5px;word-break:break-all}
+.lft-inp{border:1.5px solid;border-radius:5px;padding:9px 12px;background:#FAF8F3;font-size:10.8px;line-height:1.45;color:#22252B;margin-top:.06in}
+.lft-inp h3{font:600 14.5px Fraunces,Georgia,serif;color:#1E2A3A;margin:0 0 3px}
+.lft-inp .bt{display:inline-block;color:#fff;font:700 11px Arial;padding:6px 10px;border-radius:4px;text-decoration:none;margin-top:6px}
+.lft-inp .ul{font-size:9.6px;color:#5A6478;margin-top:3px;word-break:break-all}
+.left.four{width:4.0in}
+.cls{margin:auto .5in .22in;border-top:2px solid #1E2A3A;padding-top:.2in;display:flex;gap:.22in;align-items:center}
+.cls .pic{flex:none;width:.95in;height:.95in;border-radius:50%;object-fit:cover;border:3px solid #fff;box-shadow:0 0 0 1px #D8D2C4}
+.cls .tx{flex:1;font-size:12px;line-height:1.5;color:#3C4250}
+.cls .tx .ln{font:600 16px Fraunces,Georgia,serif;color:#1E2A3A;margin-bottom:2px}
+.cls .tx b{color:#1E2A3A;font-size:14px}
+.cls .lg{flex:none;height:.7in}
+.foot{background:#F3EEE4;margin-top:auto;padding:.18in .5in;font-size:11px;color:#3C4250;display:flex;justify-content:space-between;align-items:center}
+.foot b{color:#1E2A3A}
+</style></head><body><div id="root"></div>
+<script id="proof-data" type="application/json">{
+ "publisher": {
+  "name": "Publisher name",
+  "tagline": "Publisher line",
+  "logo": ""
+ },
+ "tag": "Ad proofs · for your review",
+ "customer": "Customer name",
+ "title": "Banner proofs",
+ "sub": "Newsletter banner, 700 × 235 · Month Year",
+ "accent": "#78862C",
+ "proofs": [
+  {
+   "label": "A",
+   "name": "Proof A",
+   "img": ""
+  },
+  {
+   "label": "B",
+   "name": "Proof B",
+   "img": ""
+  },
+  {
+   "label": "C",
+   "name": "Proof C",
+   "img": ""
+  }
+ ],
+ "made": {
+  "title": "What we made",
+  "items": [
+   {
+    "head": "Three messages, one layout",
+    "text": "One line per proof."
+   }
+  ]
+ },
+ "need": {
+  "title": "What we need from you",
+  "asks": [
+   "Pick the proof you like, or tell us what to change.",
+   "Correct anything above we got wrong.",
+   "Your offer and the date it ends, if you have one."
+  ]
+ },
+ "run": {
+  "suggest": "now through Month Day"
+ },
+ "why": {
+  "title": "Why we made these choices",
+  "items": [
+   {
+    "head": "The look is the smaller part",
+    "text": "An old rule of thumb from direct mail (Ed Mayer&rsquo;s 40/40/20) puts most of the weight on who sees an ad and what it offers. Design matters, but it is the smaller share.",
+    "bar": true
+   },
+   {
+    "head": "Give readers a reason to act",
+    "text": "An offer that ends on a date gives readers a reason to act now."
+   }
+  ]
+ },
+ "faqTitle": "Common questions",
+ "faqs": [],
+ "ahead": null,
+ "input": {
+  "title": "Help us get it right",
+  "text": "These proofs are our best guess. The more we know about your business, the better your ads will work: who your best customers are, what makes them hesitate, and what you want more of this year. Tell us where we're off.",
+  "linkLabel": "Tell us about your business ›",
+  "link": "",
+  "linkNote": "About 5 minutes, no login"
+ },
+ "contact": "Reply to this email.",
+ "footNote": "Proofs only · not yet running",
+ "assumed": {
+  "title": "What we assumed",
+  "items": [
+   {
+    "label": "Offer",
+    "value": "(our stand-in)"
+   },
+   {
+    "label": "Runs",
+    "value": "now through Month Day"
+   },
+   {
+    "label": "A click",
+    "value": "opens your contact form"
+   },
+   {
+    "label": "Phone",
+    "value": "000-000-0000"
+   }
+  ],
+  "note": ""
+ },
+ "respond": {
+  "mode": "reply",
+  "title": "How to answer",
+  "text": "Reply to us by email or phone. A quick note is fine.",
+  "link": "",
+  "qr": "",
+  "linkNote": "about 5 minutes, no login"
+ }
+}</script>
+<script>
+(function(){
+  var D = window.PROOF_DATA || JSON.parse(document.getElementById('proof-data').textContent);
+  var a = D.accent || '#78862C';
+  function esc(s){ return s==null?'':String(s); }
+  function band(){ var p=D.publisher||{}; return '<div class="band"><div class="bl">'+(p.logo?'<div class="tile"><img src="'+p.logo+'"></div>':'')+'<div><div class="pub">'+esc(p.name)+'</div><div class="tag">'+esc(p.tagline)+'</div></div></div><div class="lbl" style="background:'+a+'">'+esc(D.tag)+'</div></div>'; }
+  function head(t,s,chip){ return '<div class="hd"><div class="cust">'+esc(D.customer)+'</div><h1 style="color:'+a+'">'+esc(t)+'</h1><div class="sub"><span>'+esc(s)+'</span>'+(chip?'<span class="chip" style="background:'+a+'">'+chip+'</span>':'')+'</div></div>'; }
+  function foot(){ return '<div class="foot"><span><b>Questions?</b> '+esc(D.contact)+'</span><span>'+esc(D.footNote)+'</span></div>'; }
+  function num(i){ return '<span class="n" style="background:'+a+'">'+i+'</span>'; }
+  function tick(on){ return '<span class="bx" style="'+(on?'background:'+a+';border-color:'+a:'')+'">'+(on?'&#10003;':'')+'</span>'; }
+
+  function inputBox(){ var I=D.input; if(!I||!I.title) return ''; if(!I.link) return '<div class="inp" style="border-color:'+a+'"><div class="tx"><h3>'+esc(I.title)+'</h3>'+I.text+(I.replyNote?' '+esc(I.replyNote):'')+'</div></div>'; var btn=I.link?'<a class="bt" style="background:'+a+'" href="'+I.link+'">'+esc(I.linkLabel)+'</a>':'<span class="bt" style="background:'+a+'">'+esc(I.linkLabel)+'</span>'; return '<div class="inp" style="border-color:'+a+'"><div class="tx"><h3>'+esc(I.title)+'</h3>'+I.text+'</div><div class="go">'+btn+'<div class="ul">'+(I.link?esc(I.link.replace(/^https?:\/\//,''))+'<br>':'')+esc(I.linkNote)+'</div></div></div>'; }
+
+  function inputLeft(){ var I=D.input; if(!I||!I.title) return ''; return '<div class="lft-inp" style="border-color:'+a+'"><h3>'+esc(I.title)+'</h3>'+I.text+(I.link?'':(I.replyNote?' '+esc(I.replyNote):''))+(I.link?'<div><a class="bt" style="background:'+a+'" href="'+I.link+'">'+esc(I.linkLabel)+'</a><div class="ul">'+esc(I.link.replace(/^https?:\/\//,''))+(I.linkNote?' · '+esc(I.linkNote):'')+'</div></div>':'')+'</div>'; }
+
+  function closing(){ var C=D.closing; if(!C||!C.name) return ''; var P=D.publisher||{}; return '<div class="cls">'+(C.photo?'<img class="pic" src="'+C.photo+'">':'')+'<div class="tx">'+(C.line?'<div class="ln">'+esc(C.line)+'</div>':'')+'<b>'+esc(C.name)+'</b>'+(C.role?' · '+esc(C.role):'')+(C.org?', '+esc(C.org):'')+'<br>'+[C.email,C.phone].filter(Boolean).map(esc).join(' · ')+'</div>'+(P.logo?'<img class="lg" src="'+P.logo+'">':'')+'</div>'; }
+
+  // Page 1
+  var left=(D.proofs||[]).map(function(p){ return '<div class="pf"><div class="lb"><b>'+p.label+'</b> '+esc(p.name)+'</div>'+(p.img?'<img src="'+p.img+'">':'<div class="ph">Proof '+p.label+' picture</div>')+(p.note?'<div class="pn">'+p.note+'</div>':'')+'</div>'; }).join('');
+  var M=D.made||{}; var made=(M.items||[]).length?'<h2>'+esc(M.title||'What we made')+'</h2>'+M.items.map(function(m){ return '<div class="mi"><b>'+m.head+'</b>'+m.text+'</div>'; }).join(''):'';
+  var S=D.assumed||{}, asm=(S.items||[]).length?'<div class="asm"><h3>'+esc(S.title||'What we assumed')+'</h3>'+S.items.map(function(r){ return '<div class="r"><span class="k">'+esc(r.label)+'</span><span class="v">'+r.value+'</span></div>'; }).join('')+(S.note?'<div class="nt">'+S.note+'</div>':'')+'</div>':'';
+  var N=D.need||{}, R=D.respond||{};
+  var how=R.mode==='link'&&R.link?'<div class="rsp"><div class="rt"><b>'+esc(R.title||'Give us your answers')+'</b>'+esc(R.text||'')+'<div class="ul">'+esc(R.link.replace(/^https?:\/\//,''))+(R.linkNote?' · '+esc(R.linkNote):'')+'</div></div>'+(R.qr?'<img src="'+R.qr+'">':'')+'</div>'
+          :'<div class="rsp"><div class="rt"><b>'+esc(R.title||'How to answer')+'</b>'+esc(R.text||'Reply to us by email or phone.')+'</div></div>';
+  var need='<div class="need nd" style="border-left-color:'+a+'"><h3>'+esc(N.title||'What we need from you')+'</h3><ul class="todo">'+(N.asks||[]).map(function(x){ var t=typeof x==='string'?{text:x}:x; if(t.url||t.thumb){ return '<li><span class="sq" style="border-color:'+a+'"></span><div class="lnk"><div class="lt"><b>'+t.text+'</b>'+(t.label?'<div>'+t.label+'</div>':'')+(t.url?'<div class="lu">'+esc(t.url.replace(/^https?:\/\//,''))+'</div>':'')+'</div><div class="th">'+(t.thumb?'<img src="'+t.thumb+'">':'<div class="tp">Page preview</div>')+'</div></div></li>'; } return '<li><span class="sq" style="border-color:'+a+'"></span><div><b>'+t.text+'</b>'+((t.sub||[]).length?'<ul>'+t.sub.map(function(y){ return '<li>'+y+'</li>'; }).join('')+'</ul>':'')+'</div></li>'; }).join('')+'</ul>'+how+'</div>';
+  var chip=D.run&&D.run.suggest?'Suggested run · '+D.run.suggest:'';
+  var p1='<div class="pg">'+band()+head(D.title,D.sub,chip)+'<div class="main"><div class="left'+((D.proofs||[]).length>3?' four':'')+'">'+left+inputLeft()+'</div><div class="right">'+made+asm+need+'</div></div>'+foot()+'</div>';
+
+  // Page 2: why + common questions
+  var W=D.why||{}, why=(W.items||[]).length?'<div class="sec"><div class="why">'+W.items.map(function(w){ return '<div class="w"><b>'+w.head+'</b>'+w.text+(w.bar?'<div class="bar"><i style="width:40%;background:#1E2A3A"></i><i style="width:40%;background:'+a+'"></i><i style="width:20%;background:#C9CFB0"></i></div><div class="legend"><span>Readers · our newsletter</span><span>Offer · yours</span><span>Design</span></div>':'')+'</div>'; }).join('')+'</div></div>':'';
+  var faq=(D.faqs||[]).length?'<div class="sec"><h2>'+esc(D.faqTitle||'Common questions')+'</h2><div class="faq">'+D.faqs.map(function(f){ return '<div class="q"><b>'+f.q+'</b>'+f.a+'</div>'; }).join('')+'</div></div>':'';
+  var A0=D.ahead, has3=!!(A0&&(A0.items||[]).length);
+  var p2=(why||faq)?'<div class="pg">'+band()+head(W.title||'Why we made these choices',W.sub||'')+why+(why&&faq?'<hr class="rule">':'')+faq+(has3?'':closing())+foot()+'</div>':'';
+
+  // Page 3: looking ahead (optional)
+  var A=D.ahead, p3='';
+  if(A&&(A.items||[]).length){
+    var cards='<div class="plan">'+A.items.map(function(c){ return '<div class="pr" style="border-left-color:'+a+'"><div><div class="mo" style="color:'+a+'">'+c.when+'</div><div class="th">'+esc(c.theme)+'</div></div><div class="bd"><span class="tg" style="color:'+a+';border-color:'+a+'">'+esc(A.tag||'Concept')+'</span><span class="qq">&ldquo;'+c.headline+'&rdquo;</span><div>'+esc(c.text)+'</div>'+(c.offer?'<div class="of">Possible offer: '+c.offer+'</div>':'')+'</div></div>'; }).join('')+'</div>';
+    var yr='', months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], hot=(A.months||[]);
+    if(hot.length){ yr='<div class="yr">'+months.map(function(m,k){ var s=hot[k]||''; var st=s==='now'?'background:'+a+';color:#fff':(s==='next'?'border:1.5px solid '+a+';color:'+a:'border:1px dashed #C9C2B2;color:#A39B8A'); return '<div style="'+st+'">'+m+'</div>'; }).join('')+'</div>'; }
+    p3='<div class="pg">'+band()+head(A.title||'Looking ahead',A.sub||'')+'<div class="sec">'+(A.intro?'<p class="intro">'+A.intro+'</p>':'')+'<div class="notad"><b>'+esc(A.notAdsLabel||'Concepts, not ads.')+'</b><span>'+esc(A.notAds||'Nothing here is designed or scheduled. If one appeals, we make proofs for you to review first, as we did for this month.')+'</span></div>'+cards+yr+(A.note?'<p class="intro" style="margin-top:.16in;font-size:11.4px;color:#5A6478">'+A.note+'</p>':'')+'</div>'+closing()+foot()+'</div>';
+  }
+  document.getElementById('root').innerHTML=p1+p2+p3;
+})();
+</script></body></html>
