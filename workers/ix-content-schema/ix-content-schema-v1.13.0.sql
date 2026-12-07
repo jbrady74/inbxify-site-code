@@ -1,7 +1,20 @@
--- ix-content-schema-v1.11.0.sql
--- INBXIFY · D1 database "ix-content" (Worker binding IX_DB, HC-P-CH1-1) · Content Home phases 1 to 4, ASF Rethink B1, Print ads inventory, ASF Rethink C1, ASF Rethink A6, Ad Maker S10 job numbers, Ad Maker S11b website finds, Ad Maker S11d Send us your pictures.
+-- ix-content-schema-v1.13.0.sql
+-- INBXIFY · D1 database "ix-content" (Worker binding IX_DB, HC-P-CH1-1) · Content Home phases 1 to 4, ASF Rethink B1, Print ads inventory, ASF Rethink C1, ASF Rethink A6, Ad Maker S10 job numbers, Ad Maker S11b website finds, Ad Maker S11d Send us your pictures, Ad Maker S14 job record.
 -- A NEW, EMPTY database: paste the whole file into the D1 Console and run it once. Every CREATE is IF NOT EXISTS.
 -- The D1 Console flattens a paste to one line, so for a live database use the comment-free single lines below.
+--
+-- v1.13.0 (7 Dec 2026, Ad Maker Build S14 · the job record; ix-sales v1.3.51 reads and writes these through its IX_DB binding):
+--   ad_jobs (one row per job number), ad_job_links (what a job covers or came from), ad_sheets (each sheet version: the
+--   client's History tab), ad_answers, client_kit (area line), client_click_targets, client_profile ("Tell us about your
+--   business"), ad_ideas (client ideas and the seasonal library). Which ad ran in a send stays on OBLIGATIONS (its `ad`
+--   field), so there is no table for it. The live database (at v1.12.0) takes it as one line in the D1 Console:
+--   CREATE TABLE IF NOT EXISTS ad_jobs (id TEXT PRIMARY KEY, publisher_id TEXT NOT NULL, title_admin_id TEXT, customer_id TEXT NOT NULL, job_no TEXT NOT NULL, shape TEXT NOT NULL, kind TEXT NOT NULL, reason TEXT, status TEXT NOT NULL, closed_reason TEXT, source TEXT, source_ref TEXT, source_at TEXT, replaces_ad_id TEXT, designs TEXT, proofs TEXT, brief TEXT, cta TEXT, parts TEXT, layout_template TEXT, created_by TEXT, created_at TEXT NOT NULL, updated_by TEXT, updated_at TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1); CREATE INDEX IF NOT EXISTS ad_jobs_open ON ad_jobs (publisher_id, status, customer_id, shape); CREATE INDEX IF NOT EXISTS ad_jobs_no ON ad_jobs (publisher_id, job_no); CREATE TABLE IF NOT EXISTS ad_job_links (job_id TEXT NOT NULL, kind TEXT NOT NULL, ref_id TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (job_id, kind, ref_id)); CREATE INDEX IF NOT EXISTS ad_job_links_ref ON ad_job_links (kind, ref_id); CREATE TABLE IF NOT EXISTS ad_sheets (id TEXT PRIMARY KEY, publisher_id TEXT NOT NULL, customer_id TEXT NOT NULL, job_id TEXT, kind TEXT NOT NULL, version TEXT, period TEXT, replaced_by TEXT, pdf_url TEXT NOT NULL, thumb_url TEXT, sent_at TEXT, sent_to TEXT, answers TEXT, custom TEXT, created_by TEXT, created_at TEXT NOT NULL); CREATE INDEX IF NOT EXISTS ad_sheets_customer ON ad_sheets (customer_id, sent_at); CREATE INDEX IF NOT EXISTS ad_sheets_job ON ad_sheets (job_id); CREATE TABLE IF NOT EXISTS ad_answers (id TEXT PRIMARY KEY, sheet_id TEXT NOT NULL, job_id TEXT, entered_by TEXT, entered_for TEXT, proofs TEXT, click TEXT, assumptions TEXT, ideas TEXT, received_at TEXT NOT NULL, authorized_by TEXT, authorized_at TEXT, changed_on_authorize TEXT); CREATE INDEX IF NOT EXISTS ad_answers_sheet ON ad_answers (sheet_id); CREATE TABLE IF NOT EXISTS client_kit (customer_id TEXT PRIMARY KEY, publisher_id TEXT NOT NULL, area_line TEXT, updated_by TEXT, updated_at TEXT NOT NULL); CREATE TABLE IF NOT EXISTS client_click_targets (id TEXT PRIMARY KEY, customer_id TEXT NOT NULL, publisher_id TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL, label TEXT, picture_url TEXT, confirmed_at TEXT, confirmed_by TEXT, source TEXT, created_at TEXT NOT NULL); CREATE INDEX IF NOT EXISTS client_click_targets_customer ON client_click_targets (customer_id); CREATE TABLE IF NOT EXISTS client_profile (customer_id TEXT NOT NULL, question TEXT NOT NULL, answer TEXT, given_by TEXT, given_at TEXT, source TEXT, PRIMARY KEY (customer_id, question)); CREATE TABLE IF NOT EXISTS ad_ideas (id TEXT PRIMARY KEY, publisher_id TEXT, customer_id TEXT, category TEXT, month TEXT, theme TEXT, headline TEXT, line TEXT, offer TEXT, source TEXT, source_ref TEXT, status TEXT NOT NULL DEFAULT 'idea', job_id TEXT, results TEXT, reaction TEXT, created_by TEXT, created_at TEXT NOT NULL); CREATE INDEX IF NOT EXISTS ad_ideas_customer ON ad_ideas (customer_id, month); CREATE INDEX IF NOT EXISTS ad_ideas_category ON ad_ideas (category, month);
+--
+-- v1.12.0 (6 Dec 2026, Ad Maker Build S11d · one person, one headshot; ix-sales v1.3.46): site_finds gains offer_person_id and
+--   offer_status. A website headshot of a person already on PEOPLE is kept as a Picture and offered to that person (open),
+--   then used or declined on the Pieces tab. The live database (at v1.11.0) takes it as one line in the D1 Console:
+--   ALTER TABLE site_finds ADD COLUMN offer_person_id TEXT; ALTER TABLE site_finds ADD COLUMN offer_status TEXT;
+--   (The CREATE TABLE for site_finds above is the v1.10.0 shape; on a new database run it, then this line.)
 --
 -- v1.11.0 (5 Dec 2026, Ad Maker Build S11d · Send us your pictures; ix-sales v1.3.44 reads and writes these through its IX_DB binding):
 --   picture_links: one row per link made for a customer (one link per customer, no end date). status on | off; when it was
@@ -405,3 +418,24 @@ CREATE INDEX IF NOT EXISTS picture_sends_customer ON picture_sends (customer_id,
 CREATE TABLE IF NOT EXISTS picture_files (id TEXT PRIMARY KEY, token TEXT NOT NULL, publisher_id TEXT NOT NULL, customer_id TEXT NOT NULL, uc_uuid TEXT NOT NULL, file_name TEXT, mime TEXT, bytes INTEGER, guess_json TEXT, status TEXT NOT NULL DEFAULT 'uploaded', created_at TEXT NOT NULL, send_id TEXT, kind TEXT, label TEXT, person_name TEXT, person_job TEXT, media_id TEXT, person_id TEXT, offer_person_id TEXT, offer_status TEXT, sent_at TEXT, sent_by TEXT, error TEXT);
 CREATE INDEX IF NOT EXISTS picture_files_customer ON picture_files (customer_id, status, sent_at);
 CREATE INDEX IF NOT EXISTS picture_files_token ON picture_files (token, status, created_at);
+ALTER TABLE site_finds ADD COLUMN offer_person_id TEXT;
+ALTER TABLE site_finds ADD COLUMN offer_status TEXT;
+
+-- v1.13.0 · the job record (Ad Maker S14)
+CREATE TABLE IF NOT EXISTS ad_jobs (id TEXT PRIMARY KEY, publisher_id TEXT NOT NULL, title_admin_id TEXT, customer_id TEXT NOT NULL, job_no TEXT NOT NULL, shape TEXT NOT NULL, kind TEXT NOT NULL, reason TEXT, status TEXT NOT NULL, closed_reason TEXT, source TEXT, source_ref TEXT, source_at TEXT, replaces_ad_id TEXT, designs TEXT, proofs TEXT, brief TEXT, cta TEXT, parts TEXT, layout_template TEXT, created_by TEXT, created_at TEXT NOT NULL, updated_by TEXT, updated_at TEXT NOT NULL, version INTEGER NOT NULL DEFAULT 1);
+CREATE INDEX IF NOT EXISTS ad_jobs_open ON ad_jobs (publisher_id, status, customer_id, shape);
+CREATE INDEX IF NOT EXISTS ad_jobs_no ON ad_jobs (publisher_id, job_no);
+CREATE TABLE IF NOT EXISTS ad_job_links (job_id TEXT NOT NULL, kind TEXT NOT NULL, ref_id TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY (job_id, kind, ref_id));
+CREATE INDEX IF NOT EXISTS ad_job_links_ref ON ad_job_links (kind, ref_id);
+CREATE TABLE IF NOT EXISTS ad_sheets (id TEXT PRIMARY KEY, publisher_id TEXT NOT NULL, customer_id TEXT NOT NULL, job_id TEXT, kind TEXT NOT NULL, version TEXT, period TEXT, replaced_by TEXT, pdf_url TEXT NOT NULL, thumb_url TEXT, sent_at TEXT, sent_to TEXT, answers TEXT, custom TEXT, created_by TEXT, created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS ad_sheets_customer ON ad_sheets (customer_id, sent_at);
+CREATE INDEX IF NOT EXISTS ad_sheets_job ON ad_sheets (job_id);
+CREATE TABLE IF NOT EXISTS ad_answers (id TEXT PRIMARY KEY, sheet_id TEXT NOT NULL, job_id TEXT, entered_by TEXT, entered_for TEXT, proofs TEXT, click TEXT, assumptions TEXT, ideas TEXT, received_at TEXT NOT NULL, authorized_by TEXT, authorized_at TEXT, changed_on_authorize TEXT);
+CREATE INDEX IF NOT EXISTS ad_answers_sheet ON ad_answers (sheet_id);
+CREATE TABLE IF NOT EXISTS client_kit (customer_id TEXT PRIMARY KEY, publisher_id TEXT NOT NULL, area_line TEXT, updated_by TEXT, updated_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS client_click_targets (id TEXT PRIMARY KEY, customer_id TEXT NOT NULL, publisher_id TEXT NOT NULL, action TEXT NOT NULL, target TEXT NOT NULL, label TEXT, picture_url TEXT, confirmed_at TEXT, confirmed_by TEXT, source TEXT, created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS client_click_targets_customer ON client_click_targets (customer_id);
+CREATE TABLE IF NOT EXISTS client_profile (customer_id TEXT NOT NULL, question TEXT NOT NULL, answer TEXT, given_by TEXT, given_at TEXT, source TEXT, PRIMARY KEY (customer_id, question));
+CREATE TABLE IF NOT EXISTS ad_ideas (id TEXT PRIMARY KEY, publisher_id TEXT, customer_id TEXT, category TEXT, month TEXT, theme TEXT, headline TEXT, line TEXT, offer TEXT, source TEXT, source_ref TEXT, status TEXT NOT NULL DEFAULT 'idea', job_id TEXT, results TEXT, reaction TEXT, created_by TEXT, created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS ad_ideas_customer ON ad_ideas (customer_id, month);
+CREATE INDEX IF NOT EXISTS ad_ideas_category ON ad_ideas (category, month);
