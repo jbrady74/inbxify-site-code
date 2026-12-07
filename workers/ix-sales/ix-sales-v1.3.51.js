@@ -1,4 +1,38 @@
-// ix-sales-v1.3.48.js
+// ix-sales-v1.3.51.js
+// v1.3.51 (7 Dec 2026, Ad Maker Build S14) — THE JOB RECORD. Ruled (Jeff, 7 Dec; claude/Ad-Maker-S14-Audit-v1_0.md and
+//   claude/Ad-Maker-S14-Job-Record-Spec-v1_0.md): one job record per job number, in D1 (the ix-content database, schema
+//   v1.13.0), in this new, clearly marked section of ix-sales. A job starts when work on it starts; the Task list shows
+//   work waiting (sold sends with no ad, publisher requests) and open jobs; kept artwork never makes a row. Staff only.
+//   NEW ROUTES (inbxify staff login):
+//   · GET  /tasks?publisher=&title=            → { waiting: [sold rows grouped by client and shape, requests], jobs: [open jobs] }.
+//                                                 Requests the Allocator made ("Made on the Allocator") are never listed.
+//   · POST /tasks/action { publisher, action, items, adId? } → action take-off | discard (jobs) | close-request (requests)
+//                                                 | use-ad (waiting rows: a request closes with the ad; sold sends: the ad
+//                                                 gains their titles, and Ad Maker then makes it current). One row or many.
+//   · POST /jobs/start { publisher, customer, shape, kind?, reason, links?, source?, sourceRef?, jobNo?, replacesAdId?, briefFrom?, brief?, cta?, parts? }
+//                                                 → the one duplicate check: an open job for the client and shape is handed
+//                                                 back (existing: true) with the new links added; else a new job and number.
+//   · POST /jobs/find { publisher, jobNo } or { publisher, customer, shape } → { job | null }
+//   · GET  /jobs/<id> · PATCH /jobs/<id> { version, …fields } (409 when someone saved since) · POST /jobs/<id>/link { kind, ref, remove? }
+//   · GET  /sheets?publisher=&customer=|job=   · POST /sheets · PATCH /sheets/<id>   (the client's History tab)
+//   · POST /answers { sheet, … } · POST /answers/<id>/authorize
+//   · GET  /kit?publisher=&customer= · POST /kit { publisher, customer, areaLine?, clickTargets? }   (the Brand kit tab)
+//   · GET  /profile · POST /profile   ("Tell us about your business") · GET /ideas · POST /ideas · PATCH /ideas/<id>
+//   · POST /jobs/backfill { publisher, dry?, designs?, browserJobs? } → the one-time back-fill (Spec, Part 3): closes the
+//                                                 Allocator's requests quietly, makes one job per numbered ad, joins the In
+//                                                 Canva designs, takes in browser-held jobs, turns ads' click links into
+//                                                 click targets. dry: true reports and writes nothing.
+//   RETIRED: POST /ads/<id>/default (was 410) and POST /obligations (was 405) are gone (Audit E9); they answer the usual
+//   "Unknown route".
+//   NEEDS: schema v1.13.0 run on the ix-content database (IX_DB binding, already set for job numbers).
+//   HARDCODING (provisional): HC-P-AMS14-1 the JOB lists and words; HC-P-AMS14-2 the Allocator's request note pattern.
+// v1.3.50 (7 Dec 2026, Ad Maker Build S11d) — TAGGING A PERSON ON A PICTURE. Found in Test (Ed Kalpagian): tagging failed
+//   with "(a || []).map is not a function". The echo check now reads a reference field whether Webflow gives back one id or
+//   a list, and MEDIA's People field must be a Multi-reference to PEOPLE: if it is another type, tagging says so by name
+//   instead of writing. Nothing else changed. HARDCODING: none.
+// v1.3.49 (7 Dec 2026, Ad Maker Build S11d) — WEBSITE STATUS ON THE CLIENTS LIST. GET /finds/reads?publisher= gives each
+//   customer's last website read (status ok | failed | refused, when, error, pictures found), from site_reads, for the
+//   Website column (client-manager v1.4.28). Nothing else changed. HARDCODING: none.
 // v1.3.48 (7 Dec 2026, Ad Maker Build S11d) — THE PEOPLE TAB. Ruled (Jeff, 7 Dec): a person is managed on its own tab of the
 //   client record (ix-people v1.0.0): name, job title, email, phone, bio and credentials, photos of them, the headshot chosen
 //   from those photos. PEOPLE gains Email, Phone and Bio (found by field name; each optional until added in Webflow); MEDIA
@@ -779,7 +813,7 @@
 //           month falls back to the calendar month end.
 // ============================================================
 
-const VERSION = '1.3.48';
+const VERSION = '1.3.51';
 // v1.3.16 the obligations table sections, in order (HC-P-PP14-1)
 const SECTIONS = [{ key: 'needs', label: 'Needs you' }, { key: 'running', label: 'Running now' }, { key: 'later', label: 'Starting later' }, { key: 'ended', label: 'Ended' }];
 // v1.3.7 · CUSTOMERS slugs that make up a customer's brand record (HC-P-AMB1-1)
@@ -880,11 +914,9 @@ export default {
       if (p === '/obligations' && m === 'GET') return run.out(await listObligations(run, url), 200);
       if (p === '/revenue' && m === 'GET') return run.out(await revenue(run, url), 200);                   // v1.3.14
       if (p === '/obligations/place' && m === 'POST') return run.out(await place(run, await run.body()), 200);   // v1.3.14
-      if (p === '/obligations' && m === 'POST') return run.out({ ok: false, error: 'One-off obligations are gone. Create a one-time sales record instead: POST /sales with frequency One time and sends 1.' }, 405);
       if (id[1] === 'obligations' && id[3] === 'make-good' && m === 'POST') return run.out(await makeGood(run, id[2], await run.body()), 200);
       if (id[1] === 'obligations' && id[3] === 'assign' && m === 'POST') return run.out(await assign(run, id[2], await run.body(), true), 200);
       if (id[1] === 'obligations' && id[3] === 'unassign' && m === 'POST') return run.out(await assign(run, id[2], {}, false), 200);
-      if (id[1] === 'ads' && id[3] === 'default' && m === 'POST') return run.out({ ok: false, error: 'Retired in v1.3.0: the current ad is a pointer on CUSTOMERS. Use POST /ads/<id>/decide with action approve-current or make-current.' }, 410);
       if (p === '/ads' && m === 'GET') return run.out(await adsTab(run, url), 200);                           // v1.3.0
       // ── v1.3.5 · requests for new ads ──
       if (p === '/ads/request' && m === 'POST') return run.out(await createRequests(run, await run.body()), 200);
@@ -901,7 +933,30 @@ export default {
       if (p === '/ads/job-number' && m === 'POST') return run.out(await jobNumber(run, await run.body()), 200);           // v1.3.35
       if (p === '/ads/job-number/assign' && m === 'POST') return run.out(await jobAssign(run, await run.body()), 200);    // v1.3.36
       if (p === '/ads/job-numbers/seed' && m === 'POST') return run.out(await jobSeed(run, await run.body()), 200);    // v1.3.35
+      // ── v1.3.51 · the job record (Ad Maker Build S14) ──
+      if (p === '/tasks' && m === 'GET') return run.out(await tasksList(run, url), 200);
+      if (p === '/tasks/action' && m === 'POST') return run.out(await tasksAction(run, await run.body()), 200);
+      if (p === '/jobs/start' && m === 'POST') return run.out(await jobStart(run, await run.body()), 200);
+      if (p === '/jobs/find' && m === 'POST') return run.out(await jobFind(run, await run.body()), 200);
+      if (p === '/jobs/backfill' && m === 'POST') return run.out(await jobsBackfill(run, await run.body()), 200);
+      const jb = p.match(/^\/(jobs|sheets|answers|ideas)\/([0-9a-f]{24})(?:\/(link|authorize))?$/);
+      if (jb && jb[1] === 'jobs' && !jb[3] && m === 'GET') return run.out(await jobGet(run, jb[2]), 200);
+      if (jb && jb[1] === 'jobs' && !jb[3] && m === 'PATCH') return run.out(await jobPatch(run, jb[2], await run.body()), 200);
+      if (jb && jb[1] === 'jobs' && jb[3] === 'link' && m === 'POST') return run.out(await jobLink(run, jb[2], await run.body()), 200);
+      if (jb && jb[1] === 'sheets' && !jb[3] && m === 'PATCH') return run.out(await sheetPatch(run, jb[2], await run.body()), 200);
+      if (jb && jb[1] === 'answers' && jb[3] === 'authorize' && m === 'POST') return run.out(await answerAuthorize(run, jb[2], await run.body()), 200);
+      if (jb && jb[1] === 'ideas' && !jb[3] && m === 'PATCH') return run.out(await ideaPatch(run, jb[2], await run.body()), 200);
+      if (p === '/sheets' && m === 'GET') return run.out(await sheetsList(run, url), 200);
+      if (p === '/sheets' && m === 'POST') return run.out(await sheetAdd(run, await run.body()), 200);
+      if (p === '/answers' && m === 'POST') return run.out(await answerAdd(run, await run.body()), 200);
+      if (p === '/kit' && m === 'GET') return run.out(await kitGet(run, url), 200);
+      if (p === '/kit' && m === 'POST') return run.out(await kitSet(run, await run.body()), 200);
+      if (p === '/profile' && m === 'GET') return run.out(await profileGet(run, url), 200);
+      if (p === '/profile' && m === 'POST') return run.out(await profileSet(run, await run.body()), 200);
+      if (p === '/ideas' && m === 'GET') return run.out(await ideasList(run, url), 200);
+      if (p === '/ideas' && m === 'POST') return run.out(await ideasAdd(run, await run.body()), 200);
       if (id[1] === 'ads' && id[3] === 'decide' && m === 'POST') return run.out(await decide(run, id[2], await run.body()), 200);   // v1.3.0
+      if (p === '/finds/reads' && m === 'GET') return run.out(await findsReads(run, url), 200);                  // v1.3.49
       if (p === '/finds' && m === 'GET') return run.out(await findsList(run, url), 200);                      // v1.3.37
       if (p === '/finds/read' && m === 'POST') return run.out(await findsRead(run, await run.body()), 200);   // v1.3.37
       if (p === '/finds/mark' && m === 'POST') return run.out(await findsMark(run, await run.body()), 200);          // v1.3.39
@@ -1083,7 +1138,7 @@ class Run {
 function echoes(item, sent) {                                          // the fields Webflow did NOT echo back as sent
   const f = (item && item.fieldData) || {}, bad = [];
   Object.keys(sent).forEach(k => { const a = f[k], b = sent[k];
-    const same = Array.isArray(b) ? JSON.stringify((a || []).map(refId).sort()) === JSON.stringify(b.map(refId).sort())
+    const same = Array.isArray(b) ? JSON.stringify(refIds(a).sort()) === JSON.stringify(refIds(b).sort())   // v1.3.50: one id or a list
       : ((b == null || b === '') ? (a == null || a === '') : String(refId(a) || a) === String(refId(b) || b));
     if (!same) bad.push(k); });
   return bad;
@@ -1917,6 +1972,446 @@ async function noCreativeFlags(run, sc, obs, ads, plansIn) {
     if (!has) flagged.add(o.id);
   }
   return flagged;
+}
+
+// ════════════════════════════════════════════════════════════════
+// v1.3.51 · THE JOB RECORD (Ad Maker Build S14)
+// One row per job number in D1 (ix-content database, schema v1.13.0), and what sits beside it: links to what a job
+// covers, the sheets sent, the answers, the client's brand kit additions, click targets, business profile and ideas.
+// Ruled: claude/Ad-Maker-S14-Audit-v1_0.md and claude/Ad-Maker-S14-Job-Record-Spec-v1_0.md (Jeff, 7 Dec 2026).
+// Staff only: every route needs an inbxify staff login. Nothing here writes to Webflow except the back-fill (requests
+// the Allocator made are closed) and "use an existing ad" (the ad gains the title it is used for).
+// ════════════════════════════════════════════════════════════════
+const JOB = {                                                           // HC-P-AMS14-1 · the job record's words and lists
+  kinds: ['new', 'rebuild', 'finished', 'text', 'proofset'],
+  reasons: ['sold', 'request', 'hand'],                                 // none (null) = brought in by the back-fill, reason not recorded
+  statuses: ['started', 'in_canva', 'saved', 'out', 'answered', 'authorized', 'approved', 'closed'],
+  done: ['approved', 'closed'],                                         // a job in these is off the Task list
+  linkKinds: ['obligation', 'request', 'print_ad', 'idea', 'review', 'job', 'ad'],
+  sheetKinds: ['proofs', 'will_run', 'report'],
+  answersStates: ['waiting', 'answered', 'authorized'],
+  clickActions: ['form', 'page', 'call', 'email'],
+  ideaStatuses: ['idea', 'proposed', 'picked', 'ran', 'skipped'],
+  json: ['designs', 'proofs', 'brief', 'cta', 'parts'],
+  patchable: ['status', 'closed_reason', 'kind', 'designs', 'proofs', 'brief', 'cta', 'parts', 'layout_template', 'replaces_ad_id', 'source', 'source_ref', 'source_at'],
+  allocatorNote: /Made on the Allocator/i,                              // HC-P-AMS14-2 · the note ix-print-ads put on its requests (ix-print-ads taskNote)
+  closedWords: { takeOff: 'Taken off the Task list', discard: 'Discarded', notForUs: 'Advertiser said not for us', withdrawn: 'Request withdrawn' },
+  obShape: { banner: 'banner', sidebar: 'sidebar', splash: 'splash', 'sponsor band': 'banner', 'list block': 'text' },
+  codeShape: { BA: 'banner', SB: 'sidebar', SPL: 'splash', TXA: 'text' },
+};
+function jobStaff(run) { if (!run.who || !run.who.staff) throw httpErr(403, 'Only inbxify staff work with ad jobs.'); }
+function jid() { return crypto.randomUUID().replace(/-/g, '').slice(0, 24); }
+function jparse(v, dflt) { if (v == null || v === '') return dflt; try { return JSON.parse(v); } catch (e) { return dflt; } }
+function jobOut(r, links) {
+  if (!r) return null;
+  const o = Object.assign({}, r);
+  JOB.json.forEach(k => { o[k] = jparse(r[k], k === 'designs' || k === 'proofs' ? [] : null); });
+  if (links) o.links = links;
+  return o;
+}
+async function jobRow(run, id) {
+  if (!/^[0-9a-f]{24}$/.test(id || '')) throw httpErr(400, 'Malformed job id.');
+  const r = await jobDb(run).prepare('SELECT * FROM ad_jobs WHERE id = ?').bind(id).first();
+  if (!r) throw httpErr(404, 'No job ' + id + '.');
+  run.allow(r.publisher_id);
+  return r;
+}
+async function jobLinks(run, ids) {
+  if (!ids.length) return new Map();
+  const out = new Map(ids.map(i => [i, []]));
+  for (let i = 0; i < ids.length; i += 80) {
+    const part = ids.slice(i, i + 80);
+    const rs = await jobDb(run).prepare('SELECT job_id, kind, ref_id, created_at FROM ad_job_links WHERE job_id IN (' + part.map(() => '?').join(',') + ')').bind(...part).all();
+    (rs.results || []).forEach(l => out.get(l.job_id).push({ kind: l.kind, ref: l.ref_id, at: l.created_at }));
+  }
+  return out;
+}
+async function custCheck(run, sc, customer) {
+  if (!/^[0-9a-f]{24}$/.test(customer || '')) throw httpErr(400, 'Missing or malformed customer.');
+  const ids = await customerIds(run, sc);
+  if (!ids.has(customer)) throw httpErr(403, 'That customer is not this publisher’s.');
+}
+
+// ── the one duplicate check (Audit, Decision 5) ──
+async function jobOpenFor(run, publisherId, customer, shape) {
+  return jobDb(run).prepare('SELECT * FROM ad_jobs WHERE publisher_id = ? AND customer_id = ? AND shape = ? AND status NOT IN (\'approved\', \'closed\') ORDER BY created_at DESC LIMIT 1')
+    .bind(publisherId, customer, shape).first();
+}
+async function jobFind(run, b) {
+  jobStaff(run); b = b || {};
+  const sc = await scope(run, b.publisher), db = jobDb(run);
+  let r = null;
+  if (b.jobNo) r = await db.prepare('SELECT * FROM ad_jobs WHERE publisher_id = ? AND job_no = ?').bind(sc.publisherId, String(b.jobNo)).first();
+  else if (b.customer && b.shape) r = await jobOpenFor(run, sc.publisherId, String(b.customer), String(b.shape));
+  else throw httpErr(400, 'Give jobNo, or customer and shape.');
+  const links = r ? (await jobLinks(run, [r.id])).get(r.id) : null;
+  return { ok: true, job: jobOut(r, links) };
+}
+
+// ── start a job: every way in comes through here ──
+async function jobStart(run, b) {
+  jobStaff(run); b = b || {};
+  const sc = await scope(run, b.publisher), db = jobDb(run);
+  const customer = String(b.customer || ''), shape = String(b.shape || '');
+  if (!JOB_CODES[shape]) throw httpErr(400, 'shape must be banner, sidebar, splash or text.');
+  await custCheck(run, sc, customer);
+  const reason = b.reason == null ? null : String(b.reason);
+  if (reason !== null && !JOB.reasons.includes(reason)) throw httpErr(400, 'reason must be sold, request or hand.');
+  const kind = String(b.kind || (shape === 'text' ? 'text' : 'new'));
+  if (!JOB.kinds.includes(kind)) throw httpErr(400, 'kind must be one of ' + JOB.kinds.join(', ') + '.');
+  const links = (Array.isArray(b.links) ? b.links : []).filter(l => l && JOB.linkKinds.includes(l.kind) && l.ref).slice(0, 60);
+  const open = await jobOpenFor(run, sc.publisherId, customer, shape);
+  if (open && !b.newAnyway) {                                           // one job per client and shape: hand back the one there is
+    for (const l of links) await db.prepare('INSERT OR IGNORE INTO ad_job_links (job_id, kind, ref_id, created_at) VALUES (?, ?, ?, ?)').bind(open.id, l.kind, String(l.ref), iso()).run();
+    return { ok: true, existing: true, job: jobOut(open, (await jobLinks(run, [open.id])).get(open.id)) };
+  }
+  let jobNo = String(b.jobNo || '');
+  if (jobNo) {                                                          // an existing number (a rebuild keeps its number)
+    if (!JOB_NEW.test(jobNo + ' · ')) throw httpErr(400, 'jobNo must look like BA-012.');
+    const taken = await db.prepare('SELECT id FROM ad_jobs WHERE publisher_id = ? AND job_no = ? AND status NOT IN (\'approved\', \'closed\')').bind(sc.publisherId, jobNo).first();
+    if (taken) throw httpErr(409, jobNo + ' already has an open job.');
+  } else jobNo = (await jobNumber(run, { publisher: sc.publisherId, shape })).jobNo;
+  let brief = b.brief || null;
+  if (b.briefFrom) {                                                    // a sidebar started from its banner's brief (Spec, Part 4 question 2)
+    const src = await jobRow(run, String(b.briefFrom));
+    if (src.customer_id !== customer) throw httpErr(400, 'briefFrom must be a job of the same customer.');
+    brief = jparse(src.brief, null); links.push({ kind: 'job', ref: src.id });
+  }
+  const now = iso(), id = jid();
+  await db.prepare('INSERT INTO ad_jobs (id, publisher_id, title_admin_id, customer_id, job_no, shape, kind, reason, status, source, source_ref, source_at, replaces_ad_id, designs, proofs, brief, cta, parts, created_by, created_at, updated_by, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)')
+    .bind(id, sc.publisherId, b.titleAdmin || null, customer, jobNo, shape, kind, reason, 'started', b.source || null, b.sourceRef || null, b.source ? now : null, b.replacesAdId || null,
+      '[]', '[]', brief ? JSON.stringify(brief) : null, b.cta ? JSON.stringify(b.cta) : null, b.parts ? JSON.stringify(b.parts) : null, run.actor(), now, run.actor(), now).run();
+  for (const l of links) await db.prepare('INSERT OR IGNORE INTO ad_job_links (job_id, kind, ref_id, created_at) VALUES (?, ?, ?, ?)').bind(id, l.kind, String(l.ref), now).run();
+  const r = await db.prepare('SELECT * FROM ad_jobs WHERE id = ?').bind(id).first();
+  return { ok: true, existing: false, job: jobOut(r, (await jobLinks(run, [id])).get(id)) };
+}
+async function jobGet(run, id) { jobStaff(run); const r = await jobRow(run, id); return { ok: true, job: jobOut(r, (await jobLinks(run, [id])).get(id)) }; }
+async function jobPatch(run, id, b) {
+  jobStaff(run); b = b || {};
+  const r = await jobRow(run, id), sets = [], vals = [];
+  if (!Number.isInteger(b.version)) throw httpErr(400, 'version is required (the version you read), so two saves never overwrite each other.');
+  for (const k of JOB.patchable) {
+    if (!(k in b)) continue;
+    let v = b[k];
+    if (k === 'status' && !JOB.statuses.includes(v)) throw httpErr(400, 'status must be one of ' + JOB.statuses.join(', ') + '.');
+    if (k === 'kind' && !JOB.kinds.includes(v)) throw httpErr(400, 'kind must be one of ' + JOB.kinds.join(', ') + '.');
+    if (JOB.json.includes(k)) v = v == null ? null : JSON.stringify(v);
+    if (k === 'source') { sets.push('source_at = ?'); vals.push(iso()); }
+    sets.push(k + ' = ?'); vals.push(v == null ? null : v);
+  }
+  if (!sets.length) return { ok: true, job: jobOut(r), unchanged: true };
+  sets.push('updated_by = ?', 'updated_at = ?', 'version = version + 1'); vals.push(run.actor(), iso());
+  const w = await jobDb(run).prepare('UPDATE ad_jobs SET ' + sets.join(', ') + ' WHERE id = ? AND version = ?').bind(...vals, id, b.version).run();
+  if (!w.meta || !w.meta.changes) throw httpErr(409, 'Someone saved ' + r.job_no + ' since you read it. Read it again, then save.');
+  return jobGet(run, id);
+}
+async function jobLink(run, id, b) {
+  jobStaff(run); b = b || {};
+  await jobRow(run, id);
+  if (!JOB.linkKinds.includes(b.kind) || !b.ref) throw httpErr(400, 'kind must be one of ' + JOB.linkKinds.join(', ') + ', with ref.');
+  const db = jobDb(run);
+  if (b.remove) await db.prepare('DELETE FROM ad_job_links WHERE job_id = ? AND kind = ? AND ref_id = ?').bind(id, b.kind, String(b.ref)).run();
+  else await db.prepare('INSERT OR IGNORE INTO ad_job_links (job_id, kind, ref_id, created_at) VALUES (?, ?, ?, ?)').bind(id, b.kind, String(b.ref), iso()).run();
+  return jobGet(run, id);
+}
+
+// ── the Task list (Audit, Decision 2): work waiting to start, and open jobs ──
+async function tasksList(run, url) {
+  jobStaff(run);
+  const sc = await scope(run, url.searchParams.get('publisher')), db = jobDb(run), C = run.cfg.collections;
+  const title = (url.searchParams.get('title') || '').trim();
+  const [jobsRs, custs] = await Promise.all([
+    db.prepare('SELECT * FROM ad_jobs WHERE publisher_id = ? AND status NOT IN (\'approved\', \'closed\') ORDER BY created_at DESC').bind(sc.publisherId).all(),
+    run.listAll(C.customers)]);
+  const custName = new Map(custs.map(c => [c.id, String(fd(c).name || '').trim()]));
+  const jobs = jobsRs.results || [], links = await jobLinks(run, jobs.map(j => j.id));
+  const covered = { obligation: new Set(), request: new Set() };
+  links.forEach(ls => ls.forEach(l => { if (covered[l.kind]) covered[l.kind].add(l.ref); }));
+  const obUrl = new URL('https://x/obligations'); obUrl.searchParams.set('publisher', sc.publisherId); obUrl.searchParams.set('status', 'Open'); if (title) obUrl.searchParams.set('title', title);
+  const rqUrl = new URL('https://x/ads/requests'); rqUrl.searchParams.set('publisher', sc.publisherId);
+  const [obs, rqs] = await Promise.all([listObligations(run, obUrl), listRequests(run, rqUrl)]);
+  const sold = new Map();
+  (obs.obligations || []).filter(o => o.noCreative && !covered.obligation.has(o.id)).forEach(o => {
+    const shape = JOB.obShape[String(o.shape || '').toLowerCase()]; if (!shape || !o.customerId) return;
+    const k = o.customerId + '|' + shape, cur = sold.get(k);
+    if (!cur) sold.set(k, { type: 'sold', key: 'sold|' + k, customerId: o.customerId, customer: custName.get(o.customerId) || o.customer || '', shape, due: o.dueMonth || '', count: 1, obligationIds: [o.id] });
+    else { cur.count++; cur.obligationIds.push(o.id); if (o.dueMonth && (!cur.due || o.dueMonth < cur.due)) cur.due = o.dueMonth; }
+  });
+  const reqs = (rqs.requests || []).filter(r => !covered.request.has(r.id) && !JOB.allocatorNote.test(r.note || ''))
+    .map(r => ({ type: 'request', key: 'request|' + r.id, requestId: r.id, customerId: r.customerId, customer: custName.get(r.customerId) || r.customer || '', shape: r.shape, note: r.note, askedAt: r.askedAt, wantedBy: r.wantedBy, files: r.files }));
+  const waiting = [...sold.values(), ...reqs];
+  const jobRows = jobs.map(j => Object.assign(jobOut(j, links.get(j.id)), { customer: custName.get(j.customer_id) || '' }));
+  return { ok: true, publisher: sc.publisherId, waiting, jobs: jobRows };
+}
+// ── Task list actions, for one row or many (Select mode) ──
+async function tasksAction(run, b) {
+  jobStaff(run); b = b || {};
+  const sc = await scope(run, b.publisher), action = String(b.action || ''), items = Array.isArray(b.items) ? b.items.slice(0, 100) : [];
+  if (!items.length) throw httpErr(400, 'Pick at least one row.');
+  const done = [], failed = [];
+  for (const it of items) {
+    try {
+      if (action === 'take-off' || action === 'discard') {
+        if (it.type !== 'job') throw httpErr(400, 'Only a job can be ' + (action === 'discard' ? 'discarded.' : 'taken off the Task list here.'));
+        const r = await jobRow(run, it.id);
+        await jobDb(run).prepare('UPDATE ad_jobs SET status = \'closed\', closed_reason = ?, updated_by = ?, updated_at = ?, version = version + 1 WHERE id = ?')
+          .bind(action === 'discard' ? JOB.closedWords.discard : JOB.closedWords.takeOff, run.actor(), iso(), r.id).run();
+        done.push({ key: it.key || it.id, jobNo: r.job_no });
+      } else if (action === 'close-request') {
+        if (it.type !== 'request') throw httpErr(400, 'Only a publisher request can be closed.');
+        await doneRequest(run, it.id, {}); done.push({ key: it.key || it.id });
+      } else if (action === 'use-ad') {
+        const adId = String(b.adId || it.adId || '');
+        if (it.type === 'request') { await doneRequest(run, it.id, { adIds: [adId] }); done.push({ key: it.key || it.id, adId }); }
+        else if (it.type === 'sold') done.push(Object.assign({ key: it.key }, await useAdForSold(run, sc, adId, it)));
+        else throw httpErr(400, 'Use an existing ad works on a waiting row.');
+      } else throw httpErr(400, 'action must be take-off, discard, close-request or use-ad.');
+    } catch (e) { failed.push({ key: it.key || it.id, error: (e && e.message) || String(e) }); }
+  }
+  return { ok: !failed.length, done, failed };
+}
+async function useAdForSold(run, sc, adId, it) {                        // the ad gains the titles of the sold sends; Ad Maker then makes it current
+  if (!/^[0-9a-f]{24}$/.test(adId)) throw httpErr(400, 'Pick the ad to use.');
+  const C = run.cfg.collections, A = JOIN.ad, O = JOIN.ob;
+  const ad = await run.getItem(C.ads, adId); if (!ad) throw httpErr(404, 'No ADS row ' + adId + '.');
+  if (refId(fd(ad)[A.customer]) !== it.customerId) throw httpErr(400, 'That ad belongs to another client.');
+  const obIds = (it.obligationIds || []).filter(x => /^[0-9a-f]{24}$/.test(x)).slice(0, 60);
+  const obs = await Promise.all(obIds.map(id => run.getItem(C.obligations, id)));
+  const want = new Set(obs.filter(Boolean).map(o => refId(fd(o)[O.title])).filter(t => t && sc.taIds.has(t)));
+  const have = new Set(refIds(fd(ad)[A.titles])), add = [...want].filter(t => !have.has(t));
+  if (add.length) {
+    await run.wf('/collections/' + C.ads + '/items', { method: 'PATCH', body: { items: [{ id: adId, fieldData: { [A.titles]: [...have, ...add] } }] } });
+    if (!ad.isDraft) await run.publish(C.ads, [adId]);
+  }
+  return { adId, titlesAdded: add.length, makeCurrent: true };
+}
+
+// ── sheets (the client's History tab, the job's "Sheets on this job") ──
+async function sheetsList(run, url) {
+  jobStaff(run);
+  const sc = await scope(run, url.searchParams.get('publisher')), q = k => (url.searchParams.get(k) || '').trim();
+  let sql = 'SELECT * FROM ad_sheets WHERE publisher_id = ?', vals = [sc.publisherId];
+  if (q('customer')) { sql += ' AND customer_id = ?'; vals.push(q('customer')); }
+  if (q('job')) { sql += ' AND job_id = ?'; vals.push(q('job')); }
+  const rs = await jobDb(run).prepare(sql + ' ORDER BY COALESCE(sent_at, created_at) DESC').bind(...vals).all();
+  return { ok: true, sheets: (rs.results || []).map(s => Object.assign({}, s, { custom: jparse(s.custom, null) })) };
+}
+async function sheetAdd(run, b) {
+  jobStaff(run); b = b || {};
+  const sc = await scope(run, b.publisher), db = jobDb(run);
+  await custCheck(run, sc, String(b.customer || ''));
+  if (!JOB.sheetKinds.includes(b.kind)) throw httpErr(400, 'kind must be proofs, will_run or report.');
+  if (!/^https:\/\//.test(b.pdfUrl || '')) throw httpErr(400, 'pdfUrl must be an https link to the PDF (stored with the client’s files).');
+  let job = null;
+  if (b.job) { job = await jobRow(run, String(b.job)); if (job.customer_id !== b.customer) throw httpErr(400, 'That job is another client’s.'); }
+  const id = jid(), now = iso(), version = String(b.version || 'v1.0');
+  if (job) await db.prepare('UPDATE ad_sheets SET replaced_by = ? WHERE job_id = ? AND kind = ? AND replaced_by IS NULL').bind(id, job.id, b.kind).run();
+  await db.prepare('INSERT INTO ad_sheets (id, publisher_id, customer_id, job_id, kind, version, period, pdf_url, thumb_url, sent_at, sent_to, answers, custom, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, sc.publisherId, b.customer, job ? job.id : null, b.kind, version, b.period || null, b.pdfUrl, b.thumbUrl || null, b.sentAt || null, b.sentTo || null,
+      JOB.answersStates.includes(b.answers) ? b.answers : (b.kind === 'report' ? null : 'waiting'), b.custom ? JSON.stringify(b.custom) : null, run.actor(), now).run();
+  return { ok: true, sheet: await db.prepare('SELECT * FROM ad_sheets WHERE id = ?').bind(id).first() };
+}
+async function sheetPatch(run, id, b) {
+  jobStaff(run); b = b || {};
+  const db = jobDb(run), s = await db.prepare('SELECT * FROM ad_sheets WHERE id = ?').bind(id).first();
+  if (!s) throw httpErr(404, 'No sheet ' + id + '.'); run.allow(s.publisher_id);
+  const sets = [], vals = [];
+  if ('answers' in b) { if (!JOB.answersStates.includes(b.answers)) throw httpErr(400, 'answers must be waiting, answered or authorized.'); sets.push('answers = ?'); vals.push(b.answers); }
+  ['sentAt:sent_at', 'sentTo:sent_to', 'thumbUrl:thumb_url'].forEach(p => { const [k, col] = p.split(':'); if (k in b) { sets.push(col + ' = ?'); vals.push(b[k] || null); } });
+  if (!sets.length) return { ok: true, sheet: s, unchanged: true };
+  await db.prepare('UPDATE ad_sheets SET ' + sets.join(', ') + ' WHERE id = ?').bind(...vals, id).run();
+  return { ok: true, sheet: await db.prepare('SELECT * FROM ad_sheets WHERE id = ?').bind(id).first() };
+}
+// ── answers (the answers page is S15; staff can enter them now, e.g. from Doug's email) ──
+async function answerAdd(run, b) {
+  jobStaff(run); b = b || {};
+  const db = jobDb(run), s = await db.prepare('SELECT * FROM ad_sheets WHERE id = ?').bind(String(b.sheet || '')).first();
+  if (!s) throw httpErr(404, 'No sheet ' + b.sheet + '.'); run.allow(s.publisher_id);
+  const id = jid(), now = iso();
+  await db.prepare('INSERT INTO ad_answers (id, sheet_id, job_id, entered_by, entered_for, proofs, click, assumptions, ideas, received_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, s.id, s.job_id, run.actor(), String(b.enteredFor || 'advertiser').slice(0, 120), JSON.stringify(b.proofs || null), JSON.stringify(b.click || null), JSON.stringify(b.assumptions || null), JSON.stringify(b.ideas || null), now).run();
+  await db.prepare('UPDATE ad_sheets SET answers = \'answered\' WHERE id = ? AND answers = \'waiting\'').bind(s.id).run();
+  if (s.job_id) await db.prepare('UPDATE ad_jobs SET status = \'answered\', updated_by = ?, updated_at = ?, version = version + 1 WHERE id = ? AND status IN (\'out\', \'saved\')').bind(run.actor(), now, s.job_id).run();
+  return { ok: true, id };
+}
+async function answerAuthorize(run, id, b) {
+  jobStaff(run); b = b || {};
+  const db = jobDb(run), a = await db.prepare('SELECT a.*, s.publisher_id FROM ad_answers a JOIN ad_sheets s ON s.id = a.sheet_id WHERE a.id = ?').bind(id).first();
+  if (!a) throw httpErr(404, 'No answer ' + id + '.'); run.allow(a.publisher_id);
+  const now = iso();
+  await db.prepare('UPDATE ad_answers SET authorized_by = ?, authorized_at = ?, changed_on_authorize = ? WHERE id = ?').bind(String(b.by || run.actor()).slice(0, 120), now, b.changes ? JSON.stringify(b.changes) : null, id).run();
+  await db.prepare('UPDATE ad_sheets SET answers = \'authorized\' WHERE id = ?').bind(a.sheet_id).run();
+  if (a.job_id) await db.prepare('UPDATE ad_jobs SET status = \'authorized\', updated_by = ?, updated_at = ?, version = version + 1 WHERE id = ? AND status = \'answered\'').bind(run.actor(), now, a.job_id).run();
+  return { ok: true };
+}
+
+// ── the client's brand kit (Audit, Decision 8): what CUSTOMERS holds, plus the area line and click targets ──
+async function kitGet(run, url) {
+  jobStaff(run);
+  const sc = await scope(run, url.searchParams.get('publisher')), cust = String(url.searchParams.get('customer') || '');
+  await custCheck(run, sc, cust);
+  const db = jobDb(run), row = await run.getItem(run.cfg.collections.customers, cust);
+  const brand = brandOf(fd(row));
+  const [k, ts] = await Promise.all([db.prepare('SELECT * FROM client_kit WHERE customer_id = ?').bind(cust).first(),
+    db.prepare('SELECT * FROM client_click_targets WHERE customer_id = ? ORDER BY created_at').bind(cust).all()]);
+  const targets = ts.results || [];
+  const kit = Object.assign({}, brand, { areaLine: (k && k.area_line) || '', clickTargets: targets });
+  const missing = [];                                                   // the brief flags these (ruling 25)
+  if (!kit.logo) missing.push('logo'); if (!kit.logoLight) missing.push('logoLight'); if (!kit.phone) missing.push('phone'); if (!kit.website) missing.push('website');
+  if (!kit.main) missing.push('colours'); if (!kit.fontHead || !kit.fontBody) missing.push('fonts'); if (!targets.length) missing.push('clickTargets');
+  return { ok: true, customer: cust, name: String(fd(row).name || ''), kit, missing };
+}
+async function kitSet(run, b) {
+  jobStaff(run); b = b || {};
+  const sc = await scope(run, b.publisher), cust = String(b.customer || ''); await custCheck(run, sc, cust);
+  const db = jobDb(run), now = iso();
+  if ('areaLine' in b) await db.prepare('INSERT INTO client_kit (customer_id, publisher_id, area_line, updated_by, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (customer_id) DO UPDATE SET area_line = excluded.area_line, updated_by = excluded.updated_by, updated_at = excluded.updated_at')
+    .bind(cust, sc.publisherId, String(b.areaLine || '').trim().slice(0, 80), run.actor(), now).run();
+  for (const t of (Array.isArray(b.clickTargets) ? b.clickTargets : []).slice(0, 20)) {
+    if (t.remove && t.id) { await db.prepare('DELETE FROM client_click_targets WHERE id = ? AND customer_id = ?').bind(t.id, cust).run(); continue; }
+    if (!JOB.clickActions.includes(t.action)) throw httpErr(400, 'A click target’s action must be form, page, call or email.');
+    const target = String(t.target || '').trim(); if (!target) throw httpErr(400, 'A click target needs its address, phone or email.');
+    const conf = t.confirmed ? [t.confirmedAt || now, String(t.confirmedBy || run.actor()).slice(0, 120)] : [null, null];
+    if (t.id) await db.prepare('UPDATE client_click_targets SET action = ?, target = ?, label = ?, picture_url = ?, confirmed_at = ?, confirmed_by = ?, source = COALESCE(?, source) WHERE id = ? AND customer_id = ?')
+      .bind(t.action, target, t.label || null, t.pictureUrl || null, conf[0], conf[1], t.source || null, t.id, cust).run();
+    else await db.prepare('INSERT INTO client_click_targets (id, customer_id, publisher_id, action, target, label, picture_url, confirmed_at, confirmed_by, source, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(jid(), cust, sc.publisherId, t.action, target, t.label || null, t.pictureUrl || null, conf[0], conf[1], t.source || 'hand', now).run();
+  }
+  return kitGet(run, new URL('https://x/?publisher=' + sc.publisherId + '&customer=' + cust));
+}
+// ── "Tell us about your business" (ruling 27): one answer per question; the questions are a Quill list ──
+async function profileGet(run, url) {
+  jobStaff(run);
+  const sc = await scope(run, url.searchParams.get('publisher')), cust = String(url.searchParams.get('customer') || ''); await custCheck(run, sc, cust);
+  const rs = await jobDb(run).prepare('SELECT question, answer, given_by, given_at, source FROM client_profile WHERE customer_id = ? ORDER BY question').bind(cust).all();
+  return { ok: true, answers: rs.results || [] };
+}
+async function profileSet(run, b) {
+  jobStaff(run); b = b || {};
+  const sc = await scope(run, b.publisher), cust = String(b.customer || ''); await custCheck(run, sc, cust);
+  const db = jobDb(run), now = iso();
+  for (const a of (Array.isArray(b.answers) ? b.answers : []).slice(0, 40)) {
+    const q = String(a.question || '').trim().slice(0, 60); if (!q) continue;
+    await db.prepare('INSERT INTO client_profile (customer_id, question, answer, given_by, given_at, source) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (customer_id, question) DO UPDATE SET answer = excluded.answer, given_by = excluded.given_by, given_at = excluded.given_at, source = excluded.source')
+      .bind(cust, q, String(a.answer || '').slice(0, 4000), String(a.givenBy || run.actor()).slice(0, 120), a.givenAt || now, String(a.source || 'hand').slice(0, 40)).run();
+  }
+  return profileGet(run, new URL('https://x/?publisher=' + sc.publisherId + '&customer=' + cust));
+}
+// ── ideas (ruling 26): client ideas and the seasonal library, one table ──
+async function ideasList(run, url) {
+  jobStaff(run);
+  const sc = await scope(run, url.searchParams.get('publisher')), cust = (url.searchParams.get('customer') || '').trim(), cat = (url.searchParams.get('category') || '').trim();
+  let sql = 'SELECT * FROM ad_ideas WHERE (publisher_id = ? OR publisher_id IS NULL)', vals = [sc.publisherId];
+  if (cust) { sql += ' AND customer_id = ?'; vals.push(cust); }
+  if (cat) { sql += ' AND customer_id IS NULL AND category = ?'; vals.push(cat); }
+  const rs = await jobDb(run).prepare(sql + ' ORDER BY month, created_at').bind(...vals).all();
+  return { ok: true, ideas: (rs.results || []).map(i => Object.assign({}, i, { results: jparse(i.results, null), reaction: jparse(i.reaction, null) })) };
+}
+async function ideasAdd(run, b) {                                       // one idea, or many (rows) for an import
+  jobStaff(run); b = b || {};
+  const sc = await scope(run, b.publisher), db = jobDb(run), now = iso();
+  const rows = (Array.isArray(b.rows) ? b.rows : [b]).slice(0, 200), out = [];
+  for (const r of rows) {
+    if (r.customer) await custCheck(run, sc, String(r.customer));
+    if (!r.customer && !r.category) throw httpErr(400, 'An idea needs a customer, or a category for the seasonal library.');
+    if (!String(r.headline || r.theme || '').trim()) throw httpErr(400, 'An idea needs a headline or a theme.');
+    const st = r.status || 'idea'; if (!JOB.ideaStatuses.includes(st)) throw httpErr(400, 'status must be one of ' + JOB.ideaStatuses.join(', ') + '.');
+    const id = jid();
+    await db.prepare('INSERT INTO ad_ideas (id, publisher_id, customer_id, category, month, theme, headline, line, offer, source, source_ref, status, job_id, results, reaction, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, sc.publisherId, r.customer || null, r.category || null, String(r.month || 'any').slice(0, 20), r.theme || null, r.headline || null, r.line || null, r.offer || null,
+        String(r.source || 'jeff').slice(0, 40), r.sourceRef || null, st, r.job || null, r.results ? JSON.stringify(r.results) : null, r.reaction ? JSON.stringify(r.reaction) : null, run.actor(), now).run();
+    out.push(id);
+  }
+  return { ok: true, ids: out };
+}
+async function ideaPatch(run, id, b) {
+  jobStaff(run); b = b || {};
+  const db = jobDb(run), i = await db.prepare('SELECT * FROM ad_ideas WHERE id = ?').bind(id).first();
+  if (!i) throw httpErr(404, 'No idea ' + id + '.'); if (i.publisher_id) run.allow(i.publisher_id);
+  const sets = [], vals = [];
+  ['month', 'theme', 'headline', 'line', 'offer', 'status', 'job_id'].forEach(k => { const bk = k === 'job_id' ? 'job' : k; if (bk in b) { if (k === 'status' && !JOB.ideaStatuses.includes(b[bk])) throw httpErr(400, 'Bad status.'); sets.push(k + ' = ?'); vals.push(b[bk] || null); } });
+  ['results', 'reaction'].forEach(k => { if (k in b) { sets.push(k + ' = ?'); vals.push(b[k] ? JSON.stringify(b[k]) : null); } });
+  if (!sets.length) return { ok: true, unchanged: true };
+  await db.prepare('UPDATE ad_ideas SET ' + sets.join(', ') + ' WHERE id = ?').bind(...vals, id).run();
+  return { ok: true };
+}
+
+// ── the one-time back-fill (Spec, Part 3) ──
+// dry: true reports what would change and writes nothing. designs: the In Canva list as Ad Maker reads it from ix-canva
+// ([{ designId, customerId, jobNo, title, state }]); browserJobs: unfinished jobs a browser held ([{ customerId, shape, jobNo, step }]).
+async function jobsBackfill(run, b) {
+  jobStaff(run); b = b || {};
+  const sc = await scope(run, b.publisher), dry = !!b.dry, db = jobDb(run), C = run.cfg.collections, A = JOIN.ad;
+  const rep = { allocatorRequests: [], jobs: [], designs: [], browserJobs: [], clickTargets: 0, reviewLinks: 0, skipped: [] };
+  // 1 · requests the Allocator made in the publisher's name: closed quietly (Audit, Decision 4), no email
+  const rows = (await reviewRows(run)).filter(r => r.publisher === sc.publisherId && r.action === RV_ACTION.request && r.status === RV_STATUS.open && JOB.allocatorNote.test((r.data && r.data.note) || ''));
+  for (const r of rows) {
+    rep.allocatorRequests.push({ id: r.id, customer: r.customer, shape: (r.data || {}).shape });
+    if (dry) continue;
+    const coll = needCollection(run, 'reviews', 'PUBLISHER REVIEWS');
+    const data = Object.assign({}, r.data, { doneAt: iso(), doneBy: run.actor(), cleared: 'S14 back-fill: made by the Allocator, not a publisher request. Closed quietly; nothing sent.' });
+    await patchReview(run, r.id, { [RV.status]: await run.optId(coll, RV.status, RV_STATUS.done), [RV.data]: JSON.stringify(data) });
+  }
+  // 2 · every saved ad gets its number (the existing seed), then one job per number
+  if (!dry) await jobSeedCore(run, sc);
+  const ids = await customerIds(run, sc), ads = (await run.listAll(C.ads)).filter(a => !a.isArchived && ids.has(refId(fd(a)[A.customer])) && !fd(a)['house-kind']);
+  const byNo = new Map();
+  ads.forEach(a => { const m = JOB_NEW.exec(String(fd(a).name || '')); if (!m) { rep.skipped.push({ adId: a.id, why: 'no job number yet' }); return; }
+    const no = m[1] + '-' + m[2]; if (!byNo.has(no)) byNo.set(no, []); byNo.get(no).push(a); });
+  const have = new Set(((await db.prepare('SELECT job_no FROM ad_jobs WHERE publisher_id = ?').bind(sc.publisherId).all()).results || []).map(r => r.job_no));
+  const openApproval = new Map();                                       // adId → open approval email row id
+  (await reviewRows(run)).filter(r => r.publisher === sc.publisherId && r.action === RV_ACTION.sendApproval).forEach(r =>
+    (Array.isArray(r.data.items) ? r.data.items : []).forEach(it => { if (it && it.adId) { if (!openApproval.has(it.adId) || r.status === RV_STATUS.open) openApproval.set(it.adId, { id: r.id, open: r.status === RV_STATUS.open }); } }));
+  for (const [no, list] of byNo) {
+    if (have.has(no)) continue;
+    const code = no.split('-')[0], shape = JOB.codeShape[code], f0 = fd(list[0]);
+    const appr = await Promise.all(list.map(a => run.optLabel(C.ads, ADS_TAB.shapes[shape].approval, fd(a)[ADS_TAB.shapes[shape].approval]).catch(() => '')));
+    const anyOpen = list.some(a => openApproval.has(a.id) && openApproval.get(a.id).open);
+    const status = appr.includes(ADS_TAB.approval.approved) ? 'approved' : anyOpen ? 'out' : 'saved';
+    const proofs = list.sort((x, y) => String(fd(x).name).localeCompare(String(fd(y).name))).map(a => { const pm = JOB_PROOF.exec(String(fd(a).name || '')); return { letter: pm ? pm[1] : '', ad_id: a.id, state: 'sent' }; });
+    const designs = [...new Set(list.map(a => { try { const r = JSON.parse(fd(a)['reformat-recipe'] || '{}'); return r && r.v === 'canva' ? r.designId : null; } catch (e) { return null; } }).filter(Boolean))];
+    const first = list.map(a => a.createdOn || '').filter(Boolean).sort()[0] || iso();
+    rep.jobs.push({ jobNo: no, customer: refId(f0[A.customer]), shape, status, proofs: proofs.length });
+    if (dry) continue;
+    const id = jid();
+    await db.prepare('INSERT INTO ad_jobs (id, publisher_id, customer_id, job_no, shape, kind, reason, status, source, designs, proofs, created_by, created_at, updated_by, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, 1)')
+      .bind(id, sc.publisherId, refId(f0[A.customer]), no, shape, list.length > 1 ? 'proofset' : (shape === 'text' ? 'text' : 'new'), status, 'not recorded', JSON.stringify(designs), JSON.stringify(proofs), 'S14 back-fill', first, run.actor(), iso()).run();
+    for (const a of list) {
+      await db.prepare('INSERT OR IGNORE INTO ad_job_links (job_id, kind, ref_id, created_at) VALUES (?, \'ad\', ?, ?)').bind(id, a.id, iso()).run();
+      const rv = openApproval.get(a.id); if (rv) { await db.prepare('INSERT OR IGNORE INTO ad_job_links (job_id, kind, ref_id, created_at) VALUES (?, \'review\', ?, ?)').bind(id, rv.id, iso()).run(); rep.reviewLinks++; }
+    }
+    have.add(no);
+  }
+  // 3 · the In Canva list: each design joins its job by number; a design with no saved ad becomes a job "in Canva"
+  for (const d of (Array.isArray(b.designs) ? b.designs : []).slice(0, 300)) {
+    const no = String(d.jobNo || ''); if (!d.designId || !d.customerId || !ids.has(d.customerId)) { rep.skipped.push({ designId: d.designId, why: 'no customer of this publisher' }); continue; }
+    const r = no ? await db.prepare('SELECT * FROM ad_jobs WHERE publisher_id = ? AND job_no = ?').bind(sc.publisherId, no).first() : null;
+    rep.designs.push({ designId: d.designId, jobNo: no || null, joins: !!r });
+    if (dry) continue;
+    if (r) { const ds = jparse(r.designs, []); if (!ds.includes(d.designId)) { ds.push(d.designId); await db.prepare('UPDATE ad_jobs SET designs = ?, version = version + 1 WHERE id = ?').bind(JSON.stringify(ds), r.id).run(); } }
+    else if (no && JOB.codeShape[no.split('-')[0]] && d.state === 'draft') {
+      await db.prepare('INSERT INTO ad_jobs (id, publisher_id, customer_id, job_no, shape, kind, reason, status, source, designs, proofs, created_by, created_at, updated_by, updated_at, version) VALUES (?, ?, ?, ?, ?, \'new\', NULL, \'in_canva\', \'made in Canva\', ?, \'[]\', ?, ?, ?, ?, 1)')
+        .bind(jid(), sc.publisherId, d.customerId, no, JOB.codeShape[no.split('-')[0]], JSON.stringify([d.designId]), 'S14 back-fill', iso(), run.actor(), iso()).run();
+    }
+  }
+  // 4 · unfinished jobs a browser held (sent once by Ad Maker, then it clears its copy)
+  for (const j of (Array.isArray(b.browserJobs) ? b.browserJobs : []).slice(0, 100)) {
+    if (!j.customerId || !ids.has(j.customerId) || !JOB_CODES[j.shape]) { rep.skipped.push({ browserJob: j.key || null, why: 'no customer or shape' }); continue; }
+    rep.browserJobs.push({ customer: j.customerId, shape: j.shape, jobNo: j.jobNo || null });
+    if (dry) continue;
+    const open = await jobOpenFor(run, sc.publisherId, j.customerId, j.shape); if (open) continue;
+    await jobStart(run, { publisher: sc.publisherId, customer: j.customerId, shape: j.shape, jobNo: j.jobNo || undefined, reason: 'hand', source: 'kept in a browser' });
+  }
+  // 5 · saved ads' click links become the client's click targets, not confirmed
+  const seen = new Set(((await db.prepare('SELECT customer_id, target FROM client_click_targets WHERE publisher_id = ?').bind(sc.publisherId).all()).results || []).map(r => r.customer_id + '|' + r.target));
+  for (const a of ads) {
+    const link = String(fd(a)['redirect-link'] || '').trim(), cust = refId(fd(a)[A.customer]); if (!link || !cust) continue;
+    const k = cust + '|' + link; if (seen.has(k)) continue; seen.add(k); rep.clickTargets++;
+    if (dry) continue;
+    const action = /^tel:/i.test(link) ? 'call' : /^mailto:/i.test(link) ? 'email' : 'page';
+    await db.prepare('INSERT INTO client_click_targets (id, customer_id, publisher_id, action, target, source, created_at) VALUES (?, ?, ?, ?, ?, \'saved ad\', ?)').bind(jid(), cust, sc.publisherId, action, link, iso()).run();
+  }
+  return { ok: true, dry, report: rep };
 }
 
 // ── default ad, pool, products, titles ───────────────────────
@@ -3229,6 +3724,11 @@ async function findsOf(run, cid) {
   return { read: read ? { status: read.status, error: read.error || '', site: read.site_url, at: read.read_at, pages: JSON.parse(read.pages_json || '[]'), found: read.found, added: read.added } : null,
     finds: (rows.results || []).map(findRow) };
 }
+async function findsReads(run, url) {   // v1.3.49: one line per customer read, for the Clients list
+  const sc = await scope(run, url.searchParams.get('publisher')), db = findDb(run);
+  const r = await db.prepare('SELECT customer_id, site_url, read_at, status, error, found FROM site_reads WHERE publisher_id = ?').bind(sc.publisherId).all();
+  return { ok: true, reads: (r.results || []).map(x => ({ customerId: x.customer_id, site: x.site_url, at: x.read_at, status: x.status, error: x.error || '', found: x.found || 0 })) };
+}
 async function findsList(run, url) {
   const { cid } = await findCustomer(run, { publisher: url.searchParams.get('publisher'), customerId: url.searchParams.get('customer') });
   return Object.assign({ ok: true }, await findsOf(run, cid));
@@ -3330,6 +3830,7 @@ async function peopleSchema(run) {
 async function mediaPeopleSlug(run) {
   const C = run.cfg.collections; if (!/^[0-9a-f]{24}$/.test(C.media || '')) return '';
   const s = await run.schema(C.media), f = ((s && s.fields) || []).find(x => /^people$/i.test(String(x.displayName || '').trim()));
+  if (f && f.type && f.type !== 'MultiReference') throw httpErr(500, 'MEDIA\u2019s People field is a ' + f.type + ' field. It must be a Multi-reference to PEOPLE: delete it in Webflow and add it again as Multi-reference.');   // v1.3.50
   return f ? f.slug : '';
 }
 async function tagPerson(run, mediaId, personId, add) {   // returns false when MEDIA has no People field yet
