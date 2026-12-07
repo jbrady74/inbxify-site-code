@@ -1,0 +1,61 @@
+/* ix-people-v1.0.1.css · INBXIFY ix series · the client record's People tab (ix-people v1.0.0)
+   v1.0.1 (7 Dec 2026): photo tiles show the whole picture (contain on cream), so a wide team photo reads as one; the
+   card faces and the big headshot still fill their frame. Nothing else changed.
+   v1.0.0 (7 Dec 2026, Ad Maker Build S11d): people down the left, the chosen person on the right — headshot, boxes edged
+   gold once changed, the found-headshot offer, photos of them (headshot edged blue, a new choice gold), the Save line with
+   the Cancel link. Token colours and sizes only (ix-tokens v1.0.7, Portal look v1.0.6).
+*/
+.ixpp { font-family: Sen, system-ui, sans-serif; color: var(--ix-text-dark); font-size: var(--ix-fs-14); line-height: 1.45; }
+.ixpp-muted { color: var(--ix-text-mid); font-size: var(--ix-fs-13); }
+.ixpp-small { font-size: var(--ix-fs-12); }
+.ixpp-err { background: var(--ix-warn-pale); color: var(--ix-warn); padding: 10px 12px; margin-bottom: 12px; }
+.ixpp-cols { display: flex; gap: 18px; align-items: flex-start; }
+.ixpp-list { width: 270px; flex: none; display: flex; flex-direction: column; gap: 8px; }
+.ixpp-hd { display: flex; align-items: baseline; gap: 8px; }
+.ixpp-hd b { font-size: var(--ix-fs-16); }
+.ixpp-card.ixpp-card { display: flex; gap: 10px; align-items: center; text-align: left; width: 100%; background: var(--ix-white) !important; border: 1px solid var(--ix-hair); padding: 10px; cursor: pointer; font: inherit; color: inherit; border-radius: 0; }
+.ixpp-card.is-on { border: 2px solid var(--ix-text-dark); padding: 9px; }
+.ixpp-face { width: 52px; height: 52px; flex: none; background: var(--ix-cream); overflow: hidden; }
+.ixpp-face img, .ixpp-bigimg img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ixpp-thumb img, .ixpp-oimg img { width: 100%; height: 100%; object-fit: contain; display: block; }   /* v1.0.1: whole picture */
+.ixpp-who { display: flex; flex-direction: column; min-width: 0; }
+.ixpp-pill { display: inline-block; align-self: flex-start; margin-top: 3px; font-size: var(--ix-fs-11); font-weight: 700; background: var(--ix-warn-pale); color: var(--ix-warn); padding: 1px 8px; border-radius: 9px; }
+.ixpp-addp.ixpp-addp { display: flex; flex-direction: column; align-items: flex-start; border: 1.5px dashed var(--ix-hair); background: transparent !important; padding: 12px; cursor: pointer; font: inherit; color: var(--ix-text-dark); border-radius: 0; text-align: left; }
+.ixpp-addf { background: var(--ix-white); border: 1px solid var(--ix-hair); padding: 10px; display: flex; flex-direction: column; gap: 8px; font-size: var(--ix-fs-12); color: var(--ix-text-mid); }
+.ixpp-main { flex: 1; min-width: 0; background: var(--ix-white); border: 1px solid var(--ix-hair); padding: 18px 20px; display: flex; flex-direction: column; gap: 16px; }
+.ixpp-top { display: flex; gap: 20px; }
+.ixpp-big { width: 200px; flex: none; display: flex; flex-direction: column; gap: 6px; }
+.ixpp-bigimg { display: block; height: 240px; background: var(--ix-cream); overflow: hidden; border: 3px solid transparent; }
+.ixpp-bigimg.is-changed { border-color: var(--ix-changed-border); }
+.ixpp-fields { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 9px; }
+.ixpp-f { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px; align-items: center; }
+.ixpp-f.is-top { align-items: start; }
+.ixpp-f.is-top b { padding-top: 8px; }
+.ixpp-f b { font-size: var(--ix-fs-13); }
+.ixpp-in.ixpp-in { width: 100%; box-sizing: border-box; font: inherit; font-size: var(--ix-fs-14); border: 1.5px solid var(--ix-border-input); border-radius: var(--ix-radius-sm); padding: 7px 10px; background: var(--ix-white); color: var(--ix-text-dark); }
+input.ixpp-in.ixpp-in { height: 36px; }
+textarea.ixpp-in.ixpp-in { resize: vertical; min-height: 72px; line-height: 1.45; }
+.ixpp-fields input[data-e="name"], .ixpp-fields input[data-e="job"] { font-weight: 700; }
+.ixpp-in.ixpp-in.is-changed { border: 2px solid var(--ix-changed-border); box-shadow: 0 0 0 3px var(--ix-changed-shadow); }
+.ixpp-offer { border: 1.5px dashed var(--ix-gold); background: var(--ix-warn-pale); padding: 12px; display: flex; gap: 14px; align-items: center; }
+.ixpp-oimg { width: 110px; height: 80px; flex: none; background: var(--ix-cream); overflow: hidden; }
+.ixpp-grow { flex: 1; min-width: 0; }
+.ixpp-sec { display: flex; flex-direction: column; gap: 8px; }
+.ixpp-photos { display: flex; flex-wrap: wrap; gap: 12px; }
+.ixpp-ph { width: 120px; display: flex; flex-direction: column; gap: 3px; }
+.ixpp-thumb.ixpp-thumb { width: 120px; height: 120px; padding: 0; border: 1px solid var(--ix-hair); background: var(--ix-cream) !important; cursor: pointer; overflow: hidden; border-radius: 0; box-sizing: border-box; }
+.ixpp-thumb.is-now { border: 3px solid var(--ix-blue-deep); }
+.ixpp-thumb.is-changed { border: 3px solid var(--ix-changed-border); box-shadow: 0 0 0 3px var(--ix-changed-shadow); }
+.ixpp-cap { font-size: var(--ix-fs-12); color: var(--ix-text-mid); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ixpp-cap.is-now { color: var(--ix-blue-deep); font-weight: 700; }
+.ixpp-cap.is-new { color: var(--ix-warn); font-weight: 700; }
+.ixpp-not { font-size: var(--ix-fs-11-5); color: var(--ix-text-mid); text-decoration: underline; }
+.ixpp-addph.ixpp-addph { width: 120px; height: 120px; border: 1.5px dashed var(--ix-hair); background: transparent !important; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: 10px; box-sizing: border-box; cursor: pointer; font: inherit; font-size: var(--ix-fs-12-5); color: var(--ix-text-dark); border-radius: 0; text-align: left; }
+.ixpp-pickbox { border: 1px solid var(--ix-hair); background: var(--ix-cream); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.ixpp-row { display: flex; align-items: center; gap: 10px; }
+.ixpp-bar { display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--ix-hair); padding-top: 14px; }
+.ixpp-chg { font-size: var(--ix-fs-12-5); color: var(--ix-warn); }
+.ixpp-cancel { font-size: var(--ix-fs-13); color: var(--ix-text-dark); text-decoration: underline; cursor: pointer; }
+.ixpp-btn.ixpp-btn { height: 38px; padding: 0 14px; border: 1px solid var(--ix-hair); background: var(--ix-white) !important; color: var(--ix-text-dark); font: inherit; font-size: var(--ix-fs-13); font-weight: 700; cursor: pointer; border-radius: 0; display: inline-flex; align-items: center; white-space: nowrap; }
+.ixpp-btn.ixpp-btn.is-dark { background: var(--ix-text-dark) !important; color: var(--ix-text-invert); border-color: var(--ix-text-dark); }
+.ixpp-btn.ixpp-btn:disabled { opacity: .45; cursor: default; }
