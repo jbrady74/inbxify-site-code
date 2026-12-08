@@ -1,7 +1,16 @@
-// ix-prospect-v1.0.1.js
+// ix-prospect-v1.0.2.js
 // ============================================================
 // INBXIFY — ix-prospect: Quill Prospecting's store (Vendor lists, Zip groups).
 //
+// v1.0.2 (8 Dec 2026, Quill Prospecting S1): A TOWN JEFF SETS FOR A ZIP AND ROUTE.
+//   Jeff, 8 Dec: 07675 is Westwood by its Postal Service name, but its routes are in River Vale or Old Tappan. Let me
+//   change the town on a row. New table route_towns (zip, route, town): the town Jeff set for a zip and carrier route
+//   (route '' = the whole-zip row). Quill shows it in place of the list's town, in every list, and a group keeps the
+//   town it showed when saved.
+//   · GET  /vl/route-towns          { map: { "07675|C013": "River Vale", … } }
+//   · POST /vl/route-towns          { zip, route, town }; a blank town removes the setting. Answers the stored row.
+//
+// v1.0.1 header follows.
 // v1.0.1 (8 Dec 2026, Quill Prospecting S1): THE TOWN IS FILLED IN FROM THE ZIP ON IMPORT.
 //   Jeff, 8 Dec: when a vendor list is imported, fill in the town that goes with each zip. New table zip_towns
 //   (zip, town, state), loaded from ix-prospect-zip-towns-v1.0.0-console.sql: 5,689 zips for NJ, PA, NY, CT and DE,
@@ -21,7 +30,7 @@
 //   date and pre/post hygiene; search it; tick zips and carrier routes; save them as a named group for a prospect and
 //   see the sum of avails. Build it into Quill now. Replaces the stop-gap artifact page "Quill · Vendor Lists".
 //
-//   STORE: Cloudflare D1, binding DB (database ix-prospect). Tables in ix-prospect-schema-v1.0.1.sql (zip_towns rows: ix-prospect-zip-towns-v1.0.0-console.sql):
+//   STORE: Cloudflare D1, binding DB (database ix-prospect). Tables in ix-prospect-schema-v1.0.2.sql (zip_towns rows: ix-prospect-zip-towns-v1.0.0-console.sql):
 //     vendors        the vendor names offered on upload (seeded: Stirista, Data Axle, Nexstar). Not in code.
 //     audiences      the audience names offered on upload. Seeded with the three Jeff named (fixed = 1). An audience
 //                    typed on upload is added here, so it is offered from then on (Jeff, 3 Dec).
@@ -54,7 +63,7 @@
 //   HARDCODING (provisional): HC-P-QPR1-1 the allowed origin default; HC-P-QPR1-2 the 25% pre-hygiene cut default;
 //   HC-P-QPR1-3 the 2,000-rows-per-call and 20-rows-per-statement limits (D1's 100 bound values per statement).
 
-const VERSION = '1.0.1';
+const VERSION = '1.0.2';
 const MAX_ROWS_PER_CALL = 2000;   // HC-P-QPR1-3
 const ROWS_PER_STMT = 20;         // HC-P-QPR1-3 (4 values a row; D1 allows 100 per statement)
 
@@ -87,6 +96,8 @@ export default {
       const M = request.method;
 
       if (p[1] === 'meta' && M === 'GET') return out(await meta(db, cfg));
+      if (p[1] === 'route-towns' && M === 'GET') return out(await routeTowns(db));                       // v1.0.2
+      if (p[1] === 'route-towns' && M === 'POST') return out(await setRouteTown(db, await body(request), who));   // v1.0.2
       if (p[1] === 'towns' && M === 'GET') return out(await towns(db, url.searchParams.get('zips') || ''));   // v1.0.1
       if (p[1] === 'lists') {
         if (p.length === 2 && M === 'GET') return out(await lists(db));
@@ -218,6 +229,27 @@ async function towns(db, zipsParam) {
     (r.results || []).forEach(x => { towns[x.zip] = x.town; });
   }
   return { ok: true, towns };
+}
+
+// v1.0.2: towns Jeff set by zip and route.
+async function routeTowns(db) {
+  const r = await db.prepare('SELECT zip, route, town FROM route_towns').all();
+  const map = {}; (r.results || []).forEach(x => { map[x.zip + '|' + (x.route || '')] = x.town; });
+  return { ok: true, map };
+}
+async function setRouteTown(db, b, who) {
+  const zip = String(b.zip || '').replace(/\D/g, ''), route = str(b.route, 12).toUpperCase(), town = str(b.town, 80);
+  if (zip.length !== 5) throw httpErr(400, 'That is not a zip.');
+  if (!town) {
+    await db.prepare('DELETE FROM route_towns WHERE zip = ? AND route = ?').bind(zip, route).run();
+    return { ok: true, zip, route, town: '' };
+  }
+  await db.prepare('INSERT INTO route_towns (zip, route, town, set_at, set_by) VALUES (?, ?, ?, ?, ?) ' +
+    'ON CONFLICT (zip, route) DO UPDATE SET town = excluded.town, set_at = excluded.set_at, set_by = excluded.set_by')
+    .bind(zip, route, town, new Date().toISOString(), who).run();
+  const row = await db.prepare('SELECT town FROM route_towns WHERE zip = ? AND route = ?').bind(zip, route).first();
+  if (!row || row.town !== town) throw httpErr(500, 'The town was not stored.');
+  return { ok: true, zip, route, town: row.town };
 }
 
 // ---- groups ------------------------------------------------------------------------------------------------------

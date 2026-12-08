@@ -1,7 +1,20 @@
-// quill-prospecting-v1.0.2.js
+// quill-prospecting-v1.0.3.js
 // ============================================================
 // INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Zip groups; Prospects not built yet)
 //
+// v1.0.3 (8 Dec 2026, Quill Prospecting S1) — TICKS FIXED, TOWN EDITABLE, ALTERNATIVE TOWN, TOWN SUBTOTALS.
+//   Jeff, 8 Dec: "I ticked off all of the Westwood zips, you only grabbed one"; 07675's routes are River Vale or Old
+//   Tappan, not Westwood proper. Needs ix-prospect v1.0.2 (route_towns).
+//   · TICKS: a row's key is now its own place in the list (the 5th value). v1.0.2 keyed rows by zip and route, so rows
+//     sharing both (a list read before routes were split) collapsed into one tick.
+//   · TOWN: click a town on Find zips to change it (gold-bordered field, Save, Cancel; Enter saves, Esc cancels). The
+//     town is kept by ix-prospect for that zip and route (POST /vl/route-towns) and shown, in italics, in every list.
+//     Clearing it, or typing the list's own town, goes back to the list's town. Search reads the town as shown.
+//   · UPLOAD: an optional "Alternative town" column (guessed from a heading starting "Alt" or holding "alternat").
+//     Its cell, when filled, wins over the Town column and the zip's town.
+//   · GROUPS: saved with the town as shown, ordered by town; an opened group shows a subtotal row per town first.
+//
+// v1.0.2 header follows.
 // v1.0.2 (8 Dec 2026, Quill Prospecting S1) — A ZIP CELL THAT CARRIES ITS CARRIER ROUTE IS SPLIT.
 //   Jeff, 8 Dec (Stirista sheet): rows like "07675-C013" hold the zip and the carrier route in one cell. v1.0.1 kept
 //   only the digits, so every route row became a "Whole zip" row of 07675 (and "7675-C013" became 76750). Now:
@@ -38,7 +51,7 @@
 //   · GROUPS: every saved group, its totals, its zips when opened, Copy as text, Delete (asks twice).
 //   · Pre-hygiene counts are cut by ix-prospect's preCut (default 25%) for actual available.
 //   · ⓘ on the title row (IxInfo.badge).
-//   Companion CSS: quill-prospecting-v1.0.1.css (with quill-performance-v1.2.0.css for the sub-tabs, status, table).
+//   Companion CSS: quill-prospecting-v1.0.3.css (with quill-performance-v1.2.0.css for the sub-tabs, status, table).
 //   Excel files are read with SheetJS 0.18.5, loaded from cdnjs only when an Excel file is dropped.
 //   HARDCODING (provisional): HC-P-QPR1-4 the ix-prospect address default (QUILL_CONFIG.prospectUrl overrides);
 //   HC-P-QPR1-5 the column-guess patterns and the zip-state ranges (stateOf); HC-P-QPR1-6 the SheetJS address;
@@ -46,7 +59,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.2.js', VERSION = '1.0.2';
+  var FILE = 'quill-prospecting-v1.0.3.js', VERSION = '1.0.3';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -63,7 +76,7 @@
   };
 
   var S = { el: null, api: null, sub: 'lists', meta: { vendors: [], audiences: [], preCut: 0.25 }, lists: [], groups: [], rows: {},
-    openList: '', openGroup: '', loading: false, error: '', note: '', noteBad: false,
+    openList: '', openGroup: '', rt: {}, loading: false, error: '', note: '', noteBad: false,
     F: { list: '', q: '', page: 0, picked: {}, shown: [] } };
   var IMP = null;
 
@@ -84,7 +97,9 @@
     if (p >= 70 && p <= 89) return 'NJ'; if (p >= 150 && p <= 196) return 'PA'; if (p >= 100 && p <= 149) return 'NY';
     if (p >= 60 && p <= 69) return 'CT'; if (p >= 197 && p <= 199) return 'DE'; return 'Other';
   }
-  function keyOf(r) { return r[0] + '|' + (r[2] || ''); }
+  function keyOf(r) { return String(r[4]); }                                                // v1.0.3: the row's own place
+  function rtKey(r) { return r[0] + '|' + (r[2] || ''); }
+  function townShown(r) { return S.rt[rtKey(r)] || r[1] || ''; }
   function listById(id) { for (var i = 0; i < S.lists.length; i++) if (S.lists[i].id === id) return S.lists[i]; return null; }
   function note(html, bad) { S.note = html || ''; S.noteBad = !!bad; paintStatus(); }
 
@@ -112,15 +127,15 @@
 
   function load() {
     S.loading = true; S.error = ''; paintStatus();
-    return Promise.all([call('/vl/meta'), call('/vl/lists'), call('/vl/groups')])
+    return Promise.all([call('/vl/meta'), call('/vl/lists'), call('/vl/groups'), call('/vl/route-towns')])
       .then(function (a) { S.meta = { vendors: a[0].vendors || [], audiences: a[0].audiences || [], preCut: a[0].preCut == null ? 0.25 : a[0].preCut };
-        S.lists = a[1].lists || []; S.groups = a[2].groups || []; })
+        S.lists = a[1].lists || []; S.groups = a[2].groups || []; S.rt = a[3].map || {}; })
       .catch(function (e) { S.error = (e && e.message) || String(e); })
       .then(function () { S.loading = false; paint(); });
   }
   function loadRows(id) {
     if (S.rows[id]) return Promise.resolve(S.rows[id]);
-    return call('/vl/lists/' + id + '/rows').then(function (j) { S.rows[id] = j.rows || []; return S.rows[id]; });
+    return call('/vl/lists/' + id + '/rows').then(function (j) { S.rows[id] = (j.rows || []).map(function (r, i) { return [r[0], r[1], r[2], r[3], i]; }); return S.rows[id]; });
   }
 
   // ── frame ────────────────────────────────────────────────
@@ -165,7 +180,7 @@
         { name: 'ix-prospect POST /vl/lists …/rows …/done', note: 'upload: the list, its rows 2,000 at a time, then the totals' },
         { name: 'ix-members /whoami', note: 'ix-prospect checks the login is staff' } ],
       heading: 'Pathways',
-      companions: 'quill-prospecting-v1.0.1.css · ix-prospect v1.0.1 · quill-home v2.0.5 · quill-performance-v1.2.0.css (tabs, table) · ps-shell-v1.0.3.css · ix-info v1.0.2'
+      companions: 'quill-prospecting-v1.0.3.css · ix-prospect v1.0.2 · quill-home v2.0.5 · quill-performance-v1.2.0.css (tabs, table) · ps-shell-v1.0.3.css · ix-info v1.0.2'
     });
   }
 
@@ -219,6 +234,9 @@
         '<td class="n">' + picks.filter(function (p) { return p.r; }).length + '</td><td class="n b">' + fmt(G.avails) + '</td><td class="n qpr-good">' + fmt(G.actual) + '</td>' +
         '<td>' + day(G.saved) + '</td><td class="chev"><i></i></td></tr>' +
         (op ? '<tr class="qpf-subh"><td>Town</td><td>Zip · carrier route</td><td></td><td></td><td class="n">Email avails</td><td class="n">Actual available</td><td></td><td></td></tr>' +
+          byTown(picks, G.pre).map(function (x) { var nz = Object.keys(x.zs).length;                                  // v1.0.3: per town
+            return '<tr class="qpf-sub qpr-bytown"><td>' + esc(x.t || 'No town') + '</td><td>' + nz + (nz === 1 ? ' zip' : ' zips') + (x.r ? ' · ' + x.r + (x.r === 1 ? ' route' : ' routes') : '') +
+              '</td><td></td><td></td><td class="n">' + fmt(x.a) + '</td><td class="n">' + fmt(x.act) + '</td><td></td><td></td></tr>'; }).join('') +
           picks.map(function (p) { return '<tr class="qpf-sub"><td>' + esc(p.t) + '</td><td>' + esc(p.z) + ' · ' + esc(p.r || 'Whole zip') + '</td><td></td><td></td><td class="n">' + fmt(p.a) + '</td><td class="n">' + fmt(actualOf(p.a, G.pre)) + '</td><td></td><td></td></tr>'; }).join('') +
           '<tr class="qpf-sub"><td colspan="8"><a class="qpr-lk" data-copy="' + esc(G.id) + '">Copy as text</a><span class="qpr-gap"></span><a class="qpr-lk red" data-del-group="' + esc(G.id) + '">Delete this group</a></td></tr>' : '');
     }).join('');
@@ -259,14 +277,14 @@
     var terms = F.q.split(/[,;\n]+/).map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
     var all = S.rows[F.list];
     var hit = terms.length ? all.filter(function (r) { return terms.some(function (t) {
-      if (!/^\d+$/.test(t)) return String(r[1] || '').toLowerCase().indexOf(t) >= 0;
+      if (!/^\d+$/.test(t)) return townShown(r).toLowerCase().indexOf(t) >= 0;
       return r[0].indexOf(t) === 0 || (t.length === 4 && r[0] === '0' + t);   // 7624 finds 07624 (a lost leading zero)
     }); }) : all;
     var pages = Math.max(1, Math.ceil(hit.length / CFG.page)); F.page = Math.min(F.page, pages - 1);
     var shown = hit.slice(F.page * CFG.page, F.page * CFG.page + CFG.page);
     tb.innerHTML = shown.map(function (r) { var k = keyOf(r), on = !!F.picked[k];
       return '<tr class="qpf-r flat qpr-row' + (on ? ' qpr-picked' : '') + '" data-k="' + esc(k) + '"><td class="qpr-mid"><input type="checkbox" data-pick="' + esc(k) + '"' + (on ? ' checked' : '') + '></td>' +
-        '<td>' + esc(r[1]) + '</td><td class="b">' + esc(r[0]) + '</td><td>' + esc(r[2] || 'Whole zip') + '</td><td class="n">' + fmt(r[3]) + '</td><td class="n' + (L.pre ? ' qpr-warn' : '') + '">' + fmt(actualOf(r[3], L.pre)) + '</td></tr>';
+        '<td class="qpr-town' + (S.rt[rtKey(r)] ? ' set' : '') + '" data-tk="' + esc(k) + '" title="Click to change the town">' + esc(townShown(r)) + '<span class="qpr-pen">✎</span></td><td class="b">' + esc(r[0]) + '</td><td>' + esc(r[2] || 'Whole zip') + '</td><td class="n">' + fmt(r[3]) + '</td><td class="n' + (L.pre ? ' qpr-warn' : '') + '">' + fmt(actualOf(r[3], L.pre)) + '</td></tr>';
     }).join('') || msg(6, 'Nothing in this list matches.');
     $('qpr-fnote').textContent = fmt(hit.length) + ' of ' + fmt(all.length) + ' rows';
     $('qpr-fall').checked = shown.length > 0 && shown.every(function (r) { return !!F.picked[keyOf(r)]; });
@@ -296,7 +314,8 @@
   function saveGroup(btn) {
     var nameEl = $('qpr-pname'), name = nameEl.value.trim();
     if (!name) { nameEl.focus(); nameEl.placeholder = 'Name the group first'; return; }
-    var rs = Object.keys(S.F.picked).sort().map(function (k) { var r = S.F.picked[k]; return { z: r[0], t: r[1], r: r[2] || '', a: r[3] }; });
+    var rs = Object.keys(S.F.picked).map(function (k) { var r = S.F.picked[k]; return { z: r[0], t: townShown(r), r: r[2] || '', a: r[3] }; })
+      .sort(function (a, b) { return (a.t + a.z + a.r).localeCompare(b.t + b.z + b.r); });
     btn.disabled = true; btn.textContent = 'Saving…';
     call('/vl/groups', { name: name, listId: S.F.list, picks: rs }).then(function (j) {
       S.groups.unshift(j.group); S.F.picked = {};
@@ -327,8 +346,11 @@
     var pg = t.closest('[data-pg]'); if (pg) { S.F.page += +pg.getAttribute('data-pg'); drawFindRows(); return; }
     var li = t.closest('tr[data-list]'); if (li) { var id = li.getAttribute('data-list'); S.openList = S.openList === id ? '' : id; paintView(); return; }
     var gr = t.closest('tr[data-group]'); if (gr) { var gid = gr.getAttribute('data-group'); S.openGroup = S.openGroup === gid ? '' : gid; paintView(); return; }
+    var tc = t.closest('td.qpr-town'); if (tc && !t.closest('.qpr-tin,[data-tsave],[data-tcx]')) { editTown(tc); return; }   // v1.0.3
+    if (t.closest('[data-tsave]')) { saveTown(t.closest('td')); return; }
+    if (t.closest('[data-tcx]')) { drawFindRows(); return; }
     var row = t.closest('tr[data-k]');
-    if (row && !t.matches('input')) { var cb = row.querySelector('[data-pick]'); cb.checked = !cb.checked; togglePick(cb.getAttribute('data-pick'), cb.checked); row.classList.toggle('qpr-picked', cb.checked); drawPick(); }
+    if (row && !t.matches('input') && !t.closest('td.qpr-town')) { var cb = row.querySelector('[data-pick]'); cb.checked = !cb.checked; togglePick(cb.getAttribute('data-pick'), cb.checked); row.classList.toggle('qpr-picked', cb.checked); drawPick(); }
   }
   function onChange(e) {
     var t = e.target;
@@ -339,6 +361,30 @@
   var qTimer = null;
   function onInput(e) {
     if (e.target.id === 'qpr-fq') { S.F.q = e.target.value; S.F.page = 0; clearTimeout(qTimer); qTimer = setTimeout(drawFindRows, 150); }
+  }
+
+  // v1.0.3: change a row's town; kept by ix-prospect for its zip and route.
+  function rowByKey(k) { var all = S.rows[S.F.list] || []; for (var i = 0; i < all.length; i++) if (keyOf(all[i]) === k) return all[i]; return null; }
+  function editTown(td) {
+    var r = rowByKey(td.getAttribute('data-tk')); if (!r) return;
+    td.innerHTML = '<input class="qpr-tin" value="' + esc(townShown(r)) + '"><a class="qpr-lk" data-tsave>Save</a><a class="qpr-lk" data-tcx>Cancel</a>';
+    var i = td.querySelector('input'); i.focus(); i.select();
+    i.addEventListener('keydown', function (e) { if (e.key === 'Enter') saveTown(td); if (e.key === 'Escape') drawFindRows(); });
+  }
+  function saveTown(td) {
+    var r = rowByKey(td.getAttribute('data-tk')); if (!r) return;
+    var v = td.querySelector('input').value.trim(), town = v === r[1] ? '' : v;
+    td.innerHTML = '<span class="m">Saving…</span>';
+    call('/vl/route-towns', { zip: r[0], route: r[2] || '', town: town }).then(function (j) {
+      if (j.town) S.rt[rtKey(r)] = j.town; else delete S.rt[rtKey(r)];
+      drawFindRows();
+    }, function (e) { note('The town was not saved: ' + esc((e && e.message) || e), true); drawFindRows(); });
+  }
+  function byTown(picks, pre) {
+    var m = {}, out = [];
+    picks.forEach(function (p) { var k = p.t || ''; if (!m[k]) { m[k] = { t: k, zs: {}, r: 0, a: 0, act: 0 }; out.push(m[k]); }
+      m[k].zs[p.z] = 1; if (p.r) m[k].r++; m[k].a += p.a; m[k].act += actualOf(p.a, pre); });
+    return out.sort(function (a, b) { return b.a - a.a; });
   }
 
   function delList(a) {
@@ -441,7 +487,7 @@
     IMP.grid.forEach(function (r) {
       var z = fixZip(r[m.zip]), a = toNum(r[m.avails]);
       if (!z || a == null) { bad++; return; }
-      ok.push([z, m.town >= 0 ? String(r[m.town] || '').trim() : '', routeOf(r), a]);
+      ok.push([z, (m.alt >= 0 && String(r[m.alt] || '').trim()) || (m.town >= 0 ? String(r[m.town] || '').trim() : ''), routeOf(r), a]);   // v1.0.3: Alternative town wins
     });
     return { ok: ok, bad: bad };
   }
@@ -450,7 +496,7 @@
     if (IMP && IMP.grid && IMP.map.zip >= 0 && IMP.map.avails >= 0) {
       var b = buildRows(), m = IMP.map; ready = b.ok.length;
       var prev = IMP.grid.slice(0, 6), need = [];
-      prev.forEach(function (r) { var z = fixZip(r[m.zip]); if (z && !(m.town >= 0 && String(r[m.town] || '').trim()) && !(z in IMP.towns)) need.push(z); });
+      prev.forEach(function (r) { var z = fixZip(r[m.zip]); if (z && !((m.alt >= 0 && String(r[m.alt] || '').trim()) || (m.town >= 0 && String(r[m.town] || '').trim())) && !(z in IMP.towns)) need.push(z); });
       if (need.length && !IMP.asking) {                                                                    // v1.0.1
         IMP.asking = true;
         call('/vl/towns?zips=' + need.join(',')).then(function (j) { need.forEach(function (z) { IMP.towns[z] = (j.towns || {})[z] || ''; }); },
@@ -458,7 +504,7 @@
       }
       $('qpr-ithtown').textContent = m.town >= 0 ? 'Town' : 'Town (from zip)';
       $('qpr-iprev').innerHTML = prev.map(function (r) { var z = fixZip(r[m.zip]), a = toNum(r[m.avails]);
-        var ft = m.town >= 0 ? String(r[m.town] || '').trim() : '', tz = z && !ft ? (z in IMP.towns ? (IMP.towns[z] || 'not known') : '…') : '';
+        var ft = (m.alt >= 0 && String(r[m.alt] || '').trim()) || (m.town >= 0 ? String(r[m.town] || '').trim() : ''), tz = z && !ft ? (z in IMP.towns ? (IMP.towns[z] || 'not known') : '…') : '';
         return '<tr><td class="' + (z ? '' : 'qpr-bad') + '">' + esc(z || r[m.zip] || 'missing') + '</td><td>' + (ft ? esc(ft) : '<i class="qpr-fromzip">' + esc(tz) + '</i>') + '</td><td>' + esc(routeOf(r) || 'Whole zip') +
           '</td><td class="n ' + (a == null ? 'qpr-bad' : 'b') + '">' + (a == null ? 'missing' : fmt(a)) + '</td></tr>'; }).join('');
       var zips = {}, st = {}; b.ok.forEach(function (x) { zips[x[0]] = 1; st[stateOf(x[0])] = 1; });
@@ -472,10 +518,11 @@
     if (!grid.length) { $('qpr-idropt').innerHTML = '<b>That file has no rows.</b> Choose another.'; return; }
     IMP.head = grid.shift().map(function (h) { return String(h).trim(); }); IMP.grid = grid; IMP.file = name;
     function f(re) { for (var i = 0; i < IMP.head.length; i++) if (re.test(IMP.head[i])) return i; return -1; }
-    IMP.map = { zip: f(/zip|postal/i), avails: f(/avail|count|email|records|qty|total|quantity/i), town: f(/town|city|place|muni/i), route: f(/route|crrt|carrier/i) };   // HC-P-QPR1-5
+    function f2(re, not) { for (var i = 0; i < IMP.head.length; i++) if (re.test(IMP.head[i]) && !not.test(IMP.head[i])) return i; return -1; }
+    IMP.map = { zip: f(/zip|postal/i), avails: f(/avail|count|email|records|qty|total|quantity/i), town: f2(/town|city|place|muni/i, /^alt|alternat/i), route: f(/route|crrt|carrier/i), alt: f(/^alt|alternat/i) };   // v1.0.3: alt   // HC-P-QPR1-5
     $('qpr-idrop').classList.add('has');
     $('qpr-idropt').innerHTML = '<b>' + esc(name) + '</b> · ' + fmt(grid.length) + ' rows, ' + IMP.head.length + ' columns · click to choose another';
-    $('qpr-imap').innerHTML = [['zip', 'Zip code', 1], ['avails', 'Email avails', 1], ['town', 'Town', 0], ['route', 'Carrier route', 0]].map(function (x) {
+    $('qpr-imap').innerHTML = [['zip', 'Zip code', 1], ['avails', 'Email avails', 1], ['town', 'Town', 0], ['route', 'Carrier route', 0], ['alt', 'Alternative town', 0]].map(function (x) {
       var k = x[0];
       return '<label>' + x[1] + (x[2] ? ' *' : '') + '<select class="qpr-sel' + (IMP.map[k] >= 0 ? ' set' : '') + '" data-k="' + k + '"><option value="-1">' + (x[2] ? 'Choose column' : 'Not in file') + '</option>' +
         IMP.head.map(function (h, i) { return '<option value="' + i + '"' + (IMP.map[k] === i ? ' selected' : '') + '>' + esc(h || 'Column ' + (i + 1)) + '</option>'; }).join('') + '</select></label>';
@@ -499,7 +546,7 @@
 
   function saveList() {
     var btn = $('qpr-igo'); btn.disabled = true;
-    var rows = buildRows().ok, names = { zip: 'Zip code', avails: 'Email avails', town: 'Town', route: 'Carrier route' };
+    var rows = buildRows().ok, names = { zip: 'Zip code', avails: 'Email avails', town: 'Town', route: 'Carrier route', alt: 'Alternative town' };
     var st = {}; rows.forEach(function (r) { st[stateOf(r[0])] = 1; });
     var meta = { vendor: $('qpr-ivendor').value, audience: audVal(), date: $('qpr-idate').value, pre: IMP.hyg === 'pre', file: IMP.file,
       map: Object.keys(names).filter(function (k) { return IMP.map[k] >= 0; }).map(function (k) { return IMP.head[IMP.map[k]] + ' → ' + names[k]; }).join(' · '),

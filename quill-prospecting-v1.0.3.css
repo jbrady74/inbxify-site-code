@@ -1,5 +1,7 @@
-/* quill-prospecting-v1.0.1.css
-   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups). Companion to quill-prospecting-v1.0.2.js (v1.0.1 css).
+/* quill-prospecting-v1.0.3.css
+   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups). Companion to quill-prospecting-v1.0.3.js.
+   v1.0.3 (8 Dec 2026): editable town (.qpr-town, .qpr-pen, .qpr-tin 190 px, gold border), town subtotal rows (.qpr-bytown),
+   five column-match boxes (Alternative town).
    v1.0.1 (8 Dec 2026): .qpr-fromzip, a town filled from the zip in the upload preview.
    v1.0.0 (8 Dec 2026, Quill Prospecting S1): the artifact page "Quill · Vendor Lists" v1.1 moved into Quill.
    Uses quill-performance-v1.2.0.css for the sub-tabs, status line, toolbar, buttons and table (.qpf-*); this file adds
@@ -77,7 +79,16 @@
 .qpr .qpr-drop.over{border-color:var(--ps-blue);background:var(--ps-blue-pale)}
 .qpr .qpr-drop.has{border-style:solid;border-color:var(--ix-changed-border,#C4A35A)}
 .qpr .qpr-stepti{font:600 15px var(--ps-serif);margin-bottom:8px}
-.qpr .qpr-map{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:10px}
+.qpr .qpr-map{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:10px}
 .qpr .qpr-sum{margin-top:8px;font-size:12px;color:var(--ps-ink-2)}
 .qpr .qpr-mft{display:flex;align-items:center;justify-content:flex-end;gap:16px;padding:12px 20px;border-top:1px solid var(--ps-rule)}
 .qpr .qpr-mft .qpf-btn{width:120px}
+
+/* v1.0.3: editable town on Find zips, town subtotals in Groups */
+.qpr .qpf-t td.qpr-town{cursor:text}
+.qpr .qpf-t td.qpr-town.set{font-style:italic}
+.qpr .qpr-pen{opacity:0;margin-left:6px;color:var(--ps-muted);font-size:11px}
+.qpr .qpf-t tr:hover td.qpr-town .qpr-pen{opacity:1}
+.qpr .qpr-tin{height:24px;width:190px;box-sizing:border-box;border:2px solid var(--ix-changed-border,#C4A35A);border-radius:2px;padding:0 6px;font:12px var(--ps-sans);color:var(--ps-ink);margin-right:8px}
+.qpr .qpr-town a.qpr-lk{margin-right:8px}
+.qpr .qpf-t tr.qpr-bytown td{font-weight:600;color:var(--ps-ink)}
