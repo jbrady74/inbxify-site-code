@@ -1,4 +1,9 @@
-// ix-task-list-v1.0.0.js
+// ix-task-list-v1.0.1.js
+// v1.0.1 (8 Dec 2026, Ad Maker Build S14b) — CSS v1.0.1. FIX (Jeff's screenshot on Test Living Now: "NOT A GOOD LOOK"):
+//   short class names on the rows clashed with the page's own styles. Ad Maker's ".am" (its whole panel: a fixed height
+//   of the window, a frame and a cream fill) took over the Actions cell, so each row grew to the height of the screen,
+//   and the shape chip was hidden. Every class this module draws now starts with "ix-tl-", modifiers too (on, picked,
+//   ok, err …), so no other stylesheet on T-A can reach in. Nothing else changes.
 // ============================================================
 // INBXIFY · the Task list on the job record (T-A Ads tab)
 //
@@ -32,7 +37,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.0', CSS_VERSION = '1.0.0';
+  var VERSION = '1.0.1', CSS_VERSION = '1.0.1';
   var SH_ORDER = { banner: 0, sidebar: 1, splash: 2, text: 3 };
   var SHN = { banner: 'Banner', sidebar: 'Sidebar', splash: 'Splash', text: 'Text ad' };
   var W = {                                                                // HC-P-AMS14b-1
@@ -118,13 +123,13 @@
     function render() {
       var rs = S.loading || S.err ? [] : rowsAll(), h = '';
       h += '<div class="ix-tl-tools"><label class="ix-tl-search">' + LOUPE + '<input type="search" data-tl="q" placeholder="' + esc(W.search) + '" value="' + esc(S.q) + '" aria-label="' + esc(W.search) + '"></label>' +
-        '<button type="button" class="ix-tl-selbtn' + (S.sel ? ' on' : '') + '" data-tl="sel" aria-pressed="' + S.sel + '">' + TICK + '<span>' + esc(S.sel ? W.doneSelecting : W.select) + '</span></button></div>';
-      h += '<div class="ix-tl-tbl' + (S.sel ? ' sel' : '') + '" role="table">';
+        '<button type="button" class="ix-tl-selbtn' + (S.sel ? ' ix-tl-on' : '') + '" data-tl="sel" aria-pressed="' + S.sel + '">' + TICK + '<span>' + esc(S.sel ? W.doneSelecting : W.select) + '</span></button></div>';
+      h += '<div class="ix-tl-tbl' + (S.sel ? ' ix-tl-sel' : '') + '" role="table">';
       var vis = rs.filter(function (r) { return true; }), allOn = vis.length && vis.every(function (r) { return S.picked[r.key]; });
-      h += '<div class="ix-tl-row th" role="row">' + (S.sel ? '<span class="cb"><input type="checkbox" data-tl="all"' + (allOn ? ' checked' : '') + ' aria-label="' + esc(W.selAll) + '"></span>' : '') +
-        ['shape', 'job', 'what', 'why', 'where', 'brief'].map(function (k) { return '<span class="cap" role="columnheader">' + esc(W.cols[k]) + '</span>'; }).join('') + '<span></span></div>';
+      h += '<div class="ix-tl-row ix-tl-th" role="row">' + (S.sel ? '<span class="ix-tl-cb"><input type="checkbox" data-tl="all"' + (allOn ? ' checked' : '') + ' aria-label="' + esc(W.selAll) + '"></span>' : '') +
+        ['shape', 'job', 'what', 'why', 'where', 'brief'].map(function (k) { return '<span class="ix-tl-cap" role="columnheader">' + esc(W.cols[k]) + '</span>'; }).join('') + '<span></span></div>';
       if (S.loading) h += '<div class="ix-tl-note">' + esc(W.loading) + '</div>';
-      else if (S.err) h += '<div class="ix-tl-note err">' + esc(fill(W.fail, { msg: S.err })) + ' <button type="button" class="ix-tl-link" data-tl="reload">' + esc(W.retry) + '</button></div>';
+      else if (S.err) h += '<div class="ix-tl-note ix-tl-err">' + esc(fill(W.fail, { msg: S.err })) + ' <button type="button" class="ix-tl-link" data-tl="reload">' + esc(W.retry) + '</button></div>';
       else if (!rs.length) h += '<div class="ix-tl-note">' + esc(S.q ? W.emptyQ : W.empty) + '</div>';
       var last = '';
       rs.forEach(function (r) {
@@ -139,24 +144,24 @@
     }
     function rowHTML(r) {
       var st = stOf(r), on = !!S.picked[r.key], what = whatOf(r), j = r.job, briefed = j && j.brief;
-      var h = '<div class="ix-tl-row' + (on ? ' picked' : '') + '" role="row" data-k="' + esc(r.key) + '">';
-      if (S.sel) h += '<span class="cb"><input type="checkbox" data-tl="pick" data-k="' + esc(r.key) + '"' + (on ? ' checked' : '') + ' aria-label="' + esc(fill(W.selRow, { what: what, name: r.customer })) + '"></span>';
-      h += '<span><span class="chip c-' + esc(r.shape) + '">' + esc(SHN[r.shape] || r.shape) + '</span></span>';
-      h += j ? '<b class="no">' + esc(j.job_no) + '</b>' : '<span class="dash">—</span>';
-      h += '<span class="what" title="' + esc(what) + '">' + esc(what) + '</span>';
-      h += '<span class="why">' + esc(whyOf(r)) + '</span>';
-      h += '<span><span class="pill p-' + st[1] + '" title="' + esc(st[0]) + '">' + esc(st[0]) + '</span></span>';
-      h += j ? (briefed ? '<span class="brief ok">' + DONE + esc(W.brief.done) + '</span>' : '<span class="brief no">' + OPEN + esc(W.brief.none) + '</span>') : '<span class="dash">—</span>';
-      h += '<span class="am"><button type="button" class="ix-tl-act' + (S.menu === r.key ? ' on' : '') + '" data-tl="menu" data-k="' + esc(r.key) + '" aria-haspopup="menu" aria-expanded="' + (S.menu === r.key) + '" aria-label="' + esc(fill(W.actionsFor, { what: what, name: r.customer })) + '"' + (S.busy ? ' disabled' : '') + '><span>' + esc(W.actions) + '</span>' + CHEV + '</button>' + (S.menu === r.key ? menuHTML(r) : '') + '</span>';
+      var h = '<div class="ix-tl-row' + (on ? ' ix-tl-picked' : '') + '" role="row" data-k="' + esc(r.key) + '">';
+      if (S.sel) h += '<span class="ix-tl-cb"><input type="checkbox" data-tl="pick" data-k="' + esc(r.key) + '"' + (on ? ' checked' : '') + ' aria-label="' + esc(fill(W.selRow, { what: what, name: r.customer })) + '"></span>';
+      h += '<span><span class="ix-tl-chip ix-tl-c-' + esc(r.shape) + '">' + esc(SHN[r.shape] || r.shape) + '</span></span>';
+      h += j ? '<b class="ix-tl-no">' + esc(j.job_no) + '</b>' : '<span class="ix-tl-dash">—</span>';
+      h += '<span class="ix-tl-what" title="' + esc(what) + '">' + esc(what) + '</span>';
+      h += '<span class="ix-tl-why">' + esc(whyOf(r)) + '</span>';
+      h += '<span><span class="ix-tl-pill ix-tl-p-' + st[1] + '" title="' + esc(st[0]) + '">' + esc(st[0]) + '</span></span>';
+      h += j ? (briefed ? '<span class="ix-tl-brief ix-tl-bok">' + DONE + esc(W.brief.done) + '</span>' : '<span class="ix-tl-brief ix-tl-bno">' + OPEN + esc(W.brief.none) + '</span>') : '<span class="ix-tl-dash">—</span>';
+      h += '<span class="ix-tl-am"><button type="button" class="ix-tl-act' + (S.menu === r.key ? ' ix-tl-on' : '') + '" data-tl="menu" data-k="' + esc(r.key) + '" aria-haspopup="menu" aria-expanded="' + (S.menu === r.key) + '" aria-label="' + esc(fill(W.actionsFor, { what: what, name: r.customer })) + '"' + (S.busy ? ' disabled' : '') + '><span>' + esc(W.actions) + '</span>' + CHEV + '</button>' + (S.menu === r.key ? menuHTML(r) : '') + '</span>';
       return h + '</div>';
     }
     function menuHTML(r) {
       if (S.ask) {
         var no = r.job ? r.job.job_no : '', q = S.ask === 'close' ? fill(W.ask.close, { shape: (SHN[r.shape] || '').toLowerCase() }) : fill(W.ask[S.ask], { no: no });
-        return '<span class="ix-tl-menu ask" role="dialog" aria-label="' + esc(q) + '"><span class="q">' + esc(q) + '</span><span class="yn"><button type="button" class="ix-tl-yes" data-tl="yes" data-k="' + esc(r.key) + '">' + esc(W.ask.yes[S.ask]) + '</button><button type="button" class="ix-tl-link" data-tl="no">' + esc(W.ask.cancel) + '</button></span></span>';
+        return '<span class="ix-tl-menu ix-tl-ask" role="dialog" aria-label="' + esc(q) + '"><span class="ix-tl-q">' + esc(q) + '</span><span class="ix-tl-yn"><button type="button" class="ix-tl-yes" data-tl="yes" data-k="' + esc(r.key) + '">' + esc(W.ask.yes[S.ask]) + '</button><button type="button" class="ix-tl-link" data-tl="no">' + esc(W.ask.cancel) + '</button></span></span>';
       }
       return '<span class="ix-tl-menu" role="menu">' + actsOf(r).map(function (a, i) {
-        return '<button type="button" role="menuitem" class="mi' + (i === 0 ? ' first' : '') + (a === 'discard' ? ' danger' : '') + '" data-tl="do" data-a="' + a + '" data-k="' + esc(r.key) + '">' + esc(W.act[a]) + '</button>';
+        return '<button type="button" role="menuitem" class="ix-tl-mi' + (i === 0 ? ' ix-tl-first' : '') + (a === 'discard' ? ' ix-tl-danger' : '') + '" data-tl="do" data-a="' + a + '" data-k="' + esc(r.key) + '">' + esc(W.act[a]) + '</button>';
       }).join('') + '</span>';
     }
     function fitActs(rs) {
@@ -168,21 +173,21 @@
     function barHTML(rs) {
       var f = fitActs(rs), n = f.picked.length, B = S.bar; if (B.act && f.acts.indexOf(B.act) < 0) { B.act = ''; B.asking = false; }
       var left = '<b>' + esc(fill(W.bar.n, { n: n })) + '</b>';
-      if (!n) left += '<span class="hint">' + esc(W.bar.none) + '</span>';
-      else if (!f.acts.length) left += '<span class="hint">' + esc(W.bar.noFit) + '</span>';
-      else if (B.asking) left += '<span class="q">' + esc(fill(B.act === 'off' ? W.ask.manyOff : B.act === 'discard' ? W.ask.manyDiscard : W.ask.manyClose, { n: n })) + '</span>';
-      else left += '<span class="ix-tl-pick' + (B.act ? ' chg' : '') + '"><select data-tl="baract" aria-label="' + esc(W.many.pick) + '"><option value="">' + esc(W.many.pick) + '</option>' + f.acts.map(function (a) { return '<option value="' + a + '"' + (B.act === a ? ' selected' : '') + '>' + esc(W.many[a]) + '</option>'; }).join('') + '</select>' + CHEV + '</span><span class="hint">' + esc(W.bar.fits) + '</span>';
+      if (!n) left += '<span class="ix-tl-hint">' + esc(W.bar.none) + '</span>';
+      else if (!f.acts.length) left += '<span class="ix-tl-hint">' + esc(W.bar.noFit) + '</span>';
+      else if (B.asking) left += '<span class="ix-tl-q">' + esc(fill(B.act === 'off' ? W.ask.manyOff : B.act === 'discard' ? W.ask.manyDiscard : W.ask.manyClose, { n: n })) + '</span>';
+      else left += '<span class="ix-tl-pick' + (B.act ? ' ix-tl-chg' : '') + '"><select data-tl="baract" aria-label="' + esc(W.many.pick) + '"><option value="">' + esc(W.many.pick) + '</option>' + f.acts.map(function (a) { return '<option value="' + a + '"' + (B.act === a ? ' selected' : '') + '>' + esc(W.many[a]) + '</option>'; }).join('') + '</select>' + CHEV + '</span><span class="ix-tl-hint">' + esc(W.bar.fits) + '</span>';
       var right = '<button type="button" class="ix-tl-link" data-tl="barcancel">' + esc(W.bar.cancel) + '</button><button type="button" class="ix-tl-apply" data-tl="apply"' + (B.act && n && !S.busy ? '' : ' disabled') + '>' + esc(S.busy || (B.asking ? W.ask.manyYes : W.bar.apply)) + '</button>';
-      return '<div class="ix-tl-bar" role="region" aria-label="' + esc(fill(W.bar.n, { n: n })) + '"><span class="l">' + left + '</span><span class="r">' + right + '</span></div>';
+      return '<div class="ix-tl-bar" role="region" aria-label="' + esc(fill(W.bar.n, { n: n })) + '"><span class="ix-tl-l">' + left + '</span><span class="ix-tl-r">' + right + '</span></div>';
     }
     function useHTML() {
       var U = S.use, r = U.row, list = U.list, sh = (SHN[r.shape] || '').toLowerCase();
-      var body = !list.length ? '<p class="none">' + esc(fill(W.use.none, { name: r.customer, shape: sh })) + '</p>' :
-        '<p class="note">' + esc(fill(W.use.note, { why: r.type === 'request' ? 'request' : 'sale', shape: sh })) + '</p><div class="ads">' + list.map(function (a) {
-          return '<button type="button" class="ad' + (U.pick === a.id ? ' on' : '') + '" data-tl="usepick" data-id="' + esc(a.id) + '" aria-pressed="' + (U.pick === a.id) + '">' + (a.picture ? '<img src="' + esc(a.picture) + '" alt="">' : '<span class="ph"></span>') + '<span class="nm">' + esc(a.name) + '</span><span class="st">' + esc(a.current ? W.use.cur : W.use.ready) + '</span></button>';
+      var body = !list.length ? '<p class="ix-tl-none">' + esc(fill(W.use.none, { name: r.customer, shape: sh })) + '</p>' :
+        '<p class="ix-tl-unote">' + esc(fill(W.use.note, { why: r.type === 'request' ? 'request' : 'sale', shape: sh })) + '</p><div class="ix-tl-ads">' + list.map(function (a) {
+          return '<button type="button" class="ix-tl-ad' + (U.pick === a.id ? ' ix-tl-on' : '') + '" data-tl="usepick" data-id="' + esc(a.id) + '" aria-pressed="' + (U.pick === a.id) + '">' + (a.picture ? '<img src="' + esc(a.picture) + '" alt="">' : '<span class="ix-tl-ph"></span>') + '<span class="ix-tl-nm">' + esc(a.name) + '</span><span class="ix-tl-st">' + esc(a.current ? W.use.cur : W.use.ready) + '</span></button>';
         }).join('') + '</div>';
-      return '<div class="ix-tl-scrim"><div class="ix-tl-use" role="dialog" aria-modal="true" aria-label="' + esc(W.use.head) + '"><div class="hd"><b>' + esc(W.use.head) + '</b><span>' + esc(fill(W.use.sub, { name: r.customer, shape: SHN[r.shape] })) + '</span></div>' + body +
-        '<div class="ft"><button type="button" class="ix-tl-link" data-tl="usecancel">' + esc(W.use.cancel) + '</button><button type="button" class="ix-tl-apply" data-tl="usego"' + (U.pick && !S.busy ? '' : ' disabled') + '>' + esc(S.busy || W.use.go) + '</button></div></div></div>';
+      return '<div class="ix-tl-scrim"><div class="ix-tl-use" role="dialog" aria-modal="true" aria-label="' + esc(W.use.head) + '"><div class="ix-tl-hd"><b>' + esc(W.use.head) + '</b><span>' + esc(fill(W.use.sub, { name: r.customer, shape: SHN[r.shape] })) + '</span></div>' + body +
+        '<div class="ix-tl-ft"><button type="button" class="ix-tl-link" data-tl="usecancel">' + esc(W.use.cancel) + '</button><button type="button" class="ix-tl-apply" data-tl="usego"' + (U.pick && !S.busy ? '' : ' disabled') + '>' + esc(S.busy || W.use.go) + '</button></div></div></div>';
     }
 
     // ── actions ──
