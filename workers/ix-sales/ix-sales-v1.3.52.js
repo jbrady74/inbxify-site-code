@@ -1,4 +1,19 @@
-// ix-sales-v1.3.51.js
+// ix-sales-v1.3.52.js
+// v1.3.52 (8 Dec 2026, Ad Maker Build S14b · PR 3) — A JOB'S STATUS FOLLOWS ITS ADS. Ruled (Audit D9 and F4): "out for
+//   approval" and "sent back" are plain facts on the job record, not worked out from the saved ad's fields. Every route
+//   that moves an ad now moves the open job whose proofs hold that ad (ad_jobs.proofs[].ad_id), best effort (a failed job
+//   write never undoes the ad's own change; it is logged as a warning):
+//   · POST /ads/send-approval (to the publisher, not a test)          → out
+//   · POST /ads/approval/withdraw (Take back this email)              → saved
+//   · /ads/<id>/decide and the publisher's /review/<t>/decide:
+//       approve-current, approve-hold, make-current → approved; send-back → answered
+//   · the advertiser's answer on the client page (/review/<t>/answer) → answered
+//   A closed job is never moved. NEW ROUTE (for the client page's Proofs tab, PR 4):
+//   · GET /jobs?publisher=&customer=[&open=1]   → { jobs: [every job of that client, newest first, with links] }.
+//   POST /jobs/backfill takes only: "browser": steps 3 and 4 alone (the In Canva list and a browser's held jobs), which
+//   Ad Maker v4.13.0 sends once per browser; the Allocator requests, the numbering seed, the saved ads and the click
+//   targets are left to the full back-fill you run by hand. A browser job with no number is skipped (not a job yet).
+//   HARDCODING: none new.
 // v1.3.51 (7 Dec 2026, Ad Maker Build S14) — THE JOB RECORD. Ruled (Jeff, 7 Dec; claude/Ad-Maker-S14-Audit-v1_0.md and
 //   claude/Ad-Maker-S14-Job-Record-Spec-v1_0.md): one job record per job number, in D1 (the ix-content database, schema
 //   v1.13.0), in this new, clearly marked section of ix-sales. A job starts when work on it starts; the Task list shows
@@ -12,6 +27,7 @@
 //   · POST /jobs/start { publisher, customer, shape, kind?, reason, links?, source?, sourceRef?, jobNo?, replacesAdId?, briefFrom?, brief?, cta?, parts? }
 //                                                 → the one duplicate check: an open job for the client and shape is handed
 //                                                 back (existing: true) with the new links added; else a new job and number.
+//   · GET  /jobs?publisher=&customer=[&open=1]  (v1.3.52) → that client's jobs, newest first
 //   · POST /jobs/find { publisher, jobNo } or { publisher, customer, shape } → { job | null }
 //   · GET  /jobs/<id> · PATCH /jobs/<id> { version, …fields } (409 when someone saved since) · POST /jobs/<id>/link { kind, ref, remove? }
 //   · GET  /sheets?publisher=&customer=|job=   · POST /sheets · PATCH /sheets/<id>   (the client's History tab)
@@ -813,7 +829,7 @@
 //           month falls back to the calendar month end.
 // ============================================================
 
-const VERSION = '1.3.51';
+const VERSION = '1.3.52';
 // v1.3.16 the obligations table sections, in order (HC-P-PP14-1)
 const SECTIONS = [{ key: 'needs', label: 'Needs you' }, { key: 'running', label: 'Running now' }, { key: 'later', label: 'Starting later' }, { key: 'ended', label: 'Ended' }];
 // v1.3.7 · CUSTOMERS slugs that make up a customer's brand record (HC-P-AMB1-1)
@@ -939,6 +955,7 @@ export default {
       if (p === '/jobs/start' && m === 'POST') return run.out(await jobStart(run, await run.body()), 200);
       if (p === '/jobs/find' && m === 'POST') return run.out(await jobFind(run, await run.body()), 200);
       if (p === '/jobs/backfill' && m === 'POST') return run.out(await jobsBackfill(run, await run.body()), 200);
+      if (p === '/jobs' && m === 'GET') return run.out(await jobsList(run, url), 200);   // v1.3.52
       const jb = p.match(/^\/(jobs|sheets|answers|ideas)\/([0-9a-f]{24})(?:\/(link|authorize))?$/);
       if (jb && jb[1] === 'jobs' && !jb[3] && m === 'GET') return run.out(await jobGet(run, jb[2]), 200);
       if (jb && jb[1] === 'jobs' && !jb[3] && m === 'PATCH') return run.out(await jobPatch(run, jb[2], await run.body()), 200);
@@ -2115,6 +2132,36 @@ async function jobLink(run, id, b) {
   return jobGet(run, id);
 }
 
+// ── v1.3.52 · a client's jobs (the client page's Proofs tab) ──
+async function jobsList(run, url) {
+  jobStaff(run);
+  const sc = await scope(run, url.searchParams.get('publisher')), cust = (url.searchParams.get('customer') || '').trim();
+  await custCheck(run, sc, cust);
+  const open = url.searchParams.get('open') === '1';
+  const rs = await jobDb(run).prepare('SELECT * FROM ad_jobs WHERE publisher_id = ? AND customer_id = ?' + (open ? ' AND status NOT IN (\'approved\', \'closed\')' : '') + ' ORDER BY created_at DESC LIMIT 200').bind(sc.publisherId, cust).all();
+  const rows = rs.results || [], links = await jobLinks(run, rows.map(r => r.id));
+  return { ok: true, jobs: rows.map(r => jobOut(r, links.get(r.id))) };
+}
+// ── v1.3.52 · a job's status follows its ads (Audit D9, F4). Best effort: never fails the ad's own change. ──
+async function jobSyncAds(run, adIds, status) {
+  try {
+    if (!JOB.statuses.includes(status)) return 0;
+    const ids = [...new Set((adIds || []).filter(x => /^[0-9a-f]{24}$/.test(x || '')))];
+    if (!ids.length || !run.env.IX_DB) return 0;
+    const db = jobDb(run), seen = new Set(); let n = 0;
+    for (const id of ids) {
+      const rs = await db.prepare('SELECT id, proofs FROM ad_jobs WHERE status <> \'closed\' AND proofs LIKE ?').bind('%' + id + '%').all();
+      for (const j of (rs.results || [])) {
+        if (seen.has(j.id) || !jparse(j.proofs, []).some(p => p && p.ad_id === id)) continue;
+        seen.add(j.id);
+        await db.prepare('UPDATE ad_jobs SET status = ?, updated_by = ?, updated_at = ?, version = version + 1 WHERE id = ? AND status <> \'closed\'').bind(status, run.actor() || 'ix-sales', iso(), j.id).run();
+        n++;
+      }
+    }
+    return n;
+  } catch (e) { run.warn('The ad changed, but its job record did not follow: ' + ((e && e.message) || e)); return 0; }
+}
+
 // ── the Task list (Audit, Decision 2): work waiting to start, and open jobs ──
 async function tasksList(run, url) {
   jobStaff(run);
@@ -2342,9 +2389,10 @@ async function ideaPatch(run, id, b) {
 async function jobsBackfill(run, b) {
   jobStaff(run); b = b || {};
   const sc = await scope(run, b.publisher), dry = !!b.dry, db = jobDb(run), C = run.cfg.collections, A = JOIN.ad;
-  const rep = { allocatorRequests: [], jobs: [], designs: [], browserJobs: [], clickTargets: 0, reviewLinks: 0, skipped: [] };
+  const browserOnly = b.only === 'browser';                             // v1.3.52: Ad Maker's first run sends only its own copy (steps 3 and 4)
+  const rep = { allocatorRequests: [], jobs: [], designs: [], browserJobs: [], clickTargets: 0, reviewLinks: 0, skipped: [], only: browserOnly ? 'browser' : 'all' };
   // 1 · requests the Allocator made in the publisher's name: closed quietly (Audit, Decision 4), no email
-  const rows = (await reviewRows(run)).filter(r => r.publisher === sc.publisherId && r.action === RV_ACTION.request && r.status === RV_STATUS.open && JOB.allocatorNote.test((r.data && r.data.note) || ''));
+  const rows = browserOnly ? [] : (await reviewRows(run)).filter(r => r.publisher === sc.publisherId && r.action === RV_ACTION.request && r.status === RV_STATUS.open && JOB.allocatorNote.test((r.data && r.data.note) || ''));
   for (const r of rows) {
     rep.allocatorRequests.push({ id: r.id, customer: r.customer, shape: (r.data || {}).shape });
     if (dry) continue;
@@ -2353,14 +2401,14 @@ async function jobsBackfill(run, b) {
     await patchReview(run, r.id, { [RV.status]: await run.optId(coll, RV.status, RV_STATUS.done), [RV.data]: JSON.stringify(data) });
   }
   // 2 · every saved ad gets its number (the existing seed), then one job per number
-  if (!dry) await jobSeedCore(run, sc);
-  const ids = await customerIds(run, sc), ads = (await run.listAll(C.ads)).filter(a => !a.isArchived && ids.has(refId(fd(a)[A.customer])) && !fd(a)['house-kind']);
+  if (!dry && !browserOnly) await jobSeedCore(run, sc);
+  const ids = await customerIds(run, sc), ads = browserOnly ? [] : (await run.listAll(C.ads)).filter(a => !a.isArchived && ids.has(refId(fd(a)[A.customer])) && !fd(a)['house-kind']);
   const byNo = new Map();
   ads.forEach(a => { const m = JOB_NEW.exec(String(fd(a).name || '')); if (!m) { rep.skipped.push({ adId: a.id, why: 'no job number yet' }); return; }
     const no = m[1] + '-' + m[2]; if (!byNo.has(no)) byNo.set(no, []); byNo.get(no).push(a); });
   const have = new Set(((await db.prepare('SELECT job_no FROM ad_jobs WHERE publisher_id = ?').bind(sc.publisherId).all()).results || []).map(r => r.job_no));
   const openApproval = new Map();                                       // adId → open approval email row id
-  (await reviewRows(run)).filter(r => r.publisher === sc.publisherId && r.action === RV_ACTION.sendApproval).forEach(r =>
+  if (!browserOnly) (await reviewRows(run)).filter(r => r.publisher === sc.publisherId && r.action === RV_ACTION.sendApproval).forEach(r =>
     (Array.isArray(r.data.items) ? r.data.items : []).forEach(it => { if (it && it.adId) { if (!openApproval.has(it.adId) || r.status === RV_STATUS.open) openApproval.set(it.adId, { id: r.id, open: r.status === RV_STATUS.open }); } }));
   for (const [no, list] of byNo) {
     if (have.has(no)) continue;
@@ -2397,9 +2445,11 @@ async function jobsBackfill(run, b) {
   // 4 · unfinished jobs a browser held (sent once by Ad Maker, then it clears its copy)
   for (const j of (Array.isArray(b.browserJobs) ? b.browserJobs : []).slice(0, 100)) {
     if (!j.customerId || !ids.has(j.customerId) || !JOB_CODES[j.shape]) { rep.skipped.push({ browserJob: j.key || null, why: 'no customer or shape' }); continue; }
+    if (!j.jobNo) { rep.skipped.push({ browserJob: j.key || null, why: 'never given a number: not a job yet' }); continue; }   // v1.3.52
     rep.browserJobs.push({ customer: j.customerId, shape: j.shape, jobNo: j.jobNo || null });
     if (dry) continue;
     const open = await jobOpenFor(run, sc.publisherId, j.customerId, j.shape); if (open) continue;
+    if (await db.prepare('SELECT id FROM ad_jobs WHERE publisher_id = ? AND job_no = ?').bind(sc.publisherId, String(j.jobNo)).first()) continue;   // v1.3.52: that number already has a job
     await jobStart(run, { publisher: sc.publisherId, customer: j.customerId, shape: j.shape, jobNo: j.jobNo || undefined, reason: 'hand', source: 'kept in a browser' });
   }
   // 5 · saved ads' click links become the client's click targets, not confirmed
@@ -2972,6 +3022,8 @@ async function decide(run, adId, b, o) {                           // o (v1.3.9)
   let linksClosed = [];
   if (action === 'approve-current' || action === 'approve-hold' || action === 'send-back')
     linksClosed = await closeOtherLinks(run, adId, shape, action, note, (o && o.data && o.data.linkId) || '').catch(e => { run.warn('The decision stands, but other approval links for it could not be closed: ' + e.message); return []; });
+  const jobTo = { 'approve-current': 'approved', 'approve-hold': 'approved', 'make-current': 'approved', 'send-back': 'answered' }[action];   // v1.3.52
+  if (jobTo) await jobSyncAds(run, [adId], jobTo);
   return { ok: true, ad: adId, shape, action, logged: log.id, by: asInbxify ? 'inbxify' : '', linksClosed, unconfirmed: unconfirmed.concat(log.unconfirmed.map(k => 'log:' + k)) };
 }
 async function closeOtherLinks(run, adId, shape, action, note, exceptId) {
@@ -3101,6 +3153,7 @@ async function withdrawApproval(run, b) {                            // v1.3.17 
     await closeKids(run, r.id, RV_STATUS.withdrawn).catch(e => run.warn('The email is taken back, but its client link could not be closed: ' + e.message));   // v1.3.28
     r.data.items.filter(it => it.adId !== b.adId).forEach(it => otherAds.push({ adId: it.adId, shape: it.shape, name: it.name || '' }));
   }
+  await jobSyncAds(run, [b.adId].concat(otherAds.map(o => o.adId)), 'saved');   // v1.3.52
   return { ok: true, links: open.length, otherAds, unconfirmed };
 }
 async function doneRequest(run, id, b) {
@@ -3215,6 +3268,7 @@ async function reviewAnswer(run, token, b) {
   const w = await patchReview(run, r.id, { [RV.data]: JSON.stringify(data), [RV.status]: await run.optId(coll, RV.status, RV_STATUS.answered) });
   let notify = null;
   if (r.data.parent) notify = await tellPublisher(run, r, items, name).catch(e => { run.warn('The answer is saved, but the publisher was not emailed: ' + ((e && e.message) || e)); return { sent: false, error: (e && e.message) || String(e) }; });
+  await jobSyncAds(run, items.filter(i => i.answer).map(i => i.adId), 'answered');   // v1.3.52
   return { ok: true, answered: items.filter(i => i.answer).length, notify, unconfirmed: w.unconfirmed };
 }
 // v1.3.28 · the client answered on a link the publisher made from his approval link: email him his own link back
@@ -3499,6 +3553,7 @@ async function sendApproval(run, b) {
     await patchReview(run, row.id, { [RV.status]: await run.optId(coll, RV.status, RV_STATUS.expired) }).catch(x => run.warn('The unsent link row ' + row.id + ' could not be closed: ' + x.message));
     throw e;
   }
+  if (!test) await jobSyncAds(run, items.map(i => i.adId), 'out');   // v1.3.52
   return { ok: true, reviewId: row.id, link, sentTo, sentToName: pub.person, test, until: expires.toISOString(), mailId: mail.id, subject, unconfirmed: row.unconfirmed };
 }
 async function approvalDraft(run, b) {                                // v1.3.10 · preview only: nothing is read from ADS, written or sent
