@@ -1,7 +1,13 @@
-// ix-prospect-v1.0.4.js
+// ix-prospect-v1.0.5.js
 // ============================================================
 // INBXIFY — ix-prospect: Quill Prospecting's store (Vendor lists, Zip groups).
 //
+// v1.0.5 (8 Dec 2026, Quill Prospecting S1): RENAME A GROUP; CHANGE TOWNS INSIDE A GROUP.
+//   · POST /vl/groups/<id>/update { name?, towns?: [{ z, r, t }] } renames the group and/or sets the town on the
+//     group's rows with that zip and route. Each town set is also kept in route_towns (as POST /vl/route-towns), so
+//     Find zips and later uploads show it. Answers the group as stored.
+//
+// v1.0.4 header follows.
 // v1.0.4 (8 Dec 2026, Quill Prospecting S1): A LIST'S ROWS COME BACK IN ONE FIXED ORDER.
 //   GET /vl/lists/<id>/rows orders by zip, route and then the row's storage order (rowid), so two rows with the same
 //   zip and route always come back in the same place. Quill keeps a list's ticks by place (quill-prospecting v1.0.5).
@@ -66,6 +72,7 @@
 //     GET  /vl/lists/<id>/rows             { rows: [[zip, town, route, avails], …] } zip order
 //     GET  /vl/groups                      { groups[] } newest first
 //     POST /vl/groups                      { name, listId, picks: [{z, t, r, a}] } -> totals worked out here
+//     POST /vl/groups/<id>/update          { name?, towns?:[{z,r,t}] } rename; set towns on rows (v1.0.5)
 //     POST /vl/groups/<id>/add             { picks } adds rows; a zip and route already in it is skipped (v1.0.3)
 //     POST /vl/groups/<id>/delete
 //   Numbers count only when D1 says they were written (TOAST-TRUTH): each write answers what was stored.
@@ -78,7 +85,7 @@
 //   HARDCODING (provisional): HC-P-QPR1-1 the allowed origin default; HC-P-QPR1-2 the 25% pre-hygiene cut default;
 //   HC-P-QPR1-3 the 2,000-rows-per-call and 20-rows-per-statement limits (D1's 100 bound values per statement).
 
-const VERSION = '1.0.4';
+const VERSION = '1.0.5';
 const MAX_ROWS_PER_CALL = 2000;   // HC-P-QPR1-3
 const ROWS_PER_STMT = 20;         // HC-P-QPR1-3 (4 values a row; D1 allows 100 per statement)
 
@@ -128,6 +135,7 @@ export default {
         if (p.length === 2 && M === 'GET') return out(await groups(db));
         if (p.length === 2 && M === 'POST') return out(await createGroup(db, await body(request), who, cfg));
         if (p[3] === 'delete' && M === 'POST') return out(await deleteGroup(db, p[2]));
+        if (p[3] === 'update' && M === 'POST') return out(await updateGroup(db, p[2], await body(request), who));   // v1.0.5
         if (p[3] === 'add' && M === 'POST') return out(await addToGroup(db, p[2], await body(request), cfg));   // v1.0.3
       }
       return out({ ok: false, error: 'Unknown route.' }, 404);
@@ -321,6 +329,29 @@ async function addToGroup(db, id, b, cfg) {
   }
   const row = await db.prepare('SELECT * FROM zip_groups WHERE id = ?').bind(id).first();
   return { ok: true, group: groupOut(row), added: add.length, skipped: incoming.length - add.length };
+}
+
+// v1.0.5: rename, and set towns on rows of a group.
+async function updateGroup(db, id, b, who) {
+  if (!/^G[0-9a-z]{4,40}$/.test(id || '')) throw httpErr(400, 'That is not a group id.');
+  const G = await db.prepare('SELECT * FROM zip_groups WHERE id = ?').bind(id).first();
+  if (!G) throw httpErr(404, 'No such group.');
+  const name = b.name == null ? G.name : str(b.name, 120);
+  if (!name) throw httpErr(400, 'Name the group.');
+  let picks = [];
+  try { picks = JSON.parse(G.picks || '[]'); } catch (e) { picks = []; }
+  const towns = (Array.isArray(b.towns) ? b.towns : []).slice(0, 5000).map(x => ({ z: String(x && x.z || '').replace(/\D/g, ''), r: str(x && x.r, 12).toUpperCase(), t: str(x && x.t, 80) }))
+    .filter(x => x.z.length === 5 && x.t);
+  const want = {}; towns.forEach(x => { want[x.z + '|' + x.r] = x.t; });
+  picks = picks.map(p => { const k = p.z + '|' + (p.r || ''); return want[k] ? Object.assign({}, p, { t: want[k] }) : p; })
+    .sort((x, y) => (x.t + x.z + x.r).localeCompare(y.t + y.z + y.r));
+  const now = new Date().toISOString();
+  const stmts = [db.prepare('UPDATE zip_groups SET name = ?, picks = ? WHERE id = ?').bind(name, JSON.stringify(picks), id)];
+  towns.forEach(x => stmts.push(db.prepare('INSERT INTO route_towns (zip, route, town, set_at, set_by) VALUES (?, ?, ?, ?, ?) ' +
+    'ON CONFLICT (zip, route) DO UPDATE SET town = excluded.town, set_at = excluded.set_at, set_by = excluded.set_by').bind(x.z, x.r, x.t, now, who)));
+  await db.batch(stmts);
+  const row = await db.prepare('SELECT * FROM zip_groups WHERE id = ?').bind(id).first();
+  return { ok: true, group: groupOut(row), townsSet: towns.length };
 }
 
 async function deleteGroup(db, id) {

@@ -1,7 +1,15 @@
-// quill-prospecting-v1.0.6.js
+// quill-prospecting-v1.0.7.js
 // ============================================================
 // INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Zip groups; Prospects not built yet)
 //
+// v1.0.7 (8 Dec 2026, Quill Prospecting S1) — RENAME A GROUP; CHANGE TOWNS IN GROUPS.
+//   Jeff, 8 Dec: on Groups, after opening a group, rename it, and change towns there.
+//   · Rename group (link beside Copy as text): the name becomes a gold-bordered field with Save and Cancel.
+//   · Click a town in an opened group: on a town row it changes every row of that town in the group; on an opened
+//     zip row, that row only. Save / Cancel, Enter / Esc. ix-prospect v1.0.5 POST /vl/groups/<id>/update stores it on
+//     the group and in route_towns, so Find zips shows it too.
+//
+// v1.0.6 header follows.
 // v1.0.6 (8 Dec 2026, Quill Prospecting S1) — AN OPENED GROUP SHOWS ONE ROW PER TOWN, WITH A CHEVRON.
 //   Jeff, 8 Dec: the town subtotals and the rows under them read as repeated (Harrington Park's one zip showed twice);
 //   routes will be unusual, so use chevrons to expand and contract.
@@ -78,7 +86,7 @@
 //   · GROUPS: every saved group, its totals, its zips when opened, Copy as text, Delete (asks twice).
 //   · Pre-hygiene counts are cut by ix-prospect's preCut (default 25%) for actual available.
 //   · ⓘ on the title row (IxInfo.badge).
-//   Companion CSS: quill-prospecting-v1.0.6.css (with quill-performance-v1.2.0.css for the sub-tabs, status, table).
+//   Companion CSS: quill-prospecting-v1.0.7.css (with quill-performance-v1.2.0.css for the sub-tabs, status, table).
 //   Excel files are read with SheetJS 0.18.5, loaded from cdnjs only when an Excel file is dropped.
 //   HARDCODING (provisional): HC-P-QPR1-4 the ix-prospect address default (QUILL_CONFIG.prospectUrl overrides);
 //   HC-P-QPR1-5 the column-guess patterns and the zip-state ranges (stateOf); HC-P-QPR1-6 the SheetJS address;
@@ -86,7 +94,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.6.js', VERSION = '1.0.6';
+  var FILE = 'quill-prospecting-v1.0.7.js', VERSION = '1.0.7';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -207,7 +215,7 @@
         { name: 'ix-prospect POST /vl/lists …/rows …/done', note: 'upload: the list, its rows 2,000 at a time, then the totals' },
         { name: 'ix-members /whoami', note: 'ix-prospect checks the login is staff' } ],
       heading: 'Pathways',
-      companions: 'quill-prospecting-v1.0.6.css · ix-prospect v1.0.4 · quill-home v2.0.5 · quill-performance-v1.2.0.css (tabs, table) · ps-shell-v1.0.3.css · ix-info v1.0.2'
+      companions: 'quill-prospecting-v1.0.7.css · ix-prospect v1.0.5 · quill-home v2.0.5 · quill-performance-v1.2.0.css (tabs, table) · ps-shell-v1.0.3.css · ix-info v1.0.2'
     });
   }
 
@@ -265,11 +273,11 @@
             var mine = picks.filter(function (p) { return (p.t || '') === x.t; }), one = mine.length === 1, k = G.id + '|' + x.t, op = !one && !!S.openTowns[k];
             var nz = Object.keys(x.zs).length;
             var zr = one ? esc(mine[0].z) + ' · ' + esc(mine[0].r || 'Whole zip') : nz + (nz === 1 ? ' zip' : ' zips') + (x.r ? ' · ' + x.r + (x.r === 1 ? ' route' : ' routes') : '');
-            return '<tr class="qpf-sub qpr-bytown' + (one ? '' : ' qpr-tgo') + (op ? ' op' : '') + '"' + (one ? '' : ' data-town="' + esc(k) + '"') + '><td>' + esc(x.t || 'No town') + '</td><td>' + zr +
+            return '<tr class="qpf-sub qpr-bytown' + (one ? '' : ' qpr-tgo') + (op ? ' op' : '') + '"' + (one ? '' : ' data-town="' + esc(k) + '"') + '><td class="qpr-gtown" data-gid="' + esc(G.id) + '" data-gt="' + esc(x.t) + '" title="Click to change this town">' + esc(x.t || 'No town') + '<span class="qpr-pen">✎</span></td><td>' + zr +
               '</td><td></td><td></td><td class="n">' + fmt(x.a) + '</td><td class="n">' + fmt(x.act) + '</td><td></td><td class="chev">' + (one ? '' : '<i></i>') + '</td></tr>' +
-              (op ? mine.map(function (p) { return '<tr class="qpf-sub qpr-pk"><td>' + esc(p.z) + '</td><td>' + esc(p.r || 'Whole zip') + '</td><td></td><td></td><td class="n">' + fmt(p.a) + '</td><td class="n">' + fmt(actualOf(p.a, G.pre)) + '</td><td></td><td></td></tr>'; }).join('') : '');
+              (op ? mine.map(function (p) { return '<tr class="qpf-sub qpr-pk"><td class="qpr-gtown" data-gid="' + esc(G.id) + '" data-gz="' + esc(p.z) + '" data-gr="' + esc(p.r || '') + '" data-gt0="' + esc(p.t) + '" title="Click to change the town for this row">' + esc(p.z) + ' · ' + esc(p.t) + '<span class="qpr-pen">✎</span></td><td>' + esc(p.r || 'Whole zip') + '</td><td></td><td></td><td class="n">' + fmt(p.a) + '</td><td class="n">' + fmt(actualOf(p.a, G.pre)) + '</td><td></td><td></td></tr>'; }).join('') : '');
           }).join('') +
-          '<tr class="qpf-sub"><td colspan="8"><a class="qpr-lk" data-copy="' + esc(G.id) + '">Copy as text</a><span class="qpr-gap"></span><a class="qpr-lk red" data-del-group="' + esc(G.id) + '">Delete this group</a></td></tr>' : '');
+          '<tr class="qpf-sub"><td colspan="8" class="qpr-gfoot"><a class="qpr-lk" data-rename="' + esc(G.id) + '">Rename group</a><span class="qpr-gap"></span><a class="qpr-lk" data-copy="' + esc(G.id) + '">Copy as text</a><span class="qpr-gap"></span><a class="qpr-lk red" data-del-group="' + esc(G.id) + '">Delete this group</a></td></tr>' : '');
     }).join('');
     return '<div class="qpf-tool"><span class="qpf-lab">Zips you ticked and saved under a name, such as a prospect title. Numbers are kept as they were when saved.</span></div>' +
       '<div class="qpf-tbl"><table class="qpf-t">' + colg([0, 320, 70, 70, 120, 130, 110, 36]) +
@@ -372,6 +380,42 @@
     saveTicks();
   }
 
+  // v1.0.7: rename a group; change towns inside a group.
+  function groupById(id) { for (var i = 0; i < S.groups.length; i++) if (S.groups[i].id === id) return S.groups[i]; return null; }
+  function updateGroup(id, body, okText) {
+    return call('/vl/groups/' + id + '/update', body).then(function (j) {
+      S.groups = S.groups.map(function (G) { return G.id === j.group.id ? j.group : G; });
+      (body.towns || []).forEach(function (x) { S.rt[x.z + '|' + x.r] = x.t; });
+      note(okText(j.group)); paintView();
+    }, function (e) { note('Nothing was changed: ' + esc((e && e.message) || e), true); paintView(); });
+  }
+  function renameGroup(a) {
+    var G = groupById(a.getAttribute('data-rename')); if (!G) return;
+    var td = a.closest('td');
+    td.innerHTML = '<input class="qpr-tin qpr-tin-w" value="' + esc(G.name) + '" data-gid="' + esc(G.id) + '"><a class="qpr-lk" data-rsave>Save</a><a class="qpr-lk" data-gcx>Cancel</a>';
+    var i = td.querySelector('input'); i.focus(); i.select();
+    i.addEventListener('keydown', function (e) { if (e.key === 'Enter') saveRename(td); if (e.key === 'Escape') paintView(); });
+  }
+  function saveRename(td) {
+    var i = td.querySelector('input'), v = i.value.trim(); if (!v) { i.focus(); return; }
+    updateGroup(i.getAttribute('data-gid'), { name: v }, function (G) { return 'Group renamed to <b>' + esc(G.name) + '</b>.'; });
+  }
+  function editGroupTown(td) {
+    var cur = td.hasAttribute('data-gt') ? td.getAttribute('data-gt') : td.getAttribute('data-gt0');
+    td.innerHTML = '<input class="qpr-tin" value="' + esc(cur) + '"><a class="qpr-lk" data-gsave>Save</a><a class="qpr-lk" data-gcx>Cancel</a>';
+    var i = td.querySelector('input'); i.focus(); i.select();
+    i.addEventListener('keydown', function (e) { if (e.key === 'Enter') saveGroupTown(td); if (e.key === 'Escape') paintView(); });
+  }
+  function saveGroupTown(td) {
+    var v = td.querySelector('input').value.trim(); if (!v) { td.querySelector('input').focus(); return; }
+    var G = groupById(td.getAttribute('data-gid')); if (!G) return;
+    var picks = td.hasAttribute('data-gt')
+      ? G.picks.filter(function (p) { return (p.t || '') === td.getAttribute('data-gt'); })
+      : G.picks.filter(function (p) { return p.z === td.getAttribute('data-gz') && (p.r || '') === td.getAttribute('data-gr'); });
+    var towns = picks.map(function (p) { return { z: p.z, r: p.r || '', t: v }; });
+    updateGroup(G.id, { towns: towns }, function (g) { return 'Town set to <b>' + esc(v) + '</b> on ' + towns.length + (towns.length === 1 ? ' row' : ' rows') + ' of ' + esc(g.name) + '.'; });
+  }
+
   function addToGroup(btn) {                                                                       // v1.0.4
     var gid = $('qpr-padd').value; if (!gid) return;
     var rs = Object.keys(S.F.picked).map(function (k) { var r = S.F.picked[k]; return { z: r[0], t: townShown(r), r: r[2] || '', a: r[3] }; });
@@ -419,6 +463,12 @@
     var cp = t.closest('[data-copy]'); if (cp) { copyGroup(cp); return; }
     var pg = t.closest('[data-pg]'); if (pg) { S.F.page += +pg.getAttribute('data-pg'); drawFindRows(); return; }
     var li = t.closest('tr[data-list]'); if (li) { var id = li.getAttribute('data-list'); S.openList = S.openList === id ? '' : id; paintView(); return; }
+    var gt = t.closest('td.qpr-gtown'); if (gt && !t.closest('.qpr-tin,[data-gsave],[data-gcx]')) { editGroupTown(gt); return; }   // v1.0.7
+    if (t.closest('[data-gsave]')) { saveGroupTown(t.closest('td')); return; }
+    var rn = t.closest('[data-rename]'); if (rn) { renameGroup(rn); return; }
+    if (t.closest('[data-rsave]')) { saveRename(t.closest('td')); return; }
+    if (t.closest('[data-gcx]')) { paintView(); return; }
+    if (t.closest('.qpr-tin')) return;
     var tw = t.closest('tr[data-town]'); if (tw) { var tk = tw.getAttribute('data-town'); if (S.openTowns[tk]) delete S.openTowns[tk]; else S.openTowns[tk] = true; paintView(); return; }   // v1.0.6
     var gr = t.closest('tr[data-group]'); if (gr) { var gid = gr.getAttribute('data-group'); S.openGroup = S.openGroup === gid ? '' : gid; paintView(); return; }
     var tc = t.closest('td.qpr-town'); if (tc && !t.closest('.qpr-tin,[data-tsave],[data-tcx]')) { editTown(tc); return; }   // v1.0.3
