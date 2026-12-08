@@ -1,5 +1,6 @@
-/* quill-prospecting-v1.0.5.css
-   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups). Companion to quill-prospecting-v1.0.5.js.
+/* quill-prospecting-v1.0.6.css
+   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups). Companion to quill-prospecting-v1.0.6.js.
+   v1.0.6 (8 Dec 2026): town rows in an opened group open with a chevron (.qpr-tgo); their zip rows indented 40 px (.qpr-pk).
    v1.0.5 (8 Dec 2026): Find zips step 1 band (.qpr-step1, picker 520 px) 28 px above a separate rounded search bar
    (.qpr-srch, 40 px high, magnifier). The search box is no longer 420 px.
    v1.0.4 (8 Dec 2026): Add to group on the dark bar (.qpr-addsel 230 px, .qpr-or); Add to group button 130 px.
@@ -111,3 +112,10 @@
 .qpr .qpr-srch .qpr-search{flex:1;width:auto;height:40px;padding:0 14px 0 36px;font-size:13px;border:1px solid var(--ps-rule-soft);border-radius:20px;
   background:#F4F1EA url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235A5E66' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E") 12px center no-repeat}
 .qpr .qpr-srch .qpr-search:focus{background-color:var(--ps-paper)}
+
+/* v1.0.6: town rows open and close */
+.qpr .qpf-t tr.qpr-tgo{cursor:pointer}
+.qpr .qpf-t tr.qpr-tgo:hover td{background:var(--ps-row-hover)}
+.qpr .qpf-t tr.qpr-tgo.op .chev i{transform:rotate(45deg)}
+.qpr .qpf-t tr.qpr-pk td{font-weight:400}
+.qpr .qpf-t tr.qpr-pk td:first-child{padding-left:40px}

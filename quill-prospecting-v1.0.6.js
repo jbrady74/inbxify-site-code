@@ -1,7 +1,16 @@
-// quill-prospecting-v1.0.5.js
+// quill-prospecting-v1.0.6.js
 // ============================================================
 // INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Zip groups; Prospects not built yet)
 //
+// v1.0.6 (8 Dec 2026, Quill Prospecting S1) — AN OPENED GROUP SHOWS ONE ROW PER TOWN, WITH A CHEVRON.
+//   Jeff, 8 Dec: the town subtotals and the rows under them read as repeated (Harrington Park's one zip showed twice);
+//   routes will be unusual, so use chevrons to expand and contract.
+//   · An opened group lists one row per town: zips (or the zip itself when the town has one row), routes, avails,
+//     actual available. A town with more than one row has the chevron at the far right; clicking the row opens its
+//     zips and routes under it (indented), clicking again closes it. A one-row town has no chevron and no repeat.
+//   · Towns open closed.
+//
+// v1.0.5 header follows.
 // v1.0.5 (8 Dec 2026, Quill Prospecting S1) — THE LIST PICKER ON ITS OWN ROW; TICKS ARE NEVER THROWN AWAY.
 //   Jeff, 8 Dec: reaching for the search box he changed the list by mistake, and every tick was cleared.
 //   · Find zips: step 1 "Vendor list" is its own white band (picker 520 px, gold border once chosen, no "Choose a list"
@@ -69,7 +78,7 @@
 //   · GROUPS: every saved group, its totals, its zips when opened, Copy as text, Delete (asks twice).
 //   · Pre-hygiene counts are cut by ix-prospect's preCut (default 25%) for actual available.
 //   · ⓘ on the title row (IxInfo.badge).
-//   Companion CSS: quill-prospecting-v1.0.5.css (with quill-performance-v1.2.0.css for the sub-tabs, status, table).
+//   Companion CSS: quill-prospecting-v1.0.6.css (with quill-performance-v1.2.0.css for the sub-tabs, status, table).
 //   Excel files are read with SheetJS 0.18.5, loaded from cdnjs only when an Excel file is dropped.
 //   HARDCODING (provisional): HC-P-QPR1-4 the ix-prospect address default (QUILL_CONFIG.prospectUrl overrides);
 //   HC-P-QPR1-5 the column-guess patterns and the zip-state ranges (stateOf); HC-P-QPR1-6 the SheetJS address;
@@ -77,7 +86,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.5.js', VERSION = '1.0.5';
+  var FILE = 'quill-prospecting-v1.0.6.js', VERSION = '1.0.6';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -94,7 +103,7 @@
   };
 
   var S = { el: null, api: null, sub: 'lists', meta: { vendors: [], audiences: [], preCut: 0.25 }, lists: [], groups: [], rows: {},
-    openList: '', openGroup: '', rt: {}, loading: false, error: '', note: '', noteBad: false,
+    openList: '', openGroup: '', openTowns: {}, rt: {}, loading: false, error: '', note: '', noteBad: false,
     F: { list: '', q: '', page: 0, picked: {}, shown: [], byList: {}, restored: {} } };
   var IMP = null;
 
@@ -198,7 +207,7 @@
         { name: 'ix-prospect POST /vl/lists …/rows …/done', note: 'upload: the list, its rows 2,000 at a time, then the totals' },
         { name: 'ix-members /whoami', note: 'ix-prospect checks the login is staff' } ],
       heading: 'Pathways',
-      companions: 'quill-prospecting-v1.0.5.css · ix-prospect v1.0.4 · quill-home v2.0.5 · quill-performance-v1.2.0.css (tabs, table) · ps-shell-v1.0.3.css · ix-info v1.0.2'
+      companions: 'quill-prospecting-v1.0.6.css · ix-prospect v1.0.4 · quill-home v2.0.5 · quill-performance-v1.2.0.css (tabs, table) · ps-shell-v1.0.3.css · ix-info v1.0.2'
     });
   }
 
@@ -252,10 +261,14 @@
         '<td class="n">' + picks.filter(function (p) { return p.r; }).length + '</td><td class="n b">' + fmt(G.avails) + '</td><td class="n qpr-good">' + fmt(G.actual) + '</td>' +
         '<td>' + day(G.saved) + '</td><td class="chev"><i></i></td></tr>' +
         (op ? '<tr class="qpf-subh"><td>Town</td><td>Zip · carrier route</td><td></td><td></td><td class="n">Email avails</td><td class="n">Actual available</td><td></td><td></td></tr>' +
-          byTown(picks, G.pre).map(function (x) { var nz = Object.keys(x.zs).length;                                  // v1.0.3: per town
-            return '<tr class="qpf-sub qpr-bytown"><td>' + esc(x.t || 'No town') + '</td><td>' + nz + (nz === 1 ? ' zip' : ' zips') + (x.r ? ' · ' + x.r + (x.r === 1 ? ' route' : ' routes') : '') +
-              '</td><td></td><td></td><td class="n">' + fmt(x.a) + '</td><td class="n">' + fmt(x.act) + '</td><td></td><td></td></tr>'; }).join('') +
-          picks.map(function (p) { return '<tr class="qpf-sub"><td>' + esc(p.t) + '</td><td>' + esc(p.z) + ' · ' + esc(p.r || 'Whole zip') + '</td><td></td><td></td><td class="n">' + fmt(p.a) + '</td><td class="n">' + fmt(actualOf(p.a, G.pre)) + '</td><td></td><td></td></tr>'; }).join('') +
+          byTown(picks, G.pre).map(function (x) {                                                     // v1.0.6: one row per town
+            var mine = picks.filter(function (p) { return (p.t || '') === x.t; }), one = mine.length === 1, k = G.id + '|' + x.t, op = !one && !!S.openTowns[k];
+            var nz = Object.keys(x.zs).length;
+            var zr = one ? esc(mine[0].z) + ' · ' + esc(mine[0].r || 'Whole zip') : nz + (nz === 1 ? ' zip' : ' zips') + (x.r ? ' · ' + x.r + (x.r === 1 ? ' route' : ' routes') : '');
+            return '<tr class="qpf-sub qpr-bytown' + (one ? '' : ' qpr-tgo') + (op ? ' op' : '') + '"' + (one ? '' : ' data-town="' + esc(k) + '"') + '><td>' + esc(x.t || 'No town') + '</td><td>' + zr +
+              '</td><td></td><td></td><td class="n">' + fmt(x.a) + '</td><td class="n">' + fmt(x.act) + '</td><td></td><td class="chev">' + (one ? '' : '<i></i>') + '</td></tr>' +
+              (op ? mine.map(function (p) { return '<tr class="qpf-sub qpr-pk"><td>' + esc(p.z) + '</td><td>' + esc(p.r || 'Whole zip') + '</td><td></td><td></td><td class="n">' + fmt(p.a) + '</td><td class="n">' + fmt(actualOf(p.a, G.pre)) + '</td><td></td><td></td></tr>'; }).join('') : '');
+          }).join('') +
           '<tr class="qpf-sub"><td colspan="8"><a class="qpr-lk" data-copy="' + esc(G.id) + '">Copy as text</a><span class="qpr-gap"></span><a class="qpr-lk red" data-del-group="' + esc(G.id) + '">Delete this group</a></td></tr>' : '');
     }).join('');
     return '<div class="qpf-tool"><span class="qpf-lab">Zips you ticked and saved under a name, such as a prospect title. Numbers are kept as they were when saved.</span></div>' +
@@ -406,6 +419,7 @@
     var cp = t.closest('[data-copy]'); if (cp) { copyGroup(cp); return; }
     var pg = t.closest('[data-pg]'); if (pg) { S.F.page += +pg.getAttribute('data-pg'); drawFindRows(); return; }
     var li = t.closest('tr[data-list]'); if (li) { var id = li.getAttribute('data-list'); S.openList = S.openList === id ? '' : id; paintView(); return; }
+    var tw = t.closest('tr[data-town]'); if (tw) { var tk = tw.getAttribute('data-town'); if (S.openTowns[tk]) delete S.openTowns[tk]; else S.openTowns[tk] = true; paintView(); return; }   // v1.0.6
     var gr = t.closest('tr[data-group]'); if (gr) { var gid = gr.getAttribute('data-group'); S.openGroup = S.openGroup === gid ? '' : gid; paintView(); return; }
     var tc = t.closest('td.qpr-town'); if (tc && !t.closest('.qpr-tin,[data-tsave],[data-tcx]')) { editTown(tc); return; }   // v1.0.3
     if (t.closest('[data-tsave]')) { saveTown(t.closest('td')); return; }
