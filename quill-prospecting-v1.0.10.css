@@ -1,5 +1,6 @@
-/* quill-prospecting-v1.0.9.css
-   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups). Companion to quill-prospecting-v1.0.8.js.
+/* quill-prospecting-v1.0.10.css
+   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups). Companion to quill-prospecting-v1.0.9.js.
+   v1.0.10 (8 Dec 2026): opened list row has two columns (Remove moved to the ⋯ menu); list ⋯ menu 220 px wide.
    v1.0.9 (8 Dec 2026): dark bar second line and Show ticked only (150 px); lit new rows; group Add box (560 px) and
    offered rows; × remove; ⋯ menu (170 px).
    v1.0.8 (8 Dec 2026): the town pencil sits at the cell's right edge, 24 px clear of the name (Jeff: too close).
@@ -163,3 +164,7 @@
 .qpr .qpr-menu button:hover{background:var(--ps-row-hover)}
 .qpr .qpr-menu button.red{color:var(--ps-red-deep)}
 .qpr .qpf-t td.qpr-gname{overflow:visible}
+
+/* v1.0.10: list rows use the ⋯ menu; the opened row has two columns */
+.qpr .qpr-sub{grid-template-columns:1.3fr 1fr}
+.qpr .qpf-t td.qpr-mcell .qpr-menu{width:220px}
