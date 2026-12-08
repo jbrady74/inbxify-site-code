@@ -1,5 +1,7 @@
-/* quill-prospecting-v1.0.8.css
-   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups). Companion to quill-prospecting-v1.0.7.js.
+/* quill-prospecting-v1.0.9.css
+   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups). Companion to quill-prospecting-v1.0.8.js.
+   v1.0.9 (8 Dec 2026): dark bar second line and Show ticked only (150 px); lit new rows; group Add box (560 px) and
+   offered rows; × remove; ⋯ menu (170 px).
    v1.0.8 (8 Dec 2026): the town pencil sits at the cell's right edge, 24 px clear of the name (Jeff: too close).
    v1.0.7 (8 Dec 2026): editable towns and group name in Groups (.qpr-gtown; rename field 320 px .qpr-tin-w).
    v1.0.6 (8 Dec 2026): town rows in an opened group open with a chevron (.qpr-tgo); their zip rows indented 40 px (.qpr-pk).
@@ -127,3 +129,37 @@
 .qpr .qpf-t tr:hover td.qpr-gtown .qpr-pen{opacity:1}
 .qpr .qpr-tin.qpr-tin-w{width:320px}
 .qpr .qpf-t td.qpr-gtown a.qpr-lk,.qpr .qpf-t td.qpr-gfoot a.qpr-lk{margin-right:8px}
+
+/* v1.0.9: dark bar second line */
+.qpr .qpr-pick{flex-wrap:wrap;row-gap:10px}
+.qpr .qpr-row2{flex:0 0 100%;display:flex;align-items:center;gap:14px;font-size:12px;opacity:.9;border-top:1px solid rgba(255,255,255,.15);padding-top:8px;white-space:nowrap;overflow:hidden}
+.qpr .qpr-row2 .qpr-tw{flex:1;overflow:hidden;text-overflow:ellipsis}
+.qpr .qpr-row2 button{flex:0 0 150px;width:150px;height:24px;background:none;border:1px solid rgba(255,255,255,.4);color:var(--ps-ground);border-radius:12px;font:600 11px var(--ps-sans);cursor:pointer}
+.qpr .qpr-row2 button[aria-pressed="true"]{background:var(--ps-ground);color:var(--ps-ink)}
+/* lit rows */
+.qpr .qpf-t tr.qpr-new td{background:#FFF4D6!important}
+/* Add box in an opened group */
+.qpr .qpr-gadd{display:flex;align-items:center;gap:12px;padding:10px 16px 6px}
+.qpr .qpr-gadd input{width:560px;height:32px;box-sizing:border-box;padding:0 12px 0 32px;border:1px solid var(--ps-rule);border-radius:16px;font:13px var(--ps-sans);color:var(--ps-ink);
+  background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235A5E66' stroke-width='2.4'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E") 11px center no-repeat}
+.qpr .qpr-gadd input:focus{outline:none;border-color:var(--ix-changed-border,#C4A35A)}
+.qpr .qpr-sugg{margin:0 16px 10px;max-width:760px;background:#fff;border:1px solid var(--ps-rule-soft)}
+.qpr .qpr-sugg:empty{display:none}
+.qpr .qpr-sg{display:grid;grid-template-columns:1fr 70px 90px 90px 60px;align-items:center;gap:8px;width:100%;height:30px;padding:0 12px;border:0;border-bottom:1px solid var(--ps-rule-soft);background:none;text-align:left;font:12px var(--ps-sans);color:var(--ps-ink);cursor:pointer}
+.qpr .qpr-sg:hover{background:var(--ps-blue-pale)}
+.qpr .qpr-sg .a{text-align:right;font-variant-numeric:tabular-nums}
+.qpr .qpr-sg b{text-align:right;color:var(--ps-blue-text);font-weight:600}
+.qpr .qpr-sgmsg{padding:7px 12px;font-size:12px;color:var(--ps-muted)}
+/* remove */
+.qpr .qpr-rm{background:none;border:0;color:var(--ps-muted);font-size:15px;line-height:1;cursor:pointer;padding:2px 4px;opacity:0}
+.qpr .qpf-t tr:hover .qpr-rm,.qpr .qpr-rm.sure{opacity:1}
+.qpr .qpr-rm.sure{font:600 11px var(--ps-sans);color:var(--ps-red-deep)}
+/* the ⋯ menu */
+.qpr .qpf-t td.qpr-mcell{position:relative;overflow:visible;padding:0;text-align:center}
+.qpr .qpr-mbtn{background:none;border:0;font-size:17px;line-height:1;color:var(--ps-muted);cursor:pointer;padding:2px 8px;border-radius:2px}
+.qpr .qpr-mbtn:hover{background:var(--ps-rule-soft)}
+.qpr .qpr-menu{position:absolute;right:0;top:100%;z-index:30;width:170px;background:#fff;border:1px solid var(--ps-rule);box-shadow:0 10px 24px rgba(34,37,43,.16);padding:4px 0;text-align:left}
+.qpr .qpr-menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:8px 14px;font:13px var(--ps-sans);color:var(--ps-ink);cursor:pointer}
+.qpr .qpr-menu button:hover{background:var(--ps-row-hover)}
+.qpr .qpr-menu button.red{color:var(--ps-red-deep)}
+.qpr .qpf-t td.qpr-gname{overflow:visible}
