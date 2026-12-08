@@ -1,5 +1,7 @@
-/* quill-prospecting-v1.0.11.css
+/* quill-prospecting-v1.0.12.css
    INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups). Companion to quill-prospecting-v1.0.10.js.
+   v1.0.12 (8 Dec 2026): ⋯ menu items are square, full-width rows (Jeff: no oval). The site's general button style
+   rounded them into pills, so the hover shading showed as an oval. Corners, shadow and outline are reset here.
    v1.0.11 (8 Dec 2026): ⋯ menus 240 px; items never wrap or spill; delete confirm block with a padded red Delete
    button (90 × 30 px) and a Cancel link.
    v1.0.10 (8 Dec 2026): opened list row has two columns (Remove moved to the ⋯ menu); list ⋯ menu 220 px wide.
@@ -181,3 +183,9 @@
   background:var(--ps-red-deep,#B42318);border:1px solid var(--ps-red-deep,#B42318);border-radius:2px;color:#fff;font:600 12px var(--ps-sans);cursor:pointer}
 .qpr .qpr-menu .qpr-mconfirm button.qpr-mdel:hover{filter:brightness(.92);background:var(--ps-red-deep,#B42318)}
 .qpr .qpr-menu .qpr-mconfirm button.qpr-mdel:disabled{opacity:.6;cursor:default}
+
+/* v1.0.12: menu items are plain square rows, hover runs edge to edge */
+.qpr .qpr-menu > button,.qpr .qpr-menu > button:hover,.qpr .qpr-menu > button:focus{border-radius:0!important;box-shadow:none!important;outline:none;margin:0;width:100%}
+.qpr .qpr-menu > button:hover{background:var(--ps-row-hover,#F6F2EA)!important}
+.qpr .qpr-menu > button:focus-visible{background:var(--ps-row-hover,#F6F2EA)!important}
+.qpr .qpr-menu{border-radius:0}
