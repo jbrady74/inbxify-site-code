@@ -1,6 +1,16 @@
 /* ============================================================================
-   ta-default-layout-v1.0.18.css
+   ta-default-layout-v1.0.19.css
    INBXIFY · T-A Studio · Default Layout tab  (Workstream K-2)
+
+   v1.0.19 — The colour wash shows (8 Dec 2026). On the TITLES-ADMIN
+             Template, title-admin-page-design's wildcard
+             `section.publisher-wrapper *` sets background-color with
+             !important at (0,1,1), so v1.0.18's washes, palette icons and
+             key swatches drew white (edges and ink came through: the
+             wildcard touches backgrounds only). Every background in the
+             v1.0.18 kind block now carries !important; each selector is
+             (0,2,0) or more, so it beats the wildcard. Nothing else
+             changed. Pairs with JS v1.0.23 (unchanged).
 
    v1.0.18 — Tile colours by kind (8 Dec 2026). Pairs with JS v1.0.23.
              1 · .tdl-k-<kind> on a tile, a group frame, a palette icon and
@@ -315,12 +325,12 @@
 [data-tdl-root] .tdl-k-article{--tdl-k:#4A6593;--tdl-ki:#2C3E5C;--tdl-kw:#EDF1F7;--tdl-kl:#CBD5E6}
 
 /* palette icon */
-[data-tdl-root] .tdl-pl-ico[class*="tdl-k-"]{background:var(--tdl-k)}
+[data-tdl-root] .tdl-pl-ico[class*="tdl-k-"]{background:var(--tdl-k) !important}
 
 /* a coloured tile */
-[data-tdl-root] .tdl-blk[class*="tdl-k-"]{border-left:6px solid var(--tdl-k);background:var(--tdl-kw)}
+[data-tdl-root] .tdl-blk[class*="tdl-k-"]{border-left:6px solid var(--tdl-k);background:var(--tdl-kw) !important}
 [data-tdl-root] .tdl-blk.tdl-k-spacing{border-left-style:dashed}
-[data-tdl-root] .tdl-blk[class*="tdl-k-"] .tdl-pos:not(.tdl-pos--end){background:#fff;border-color:var(--tdl-k);color:var(--tdl-k)}
+[data-tdl-root] .tdl-blk[class*="tdl-k-"] .tdl-pos:not(.tdl-pos--end){background:#fff !important;border-color:var(--tdl-k);color:var(--tdl-k)}
 [data-tdl-root] .tdl-blk[class*="tdl-k-"] .tdl-type{color:var(--tdl-ki)}
 [data-tdl-root] .tdl-blk[class*="tdl-k-"]:hover{border-color:var(--tdl-kl);border-left-color:var(--tdl-k)}
 
@@ -329,9 +339,9 @@
 [data-tdl-root] .tdl-blk[class*="tdl-k-"].tdl-blk--pending{border-left-color:var(--tdl-k)}
 
 /* a group: teal frame; opener white, end row on the wash; rows inside keep their colour */
-[data-tdl-root] .tdl-group[class*="tdl-k-"]{border-color:var(--tdl-kl);border-left:6px solid var(--tdl-k);background:var(--tdl-kw)}
-[data-tdl-root] .tdl-group[class*="tdl-k-"] > .tdl-blk{border-left-width:0;background:transparent}
-[data-tdl-root] .tdl-group[class*="tdl-k-"] > .tdl-blk.tdl-blk--opener{background:#fff;border-bottom-color:var(--tdl-kl)}
+[data-tdl-root] .tdl-group[class*="tdl-k-"]{border-color:var(--tdl-kl);border-left:6px solid var(--tdl-k);background:var(--tdl-kw) !important}
+[data-tdl-root] .tdl-group[class*="tdl-k-"] > .tdl-blk{border-left-width:0;background:transparent !important}
+[data-tdl-root] .tdl-group[class*="tdl-k-"] > .tdl-blk.tdl-blk--opener{background:#fff !important;border-bottom-color:var(--tdl-kl)}
 [data-tdl-root] .tdl-group[class*="tdl-k-"] > .tdl-blk.tdl-blk--end{border-top-color:var(--tdl-kl)}
 [data-tdl-root] .tdl-group[class*="tdl-k-"] > .tdl-blk.tdl-blk--opener.tdl-blk--pending{box-shadow:none}
 [data-tdl-root] .tdl-group-in > .tdl-blk[class*="tdl-k-"]{border-left:6px solid var(--tdl-k)}
@@ -340,4 +350,13 @@
 /* the key under the palette */
 [data-tdl-root] .tdl-legend{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;margin-top:9px;padding-top:9px;border-top:1px solid var(--tdl-border-light)}
 [data-tdl-root] .tdl-legend-i{display:flex;align-items:center;gap:5px;font:500 10.5px var(--tdl-font-body);color:var(--tdl-text-mid);white-space:nowrap}
-[data-tdl-root] .tdl-legend-i i{flex:none;width:10px;height:10px;border-radius:3px;background:var(--tdl-k)}
+[data-tdl-root] .tdl-legend-i i{flex:none;width:10px;height:10px;border-radius:3px;background:var(--tdl-k) !important}
+
+/* v1.0.19 — the wildcard also paints every element INSIDE a tile and a
+   group frame white, covering the wash. Inside a coloured tile or frame,
+   everything is see-through except the controls that keep their own ground
+   (selects, buttons, the position pill). (0,3,0)+, beats (0,1,1). */
+[data-tdl-root] .tdl-blk[class*="tdl-k-"] *:not(select):not(option):not(button):not(.tdl-pos){background-color:transparent !important}
+[data-tdl-root] .tdl-group[class*="tdl-k-"] > .tdl-group-in{background-color:transparent !important}
+[data-tdl-root] .tdl-legend-i{background-color:transparent !important}
+[data-tdl-root] .tdl-blk[class*="tdl-k-"] .tdl-pos.tdl-pos--end{background-color:transparent !important}
