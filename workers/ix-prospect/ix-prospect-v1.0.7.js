@@ -1,7 +1,22 @@
-// ix-prospect-v1.0.6.js
+// ix-prospect-v1.0.7.js
 // ============================================================
-// INBXIFY — ix-prospect: Quill Prospecting's store (Vendor lists, Zip groups).
+// INBXIFY — ix-prospect: Quill Prospecting's store (Vendor lists, Zip groups, Prospects).
 //
+// v1.0.7 (8 Dec 2026, Quill Prospecting S1): PROSPECTS — PUBLISHERS AND THEIR TITLES.
+//   Jeff, 8 Dec: build the Prospects tab, first slice: publishers, their titles, and each title's Zip Code Email
+//   Avails. A title's avails come from a linked saved group (Jeff's ruling: link a group, never type zips twice).
+//   New tables (ix-prospect-schema-v1.0.3.sql): prospect_publishers, prospect_titles. Prospects are not Webflow
+//   PUBLISHERS / TITLES: they become those only at onboarding.
+//   · GET  /vl/prospects                          { publishers: [{ id, name, website, notes, created, titles: [{ id, name, groupId, notes }] }] }
+//   · POST /vl/prospects/publishers               { name, website? } -> { publisher }
+//   · POST /vl/prospects/publishers/<id>/update   { name?, website?, notes? } -> { publisher }
+//   · POST /vl/prospects/publishers/<id>/delete   removes the publisher and its titles; groups are untouched
+//   · POST /vl/prospects/titles                   { publisherId, name, groupId? } -> { title }
+//   · POST /vl/prospects/titles/<id>/update       { name?, groupId? ('' unlinks), notes? } -> { title }
+//   · POST /vl/prospects/titles/<id>/delete       removes the title; its group is untouched
+//   A groupId must name a saved group. Deleting a group leaves titles pointing nowhere; Quill shows "group deleted".
+//
+// v1.0.6 header follows.
 // v1.0.6 (8 Dec 2026, Quill Prospecting S1): REMOVE ROWS FROM A GROUP.
 //   POST /vl/groups/<id>/update also takes remove: [{ z, r }]: those rows leave the group and its avails and actual
 //   available are worked out again (preCut). Jeff, 8 Dec: "I see something I don't like" in an opened group.
@@ -90,7 +105,7 @@
 //   HARDCODING (provisional): HC-P-QPR1-1 the allowed origin default; HC-P-QPR1-2 the 25% pre-hygiene cut default;
 //   HC-P-QPR1-3 the 2,000-rows-per-call and 20-rows-per-statement limits (D1's 100 bound values per statement).
 
-const VERSION = '1.0.6';
+const VERSION = '1.0.7';
 const MAX_ROWS_PER_CALL = 2000;   // HC-P-QPR1-3
 const ROWS_PER_STMT = 20;         // HC-P-QPR1-3 (4 values a row; D1 allows 100 per statement)
 
@@ -136,6 +151,7 @@ export default {
         if (p[3] === 'done' && M === 'POST') return out(await finishList(db, id));
         if (p[3] === 'delete' && M === 'POST') return out(await deleteList(db, id));
       }
+      if (p[1] === 'prospects') return out(await prospects(db, M, p, request, who));   // v1.0.7
       if (p[1] === 'groups') {
         if (p.length === 2 && M === 'GET') return out(await groups(db));
         if (p.length === 2 && M === 'POST') return out(await createGroup(db, await body(request), who, cfg));
@@ -367,6 +383,76 @@ async function deleteGroup(db, id) {
   if (!/^G[0-9a-z]{4,40}$/.test(id || '')) throw httpErr(400, 'That is not a group id.');
   await db.prepare('DELETE FROM zip_groups WHERE id = ?').bind(id).run();
   return { ok: true, deleted: id };
+}
+
+// ---- prospects (v1.0.7) ------------------------------------------------------------------------------------------
+
+function newId(prefix) { return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function pubOut(r) { return { id: r.id, name: r.name, website: r.website || '', notes: r.notes || '', created: r.created_at, titles: [] }; }
+function titleOut(r) { return { id: r.id, publisherId: r.publisher_id, name: r.name, groupId: r.group_id || '', notes: r.notes || '', created: r.created_at }; }
+
+async function prospects(db, M, p, request, who) {
+  const kind = p[2], id = p[3], verb = p[4];
+  if (!kind && M === 'GET') {
+    const pubs = (await db.prepare('SELECT * FROM prospect_publishers ORDER BY name COLLATE NOCASE').all()).results || [];
+    const titles = (await db.prepare('SELECT * FROM prospect_titles ORDER BY name COLLATE NOCASE').all()).results || [];
+    const by = {}; const list = pubs.map(r => (by[r.id] = pubOut(r)));
+    titles.forEach(t => { if (by[t.publisher_id]) by[t.publisher_id].titles.push(titleOut(t)); });
+    return { ok: true, publishers: list };
+  }
+  if (M !== 'POST') throw httpErr(404, 'Unknown route.');
+  const b = await body(request), now = new Date().toISOString();
+  if (kind === 'publishers') {
+    if (!id) {
+      const name = str(b.name, 120); if (!name) throw httpErr(400, 'Name the publisher.');
+      const nid = newId('P');
+      await db.prepare('INSERT INTO prospect_publishers (id, name, website, notes, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?)')
+        .bind(nid, name, str(b.website, 300), str(b.notes, 2000), now, who).run();
+      const r = await db.prepare('SELECT * FROM prospect_publishers WHERE id = ?').bind(nid).first();
+      if (!r) throw httpErr(500, 'The publisher was not stored.');
+      return { ok: true, publisher: pubOut(r) };
+    }
+    if (!/^P[0-9a-z]{4,40}$/.test(id)) throw httpErr(400, 'That is not a publisher id.');
+    const cur = await db.prepare('SELECT * FROM prospect_publishers WHERE id = ?').bind(id).first();
+    if (!cur) throw httpErr(404, 'No such publisher.');
+    if (verb === 'update') {
+      const name = b.name == null ? cur.name : str(b.name, 120); if (!name) throw httpErr(400, 'Name the publisher.');
+      await db.prepare('UPDATE prospect_publishers SET name = ?, website = ?, notes = ? WHERE id = ?')
+        .bind(name, b.website == null ? cur.website : str(b.website, 300), b.notes == null ? cur.notes : str(b.notes, 2000), id).run();
+      return { ok: true, publisher: pubOut(await db.prepare('SELECT * FROM prospect_publishers WHERE id = ?').bind(id).first()) };
+    }
+    if (verb === 'delete') {
+      await db.batch([db.prepare('DELETE FROM prospect_titles WHERE publisher_id = ?').bind(id), db.prepare('DELETE FROM prospect_publishers WHERE id = ?').bind(id)]);
+      return { ok: true, deleted: id };
+    }
+  }
+  if (kind === 'titles') {
+    const checkGroup = async g => { if (g && !(await db.prepare('SELECT id FROM zip_groups WHERE id = ?').bind(g).first())) throw httpErr(400, 'That group is not there.'); };
+    if (!id) {
+      const pub = await db.prepare('SELECT id FROM prospect_publishers WHERE id = ?').bind(str(b.publisherId, 60)).first();
+      if (!pub) throw httpErr(404, 'No such publisher.');
+      const name = str(b.name, 120); if (!name) throw httpErr(400, 'Name the title.');
+      const g = str(b.groupId, 60); await checkGroup(g);
+      const nid = newId('T');
+      await db.prepare('INSERT INTO prospect_titles (id, publisher_id, name, group_id, notes, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .bind(nid, pub.id, name, g, str(b.notes, 2000), now, who).run();
+      const r = await db.prepare('SELECT * FROM prospect_titles WHERE id = ?').bind(nid).first();
+      if (!r) throw httpErr(500, 'The title was not stored.');
+      return { ok: true, title: titleOut(r) };
+    }
+    if (!/^T[0-9a-z]{4,40}$/.test(id)) throw httpErr(400, 'That is not a title id.');
+    const cur = await db.prepare('SELECT * FROM prospect_titles WHERE id = ?').bind(id).first();
+    if (!cur) throw httpErr(404, 'No such title.');
+    if (verb === 'update') {
+      const name = b.name == null ? cur.name : str(b.name, 120); if (!name) throw httpErr(400, 'Name the title.');
+      const g = b.groupId == null ? (cur.group_id || '') : str(b.groupId, 60); await checkGroup(g);
+      await db.prepare('UPDATE prospect_titles SET name = ?, group_id = ?, notes = ? WHERE id = ?')
+        .bind(name, g, b.notes == null ? cur.notes : str(b.notes, 2000), id).run();
+      return { ok: true, title: titleOut(await db.prepare('SELECT * FROM prospect_titles WHERE id = ?').bind(id).first()) };
+    }
+    if (verb === 'delete') { await db.prepare('DELETE FROM prospect_titles WHERE id = ?').bind(id).run(); return { ok: true, deleted: id }; }
+  }
+  throw httpErr(404, 'Unknown route.');
 }
 
 // ---- login, config, helpers --------------------------------------------------------------------------------------

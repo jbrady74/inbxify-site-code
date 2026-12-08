@@ -1,5 +1,7 @@
-/* quill-prospecting-v1.0.12.css
-   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups). Companion to quill-prospecting-v1.0.10.js.
+/* quill-prospecting-v1.0.13.css
+   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups, Prospects). Companion to quill-prospecting-v1.0.11.js.
+   v1.0.13 (8 Dec 2026): Prospects rows and forms — inline fields 240 px (gold border once typed or chosen), group
+   select 200 px, Save buttons 80 px, title rows indented 24 px.
    v1.0.12 (8 Dec 2026): ⋯ menu items are square, full-width rows (Jeff: no oval). The site's general button style
    rounded them into pills, so the hover shading showed as an oval. Corners, shadow and outline are reset here.
    v1.0.11 (8 Dec 2026): ⋯ menus 240 px; items never wrap or spill; delete confirm block with a padded red Delete
@@ -189,3 +191,17 @@
 .qpr .qpr-menu > button:hover{background:var(--ps-row-hover,#F6F2EA)!important}
 .qpr .qpr-menu > button:focus-visible{background:var(--ps-row-hover,#F6F2EA)!important}
 .qpr .qpr-menu{border-radius:0}
+
+/* v1.0.13: Prospects */
+.qpr .qpf-t td .qpr-fin{width:240px;height:30px}
+.qpr .qpf-t td.qpr-formacts{white-space:nowrap}
+.qpr .qpf-t td.qpr-formacts .qpf-btn{width:80px;margin:0 12px 0 8px}
+.qpr .qpf-t tr.qpr-form td{background:var(--ps-row-open)}
+.qpr .qpf-t td.qpr-gcell{white-space:nowrap;overflow:visible}
+.qpr .qpf-t td.qpr-gcell .qpr-tgsel{width:200px;height:28px;margin-right:10px}
+.qpr .qpf-t td.qpr-gcell a.qpr-lk{margin-right:10px}
+.qpr .qpf-t tr.qpr-trow td:first-child{padding-left:24px}
+.qpr .qpf-t tr.qpr-trow.qpr-tgo{cursor:pointer}
+.qpr .qpf-t tr.qpr-trow.qpr-tgo.op .chev i{transform:rotate(45deg)}
+.qpr .qpf-t tr.qpr-trow + tr.qpr-pk td:first-child,.qpr .qpf-t tr.qpr-pk td:first-child{padding-left:44px}
+.qpr .qpf-t tr.qpf-r[data-pub]{cursor:pointer}
