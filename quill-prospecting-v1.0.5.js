@@ -1,7 +1,18 @@
-// quill-prospecting-v1.0.4.js
+// quill-prospecting-v1.0.5.js
 // ============================================================
 // INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Zip groups; Prospects not built yet)
 //
+// v1.0.5 (8 Dec 2026, Quill Prospecting S1) — THE LIST PICKER ON ITS OWN ROW; TICKS ARE NEVER THROWN AWAY.
+//   Jeff, 8 Dec: reaching for the search box he changed the list by mistake, and every tick was cleared.
+//   · Find zips: step 1 "Vendor list" is its own white band (picker 520 px, gold border once chosen, no "Choose a list"
+//     once one is chosen), 28 px above a wide rounded search bar with a magnifier, styled apart.
+//   · Ticks belong to their list: changing the list keeps each list's ticks and brings them back on return.
+//   · Ticks are saved in this browser (localStorage "qpr-ticks", listId -> row places) as they change, so a reload or a
+//     slip keeps them. Saving or adding to a group, or Clear all ticks, empties that list's ticks. Needs ix-prospect
+//     v1.0.4 (rows in a fixed order).
+//   HARDCODING (provisional): HC-P-QPR1-10 the localStorage key "qpr-ticks".
+//
+// v1.0.4 header follows.
 // v1.0.4 (8 Dec 2026, Quill Prospecting S1) — ADD TO A SAVED GROUP.
 //   Jeff, 8 Dec: add to a group later. The dark bar on Find zips now also offers "Add to a saved group…" (the groups
 //   saved from the list being searched, with their avails) and Add to group (POST /vl/groups/<id>/add, ix-prospect
@@ -58,7 +69,7 @@
 //   · GROUPS: every saved group, its totals, its zips when opened, Copy as text, Delete (asks twice).
 //   · Pre-hygiene counts are cut by ix-prospect's preCut (default 25%) for actual available.
 //   · ⓘ on the title row (IxInfo.badge).
-//   Companion CSS: quill-prospecting-v1.0.4.css (with quill-performance-v1.2.0.css for the sub-tabs, status, table).
+//   Companion CSS: quill-prospecting-v1.0.5.css (with quill-performance-v1.2.0.css for the sub-tabs, status, table).
 //   Excel files are read with SheetJS 0.18.5, loaded from cdnjs only when an Excel file is dropped.
 //   HARDCODING (provisional): HC-P-QPR1-4 the ix-prospect address default (QUILL_CONFIG.prospectUrl overrides);
 //   HC-P-QPR1-5 the column-guess patterns and the zip-state ranges (stateOf); HC-P-QPR1-6 the SheetJS address;
@@ -66,7 +77,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.4.js', VERSION = '1.0.4';
+  var FILE = 'quill-prospecting-v1.0.5.js', VERSION = '1.0.5';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -84,7 +95,7 @@
 
   var S = { el: null, api: null, sub: 'lists', meta: { vendors: [], audiences: [], preCut: 0.25 }, lists: [], groups: [], rows: {},
     openList: '', openGroup: '', rt: {}, loading: false, error: '', note: '', noteBad: false,
-    F: { list: '', q: '', page: 0, picked: {}, shown: [] } };
+    F: { list: '', q: '', page: 0, picked: {}, shown: [], byList: {}, restored: {} } };
   var IMP = null;
 
   var reg = { key: 'prospecting', draw: draw };
@@ -187,7 +198,7 @@
         { name: 'ix-prospect POST /vl/lists …/rows …/done', note: 'upload: the list, its rows 2,000 at a time, then the totals' },
         { name: 'ix-members /whoami', note: 'ix-prospect checks the login is staff' } ],
       heading: 'Pathways',
-      companions: 'quill-prospecting-v1.0.4.css · ix-prospect v1.0.3 · quill-home v2.0.5 · quill-performance-v1.2.0.css (tabs, table) · ps-shell-v1.0.3.css · ix-info v1.0.2'
+      companions: 'quill-prospecting-v1.0.5.css · ix-prospect v1.0.4 · quill-home v2.0.5 · quill-performance-v1.2.0.css (tabs, table) · ps-shell-v1.0.3.css · ix-info v1.0.2'
     });
   }
 
@@ -259,14 +270,15 @@
     var opts = ready.map(function (L) { return '<option value="' + esc(L.id) + '"' + (L.id === F.list ? ' selected' : '') + '>' +
       esc(L.vendor + ' · ' + L.audience + ' · ' + day(L.date) + ' · ' + (L.pre ? 'pre' : 'post') + '-hygiene') + '</option>'; }).join('');
     $('qpr-view').innerHTML =
-      '<div class="qpf-tool"><span class="qpf-lab">List</span><select class="qpr-sel' + (F.list ? ' set' : '') + '" id="qpr-flist"><option value="">Choose a list</option>' + opts + '</select>' +
-      '<input class="qpr-search" id="qpr-fq" placeholder="Search zips or towns: 07624, Demarest, Haworth" value="' + esc(F.q) + '"><span class="sp"></span><span class="qpf-lab" id="qpr-fnote"></span></div>' +
+      '<div class="qpr-step1"><b>1</b><span class="qpr-step1t">Vendor list</span><select class="qpr-sel' + (F.list ? ' set' : '') + '" id="qpr-flist">' + (F.list ? '' : '<option value="">Choose a list</option>') + opts + '</select>' +
+      '<span class="qpf-lab">Changing the list keeps each list’s ticks.</span></div>' +
+      '<div class="qpr-srch"><input class="qpr-search" id="qpr-fq" placeholder="Search zips or towns, separated by commas: 07624, Demarest, Haworth" value="' + esc(F.q) + '"><span class="qpf-lab" id="qpr-fnote"></span></div>' +
       '<div class="qpf-tbl"><table class="qpf-t">' + colg([44, 0, 110, 140, 150, 160]) +
       '<thead><tr class="qpf-h"><th class="qpr-mid"><input type="checkbox" id="qpr-fall" aria-label="Tick all shown"></th><th>Town</th><th>Zip code</th><th>Carrier route</th><th class="n">Email avails</th><th class="n">Actual available</th></tr></thead>' +
       '<tbody id="qpr-frows"></tbody></table></div>' +
       '<div class="qpr-pager" id="qpr-pager"></div>' +
       '<div class="qpr-pick" id="qpr-pick" hidden><span><b id="qpr-pn"></b><i id="qpr-pl"></i></span><span><b id="qpr-pa"></b><i>email avails</i></span><span><b id="qpr-pact"></b><i>actual available</i></span><span class="sp"></span>' +
-      '<input id="qpr-pname" placeholder="Group name, e.g. BNM · Northern Valley"><button type="button" class="qpf-btn qpr-light" data-act="savegroup">Save as group</button><span class="qpr-or" id="qpr-por">or</span><select class="qpr-sel qpr-addsel" id="qpr-padd"></select><button type="button" class="qpf-btn qpr-light" data-act="addgroup" id="qpr-paddgo" disabled>Add to group</button><a class="qpr-lk light" data-act="clearpick">Cancel</a></div>';
+      '<input id="qpr-pname" placeholder="Group name, e.g. BNM · Northern Valley"><button type="button" class="qpf-btn qpr-light" data-act="savegroup">Save as group</button><span class="qpr-or" id="qpr-por">or</span><select class="qpr-sel qpr-addsel" id="qpr-padd"></select><button type="button" class="qpf-btn qpr-light" data-act="addgroup" id="qpr-paddgo" disabled>Add to group</button><a class="qpr-lk light" data-act="clearpick">Clear all ticks</a></div>';
     drawFindRows();
   }
 
@@ -281,6 +293,7 @@
       loadRows(want).then(function () { if (S.F.list === want) drawFindRows(); }, function (e) { tb.innerHTML = msg(6, 'The list could not be read: ' + ((e && e.message) || e)); });
       return;
     }
+    restoreTicks();                                                                                 // v1.0.5
     var terms = F.q.split(/[,;\n]+/).map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
     var all = S.rows[F.list];
     var hit = terms.length ? all.filter(function (r) { return terms.some(function (t) {
@@ -316,11 +329,34 @@
     $('qpr-pact').textContent = fmt(rs.reduce(function (a, r) { return a + actualOf(r[3], L && L.pre); }, 0));
   }
 
+  // v1.0.5: ticks kept per list, and in this browser.
+  var TKEY = 'qpr-ticks';                                                                         // HC-P-QPR1-10
+  function readTicks() { try { return JSON.parse(localStorage.getItem(TKEY) || '{}') || {}; } catch (e) { return {}; } }
+  function saveTicks() {
+    var all = readTicks(); if (S.F.list) S.F.byList[S.F.list] = S.F.picked;
+    Object.keys(S.F.byList).forEach(function (id) { var ks = Object.keys(S.F.byList[id]); if (ks.length) all[id] = ks; else delete all[id]; });
+    try { localStorage.setItem(TKEY, JSON.stringify(all)); } catch (e) { /* storage off: ticks live until the page closes */ }
+  }
+  function switchList(id) {
+    if (S.F.list) S.F.byList[S.F.list] = S.F.picked;
+    S.F.list = id; S.F.page = 0; S.F.picked = S.F.byList[id] || {};
+  }
+  function restoreTicks() {
+    var id = S.F.list; if (!id || S.F.restored[id] || !S.rows[id]) return;
+    S.F.restored[id] = true;
+    if (Object.keys(S.F.picked).length) return;
+    var ks = readTicks()[id] || [], rows = S.rows[id];
+    ks.forEach(function (k) { var r = rows[+k]; if (r) S.F.picked[k] = r; });
+    S.F.byList[id] = S.F.picked;
+  }
+  function clearTicks() { S.F.picked = {}; if (S.F.list) S.F.byList[S.F.list] = S.F.picked; saveTicks(); }
+
   function togglePick(k, on) {
     var all = S.rows[S.F.list] || [], r = null;
     for (var i = 0; i < all.length; i++) if (keyOf(all[i]) === k) { r = all[i]; break; }
     if (!r) return;
     if (on) S.F.picked[k] = r; else delete S.F.picked[k];
+    saveTicks();
   }
 
   function addToGroup(btn) {                                                                       // v1.0.4
@@ -328,7 +364,7 @@
     var rs = Object.keys(S.F.picked).map(function (k) { var r = S.F.picked[k]; return { z: r[0], t: townShown(r), r: r[2] || '', a: r[3] }; });
     btn.disabled = true; btn.textContent = 'Adding…';
     call('/vl/groups/' + gid + '/add', { picks: rs }).then(function (j) {
-      S.groups = S.groups.map(function (G) { return G.id === j.group.id ? j.group : G; }); S.F.picked = {};
+      S.groups = S.groups.map(function (G) { return G.id === j.group.id ? j.group : G; }); clearTicks();
       note(j.added ? 'Added ' + j.added + (j.added === 1 ? ' row' : ' rows') + ' to <b>' + esc(j.group.name) + '</b>: now ' + fmt(j.group.avails) + ' email avails.' +
         (j.skipped ? ' ' + j.skipped + ' already in it, not added twice.' : '') + ' <a data-sub-go="groups">See Groups</a>'
         : 'Every ticked row is already in <b>' + esc(j.group.name) + '</b>.');
@@ -342,7 +378,7 @@
       .sort(function (a, b) { return (a.t + a.z + a.r).localeCompare(b.t + b.z + b.r); });
     btn.disabled = true; btn.textContent = 'Saving…';
     call('/vl/groups', { name: name, listId: S.F.list, picks: rs }).then(function (j) {
-      S.groups.unshift(j.group); S.F.picked = {};
+      S.groups.unshift(j.group); clearTicks();
       note('Saved group <b>' + esc(j.group.name) + '</b>: ' + fmt(j.group.avails) + ' email avails, ' + fmt(j.group.actual) + ' actual available. <a data-sub-go="groups">See Groups</a>');
       drawFindRows();
     }, function (e) { note('The group was not saved: ' + esc((e && e.message) || e), true); btn.disabled = false; btn.textContent = 'Save as group'; });
@@ -361,10 +397,10 @@
       else if (a === 'upload') openImp();
       else if (a === 'savegroup') saveGroup(act);
       else if (a === 'addgroup') addToGroup(act);
-      else if (a === 'clearpick') { S.F.picked = {}; drawFindRows(); }
+      else if (a === 'clearpick') { clearTicks(); drawFindRows(); }
       return;
     }
-    var use = t.closest('[data-use]'); if (use) { S.F.list = use.getAttribute('data-use'); S.F.page = 0; S.F.picked = {}; showSub('find'); return; }
+    var use = t.closest('[data-use]'); if (use) { switchList(use.getAttribute('data-use')); showSub('find'); return; }
     var dl = t.closest('[data-del-list]'); if (dl) { delList(dl); return; }
     var dg = t.closest('[data-del-group]'); if (dg) { delGroup(dg); return; }
     var cp = t.closest('[data-copy]'); if (cp) { copyGroup(cp); return; }
@@ -379,10 +415,10 @@
   }
   function onChange(e) {
     var t = e.target;
-    if (t.id === 'qpr-flist') { S.F.list = t.value; S.F.page = 0; S.F.picked = {}; t.classList.toggle('set', !!t.value); drawFindRows(); return; }
+    if (t.id === 'qpr-flist') { switchList(t.value); drawFind(); return; }
     if (t.hasAttribute && t.hasAttribute('data-pick')) { togglePick(t.getAttribute('data-pick'), t.checked); t.closest('tr').classList.toggle('qpr-picked', t.checked); drawPick(); return; }
     if (t.id === 'qpr-padd') { t.classList.toggle('set', !!t.value); $('qpr-paddgo').disabled = !t.value; return; }
-    if (t.id === 'qpr-fall') { (S.F.shown || []).forEach(function (r) { togglePick(keyOf(r), t.checked); }); drawFindRows(); }
+    if (t.id === 'qpr-fall') { (S.F.shown || []).forEach(function (r) { togglePick(keyOf(r), t.checked); }); drawFindRows(); }   // togglePick saves
   }
   var qTimer = null;
   function onInput(e) {
@@ -418,7 +454,7 @@
     var id = a.getAttribute('data-del-list'); a.textContent = 'Deleting…';
     call('/vl/lists/' + id + '/delete', {}).then(function () {
       S.lists = S.lists.filter(function (L) { return L.id !== id; }); delete S.rows[id]; S.openList = '';
-      if (S.F.list === id) { S.F.list = ''; S.F.picked = {}; }
+      if (S.F.list === id) { clearTicks(); S.F.list = ''; } delete S.F.byList[id];
       note('List deleted.');  paintView();
     }, function (e) { note('The list was not deleted: ' + esc((e && e.message) || e), true); });
   }

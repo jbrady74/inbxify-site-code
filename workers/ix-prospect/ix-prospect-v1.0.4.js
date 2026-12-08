@@ -1,7 +1,12 @@
-// ix-prospect-v1.0.3.js
+// ix-prospect-v1.0.4.js
 // ============================================================
 // INBXIFY — ix-prospect: Quill Prospecting's store (Vendor lists, Zip groups).
 //
+// v1.0.4 (8 Dec 2026, Quill Prospecting S1): A LIST'S ROWS COME BACK IN ONE FIXED ORDER.
+//   GET /vl/lists/<id>/rows orders by zip, route and then the row's storage order (rowid), so two rows with the same
+//   zip and route always come back in the same place. Quill keeps a list's ticks by place (quill-prospecting v1.0.5).
+//
+// v1.0.3 header follows.
 // v1.0.3 (8 Dec 2026, Quill Prospecting S1): ADD TO A SAVED GROUP.
 //   Jeff, 8 Dec: "If I save something as a group, can I add to it later?" — yes.
 //   · POST /vl/groups/<id>/add { picks: [{z, t, r, a}] } adds rows to the group. A zip and route already in the group
@@ -73,7 +78,7 @@
 //   HARDCODING (provisional): HC-P-QPR1-1 the allowed origin default; HC-P-QPR1-2 the 25% pre-hygiene cut default;
 //   HC-P-QPR1-3 the 2,000-rows-per-call and 20-rows-per-statement limits (D1's 100 bound values per statement).
 
-const VERSION = '1.0.3';
+const VERSION = '1.0.4';
 const MAX_ROWS_PER_CALL = 2000;   // HC-P-QPR1-3
 const ROWS_PER_STMT = 20;         // HC-P-QPR1-3 (4 values a row; D1 allows 100 per statement)
 
@@ -226,7 +231,7 @@ async function deleteList(db, id) {
 async function listRows(db, id) {
   const L = await db.prepare('SELECT id FROM vendor_lists WHERE id = ?').bind(id).first();
   if (!L) throw httpErr(404, 'No such list.');
-  const r = await db.prepare('SELECT zip, town, route, avails FROM vendor_rows WHERE list_id = ? ORDER BY zip, route').bind(id).raw();
+  const r = await db.prepare('SELECT zip, town, route, avails FROM vendor_rows WHERE list_id = ? ORDER BY zip, route, rowid').bind(id).raw();   // v1.0.4: rowid
   return { ok: true, rows: r || [] };
 }
 

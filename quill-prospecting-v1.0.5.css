@@ -1,5 +1,7 @@
-/* quill-prospecting-v1.0.4.css
-   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups). Companion to quill-prospecting-v1.0.4.js.
+/* quill-prospecting-v1.0.5.css
+   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups). Companion to quill-prospecting-v1.0.5.js.
+   v1.0.5 (8 Dec 2026): Find zips step 1 band (.qpr-step1, picker 520 px) 28 px above a separate rounded search bar
+   (.qpr-srch, 40 px high, magnifier). The search box is no longer 420 px.
    v1.0.4 (8 Dec 2026): Add to group on the dark bar (.qpr-addsel 230 px, .qpr-or); Add to group button 130 px.
    v1.0.3 (8 Dec 2026): editable town (.qpr-town, .qpr-pen, .qpr-tin 190 px, gold border), town subtotal rows (.qpr-bytown),
    five column-match boxes (Alternative town).
@@ -99,3 +101,13 @@
 .qpr .qpr-pick select.qpr-addsel{width:230px;border:0}
 .qpr .qpr-pick select.qpr-addsel.set{outline:2px solid var(--ix-changed-border,#C4A35A)}
 .qpr .qpr-pick [hidden]{display:none}
+
+/* v1.0.5: the list picker on its own band, the search apart below it */
+.qpr .qpr-step1{display:flex;align-items:center;gap:14px;padding:12px 16px;background:var(--ps-paper);border:1px solid var(--ps-rule);margin:0 0 28px}
+.qpr .qpr-step1 > b{flex:0 0 24px;width:24px;height:24px;border-radius:50%;background:var(--ps-ink);color:var(--ps-ground);font:600 12px/24px var(--ps-sans);text-align:center}
+.qpr .qpr-step1t{width:110px;font:600 15px var(--ps-serif);white-space:nowrap}
+.qpr .qpr-step1 #qpr-flist{width:520px;height:34px;font-size:13px}
+.qpr .qpr-srch{display:flex;align-items:center;gap:14px;margin:0 0 10px}
+.qpr .qpr-srch .qpr-search{flex:1;width:auto;height:40px;padding:0 14px 0 36px;font-size:13px;border:1px solid var(--ps-rule-soft);border-radius:20px;
+  background:#F4F1EA url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235A5E66' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E") 12px center no-repeat}
+.qpr .qpr-srch .qpr-search:focus{background-color:var(--ps-paper)}
