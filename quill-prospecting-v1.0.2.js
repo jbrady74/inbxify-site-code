@@ -1,7 +1,17 @@
-// quill-prospecting-v1.0.1.js
+// quill-prospecting-v1.0.2.js
 // ============================================================
 // INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Zip groups; Prospects not built yet)
 //
+// v1.0.2 (8 Dec 2026, Quill Prospecting S1) — A ZIP CELL THAT CARRIES ITS CARRIER ROUTE IS SPLIT.
+//   Jeff, 8 Dec (Stirista sheet): rows like "07675-C013" hold the zip and the carrier route in one cell. v1.0.1 kept
+//   only the digits, so every route row became a "Whole zip" row of 07675 (and "7675-C013" became 76750). Now:
+//   · fixZip takes the digits before any dash or space (07675-1234 -> 07675; 7675-C013 -> 07675).
+//   · routeIn reads a route after the zip: a letter and three digits (C013, R002, B001, H001), with a dash, space,
+//     slash or underscore between, or none. A Carrier route column, when matched, wins over the zip cell.
+//   · The preview shows the split route; the summary says how many rows carry a route.
+//   HARDCODING (provisional): HC-P-QPR1-9 the route pattern (letter + 3 digits, USPS carrier route form).
+//
+// v1.0.1 header follows.
 // v1.0.1 (8 Dec 2026, Quill Prospecting S1) — THE TOWN COMES FROM THE ZIP.
 //   Jeff, 8 Dec: on import, fill in the town that goes with each zip. Needs ix-prospect v1.0.1 (zip_towns).
 //   · Upload preview: rows with no town show the town ix-prospect knows for the zip (GET /vl/towns), in italics with
@@ -36,7 +46,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.1.js', VERSION = '1.0.1';
+  var FILE = 'quill-prospecting-v1.0.2.js', VERSION = '1.0.2';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -418,7 +428,12 @@
     if (cell || row.length) { row.push(cell); out.push(row); }
     return out.filter(function (r) { return r.some(function (x) { return String(x).trim() !== ''; }); });
   }
-  function fixZip(v) { var d = String(v == null ? '' : v).replace(/\D/g, '').slice(0, 5); return d.length >= 3 ? ('00000' + d).slice(-5) : ''; }
+  function fixZip(v) {                                                                           // v1.0.2
+    var t = String(v == null ? '' : v).trim(), m = t.match(/^(\d{3,5})(?!\d)/);
+    var d = m ? m[1] : t.replace(/\D/g, '').slice(0, 5); return d.length >= 3 ? ('00000' + d).slice(-5) : '';
+  }
+  function routeIn(v) { var m = String(v == null ? '' : v).trim().match(/^\d{3,5}\s*[-–_\/ ]?\s*([A-Za-z]\d{3})$/); return m ? m[1].toUpperCase() : ''; }   // HC-P-QPR1-9
+  function routeOf(r) { var m = IMP.map; return (m.route >= 0 ? String(r[m.route] || '').trim().toUpperCase() : '') || routeIn(r[m.zip]); }
   function toNum(v) { var d = String(v == null ? '' : v).replace(/[^\d.]/g, ''); return d === '' ? null : Math.round(+d); }
 
   function buildRows() {
@@ -426,7 +441,7 @@
     IMP.grid.forEach(function (r) {
       var z = fixZip(r[m.zip]), a = toNum(r[m.avails]);
       if (!z || a == null) { bad++; return; }
-      ok.push([z, m.town >= 0 ? String(r[m.town] || '').trim() : '', m.route >= 0 ? String(r[m.route] || '').trim().toUpperCase() : '', a]);
+      ok.push([z, m.town >= 0 ? String(r[m.town] || '').trim() : '', routeOf(r), a]);
     });
     return { ok: ok, bad: bad };
   }
@@ -444,11 +459,12 @@
       $('qpr-ithtown').textContent = m.town >= 0 ? 'Town' : 'Town (from zip)';
       $('qpr-iprev').innerHTML = prev.map(function (r) { var z = fixZip(r[m.zip]), a = toNum(r[m.avails]);
         var ft = m.town >= 0 ? String(r[m.town] || '').trim() : '', tz = z && !ft ? (z in IMP.towns ? (IMP.towns[z] || 'not known') : '…') : '';
-        return '<tr><td class="' + (z ? '' : 'qpr-bad') + '">' + esc(z || r[m.zip] || 'missing') + '</td><td>' + (ft ? esc(ft) : '<i class="qpr-fromzip">' + esc(tz) + '</i>') + '</td><td>' + esc(m.route >= 0 ? r[m.route] : '') +
+        return '<tr><td class="' + (z ? '' : 'qpr-bad') + '">' + esc(z || r[m.zip] || 'missing') + '</td><td>' + (ft ? esc(ft) : '<i class="qpr-fromzip">' + esc(tz) + '</i>') + '</td><td>' + esc(routeOf(r) || 'Whole zip') +
           '</td><td class="n ' + (a == null ? 'qpr-bad' : 'b') + '">' + (a == null ? 'missing' : fmt(a)) + '</td></tr>'; }).join('');
       var zips = {}, st = {}; b.ok.forEach(function (x) { zips[x[0]] = 1; st[stateOf(x[0])] = 1; });
       $('qpr-isum').innerHTML = '<b>' + fmt(b.ok.length) + '</b> rows ready, ' + fmt(Object.keys(zips).length) + ' zips in ' + esc(Object.keys(st).sort().join(', ')) + ', ' +
-        fmt(b.ok.reduce(function (s, x) { return s + x[3]; }, 0)) + ' email avails.' + (b.bad ? ' ' + fmt(b.bad) + ' row' + (b.bad === 1 ? '' : 's') + ' skipped for a missing zip or count.' : '');
+        fmt(b.ok.reduce(function (s, x) { return s + x[3]; }, 0)) + ' email avails.' +
+        (b.ok.some(function (x) { return x[2]; }) ? ' ' + fmt(b.ok.filter(function (x) { return x[2]; }).length) + ' rows carry a carrier route.' : '') + (b.bad ? ' ' + fmt(b.bad) + ' row' + (b.bad === 1 ? '' : 's') + ' skipped for a missing zip or count.' : '');
     } else if (IMP && IMP.grid) { $('qpr-iprev').innerHTML = ''; $('qpr-isum').innerHTML = 'Match Zip code and Email avails to continue.'; }
     $('qpr-igo').disabled = !($('qpr-ivendor').value && $('qpr-idate').value && audVal() && ready);
   }
