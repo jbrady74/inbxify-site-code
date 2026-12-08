@@ -1,0 +1,165 @@
+/* quill-prospecting-v1.0.9.css
+   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups). Companion to quill-prospecting-v1.0.8.js.
+   v1.0.9 (8 Dec 2026): dark bar second line and Show ticked only (150 px); lit new rows; group Add box (560 px) and
+   offered rows; × remove; ⋯ menu (170 px).
+   v1.0.8 (8 Dec 2026): the town pencil sits at the cell's right edge, 24 px clear of the name (Jeff: too close).
+   v1.0.7 (8 Dec 2026): editable towns and group name in Groups (.qpr-gtown; rename field 320 px .qpr-tin-w).
+   v1.0.6 (8 Dec 2026): town rows in an opened group open with a chevron (.qpr-tgo); their zip rows indented 40 px (.qpr-pk).
+   v1.0.5 (8 Dec 2026): Find zips step 1 band (.qpr-step1, picker 520 px) 28 px above a separate rounded search bar
+   (.qpr-srch, 40 px high, magnifier). The search box is no longer 420 px.
+   v1.0.4 (8 Dec 2026): Add to group on the dark bar (.qpr-addsel 230 px, .qpr-or); Add to group button 130 px.
+   v1.0.3 (8 Dec 2026): editable town (.qpr-town, .qpr-pen, .qpr-tin 190 px, gold border), town subtotal rows (.qpr-bytown),
+   five column-match boxes (Alternative town).
+   v1.0.1 (8 Dec 2026): .qpr-fromzip, a town filled from the zip in the upload preview.
+   v1.0.0 (8 Dec 2026, Quill Prospecting S1): the artifact page "Quill · Vendor Lists" v1.1 moved into Quill.
+   Uses quill-performance-v1.2.0.css for the sub-tabs, status line, toolbar, buttons and table (.qpf-*); this file adds
+   the Prospecting pieces (.qpr-*). Portal tokens only (--ps-*); gold --ix-changed-border (fallback #C4A35A) marks a
+   select or field that has a value (project rule: a chosen dropdown shows a distinctive border). Fixed sizes: list
+   picker 360 px, search 420 px, Counts pill 44 px, pager buttons 90 px, group name 260 px, Save as group 130 px,
+   upload window 860 px, step number 24 px. No cell wraps. Load after quill-performance-v1.2.0.css. */
+
+.qpr .qpr-err{color:var(--ps-red-deep)}
+.qpr .qpr-bad{color:var(--ps-red-deep)}
+.qpr .qpr-good{color:var(--ps-green)}
+.qpr .qpr-fromzip{color:var(--ps-ink-2)}   /* v1.0.1 js: a town filled from the zip, in italics */
+.qpr .qpr-warn{color:var(--ps-amber)}
+.qpr .qpr-gap{display:inline-block;width:24px}
+.qpr .qpf-status a[data-sub-go]{margin-left:6px}
+.qpr .qpr-prog{display:inline-block;width:160px;height:4px;background:var(--ps-rule-soft);margin-left:10px;vertical-align:middle;overflow:hidden}
+.qpr .qpr-prog span{display:block;height:100%;background:var(--ps-coral);transition:width .2s}
+
+/* links (Portal blue, small sans) */
+.qpr a.qpr-lk,.qpr a.qpr-lk:visited{color:var(--ps-blue-text)!important;text-decoration:none!important;cursor:pointer;font:400 12px var(--ps-sans)!important;letter-spacing:0!important}
+.qpr a.qpr-lk.red{color:var(--ps-red-deep)!important}
+.qpr a.qpr-lk.light{color:var(--ps-ground)!important;opacity:.85}
+
+/* inputs */
+.qpr .qpr-sel,.qpr .qpr-in,.qpr .qpr-search{height:30px;box-sizing:border-box;border:1px solid var(--ps-rule);background:var(--ps-paper);border-radius:2px;
+  font:12px var(--ps-sans);color:var(--ps-ink);padding:0 8px}
+.qpr #qpr-flist{width:360px}
+.qpr .qpr-search{width:420px}
+.qpr .qpr-sel:focus,.qpr .qpr-in:focus,.qpr .qpr-search:focus{outline:none;border-color:var(--ps-blue)}
+.qpr .qpr-sel.set,.qpr .qpr-in.set{border:2px solid var(--ix-changed-border,#C4A35A);padding:0 7px}
+
+/* table pieces */
+.qpr .qpr-pill{display:inline-block;width:44px;text-align:center;font:600 11px var(--ps-sans);border-radius:10px;line-height:18px;border:1px solid var(--ps-rule)}
+.qpr .qpr-pill.post{background:var(--ps-green-pale);border-color:#9FD0B6;color:var(--ps-green)}
+.qpr .qpr-pill.pre{background:var(--ps-amber-pale,#FBF3DF);border-color:#E8CF94;color:var(--ps-amber)}
+.qpr .qpf-t td.qpr-mid,.qpr .qpf-t th.qpr-mid{text-align:center;padding:0}
+.qpr .qpf-t tr.qpr-row{cursor:pointer}
+.qpr .qpf-t tr.qpr-picked td{background:var(--ps-blue-pale)}
+.qpr .qpf-t tr.qpr-open td{height:auto;padding:0;white-space:normal;background:var(--ps-row-open)}
+.qpr .qpr-sub{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:24px;padding:12px 16px 14px;font-size:12px}
+.qpr .qpr-sub h4{margin:0 0 6px;font:600 11px var(--ps-caps);letter-spacing:1.2px;text-transform:uppercase;color:var(--ps-muted)}
+.qpr .qpr-sub div div{line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qpr .qpr-pager{display:flex;align-items:center;justify-content:flex-end;gap:10px;margin-top:8px;font-size:12px;color:var(--ps-muted)}
+.qpr .qpr-pager .qpf-btn{width:90px}
+
+/* running total bar on Find zips */
+.qpr .qpr-pick{position:sticky;bottom:16px;z-index:20;display:flex;align-items:center;gap:22px;margin-top:12px;padding:10px 16px;background:var(--ps-ink);color:var(--ps-ground);
+  border-radius:2px;box-shadow:0 10px 26px rgba(34,37,43,.22);white-space:nowrap}
+.qpr .qpr-pick[hidden]{display:none}
+.qpr .qpr-pick b{font:700 20px var(--ps-sans)}
+.qpr .qpr-pick i{font-style:normal;font-size:12px;opacity:.8;margin-left:6px}
+.qpr .qpr-pick input{height:30px;width:260px;border:0;border-radius:2px;padding:0 10px;font:12px var(--ps-sans);color:var(--ps-ink)}
+.qpr .qpf-btn.qpr-light{width:130px;background:var(--ps-paper);color:var(--ps-ink);border-color:var(--ps-paper)}
+
+/* upload window */
+.qpr .qpr-ov{position:fixed;inset:0;z-index:1000;background:var(--ps-scrim,rgba(22,24,29,.45));display:flex;align-items:flex-start;justify-content:center;padding:6vh 16px;overflow:auto}
+.qpr .qpr-ov[hidden]{display:none}
+.qpr .qpr-mod{width:860px;max-width:100%;background:var(--ps-ground);border:1px solid var(--ps-rule);box-shadow:0 24px 60px rgba(0,0,0,.25)}
+.qpr .qpr-mhd{display:flex;align-items:center;padding:14px 20px;border-bottom:1px solid var(--ps-rule)}
+.qpr .qpr-mhd h2{margin:0;flex:1;font:600 22px var(--ps-serif)}
+.qpr .qpr-x{width:30px;height:30px;border:0;background:none;font-size:22px;line-height:1;color:var(--ps-muted);cursor:pointer}
+.qpr .qpr-mbd{padding:16px 20px}
+.qpr .qpr-step{display:flex;gap:14px;margin-bottom:16px}
+.qpr .qpr-step > b{flex:0 0 24px;width:24px;height:24px;border-radius:50%;background:var(--ps-ink);color:var(--ps-ground);font:600 12px/24px var(--ps-sans);text-align:center}
+.qpr .qpr-step > .qpr-grid,.qpr .qpr-step > .qpr-drop,.qpr .qpr-step > .qpr-s3{flex:1;min-width:0}
+.qpr .qpr-grid{display:grid;grid-template-columns:150px 150px 1fr 220px;gap:12px}
+.qpr .qpr-grid label,.qpr .qpr-map label{display:flex;flex-direction:column;gap:4px;font:600 11px var(--ps-caps);letter-spacing:1px;text-transform:uppercase;color:var(--ps-muted)}
+.qpr .qpr-aud{display:flex;gap:8px}
+.qpr .qpr-aud .qpr-sel,.qpr .qpr-aud .qpr-in{flex:1;min-width:0}
+.qpr .qpr-seg{display:flex;height:30px}
+.qpr .qpr-seg button{flex:1;border:1px solid var(--ps-rule);background:var(--ps-paper);font:600 12px var(--ps-sans);color:var(--ps-ink-2);cursor:pointer;text-transform:none;letter-spacing:0}
+.qpr .qpr-seg button + button{border-left:0}
+.qpr .qpr-seg button[aria-pressed="true"]{background:var(--ps-ink);border-color:var(--ps-ink);color:var(--ps-ground)}
+.qpr .qpr-drop{display:flex;align-items:center;justify-content:center;height:70px;border:1.5px dashed var(--ps-rule);background:var(--ps-paper);font-size:13px;color:var(--ps-ink-2);cursor:pointer}
+.qpr .qpr-drop.over{border-color:var(--ps-blue);background:var(--ps-blue-pale)}
+.qpr .qpr-drop.has{border-style:solid;border-color:var(--ix-changed-border,#C4A35A)}
+.qpr .qpr-stepti{font:600 15px var(--ps-serif);margin-bottom:8px}
+.qpr .qpr-map{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:10px}
+.qpr .qpr-sum{margin-top:8px;font-size:12px;color:var(--ps-ink-2)}
+.qpr .qpr-mft{display:flex;align-items:center;justify-content:flex-end;gap:16px;padding:12px 20px;border-top:1px solid var(--ps-rule)}
+.qpr .qpr-mft .qpf-btn{width:120px}
+
+/* v1.0.3: editable town on Find zips, town subtotals in Groups */
+.qpr .qpf-t td.qpr-town{cursor:text}
+.qpr .qpf-t td.qpr-town.set{font-style:italic}
+.qpr .qpr-pen{opacity:0;float:right;margin:0 4px 0 24px;color:var(--ps-muted);font-size:11px}
+.qpr .qpf-t tr:hover td.qpr-town .qpr-pen{opacity:1}
+.qpr .qpr-tin{height:24px;width:190px;box-sizing:border-box;border:2px solid var(--ix-changed-border,#C4A35A);border-radius:2px;padding:0 6px;font:12px var(--ps-sans);color:var(--ps-ink);margin-right:8px}
+.qpr .qpr-town a.qpr-lk{margin-right:8px}
+.qpr .qpf-t tr.qpr-bytown td{font-weight:600;color:var(--ps-ink)}
+
+/* v1.0.4: add to a saved group */
+.qpr .qpr-pick .qpr-or{font-size:12px;opacity:.7}
+.qpr .qpr-pick select.qpr-addsel{width:230px;border:0}
+.qpr .qpr-pick select.qpr-addsel.set{outline:2px solid var(--ix-changed-border,#C4A35A)}
+.qpr .qpr-pick [hidden]{display:none}
+
+/* v1.0.5: the list picker on its own band, the search apart below it */
+.qpr .qpr-step1{display:flex;align-items:center;gap:14px;padding:12px 16px;background:var(--ps-paper);border:1px solid var(--ps-rule);margin:0 0 28px}
+.qpr .qpr-step1 > b{flex:0 0 24px;width:24px;height:24px;border-radius:50%;background:var(--ps-ink);color:var(--ps-ground);font:600 12px/24px var(--ps-sans);text-align:center}
+.qpr .qpr-step1t{width:110px;font:600 15px var(--ps-serif);white-space:nowrap}
+.qpr .qpr-step1 #qpr-flist{width:520px;height:34px;font-size:13px}
+.qpr .qpr-srch{display:flex;align-items:center;gap:14px;margin:0 0 10px}
+.qpr .qpr-srch .qpr-search{flex:1;width:auto;height:40px;padding:0 14px 0 36px;font-size:13px;border:1px solid var(--ps-rule-soft);border-radius:20px;
+  background:#F4F1EA url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235A5E66' stroke-width='2'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20 20l-4-4'/%3E%3C/svg%3E") 12px center no-repeat}
+.qpr .qpr-srch .qpr-search:focus{background-color:var(--ps-paper)}
+
+/* v1.0.6: town rows open and close */
+.qpr .qpf-t tr.qpr-tgo{cursor:pointer}
+.qpr .qpf-t tr.qpr-tgo:hover td{background:var(--ps-row-hover)}
+.qpr .qpf-t tr.qpr-tgo.op .chev i{transform:rotate(45deg)}
+.qpr .qpf-t tr.qpr-pk td{font-weight:400}
+.qpr .qpf-t tr.qpr-pk td:first-child{padding-left:40px}
+
+/* v1.0.7: change towns and rename in Groups */
+.qpr .qpf-t td.qpr-gtown{cursor:text}
+.qpr .qpf-t tr:hover td.qpr-gtown .qpr-pen{opacity:1}
+.qpr .qpr-tin.qpr-tin-w{width:320px}
+.qpr .qpf-t td.qpr-gtown a.qpr-lk,.qpr .qpf-t td.qpr-gfoot a.qpr-lk{margin-right:8px}
+
+/* v1.0.9: dark bar second line */
+.qpr .qpr-pick{flex-wrap:wrap;row-gap:10px}
+.qpr .qpr-row2{flex:0 0 100%;display:flex;align-items:center;gap:14px;font-size:12px;opacity:.9;border-top:1px solid rgba(255,255,255,.15);padding-top:8px;white-space:nowrap;overflow:hidden}
+.qpr .qpr-row2 .qpr-tw{flex:1;overflow:hidden;text-overflow:ellipsis}
+.qpr .qpr-row2 button{flex:0 0 150px;width:150px;height:24px;background:none;border:1px solid rgba(255,255,255,.4);color:var(--ps-ground);border-radius:12px;font:600 11px var(--ps-sans);cursor:pointer}
+.qpr .qpr-row2 button[aria-pressed="true"]{background:var(--ps-ground);color:var(--ps-ink)}
+/* lit rows */
+.qpr .qpf-t tr.qpr-new td{background:#FFF4D6!important}
+/* Add box in an opened group */
+.qpr .qpr-gadd{display:flex;align-items:center;gap:12px;padding:10px 16px 6px}
+.qpr .qpr-gadd input{width:560px;height:32px;box-sizing:border-box;padding:0 12px 0 32px;border:1px solid var(--ps-rule);border-radius:16px;font:13px var(--ps-sans);color:var(--ps-ink);
+  background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235A5E66' stroke-width='2.4'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E") 11px center no-repeat}
+.qpr .qpr-gadd input:focus{outline:none;border-color:var(--ix-changed-border,#C4A35A)}
+.qpr .qpr-sugg{margin:0 16px 10px;max-width:760px;background:#fff;border:1px solid var(--ps-rule-soft)}
+.qpr .qpr-sugg:empty{display:none}
+.qpr .qpr-sg{display:grid;grid-template-columns:1fr 70px 90px 90px 60px;align-items:center;gap:8px;width:100%;height:30px;padding:0 12px;border:0;border-bottom:1px solid var(--ps-rule-soft);background:none;text-align:left;font:12px var(--ps-sans);color:var(--ps-ink);cursor:pointer}
+.qpr .qpr-sg:hover{background:var(--ps-blue-pale)}
+.qpr .qpr-sg .a{text-align:right;font-variant-numeric:tabular-nums}
+.qpr .qpr-sg b{text-align:right;color:var(--ps-blue-text);font-weight:600}
+.qpr .qpr-sgmsg{padding:7px 12px;font-size:12px;color:var(--ps-muted)}
+/* remove */
+.qpr .qpr-rm{background:none;border:0;color:var(--ps-muted);font-size:15px;line-height:1;cursor:pointer;padding:2px 4px;opacity:0}
+.qpr .qpf-t tr:hover .qpr-rm,.qpr .qpr-rm.sure{opacity:1}
+.qpr .qpr-rm.sure{font:600 11px var(--ps-sans);color:var(--ps-red-deep)}
+/* the ⋯ menu */
+.qpr .qpf-t td.qpr-mcell{position:relative;overflow:visible;padding:0;text-align:center}
+.qpr .qpr-mbtn{background:none;border:0;font-size:17px;line-height:1;color:var(--ps-muted);cursor:pointer;padding:2px 8px;border-radius:2px}
+.qpr .qpr-mbtn:hover{background:var(--ps-rule-soft)}
+.qpr .qpr-menu{position:absolute;right:0;top:100%;z-index:30;width:170px;background:#fff;border:1px solid var(--ps-rule);box-shadow:0 10px 24px rgba(34,37,43,.16);padding:4px 0;text-align:left}
+.qpr .qpr-menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:8px 14px;font:13px var(--ps-sans);color:var(--ps-ink);cursor:pointer}
+.qpr .qpr-menu button:hover{background:var(--ps-row-hover)}
+.qpr .qpr-menu button.red{color:var(--ps-red-deep)}
+.qpr .qpf-t td.qpr-gname{overflow:visible}
