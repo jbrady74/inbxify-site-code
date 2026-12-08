@@ -1,7 +1,13 @@
-// quill-prospecting-v1.0.9.js
+// quill-prospecting-v1.0.10.js
 // ============================================================
 // INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Zip groups; Prospects not built yet)
 //
+// v1.0.10 (8 Dec 2026, Quill Prospecting S1) — A PROPER DELETE CONFIRM IN THE ⋯ MENU.
+//   Jeff, 8 Dec: the second-click text ran out of the menu with no button shape. Delete list / Delete group now turns
+//   the menu item into a confirm block inside the menu: a short question, a red Delete button (90 × 30 px, padded)
+//   and a Cancel link that closes the menu. The delete runs only from that button.
+//
+// v1.0.9 header follows.
 // v1.0.9 (8 Dec 2026, Quill Prospecting S1) — DELETE A LIST FROM A ⋯ MENU, AS FOR GROUPS.
 //   Jeff, 8 Dec (screenshot, Delete this list marked): the opened list row no longer carries a Remove column. Each
 //   list row has a ⋯ before its chevron with Find zips in this list and Delete list (click twice). The Counts column
@@ -108,7 +114,7 @@
 //   · GROUPS: every saved group, its totals, its zips when opened, Copy as text, Delete (asks twice).
 //   · Pre-hygiene counts are cut by ix-prospect's preCut (default 25%) for actual available.
 //   · ⓘ on the title row (IxInfo.badge).
-//   Companion CSS: quill-prospecting-v1.0.10.css (with quill-performance-v1.2.0.css for the sub-tabs, status, table).
+//   Companion CSS: quill-prospecting-v1.0.11.css (with quill-performance-v1.2.0.css for the sub-tabs, status, table).
 //   Excel files are read with SheetJS 0.18.5, loaded from cdnjs only when an Excel file is dropped.
 //   HARDCODING (provisional): HC-P-QPR1-4 the ix-prospect address default (QUILL_CONFIG.prospectUrl overrides);
 //   HC-P-QPR1-5 the column-guess patterns and the zip-state ranges (stateOf); HC-P-QPR1-6 the SheetJS address;
@@ -116,7 +122,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.9.js', VERSION = '1.0.9';
+  var FILE = 'quill-prospecting-v1.0.10.js', VERSION = '1.0.10';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -237,7 +243,7 @@
         { name: 'ix-prospect POST /vl/lists …/rows …/done', note: 'upload: the list, its rows 2,000 at a time, then the totals' },
         { name: 'ix-members /whoami', note: 'ix-prospect checks the login is staff' } ],
       heading: 'Pathways',
-      companions: 'quill-prospecting-v1.0.10.css · ix-prospect v1.0.6 · quill-home v2.0.5 · quill-performance-v1.2.0.css (tabs, table) · ps-shell-v1.0.3.css · ix-info v1.0.2'
+      companions: 'quill-prospecting-v1.0.11.css · ix-prospect v1.0.6 · quill-home v2.0.5 · quill-performance-v1.2.0.css (tabs, table) · ps-shell-v1.0.3.css · ix-info v1.0.2'
     });
   }
 
@@ -542,6 +548,9 @@
       return;
     }
     var use = t.closest('[data-use]'); if (use) { S.menu = ''; switchList(use.getAttribute('data-use')); showSub('find'); return; }
+    if (t.closest('[data-mcx]')) { S.menu = ''; paintView(); return; }                              // v1.0.10
+    var dlg = t.closest('[data-del-list-go]'); if (dlg) { delList(dlg); return; }
+    var dgg = t.closest('[data-del-group-go]'); if (dgg) { delGroup(dgg); return; }
     var dl = t.closest('[data-del-list]'); if (dl) { delList(dl); return; }
     var mb = t.closest('[data-menu]'); if (mb) { S.menu = S.menu === mb.getAttribute('data-menu') ? '' : mb.getAttribute('data-menu'); paintView(); return; }   // v1.0.8
     var sg = t.closest('[data-sg]'); if (sg) { addFromSugg(+sg.getAttribute('data-sg')); return; }
@@ -605,20 +614,25 @@
   }
 
 
+  function confirmIn(a, q, attr, id) {                                                             // v1.0.10
+    var d = document.createElement('div'); d.className = 'qpr-mconfirm';
+    d.innerHTML = '<div class="q">' + esc(q) + '</div><div class="acts"><button type="button" class="qpr-mdel" ' + attr + '="' + esc(id) + '">Delete</button><a class="qpr-lk" data-mcx>Cancel</a></div>';
+    a.replaceWith(d);
+  }
   function delList(a) {
-    if (!a.getAttribute('data-sure')) { a.setAttribute('data-sure', '1'); a.textContent = 'Click again: groups keep their numbers'; return; }
-    var id = a.getAttribute('data-del-list'); a.textContent = 'Deleting…';
+    if (!a.hasAttribute('data-del-list-go')) { confirmIn(a, 'Delete this list? Groups made from it keep their numbers.', 'data-del-list-go', a.getAttribute('data-del-list')); return; }
+    var id = a.getAttribute('data-del-list-go'); a.disabled = true; a.textContent = 'Deleting…';
     call('/vl/lists/' + id + '/delete', {}).then(function () {
-      S.lists = S.lists.filter(function (L) { return L.id !== id; }); delete S.rows[id]; S.openList = '';
+      S.lists = S.lists.filter(function (L) { return L.id !== id; }); delete S.rows[id]; S.openList = ''; S.menu = '';
       if (S.F.list === id) { clearTicks(); S.F.list = ''; } delete S.F.byList[id];
       note('List deleted.');  paintView();
     }, function (e) { note('The list was not deleted: ' + esc((e && e.message) || e), true); });
   }
   function delGroup(a) {
-    if (!a.getAttribute('data-sure')) { a.setAttribute('data-sure', '1'); a.textContent = 'Click again to delete this group'; return; }
-    var id = a.getAttribute('data-del-group'); a.textContent = 'Deleting…';
+    if (!a.hasAttribute('data-del-group-go')) { confirmIn(a, 'Delete this group?', 'data-del-group-go', a.getAttribute('data-del-group')); return; }
+    var id = a.getAttribute('data-del-group-go'); a.disabled = true; a.textContent = 'Deleting…';
     call('/vl/groups/' + id + '/delete', {}).then(function () {
-      S.groups = S.groups.filter(function (G) { return G.id !== id; }); S.openGroup = ''; note('Group deleted.'); paintView();
+      S.groups = S.groups.filter(function (G) { return G.id !== id; }); S.openGroup = ''; S.menu = ''; note('Group deleted.'); paintView();
     }, function (e) { note('The group was not deleted: ' + esc((e && e.message) || e), true); });
   }
   function copyGroup(a) {

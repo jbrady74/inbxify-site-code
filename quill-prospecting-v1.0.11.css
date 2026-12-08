@@ -1,5 +1,7 @@
-/* quill-prospecting-v1.0.10.css
-   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups). Companion to quill-prospecting-v1.0.9.js.
+/* quill-prospecting-v1.0.11.css
+   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups). Companion to quill-prospecting-v1.0.10.js.
+   v1.0.11 (8 Dec 2026): ⋯ menus 240 px; items never wrap or spill; delete confirm block with a padded red Delete
+   button (90 × 30 px) and a Cancel link.
    v1.0.10 (8 Dec 2026): opened list row has two columns (Remove moved to the ⋯ menu); list ⋯ menu 220 px wide.
    v1.0.9 (8 Dec 2026): dark bar second line and Show ticked only (150 px); lit new rows; group Add box (560 px) and
    offered rows; × remove; ⋯ menu (170 px).
@@ -168,3 +170,14 @@
 /* v1.0.10: list rows use the ⋯ menu; the opened row has two columns */
 .qpr .qpr-sub{grid-template-columns:1.3fr 1fr}
 .qpr .qpf-t td.qpr-mcell .qpr-menu{width:220px}
+
+/* v1.0.11: menus hold their content; a real Delete button */
+.qpr .qpf-t td.qpr-mcell .qpr-menu{width:240px;box-sizing:border-box;padding:6px 0}
+.qpr .qpr-menu > button{box-sizing:border-box;height:36px;padding:0 16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qpr .qpr-mconfirm{box-sizing:border-box;margin:4px 8px 4px;padding:12px;background:var(--ps-red-pale,#FBEDEA);border:1px solid #EBC4BD;border-radius:2px;white-space:normal}
+.qpr .qpr-mconfirm .q{font:13px/18px var(--ps-sans);color:var(--ps-ink);margin:0 0 10px}
+.qpr .qpr-mconfirm .acts{display:flex;align-items:center;gap:14px}
+.qpr .qpr-menu .qpr-mconfirm button.qpr-mdel{display:inline-flex;align-items:center;justify-content:center;width:90px;height:30px;padding:0 14px;box-sizing:border-box;
+  background:var(--ps-red-deep,#B42318);border:1px solid var(--ps-red-deep,#B42318);border-radius:2px;color:#fff;font:600 12px var(--ps-sans);cursor:pointer}
+.qpr .qpr-menu .qpr-mconfirm button.qpr-mdel:hover{filter:brightness(.92);background:var(--ps-red-deep,#B42318)}
+.qpr .qpr-menu .qpr-mconfirm button.qpr-mdel:disabled{opacity:.6;cursor:default}
