@@ -1,7 +1,19 @@
-// quill-prospecting-v1.0.8.js
+// quill-prospecting-v1.0.10.js
 // ============================================================
 // INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Zip groups; Prospects not built yet)
 //
+// v1.0.10 (8 Dec 2026, Quill Prospecting S1) — A PROPER DELETE CONFIRM IN THE ⋯ MENU.
+//   Jeff, 8 Dec: the second-click text ran out of the menu with no button shape. Delete list / Delete group now turns
+//   the menu item into a confirm block inside the menu: a short question, a red Delete button (90 × 30 px, padded)
+//   and a Cancel link that closes the menu. The delete runs only from that button.
+//
+// v1.0.9 header follows.
+// v1.0.9 (8 Dec 2026, Quill Prospecting S1) — DELETE A LIST FROM A ⋯ MENU, AS FOR GROUPS.
+//   Jeff, 8 Dec (screenshot, Delete this list marked): the opened list row no longer carries a Remove column. Each
+//   list row has a ⋯ before its chevron with Find zips in this list and Delete list (click twice). The Counts column
+//   is wide enough for its heading (90 px).
+//
+// v1.0.8 header follows.
 // v1.0.8 (8 Dec 2026, Quill Prospecting S1) — GROUPS AS JEFF SHAPED THEM ON THE VENDOR LISTS PAGE (v2.0 to v2.2).
 //   · Find zips, dark bar: a second line names the towns ticked (Closter 1 · Haworth 2) and a Show ticked only /
 //     Show all rows switch that lists only the ticked rows, whatever the search says.
@@ -102,7 +114,7 @@
 //   · GROUPS: every saved group, its totals, its zips when opened, Copy as text, Delete (asks twice).
 //   · Pre-hygiene counts are cut by ix-prospect's preCut (default 25%) for actual available.
 //   · ⓘ on the title row (IxInfo.badge).
-//   Companion CSS: quill-prospecting-v1.0.9.css (with quill-performance-v1.2.0.css for the sub-tabs, status, table).
+//   Companion CSS: quill-prospecting-v1.0.11.css (with quill-performance-v1.2.0.css for the sub-tabs, status, table).
 //   Excel files are read with SheetJS 0.18.5, loaded from cdnjs only when an Excel file is dropped.
 //   HARDCODING (provisional): HC-P-QPR1-4 the ix-prospect address default (QUILL_CONFIG.prospectUrl overrides);
 //   HC-P-QPR1-5 the column-guess patterns and the zip-state ranges (stateOf); HC-P-QPR1-6 the SheetJS address;
@@ -110,7 +122,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.8.js', VERSION = '1.0.8';
+  var FILE = 'quill-prospecting-v1.0.10.js', VERSION = '1.0.10';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -231,7 +243,7 @@
         { name: 'ix-prospect POST /vl/lists …/rows …/done', note: 'upload: the list, its rows 2,000 at a time, then the totals' },
         { name: 'ix-members /whoami', note: 'ix-prospect checks the login is staff' } ],
       heading: 'Pathways',
-      companions: 'quill-prospecting-v1.0.9.css · ix-prospect v1.0.6 · quill-home v2.0.5 · quill-performance-v1.2.0.css (tabs, table) · ps-shell-v1.0.3.css · ix-info v1.0.2'
+      companions: 'quill-prospecting-v1.0.11.css · ix-prospect v1.0.6 · quill-home v2.0.5 · quill-performance-v1.2.0.css (tabs, table) · ps-shell-v1.0.3.css · ix-info v1.0.2'
     });
   }
 
@@ -262,18 +274,20 @@
       return '<tr class="qpf-r' + (op ? ' op' : '') + '" data-list="' + esc(L.id) + '"><td class="b">' + esc(L.vendor) + (L.complete ? '' : ' <span class="qpr-bad">· unfinished</span>') + '</td>' +
         '<td>' + esc(L.audience) + '</td><td>' + day(L.date) + '</td><td><span class="qpr-pill ' + (L.pre ? 'pre' : 'post') + '">' + (L.pre ? 'Pre' : 'Post') + '</span></td>' +
         '<td>' + esc(L.states.join(', ')) + '</td><td class="n b">' + fmt(L.zips) + '</td><td class="n">' + fmt(L.rows) + '</td><td class="n b">' + fmt(L.total) + '</td>' +
-        '<td class="m">' + esc(L.file) + '</td><td>' + day(L.uploaded) + '</td><td class="chev"><i></i></td></tr>' +
-        (op ? '<tr class="qpr-open"><td colspan="11"><div class="qpr-sub">' +
+        '<td class="m">' + esc(L.file) + '</td><td>' + day(L.uploaded) + '</td>' +
+        '<td class="qpr-mcell"><button type="button" class="qpr-mbtn" data-menu="' + esc(L.id) + '" aria-label="More for this list">⋯</button>' +   // v1.0.9
+          (S.menu === L.id ? '<div class="qpr-menu"><button type="button" data-use="' + esc(L.id) + '">Find zips in this list</button><button type="button" class="red" data-del-list="' + esc(L.id) + '">Delete list</button></div>' : '') +
+        '</td><td class="chev"><i></i></td></tr>' +
+        (op ? '<tr class="qpr-open"><td colspan="12"><div class="qpr-sub">' +
           '<div><h4>Columns matched on upload</h4>' + (L.map ? L.map.split(' · ').map(function (m) { return '<div>' + esc(m) + '</div>'; }).join('') : '<div class="m">Not recorded</div>') + '</div>' +
           '<div><h4>Use it</h4><div><a class="qpr-lk" data-use="' + esc(L.id) + '">Find zips in this list</a></div><div class="m">Uploaded by ' + esc(L.uploadedBy || 'staff') + '</div></div>' +
-          '<div><h4>Remove</h4><div><a class="qpr-lk red" data-del-list="' + esc(L.id) + '">Delete this list</a></div><div class="m">Groups made from it keep their saved numbers.</div></div>' +
           '</div></td></tr>' : '');
     }).join('');
     return '<div class="qpf-tool"><span class="qpf-lab">One row per uploaded vendor file. Shared by every publisher.</span><span class="sp"></span>' +
       '<button type="button" class="qpf-btn" data-act="upload" ' + (S.error ? 'disabled' : '') + '>Upload vendor list</button></div>' +
-      '<div class="qpf-tbl"><table class="qpf-t">' + colg([120, 150, 110, 64, 80, 72, 72, 110, 0, 110, 36]) +
-      '<thead><tr class="qpf-h"><th>Vendor</th><th>Audience</th><th>List date</th><th>Counts</th><th>States</th><th class="n">Zips</th><th class="n">Rows</th><th class="n">Email avails</th><th>File</th><th>Uploaded</th><th class="chev"></th></tr></thead>' +
-      '<tbody>' + (body || msg(11, S.loading ? W.reading : W.noLists)) + '</tbody></table></div>';
+      '<div class="qpf-tbl"><table class="qpf-t">' + colg([120, 150, 110, 90, 80, 72, 72, 110, 0, 110, 44, 36]) +
+      '<thead><tr class="qpf-h"><th>Vendor</th><th>Audience</th><th>List date</th><th>Counts</th><th>States</th><th class="n">Zips</th><th class="n">Rows</th><th class="n">Email avails</th><th>File</th><th>Uploaded</th><th></th><th class="chev"></th></tr></thead>' +
+      '<tbody>' + (body || msg(12, S.loading ? W.reading : W.noLists)) + '</tbody></table></div>';
   }
 
   function vGroups() {                                                                               // v1.0.8
@@ -533,7 +547,10 @@
       else if (a === 'only') { S.F.only = !S.F.only; S.F.page = 0; drawFind(); }
       return;
     }
-    var use = t.closest('[data-use]'); if (use) { switchList(use.getAttribute('data-use')); showSub('find'); return; }
+    var use = t.closest('[data-use]'); if (use) { S.menu = ''; switchList(use.getAttribute('data-use')); showSub('find'); return; }
+    if (t.closest('[data-mcx]')) { S.menu = ''; paintView(); return; }                              // v1.0.10
+    var dlg = t.closest('[data-del-list-go]'); if (dlg) { delList(dlg); return; }
+    var dgg = t.closest('[data-del-group-go]'); if (dgg) { delGroup(dgg); return; }
     var dl = t.closest('[data-del-list]'); if (dl) { delList(dl); return; }
     var mb = t.closest('[data-menu]'); if (mb) { S.menu = S.menu === mb.getAttribute('data-menu') ? '' : mb.getAttribute('data-menu'); paintView(); return; }   // v1.0.8
     var sg = t.closest('[data-sg]'); if (sg) { addFromSugg(+sg.getAttribute('data-sg')); return; }
@@ -597,20 +614,25 @@
   }
 
 
+  function confirmIn(a, q, attr, id) {                                                             // v1.0.10
+    var d = document.createElement('div'); d.className = 'qpr-mconfirm';
+    d.innerHTML = '<div class="q">' + esc(q) + '</div><div class="acts"><button type="button" class="qpr-mdel" ' + attr + '="' + esc(id) + '">Delete</button><a class="qpr-lk" data-mcx>Cancel</a></div>';
+    a.replaceWith(d);
+  }
   function delList(a) {
-    if (!a.getAttribute('data-sure')) { a.setAttribute('data-sure', '1'); a.textContent = 'Click again to delete this list'; return; }
-    var id = a.getAttribute('data-del-list'); a.textContent = 'Deleting…';
+    if (!a.hasAttribute('data-del-list-go')) { confirmIn(a, 'Delete this list? Groups made from it keep their numbers.', 'data-del-list-go', a.getAttribute('data-del-list')); return; }
+    var id = a.getAttribute('data-del-list-go'); a.disabled = true; a.textContent = 'Deleting…';
     call('/vl/lists/' + id + '/delete', {}).then(function () {
-      S.lists = S.lists.filter(function (L) { return L.id !== id; }); delete S.rows[id]; S.openList = '';
+      S.lists = S.lists.filter(function (L) { return L.id !== id; }); delete S.rows[id]; S.openList = ''; S.menu = '';
       if (S.F.list === id) { clearTicks(); S.F.list = ''; } delete S.F.byList[id];
       note('List deleted.');  paintView();
     }, function (e) { note('The list was not deleted: ' + esc((e && e.message) || e), true); });
   }
   function delGroup(a) {
-    if (!a.getAttribute('data-sure')) { a.setAttribute('data-sure', '1'); a.textContent = 'Click again to delete this group'; return; }
-    var id = a.getAttribute('data-del-group'); a.textContent = 'Deleting…';
+    if (!a.hasAttribute('data-del-group-go')) { confirmIn(a, 'Delete this group?', 'data-del-group-go', a.getAttribute('data-del-group')); return; }
+    var id = a.getAttribute('data-del-group-go'); a.disabled = true; a.textContent = 'Deleting…';
     call('/vl/groups/' + id + '/delete', {}).then(function () {
-      S.groups = S.groups.filter(function (G) { return G.id !== id; }); S.openGroup = ''; note('Group deleted.'); paintView();
+      S.groups = S.groups.filter(function (G) { return G.id !== id; }); S.openGroup = ''; S.menu = ''; note('Group deleted.'); paintView();
     }, function (e) { note('The group was not deleted: ' + esc((e && e.message) || e), true); });
   }
   function copyGroup(a) {
