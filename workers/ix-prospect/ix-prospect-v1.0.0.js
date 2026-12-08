@@ -1,0 +1,254 @@
+// ix-prospect-v1.0.0.js
+// ============================================================
+// INBXIFY — ix-prospect: Quill Prospecting's store (Vendor lists, Zip groups).
+//
+// v1.0.0 (8 Dec 2026, Quill Prospecting S1): FIRST BUILD.
+//   Jeff, 3 and 8 Dec: upload each list vendor's zip file (Stirista, Data Axle, Nexstar) with an audience, a list
+//   date and pre/post hygiene; search it; tick zips and carrier routes; save them as a named group for a prospect and
+//   see the sum of avails. Build it into Quill now. Replaces the stop-gap artifact page "Quill · Vendor Lists".
+//
+//   STORE: Cloudflare D1, binding DB (database ix-prospect). Tables in ix-prospect-schema-v1.0.0.sql:
+//     vendors        the vendor names offered on upload (seeded: Stirista, Data Axle, Nexstar). Not in code.
+//     audiences      the audience names offered on upload. Seeded with the three Jeff named (fixed = 1). An audience
+//                    typed on upload is added here, so it is offered from then on (Jeff, 3 Dec).
+//     vendor_lists   one row per uploaded file: vendor, audience, list date, hygiene, file, column match, states,
+//                    zips, rows, total avails, complete (0 while rows are still arriving).
+//     vendor_rows    the file's rows: zip, town, carrier route ('' = whole zip), avails.
+//     zip_groups     a named set of ticked rows from one list, with the numbers as they were when saved.
+//
+//   ROUTES (every /vl route needs a Memberstack staff login, checked by ix-members /whoami through the MEMBERS
+//   service binding, from an allowed origin):
+//     GET  /health                         version, no login
+//     GET  /vl/meta                        { vendors[], audiences[{name,fixed}], preCut }
+//     GET  /vl/lists                       { lists[] } newest list date first
+//     POST /vl/lists                       { vendor, audience, date, pre, file, map, states[] } -> { id }
+//                                          The vendor must be in vendors. A new audience is added to audiences.
+//     POST /vl/lists/<id>/rows             { rows: [[zip, town, route, avails], …] } at most 2,000 per call
+//     POST /vl/lists/<id>/done             counts zips, rows and avails from the stored rows; complete = 1
+//     POST /vl/lists/<id>/delete           the list and its rows. Groups keep their saved numbers.
+//     GET  /vl/lists/<id>/rows             { rows: [[zip, town, route, avails], …] } zip order
+//     GET  /vl/groups                      { groups[] } newest first
+//     POST /vl/groups                      { name, listId, picks: [{z, t, r, a}] } -> totals worked out here
+//     POST /vl/groups/<id>/delete
+//   Numbers count only when D1 says they were written (TOAST-TRUTH): each write answers what was stored.
+//
+//   CONFIG (Worker variable IX_CONFIG, JSON, never committed). Every key optional:
+//     { "allowedOrigins": ["https://www.inbxify.com"],   default HC-P-QPR1-1
+//       "preCut": 0.25 }                                 pre-hygiene reduction, default HC-P-QPR1-2
+//
+//   DEPLOY: see workers/ix-prospect/README in the PR. Bindings: DB (D1 ix-prospect), MEMBERS (service: ix-members).
+//   HARDCODING (provisional): HC-P-QPR1-1 the allowed origin default; HC-P-QPR1-2 the 25% pre-hygiene cut default;
+//   HC-P-QPR1-3 the 2,000-rows-per-call and 20-rows-per-statement limits (D1's 100 bound values per statement).
+
+const VERSION = '1.0.0';
+const MAX_ROWS_PER_CALL = 2000;   // HC-P-QPR1-3
+const ROWS_PER_STMT = 20;         // HC-P-QPR1-3 (4 values a row; D1 allows 100 per statement)
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const cfg = config(env);
+    const origin = request.headers.get('Origin') || '';
+    const okO = !!origin && cfg.allowedOrigins.includes(origin);
+    const cors = okO ? { 'Access-Control-Allow-Origin': origin, 'Access-Control-Allow-Headers': 'Authorization, Content-Type',
+      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Max-Age': '600', 'Vary': 'Origin' } : { 'Vary': 'Origin' };
+    const out = (body, status) => new Response(JSON.stringify(body), { status: status || 200,
+      headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, cors) });
+
+    if (request.method === 'OPTIONS') return new Response(null, { status: okO ? 204 : 403, headers: cors });
+    if (url.pathname === '/health') return out({ ok: true, worker: 'ix-prospect', version: VERSION, db: !!env.DB, members: !!env.MEMBERS });
+    if (!url.pathname.startsWith('/vl/')) return out({ ok: false, error: 'Unknown route.' }, 404);
+    if (!okO) return out({ ok: false, error: 'This origin may not call ix-prospect.' }, 403);
+
+    try {
+      if (!env.DB) throw httpErr(500, 'The DB binding (D1 ix-prospect) is not set on ix-prospect.');
+      const me = await needStaff(request, env);
+      const who = String(me.email || me.memberId || 'staff');
+      const db = env.DB;
+      const p = url.pathname.split('/').filter(Boolean);   // ['vl', …]
+      const M = request.method;
+
+      if (p[1] === 'meta' && M === 'GET') return out(await meta(db, cfg));
+      if (p[1] === 'lists') {
+        if (p.length === 2 && M === 'GET') return out(await lists(db));
+        if (p.length === 2 && M === 'POST') return out(await createList(db, await body(request), who));
+        const id = p[2];
+        if (!/^L[0-9a-z]{4,40}$/.test(id || '')) throw httpErr(400, 'That is not a list id.');
+        if (p[3] === 'rows' && M === 'GET') return out(await listRows(db, id));
+        if (p[3] === 'rows' && M === 'POST') return out(await addRows(db, id, await body(request)));
+        if (p[3] === 'done' && M === 'POST') return out(await finishList(db, id));
+        if (p[3] === 'delete' && M === 'POST') return out(await deleteList(db, id));
+      }
+      if (p[1] === 'groups') {
+        if (p.length === 2 && M === 'GET') return out(await groups(db));
+        if (p.length === 2 && M === 'POST') return out(await createGroup(db, await body(request), who, cfg));
+        if (p[3] === 'delete' && M === 'POST') return out(await deleteGroup(db, p[2]));
+      }
+      return out({ ok: false, error: 'Unknown route.' }, 404);
+    } catch (e) {
+      return out({ ok: false, error: (e && e.message) || String(e) }, (e && e.status) || 500);
+    }
+  }
+};
+
+// ---- vendors and audiences ---------------------------------------------------------------------------------------
+
+async function meta(db, cfg) {
+  const v = await db.prepare('SELECT name FROM vendors ORDER BY sort, name').all();
+  const a = await db.prepare('SELECT name, fixed FROM audiences ORDER BY fixed DESC, sort, name').all();
+  return { ok: true, vendors: (v.results || []).map(r => r.name), audiences: (a.results || []).map(r => ({ name: r.name, fixed: !!r.fixed })), preCut: cfg.preCut };
+}
+
+// ---- lists -------------------------------------------------------------------------------------------------------
+
+const LIST_COLS = 'id, vendor, audience, list_date, pre, file, col_map, states, zips, row_count, total, complete, uploaded_at, uploaded_by';
+function listOut(r) {
+  return { id: r.id, vendor: r.vendor, audience: r.audience, date: r.list_date, pre: !!r.pre, file: r.file || '', map: r.col_map || '',
+    states: r.states ? r.states.split(',') : [], zips: r.zips || 0, rows: r.row_count || 0, total: r.total || 0, complete: !!r.complete,
+    uploaded: r.uploaded_at, uploadedBy: r.uploaded_by || '' };
+}
+
+async function lists(db) {
+  const r = await db.prepare('SELECT ' + LIST_COLS + ' FROM vendor_lists ORDER BY list_date DESC, uploaded_at DESC').all();
+  return { ok: true, lists: (r.results || []).map(listOut) };
+}
+
+async function createList(db, b, who) {
+  const vendor = str(b.vendor, 60), audience = str(b.audience, 80), date = str(b.date, 10);
+  if (!vendor) throw httpErr(400, 'Choose a vendor.');
+  if (!audience) throw httpErr(400, 'Choose or type an audience.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw httpErr(400, 'The list date must be a date.');
+  const v = await db.prepare('SELECT name FROM vendors WHERE name = ?').bind(vendor).first();
+  if (!v) throw httpErr(400, '"' + vendor + '" is not a vendor on the vendors list.');
+  const states = (Array.isArray(b.states) ? b.states : []).map(s => str(s, 8)).filter(Boolean).slice(0, 20).join(',');
+  const id = 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const now = new Date().toISOString();
+  const stmts = [
+    db.prepare('INSERT OR IGNORE INTO audiences (name, fixed, sort, added_at, added_by) VALUES (?, 0, 100, ?, ?)').bind(audience, now, who),
+    db.prepare('INSERT INTO vendor_lists (id, vendor, audience, list_date, pre, file, col_map, states, zips, row_count, total, complete, uploaded_at, uploaded_by) ' +
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 0, 0, ?, ?)').bind(id, vendor, audience, date, b.pre ? 1 : 0, str(b.file, 200), str(b.map, 600), states, now, who)
+  ];
+  await db.batch(stmts);
+  const row = await db.prepare('SELECT ' + LIST_COLS + ' FROM vendor_lists WHERE id = ?').bind(id).first();
+  if (!row) throw httpErr(500, 'The list was not stored.');
+  const added = await db.prepare('SELECT added_at FROM audiences WHERE name = ?').bind(audience).first();
+  return { ok: true, id, list: listOut(row), audienceAdded: !!(added && added.added_at === now) };
+}
+
+async function addRows(db, id, b) {
+  const L = await db.prepare('SELECT id, complete FROM vendor_lists WHERE id = ?').bind(id).first();
+  if (!L) throw httpErr(404, 'No such list.');
+  if (L.complete) throw httpErr(409, 'This list is finished; upload a new list instead.');
+  const rows = Array.isArray(b.rows) ? b.rows : [];
+  if (!rows.length) throw httpErr(400, 'No rows were sent.');
+  if (rows.length > MAX_ROWS_PER_CALL) throw httpErr(400, 'Send at most ' + MAX_ROWS_PER_CALL + ' rows per call.');
+  const clean = [];
+  rows.forEach(r => {
+    if (!Array.isArray(r)) return;
+    const zip = String(r[0] == null ? '' : r[0]).replace(/\D/g, '');
+    const av = Math.round(Number(r[3]));
+    if (zip.length !== 5 || !isFinite(av) || av < 0) return;
+    clean.push([zip, str(r[1], 80), str(r[2], 12).toUpperCase(), av]);
+  });
+  const stmts = [];
+  for (let i = 0; i < clean.length; i += ROWS_PER_STMT) {
+    const part = clean.slice(i, i + ROWS_PER_STMT);
+    const vals = [];
+    part.forEach(r => vals.push(id, r[0], r[1], r[2], r[3]));
+    stmts.push(db.prepare('INSERT INTO vendor_rows (list_id, zip, town, route, avails) VALUES ' + part.map(() => '(?, ?, ?, ?, ?)').join(', ')).bind(...vals));
+  }
+  if (stmts.length) await db.batch(stmts);
+  const n = await db.prepare('SELECT COUNT(*) AS n FROM vendor_rows WHERE list_id = ?').bind(id).first();
+  return { ok: true, stored: clean.length, skipped: rows.length - clean.length, rowsNow: (n && n.n) || 0 };
+}
+
+async function finishList(db, id) {
+  const c = await db.prepare('SELECT COUNT(*) AS rows, COUNT(DISTINCT zip) AS zips, COALESCE(SUM(avails), 0) AS total FROM vendor_rows WHERE list_id = ?').bind(id).first();
+  if (!c || !c.rows) throw httpErr(400, 'The list has no rows yet.');
+  await db.prepare('UPDATE vendor_lists SET zips = ?, row_count = ?, total = ?, complete = 1 WHERE id = ?').bind(c.zips, c.rows, c.total, id).run();
+  const row = await db.prepare('SELECT ' + LIST_COLS + ' FROM vendor_lists WHERE id = ?').bind(id).first();
+  if (!row || !row.complete) throw httpErr(500, 'The list could not be marked finished.');
+  return { ok: true, list: listOut(row) };
+}
+
+async function deleteList(db, id) {
+  await db.batch([db.prepare('DELETE FROM vendor_rows WHERE list_id = ?').bind(id), db.prepare('DELETE FROM vendor_lists WHERE id = ?').bind(id)]);
+  const still = await db.prepare('SELECT id FROM vendor_lists WHERE id = ?').bind(id).first();
+  if (still) throw httpErr(500, 'The list is still there.');
+  return { ok: true, deleted: id };
+}
+
+async function listRows(db, id) {
+  const L = await db.prepare('SELECT id FROM vendor_lists WHERE id = ?').bind(id).first();
+  if (!L) throw httpErr(404, 'No such list.');
+  const r = await db.prepare('SELECT zip, town, route, avails FROM vendor_rows WHERE list_id = ? ORDER BY zip, route').bind(id).raw();
+  return { ok: true, rows: r || [] };
+}
+
+// ---- groups ------------------------------------------------------------------------------------------------------
+
+function groupOut(r) {
+  let picks = [];
+  try { picks = JSON.parse(r.picks || '[]'); } catch (e) { picks = []; }
+  return { id: r.id, name: r.name, listId: r.list_id, vendor: r.vendor, audience: r.audience, listDate: r.list_date, pre: !!r.pre,
+    picks, avails: r.avails || 0, actual: r.actual || 0, saved: r.saved_at, savedBy: r.saved_by || '' };
+}
+
+async function groups(db) {
+  const r = await db.prepare('SELECT * FROM zip_groups ORDER BY saved_at DESC').all();
+  return { ok: true, groups: (r.results || []).map(groupOut) };
+}
+
+async function createGroup(db, b, who, cfg) {
+  const name = str(b.name, 120);
+  if (!name) throw httpErr(400, 'Name the group.');
+  const L = await db.prepare('SELECT id, vendor, audience, list_date, pre FROM vendor_lists WHERE id = ?').bind(str(b.listId, 60)).first();
+  if (!L) throw httpErr(404, 'The list for this group is not there.');
+  const picks = (Array.isArray(b.picks) ? b.picks : []).slice(0, 5000).map(p => ({
+    z: String(p && p.z || '').replace(/\D/g, '').slice(0, 5), t: str(p && p.t, 80), r: str(p && p.r, 12), a: Math.max(0, Math.round(Number(p && p.a) || 0)) }))
+    .filter(p => p.z.length === 5);
+  if (!picks.length) throw httpErr(400, 'Tick at least one zip.');
+  const avails = picks.reduce((s, p) => s + p.a, 0);
+  const actual = picks.reduce((s, p) => s + (L.pre ? Math.round(p.a * (1 - cfg.preCut)) : p.a), 0);
+  const id = 'G' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  await db.prepare('INSERT INTO zip_groups (id, name, list_id, vendor, audience, list_date, pre, picks, avails, actual, saved_at, saved_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, name, L.id, L.vendor, L.audience, L.list_date, L.pre ? 1 : 0, JSON.stringify(picks), avails, actual, new Date().toISOString(), who).run();
+  const row = await db.prepare('SELECT * FROM zip_groups WHERE id = ?').bind(id).first();
+  if (!row) throw httpErr(500, 'The group was not stored.');
+  return { ok: true, group: groupOut(row) };
+}
+
+async function deleteGroup(db, id) {
+  if (!/^G[0-9a-z]{4,40}$/.test(id || '')) throw httpErr(400, 'That is not a group id.');
+  await db.prepare('DELETE FROM zip_groups WHERE id = ?').bind(id).run();
+  return { ok: true, deleted: id };
+}
+
+// ---- login, config, helpers --------------------------------------------------------------------------------------
+
+async function needStaff(request, env) {
+  const auth = request.headers.get('Authorization') || '';
+  if (!/^Bearer\s+\S+/i.test(auth)) throw httpErr(401, 'Not logged in: no Memberstack token was sent.');
+  if (!(env.MEMBERS && env.MEMBERS.fetch)) throw httpErr(500, 'The MEMBERS service binding (ix-members) is not set on ix-prospect.');
+  const r = await env.MEMBERS.fetch(new Request('https://ix-members/whoami', { headers: { Authorization: auth, Accept: 'application/json' } }));
+  let me = null;
+  try { me = await r.json(); } catch (e) { me = null; }
+  if (!r.ok || !me) throw httpErr(r.status === 401 ? 401 : 502, (me && me.error) || 'The login could not be checked (ix-members ' + r.status + ').');
+  if (me.staff !== true) throw httpErr(403, 'Only inbxify staff can use Prospecting.');
+  return me;
+}
+
+function config(env) {
+  let c = {};
+  try { c = env.IX_CONFIG ? (typeof env.IX_CONFIG === 'string' ? JSON.parse(env.IX_CONFIG) : env.IX_CONFIG) : {}; } catch (e) { c = {}; }
+  const allowedOrigins = Array.isArray(c.allowedOrigins) && c.allowedOrigins.length ? c.allowedOrigins.map(String) : ['https://www.inbxify.com'];   // HC-P-QPR1-1
+  const pc = Number(c.preCut);
+  const preCut = pc >= 0 && pc < 1 ? pc : 0.25;   // HC-P-QPR1-2
+  return { allowedOrigins, preCut };
+}
+
+async function body(request) {
+  try { return await request.json(); } catch (e) { throw httpErr(400, 'The request body is not JSON.'); }
+}
+function str(v, max) { return String(v == null ? '' : v).trim().slice(0, max); }
+function httpErr(status, message) { const e = new Error(message); e.status = status; return e; }

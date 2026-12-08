@@ -1,0 +1,498 @@
+// quill-prospecting-v1.0.0.js
+// ============================================================
+// INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Zip groups; Prospects not built yet)
+//
+// v1.0.0 (8 Dec 2026, Quill Prospecting S1) — VENDOR LISTS IN QUILL.
+//   Jeff, 3 Dec: upload the current files from each list vendor, see them, search them, tick zips (Closter, Demarest,
+//   Haworth …), group them for a prospect and see the sum of avails. Jeff, 8 Dec: build it into Quill now. This is the
+//   artifact page "Quill · Vendor Lists" v1.1 moved into Quill, with its store moved to the ix-prospect Worker (D1).
+//   Registers into quill-home v2.0.2+ as the Prospecting tab (window.QuillShell / window.QUILL_TABS).
+//   · SUB-TABS. Vendor lists (opens first) · Find zips · Groups · Prospects (grey: publishers and titles, not built).
+//   · VENDOR LISTS: one row per uploaded file, shared by every publisher. Upload vendor list opens the upload window:
+//       vendor (ix-prospect vendors table) · list date · audience (audiences table; "Type my own…" adds one, offered
+//       from then on, Jeff 3 Dec) · counts post- or pre-hygiene · a CSV or Excel file · column match (zip, avails,
+//       town, carrier route; guessed from the headings, changeable) · preview and totals · Save list.
+//       Rows are sent 2,000 at a time with a progress bar; the list shows only when every row is stored.
+//       A list's chevron opens its column match, Find zips in this list, and Delete (asks twice).
+//   · FIND ZIPS: choose a list, search zips or towns (several at once, separated by commas), tick rows (or all shown),
+//       a dark bar keeps zips, email avails and actual available. Name the group and Save as group.
+//   · GROUPS: every saved group, its totals, its zips when opened, Copy as text, Delete (asks twice).
+//   · Pre-hygiene counts are cut by ix-prospect's preCut (default 25%) for actual available.
+//   · ⓘ on the title row (IxInfo.badge).
+//   Companion CSS: quill-prospecting-v1.0.0.css (with quill-performance-v1.2.0.css for the sub-tabs, status, table).
+//   Excel files are read with SheetJS 0.18.5, loaded from cdnjs only when an Excel file is dropped.
+//   HARDCODING (provisional): HC-P-QPR1-4 the ix-prospect address default (QUILL_CONFIG.prospectUrl overrides);
+//   HC-P-QPR1-5 the column-guess patterns and the zip-state ranges (stateOf); HC-P-QPR1-6 the SheetJS address;
+//   HC-P-QPR1-7 the words (W).
+
+(function () {
+  'use strict';
+  var FILE = 'quill-prospecting-v1.0.0.js', VERSION = '1.0.0';
+  var QC = window.QUILL_CONFIG || {};
+  var CFG = {
+    url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
+    xlsx: 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js',                         // HC-P-QPR1-6
+    send: 2000, page: 100
+  };
+  var W = {                                                                                                // HC-P-QPR1-7
+    title: 'Prospecting', notBuilt: 'Not built yet.',
+    prospects: 'Prospect publishers, their titles, zip avails, content analysis and cadence ideas, from the Prospecting mockup v0.9.',
+    noLogin: 'Not logged in: sign in to Quill again.',
+    reading: 'Reading vendor lists…',
+    noLists: 'No vendor lists yet. Use Upload vendor list.',
+    noGroups: 'No groups yet. Tick zips in Find zips and save them as a group.'
+  };
+
+  var S = { el: null, api: null, sub: 'lists', meta: { vendors: [], audiences: [], preCut: 0.25 }, lists: [], groups: [], rows: {},
+    openList: '', openGroup: '', loading: false, error: '', note: '', noteBad: false,
+    F: { list: '', q: '', page: 0, picked: {}, shown: [] } };
+  var IMP = null;
+
+  var reg = { key: 'prospecting', draw: draw };
+  if (window.QuillShell && window.QuillShell.register) window.QuillShell.register(reg.key, reg.draw);
+  else (window.QUILL_TABS = window.QUILL_TABS || []).push(reg);
+
+  // ── helpers ──────────────────────────────────────────────
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fmt(n) { return (Number(n) || 0).toLocaleString('en-US'); }
+  function day(d) { if (!d) return ''; var x = new Date(String(d).length === 10 ? d + 'T12:00' : d); return isNaN(x) ? '' : x.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); }
+  function colg(ws) { return '<colgroup>' + ws.map(function (w) { return '<col' + (w ? ' style="width:' + w + 'px"' : '') + '>'; }).join('') + '</colgroup>'; }
+  function msg(n, t) { return '<tr class="qpf-msg"><td colspan="' + n + '">' + esc(t) + '</td></tr>'; }
+  function actualOf(a, pre) { return pre ? Math.round(a * (1 - S.meta.preCut)) : a; }
+  function stateOf(z) {                                                                                     // HC-P-QPR1-5
+    var p = +String(z).slice(0, 3);
+    if (p >= 70 && p <= 89) return 'NJ'; if (p >= 150 && p <= 196) return 'PA'; if (p >= 100 && p <= 149) return 'NY';
+    if (p >= 60 && p <= 69) return 'CT'; if (p >= 197 && p <= 199) return 'DE'; return 'Other';
+  }
+  function keyOf(r) { return r[0] + '|' + (r[2] || ''); }
+  function listById(id) { for (var i = 0; i < S.lists.length; i++) if (S.lists[i].id === id) return S.lists[i]; return null; }
+  function note(html, bad) { S.note = html || ''; S.noteBad = !!bad; paintStatus(); }
+
+  // ── calls ────────────────────────────────────────────────
+  function token() {
+    var t = S.api && S.api.token ? S.api.token() : (window.QuillShell && window.QuillShell.token ? window.QuillShell.token() : null);
+    return Promise.resolve(t).catch(function () { return null; });
+  }
+  function call(path, body) {
+    return token().then(function (tok) {
+      if (!tok) throw new Error(W.noLogin);
+      return fetch(CFG.url + path, body
+        ? { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+        : { headers: { Authorization: 'Bearer ' + tok }, cache: 'no-store' })
+        .then(function (r) { return r.json().catch(function () { return null; }).then(function (j) {
+          if (!j) throw new Error('ix-prospect answered HTTP ' + r.status + ', not JSON.');
+          if (!r.ok || j.ok === false) throw new Error(j.error || ('ix-prospect HTTP ' + r.status));
+          return j;
+        }); });
+    }).catch(function (e) {
+      if (e && e.name === 'TypeError') throw new Error('ix-prospect could not be reached (' + CFG.url + '). Is the Worker deployed?');
+      throw e;
+    });
+  }
+
+  function load() {
+    S.loading = true; S.error = ''; paintStatus();
+    return Promise.all([call('/vl/meta'), call('/vl/lists'), call('/vl/groups')])
+      .then(function (a) { S.meta = { vendors: a[0].vendors || [], audiences: a[0].audiences || [], preCut: a[0].preCut == null ? 0.25 : a[0].preCut };
+        S.lists = a[1].lists || []; S.groups = a[2].groups || []; })
+      .catch(function (e) { S.error = (e && e.message) || String(e); })
+      .then(function () { S.loading = false; paint(); });
+  }
+  function loadRows(id) {
+    if (S.rows[id]) return Promise.resolve(S.rows[id]);
+    return call('/vl/lists/' + id + '/rows').then(function (j) { S.rows[id] = j.rows || []; return S.rows[id]; });
+  }
+
+  // ── frame ────────────────────────────────────────────────
+  function draw(panel, api) {
+    S.api = api; S.el = panel;
+    panel.classList.add('qpf', 'qpr');
+    panel.innerHTML =
+      '<div class="ps-titlerow"><h1>' + esc(W.title) + '</h1>' + infoBadge() + '<span class="sp"></span></div>' +
+      '<div class="qpf-tabs" role="tablist">' +
+        '<button type="button" class="qpf-tab" data-sub="lists">Vendor lists</button>' +
+        '<button type="button" class="qpf-tab" data-sub="find">Find zips</button>' +
+        '<button type="button" class="qpf-tab" data-sub="groups">Groups</button>' +
+        '<button type="button" class="qpf-tab unb" data-sub="prospects" title="' + esc(W.notBuilt) + '">Prospects</button>' +
+      '</div>' +
+      '<div class="qpf-status" id="qpr-status"></div>' +
+      '<div id="qpr-view"></div>' +
+      impHtml();
+    panel.addEventListener('click', onClick);
+    panel.addEventListener('change', onChange);
+    panel.addEventListener('input', onInput);
+    wireImp();
+    showSub('lists');
+    load();
+  }
+
+  function showSub(k) {
+    S.sub = k;
+    S.el.querySelectorAll('[data-sub]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-sub') === k); });
+    paintView();
+  }
+
+  function infoBadge() {
+    if (!window.IxInfo || !window.IxInfo.badge) return '';
+    return window.IxInfo.badge({
+      file: FILE, version: VERSION, title: 'Quill · Prospecting',
+      blurb: 'Vendor lists: each list vendor’s zip file (CSV or Excel) with its vendor, audience, list date and hygiene, shared by ' +
+        'every publisher. Find zips searches one list; tick zips and carrier routes and save them as a named group with its ' +
+        'totals. Pre-hygiene counts are cut by ix-prospect’s preCut (25% unless set) for actual available. Vendors and ' +
+        'audiences live in ix-prospect’s tables; an audience typed on upload is kept for next time. Prospects is not built yet.',
+      scenarios: [
+        { name: 'ix-prospect /vl/meta, /vl/lists, /vl/groups', note: 'vendors, audiences, lists, groups (staff login)' },
+        { name: 'ix-prospect POST /vl/lists …/rows …/done', note: 'upload: the list, its rows 2,000 at a time, then the totals' },
+        { name: 'ix-members /whoami', note: 'ix-prospect checks the login is staff' } ],
+      heading: 'Pathways',
+      companions: 'quill-prospecting-v1.0.0.css · quill-home v2.0.5 · quill-performance-v1.2.0.css (tabs, table) · ps-shell-v1.0.3.css · ix-info v1.0.2'
+    });
+  }
+
+  // ── painting ─────────────────────────────────────────────
+  function paint() { paintStatus(); paintView(); }
+
+  function paintStatus() {
+    var el = $('qpr-status'); if (!el) return;
+    if (S.note) { el.innerHTML = '<span class="' + (S.noteBad ? 'qpr-err' : '') + '"><span class="qpf-dot ' + (S.noteBad ? 'bad' : 'ok') + '"></span>' + S.note + '</span><a data-act="clearnote">Dismiss</a>'; return; }
+    if (S.loading) { el.innerHTML = '<span><span class="qpf-dot off"></span>' + esc(W.reading) + '</span>'; return; }
+    if (S.error) { el.innerHTML = '<span class="qpr-err"><span class="qpf-dot bad"></span>' + esc(S.error) + '</span><a data-act="refresh">Refresh</a>'; return; }
+    var tot = S.lists.reduce(function (a, L) { return a + (L.complete ? L.total : 0); }, 0);
+    el.innerHTML = '<span><span class="qpf-dot ok"></span><b>' + S.lists.length + '</b> vendor ' + (S.lists.length === 1 ? 'list' : 'lists') +
+      ' · <b>' + S.groups.length + '</b> ' + (S.groups.length === 1 ? 'group' : 'groups') + '</span><span>' + fmt(tot) + ' email avails across lists</span><a data-act="refresh">Refresh</a>';
+  }
+
+  function paintView() {
+    var v = $('qpr-view'); if (!v) return;
+    if (S.sub === 'prospects') { v.innerHTML = '<div class="ps-unbuilt"><p>' + esc(W.prospects) + '</p><p class="qpf-nb">' + esc(W.notBuilt) + '</p></div>'; return; }
+    if (S.sub === 'groups') { v.innerHTML = vGroups(); return; }
+    if (S.sub === 'find') { drawFind(); return; }
+    v.innerHTML = vLists();
+  }
+
+  function vLists() {
+    var body = S.lists.map(function (L) {
+      var op = S.openList === L.id;
+      return '<tr class="qpf-r' + (op ? ' op' : '') + '" data-list="' + esc(L.id) + '"><td class="b">' + esc(L.vendor) + (L.complete ? '' : ' <span class="qpr-bad">· unfinished</span>') + '</td>' +
+        '<td>' + esc(L.audience) + '</td><td>' + day(L.date) + '</td><td><span class="qpr-pill ' + (L.pre ? 'pre' : 'post') + '">' + (L.pre ? 'Pre' : 'Post') + '</span></td>' +
+        '<td>' + esc(L.states.join(', ')) + '</td><td class="n b">' + fmt(L.zips) + '</td><td class="n">' + fmt(L.rows) + '</td><td class="n b">' + fmt(L.total) + '</td>' +
+        '<td class="m">' + esc(L.file) + '</td><td>' + day(L.uploaded) + '</td><td class="chev"><i></i></td></tr>' +
+        (op ? '<tr class="qpr-open"><td colspan="11"><div class="qpr-sub">' +
+          '<div><h4>Columns matched on upload</h4>' + (L.map ? L.map.split(' · ').map(function (m) { return '<div>' + esc(m) + '</div>'; }).join('') : '<div class="m">Not recorded</div>') + '</div>' +
+          '<div><h4>Use it</h4><div><a class="qpr-lk" data-use="' + esc(L.id) + '">Find zips in this list</a></div><div class="m">Uploaded by ' + esc(L.uploadedBy || 'staff') + '</div></div>' +
+          '<div><h4>Remove</h4><div><a class="qpr-lk red" data-del-list="' + esc(L.id) + '">Delete this list</a></div><div class="m">Groups made from it keep their saved numbers.</div></div>' +
+          '</div></td></tr>' : '');
+    }).join('');
+    return '<div class="qpf-tool"><span class="qpf-lab">One row per uploaded vendor file. Shared by every publisher.</span><span class="sp"></span>' +
+      '<button type="button" class="qpf-btn" data-act="upload" ' + (S.error ? 'disabled' : '') + '>Upload vendor list</button></div>' +
+      '<div class="qpf-tbl"><table class="qpf-t">' + colg([120, 150, 110, 64, 80, 72, 72, 110, 0, 110, 36]) +
+      '<thead><tr class="qpf-h"><th>Vendor</th><th>Audience</th><th>List date</th><th>Counts</th><th>States</th><th class="n">Zips</th><th class="n">Rows</th><th class="n">Email avails</th><th>File</th><th>Uploaded</th><th class="chev"></th></tr></thead>' +
+      '<tbody>' + (body || msg(11, S.loading ? W.reading : W.noLists)) + '</tbody></table></div>';
+  }
+
+  function vGroups() {
+    var body = S.groups.map(function (G) {
+      var op = S.openGroup === G.id, picks = G.picks || [];
+      var zips = {}; picks.forEach(function (p) { zips[p.z] = 1; });
+      return '<tr class="qpf-r' + (op ? ' op' : '') + '" data-group="' + esc(G.id) + '"><td class="b">' + esc(G.name) + '</td>' +
+        '<td>' + esc(G.vendor + ' · ' + G.audience + ' · ' + day(G.listDate)) + '</td><td class="n">' + Object.keys(zips).length + '</td>' +
+        '<td class="n">' + picks.filter(function (p) { return p.r; }).length + '</td><td class="n b">' + fmt(G.avails) + '</td><td class="n qpr-good">' + fmt(G.actual) + '</td>' +
+        '<td>' + day(G.saved) + '</td><td class="chev"><i></i></td></tr>' +
+        (op ? '<tr class="qpf-subh"><td>Town</td><td>Zip · carrier route</td><td></td><td></td><td class="n">Email avails</td><td class="n">Actual available</td><td></td><td></td></tr>' +
+          picks.map(function (p) { return '<tr class="qpf-sub"><td>' + esc(p.t) + '</td><td>' + esc(p.z) + ' · ' + esc(p.r || 'Whole zip') + '</td><td></td><td></td><td class="n">' + fmt(p.a) + '</td><td class="n">' + fmt(actualOf(p.a, G.pre)) + '</td><td></td><td></td></tr>'; }).join('') +
+          '<tr class="qpf-sub"><td colspan="8"><a class="qpr-lk" data-copy="' + esc(G.id) + '">Copy as text</a><span class="qpr-gap"></span><a class="qpr-lk red" data-del-group="' + esc(G.id) + '">Delete this group</a></td></tr>' : '');
+    }).join('');
+    return '<div class="qpf-tool"><span class="qpf-lab">Zips you ticked and saved under a name, such as a prospect title. Numbers are kept as they were when saved.</span></div>' +
+      '<div class="qpf-tbl"><table class="qpf-t">' + colg([0, 320, 70, 70, 120, 130, 110, 36]) +
+      '<thead><tr class="qpf-h"><th>Group</th><th>From list</th><th class="n">Zips</th><th class="n">Routes</th><th class="n">Email avails</th><th class="n">Actual available</th><th>Saved</th><th class="chev"></th></tr></thead>' +
+      '<tbody>' + (body || msg(8, S.loading ? W.reading : W.noGroups)) + '</tbody></table></div>';
+  }
+
+  // ── find zips ────────────────────────────────────────────
+  function drawFind() {
+    var F = S.F, ready = S.lists.filter(function (L) { return L.complete; });
+    var opts = ready.map(function (L) { return '<option value="' + esc(L.id) + '"' + (L.id === F.list ? ' selected' : '') + '>' +
+      esc(L.vendor + ' · ' + L.audience + ' · ' + day(L.date) + ' · ' + (L.pre ? 'pre' : 'post') + '-hygiene') + '</option>'; }).join('');
+    $('qpr-view').innerHTML =
+      '<div class="qpf-tool"><span class="qpf-lab">List</span><select class="qpr-sel' + (F.list ? ' set' : '') + '" id="qpr-flist"><option value="">Choose a list</option>' + opts + '</select>' +
+      '<input class="qpr-search" id="qpr-fq" placeholder="Search zips or towns: 07624, Demarest, Haworth" value="' + esc(F.q) + '"><span class="sp"></span><span class="qpf-lab" id="qpr-fnote"></span></div>' +
+      '<div class="qpf-tbl"><table class="qpf-t">' + colg([44, 0, 110, 140, 150, 160]) +
+      '<thead><tr class="qpf-h"><th class="qpr-mid"><input type="checkbox" id="qpr-fall" aria-label="Tick all shown"></th><th>Town</th><th>Zip code</th><th>Carrier route</th><th class="n">Email avails</th><th class="n">Actual available</th></tr></thead>' +
+      '<tbody id="qpr-frows"></tbody></table></div>' +
+      '<div class="qpr-pager" id="qpr-pager"></div>' +
+      '<div class="qpr-pick" id="qpr-pick" hidden><span><b id="qpr-pn"></b><i id="qpr-pl"></i></span><span><b id="qpr-pa"></b><i>email avails</i></span><span><b id="qpr-pact"></b><i>actual available</i></span><span class="sp"></span>' +
+      '<input id="qpr-pname" placeholder="Group name, e.g. BNM · Northern Valley"><button type="button" class="qpf-btn qpr-light" data-act="savegroup">Save as group</button><a class="qpr-lk light" data-act="clearpick">Cancel</a></div>';
+    drawFindRows();
+  }
+
+  function drawFindRows() {
+    var F = S.F, tb = $('qpr-frows'); if (!tb) return;
+    if (!F.list) { tb.innerHTML = msg(6, S.lists.length ? 'Choose a list to search it.' : 'Upload a vendor list first.'); $('qpr-pager').innerHTML = ''; drawPick(); return; }
+    var L = listById(F.list);
+    if (!L) { F.list = ''; drawFindRows(); return; }
+    if (!S.rows[F.list]) {
+      tb.innerHTML = msg(6, 'Reading the list…');
+      var want = F.list;
+      loadRows(want).then(function () { if (S.F.list === want) drawFindRows(); }, function (e) { tb.innerHTML = msg(6, 'The list could not be read: ' + ((e && e.message) || e)); });
+      return;
+    }
+    var terms = F.q.split(/[,;\n]+/).map(function (s) { return s.trim().toLowerCase(); }).filter(Boolean);
+    var all = S.rows[F.list];
+    var hit = terms.length ? all.filter(function (r) { return terms.some(function (t) {
+      if (!/^\d+$/.test(t)) return String(r[1] || '').toLowerCase().indexOf(t) >= 0;
+      return r[0].indexOf(t) === 0 || (t.length === 4 && r[0] === '0' + t);   // 7624 finds 07624 (a lost leading zero)
+    }); }) : all;
+    var pages = Math.max(1, Math.ceil(hit.length / CFG.page)); F.page = Math.min(F.page, pages - 1);
+    var shown = hit.slice(F.page * CFG.page, F.page * CFG.page + CFG.page);
+    tb.innerHTML = shown.map(function (r) { var k = keyOf(r), on = !!F.picked[k];
+      return '<tr class="qpf-r flat qpr-row' + (on ? ' qpr-picked' : '') + '" data-k="' + esc(k) + '"><td class="qpr-mid"><input type="checkbox" data-pick="' + esc(k) + '"' + (on ? ' checked' : '') + '></td>' +
+        '<td>' + esc(r[1]) + '</td><td class="b">' + esc(r[0]) + '</td><td>' + esc(r[2] || 'Whole zip') + '</td><td class="n">' + fmt(r[3]) + '</td><td class="n' + (L.pre ? ' qpr-warn' : '') + '">' + fmt(actualOf(r[3], L.pre)) + '</td></tr>';
+    }).join('') || msg(6, 'Nothing in this list matches.');
+    $('qpr-fnote').textContent = fmt(hit.length) + ' of ' + fmt(all.length) + ' rows';
+    $('qpr-fall').checked = shown.length > 0 && shown.every(function (r) { return !!F.picked[keyOf(r)]; });
+    $('qpr-pager').innerHTML = pages > 1 ? '<button type="button" class="qpf-btn ghost" data-pg="-1"' + (F.page ? '' : ' disabled') + '>Previous</button><span>Page ' + (F.page + 1) + ' of ' + pages +
+      '</span><button type="button" class="qpf-btn ghost" data-pg="1"' + (F.page < pages - 1 ? '' : ' disabled') + '>Next</button>' : '';
+    F.shown = shown; drawPick();
+  }
+
+  function drawPick() {
+    var p = $('qpr-pick'); if (!p) return;
+    var L = listById(S.F.list), rs = Object.keys(S.F.picked).map(function (k) { return S.F.picked[k]; });
+    p.hidden = !rs.length; if (!rs.length) return;
+    var zips = {}; rs.forEach(function (r) { zips[r[0]] = 1; });
+    var nz = Object.keys(zips).length, nr = rs.filter(function (r) { return r[2]; }).length;
+    $('qpr-pn').textContent = nz; $('qpr-pl').textContent = (nz === 1 ? 'zip' : 'zips') + (nr ? ' · ' + nr + ' routes' : '');
+    $('qpr-pa').textContent = fmt(rs.reduce(function (a, r) { return a + r[3]; }, 0));
+    $('qpr-pact').textContent = fmt(rs.reduce(function (a, r) { return a + actualOf(r[3], L && L.pre); }, 0));
+  }
+
+  function togglePick(k, on) {
+    var all = S.rows[S.F.list] || [], r = null;
+    for (var i = 0; i < all.length; i++) if (keyOf(all[i]) === k) { r = all[i]; break; }
+    if (!r) return;
+    if (on) S.F.picked[k] = r; else delete S.F.picked[k];
+  }
+
+  function saveGroup(btn) {
+    var nameEl = $('qpr-pname'), name = nameEl.value.trim();
+    if (!name) { nameEl.focus(); nameEl.placeholder = 'Name the group first'; return; }
+    var rs = Object.keys(S.F.picked).sort().map(function (k) { var r = S.F.picked[k]; return { z: r[0], t: r[1], r: r[2] || '', a: r[3] }; });
+    btn.disabled = true; btn.textContent = 'Saving…';
+    call('/vl/groups', { name: name, listId: S.F.list, picks: rs }).then(function (j) {
+      S.groups.unshift(j.group); S.F.picked = {};
+      note('Saved group <b>' + esc(j.group.name) + '</b>: ' + fmt(j.group.avails) + ' email avails, ' + fmt(j.group.actual) + ' actual available. <a data-sub-go="groups">See Groups</a>');
+      drawFindRows();
+    }, function (e) { note('The group was not saved: ' + esc((e && e.message) || e), true); btn.disabled = false; btn.textContent = 'Save as group'; });
+  }
+
+  // ── events ───────────────────────────────────────────────
+  function onClick(e) {
+    var t = e.target;
+    var sub = t.closest('[data-sub]'); if (sub) { showSub(sub.getAttribute('data-sub')); return; }
+    var go = t.closest('[data-sub-go]'); if (go) { S.note = ''; showSub(go.getAttribute('data-sub-go')); paintStatus(); return; }
+    var act = t.closest('[data-act]');
+    if (act) {
+      var a = act.getAttribute('data-act');
+      if (a === 'refresh') { S.rows = {}; load(); }
+      else if (a === 'clearnote') note('');
+      else if (a === 'upload') openImp();
+      else if (a === 'savegroup') saveGroup(act);
+      else if (a === 'clearpick') { S.F.picked = {}; drawFindRows(); }
+      return;
+    }
+    var use = t.closest('[data-use]'); if (use) { S.F.list = use.getAttribute('data-use'); S.F.page = 0; S.F.picked = {}; showSub('find'); return; }
+    var dl = t.closest('[data-del-list]'); if (dl) { delList(dl); return; }
+    var dg = t.closest('[data-del-group]'); if (dg) { delGroup(dg); return; }
+    var cp = t.closest('[data-copy]'); if (cp) { copyGroup(cp); return; }
+    var pg = t.closest('[data-pg]'); if (pg) { S.F.page += +pg.getAttribute('data-pg'); drawFindRows(); return; }
+    var li = t.closest('tr[data-list]'); if (li) { var id = li.getAttribute('data-list'); S.openList = S.openList === id ? '' : id; paintView(); return; }
+    var gr = t.closest('tr[data-group]'); if (gr) { var gid = gr.getAttribute('data-group'); S.openGroup = S.openGroup === gid ? '' : gid; paintView(); return; }
+    var row = t.closest('tr[data-k]');
+    if (row && !t.matches('input')) { var cb = row.querySelector('[data-pick]'); cb.checked = !cb.checked; togglePick(cb.getAttribute('data-pick'), cb.checked); row.classList.toggle('qpr-picked', cb.checked); drawPick(); }
+  }
+  function onChange(e) {
+    var t = e.target;
+    if (t.id === 'qpr-flist') { S.F.list = t.value; S.F.page = 0; S.F.picked = {}; t.classList.toggle('set', !!t.value); drawFindRows(); return; }
+    if (t.hasAttribute && t.hasAttribute('data-pick')) { togglePick(t.getAttribute('data-pick'), t.checked); t.closest('tr').classList.toggle('qpr-picked', t.checked); drawPick(); return; }
+    if (t.id === 'qpr-fall') { (S.F.shown || []).forEach(function (r) { togglePick(keyOf(r), t.checked); }); drawFindRows(); }
+  }
+  var qTimer = null;
+  function onInput(e) {
+    if (e.target.id === 'qpr-fq') { S.F.q = e.target.value; S.F.page = 0; clearTimeout(qTimer); qTimer = setTimeout(drawFindRows, 150); }
+  }
+
+  function delList(a) {
+    if (!a.getAttribute('data-sure')) { a.setAttribute('data-sure', '1'); a.textContent = 'Click again to delete this list'; return; }
+    var id = a.getAttribute('data-del-list'); a.textContent = 'Deleting…';
+    call('/vl/lists/' + id + '/delete', {}).then(function () {
+      S.lists = S.lists.filter(function (L) { return L.id !== id; }); delete S.rows[id]; S.openList = '';
+      if (S.F.list === id) { S.F.list = ''; S.F.picked = {}; }
+      note('List deleted.');  paintView();
+    }, function (e) { note('The list was not deleted: ' + esc((e && e.message) || e), true); });
+  }
+  function delGroup(a) {
+    if (!a.getAttribute('data-sure')) { a.setAttribute('data-sure', '1'); a.textContent = 'Click again to delete this group'; return; }
+    var id = a.getAttribute('data-del-group'); a.textContent = 'Deleting…';
+    call('/vl/groups/' + id + '/delete', {}).then(function () {
+      S.groups = S.groups.filter(function (G) { return G.id !== id; }); S.openGroup = ''; note('Group deleted.'); paintView();
+    }, function (e) { note('The group was not deleted: ' + esc((e && e.message) || e), true); });
+  }
+  function copyGroup(a) {
+    var G = null; S.groups.forEach(function (g) { if (g.id === a.getAttribute('data-copy')) G = g; }); if (!G) return;
+    var txt = G.name + '\n' + G.vendor + ' · ' + G.audience + ' · ' + day(G.listDate) + '\nTown\tZip\tRoute\tEmail avails\n' +
+      G.picks.map(function (p) { return [p.t, p.z, p.r || 'Whole zip', p.a].join('\t'); }).join('\n') +
+      '\nTotal\t\t\t' + G.avails + '\nActual available\t\t\t' + G.actual;
+    navigator.clipboard.writeText(txt).then(function () { a.textContent = 'Copied'; }, function () { a.textContent = 'Copy blocked by the browser'; });
+  }
+
+  // ── upload window ────────────────────────────────────────
+  function impHtml() {
+    return '<div class="qpr-ov" id="qpr-imp" hidden><div class="qpr-mod" role="dialog" aria-modal="true" aria-labelledby="qpr-imph">' +
+      '<div class="qpr-mhd"><h2 id="qpr-imph">Upload a vendor list</h2><button type="button" class="qpr-x" data-close aria-label="Close">×</button></div>' +
+      '<div class="qpr-mbd">' +
+        '<div class="qpr-step"><b>1</b><div class="qpr-grid">' +
+          '<label>Vendor<select class="qpr-sel" id="qpr-ivendor"></select></label>' +
+          '<label>List date<input class="qpr-in" id="qpr-idate" type="date"></label>' +
+          '<label>Audience<span class="qpr-aud"><select class="qpr-sel" id="qpr-iaud"></select><input class="qpr-in" id="qpr-iaudx" placeholder="Type the audience" hidden></span></label>' +
+          '<label>Counts are<span class="qpr-seg" id="qpr-ihyg"><button type="button" data-v="post" aria-pressed="true">Post-hygiene</button><button type="button" data-v="pre" aria-pressed="false">Pre-hygiene</button></span></label>' +
+        '</div></div>' +
+        '<div class="qpr-step"><b>2</b><label class="qpr-drop" id="qpr-idrop"><input type="file" id="qpr-ifile" accept=".csv,.txt,.xlsx,.xls" hidden><span id="qpr-idropt"></span></label></div>' +
+        '<div class="qpr-step" id="qpr-is3" hidden><b>3</b><div class="qpr-s3"><div class="qpr-stepti">Match the file’s columns</div><div class="qpr-map" id="qpr-imap"></div>' +
+          '<div class="qpf-tbl"><table class="qpf-t">' + colg([110, 0, 130, 140]) + '<thead><tr class="qpf-h"><th>Zip code</th><th>Town</th><th>Carrier route</th><th class="n">Email avails</th></tr></thead><tbody id="qpr-iprev"></tbody></table></div>' +
+          '<div class="qpr-sum" id="qpr-isum"></div></div></div>' +
+      '</div>' +
+      '<div class="qpr-mft"><a class="qpr-lk" data-close>Cancel</a><button type="button" class="qpf-btn" id="qpr-igo" disabled>Save list</button></div>' +
+    '</div></div>';
+  }
+
+  function wireImp() {
+    var ov = $('qpr-imp');
+    ov.addEventListener('click', function (e) { if (e.target === ov || e.target.closest('[data-close]')) { e.stopPropagation(); ov.hidden = true; } });
+    $('qpr-ifile').addEventListener('change', function (e) { readFile(e.target.files[0]); });
+    var drop = $('qpr-idrop');
+    ['dragenter', 'dragover'].forEach(function (n) { drop.addEventListener(n, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
+    ['dragleave', 'drop'].forEach(function (n) { drop.addEventListener(n, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
+    drop.addEventListener('drop', function (e) { readFile(e.dataTransfer.files[0]); });
+    $('qpr-imap').addEventListener('change', function (e) { var k = e.target.getAttribute('data-k'); if (k) { IMP.map[k] = +e.target.value; e.target.classList.toggle('set', +e.target.value >= 0); impCheck(); } });
+    ['qpr-ivendor', 'qpr-idate', 'qpr-iaudx'].forEach(function (id) { $(id).addEventListener('input', function () { $(id).classList.toggle('set', !!$(id).value); impCheck(); }); });
+    $('qpr-iaud').addEventListener('change', function () {
+      var s = $('qpr-iaud'); s.classList.toggle('set', !!s.value);
+      $('qpr-iaudx').hidden = s.value !== '__type'; if (!$('qpr-iaudx').hidden) $('qpr-iaudx').focus(); impCheck();
+    });
+    $('qpr-ihyg').addEventListener('click', function (e) { var v = e.target.getAttribute('data-v'); if (v) setHyg(v); });
+    $('qpr-igo').addEventListener('click', saveList);
+  }
+
+  function openImp() {
+    IMP = { grid: null, head: [], map: null, hyg: 'post', file: '' };
+    $('qpr-ivendor').innerHTML = '<option value="">Choose</option>' + S.meta.vendors.map(function (v) { return '<option>' + esc(v) + '</option>'; }).join('');
+    $('qpr-iaud').innerHTML = '<option value="">Choose</option>' + S.meta.audiences.map(function (a) { return '<option>' + esc(a.name) + '</option>'; }).join('') + '<option value="__type">Type my own…</option>';
+    ['qpr-ivendor', 'qpr-iaud', 'qpr-idate', 'qpr-iaudx'].forEach(function (id) { $(id).value = ''; $(id).classList.remove('set'); });
+    $('qpr-iaudx').hidden = true; $('qpr-ifile').value = ''; setHyg('post');
+    $('qpr-idrop').classList.remove('has'); $('qpr-idropt').innerHTML = '<b>Drop a CSV or Excel file here</b>, or click to choose one';
+    $('qpr-is3').hidden = true; impCheck(); $('qpr-imp').hidden = false;
+  }
+  function audVal() { return $('qpr-iaud').value === '__type' ? $('qpr-iaudx').value.trim() : $('qpr-iaud').value; }
+  function setHyg(v) { IMP.hyg = v; $('qpr-ihyg').querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === v)); }); }
+
+  function parseCSV(text) {
+    var out = [], row = [], cell = '', q = false;
+    for (var i = 0; i < text.length; i++) {
+      var c = text[i];
+      if (q) { if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') q = false; else cell += c; }
+      else if (c === '"') q = true;
+      else if (c === ',' || c === '\t') { row.push(cell); cell = ''; }
+      else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); out.push(row); row = []; cell = ''; }
+      else cell += c;
+    }
+    if (cell || row.length) { row.push(cell); out.push(row); }
+    return out.filter(function (r) { return r.some(function (x) { return String(x).trim() !== ''; }); });
+  }
+  function fixZip(v) { var d = String(v == null ? '' : v).replace(/\D/g, '').slice(0, 5); return d.length >= 3 ? ('00000' + d).slice(-5) : ''; }
+  function toNum(v) { var d = String(v == null ? '' : v).replace(/[^\d.]/g, ''); return d === '' ? null : Math.round(+d); }
+
+  function buildRows() {
+    var ok = [], bad = 0, m = IMP.map;
+    IMP.grid.forEach(function (r) {
+      var z = fixZip(r[m.zip]), a = toNum(r[m.avails]);
+      if (!z || a == null) { bad++; return; }
+      ok.push([z, m.town >= 0 ? String(r[m.town] || '').trim() : '', m.route >= 0 ? String(r[m.route] || '').trim().toUpperCase() : '', a]);
+    });
+    return { ok: ok, bad: bad };
+  }
+  function impCheck() {
+    var ready = 0;
+    if (IMP && IMP.grid && IMP.map.zip >= 0 && IMP.map.avails >= 0) {
+      var b = buildRows(), m = IMP.map; ready = b.ok.length;
+      $('qpr-iprev').innerHTML = IMP.grid.slice(0, 6).map(function (r) { var z = fixZip(r[m.zip]), a = toNum(r[m.avails]);
+        return '<tr><td class="' + (z ? '' : 'qpr-bad') + '">' + esc(z || r[m.zip] || 'missing') + '</td><td>' + esc(m.town >= 0 ? r[m.town] : '') + '</td><td>' + esc(m.route >= 0 ? r[m.route] : '') +
+          '</td><td class="n ' + (a == null ? 'qpr-bad' : 'b') + '">' + (a == null ? 'missing' : fmt(a)) + '</td></tr>'; }).join('');
+      var zips = {}, st = {}; b.ok.forEach(function (x) { zips[x[0]] = 1; st[stateOf(x[0])] = 1; });
+      $('qpr-isum').innerHTML = '<b>' + fmt(b.ok.length) + '</b> rows ready, ' + fmt(Object.keys(zips).length) + ' zips in ' + esc(Object.keys(st).sort().join(', ')) + ', ' +
+        fmt(b.ok.reduce(function (s, x) { return s + x[3]; }, 0)) + ' email avails.' + (b.bad ? ' ' + fmt(b.bad) + ' row' + (b.bad === 1 ? '' : 's') + ' skipped for a missing zip or count.' : '');
+    } else if (IMP && IMP.grid) { $('qpr-iprev').innerHTML = ''; $('qpr-isum').innerHTML = 'Match Zip code and Email avails to continue.'; }
+    $('qpr-igo').disabled = !($('qpr-ivendor').value && $('qpr-idate').value && audVal() && ready);
+  }
+  function takeGrid(grid, name) {
+    if (!grid.length) { $('qpr-idropt').innerHTML = '<b>That file has no rows.</b> Choose another.'; return; }
+    IMP.head = grid.shift().map(function (h) { return String(h).trim(); }); IMP.grid = grid; IMP.file = name;
+    function f(re) { for (var i = 0; i < IMP.head.length; i++) if (re.test(IMP.head[i])) return i; return -1; }
+    IMP.map = { zip: f(/zip|postal/i), avails: f(/avail|count|email|records|qty|total|quantity/i), town: f(/town|city|place|muni/i), route: f(/route|crrt|carrier/i) };   // HC-P-QPR1-5
+    $('qpr-idrop').classList.add('has');
+    $('qpr-idropt').innerHTML = '<b>' + esc(name) + '</b> · ' + fmt(grid.length) + ' rows, ' + IMP.head.length + ' columns · click to choose another';
+    $('qpr-imap').innerHTML = [['zip', 'Zip code', 1], ['avails', 'Email avails', 1], ['town', 'Town', 0], ['route', 'Carrier route', 0]].map(function (x) {
+      var k = x[0];
+      return '<label>' + x[1] + (x[2] ? ' *' : '') + '<select class="qpr-sel' + (IMP.map[k] >= 0 ? ' set' : '') + '" data-k="' + k + '"><option value="-1">' + (x[2] ? 'Choose column' : 'Not in file') + '</option>' +
+        IMP.head.map(function (h, i) { return '<option value="' + i + '"' + (IMP.map[k] === i ? ' selected' : '') + '>' + esc(h || 'Column ' + (i + 1)) + '</option>'; }).join('') + '</select></label>';
+    }).join('');
+    $('qpr-is3').hidden = false; impCheck();
+  }
+  function needXLSX() {
+    if (window.XLSX) return Promise.resolve(window.XLSX);
+    return new Promise(function (res, rej) { var s = document.createElement('script'); s.src = CFG.xlsx; s.onload = function () { res(window.XLSX); }; s.onerror = rej; document.head.appendChild(s); });
+  }
+  function readFile(file) {
+    if (!file) return;
+    if (/\.xlsx?$/i.test(file.name)) {
+      $('qpr-idropt').innerHTML = 'Reading ' + esc(file.name) + '…';
+      Promise.all([needXLSX(), file.arrayBuffer()]).then(function (a) {
+        var wb = a[0].read(a[1]), ws = wb.Sheets[wb.SheetNames[0]];
+        takeGrid(a[0].utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' }), file.name);
+      }, function () { $('qpr-idropt').innerHTML = '<b>The Excel reader did not load.</b> Save the sheet as CSV and drop that instead.'; });
+    } else file.text().then(function (t) { takeGrid(parseCSV(t), file.name); });
+  }
+
+  function saveList() {
+    var btn = $('qpr-igo'); btn.disabled = true;
+    var rows = buildRows().ok, names = { zip: 'Zip code', avails: 'Email avails', town: 'Town', route: 'Carrier route' };
+    var st = {}; rows.forEach(function (r) { st[stateOf(r[0])] = 1; });
+    var meta = { vendor: $('qpr-ivendor').value, audience: audVal(), date: $('qpr-idate').value, pre: IMP.hyg === 'pre', file: IMP.file,
+      map: Object.keys(names).filter(function (k) { return IMP.map[k] >= 0; }).map(function (k) { return IMP.head[IMP.map[k]] + ' → ' + names[k]; }).join(' · '),
+      states: Object.keys(st).sort() };
+    $('qpr-imp').hidden = true;
+    var bar = function (done) { return 'Saving <b>' + esc(meta.vendor) + '</b> list: ' + fmt(done) + ' of ' + fmt(rows.length) + ' rows <span class="qpr-prog"><span style="width:' + Math.round(done / rows.length * 100) + '%"></span></span>'; };
+    note(bar(0)); var id = '';
+    call('/vl/lists', meta).then(function (j) {
+      id = j.id;
+      if (j.audienceAdded) S.meta.audiences.push({ name: meta.audience, fixed: false });
+      var i = 0;
+      function next() {
+        if (i >= rows.length) return call('/vl/lists/' + id + '/done', {});
+        var part = rows.slice(i, i + CFG.send);
+        return call('/vl/lists/' + id + '/rows', { rows: part }).then(function () { i += part.length; note(bar(i)); return next(); });
+      }
+      return next();
+    }).then(function (j) {
+      var L = j.list; S.lists = S.lists.filter(function (x) { return x.id !== L.id; }); S.lists.unshift(L);
+      S.lists.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
+      S.rows[L.id] = rows.slice().sort(function (a, b) { return keyOf(a).localeCompare(keyOf(b)); });
+      S.openList = L.id;
+      note('Saved: ' + esc(L.vendor + ' · ' + L.audience) + ', ' + fmt(L.zips) + ' zips, ' + fmt(L.total) + ' email avails.');
+      showSub('lists');
+    }, function (e) {
+      note('The list did not finish saving: ' + esc((e && e.message) || e) + (id ? '. It shows as unfinished; delete it and upload again.' : ''), true);
+      load();
+    });
+  }
+})();
