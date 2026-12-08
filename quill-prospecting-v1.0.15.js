@@ -1,4 +1,9 @@
-// quill-prospecting-v1.0.14.js
+// quill-prospecting-v1.0.15.js
+// v1.0.15 (8 Dec 2026, Quill Prospecting S1) — SCENARIO LETTERS.
+//   Jeff, 8 Dec: "we need eyebrows SCENARIO A, SCENARIO B for order since we allow custom names". Each scenario row
+//   has a small caps label above its name: Scenario A, B, C … in list order (oldest first, new ones last), then AA,
+//   AB after Z. The letter is the row's place in the list, not stored, so deleting B makes C the new B.
+//
 // v1.0.14 (8 Dec 2026, Quill Prospecting S1) — ONE ROW PER SCENARIO, NEWSLETTERS AS TILES.
 //   Jeff, 8 Dec, on v1.0.13: the summary table plus block headers was "repetitive and confusing". Now there is one
 //   list: each scenario is one row — name (and Save changes / Discard changes under it when it has changes), then its
@@ -178,7 +183,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.14.js', VERSION = '1.0.14';
+  var FILE = 'quill-prospecting-v1.0.15.js', VERSION = '1.0.15';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -761,14 +766,15 @@
     S.scW[k] = { name: name, groupId: S.scGroup, data: data }; S.scOpen[k] = true; S.scRen = k; return k;
   }
 
-  function scCard(k, G, lines) {
+  function scLetter(i) { var L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'; return i < 26 ? L[i] : L[Math.floor(i / 26) - 1] + L[i % 26]; }
+  function scCard(k, G, lines, idx) {
     var w = scWork(k), s = scenById(k), saved = s ? copyData(s.data) : { newsletters: [], assign: {} }, D = w.data, T = scenTotals(lines, D);
     var open = !!S.scOpen[k], dirty = scDirty(k), isNew = !s, ren = S.scRen === k || isNew, mk = 'sc:' + k;
     var nameCh = !s || w.name !== s.name;
     var tiles = D.newsletters.map(function (n) { var o = T.by[n.id], z = Object.keys(o.zips).length;
         return '<div class="qpr-tile"><div class="l" title="' + esc(n.name) + '">' + esc(n.name || 'Unnamed') + '</div><div class="v">' + fmt(o.a) + '</div><div class="s">' + z + (z === 1 ? ' zip' : ' zips') + ' · ' + fmt(o.act) + ' actual</div></div>'; }).join('') +
       '<div class="qpr-tile none' + (T.none.lines ? '' : ' zero') + '"><div class="l">Not placed</div><div class="v">' + (T.none.lines ? fmt(T.none.a) : '0') + '</div><div class="s">' + (T.none.lines ? T.none.lines + (T.none.lines === 1 ? ' line' : ' lines') : 'every line placed') + '</div></div>';
-    var head = '<div class="qpr-scch" data-sc-tog="' + esc(k) + '"><div class="qpr-scn">' +
+    var head = '<div class="qpr-scch" data-sc-tog="' + esc(k) + '"><div class="qpr-scn"><span class="qpr-scbrow">Scenario ' + scLetter(idx) + '</span>' +
       (ren ? '<input class="qpr-in qpr-fin qpr-scname' + (nameCh ? ' set' : '') + '" id="qpr-scn-' + esc(k) + '" data-scname="' + esc(k) + '" value="' + esc(w.name) + '" placeholder="Scenario name">'
            : '<span class="qpr-scnm" title="' + esc(w.name) + '">' + esc(w.name) + '</span>') +
       '<span class="qpr-scact"' + (dirty ? '' : ' hidden') + '><button type="button" class="qpf-btn" data-sc-save="' + esc(k) + '">' + (isNew ? 'Save scenario' : 'Save changes') + '</button>' +
@@ -808,7 +814,7 @@
     var lines = scenLines(G), keys = scKeys();
     html += '<div class="qpr-schd"><b>2</b><span class="qpr-step1t">Scenarios</span><span class="qpf-lab">' + (keys.length ? 'One row per way of splitting the footprint. The tiles are its newsletters; open a row to tick lines in or out.' : 'None yet for this footprint.') + '</span><span class="sp"></span>' +
       (keys.length > 1 ? '<a class="qpr-lk" data-sc-all="1">Open all</a><a class="qpr-lk" data-sc-all="0">Close all</a>' : '') + '</div>';
-    html += keys.map(function (k) { return scCard(k, G, lines); }).join('');
+    html += keys.map(function (k, i) { return scCard(k, G, lines, i); }).join('');
     html += '<div class="qpr-scnew"><button type="button" class="qpf-btn ghost" data-sc-new>+ New scenario</button><span class="qpf-lab">Adds a new scenario below. The ones above stay as they are.</span></div>';
     return html;
   }

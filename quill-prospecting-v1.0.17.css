@@ -1,9 +1,10 @@
-/* quill-prospecting-v1.0.16.css
+/* quill-prospecting-v1.0.17.css
+   v1.0.17 (8 Dec 2026): the Scenario A / B eyebrow above each scenario name.
    v1.0.16 (8 Dec 2026): a scenario is one row — name column 260 px, newsletter tiles 150 px each (label, avails,
    zips and actual), a muted Not placed tile, ⋯ and chevron; the summary table is gone. qpr-b for bold cells.
    v1.0.15 (8 Dec 2026): Scenarios as stacked blocks (header with name, summary, Save/Discard, ⋯, chevron at the far
    right; gold border on a block with changes); the fixed save bar removed; Prospects rows paint hover/open on the row.
-   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups, Scenarios, Prospects). Companion to quill-prospecting-v1.0.14.js.
+   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups, Scenarios, Prospects). Companion to quill-prospecting-v1.0.15.js.
    v1.0.14 (8 Dec 2026): Scenarios — step bands, the tick table (town 200 px, zip 150 px, avails 120 px, each newsletter
    170 px, + Newsletter 140 px; scrolls sideways past the page width), 18 px round ticks, gold changed cells and names,
    totals rows, the fixed save bar (bottom right), the comparison table.
@@ -99,7 +100,7 @@
 .qpr .qpr-seg button[aria-pressed="true"]{background:var(--ps-ink);border-color:var(--ps-ink);color:var(--ps-ground)}
 .qpr .qpr-drop{display:flex;align-items:center;justify-content:center;height:70px;border:1.5px dashed var(--ps-rule);background:var(--ps-paper);font-size:13px;color:var(--ps-ink-2);cursor:pointer}
 .qpr .qpr-drop.over{border-color:var(--ps-blue);background:var(--ps-blue-pale)}
-.qpr .qpr-drop.has{border-style:solid;border-color:var(--ix-changed-border,#C4A35A)}
+.qpr .qpr-drop.has{border-style:solid;border-color:var(--ps-muted)}
 .qpr .qpr-stepti{font:600 15px var(--ps-serif);margin-bottom:8px}
 .qpr .qpr-map{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:10px}
 .qpr .qpr-sum{margin-top:8px;font-size:12px;color:var(--ps-ink-2)}
@@ -156,7 +157,7 @@
 .qpr .qpr-gadd{display:flex;align-items:center;gap:12px;padding:10px 16px 6px}
 .qpr .qpr-gadd input{width:560px;height:32px;box-sizing:border-box;padding:0 12px 0 32px;border:1px solid var(--ps-rule);border-radius:16px;font:13px var(--ps-sans);color:var(--ps-ink);
   background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235A5E66' stroke-width='2.4'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E") 11px center no-repeat}
-.qpr .qpr-gadd input:focus{outline:none;border-color:var(--ix-changed-border,#C4A35A)}
+.qpr .qpr-gadd input:focus{outline:none;border-color:var(--ps-muted)}
 .qpr .qpr-sugg{margin:0 16px 10px;max-width:760px;background:#fff;border:1px solid var(--ps-rule-soft)}
 .qpr .qpr-sugg:empty{display:none}
 .qpr .qpr-sg{display:grid;grid-template-columns:1fr 70px 90px 90px 60px;align-items:center;gap:8px;width:100%;height:30px;padding:0 12px;border:0;border-bottom:1px solid var(--ps-rule-soft);background:none;text-align:left;font:12px var(--ps-sans);color:var(--ps-ink);cursor:pointer}
@@ -299,3 +300,8 @@
 .qpr .qpr-scchev{height:auto}
 .qpr .qpr-scn .qpr-scact .qpr-lk{white-space:nowrap}
 .qpr .qpr-scn .qpr-scact .qpf-btn{width:110px}
+
+/* v1.0.17: scenario letter eyebrow */
+.qpr .qpr-scn{gap:6px}
+.qpr .qpr-scbrow{font:600 10px var(--ps-caps);letter-spacing:1.5px;text-transform:uppercase;color:var(--ps-muted)}
+.qpr .qpr-scn .qpr-scact{margin-top:4px}
