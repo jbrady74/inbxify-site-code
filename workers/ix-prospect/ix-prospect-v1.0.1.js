@@ -1,13 +1,27 @@
-// ix-prospect-v1.0.0.js
+// ix-prospect-v1.0.1.js
 // ============================================================
 // INBXIFY — ix-prospect: Quill Prospecting's store (Vendor lists, Zip groups).
 //
+// v1.0.1 (8 Dec 2026, Quill Prospecting S1): THE TOWN IS FILLED IN FROM THE ZIP ON IMPORT.
+//   Jeff, 8 Dec: when a vendor list is imported, fill in the town that goes with each zip. New table zip_towns
+//   (zip, town, state), loaded from ix-prospect-zip-towns-v1.0.0-console.sql: 5,689 zips for NJ, PA, NY, CT and DE,
+//   the USPS city name, from the open "zipcodes" data set (npm zipcodes, MIT). It is data in D1, not code; another
+//   state is more rows.
+//   · POST /vl/lists/<id>/done now fills every row with no town from zip_towns before counting, and answers
+//     townsFilled (rows filled) and townsMissing (rows still without a town: a zip not in zip_towns).
+//   · A town the file itself gives is kept as the file gives it.
+//   · GET /vl/towns?zips=07624,07627 answers { towns: { zip: town } } (at most 500 zips), so the upload preview can
+//     show the towns before saving.
+//   · /health also answers zipTowns, the number of zips loaded (0 means the towns file has not been run).
+//   HARDCODING (provisional): HC-P-QPR1-8 the five states loaded (a data choice, in the SQL file, not in code).
+//
+// v1.0.0 header follows.
 // v1.0.0 (8 Dec 2026, Quill Prospecting S1): FIRST BUILD.
 //   Jeff, 3 and 8 Dec: upload each list vendor's zip file (Stirista, Data Axle, Nexstar) with an audience, a list
 //   date and pre/post hygiene; search it; tick zips and carrier routes; save them as a named group for a prospect and
 //   see the sum of avails. Build it into Quill now. Replaces the stop-gap artifact page "Quill · Vendor Lists".
 //
-//   STORE: Cloudflare D1, binding DB (database ix-prospect). Tables in ix-prospect-schema-v1.0.0.sql:
+//   STORE: Cloudflare D1, binding DB (database ix-prospect). Tables in ix-prospect-schema-v1.0.1.sql (zip_towns rows: ix-prospect-zip-towns-v1.0.0-console.sql):
 //     vendors        the vendor names offered on upload (seeded: Stirista, Data Axle, Nexstar). Not in code.
 //     audiences      the audience names offered on upload. Seeded with the three Jeff named (fixed = 1). An audience
 //                    typed on upload is added here, so it is offered from then on (Jeff, 3 Dec).
@@ -24,7 +38,7 @@
 //     POST /vl/lists                       { vendor, audience, date, pre, file, map, states[] } -> { id }
 //                                          The vendor must be in vendors. A new audience is added to audiences.
 //     POST /vl/lists/<id>/rows             { rows: [[zip, town, route, avails], …] } at most 2,000 per call
-//     POST /vl/lists/<id>/done             counts zips, rows and avails from the stored rows; complete = 1
+//     POST /vl/lists/<id>/done             fills missing towns from zip_towns (v1.0.1); counts zips, rows, avails; complete = 1
 //     POST /vl/lists/<id>/delete           the list and its rows. Groups keep their saved numbers.
 //     GET  /vl/lists/<id>/rows             { rows: [[zip, town, route, avails], …] } zip order
 //     GET  /vl/groups                      { groups[] } newest first
@@ -40,7 +54,7 @@
 //   HARDCODING (provisional): HC-P-QPR1-1 the allowed origin default; HC-P-QPR1-2 the 25% pre-hygiene cut default;
 //   HC-P-QPR1-3 the 2,000-rows-per-call and 20-rows-per-statement limits (D1's 100 bound values per statement).
 
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const MAX_ROWS_PER_CALL = 2000;   // HC-P-QPR1-3
 const ROWS_PER_STMT = 20;         // HC-P-QPR1-3 (4 values a row; D1 allows 100 per statement)
 
@@ -56,7 +70,11 @@ export default {
       headers: Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }, cors) });
 
     if (request.method === 'OPTIONS') return new Response(null, { status: okO ? 204 : 403, headers: cors });
-    if (url.pathname === '/health') return out({ ok: true, worker: 'ix-prospect', version: VERSION, db: !!env.DB, members: !!env.MEMBERS });
+    if (url.pathname === '/health') {                                                     // v1.0.1: zipTowns
+      let zipTowns = null;
+      try { const z = env.DB ? await env.DB.prepare('SELECT COUNT(*) AS n FROM zip_towns').first() : null; zipTowns = z ? z.n : null; } catch (e) { zipTowns = 'zip_towns table missing'; }
+      return out({ ok: true, worker: 'ix-prospect', version: VERSION, db: !!env.DB, members: !!env.MEMBERS, zipTowns });
+    }
     if (!url.pathname.startsWith('/vl/')) return out({ ok: false, error: 'Unknown route.' }, 404);
     if (!okO) return out({ ok: false, error: 'This origin may not call ix-prospect.' }, 403);
 
@@ -69,6 +87,7 @@ export default {
       const M = request.method;
 
       if (p[1] === 'meta' && M === 'GET') return out(await meta(db, cfg));
+      if (p[1] === 'towns' && M === 'GET') return out(await towns(db, url.searchParams.get('zips') || ''));   // v1.0.1
       if (p[1] === 'lists') {
         if (p.length === 2 && M === 'GET') return out(await lists(db));
         if (p.length === 2 && M === 'POST') return out(await createList(db, await body(request), who));
@@ -163,12 +182,16 @@ async function addRows(db, id, b) {
 }
 
 async function finishList(db, id) {
+  // v1.0.1: fill the town from the zip where the file gave none.
+  const fill = await db.prepare("UPDATE vendor_rows SET town = (SELECT t.town FROM zip_towns t WHERE t.zip = vendor_rows.zip) " +
+    "WHERE list_id = ? AND (town IS NULL OR town = '') AND zip IN (SELECT zip FROM zip_towns)").bind(id).run();
+  const miss = await db.prepare("SELECT COUNT(*) AS n FROM vendor_rows WHERE list_id = ? AND (town IS NULL OR town = '')").bind(id).first();
   const c = await db.prepare('SELECT COUNT(*) AS rows, COUNT(DISTINCT zip) AS zips, COALESCE(SUM(avails), 0) AS total FROM vendor_rows WHERE list_id = ?').bind(id).first();
   if (!c || !c.rows) throw httpErr(400, 'The list has no rows yet.');
   await db.prepare('UPDATE vendor_lists SET zips = ?, row_count = ?, total = ?, complete = 1 WHERE id = ?').bind(c.zips, c.rows, c.total, id).run();
   const row = await db.prepare('SELECT ' + LIST_COLS + ' FROM vendor_lists WHERE id = ?').bind(id).first();
   if (!row || !row.complete) throw httpErr(500, 'The list could not be marked finished.');
-  return { ok: true, list: listOut(row) };
+  return { ok: true, list: listOut(row), townsFilled: (fill && fill.meta && fill.meta.changes) || 0, townsMissing: (miss && miss.n) || 0 };
 }
 
 async function deleteList(db, id) {
@@ -183,6 +206,18 @@ async function listRows(db, id) {
   if (!L) throw httpErr(404, 'No such list.');
   const r = await db.prepare('SELECT zip, town, route, avails FROM vendor_rows WHERE list_id = ? ORDER BY zip, route').bind(id).raw();
   return { ok: true, rows: r || [] };
+}
+
+// v1.0.1: towns for the upload preview.
+async function towns(db, zipsParam) {
+  const zips = Array.from(new Set(String(zipsParam).split(',').map(z => z.replace(/\D/g, '')).filter(z => z.length === 5))).slice(0, 500);
+  const towns = {};
+  for (let i = 0; i < zips.length; i += 90) {
+    const part = zips.slice(i, i + 90);
+    const r = await db.prepare('SELECT zip, town FROM zip_towns WHERE zip IN (' + part.map(() => '?').join(', ') + ')').bind(...part).all();
+    (r.results || []).forEach(x => { towns[x.zip] = x.town; });
+  }
+  return { ok: true, towns };
 }
 
 // ---- groups ------------------------------------------------------------------------------------------------------

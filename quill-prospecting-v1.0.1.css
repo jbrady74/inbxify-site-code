@@ -1,5 +1,6 @@
-/* quill-prospecting-v1.0.0.css
-   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups). Companion to quill-prospecting-v1.0.0.js.
+/* quill-prospecting-v1.0.1.css
+   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups). Companion to quill-prospecting-v1.0.1.js.
+   v1.0.1 (8 Dec 2026): .qpr-fromzip, a town filled from the zip in the upload preview.
    v1.0.0 (8 Dec 2026, Quill Prospecting S1): the artifact page "Quill · Vendor Lists" v1.1 moved into Quill.
    Uses quill-performance-v1.2.0.css for the sub-tabs, status line, toolbar, buttons and table (.qpf-*); this file adds
    the Prospecting pieces (.qpr-*). Portal tokens only (--ps-*); gold --ix-changed-border (fallback #C4A35A) marks a
@@ -10,6 +11,7 @@
 .qpr .qpr-err{color:var(--ps-red-deep)}
 .qpr .qpr-bad{color:var(--ps-red-deep)}
 .qpr .qpr-good{color:var(--ps-green)}
+.qpr .qpr-fromzip{color:var(--ps-ink-2)}   /* v1.0.1 js: a town filled from the zip, in italics */
 .qpr .qpr-warn{color:var(--ps-amber)}
 .qpr .qpr-gap{display:inline-block;width:24px}
 .qpr .qpf-status a[data-sub-go]{margin-left:6px}

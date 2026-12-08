@@ -1,7 +1,16 @@
-// quill-prospecting-v1.0.0.js
+// quill-prospecting-v1.0.1.js
 // ============================================================
 // INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Zip groups; Prospects not built yet)
 //
+// v1.0.1 (8 Dec 2026, Quill Prospecting S1) — THE TOWN COMES FROM THE ZIP.
+//   Jeff, 8 Dec: on import, fill in the town that goes with each zip. Needs ix-prospect v1.0.1 (zip_towns).
+//   · Upload preview: rows with no town show the town ix-prospect knows for the zip (GET /vl/towns), in italics with
+//     "from zip" in the heading, so the match is visible before saving. A town in the file is kept.
+//   · After saving, the status line says how many rows had their town filled from the zip, and how many zips are
+//     still without a town (not in zip_towns).
+//   · Lists read before v1.0.1 keep whatever town they were stored with.
+//
+// v1.0.0 header follows.
 // v1.0.0 (8 Dec 2026, Quill Prospecting S1) — VENDOR LISTS IN QUILL.
 //   Jeff, 3 Dec: upload the current files from each list vendor, see them, search them, tick zips (Closter, Demarest,
 //   Haworth …), group them for a prospect and see the sum of avails. Jeff, 8 Dec: build it into Quill now. This is the
@@ -19,7 +28,7 @@
 //   · GROUPS: every saved group, its totals, its zips when opened, Copy as text, Delete (asks twice).
 //   · Pre-hygiene counts are cut by ix-prospect's preCut (default 25%) for actual available.
 //   · ⓘ on the title row (IxInfo.badge).
-//   Companion CSS: quill-prospecting-v1.0.0.css (with quill-performance-v1.2.0.css for the sub-tabs, status, table).
+//   Companion CSS: quill-prospecting-v1.0.1.css (with quill-performance-v1.2.0.css for the sub-tabs, status, table).
 //   Excel files are read with SheetJS 0.18.5, loaded from cdnjs only when an Excel file is dropped.
 //   HARDCODING (provisional): HC-P-QPR1-4 the ix-prospect address default (QUILL_CONFIG.prospectUrl overrides);
 //   HC-P-QPR1-5 the column-guess patterns and the zip-state ranges (stateOf); HC-P-QPR1-6 the SheetJS address;
@@ -27,7 +36,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.0.js', VERSION = '1.0.0';
+  var FILE = 'quill-prospecting-v1.0.1.js', VERSION = '1.0.1';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -139,14 +148,14 @@
       file: FILE, version: VERSION, title: 'Quill · Prospecting',
       blurb: 'Vendor lists: each list vendor’s zip file (CSV or Excel) with its vendor, audience, list date and hygiene, shared by ' +
         'every publisher. Find zips searches one list; tick zips and carrier routes and save them as a named group with its ' +
-        'totals. Pre-hygiene counts are cut by ix-prospect’s preCut (25% unless set) for actual available. Vendors and ' +
+        'totals. A row with no town gets the town for its zip on import. Pre-hygiene counts are cut by ix-prospect’s preCut (25% unless set) for actual available. Vendors and ' +
         'audiences live in ix-prospect’s tables; an audience typed on upload is kept for next time. Prospects is not built yet.',
       scenarios: [
         { name: 'ix-prospect /vl/meta, /vl/lists, /vl/groups', note: 'vendors, audiences, lists, groups (staff login)' },
         { name: 'ix-prospect POST /vl/lists …/rows …/done', note: 'upload: the list, its rows 2,000 at a time, then the totals' },
         { name: 'ix-members /whoami', note: 'ix-prospect checks the login is staff' } ],
       heading: 'Pathways',
-      companions: 'quill-prospecting-v1.0.0.css · quill-home v2.0.5 · quill-performance-v1.2.0.css (tabs, table) · ps-shell-v1.0.3.css · ix-info v1.0.2'
+      companions: 'quill-prospecting-v1.0.1.css · ix-prospect v1.0.1 · quill-home v2.0.5 · quill-performance-v1.2.0.css (tabs, table) · ps-shell-v1.0.3.css · ix-info v1.0.2'
     });
   }
 
@@ -359,7 +368,7 @@
         '</div></div>' +
         '<div class="qpr-step"><b>2</b><label class="qpr-drop" id="qpr-idrop"><input type="file" id="qpr-ifile" accept=".csv,.txt,.xlsx,.xls" hidden><span id="qpr-idropt"></span></label></div>' +
         '<div class="qpr-step" id="qpr-is3" hidden><b>3</b><div class="qpr-s3"><div class="qpr-stepti">Match the file’s columns</div><div class="qpr-map" id="qpr-imap"></div>' +
-          '<div class="qpf-tbl"><table class="qpf-t">' + colg([110, 0, 130, 140]) + '<thead><tr class="qpf-h"><th>Zip code</th><th>Town</th><th>Carrier route</th><th class="n">Email avails</th></tr></thead><tbody id="qpr-iprev"></tbody></table></div>' +
+          '<div class="qpf-tbl"><table class="qpf-t">' + colg([110, 0, 130, 140]) + '<thead><tr class="qpf-h"><th>Zip code</th><th id="qpr-ithtown">Town</th><th>Carrier route</th><th class="n">Email avails</th></tr></thead><tbody id="qpr-iprev"></tbody></table></div>' +
           '<div class="qpr-sum" id="qpr-isum"></div></div></div>' +
       '</div>' +
       '<div class="qpr-mft"><a class="qpr-lk" data-close>Cancel</a><button type="button" class="qpf-btn" id="qpr-igo" disabled>Save list</button></div>' +
@@ -385,7 +394,7 @@
   }
 
   function openImp() {
-    IMP = { grid: null, head: [], map: null, hyg: 'post', file: '' };
+    IMP = { grid: null, head: [], map: null, hyg: 'post', file: '', towns: {}, asking: false };
     $('qpr-ivendor').innerHTML = '<option value="">Choose</option>' + S.meta.vendors.map(function (v) { return '<option>' + esc(v) + '</option>'; }).join('');
     $('qpr-iaud').innerHTML = '<option value="">Choose</option>' + S.meta.audiences.map(function (a) { return '<option>' + esc(a.name) + '</option>'; }).join('') + '<option value="__type">Type my own…</option>';
     ['qpr-ivendor', 'qpr-iaud', 'qpr-idate', 'qpr-iaudx'].forEach(function (id) { $(id).value = ''; $(id).classList.remove('set'); });
@@ -425,8 +434,17 @@
     var ready = 0;
     if (IMP && IMP.grid && IMP.map.zip >= 0 && IMP.map.avails >= 0) {
       var b = buildRows(), m = IMP.map; ready = b.ok.length;
-      $('qpr-iprev').innerHTML = IMP.grid.slice(0, 6).map(function (r) { var z = fixZip(r[m.zip]), a = toNum(r[m.avails]);
-        return '<tr><td class="' + (z ? '' : 'qpr-bad') + '">' + esc(z || r[m.zip] || 'missing') + '</td><td>' + esc(m.town >= 0 ? r[m.town] : '') + '</td><td>' + esc(m.route >= 0 ? r[m.route] : '') +
+      var prev = IMP.grid.slice(0, 6), need = [];
+      prev.forEach(function (r) { var z = fixZip(r[m.zip]); if (z && !(m.town >= 0 && String(r[m.town] || '').trim()) && !(z in IMP.towns)) need.push(z); });
+      if (need.length && !IMP.asking) {                                                                    // v1.0.1
+        IMP.asking = true;
+        call('/vl/towns?zips=' + need.join(',')).then(function (j) { need.forEach(function (z) { IMP.towns[z] = (j.towns || {})[z] || ''; }); },
+          function () { need.forEach(function (z) { IMP.towns[z] = ''; }); }).then(function () { IMP.asking = false; impCheck(); });
+      }
+      $('qpr-ithtown').textContent = m.town >= 0 ? 'Town' : 'Town (from zip)';
+      $('qpr-iprev').innerHTML = prev.map(function (r) { var z = fixZip(r[m.zip]), a = toNum(r[m.avails]);
+        var ft = m.town >= 0 ? String(r[m.town] || '').trim() : '', tz = z && !ft ? (z in IMP.towns ? (IMP.towns[z] || 'not known') : '…') : '';
+        return '<tr><td class="' + (z ? '' : 'qpr-bad') + '">' + esc(z || r[m.zip] || 'missing') + '</td><td>' + (ft ? esc(ft) : '<i class="qpr-fromzip">' + esc(tz) + '</i>') + '</td><td>' + esc(m.route >= 0 ? r[m.route] : '') +
           '</td><td class="n ' + (a == null ? 'qpr-bad' : 'b') + '">' + (a == null ? 'missing' : fmt(a)) + '</td></tr>'; }).join('');
       var zips = {}, st = {}; b.ok.forEach(function (x) { zips[x[0]] = 1; st[stateOf(x[0])] = 1; });
       $('qpr-isum').innerHTML = '<b>' + fmt(b.ok.length) + '</b> rows ready, ' + fmt(Object.keys(zips).length) + ' zips in ' + esc(Object.keys(st).sort().join(', ')) + ', ' +
@@ -486,9 +504,11 @@
     }).then(function (j) {
       var L = j.list; S.lists = S.lists.filter(function (x) { return x.id !== L.id; }); S.lists.unshift(L);
       S.lists.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
-      S.rows[L.id] = rows.slice().sort(function (a, b) { return keyOf(a).localeCompare(keyOf(b)); });
+      delete S.rows[L.id];                                                     // v1.0.1: read back, towns filled by ix-prospect
       S.openList = L.id;
-      note('Saved: ' + esc(L.vendor + ' · ' + L.audience) + ', ' + fmt(L.zips) + ' zips, ' + fmt(L.total) + ' email avails.');
+      note('Saved: ' + esc(L.vendor + ' · ' + L.audience) + ', ' + fmt(L.zips) + ' zips, ' + fmt(L.total) + ' email avails.' +
+        (j.townsFilled ? ' Town filled from the zip on ' + fmt(j.townsFilled) + ' rows.' : '') +
+        (j.townsMissing ? ' <span class="qpr-bad">' + fmt(j.townsMissing) + ' rows have a zip with no known town.</span>' : ''));
       showSub('lists');
     }, function (e) {
       note('The list did not finish saving: ' + esc((e && e.message) || e) + (id ? '. It shows as unfinished; delete it and upload again.' : ''), true);
