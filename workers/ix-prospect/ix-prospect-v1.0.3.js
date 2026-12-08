@@ -1,7 +1,16 @@
-// ix-prospect-v1.0.2.js
+// ix-prospect-v1.0.3.js
 // ============================================================
 // INBXIFY — ix-prospect: Quill Prospecting's store (Vendor lists, Zip groups).
 //
+// v1.0.3 (8 Dec 2026, Quill Prospecting S1): ADD TO A SAVED GROUP.
+//   Jeff, 8 Dec: "If I save something as a group, can I add to it later?" — yes.
+//   · POST /vl/groups/<id>/add { picks: [{z, t, r, a}] } adds rows to the group. A zip and route already in the group
+//     is not added twice. Totals are worked out again here. Answers the group as stored, with added and skipped.
+//   · The rows must come from the group's own list (the page only offers groups saved from the list being searched);
+//     this Worker does not check rows against the list.
+//   No table change: zip_groups gains nothing (updated time is not kept).
+//
+// v1.0.2 header follows.
 // v1.0.2 (8 Dec 2026, Quill Prospecting S1): A TOWN JEFF SETS FOR A ZIP AND ROUTE.
 //   Jeff, 8 Dec: 07675 is Westwood by its Postal Service name, but its routes are in River Vale or Old Tappan. Let me
 //   change the town on a row. New table route_towns (zip, route, town): the town Jeff set for a zip and carrier route
@@ -52,6 +61,7 @@
 //     GET  /vl/lists/<id>/rows             { rows: [[zip, town, route, avails], …] } zip order
 //     GET  /vl/groups                      { groups[] } newest first
 //     POST /vl/groups                      { name, listId, picks: [{z, t, r, a}] } -> totals worked out here
+//     POST /vl/groups/<id>/add             { picks } adds rows; a zip and route already in it is skipped (v1.0.3)
 //     POST /vl/groups/<id>/delete
 //   Numbers count only when D1 says they were written (TOAST-TRUTH): each write answers what was stored.
 //
@@ -63,7 +73,7 @@
 //   HARDCODING (provisional): HC-P-QPR1-1 the allowed origin default; HC-P-QPR1-2 the 25% pre-hygiene cut default;
 //   HC-P-QPR1-3 the 2,000-rows-per-call and 20-rows-per-statement limits (D1's 100 bound values per statement).
 
-const VERSION = '1.0.2';
+const VERSION = '1.0.3';
 const MAX_ROWS_PER_CALL = 2000;   // HC-P-QPR1-3
 const ROWS_PER_STMT = 20;         // HC-P-QPR1-3 (4 values a row; D1 allows 100 per statement)
 
@@ -113,6 +123,7 @@ export default {
         if (p.length === 2 && M === 'GET') return out(await groups(db));
         if (p.length === 2 && M === 'POST') return out(await createGroup(db, await body(request), who, cfg));
         if (p[3] === 'delete' && M === 'POST') return out(await deleteGroup(db, p[2]));
+        if (p[3] === 'add' && M === 'POST') return out(await addToGroup(db, p[2], await body(request), cfg));   // v1.0.3
       }
       return out({ ok: false, error: 'Unknown route.' }, 404);
     } catch (e) {
@@ -283,6 +294,28 @@ async function createGroup(db, b, who, cfg) {
   const row = await db.prepare('SELECT * FROM zip_groups WHERE id = ?').bind(id).first();
   if (!row) throw httpErr(500, 'The group was not stored.');
   return { ok: true, group: groupOut(row) };
+}
+
+// v1.0.3: add rows to a saved group.
+async function addToGroup(db, id, b, cfg) {
+  if (!/^G[0-9a-z]{4,40}$/.test(id || '')) throw httpErr(400, 'That is not a group id.');
+  const G = await db.prepare('SELECT * FROM zip_groups WHERE id = ?').bind(id).first();
+  if (!G) throw httpErr(404, 'No such group.');
+  let picks = [];
+  try { picks = JSON.parse(G.picks || '[]'); } catch (e) { picks = []; }
+  const have = new Set(picks.map(p => p.z + '|' + (p.r || '')));
+  const incoming = (Array.isArray(b.picks) ? b.picks : []).slice(0, 5000).map(p => ({
+    z: String(p && p.z || '').replace(/\D/g, '').slice(0, 5), t: str(p && p.t, 80), r: str(p && p.r, 12), a: Math.max(0, Math.round(Number(p && p.a) || 0)) }))
+    .filter(p => p.z.length === 5);
+  const add = incoming.filter(p => { const k = p.z + '|' + p.r; if (have.has(k)) return false; have.add(k); return true; });
+  if (add.length) {
+    picks = picks.concat(add).sort((x, y) => (x.t + x.z + x.r).localeCompare(y.t + y.z + y.r));
+    const avails = picks.reduce((s, p) => s + p.a, 0);
+    const actual = picks.reduce((s, p) => s + (G.pre ? Math.round(p.a * (1 - cfg.preCut)) : p.a), 0);
+    await db.prepare('UPDATE zip_groups SET picks = ?, avails = ?, actual = ? WHERE id = ?').bind(JSON.stringify(picks), avails, actual, id).run();
+  }
+  const row = await db.prepare('SELECT * FROM zip_groups WHERE id = ?').bind(id).first();
+  return { ok: true, group: groupOut(row), added: add.length, skipped: incoming.length - add.length };
 }
 
 async function deleteGroup(db, id) {

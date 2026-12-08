@@ -1,5 +1,6 @@
-/* quill-prospecting-v1.0.3.css
-   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups). Companion to quill-prospecting-v1.0.3.js.
+/* quill-prospecting-v1.0.4.css
+   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups). Companion to quill-prospecting-v1.0.4.js.
+   v1.0.4 (8 Dec 2026): Add to group on the dark bar (.qpr-addsel 230 px, .qpr-or); Add to group button 130 px.
    v1.0.3 (8 Dec 2026): editable town (.qpr-town, .qpr-pen, .qpr-tin 190 px, gold border), town subtotal rows (.qpr-bytown),
    five column-match boxes (Alternative town).
    v1.0.1 (8 Dec 2026): .qpr-fromzip, a town filled from the zip in the upload preview.
@@ -92,3 +93,9 @@
 .qpr .qpr-tin{height:24px;width:190px;box-sizing:border-box;border:2px solid var(--ix-changed-border,#C4A35A);border-radius:2px;padding:0 6px;font:12px var(--ps-sans);color:var(--ps-ink);margin-right:8px}
 .qpr .qpr-town a.qpr-lk{margin-right:8px}
 .qpr .qpf-t tr.qpr-bytown td{font-weight:600;color:var(--ps-ink)}
+
+/* v1.0.4: add to a saved group */
+.qpr .qpr-pick .qpr-or{font-size:12px;opacity:.7}
+.qpr .qpr-pick select.qpr-addsel{width:230px;border:0}
+.qpr .qpr-pick select.qpr-addsel.set{outline:2px solid var(--ix-changed-border,#C4A35A)}
+.qpr .qpr-pick [hidden]{display:none}
