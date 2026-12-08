@@ -1,6 +1,20 @@
 /* ============================================================================
-   ta-default-layout-v1.0.17.css
+   ta-default-layout-v1.0.18.css
    INBXIFY · T-A Studio · Default Layout tab  (Workstream K-2)
+
+   v1.0.18 — Tile colours by kind (8 Dec 2026). Pairs with JS v1.0.23.
+             1 · .tdl-k-<kind> on a tile, a group frame, a palette icon and
+                 a key item sets --tdl-k (edge), --tdl-ki (name ink),
+                 --tdl-kw (wash) and --tdl-kl (hairline). Seven kinds:
+                 group teal, house plum, spacing warm grey (dashed edge),
+                 paid gold, list green, piece clay, article slate blue.
+             2 · A coloured tile: 6px left edge, colour wash, position
+                 pill and name in the kind's ink.
+             3 · Pending: a 2px gold border round the whole tile (the
+                 left edge now carries the kind).
+             4 · .tdl-legend: the key under the palette, two columns.
+             A tile with no kind (a row the catalog could not place)
+             keeps the v1.0.17 look.
 
    v1.0.17 — IPP Build S18 · Default Layout, fix list (15 Oct 2026).
              1 · A group is a pair: .tdl-group frames the opener, the rows
@@ -290,3 +304,40 @@
 
 /* empty / loading states */
 [data-tdl-root] .tdl-empty{padding:40px 20px;text-align:center;color:var(--tdl-text-light);font:13px var(--tdl-font-body)}
+
+/* ── v1.0.18 · tile colours by kind (JS v1.0.23) ─────────────────────────── */
+[data-tdl-root] .tdl-k-group  {--tdl-k:#2F6F73;--tdl-ki:#1A4A4D;--tdl-kw:#E9F1EF;--tdl-kl:#A9C3BF}
+[data-tdl-root] .tdl-k-house  {--tdl-k:#7E64A6;--tdl-ki:#55407A;--tdl-kw:#F1ECF7;--tdl-kl:#DACFE3}
+[data-tdl-root] .tdl-k-spacing{--tdl-k:#A39C89;--tdl-ki:#6E6858;--tdl-kw:#F4F2EC;--tdl-kl:#E2DED2}
+[data-tdl-root] .tdl-k-paid   {--tdl-k:#B08D3E;--tdl-ki:#7A5F22;--tdl-kw:#FBF3DF;--tdl-kl:#E3D3A4}
+[data-tdl-root] .tdl-k-list   {--tdl-k:#5E7F4A;--tdl-ki:#3F5A31;--tdl-kw:#EAF0E2;--tdl-kl:#CFDDC3}
+[data-tdl-root] .tdl-k-piece  {--tdl-k:#B07A5A;--tdl-ki:#7A4D35;--tdl-kw:#F6EAE1;--tdl-kl:#E9D3C3}
+[data-tdl-root] .tdl-k-article{--tdl-k:#4A6593;--tdl-ki:#2C3E5C;--tdl-kw:#EDF1F7;--tdl-kl:#CBD5E6}
+
+/* palette icon */
+[data-tdl-root] .tdl-pl-ico[class*="tdl-k-"]{background:var(--tdl-k)}
+
+/* a coloured tile */
+[data-tdl-root] .tdl-blk[class*="tdl-k-"]{border-left:6px solid var(--tdl-k);background:var(--tdl-kw)}
+[data-tdl-root] .tdl-blk.tdl-k-spacing{border-left-style:dashed}
+[data-tdl-root] .tdl-blk[class*="tdl-k-"] .tdl-pos:not(.tdl-pos--end){background:#fff;border-color:var(--tdl-k);color:var(--tdl-k)}
+[data-tdl-root] .tdl-blk[class*="tdl-k-"] .tdl-type{color:var(--tdl-ki)}
+[data-tdl-root] .tdl-blk[class*="tdl-k-"]:hover{border-color:var(--tdl-kl);border-left-color:var(--tdl-k)}
+
+/* pending: gold border round the whole tile; the left edge keeps the kind */
+[data-tdl-root] .tdl-blk.tdl-blk--pending{outline:2px solid var(--tdl-gold);outline-offset:-1px}
+[data-tdl-root] .tdl-blk[class*="tdl-k-"].tdl-blk--pending{border-left-color:var(--tdl-k)}
+
+/* a group: teal frame; opener white, end row on the wash; rows inside keep their colour */
+[data-tdl-root] .tdl-group[class*="tdl-k-"]{border-color:var(--tdl-kl);border-left:6px solid var(--tdl-k);background:var(--tdl-kw)}
+[data-tdl-root] .tdl-group[class*="tdl-k-"] > .tdl-blk{border-left-width:0;background:transparent}
+[data-tdl-root] .tdl-group[class*="tdl-k-"] > .tdl-blk.tdl-blk--opener{background:#fff;border-bottom-color:var(--tdl-kl)}
+[data-tdl-root] .tdl-group[class*="tdl-k-"] > .tdl-blk.tdl-blk--end{border-top-color:var(--tdl-kl)}
+[data-tdl-root] .tdl-group[class*="tdl-k-"] > .tdl-blk.tdl-blk--opener.tdl-blk--pending{box-shadow:none}
+[data-tdl-root] .tdl-group-in > .tdl-blk[class*="tdl-k-"]{border-left:6px solid var(--tdl-k)}
+[data-tdl-root] .tdl-group-in > .tdl-blk.tdl-k-spacing{border-left-style:dashed}
+
+/* the key under the palette */
+[data-tdl-root] .tdl-legend{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;margin-top:9px;padding-top:9px;border-top:1px solid var(--tdl-border-light)}
+[data-tdl-root] .tdl-legend-i{display:flex;align-items:center;gap:5px;font:500 10.5px var(--tdl-font-body);color:var(--tdl-text-mid);white-space:nowrap}
+[data-tdl-root] .tdl-legend-i i{flex:none;width:10px;height:10px;border-radius:3px;background:var(--tdl-k)}

@@ -1,6 +1,34 @@
 /* ============================================================================
-   ta-default-layout-v1.0.22.js
+   ta-default-layout-v1.0.23.js
    INBXIFY · T-A Studio · Default Layout tab  (Workstream K-2)
+
+   v1.0.23 — Tile colours by kind (8 Dec 2026). Mockup "Default Layout tile
+            colours v0.1", all seven colours accepted by Jeff, colour wash.
+            1 · Every tile, its palette icon and a group's frame take the
+                colour of the tile's kind. The kind is read from the
+                catalog entry's own fields, first rule that fits:
+                  group   opener: true                (teal)
+                  house   a house-kind palette item    (plum)
+                  spacing side "fixed"                 (warm grey, dashed)
+                  paid    side "revenue"               (gold)
+                  list    content "list"               (green)
+                  piece   content "none"               (clay)
+                  article anything else                (slate blue)
+                No block, key or title is named. A new catalog entry
+                gets a colour from its fields with no code change.
+            2 · Rows inside a group keep their own colour inside the
+                teal frame. The end row is the group's.
+            3 · A small key under the palette names the kinds the
+                palette holds, in the order above.
+            4 · Pending moves from a gold left edge to a gold border
+                round the whole tile: the left edge now carries the kind.
+            Pairs with ta-default-layout-v1.0.18.css (needs it: the
+            colours live there). Worker unchanged (/catalog already
+            answers side and content).
+            HARDCODING (provisional HC-P-TDL23-1): the seven kind rules
+            and their order (kindOf) and the key's words ("Groups",
+            "House ads", "Spacing", "Paid ads", "Lists", "Page pieces",
+            "Articles") are platform UI. Colours are CSS tokens.
 
    v1.0.22 — House Ads S1 (26 Oct 2026). ONE TILE PER HOUSE KIND.
             Mockup v0.3, Board 1. Every new plan starts with one house-ad
@@ -166,7 +194,7 @@
     return /\/plans(\?.*)?$/.test(p) ? p.replace(/\/plans(\?.*)?$/, '/catalog') : null;
   }
 
-  var VERSION = '1.0.22';
+  var VERSION = '1.0.23';
   var SCHEMA_VERSION = 2;
   var CONFIRM_TRIES = 4, CONFIRM_WAIT_MS = 1500;   // v1.0.20 — read-back after Save
   var FOOTER_H = 66, EDGE_PX = 56, EDGE_STEP = 14; // v1.0.20 — viewport grid, drag auto-scroll
@@ -245,12 +273,25 @@
       var hd = (Array.isArray(e.designs) ? e.designs : []).map(designOfEntry).filter(function (d) { return d.house; });
       kinds.forEach(function (k) {
         out.push({ key: houseItemKey(k.kind), store: e.key, houseKind: k.kind, name: 'House ad \u00b7 ' + k.kind,
-                   icon: '\u2302', gold: true, one: true, opener: false, groupable: item.groupable,
+                   icon: '\u2302', gold: true, one: true, opener: false, groupable: item.groupable, kind: 'house',
                    names: [], born: null, designs: hd, byCount: false });
       });
     });
     return out;
   }
+  // v1.0.23 — the tile's kind, from the catalog entry's own fields (HC-P-TDL23-1).
+  var KINDS = [['group', 'Groups'], ['house', 'House ads'], ['spacing', 'Spacing'], ['paid', 'Paid ads'],
+               ['list', 'Lists'], ['piece', 'Page pieces'], ['article', 'Articles']];
+  function kindOf(e) {
+    if (e.opener === true) return 'group';
+    if (e.side === 'fixed') return 'spacing';
+    if (e.side === 'revenue') return 'paid';
+    if (e.content === 'list') return 'list';
+    if (e.content === 'none') return 'piece';
+    return 'article';
+  }
+  function kindCls(it) { return it && it.kind ? ' tdl-k-' + it.kind : ''; }
+
   function entryItem(e, hKey) {
       var name = e.sectionName || e.name || e.key;
       var ds = (Array.isArray(e.designs) ? e.designs : []).map(designOfEntry);
@@ -258,6 +299,7 @@
       var bornOk = !!(e.design && e.design.id) && (!(hKey && e.key === hKey) || ds.some(function (d) { return d.id === e.design.id; }));
       return { key: e.key, store: e.key, houseKind: '', name: name, icon: e.add || name.slice(0, 2).toUpperCase(),
                gold: e.side === 'revenue', one: e.perIssue === 'one',
+               kind: kindOf(e),                                                             // v1.0.23
                opener: e.opener === true,                                                   // v1.0.20
                groupable: e.groupable === true && e.opener !== true,                         // v1.0.21
                names: (e.defaultLayout || []).map(function (n) { return String(n).toLowerCase(); }),
@@ -508,13 +550,18 @@
                ' data-add="' + esc(p.key) + '"' +
                (disabled ? ' aria-disabled="true" title="Already in layout \u2014 only one allowed"' : '') +
                (p.opener ? ' title="Adds a group: an opener and its end"' : '') + '>' +
-               '<div class="tdl-pl-ico' + (p.gold ? ' tdl-gold' : '') + '">' + esc(p.icon) + '</div>' +
+               '<div class="tdl-pl-ico' + kindCls(p) + '">' + esc(p.icon) + '</div>' +
                '<div class="tdl-pl-label">' + esc(p.name) + (p.opener ? ' <span class="tdl-pl-pair">pair</span>' : (p.groupable && !p.houseKind) ? ' <span class="tdl-pl-pair" title="May sit inside a pair">in run</span>' : '') + '</div>' +
              '</div>';
     }).join('');
     if (!S.catalog) {
       paletteRows = '<div class="tdl-pl-hint">Could not read the block catalog' + (S.catalogError ? ': ' + esc(S.catalogError) : '.') + '</div>';
     }
+    // v1.0.23 — the key: only the kinds this palette holds, in rule order.
+    var kindsHere = KINDS.filter(function (k) { return S.palette.some(function (p) { return p.kind === k[0]; }); });
+    var legend = kindsHere.length ? '<div class="tdl-legend" aria-label="Tile colours">' + kindsHere.map(function (k) {
+      return '<span class="tdl-legend-i tdl-k-' + k[0] + '"><i></i>' + esc(k[1]) + '</span>';
+    }).join('') + '</div>' : '';
 
     var brand = titleColor();
     if (brand) S.root.style.setProperty('--tdl-brand', brand);
@@ -540,7 +587,7 @@
         '<aside class="tdl-palette" data-tdl-col>' +
           '<div class="tdl-pl-card">' +
             '<h4>Add Block</h4>' +
-            '<div class="tdl-pl-list" data-tdl-palette>' + paletteRows + '</div>' +
+            '<div class="tdl-pl-list" data-tdl-palette>' + paletteRows + '</div>' + legend +
             '<div class="tdl-pl-hint">Click or drag to add \u00b7 lands at end \u00b7 drag to reorder \u00b7 drag rows between a pair to group them</div>' +
           '</div>' +
         '</aside>' +
@@ -622,7 +669,7 @@
   function cardHtml(i) {
     var blk = S.blocks[i], label = esc(computeLabel(i));
     if (isClose(blk)) {
-      return '<div class="tdl-blk tdl-blk--end ix-dense" draggable="true" data-idx="' + i + '">' +
+      return '<div class="tdl-blk tdl-blk--end ix-dense' + kindCls(S.byKey[blk.key]) + '" draggable="true" data-idx="' + i + '">' +
           '<div class="tdl-handle" aria-hidden="true">\u22ee\u22ee</div>' +
           '<div class="tdl-blk-head">' +
             '<span class="tdl-pos tdl-pos--end" title="The group ends here">\u2514</span>' +
@@ -636,7 +683,7 @@
         '</div>';
     }
     var pending = rowPending(blk);
-    return '<div class="tdl-blk ix-dense' + (pending ? ' tdl-blk--pending' : '') + (isOpener(blk) ? ' tdl-blk--opener' : '') + '" draggable="true" data-idx="' + i + '">' +
+    return '<div class="tdl-blk ix-dense' + kindCls(S.byKey[blk.key]) + (pending ? ' tdl-blk--pending' : '') + (isOpener(blk) ? ' tdl-blk--opener' : '') + '" draggable="true" data-idx="' + i + '">' +
         '<div class="tdl-handle" aria-hidden="true">\u22ee\u22ee</div>' +
         '<div class="tdl-blk-head">' +
           '<span class="tdl-pos">' + storedPos(i) + '</span>' +
@@ -669,9 +716,10 @@
           continue;
         }
         if (isOpener(b)) {
+          var gk = kindCls(S.byKey[b.key]);
           var head = cardHtml(i); i++;
           var r = walk(b.pair);
-          out += '<div class="tdl-group">' + head + '<div class="tdl-group-in">' + r.inner + '</div>' + r.foot + '</div>';
+          out += '<div class="tdl-group' + gk + '">' + head + '<div class="tdl-group-in">' + r.inner + '</div>' + r.foot + '</div>';
           continue;
         }
         out += cardHtml(i); i++;
