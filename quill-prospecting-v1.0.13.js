@@ -1,4 +1,18 @@
-// quill-prospecting-v1.0.12.js
+// quill-prospecting-v1.0.13.js
+// v1.0.13 (8 Dec 2026, Quill Prospecting S1) — SCENARIOS STACKED, EACH WITH ITS OWN SAVE.
+//   Jeff, 8 Dec: "New Scenario … would be below the current - we do not want to CLEAR the current for the new, we
+//   need separate actions for that - discard, etc."; "not sure the bottom save rail will work"; "save multiple
+//   scenarios and see them all or individually".
+//   · Under the footprint: a summary of every scenario (one row per newsletter; the name jumps to that scenario),
+//     then one block per scenario, stacked. Each block's header: name, a one-line summary, ⋯ (Rename, Duplicate,
+//     Show only this one, Delete), the chevron (far right) to open or close it. Open all / Close all.
+//   · + New scenario (below the last block) adds a new, unsaved block with its name field ready; nothing above changes.
+//     Duplicate also adds the copy below. A new block is stored only when you press Save scenario; Discard drops it.
+//   · Changes stay inside their own block: gold border on the block and the changed cells; Save changes and
+//     Discard changes in the block header. Several blocks can hold changes at once. The fixed save bar is gone.
+//   · Prospects: the publisher and title rows paint their hover and open colour on the whole row, so a cell pushed out
+//     of line on the live page no longer leaves a white strip (Jeff's screenshot, 8 Dec). Actual available column 160 px.
+//
 // ============================================================
 // INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups, Scenarios, Prospects)
 //
@@ -155,7 +169,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.12.js', VERSION = '1.0.12';
+  var FILE = 'quill-prospecting-v1.0.13.js', VERSION = '1.0.13';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -171,7 +185,7 @@
     noGroups: 'No groups yet. Tick zips in Find zips and save them as a group.'
   };
 
-  var S = { el: null, api: null, sub: 'lists', meta: { vendors: [], audiences: [], preCut: 0.25 }, lists: [], groups: [], rows: {}, scens: [], scGroup: '', scSel: '', scDraft: null, scNew: false, scRen: false, scCompare: false, pubs: [], openPub: '', openTitle: '', pAdd: false, pEdit: '', tAdd: '', tEdit: '', tg: {}, fv: {},
+  var S = { el: null, api: null, sub: 'lists', meta: { vendors: [], audiences: [], preCut: 0.25 }, lists: [], groups: [], rows: {}, scens: [], scGroup: '', scW: {}, scOpen: {}, scNewKeys: [], scSeq: 0, scRen: '', pubs: [], openPub: '', openTitle: '', pAdd: false, pEdit: '', tAdd: '', tEdit: '', tg: {}, fv: {},
     openList: '', openGroup: '', openTowns: {}, rt: {}, flash: {}, gq: {}, menu: '', sugg: [], loading: false, error: '', note: '', noteBad: false,
     F: { list: '', q: '', page: 0, picked: {}, shown: [], byList: {}, restored: {}, only: false } };
   var IMP = null;
@@ -225,7 +239,7 @@
     S.loading = true; S.error = ''; paintStatus();
     return Promise.all([call('/vl/meta'), call('/vl/lists'), call('/vl/groups'), call('/vl/route-towns'), call('/vl/prospects'), call('/vl/scenarios')])
       .then(function (a) { S.meta = { vendors: a[0].vendors || [], audiences: a[0].audiences || [], preCut: a[0].preCut == null ? 0.25 : a[0].preCut };
-        S.lists = a[1].lists || []; S.groups = a[2].groups || []; S.rt = a[3].map || {}; S.pubs = a[4].publishers || []; S.scens = a[5].scenarios || []; if (S.scSel) pickScen(S.scSel); })
+        S.lists = a[1].lists || []; S.groups = a[2].groups || []; S.rt = a[3].map || {}; S.pubs = a[4].publishers || []; S.scens = a[5].scenarios || []; })
       .catch(function (e) { S.error = (e && e.message) || String(e); })
       .then(function () { S.loading = false; paint(); });
   }
@@ -626,7 +640,7 @@
     }).join('');
     return '<div class="qpf-tool"><span class="qpf-lab">Publishers you are pursuing, their titles, and each title’s avails from a linked group.</span><span class="sp"></span>' +
       '<button type="button" class="qpf-btn" data-p-add ' + (S.error ? 'disabled' : '') + '>Add publisher</button></div>' +
-      '<div class="qpf-tbl"><table class="qpf-t">' + colg([0, 300, 90, 130, 140, 44, 36]) +
+      '<div class="qpf-tbl"><table class="qpf-t">' + colg([0, 300, 90, 130, 160, 44, 36]) +
       '<thead><tr class="qpf-h"><th>Publisher</th><th>Website</th><th class="n">Titles</th><th class="n">Email avails</th><th class="n">Actual available</th><th></th><th class="chev"></th></tr></thead>' +
       '<tbody>' + addRow + (body || (S.pAdd ? '' : msg(7, S.loading ? W.reading : 'No prospects yet. Use Add publisher.'))) + '</tbody></table></div>';
   }
@@ -699,124 +713,170 @@
     return false;
   }
 
-  // ── Scenarios (v1.0.12) ──────────────────────────────────
-  // Jeff, 8 Dec: split a footprint group into candidate newsletters. Lines down the side, newsletters across, a tick
-  // puts a line in a newsletter, totals underneath. Several scenarios per footprint, duplicated and compared.
+  // ── Scenarios (v1.0.13: each scenario is its own block, stacked) ──
+  // Jeff, 8 Dec: a new scenario goes below the current one, it does not clear it; save several and see them all or
+  // one at a time; each scenario has its own Save and Discard (the page-wide save bar is gone).
   function scenById(id) { for (var i = 0; i < S.scens.length; i++) if (S.scens[i].id === id) return S.scens[i]; return null; }
-  function scenLines(G) {                                                                           // one per town and zip
-    return byTown(G.picks || [], G.pre).map(function (x) { return { key: x.zip + '|' + x.t, t: x.t, zip: x.zip, r: x.r, n: x.n, a: x.a, act: x.act }; })
-      .sort(function (a, b) { return a.t.localeCompare(b.t) || a.zip.localeCompare(b.zip); });
+  function scenLines(G) {
+    return byTown(G.picks || [], G.pre).map(function (x) { return { key: x.zip + '|' + x.t, t: x.t, zip: x.zip, r: x.r, n: x.n, a: x.a, act: x.act }; });
   }
   function scenTotals(lines, data) {
-    var out = {}, none = { lines: 0, a: 0, act: 0 };
+    var out = {}, none = { lines: 0, a: 0, act: 0 }, placed = 0;
     (data.newsletters || []).forEach(function (n) { out[n.id] = { lines: 0, zips: {}, r: 0, a: 0, act: 0 }; });
     lines.forEach(function (L) {
       var nid = (data.assign || {})[L.key], o = nid && out[nid];
-      if (o) { o.lines++; o.zips[L.zip] = 1; o.r += L.r; o.a += L.a; o.act += L.act; } else { none.lines++; none.a += L.a; none.act += L.act; }
+      if (o) { o.lines++; o.zips[L.zip] = 1; o.r += L.r; o.a += L.a; o.act += L.act; placed += L.a; } else { none.lines++; none.a += L.a; none.act += L.act; }
     });
-    return { by: out, none: none };
+    return { by: out, none: none, placed: placed };
   }
-  function copyData(d) { return JSON.parse(JSON.stringify(d || { newsletters: [], assign: {} })); }
-  function scenDirty() { var sc = scenById(S.scSel); return !!(sc && S.scDraft && JSON.stringify(S.scDraft) !== JSON.stringify(sc.data)); }
-  function pickScen(id) { S.scSel = id; var sc = scenById(id); S.scDraft = sc ? copyData(sc.data) : null; S.scDraft && (S.scDraft.newsletters = S.scDraft.newsletters || [], S.scDraft.assign = S.scDraft.assign || {}); }
-  function nlId() { return 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 4); }
+  function copyData(d) { d = JSON.parse(JSON.stringify(d || {})); d.newsletters = d.newsletters || []; d.assign = d.assign || {}; return d; }
+  function nlId() { S.nlSeq = (S.nlSeq || 0) + 1; return 'n' + Date.now().toString(36) + S.nlSeq; }
+  function scKeys() {                                                     // saved scenarios of this footprint, then new ones
+    var k = S.scens.filter(function (x) { return x.groupId === S.scGroup; }).map(function (x) { return x.id; });
+    return k.concat(S.scNewKeys.filter(function (n) { return S.scW[n] && S.scW[n].groupId === S.scGroup; }));
+  }
+  function scWork(k) {                                                    // the working copy (staged changes live here)
+    if (!S.scW[k]) { var s = scenById(k); if (!s) return null; S.scW[k] = { name: s.name, groupId: s.groupId, data: copyData(s.data) }; }
+    return S.scW[k];
+  }
+  function scIsNew(k) { return !scenById(k); }
+  function scDirty(k) {
+    if (scIsNew(k)) return true;
+    var s = scenById(k), w = S.scW[k]; if (!w) return false;
+    return w.name !== s.name || JSON.stringify(w.data) !== JSON.stringify(copyData(s.data));
+  }
+  function scAnyDirty() { return scKeys().some(scDirty); }
+  function scDrop(k) { delete S.scW[k]; delete S.scOpen[k]; if (S.scRen === k) S.scRen = ''; S.scNewKeys = S.scNewKeys.filter(function (x) { return x !== k; }); }
+  function scAddNew(name, data) {
+    var k = 'new' + (++S.scSeq); S.scNewKeys.push(k);
+    S.scW[k] = { name: name, groupId: S.scGroup, data: data }; S.scOpen[k] = true; S.scRen = k; return k;
+  }
 
-  function vScenarios() {
-    var G = S.scGroup ? groupById(S.scGroup) : null;
-    var mine = S.scens.filter(function (sc) { return sc.groupId === S.scGroup; });
-    if (S.scSel && !mine.some(function (sc) { return sc.id === S.scSel; })) pickScen('');
-    if (!S.scSel && mine.length) pickScen(mine[0].id);
-    var gopts = S.groups.map(function (g) { return '<option value="' + esc(g.id) + '"' + (g.id === S.scGroup ? ' selected' : '') + '>' + esc(g.name) + ' · ' + fmt(g.avails) + '</option>'; }).join('');
-    var html = '<div class="qpr-step1"><b>1</b><span class="qpr-step1t">Footprint</span><select class="qpr-sel' + (S.scGroup ? ' set' : '') + '" id="qpr-scg">' + (S.scGroup ? '' : '<option value="">Choose a group</option>') + gopts + '</select>' +
-      '<span class="qpf-lab">The group whose zips you are splitting into newsletters.</span></div>';
-    if (!G) return html + '<div class="qpr-scmsg">' + (S.groups.length ? 'Choose a footprint group to start.' : 'Save a group first, on Find zips.') + '</div>';
-    var sc = scenById(S.scSel), sopts = mine.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === S.scSel ? ' selected' : '') + '>' + esc(x.name) + '</option>'; }).join('');
-    html += '<div class="qpr-scbar2"><b>2</b><span class="qpr-step1t">Scenario</span>' +
-      (S.scNew ? '<input class="qpr-in qpr-fin" id="qpr-scname" placeholder="Scenario name, e.g. Jeff · 3 newsletters"><button type="button" class="qpf-btn" data-sc-create>Save</button><a class="qpr-lk" data-sc-newcx>Cancel</a>'
-        : (mine.length ? '<select class="qpr-sel" id="qpr-scs">' + sopts + '</select>' +
-            '<span class="qpr-mwrap"><button type="button" class="qpr-mbtn" data-menu="' + esc(S.scSel) + '" aria-label="More for this scenario">⋯</button>' +
-              (S.menu === S.scSel ? '<div class="qpr-menu"><button type="button" data-sc-ren>Rename scenario</button><button type="button" data-sc-dup>Duplicate scenario</button><button type="button" class="red" data-del-scen="' + esc(S.scSel) + '">Delete scenario</button></div>' : '') + '</span>' : '') +
-          '<button type="button" class="qpf-btn ghost" data-sc-new>New scenario</button>' + (mine.length > 1 ? '<a class="qpr-lk" data-sc-cmp>' + (S.scCompare ? 'Hide comparison' : 'Compare all ' + mine.length) + '</a>' : '')) +
-      (S.scRen && sc ? '<span class="qpr-scren"><input class="qpr-in qpr-fin" id="qpr-screname" value="' + esc(sc.name) + '"><button type="button" class="qpf-btn" data-sc-rensave>Save</button><a class="qpr-lk" data-sc-rencx>Cancel</a></span>' : '') +
-      '</div>';
-    if (!sc) return html + '<div class="qpr-scmsg">No scenarios for this footprint yet. Use New scenario.</div>';
-    var lines = scenLines(G), D = S.scDraft, saved = sc.data || {}, T = scenTotals(lines, D);
+  function scCard(k, G, lines) {
+    var w = scWork(k), s = scenById(k), saved = s ? copyData(s.data) : { newsletters: [], assign: {} }, D = w.data, T = scenTotals(lines, D);
+    var open = !!S.scOpen[k], dirty = scDirty(k), isNew = !s, ren = S.scRen === k || isNew, mk = 'sc:' + k;
+    var nameCh = !s || w.name !== s.name;
+    var head = '<div class="qpr-scch" data-sc-tog="' + esc(k) + '">' +
+      (ren ? '<input class="qpr-in qpr-fin qpr-scname' + (nameCh ? ' set' : '') + '" id="qpr-scn-' + esc(k) + '" data-scname="' + esc(k) + '" value="' + esc(w.name) + '" placeholder="Scenario name, e.g. Doug · Wyckoff + one">'
+           : '<span class="qpr-scnm">' + esc(w.name) + '</span>') +
+      '<span class="qpr-scsum">' + D.newsletters.length + (D.newsletters.length === 1 ? ' newsletter' : ' newsletters') + ' · ' + fmt(T.placed) + ' email avails placed' +
+        (T.none.lines ? ' · <span class="qpr-warn">' + T.none.lines + (T.none.lines === 1 ? ' line' : ' lines') + ' in no newsletter</span>' : '') + (isNew ? ' · <span class="qpr-warn">not saved yet</span>' : '') + '</span>' +
+      '<span class="sp"></span>' +
+      '<span class="qpr-scact"' + (dirty ? '' : ' hidden') + '><a class="qpr-lk" data-sc-cx="' + esc(k) + '">' + (isNew ? 'Discard' : 'Discard changes') + '</a>' +
+        '<button type="button" class="qpf-btn" data-sc-save="' + esc(k) + '">' + (isNew ? 'Save scenario' : 'Save changes') + '</button></span>' +
+      '<span class="qpr-mwrap"><button type="button" class="qpr-mbtn" data-menu="' + esc(mk) + '" aria-label="More for this scenario">⋯</button>' +
+        (S.menu === mk ? '<div class="qpr-menu">' + (isNew ? '' : '<button type="button" data-sc-ren="' + esc(k) + '">Rename scenario</button>') +
+          '<button type="button" data-sc-dup="' + esc(k) + '">Duplicate scenario</button>' +
+          '<button type="button" data-sc-only="' + esc(k) + '">Show only this one</button>' +
+          (isNew ? '' : '<button type="button" class="red" data-del-scen="' + esc(k) + '">Delete scenario</button>') + '</div>' : '') + '</span>' +
+      '<span class="qpr-scchev' + (open ? ' op' : '') + '"><i></i></span></div>';
+    if (!open) return '<div class="qpr-scc' + (dirty ? ' dirty' : '') + '" id="qpr-scc-' + esc(k) + '">' + head + '</div>';
     var nls = D.newsletters;
-    var head = '<tr><th class="qpr-sct-town">Town</th><th class="qpr-sct-zip">Zip · routes</th><th class="n qpr-sct-av">Email avails</th>' +
-      nls.map(function (n) { var sn = (saved.newsletters || []).filter(function (x) { return x.id === n.id; })[0], ch = !sn || sn.name !== n.name;
-        return '<th class="qpr-sct-nl"><input class="qpr-nlname' + (ch ? ' set' : '') + '" data-nl="' + esc(n.id) + '" value="' + esc(n.name) + '" aria-label="Newsletter name"><button type="button" class="qpr-nlx" data-nl-x="' + esc(n.id) + '" title="Remove this newsletter">×</button></th>'; }).join('') +
-      '<th class="qpr-sct-add"><button type="button" class="qpf-btn ghost" data-nl-add>+ Newsletter</button></th></tr>';
+    var th = '<tr><th class="qpr-sct-town">Town</th><th class="qpr-sct-zip">Zip · routes</th><th class="n qpr-sct-av">Email avails</th>' +
+      nls.map(function (n) { var sn = saved.newsletters.filter(function (x) { return x.id === n.id; })[0], ch = !sn || sn.name !== n.name;
+        return '<th class="qpr-sct-nl"><input class="qpr-nlname' + (ch ? ' set' : '') + '" data-sc="' + esc(k) + '" data-nl="' + esc(n.id) + '" value="' + esc(n.name) + '" aria-label="Newsletter name"><button type="button" class="qpr-nlx" data-sc="' + esc(k) + '" data-nl-x="' + esc(n.id) + '" title="Remove this newsletter">×</button></th>'; }).join('') +
+      '<th class="qpr-sct-add"><button type="button" class="qpf-btn ghost" data-nl-add="' + esc(k) + '">+ Newsletter</button></th></tr>';
     var body = lines.map(function (L) {
-      var cur = D.assign[L.key] || '', was = (saved.assign || {})[L.key] || '';
+      var cur = D.assign[L.key] || '', was = saved.assign[L.key] || '';
       return '<tr><td class="b">' + esc(L.t || 'No town') + '</td><td>' + esc(L.zip) + (L.r ? ' · ' + L.r + (L.r === 1 ? ' route' : ' routes') : '') + '</td><td class="n">' + fmt(L.a) + '</td>' +
         nls.map(function (n) { var on = cur === n.id, ch = (on && was !== n.id) || (!on && was === n.id);
-          return '<td class="qpr-cell' + (ch ? ' ch' : '') + '"><button type="button" class="qpr-tick' + (on ? ' on' : '') + '" data-cell="' + esc(L.key) + '" data-to="' + esc(n.id) + '" aria-pressed="' + on + '" aria-label="' + esc(L.t + ' in ' + n.name) + '"></button></td>'; }).join('') + '<td></td></tr>';
+          return '<td class="qpr-cell' + (ch ? ' ch' : '') + '"><button type="button" class="qpr-tick' + (on ? ' on' : '') + '" data-sc="' + esc(k) + '" data-cell="' + esc(L.key) + '" data-to="' + esc(n.id) + '" aria-pressed="' + on + '" aria-label="' + esc(L.t + ' in ' + n.name) + '"></button></td>'; }).join('') + '<td></td></tr>';
     }).join('');
     var foot = [['Zips', function (o) { return Object.keys(o.zips).length; }], ['Email avails', function (o) { return fmt(o.a); }], ['Actual available', function (o) { return fmt(o.act); }]].map(function (r, i) {
       return '<tr class="qpr-sctot' + (i === 1 ? ' big' : '') + '"><td colspan="3">' + r[0] + '</td>' + nls.map(function (n) { return '<td class="n">' + r[1](T.by[n.id]) + '</td>'; }).join('') + '<td></td></tr>';
     }).join('');
-    html += '<div class="qpr-scwrap"><table class="qpr-sct"><thead>' + head + '</thead><tbody>' + body + '</tbody><tfoot>' + foot + '</tfoot></table></div>' +
-      '<div class="qpr-scnone">' + (T.none.lines ? '<b>' + T.none.lines + '</b> ' + (T.none.lines === 1 ? 'line is' : 'lines are') + ' in no newsletter: ' + fmt(T.none.a) + ' email avails.' : 'Every line is in a newsletter.') + ' Footprint total ' + fmt(G.avails) + ' email avails.</div>';
-    if (S.scCompare && mine.length > 1) {
+    return '<div class="qpr-scc op' + (dirty ? ' dirty' : '') + '" id="qpr-scc-' + esc(k) + '">' + head +
+      '<div class="qpr-scwrap"><table class="qpr-sct"><thead>' + th + '</thead><tbody>' + body + '</tbody><tfoot>' + foot + '</tfoot></table></div>' +
+      '<div class="qpr-scnone">' + (T.none.lines ? '<b>' + T.none.lines + '</b> ' + (T.none.lines === 1 ? 'line is' : 'lines are') + ' in no newsletter: ' + fmt(T.none.a) + ' email avails.' : 'Every line is in a newsletter.') + ' Footprint total ' + fmt(G.avails) + ' email avails.</div></div>';
+  }
+
+  function vScenarios() {
+    var G = S.scGroup ? groupById(S.scGroup) : null;
+    var gopts = S.groups.map(function (g) { return '<option value="' + esc(g.id) + '"' + (g.id === S.scGroup ? ' selected' : '') + '>' + esc(g.name) + ' · ' + fmt(g.avails) + '</option>'; }).join('');
+    var html = '<div class="qpr-step1"><b>1</b><span class="qpr-step1t">Footprint</span><select class="qpr-sel' + (S.scGroup ? ' set' : '') + '" id="qpr-scg">' + (S.scGroup ? '' : '<option value="">Choose a group</option>') + gopts + '</select>' +
+      '<span class="qpf-lab">The group whose zips you are splitting into newsletters.</span></div>';
+    if (!G) return html + '<div class="qpr-scmsg">' + (S.groups.length ? 'Choose a footprint group to start.' : 'Save a group first, on Find zips.') + '</div>';
+    var lines = scenLines(G), keys = scKeys();
+    html += '<div class="qpr-schd"><b>2</b><span class="qpr-step1t">Scenarios</span><span class="qpf-lab">' + (keys.length ? keys.length + (keys.length === 1 ? ' scenario' : ' scenarios') + ' for this footprint.' : 'None yet for this footprint.') + '</span><span class="sp"></span>' +
+      (keys.length > 1 ? '<a class="qpr-lk" data-sc-all="1">Open all</a><a class="qpr-lk" data-sc-all="0">Close all</a>' : '') + '</div>';
+    if (keys.length) {                                                     // summary: every scenario, one row per newsletter
       html += '<div class="qpf-tbl qpr-sccmp"><table class="qpf-t">' + colg([0, 0, 90, 140, 150]) + '<thead><tr class="qpf-h"><th>Scenario</th><th>Newsletter</th><th class="n">Zips</th><th class="n">Email avails</th><th class="n">Actual available</th></tr></thead><tbody>' +
-        mine.map(function (x) { var d = x.id === S.scSel ? D : x.data, tt = scenTotals(lines, d);
-          return (d.newsletters || []).map(function (n, i) { var o = tt.by[n.id];
-            return '<tr class="qpf-r flat' + (i === 0 ? ' qpr-cmpfirst' : '') + '"><td class="b">' + (i === 0 ? esc(x.name) + (x.id === S.scSel && scenDirty() ? ' <span class="qpr-warn">(unsaved)</span>' : '') : '') + '</td><td>' + esc(n.name) + '</td><td class="n">' + Object.keys(o.zips).length + '</td><td class="n b">' + fmt(o.a) + '</td><td class="n qpr-good">' + fmt(o.act) + '</td></tr>'; }).join('') +
+        keys.map(function (k) { var w = scWork(k), d = w.data, tt = scenTotals(lines, d), rows = d.newsletters.length ? d.newsletters : [null];
+          return rows.map(function (n, i) { var o = n && tt.by[n.id];
+            return '<tr class="qpf-r flat' + (i === 0 ? ' qpr-cmpfirst' : '') + '"><td>' + (i === 0 ? '<a class="qpr-lk qpr-scjump" data-sc-only="' + esc(k) + '">' + esc(w.name || 'Untitled scenario') + '</a>' + (scDirty(k) ? ' <span class="qpr-warn">' + (scIsNew(k) ? '(not saved)' : '(unsaved changes)') + '</span>' : '') : '') + '</td>' +
+              '<td>' + (n ? esc(n.name) : '<span class="m">No newsletters</span>') + '</td><td class="n">' + (o ? Object.keys(o.zips).length : '') + '</td><td class="n b">' + (o ? fmt(o.a) : '') + '</td><td class="n qpr-good">' + (o ? fmt(o.act) : '') + '</td></tr>'; }).join('') +
             (tt.none.lines ? '<tr class="qpf-r flat"><td></td><td class="m">In no newsletter</td><td class="n m">' + tt.none.lines + (tt.none.lines === 1 ? ' line' : ' lines') + '</td><td class="n m">' + fmt(tt.none.a) + '</td><td class="n m">' + fmt(tt.none.act) + '</td></tr>' : '');
         }).join('') + '</tbody></table></div>';
     }
-    html += '<div class="qpr-scend"></div><div class="qpr-savebar" id="qpr-scsave"' + (scenDirty() ? '' : ' hidden') + '><span>Unsaved changes to <b>' + esc(sc.name) + '</b></span><a class="qpr-lk light" data-sc-cx>Cancel</a><button type="button" class="qpf-btn qpr-light" data-sc-save>Save scenario</button></div>';
+    html += keys.map(function (k) { return scCard(k, G, lines); }).join('');
+    html += '<div class="qpr-scnew"><button type="button" class="qpf-btn ghost" data-sc-new>+ New scenario</button><span class="qpf-lab">Adds a new scenario below. The ones above stay as they are.</span></div>';
     return html;
   }
-  function scenGuard() { if (scenDirty()) { note('Save or cancel the changes to this scenario first.', true); return true; } return false; }
+  function scFocusName(k) { focusSoon('qpr-scn-' + k); }
   function scenariosClick(t) {
     var cell = t.closest('[data-cell]'); if (cell) {
-      var k = cell.getAttribute('data-cell'), to = cell.getAttribute('data-to');
-      if (S.scDraft.assign[k] === to) delete S.scDraft.assign[k]; else S.scDraft.assign[k] = to;
+      var w = scWork(cell.getAttribute('data-sc')), ck = cell.getAttribute('data-cell'), to = cell.getAttribute('data-to');
+      if (w.data.assign[ck] === to) delete w.data.assign[ck]; else w.data.assign[ck] = to;
       paintView(); return true;
     }
-    if (t.closest('[data-nl-add]')) { var n = S.scDraft.newsletters.length + 1; S.scDraft.newsletters.push({ id: nlId(), name: 'Newsletter ' + n }); paintView(); return true; }
+    var na = t.closest('[data-nl-add]'); if (na) { var wa = scWork(na.getAttribute('data-nl-add')); wa.data.newsletters.push({ id: nlId(), name: 'Newsletter ' + (wa.data.newsletters.length + 1) }); paintView(); return true; }
     var nx = t.closest('[data-nl-x]'); if (nx) {
-      var id = nx.getAttribute('data-nl-x');
-      S.scDraft.newsletters = S.scDraft.newsletters.filter(function (x) { return x.id !== id; });
-      Object.keys(S.scDraft.assign).forEach(function (k2) { if (S.scDraft.assign[k2] === id) delete S.scDraft.assign[k2]; });
+      var wx = scWork(nx.getAttribute('data-sc')), id = nx.getAttribute('data-nl-x');
+      wx.data.newsletters = wx.data.newsletters.filter(function (x) { return x.id !== id; });
+      Object.keys(wx.data.assign).forEach(function (k2) { if (wx.data.assign[k2] === id) delete wx.data.assign[k2]; });
       paintView(); return true;
     }
-    if (t.closest('[data-sc-cx]')) { pickScen(S.scSel); paintView(); return true; }
+    var cx = t.closest('[data-sc-cx]'); if (cx) {
+      var kc = cx.getAttribute('data-sc-cx');
+      if (scIsNew(kc)) { scDrop(kc); note('New scenario discarded.'); } else { delete S.scW[kc]; if (S.scRen === kc) S.scRen = ''; note('Changes discarded.'); }
+      paintView(); return true;
+    }
     var sv = t.closest('[data-sc-save]'); if (sv) {
-      var sc = scenById(S.scSel); sv.disabled = true; sv.textContent = 'Saving…';
-      pcall('/vl/scenarios/' + sc.id + '/update', { data: S.scDraft }, function (j) {
-        S.scens = S.scens.map(function (x) { return x.id === j.scenario.id ? j.scenario : x; }); pickScen(j.scenario.id); note('Saved <b>' + esc(j.scenario.name) + '</b>.'); paintView();
-      }).then(function () { sv.disabled = false; });
+      var ks = sv.getAttribute('data-sc-save'), ws = scWork(ks), nm = (ws.name || '').trim();
+      if (!nm) { note('Name the scenario before saving it.', true); scFocusName(ks); return true; }
+      sv.disabled = true; sv.textContent = 'Saving…';
+      if (scIsNew(ks)) {
+        pcall('/vl/scenarios', { name: nm, groupId: ws.groupId, data: ws.data }, function (j) {
+          var open = S.scOpen[ks]; scDrop(ks); S.scens.push(j.scenario); if (open) S.scOpen[j.scenario.id] = true;
+          note('Saved <b>' + esc(j.scenario.name) + '</b>.'); paintView();
+        }).then(function () { sv.disabled = false; });
+      } else {
+        pcall('/vl/scenarios/' + ks + '/update', { name: nm, data: ws.data }, function (j) {
+          S.scens = S.scens.map(function (x) { return x.id === j.scenario.id ? j.scenario : x; }); delete S.scW[ks]; if (S.scRen === ks) S.scRen = '';
+          note('Saved <b>' + esc(j.scenario.name) + '</b>.'); paintView();
+        }).then(function () { sv.disabled = false; });
+      }
       return true;
     }
-    if (t.closest('[data-sc-new]')) { if (scenGuard()) return true; S.scNew = true; paintView(); focusSoon('qpr-scname'); return true; }
-    if (t.closest('[data-sc-newcx]')) { S.scNew = false; paintView(); return true; }
-    if (t.closest('[data-sc-create]')) {
-      var nm = $('qpr-scname').value.trim(); if (!nm) { $('qpr-scname').focus(); return true; }
-      var d0 = { newsletters: [{ id: nlId(), name: 'Newsletter 1' }, { id: nlId() + 'b', name: 'Newsletter 2' }], assign: {} };
-      pcall('/vl/scenarios', { name: nm, groupId: S.scGroup, data: d0 }, function (j) { S.scens.push(j.scenario); S.scNew = false; pickScen(j.scenario.id); note('Created <b>' + esc(j.scenario.name) + '</b>. Tick each line into a newsletter.'); paintView(); });
+    if (t.closest('[data-sc-new]')) {
+      var k0 = scAddNew('', { newsletters: [{ id: nlId(), name: 'Newsletter 1' }, { id: nlId(), name: 'Newsletter 2' }], assign: {} });
+      paintView(); scFocusName(k0);
+      setTimeout(function () { var el = $('qpr-scc-' + k0); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30);
       return true;
     }
-    if (t.closest('[data-sc-dup]')) {
-      S.menu = ''; if (scenGuard()) return true; var src = scenById(S.scSel);
-      pcall('/vl/scenarios', { name: src.name + ' (copy)', groupId: S.scGroup, data: src.data }, function (j) { S.scens.push(j.scenario); pickScen(j.scenario.id); S.scRen = true; note('Duplicated. Give the copy its own name.'); paintView(); focusSoon('qpr-screname'); });
+    var dup = t.closest('[data-sc-dup]'); if (dup) {
+      S.menu = ''; var src = scWork(dup.getAttribute('data-sc-dup'));
+      var kd = scAddNew((src.name || 'Scenario') + ' (copy)', copyData(src.data));
+      note('Copy added below. Give it its own name, then Save scenario.'); paintView(); scFocusName(kd);
+      setTimeout(function () { var el = $('qpr-scc-' + kd); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30);
       return true;
     }
-    if (t.closest('[data-sc-ren]')) { S.menu = ''; S.scRen = true; paintView(); focusSoon('qpr-screname'); return true; }
-    if (t.closest('[data-sc-rencx]')) { S.scRen = false; paintView(); return true; }
-    if (t.closest('[data-sc-rensave]')) {
-      var rn = $('qpr-screname').value.trim(); if (!rn) { $('qpr-screname').focus(); return true; }
-      pcall('/vl/scenarios/' + S.scSel + '/update', { name: rn }, function (j) { scenById(j.scenario.id).name = j.scenario.name; S.scRen = false; note('Renamed to <b>' + esc(j.scenario.name) + '</b>.'); paintView(); });
+    var rn = t.closest('[data-sc-ren]'); if (rn) { S.menu = ''; var kr = rn.getAttribute('data-sc-ren'); scWork(kr); S.scRen = kr; S.scOpen[kr] = S.scOpen[kr] || false; paintView(); scFocusName(kr); return true; }
+    var only = t.closest('[data-sc-only]'); if (only) {
+      S.menu = ''; var ko = only.getAttribute('data-sc-only'); S.scOpen = {}; S.scOpen[ko] = true; paintView();
+      setTimeout(function () { var el = $('qpr-scc-' + ko); if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 30);
       return true;
     }
-    if (t.closest('[data-sc-cmp]')) { S.scCompare = !S.scCompare; paintView(); return true; }
+    var all = t.closest('[data-sc-all]'); if (all) { var on = all.getAttribute('data-sc-all') === '1'; S.scOpen = {}; if (on) scKeys().forEach(function (k) { S.scOpen[k] = true; }); paintView(); return true; }
     var dsg = t.closest('[data-del-scen-go]'); if (dsg) {
       var did = dsg.getAttribute('data-del-scen-go'); dsg.disabled = true; dsg.textContent = 'Deleting…';
-      pcall('/vl/scenarios/' + did + '/delete', {}, function () { S.scens = S.scens.filter(function (x) { return x.id !== did; }); S.menu = ''; pickScen(''); note('Scenario deleted.'); paintView(); });
+      pcall('/vl/scenarios/' + did + '/delete', {}, function () { S.scens = S.scens.filter(function (x) { return x.id !== did; }); scDrop(did); S.menu = ''; note('Scenario deleted.'); paintView(); });
       return true;
     }
     var ds = t.closest('[data-del-scen]'); if (ds) { confirmIn(ds, 'Delete this scenario? The footprint group stays.', 'data-del-scen-go', ds.getAttribute('data-del-scen')); return true; }
+    var tog = t.closest('[data-sc-tog]'); if (tog && !t.closest('input,button,a,.qpr-menu')) {
+      var kt = tog.getAttribute('data-sc-tog'); if (S.scOpen[kt]) delete S.scOpen[kt]; else S.scOpen[kt] = true; paintView(); return true;
+    }
     return false;
   }
 
@@ -874,18 +934,25 @@
     var tgs = t.getAttribute && t.getAttribute('data-tg');                                             // v1.0.11: stage a title's group
     if (tgs) { var T0 = titleById(tgs); if (T0 && t.value !== (T0.groupId || '')) S.tg[tgs] = t.value; else delete S.tg[tgs]; paintView(); return; }
     if (t.id === 'qpr-tgroup') { t.classList.toggle('set', !!t.value); S.fv['qpr-tgroup'] = t.value; return; }
-    if (t.id === 'qpr-scg') { if (scenGuard()) { t.value = S.scGroup; return; } S.scGroup = t.value; S.scNew = false; S.scRen = false; pickScen(''); paintView(); return; }   // v1.0.12
-    if (t.id === 'qpr-scs') { if (scenGuard()) { t.value = S.scSel; return; } pickScen(t.value); S.scRen = false; paintView(); return; }
+    if (t.id === 'qpr-scg') {                                                                       // v1.0.13
+      if (S.scGroup && scAnyDirty()) { note('Save or discard the changes in this footprint’s scenarios first.', true); t.value = S.scGroup; return; }
+      S.scGroup = t.value; S.scOpen = {}; S.scRen = ''; var f = scKeys()[0]; if (f) S.scOpen[f] = true; paintView(); return;
+    }
     if (t.id === 'qpr-fall') { (S.F.shown || []).forEach(function (r) { togglePick(keyOf(r), t.checked); }); drawFindRows(); }   // togglePick saves
   }
   var qTimer = null;
   function onInput(e) {
-    var nlid = e.target.getAttribute && e.target.getAttribute('data-nl');                             // v1.0.12: a newsletter name
-    if (nlid && S.scDraft) {
-      S.scDraft.newsletters.forEach(function (n) { if (n.id === nlid) n.name = e.target.value; });
-      var sc0 = scenById(S.scSel), sn = sc0 && (sc0.data.newsletters || []).filter(function (x) { return x.id === nlid; })[0];
-      e.target.classList.toggle('set', !sn || sn.name !== e.target.value);
-      var bar = $('qpr-scsave'); if (bar) bar.hidden = !scenDirty();
+    var tg0 = e.target, nlid = tg0.getAttribute && tg0.getAttribute('data-nl'), snk = tg0.getAttribute && tg0.getAttribute('data-scname');   // v1.0.13
+    if (nlid || snk) {
+      var k = snk || tg0.getAttribute('data-sc'), w = scWork(k), sv0 = scenById(k); if (!w) return;
+      if (snk) { w.name = tg0.value; tg0.classList.toggle('set', !sv0 || sv0.name !== tg0.value); }
+      else {
+        w.data.newsletters.forEach(function (n) { if (n.id === nlid) n.name = tg0.value; });
+        var sn = sv0 && (sv0.data.newsletters || []).filter(function (x) { return x.id === nlid; })[0];
+        tg0.classList.toggle('set', !sn || sn.name !== tg0.value);
+      }
+      var card = $('qpr-scc-' + k), d = scDirty(k);
+      if (card) { card.classList.toggle('dirty', d); var act = card.querySelector('.qpr-scact'); if (act) act.hidden = !d; }
       return;
     }
     if (e.target.classList && e.target.classList.contains('qpr-fin')) { e.target.classList.toggle('set', !!e.target.value.trim()); S.fv[e.target.id] = e.target.value; }   // v1.0.11: kept across repaints

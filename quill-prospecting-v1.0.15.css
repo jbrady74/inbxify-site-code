@@ -1,5 +1,7 @@
-/* quill-prospecting-v1.0.14.css
-   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups, Scenarios, Prospects). Companion to quill-prospecting-v1.0.12.js.
+/* quill-prospecting-v1.0.15.css
+   v1.0.15 (8 Dec 2026): Scenarios as stacked blocks (header with name, summary, Save/Discard, ⋯, chevron at the far
+   right; gold border on a block with changes); the fixed save bar removed; Prospects rows paint hover/open on the row.
+   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups, Scenarios, Prospects). Companion to quill-prospecting-v1.0.13.js.
    v1.0.14 (8 Dec 2026): Scenarios — step bands, the tick table (town 200 px, zip 150 px, avails 120 px, each newsletter
    170 px, + Newsletter 140 px; scrolls sideways past the page width), 18 px round ticks, gold changed cells and names,
    totals rows, the fixed save bar (bottom right), the comparison table.
@@ -210,14 +212,8 @@
 .qpr .qpf-t tr.qpf-r[data-pub]{cursor:pointer}
 
 /* v1.0.14: Scenarios */
-.qpr .qpr-scbar2{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--ps-paper);border:1px solid var(--ps-rule);margin:-16px 0 24px;flex-wrap:wrap}
-.qpr .qpr-scbar2 > b{flex:0 0 24px;width:24px;height:24px;border-radius:50%;background:var(--ps-ink);color:var(--ps-ground);font:600 12px/24px var(--ps-sans);text-align:center}
-.qpr .qpr-scbar2 #qpr-scs{width:320px;height:34px;font-size:13px}
-.qpr .qpr-scbar2 .qpf-btn{width:130px}
-.qpr .qpr-scbar2 .qpr-fin{width:300px;height:34px}
 .qpr .qpr-mwrap{position:relative;display:inline-block}
 .qpr .qpr-mwrap .qpr-menu{right:auto;left:0;width:240px;box-sizing:border-box;padding:6px 0}
-.qpr .qpr-scren{display:inline-flex;align-items:center;gap:10px}
 .qpr .qpr-scmsg{padding:18px 16px;border:1px dashed var(--ps-rule);color:var(--ps-muted);font-size:13px}
 .qpr .qpr-scwrap{overflow-x:auto;border:1px solid var(--ps-rule);background:var(--ps-paper)}
 .qpr table.qpr-sct{border-collapse:collapse;font:13px var(--ps-sans);color:var(--ps-ink);min-width:100%}
@@ -249,7 +245,33 @@
 .qpr .qpr-scnone{margin:8px 0 24px;font-size:12px;color:var(--ps-ink-2)}
 .qpr .qpr-sccmp{margin-bottom:24px}
 .qpr .qpf-t tr.qpr-cmpfirst td{border-top:1px solid var(--ps-rule)}
-.qpr .qpr-savebar{position:fixed;right:32px;bottom:24px;z-index:60;display:flex;align-items:center;gap:18px;padding:12px 18px;background:var(--ps-ink);color:var(--ps-ground);box-shadow:0 10px 26px rgba(34,37,43,.25);font-size:13px}
-.qpr .qpr-savebar[hidden]{display:none}
-.qpr .qpr-savebar .qpf-btn{width:140px}
-.qpr .qpr-scend{height:72px}
+
+/* v1.0.15: Scenarios as stacked blocks */
+.qpr .qpr-schd{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--ps-paper);border:1px solid var(--ps-rule);margin:-16px 0 16px}
+.qpr .qpr-schd > b{flex:0 0 24px;width:24px;height:24px;border-radius:50%;background:var(--ps-ink);color:var(--ps-ground);font:600 12px/24px var(--ps-sans);text-align:center}
+.qpr .qpr-schd .sp,.qpr .qpr-scch .sp{flex:1}
+.qpr .qpr-schd .qpr-lk{margin-left:14px}
+.qpr .qpr-scc{border:1px solid var(--ps-rule);background:var(--ps-paper);margin-bottom:16px}
+.qpr .qpr-scc.dirty{border:2px solid var(--ix-changed-border,#C4A35A)}
+.qpr .qpr-scch{display:flex;align-items:center;gap:14px;min-height:56px;padding:0 0 0 16px;cursor:pointer}
+.qpr .qpr-scc.op .qpr-scch{border-bottom:1px solid var(--ps-rule)}
+.qpr .qpr-scch:hover{background:var(--ps-row-hover)}
+.qpr .qpr-scnm{font:600 18px var(--ps-serif,Georgia,serif);color:var(--ps-ink);white-space:nowrap}
+.qpr .qpr-scch .qpr-scname{width:320px;height:34px}
+.qpr .qpr-scsum{font-size:12px;color:var(--ps-ink-2);white-space:nowrap}
+.qpr .qpr-scact{display:inline-flex;align-items:center;gap:16px}
+.qpr .qpr-scact[hidden]{display:none}
+.qpr .qpr-scact .qpf-btn{width:140px}
+.qpr .qpr-scchev{flex:0 0 48px;width:48px;height:56px;display:flex;align-items:center;justify-content:center}
+.qpr .qpr-scchev i{display:block;width:8px;height:8px;border-right:1.5px solid var(--ps-ink);border-bottom:1.5px solid var(--ps-ink);transform:rotate(-45deg);transition:transform .15s}
+.qpr .qpr-scchev.op i{transform:rotate(45deg)}
+.qpr .qpr-scc .qpr-scwrap{border:0;border-bottom:1px solid var(--ps-rule-soft)}
+.qpr .qpr-scc .qpr-scnone{margin:0;padding:10px 16px}
+.qpr .qpr-scnew{display:flex;align-items:center;gap:14px;padding:16px;border:1px dashed var(--ps-rule);margin-bottom:32px}
+.qpr .qpr-scnew .qpf-btn{width:160px}
+.qpr .qpr-scjump{font-weight:600;color:var(--ps-ink)}
+/* v1.0.15: Prospects — hover and open colour on the row itself, so no gap can show white */
+.qpr .qpf-t tr.qpf-r[data-pub]:hover,.qpr .qpf-t tr.qpr-trow:hover{background:var(--ps-row-hover)}
+.qpr .qpf-t tr.qpf-r[data-pub].op,.qpr .qpf-t tr.qpr-trow.op{background:var(--ps-row-open)}
+.qpr .qpf-t tr.qpf-r[data-pub] td,.qpr .qpf-t tr.qpr-trow td{vertical-align:middle;background:transparent!important;position:static}
+.qpr .qpr-scch .qpr-mwrap .qpr-menu{left:auto;right:0;top:100%}
