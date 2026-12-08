@@ -86,7 +86,7 @@
 //   · GROUPS: every saved group, its totals, its zips when opened, Copy as text, Delete (asks twice).
 //   · Pre-hygiene counts are cut by ix-prospect's preCut (default 25%) for actual available.
 //   · ⓘ on the title row (IxInfo.badge).
-//   Companion CSS: quill-prospecting-v1.0.7.css (with quill-performance-v1.2.0.css for the sub-tabs, status, table).
+//   Companion CSS: quill-prospecting-v1.0.8.css (with quill-performance-v1.2.0.css for the sub-tabs, status, table).
 //   Excel files are read with SheetJS 0.18.5, loaded from cdnjs only when an Excel file is dropped.
 //   HARDCODING (provisional): HC-P-QPR1-4 the ix-prospect address default (QUILL_CONFIG.prospectUrl overrides);
 //   HC-P-QPR1-5 the column-guess patterns and the zip-state ranges (stateOf); HC-P-QPR1-6 the SheetJS address;
@@ -215,7 +215,7 @@
         { name: 'ix-prospect POST /vl/lists …/rows …/done', note: 'upload: the list, its rows 2,000 at a time, then the totals' },
         { name: 'ix-members /whoami', note: 'ix-prospect checks the login is staff' } ],
       heading: 'Pathways',
-      companions: 'quill-prospecting-v1.0.7.css · ix-prospect v1.0.5 · quill-home v2.0.5 · quill-performance-v1.2.0.css (tabs, table) · ps-shell-v1.0.3.css · ix-info v1.0.2'
+      companions: 'quill-prospecting-v1.0.8.css · ix-prospect v1.0.5 · quill-home v2.0.5 · quill-performance-v1.2.0.css (tabs, table) · ps-shell-v1.0.3.css · ix-info v1.0.2'
     });
   }
 

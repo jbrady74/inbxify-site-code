@@ -1,5 +1,6 @@
-/* quill-prospecting-v1.0.7.css
+/* quill-prospecting-v1.0.8.css
    INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups). Companion to quill-prospecting-v1.0.7.js.
+   v1.0.8 (8 Dec 2026): the town pencil sits at the cell's right edge, 24 px clear of the name (Jeff: too close).
    v1.0.7 (8 Dec 2026): editable towns and group name in Groups (.qpr-gtown; rename field 320 px .qpr-tin-w).
    v1.0.6 (8 Dec 2026): town rows in an opened group open with a chevron (.qpr-tgo); their zip rows indented 40 px (.qpr-pk).
    v1.0.5 (8 Dec 2026): Find zips step 1 band (.qpr-step1, picker 520 px) 28 px above a separate rounded search bar
@@ -92,7 +93,7 @@
 /* v1.0.3: editable town on Find zips, town subtotals in Groups */
 .qpr .qpf-t td.qpr-town{cursor:text}
 .qpr .qpf-t td.qpr-town.set{font-style:italic}
-.qpr .qpr-pen{opacity:0;margin-left:6px;color:var(--ps-muted);font-size:11px}
+.qpr .qpr-pen{opacity:0;float:right;margin:0 4px 0 24px;color:var(--ps-muted);font-size:11px}
 .qpr .qpf-t tr:hover td.qpr-town .qpr-pen{opacity:1}
 .qpr .qpr-tin{height:24px;width:190px;box-sizing:border-box;border:2px solid var(--ix-changed-border,#C4A35A);border-radius:2px;padding:0 6px;font:12px var(--ps-sans);color:var(--ps-ink);margin-right:8px}
 .qpr .qpr-town a.qpr-lk{margin-right:8px}
