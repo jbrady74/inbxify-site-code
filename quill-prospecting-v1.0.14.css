@@ -1,5 +1,8 @@
-/* quill-prospecting-v1.0.13.css
-   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups, Prospects). Companion to quill-prospecting-v1.0.11.js.
+/* quill-prospecting-v1.0.14.css
+   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups, Scenarios, Prospects). Companion to quill-prospecting-v1.0.12.js.
+   v1.0.14 (8 Dec 2026): Scenarios — step bands, the tick table (town 200 px, zip 150 px, avails 120 px, each newsletter
+   170 px, + Newsletter 140 px; scrolls sideways past the page width), 18 px round ticks, gold changed cells and names,
+   totals rows, the fixed save bar (bottom right), the comparison table.
    v1.0.13 (8 Dec 2026): Prospects rows and forms — inline fields 240 px (gold border once typed or chosen), group
    select 200 px, Save buttons 80 px, title rows indented 24 px.
    v1.0.12 (8 Dec 2026): ⋯ menu items are square, full-width rows (Jeff: no oval). The site's general button style
@@ -205,3 +208,48 @@
 .qpr .qpf-t tr.qpr-trow.qpr-tgo.op .chev i{transform:rotate(45deg)}
 .qpr .qpf-t tr.qpr-trow + tr.qpr-pk td:first-child,.qpr .qpf-t tr.qpr-pk td:first-child{padding-left:44px}
 .qpr .qpf-t tr.qpf-r[data-pub]{cursor:pointer}
+
+/* v1.0.14: Scenarios */
+.qpr .qpr-scbar2{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--ps-paper);border:1px solid var(--ps-rule);margin:-16px 0 24px;flex-wrap:wrap}
+.qpr .qpr-scbar2 > b{flex:0 0 24px;width:24px;height:24px;border-radius:50%;background:var(--ps-ink);color:var(--ps-ground);font:600 12px/24px var(--ps-sans);text-align:center}
+.qpr .qpr-scbar2 #qpr-scs{width:320px;height:34px;font-size:13px}
+.qpr .qpr-scbar2 .qpf-btn{width:130px}
+.qpr .qpr-scbar2 .qpr-fin{width:300px;height:34px}
+.qpr .qpr-mwrap{position:relative;display:inline-block}
+.qpr .qpr-mwrap .qpr-menu{right:auto;left:0;width:240px;box-sizing:border-box;padding:6px 0}
+.qpr .qpr-scren{display:inline-flex;align-items:center;gap:10px}
+.qpr .qpr-scmsg{padding:18px 16px;border:1px dashed var(--ps-rule);color:var(--ps-muted);font-size:13px}
+.qpr .qpr-scwrap{overflow-x:auto;border:1px solid var(--ps-rule);background:var(--ps-paper)}
+.qpr table.qpr-sct{border-collapse:collapse;font:13px var(--ps-sans);color:var(--ps-ink);min-width:100%}
+.qpr table.qpr-sct th,.qpr table.qpr-sct td{height:36px;padding:0 12px;border-bottom:1px solid var(--ps-rule-soft);white-space:nowrap;text-align:left}
+.qpr table.qpr-sct th{background:#F4F1EA;font:600 11px var(--ps-caps);letter-spacing:1px;text-transform:uppercase;color:var(--ps-muted);height:44px}
+.qpr table.qpr-sct .n{text-align:right;font-variant-numeric:tabular-nums}
+.qpr table.qpr-sct .b{font-weight:600}
+.qpr table.qpr-sct .qpr-sct-town{width:200px;min-width:200px}
+.qpr table.qpr-sct .qpr-sct-zip{width:150px;min-width:150px}
+.qpr table.qpr-sct .qpr-sct-av{width:120px;min-width:120px;border-right:1px solid var(--ps-rule)}
+.qpr table.qpr-sct td:nth-child(3){border-right:1px solid var(--ps-rule)}
+.qpr table.qpr-sct .qpr-sct-nl{width:170px;min-width:170px;text-align:center;padding:0 6px;text-transform:none;letter-spacing:0}
+.qpr table.qpr-sct .qpr-sct-add{width:140px;min-width:140px}
+.qpr table.qpr-sct .qpr-sct-add .qpf-btn{width:120px}
+.qpr .qpr-nlname{width:130px;height:28px;box-sizing:border-box;border:1px solid var(--ps-rule);border-radius:2px;padding:0 6px;font:600 12px var(--ps-sans);color:var(--ps-ink);background:#fff;text-align:center}
+.qpr .qpr-nlname:focus{outline:none;border-color:var(--ps-blue)}
+.qpr .qpr-nlname.set{border:2px solid var(--ix-changed-border,#C4A35A)}
+.qpr .qpr-nlx{width:20px;height:20px;margin-left:4px;border:0;background:none;color:var(--ps-muted);font-size:15px;line-height:1;cursor:pointer;border-radius:0!important;padding:0;vertical-align:middle}
+.qpr .qpr-nlx:hover{color:var(--ps-red-deep)}
+.qpr table.qpr-sct td.qpr-cell{text-align:center;padding:0}
+.qpr table.qpr-sct td.qpr-cell.ch{box-shadow:inset 0 0 0 2px var(--ix-changed-border,#C4A35A)}
+.qpr .qpr-tick{width:18px;height:18px;padding:0;border:1.5px solid var(--ps-rule);border-radius:50%!important;background:#fff;cursor:pointer;vertical-align:middle}
+.qpr .qpr-tick:hover{border-color:var(--ps-ink)}
+.qpr .qpr-tick.on{background:var(--ps-ink);border-color:var(--ps-ink);box-shadow:inset 0 0 0 3px #fff}
+.qpr table.qpr-sct tbody tr:hover td{background:var(--ps-row-hover)}
+.qpr table.qpr-sct tfoot td{background:#F4F1EA;font-weight:600;border-bottom:1px solid var(--ps-rule-soft)}
+.qpr table.qpr-sct tfoot tr.big td.n{font-size:15px}
+.qpr table.qpr-sct tfoot td:first-child{color:var(--ps-muted);font:600 11px var(--ps-caps);letter-spacing:1px;text-transform:uppercase;border-right:1px solid var(--ps-rule)}
+.qpr .qpr-scnone{margin:8px 0 24px;font-size:12px;color:var(--ps-ink-2)}
+.qpr .qpr-sccmp{margin-bottom:24px}
+.qpr .qpf-t tr.qpr-cmpfirst td{border-top:1px solid var(--ps-rule)}
+.qpr .qpr-savebar{position:fixed;right:32px;bottom:24px;z-index:60;display:flex;align-items:center;gap:18px;padding:12px 18px;background:var(--ps-ink);color:var(--ps-ground);box-shadow:0 10px 26px rgba(34,37,43,.25);font-size:13px}
+.qpr .qpr-savebar[hidden]{display:none}
+.qpr .qpr-savebar .qpf-btn{width:140px}
+.qpr .qpr-scend{height:72px}
