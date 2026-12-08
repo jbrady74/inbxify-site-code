@@ -1,4 +1,13 @@
-// quill-prospecting-v1.0.13.js
+// quill-prospecting-v1.0.14.js
+// v1.0.14 (8 Dec 2026, Quill Prospecting S1) — ONE ROW PER SCENARIO, NEWSLETTERS AS TILES.
+//   Jeff, 8 Dec, on v1.0.13: the summary table plus block headers was "repetitive and confusing". Now there is one
+//   list: each scenario is one row — name (and Save changes / Discard changes under it when it has changes), then its
+//   newsletters side by side as tiles (name, email avails, zips and actual), then a muted Not placed tile, ⋯, chevron.
+//   The rows line up, so scenarios compare by reading down. The chevron opens the tick table under that row. The
+//   separate summary table and "Show only this one" are gone; Open all / Close all stay.
+//   · Prospects: bold cells use class qpr-b, not b. Something on the live page restyles td.b and pushed those cells
+//     out of line (the white strips in Jeff's screenshots).
+//
 // v1.0.13 (8 Dec 2026, Quill Prospecting S1) — SCENARIOS STACKED, EACH WITH ITS OWN SAVE.
 //   Jeff, 8 Dec: "New Scenario … would be below the current - we do not want to CLEAR the current for the new, we
 //   need separate actions for that - discard, etc."; "not sure the bottom save rail will work"; "save multiple
@@ -169,7 +178,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.13.js', VERSION = '1.0.13';
+  var FILE = 'quill-prospecting-v1.0.14.js', VERSION = '1.0.14';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -604,7 +613,7 @@
       var row = '<tr class="qpf-r' + (op ? ' op' : '') + '" data-pub="' + esc(P.id) + '">' +
         (editing ? '<td>' + fin('qpr-pename', P.name, 'Publisher name') + '</td><td>' + fin('qpr-peweb', P.website, 'Website') + '</td>' +
             '<td colspan="3" class="qpr-formacts"><button type="button" class="qpf-btn" data-pe-save="' + esc(P.id) + '">Save</button><a class="qpr-lk" data-pe-cx>Cancel</a></td>'
-          : '<td class="b">' + esc(P.name) + '</td><td class="m">' + esc(P.website) + '</td><td class="n">' + P.titles.length + '</td><td class="n b">' + (P.titles.length ? fmt(ta) : '') + '</td><td class="n qpr-good">' + (P.titles.length ? fmt(tact) : '') + '</td>') +
+          : '<td class="qpr-b">' + esc(P.name) + '</td><td class="m">' + esc(P.website) + '</td><td class="n">' + P.titles.length + '</td><td class="n qpr-b">' + (P.titles.length ? fmt(ta) : '') + '</td><td class="n qpr-good">' + (P.titles.length ? fmt(tact) : '') + '</td>') +
         '<td class="qpr-mcell"><button type="button" class="qpr-mbtn" data-menu="' + esc(P.id) + '" aria-label="More for this publisher">⋯</button>' +
           (S.menu === P.id ? '<div class="qpr-menu"><button type="button" data-pedit="' + esc(P.id) + '">Edit name and website</button><button type="button" data-t-add="' + esc(P.id) + '">Add title</button><button type="button" class="red" data-del-pub="' + esc(P.id) + '">Delete publisher</button></div>' : '') +
         '</td><td class="chev"><i></i></td></tr>';
@@ -615,10 +624,10 @@
         var tOp = S.openTitle === T.id && g, ren = S.tEdit === T.id;
         var r = '<tr class="qpf-sub qpr-trow' + (g ? ' qpr-tgo' : '') + (tOp ? ' op' : '') + '" data-title="' + esc(T.id) + '">' +
           (ren ? '<td class="qpr-formacts">' + fin('qpr-tename', T.name, 'Title name') + '<button type="button" class="qpf-btn" data-te-save="' + esc(T.id) + '">Save</button><a class="qpr-lk" data-te-cx>Cancel</a></td>'
-               : '<td class="b">' + esc(T.name) + '</td>') +
+               : '<td class="qpr-b">' + esc(T.name) + '</td>') +
           '<td class="qpr-gcell"><select class="qpr-sel qpr-tgsel' + (staged ? ' set' : '') + '" data-tg="' + esc(T.id) + '">' + groupOpts(gsel) + '</select>' +
             (staged ? '<a class="qpr-lk" data-tg-save="' + esc(T.id) + '">Save</a><a class="qpr-lk" data-tg-cx="' + esc(T.id) + '">Cancel</a>' : (gone ? '<span class="qpr-bad">group deleted</span>' : '')) + '</td>' +
-          '<td class="n">' + (g ? g.z : '') + '</td><td class="n b">' + (g ? fmt(g.a) : '') + '</td><td class="n qpr-good">' + (g ? fmt(g.act) : '') + '</td>' +
+          '<td class="n">' + (g ? g.z : '') + '</td><td class="n qpr-b">' + (g ? fmt(g.a) : '') + '</td><td class="n qpr-good">' + (g ? fmt(g.act) : '') + '</td>' +
           '<td class="qpr-mcell"><button type="button" class="qpr-mbtn" data-menu="' + esc(T.id) + '" aria-label="More for this title">⋯</button>' +
             (S.menu === T.id ? '<div class="qpr-menu"><button type="button" data-tren="' + esc(T.id) + '">Rename title</button>' + (g ? '<button type="button" data-gotogroup="' + esc(T.groupId) + '">Open its group</button>' : '') + '<button type="button" class="red" data-del-title="' + esc(T.id) + '">Remove title</button></div>' : '') +
           '</td><td class="chev">' + (g ? '<i></i>' : '') + '</td></tr>';
@@ -756,18 +765,18 @@
     var w = scWork(k), s = scenById(k), saved = s ? copyData(s.data) : { newsletters: [], assign: {} }, D = w.data, T = scenTotals(lines, D);
     var open = !!S.scOpen[k], dirty = scDirty(k), isNew = !s, ren = S.scRen === k || isNew, mk = 'sc:' + k;
     var nameCh = !s || w.name !== s.name;
-    var head = '<div class="qpr-scch" data-sc-tog="' + esc(k) + '">' +
-      (ren ? '<input class="qpr-in qpr-fin qpr-scname' + (nameCh ? ' set' : '') + '" id="qpr-scn-' + esc(k) + '" data-scname="' + esc(k) + '" value="' + esc(w.name) + '" placeholder="Scenario name, e.g. Doug · Wyckoff + one">'
-           : '<span class="qpr-scnm">' + esc(w.name) + '</span>') +
-      '<span class="qpr-scsum">' + D.newsletters.length + (D.newsletters.length === 1 ? ' newsletter' : ' newsletters') + ' · ' + fmt(T.placed) + ' email avails placed' +
-        (T.none.lines ? ' · <span class="qpr-warn">' + T.none.lines + (T.none.lines === 1 ? ' line' : ' lines') + ' in no newsletter</span>' : '') + (isNew ? ' · <span class="qpr-warn">not saved yet</span>' : '') + '</span>' +
-      '<span class="sp"></span>' +
-      '<span class="qpr-scact"' + (dirty ? '' : ' hidden') + '><a class="qpr-lk" data-sc-cx="' + esc(k) + '">' + (isNew ? 'Discard' : 'Discard changes') + '</a>' +
-        '<button type="button" class="qpf-btn" data-sc-save="' + esc(k) + '">' + (isNew ? 'Save scenario' : 'Save changes') + '</button></span>' +
+    var tiles = D.newsletters.map(function (n) { var o = T.by[n.id], z = Object.keys(o.zips).length;
+        return '<div class="qpr-tile"><div class="l" title="' + esc(n.name) + '">' + esc(n.name || 'Unnamed') + '</div><div class="v">' + fmt(o.a) + '</div><div class="s">' + z + (z === 1 ? ' zip' : ' zips') + ' · ' + fmt(o.act) + ' actual</div></div>'; }).join('') +
+      '<div class="qpr-tile none' + (T.none.lines ? '' : ' zero') + '"><div class="l">Not placed</div><div class="v">' + (T.none.lines ? fmt(T.none.a) : '0') + '</div><div class="s">' + (T.none.lines ? T.none.lines + (T.none.lines === 1 ? ' line' : ' lines') : 'every line placed') + '</div></div>';
+    var head = '<div class="qpr-scch" data-sc-tog="' + esc(k) + '"><div class="qpr-scn">' +
+      (ren ? '<input class="qpr-in qpr-fin qpr-scname' + (nameCh ? ' set' : '') + '" id="qpr-scn-' + esc(k) + '" data-scname="' + esc(k) + '" value="' + esc(w.name) + '" placeholder="Scenario name">'
+           : '<span class="qpr-scnm" title="' + esc(w.name) + '">' + esc(w.name) + '</span>') +
+      '<span class="qpr-scact"' + (dirty ? '' : ' hidden') + '><button type="button" class="qpf-btn" data-sc-save="' + esc(k) + '">' + (isNew ? 'Save scenario' : 'Save changes') + '</button>' +
+        '<a class="qpr-lk" data-sc-cx="' + esc(k) + '">' + (isNew ? 'Discard' : 'Discard changes') + '</a></span></div>' +
+      '<div class="qpr-tiles">' + tiles + '</div>' +
       '<span class="qpr-mwrap"><button type="button" class="qpr-mbtn" data-menu="' + esc(mk) + '" aria-label="More for this scenario">⋯</button>' +
         (S.menu === mk ? '<div class="qpr-menu">' + (isNew ? '' : '<button type="button" data-sc-ren="' + esc(k) + '">Rename scenario</button>') +
           '<button type="button" data-sc-dup="' + esc(k) + '">Duplicate scenario</button>' +
-          '<button type="button" data-sc-only="' + esc(k) + '">Show only this one</button>' +
           (isNew ? '' : '<button type="button" class="red" data-del-scen="' + esc(k) + '">Delete scenario</button>') + '</div>' : '') + '</span>' +
       '<span class="qpr-scchev' + (open ? ' op' : '') + '"><i></i></span></div>';
     if (!open) return '<div class="qpr-scc' + (dirty ? ' dirty' : '') + '" id="qpr-scc-' + esc(k) + '">' + head + '</div>';
@@ -797,17 +806,8 @@
       '<span class="qpf-lab">The group whose zips you are splitting into newsletters.</span></div>';
     if (!G) return html + '<div class="qpr-scmsg">' + (S.groups.length ? 'Choose a footprint group to start.' : 'Save a group first, on Find zips.') + '</div>';
     var lines = scenLines(G), keys = scKeys();
-    html += '<div class="qpr-schd"><b>2</b><span class="qpr-step1t">Scenarios</span><span class="qpf-lab">' + (keys.length ? keys.length + (keys.length === 1 ? ' scenario' : ' scenarios') + ' for this footprint.' : 'None yet for this footprint.') + '</span><span class="sp"></span>' +
+    html += '<div class="qpr-schd"><b>2</b><span class="qpr-step1t">Scenarios</span><span class="qpf-lab">' + (keys.length ? 'One row per way of splitting the footprint. The tiles are its newsletters; open a row to tick lines in or out.' : 'None yet for this footprint.') + '</span><span class="sp"></span>' +
       (keys.length > 1 ? '<a class="qpr-lk" data-sc-all="1">Open all</a><a class="qpr-lk" data-sc-all="0">Close all</a>' : '') + '</div>';
-    if (keys.length) {                                                     // summary: every scenario, one row per newsletter
-      html += '<div class="qpf-tbl qpr-sccmp"><table class="qpf-t">' + colg([0, 0, 90, 140, 150]) + '<thead><tr class="qpf-h"><th>Scenario</th><th>Newsletter</th><th class="n">Zips</th><th class="n">Email avails</th><th class="n">Actual available</th></tr></thead><tbody>' +
-        keys.map(function (k) { var w = scWork(k), d = w.data, tt = scenTotals(lines, d), rows = d.newsletters.length ? d.newsletters : [null];
-          return rows.map(function (n, i) { var o = n && tt.by[n.id];
-            return '<tr class="qpf-r flat' + (i === 0 ? ' qpr-cmpfirst' : '') + '"><td>' + (i === 0 ? '<a class="qpr-lk qpr-scjump" data-sc-only="' + esc(k) + '">' + esc(w.name || 'Untitled scenario') + '</a>' + (scDirty(k) ? ' <span class="qpr-warn">' + (scIsNew(k) ? '(not saved)' : '(unsaved changes)') + '</span>' : '') : '') + '</td>' +
-              '<td>' + (n ? esc(n.name) : '<span class="m">No newsletters</span>') + '</td><td class="n">' + (o ? Object.keys(o.zips).length : '') + '</td><td class="n b">' + (o ? fmt(o.a) : '') + '</td><td class="n qpr-good">' + (o ? fmt(o.act) : '') + '</td></tr>'; }).join('') +
-            (tt.none.lines ? '<tr class="qpf-r flat"><td></td><td class="m">In no newsletter</td><td class="n m">' + tt.none.lines + (tt.none.lines === 1 ? ' line' : ' lines') + '</td><td class="n m">' + fmt(tt.none.a) + '</td><td class="n m">' + fmt(tt.none.act) + '</td></tr>' : '');
-        }).join('') + '</tbody></table></div>';
-    }
     html += keys.map(function (k) { return scCard(k, G, lines); }).join('');
     html += '<div class="qpr-scnew"><button type="button" class="qpf-btn ghost" data-sc-new>+ New scenario</button><span class="qpf-lab">Adds a new scenario below. The ones above stay as they are.</span></div>';
     return html;

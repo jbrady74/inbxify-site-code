@@ -1,7 +1,9 @@
-/* quill-prospecting-v1.0.15.css
+/* quill-prospecting-v1.0.16.css
+   v1.0.16 (8 Dec 2026): a scenario is one row — name column 260 px, newsletter tiles 150 px each (label, avails,
+   zips and actual), a muted Not placed tile, ⋯ and chevron; the summary table is gone. qpr-b for bold cells.
    v1.0.15 (8 Dec 2026): Scenarios as stacked blocks (header with name, summary, Save/Discard, ⋯, chevron at the far
    right; gold border on a block with changes); the fixed save bar removed; Prospects rows paint hover/open on the row.
-   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups, Scenarios, Prospects). Companion to quill-prospecting-v1.0.13.js.
+   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups, Scenarios, Prospects). Companion to quill-prospecting-v1.0.14.js.
    v1.0.14 (8 Dec 2026): Scenarios — step bands, the tick table (town 200 px, zip 150 px, avails 120 px, each newsletter
    170 px, + Newsletter 140 px; scrolls sideways past the page width), 18 px round ticks, gold changed cells and names,
    totals rows, the fixed save bar (bottom right), the comparison table.
@@ -275,3 +277,25 @@
 .qpr .qpf-t tr.qpf-r[data-pub].op,.qpr .qpf-t tr.qpr-trow.op{background:var(--ps-row-open)}
 .qpr .qpf-t tr.qpf-r[data-pub] td,.qpr .qpf-t tr.qpr-trow td{vertical-align:middle;background:transparent!important;position:static}
 .qpr .qpr-scch .qpr-mwrap .qpr-menu{left:auto;right:0;top:100%}
+
+/* v1.0.16: one row per scenario, newsletters as tiles */
+.qpr .qpr-b{font-weight:600}
+.qpr .qpr-scc{margin-bottom:12px}
+.qpr .qpr-scch{gap:0;min-height:88px;padding:0;align-items:stretch}
+.qpr .qpr-scn{flex:0 0 260px;width:260px;box-sizing:border-box;padding:14px 16px;display:flex;flex-direction:column;justify-content:center;gap:10px;border-right:1px solid var(--ps-rule)}
+.qpr .qpr-scnm{white-space:normal;line-height:1.25}
+.qpr .qpr-scch .qpr-scname{width:228px}
+.qpr .qpr-scn .qpr-scact{gap:14px}
+.qpr .qpr-scn .qpr-scact .qpf-btn{width:120px;height:30px;font-size:12px}
+.qpr .qpr-tiles{flex:1;display:flex;overflow-x:auto;min-width:0}
+.qpr .qpr-tile{flex:0 0 150px;width:150px;box-sizing:border-box;padding:14px 16px;border-right:1px solid var(--ps-rule-soft);display:flex;flex-direction:column;justify-content:center;gap:3px}
+.qpr .qpr-tile .l{font:600 10px var(--ps-caps);letter-spacing:1px;text-transform:uppercase;color:var(--ps-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qpr .qpr-tile .v{font:600 20px var(--ps-sans);color:var(--ps-ink);font-variant-numeric:tabular-nums}
+.qpr .qpr-tile .s{font-size:11px;color:var(--ps-ink-2);white-space:nowrap}
+.qpr .qpr-tile.none{background:#F4F1EA}
+.qpr .qpr-tile.none .v{color:var(--ps-ink-2)}
+.qpr .qpr-tile.none.zero .v{color:var(--ps-muted)}
+.qpr .qpr-scch .qpr-mwrap{align-self:center;margin-left:auto;padding:0 4px 0 12px}
+.qpr .qpr-scchev{height:auto}
+.qpr .qpr-scn .qpr-scact .qpr-lk{white-space:nowrap}
+.qpr .qpr-scn .qpr-scact .qpf-btn{width:110px}
