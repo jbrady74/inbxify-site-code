@@ -1,10 +1,13 @@
--- ix-prospect-schema-v1.0.2.sql
+-- ix-prospect-schema-v1.0.4.sql
+-- v1.0.4 (8 Dec 2026): adds scenarios (splitting a footprint group into newsletters).
+-- v1.0.3 (8 Dec 2026): adds prospect_publishers and prospect_titles (the Prospects tab). Safe to run again on a
+-- database that already has the v1.0.2 tables: every statement is IF NOT EXISTS / OR IGNORE.
 -- v1.0.2 (8 Dec 2026): adds route_towns (a town Jeff set for a zip and carrier route).
 -- v1.0.1 (8 Dec 2026): adds zip_towns (the town for each zip, filled in on import). Load its rows with
 -- ix-prospect-zip-towns-v1.0.0-console.sql after this file.
 -- INBXIFY — ix-prospect D1 tables (Quill Prospecting · Vendor lists, Zip groups). 8 Dec 2026, Quill Prospecting S1.
 -- Run once on the D1 database ix-prospect. Safe to run again (IF NOT EXISTS, INSERT OR IGNORE).
--- The D1 console wants one statement per line: use ix-prospect-schema-v1.0.2-console.sql there.
+-- The D1 console wants one statement per line: use ix-prospect-schema-v1.0.4-console.sql there.
 
 -- The vendor names offered on upload. Jeff, 3 Dec: Stirista, Data Axle, Nexstar for now. A new vendor is a new row.
 CREATE TABLE IF NOT EXISTS vendors (name TEXT PRIMARY KEY, sort INTEGER NOT NULL DEFAULT 100);
@@ -29,3 +32,11 @@ CREATE TABLE IF NOT EXISTS zip_towns (zip TEXT PRIMARY KEY, town TEXT NOT NULL, 
 
 -- v1.0.2: a town Jeff set for a zip and carrier route (route '' = the whole-zip row). Shown in place of the list's town.
 CREATE TABLE IF NOT EXISTS route_towns (zip TEXT NOT NULL, route TEXT NOT NULL DEFAULT '', town TEXT NOT NULL, set_at TEXT, set_by TEXT, PRIMARY KEY (zip, route));
+
+-- v1.0.3: prospect publishers and their titles. A title's zips and avails come from its linked group (group_id).
+CREATE TABLE IF NOT EXISTS prospect_publishers (id TEXT PRIMARY KEY, name TEXT NOT NULL, website TEXT, notes TEXT, created_at TEXT NOT NULL, created_by TEXT);
+CREATE TABLE IF NOT EXISTS prospect_titles (id TEXT PRIMARY KEY, publisher_id TEXT NOT NULL, name TEXT NOT NULL, group_id TEXT, notes TEXT, created_at TEXT NOT NULL, created_by TEXT);
+CREATE INDEX IF NOT EXISTS prospect_titles_publisher ON prospect_titles (publisher_id);
+
+-- v1.0.4: scenarios. data is JSON { newsletters: [{id, name}], assign: { "<zip>|<town>": "<newsletter id>" } }.
+CREATE TABLE IF NOT EXISTS scenarios (id TEXT PRIMARY KEY, name TEXT NOT NULL, group_id TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, created_by TEXT);

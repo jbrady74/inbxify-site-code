@@ -1,5 +1,15 @@
-/* quill-prospecting-v1.0.12.css
-   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups). Companion to quill-prospecting-v1.0.10.js.
+/* quill-prospecting-v1.0.17.css
+   v1.0.17 (8 Dec 2026): the Scenario A / B eyebrow above each scenario name.
+   v1.0.16 (8 Dec 2026): a scenario is one row — name column 260 px, newsletter tiles 150 px each (label, avails,
+   zips and actual), a muted Not placed tile, ⋯ and chevron; the summary table is gone. qpr-b for bold cells.
+   v1.0.15 (8 Dec 2026): Scenarios as stacked blocks (header with name, summary, Save/Discard, ⋯, chevron at the far
+   right; gold border on a block with changes); the fixed save bar removed; Prospects rows paint hover/open on the row.
+   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups, Scenarios, Prospects). Companion to quill-prospecting-v1.0.15.js.
+   v1.0.14 (8 Dec 2026): Scenarios — step bands, the tick table (town 200 px, zip 150 px, avails 120 px, each newsletter
+   170 px, + Newsletter 140 px; scrolls sideways past the page width), 18 px round ticks, gold changed cells and names,
+   totals rows, the fixed save bar (bottom right), the comparison table.
+   v1.0.13 (8 Dec 2026): Prospects rows and forms — inline fields 240 px (gold border once typed or chosen), group
+   select 200 px, Save buttons 80 px, title rows indented 24 px.
    v1.0.12 (8 Dec 2026): ⋯ menu items are square, full-width rows (Jeff: no oval). The site's general button style
    rounded them into pills, so the hover shading showed as an oval. Corners, shadow and outline are reset here.
    v1.0.11 (8 Dec 2026): ⋯ menus 240 px; items never wrap or spill; delete confirm block with a padded red Delete
@@ -90,7 +100,7 @@
 .qpr .qpr-seg button[aria-pressed="true"]{background:var(--ps-ink);border-color:var(--ps-ink);color:var(--ps-ground)}
 .qpr .qpr-drop{display:flex;align-items:center;justify-content:center;height:70px;border:1.5px dashed var(--ps-rule);background:var(--ps-paper);font-size:13px;color:var(--ps-ink-2);cursor:pointer}
 .qpr .qpr-drop.over{border-color:var(--ps-blue);background:var(--ps-blue-pale)}
-.qpr .qpr-drop.has{border-style:solid;border-color:var(--ix-changed-border,#C4A35A)}
+.qpr .qpr-drop.has{border-style:solid;border-color:var(--ps-muted)}
 .qpr .qpr-stepti{font:600 15px var(--ps-serif);margin-bottom:8px}
 .qpr .qpr-map{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:10px}
 .qpr .qpr-sum{margin-top:8px;font-size:12px;color:var(--ps-ink-2)}
@@ -147,7 +157,7 @@
 .qpr .qpr-gadd{display:flex;align-items:center;gap:12px;padding:10px 16px 6px}
 .qpr .qpr-gadd input{width:560px;height:32px;box-sizing:border-box;padding:0 12px 0 32px;border:1px solid var(--ps-rule);border-radius:16px;font:13px var(--ps-sans);color:var(--ps-ink);
   background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235A5E66' stroke-width='2.4'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E") 11px center no-repeat}
-.qpr .qpr-gadd input:focus{outline:none;border-color:var(--ix-changed-border,#C4A35A)}
+.qpr .qpr-gadd input:focus{outline:none;border-color:var(--ps-muted)}
 .qpr .qpr-sugg{margin:0 16px 10px;max-width:760px;background:#fff;border:1px solid var(--ps-rule-soft)}
 .qpr .qpr-sugg:empty{display:none}
 .qpr .qpr-sg{display:grid;grid-template-columns:1fr 70px 90px 90px 60px;align-items:center;gap:8px;width:100%;height:30px;padding:0 12px;border:0;border-bottom:1px solid var(--ps-rule-soft);background:none;text-align:left;font:12px var(--ps-sans);color:var(--ps-ink);cursor:pointer}
@@ -189,3 +199,109 @@
 .qpr .qpr-menu > button:hover{background:var(--ps-row-hover,#F6F2EA)!important}
 .qpr .qpr-menu > button:focus-visible{background:var(--ps-row-hover,#F6F2EA)!important}
 .qpr .qpr-menu{border-radius:0}
+
+/* v1.0.13: Prospects */
+.qpr .qpf-t td .qpr-fin{width:240px;height:30px}
+.qpr .qpf-t td.qpr-formacts{white-space:nowrap}
+.qpr .qpf-t td.qpr-formacts .qpf-btn{width:80px;margin:0 12px 0 8px}
+.qpr .qpf-t tr.qpr-form td{background:var(--ps-row-open)}
+.qpr .qpf-t td.qpr-gcell{white-space:nowrap;overflow:visible}
+.qpr .qpf-t td.qpr-gcell .qpr-tgsel{width:200px;height:28px;margin-right:10px}
+.qpr .qpf-t td.qpr-gcell a.qpr-lk{margin-right:10px}
+.qpr .qpf-t tr.qpr-trow td:first-child{padding-left:24px}
+.qpr .qpf-t tr.qpr-trow.qpr-tgo{cursor:pointer}
+.qpr .qpf-t tr.qpr-trow.qpr-tgo.op .chev i{transform:rotate(45deg)}
+.qpr .qpf-t tr.qpr-trow + tr.qpr-pk td:first-child,.qpr .qpf-t tr.qpr-pk td:first-child{padding-left:44px}
+.qpr .qpf-t tr.qpf-r[data-pub]{cursor:pointer}
+
+/* v1.0.14: Scenarios */
+.qpr .qpr-mwrap{position:relative;display:inline-block}
+.qpr .qpr-mwrap .qpr-menu{right:auto;left:0;width:240px;box-sizing:border-box;padding:6px 0}
+.qpr .qpr-scmsg{padding:18px 16px;border:1px dashed var(--ps-rule);color:var(--ps-muted);font-size:13px}
+.qpr .qpr-scwrap{overflow-x:auto;border:1px solid var(--ps-rule);background:var(--ps-paper)}
+.qpr table.qpr-sct{border-collapse:collapse;font:13px var(--ps-sans);color:var(--ps-ink);min-width:100%}
+.qpr table.qpr-sct th,.qpr table.qpr-sct td{height:36px;padding:0 12px;border-bottom:1px solid var(--ps-rule-soft);white-space:nowrap;text-align:left}
+.qpr table.qpr-sct th{background:#F4F1EA;font:600 11px var(--ps-caps);letter-spacing:1px;text-transform:uppercase;color:var(--ps-muted);height:44px}
+.qpr table.qpr-sct .n{text-align:right;font-variant-numeric:tabular-nums}
+.qpr table.qpr-sct .b{font-weight:600}
+.qpr table.qpr-sct .qpr-sct-town{width:200px;min-width:200px}
+.qpr table.qpr-sct .qpr-sct-zip{width:150px;min-width:150px}
+.qpr table.qpr-sct .qpr-sct-av{width:120px;min-width:120px;border-right:1px solid var(--ps-rule)}
+.qpr table.qpr-sct td:nth-child(3){border-right:1px solid var(--ps-rule)}
+.qpr table.qpr-sct .qpr-sct-nl{width:170px;min-width:170px;text-align:center;padding:0 6px;text-transform:none;letter-spacing:0}
+.qpr table.qpr-sct .qpr-sct-add{width:140px;min-width:140px}
+.qpr table.qpr-sct .qpr-sct-add .qpf-btn{width:120px}
+.qpr .qpr-nlname{width:130px;height:28px;box-sizing:border-box;border:1px solid var(--ps-rule);border-radius:2px;padding:0 6px;font:600 12px var(--ps-sans);color:var(--ps-ink);background:#fff;text-align:center}
+.qpr .qpr-nlname:focus{outline:none;border-color:var(--ps-blue)}
+.qpr .qpr-nlname.set{border:2px solid var(--ix-changed-border,#C4A35A)}
+.qpr .qpr-nlx{width:20px;height:20px;margin-left:4px;border:0;background:none;color:var(--ps-muted);font-size:15px;line-height:1;cursor:pointer;border-radius:0!important;padding:0;vertical-align:middle}
+.qpr .qpr-nlx:hover{color:var(--ps-red-deep)}
+.qpr table.qpr-sct td.qpr-cell{text-align:center;padding:0}
+.qpr table.qpr-sct td.qpr-cell.ch{box-shadow:inset 0 0 0 2px var(--ix-changed-border,#C4A35A)}
+.qpr .qpr-tick{width:18px;height:18px;padding:0;border:1.5px solid var(--ps-rule);border-radius:50%!important;background:#fff;cursor:pointer;vertical-align:middle}
+.qpr .qpr-tick:hover{border-color:var(--ps-ink)}
+.qpr .qpr-tick.on{background:var(--ps-ink);border-color:var(--ps-ink);box-shadow:inset 0 0 0 3px #fff}
+.qpr table.qpr-sct tbody tr:hover td{background:var(--ps-row-hover)}
+.qpr table.qpr-sct tfoot td{background:#F4F1EA;font-weight:600;border-bottom:1px solid var(--ps-rule-soft)}
+.qpr table.qpr-sct tfoot tr.big td.n{font-size:15px}
+.qpr table.qpr-sct tfoot td:first-child{color:var(--ps-muted);font:600 11px var(--ps-caps);letter-spacing:1px;text-transform:uppercase;border-right:1px solid var(--ps-rule)}
+.qpr .qpr-scnone{margin:8px 0 24px;font-size:12px;color:var(--ps-ink-2)}
+.qpr .qpr-sccmp{margin-bottom:24px}
+.qpr .qpf-t tr.qpr-cmpfirst td{border-top:1px solid var(--ps-rule)}
+
+/* v1.0.15: Scenarios as stacked blocks */
+.qpr .qpr-schd{display:flex;align-items:center;gap:12px;padding:12px 16px;background:var(--ps-paper);border:1px solid var(--ps-rule);margin:-16px 0 16px}
+.qpr .qpr-schd > b{flex:0 0 24px;width:24px;height:24px;border-radius:50%;background:var(--ps-ink);color:var(--ps-ground);font:600 12px/24px var(--ps-sans);text-align:center}
+.qpr .qpr-schd .sp,.qpr .qpr-scch .sp{flex:1}
+.qpr .qpr-schd .qpr-lk{margin-left:14px}
+.qpr .qpr-scc{border:1px solid var(--ps-rule);background:var(--ps-paper);margin-bottom:16px}
+.qpr .qpr-scc.dirty{border:2px solid var(--ix-changed-border,#C4A35A)}
+.qpr .qpr-scch{display:flex;align-items:center;gap:14px;min-height:56px;padding:0 0 0 16px;cursor:pointer}
+.qpr .qpr-scc.op .qpr-scch{border-bottom:1px solid var(--ps-rule)}
+.qpr .qpr-scch:hover{background:var(--ps-row-hover)}
+.qpr .qpr-scnm{font:600 18px var(--ps-serif,Georgia,serif);color:var(--ps-ink);white-space:nowrap}
+.qpr .qpr-scch .qpr-scname{width:320px;height:34px}
+.qpr .qpr-scsum{font-size:12px;color:var(--ps-ink-2);white-space:nowrap}
+.qpr .qpr-scact{display:inline-flex;align-items:center;gap:16px}
+.qpr .qpr-scact[hidden]{display:none}
+.qpr .qpr-scact .qpf-btn{width:140px}
+.qpr .qpr-scchev{flex:0 0 48px;width:48px;height:56px;display:flex;align-items:center;justify-content:center}
+.qpr .qpr-scchev i{display:block;width:8px;height:8px;border-right:1.5px solid var(--ps-ink);border-bottom:1.5px solid var(--ps-ink);transform:rotate(-45deg);transition:transform .15s}
+.qpr .qpr-scchev.op i{transform:rotate(45deg)}
+.qpr .qpr-scc .qpr-scwrap{border:0;border-bottom:1px solid var(--ps-rule-soft)}
+.qpr .qpr-scc .qpr-scnone{margin:0;padding:10px 16px}
+.qpr .qpr-scnew{display:flex;align-items:center;gap:14px;padding:16px;border:1px dashed var(--ps-rule);margin-bottom:32px}
+.qpr .qpr-scnew .qpf-btn{width:160px}
+.qpr .qpr-scjump{font-weight:600;color:var(--ps-ink)}
+/* v1.0.15: Prospects — hover and open colour on the row itself, so no gap can show white */
+.qpr .qpf-t tr.qpf-r[data-pub]:hover,.qpr .qpf-t tr.qpr-trow:hover{background:var(--ps-row-hover)}
+.qpr .qpf-t tr.qpf-r[data-pub].op,.qpr .qpf-t tr.qpr-trow.op{background:var(--ps-row-open)}
+.qpr .qpf-t tr.qpf-r[data-pub] td,.qpr .qpf-t tr.qpr-trow td{vertical-align:middle;background:transparent!important;position:static}
+.qpr .qpr-scch .qpr-mwrap .qpr-menu{left:auto;right:0;top:100%}
+
+/* v1.0.16: one row per scenario, newsletters as tiles */
+.qpr .qpr-b{font-weight:600}
+.qpr .qpr-scc{margin-bottom:12px}
+.qpr .qpr-scch{gap:0;min-height:88px;padding:0;align-items:stretch}
+.qpr .qpr-scn{flex:0 0 260px;width:260px;box-sizing:border-box;padding:14px 16px;display:flex;flex-direction:column;justify-content:center;gap:10px;border-right:1px solid var(--ps-rule)}
+.qpr .qpr-scnm{white-space:normal;line-height:1.25}
+.qpr .qpr-scch .qpr-scname{width:228px}
+.qpr .qpr-scn .qpr-scact{gap:14px}
+.qpr .qpr-scn .qpr-scact .qpf-btn{width:120px;height:30px;font-size:12px}
+.qpr .qpr-tiles{flex:1;display:flex;overflow-x:auto;min-width:0}
+.qpr .qpr-tile{flex:0 0 150px;width:150px;box-sizing:border-box;padding:14px 16px;border-right:1px solid var(--ps-rule-soft);display:flex;flex-direction:column;justify-content:center;gap:3px}
+.qpr .qpr-tile .l{font:600 10px var(--ps-caps);letter-spacing:1px;text-transform:uppercase;color:var(--ps-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qpr .qpr-tile .v{font:600 20px var(--ps-sans);color:var(--ps-ink);font-variant-numeric:tabular-nums}
+.qpr .qpr-tile .s{font-size:11px;color:var(--ps-ink-2);white-space:nowrap}
+.qpr .qpr-tile.none{background:#F4F1EA}
+.qpr .qpr-tile.none .v{color:var(--ps-ink-2)}
+.qpr .qpr-tile.none.zero .v{color:var(--ps-muted)}
+.qpr .qpr-scch .qpr-mwrap{align-self:center;margin-left:auto;padding:0 4px 0 12px}
+.qpr .qpr-scchev{height:auto}
+.qpr .qpr-scn .qpr-scact .qpr-lk{white-space:nowrap}
+.qpr .qpr-scn .qpr-scact .qpf-btn{width:110px}
+
+/* v1.0.17: scenario letter eyebrow */
+.qpr .qpr-scn{gap:6px}
+.qpr .qpr-scbrow{font:600 10px var(--ps-caps);letter-spacing:1.5px;text-transform:uppercase;color:var(--ps-muted)}
+.qpr .qpr-scn .qpr-scact{margin-top:4px}

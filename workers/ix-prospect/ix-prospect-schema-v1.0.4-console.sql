@@ -8,3 +8,7 @@ CREATE INDEX IF NOT EXISTS vendor_rows_list_zip ON vendor_rows (list_id, zip);
 CREATE TABLE IF NOT EXISTS zip_groups (id TEXT PRIMARY KEY, name TEXT NOT NULL, list_id TEXT, vendor TEXT, audience TEXT, list_date TEXT, pre INTEGER NOT NULL DEFAULT 0, picks TEXT NOT NULL, avails INTEGER NOT NULL DEFAULT 0, actual INTEGER NOT NULL DEFAULT 0, saved_at TEXT NOT NULL, saved_by TEXT);
 CREATE TABLE IF NOT EXISTS zip_towns (zip TEXT PRIMARY KEY, town TEXT NOT NULL, state TEXT);
 CREATE TABLE IF NOT EXISTS route_towns (zip TEXT NOT NULL, route TEXT NOT NULL DEFAULT '', town TEXT NOT NULL, set_at TEXT, set_by TEXT, PRIMARY KEY (zip, route));
+CREATE TABLE IF NOT EXISTS prospect_publishers (id TEXT PRIMARY KEY, name TEXT NOT NULL, website TEXT, notes TEXT, created_at TEXT NOT NULL, created_by TEXT);
+CREATE TABLE IF NOT EXISTS prospect_titles (id TEXT PRIMARY KEY, publisher_id TEXT NOT NULL, name TEXT NOT NULL, group_id TEXT, notes TEXT, created_at TEXT NOT NULL, created_by TEXT);
+CREATE INDEX IF NOT EXISTS prospect_titles_publisher ON prospect_titles (publisher_id);
+CREATE TABLE IF NOT EXISTS scenarios (id TEXT PRIMARY KEY, name TEXT NOT NULL, group_id TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, created_by TEXT);
