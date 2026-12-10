@@ -1,4 +1,9 @@
-/* ta-admaker-v4.13.5.js
+/* ta-admaker-v4.13.6.js
+   v4.13.6 (10 Dec 2026, Jeff's retest on Graze Craze: "This ad's layout could not be read") — CSS stays v4.12.25.
+     v4.13.5 looked for the ad's picture only on the source's saved read, and a saved banner taken as the source can
+     have none, so it stopped before asking. Now it falls back to the picture "The ad as it is" shows (the whole ad,
+     S.whole), then the page's own source picture, and keeps the layout on the first source (making its record when
+     there is none). The message also says which part was missing. Nothing else changed.
    v4.13.5 (10 Dec 2026, Jeff's test on Graze Craze: "This ad's layout was not read") — CSS stays v4.12.25. EDIT IT IN
      PARTS READS THE LAYOUT ITSELF. A saved banner taken as the source can come in with its words and pictures but no
      layout (the parts and where each sits), and v4.13.4 then stopped with "Go back to Start and Read the ad first".
@@ -1733,7 +1738,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.13.5', CSS_FILE = 'ta-admaker-v4.12.25.css';
+  var VERSION = '4.13.6', CSS_FILE = 'ta-admaker-v4.12.25.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.52 or later · ix-task-list v1.0.0 · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.3 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -4205,9 +4210,11 @@
   }
   // v4.13.5 — the source has no layout read: one fresh read of its picture, kept on the source, then Edit it in parts again
   function readLayoutFor(y) {
-    var lead = S.pool && S.pool.lead && S.pool.lead.snap; if (!lead) { var r0 = (S.srcs || [])[0]; lead = r0 && r0.snap; }
-    var pic = lead && (lead.srcCanvas || lead.verImg) || S.srcCanvas || S.verImg, worker = CFG().adReformatWorker, c = cust() || {};
-    if (!lead || !pic || !worker || y && y._layoutTried) { toast('This ad\u2019s layout could not be read, so it cannot be broken into parts.' + (!worker ? ' (TA_CONFIG.adReformatWorker is missing.)' : ''), 'err'); return; }
+    var lead = S.pool && S.pool.lead && S.pool.lead.snap, r0 = (S.srcs || [])[0];
+    if (!lead && r0) lead = r0.snap || (r0.snap = {});   // v4.13.6: a source with no saved read gets a record for the layout
+    var pic = (lead && (lead.srcCanvas || lead.verImg)) || (S.whole && S.whole.img) || S.srcCanvas || S.verImg, worker = CFG().adReformatWorker, c = cust() || {};
+    var why = !worker ? 'TA_CONFIG.adReformatWorker is missing' : !lead ? 'there is no source to keep it on' : !pic ? 'the ad\u2019s picture is not on the page' : (y && y._layoutTried) ? 'the read already came back without one' : '';
+    if (why) { toast('This ad\u2019s layout could not be read, so it cannot be broken into parts (' + why + ').', 'err'); return; }
     if (y) y._layoutTried = true;
     toast('Reading where each part of the ad sits\u2026', 'info');
     var cv, data;
