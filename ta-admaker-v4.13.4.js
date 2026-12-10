@@ -1,4 +1,11 @@
-/* ta-admaker-v4.13.3.js
+/* ta-admaker-v4.13.4.js
+   v4.13.4 (10 Dec 2026, Jeff by voice: "now that I have the ad as it is … it's not breaking up into the components") —
+     CSS stays v4.12.25. "THE AD AS IT IS" GETS "EDIT IT IN PARTS". Its card's second button (was Fine-tune this, which
+     on a flat picture could only change what is round it) now rebuilds the ad from the parts its Read found, each
+     where it was printed: every line typed again so its size, font and colour can change, the pictures and logo as
+     their own pieces, on the ad's own background colour. It joins the concepts as "The ad, in parts" and opens in
+     Fine-tune, with the phone-size warnings working on each line. The saved ad itself is untouched. When the ad's
+     layout was not read, the button says so instead (Read the ad on Start first).
    v4.13.3 (10 Dec 2026, Jeff by voice) — CSS stays v4.12.25. THE AD AS IT IS IS CHECKED FOR READABILITY BY ITSELF.
      As soon as "The ad as it is" is painted, one AI look (CHECK_MODEL, through TA_CONFIG.anthropicProxy) sees it at its
      desktop size (700 px wide for a banner, 480 for a sidebar) and at phone size (PHONE_W, 343 px), as a reader would, and
@@ -1720,7 +1727,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.13.3', CSS_FILE = 'ta-admaker-v4.12.25.css';
+  var VERSION = '4.13.4', CSS_FILE = 'ta-admaker-v4.12.25.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.52 or later · ix-task-list v1.0.0 · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.3 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -4172,6 +4179,24 @@
   // ══════════════════════════════════════════════════════════════
   //  v4.3.0 · IMPROVE THIS AD, and WHAT DO YOU THINK?
   // ══════════════════════════════════════════════════════════════
+  // v4.13.4 — "The ad as it is", rebuilt from its parts in place (typed lines, pictures as pieces), as a new concept in Fine-tune
+  function asisParts(y) {
+    var shape = S.shape || 'banner';
+    var have = allCards().filter(function (q) { return q.partsOf === (y && y.id); })[0];
+    if (have) { setForward(have); S.ed.piece = null; S.ed.open = S.ed.open || 'words'; go('finetune'); return; }
+    if (!layoutLead()) { toast('This ad\u2019s layout was not read, so it cannot be broken into parts. Go back to Start and Read the ad first.', 'err'); return; }
+    toast('Breaking the ad into its parts\u2026', 'info');
+    layoutInput().then(function (input) {
+      var sr = magicSr(shape); if (!sr) throw new Error('The ad could not be laid out in this shape.');
+      rebuildSr(sr);   // typed lines, every piece lifted, a flat background: all in place (no parts kit)
+      input.magicImg = S.magicImg; input.magicBase = S.magicBase; S.input = input;
+      return IxAdLayouts.paint(input, sr).then(function (p) {
+        var e = S.ed, x = { id: e.next++, partsOf: y ? y.id : null, sr: sr, sr0: JSON.parse(JSON.stringify(sr)), paint: p, label: 'The ad, in parts', what: 'The ad rebuilt piece by piece where it was printed: every line typed again, so you can make it bigger, change it or take it out.', kept: false, mstep: 'tune' };
+        var arr = shape === 'banner' ? e.B : e.S, at = y ? arr.indexOf(y) + 1 : 0; arr.splice(Math.max(0, at), 0, x);
+        setForward(x); e.piece = null; e.open = e.open || 'words'; go('finetune');
+      });
+    }).catch(function (er) { toast((er && er.message) || 'The ad could not be broken into parts.', 'err'); });
+  }
   function startImprove() {   // the one ad, re-fitted to this shape, straight into the tools and kept for Save
     var shape = S.shape || 'banner';
     S.screen = 'improvewait'; S.ed = null; S.drafts = null; S.improveErr = ''; S.adv = null; render();
@@ -5526,7 +5551,7 @@
       return '<div class="am-dir' + (y.kept ? ' kept' : '') + (y.asked ? ' asked' : '') + '"><div class="am-dirh">' + (y.asked ? '<span class="am-askedtag">Asked</span>' : '') + '<b>' + esc(y.label) + '</b>' + (y.kept ? '<span class="am-kepttag">' + W.kept + '</span>' : '') + '</div>' +
         (y.what ? '<div class="am-dirw">' + esc(y.what) + '</div>' : '') + (y.asis ? readCheckHTML(y) : '') + '<div class="am-dirpic" data-dircv="' + y.id + '"></div>' +   // v4.13.3
         '<div class="am-diracts"><button type="button" class="am-btn2" data-act="keepItem" data-id="' + y.id + '">' + (y.kept ? 'Kept \u2713' : 'Keep as it is') + '</button>' +
-        '<button type="button" class="am-btn2 dark" data-act="tuneItem" data-id="' + y.id + '">Fine-tune this</button><a href="#" class="am-up am-askfor" data-act="askFor" data-id="' + y.id + '">Change this one</a><a href="#" class="am-up am-hidec" data-act="hideItem" data-id="' + y.id + '">' + (y.hidden ? 'Unhide' : 'Hide') + '</a></div></div>';
+        (y.asis ? '<button type="button" class="am-btn2 dark" data-act="asisParts" data-id="' + y.id + '">Edit it in parts</button>' : '<button type="button" class="am-btn2 dark" data-act="tuneItem" data-id="' + y.id + '">Fine-tune this</button>') + '<a href="#" class="am-up am-askfor" data-act="askFor" data-id="' + y.id + '">Change this one</a><a href="#" class="am-up am-hidec" data-act="hideItem" data-id="' + y.id + '">' + (y.hidden ? 'Unhide' : 'Hide') + '</a></div></div>';
     }).join('');
     later(function () { drawShelf(); items.forEach(function (y) { if (y.asis) readCheck(y); }); });   // v4.1.0; v4.13.3 the as-is readability check
     later(function () { document.querySelectorAll('#' + MOUNT_ID + ' [data-dircv]').forEach(function (el) { var y = itemById(+el.getAttribute('data-dircv')); if (y && y.paint) { el.innerHTML = ''; el.appendChild(canvasView(y.paint.canvas, wv)); } }); });
@@ -7972,6 +7997,7 @@
       case 'srcRole': { var ri = +t.getAttribute('data-v'), rr = t.getAttribute('data-r'); if (rr === 'design') S.srcs.forEach(function (q) { if (roleOf(q) === 'design') q.role = 'use'; }); S.srcs[ri].role = rr; mergeSources(); if (S.ed) { S.ed = null; S.drafts = null; } render(); } break;   // v3.1.1
       case 'railOpen': railOpen = true; render(); break;
       case 'railClose': railOpen = false; render(); break;
+      case 'asisParts': asisParts(itemById(+t.getAttribute('data-id'))); break;   // v4.13.4
       case 'tuneItem': { var ti = itemById(+t.getAttribute('data-id')); if (ti && ti.famOf) ti = itemById(ti.famOf) || ti; if (ti) { /* v4.1.0: a variation opens its main one */ setForward(ti); S.ed.piece = null; S.ed.open = S.ed.open || 'words'; go('finetune'); } } break;
       case 'hideItem': { var hi = itemById(+t.getAttribute('data-id')); if (hi) { hi.hidden = !hi.hidden; if (hi.hidden) { hi.kept = false; syncSavePick(); } } render(); } break;   // v4.0.11
       case 'showHidden': S.showHidden = !S.showHidden; render(); break;
