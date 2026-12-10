@@ -1,4 +1,10 @@
-/* ta-admaker-v4.13.0.js
+/* ta-admaker-v4.13.1.js
+   v4.13.1 (10 Dec 2026, Jeff by voice) — CSS stays v4.12.25. WHERE A CLICK GOES, TIDIED.
+     · "The customer's default ad link" is gone from the list: that field holds the old default ad's picture, not a web
+       page (ruled 27 Nov: those CUSTOMERS fields are deleted), so a click sent there opened an image.
+     · The order is Online booking, Instagram, Facebook, YouTube (then any other social page), The website, Call.
+     · Each choice shows its name in bold and the link after it, small, so the list reads at a glance.
+     HARDCODING: HC-P-AM4131-1 that order. Nothing else changed.
    v4.13.0 (8 Dec 2026, Ad Maker Build S14b · PR 3) — CSS stays v4.12.25. Built on v4.12.103. Needs ix-sales v1.3.52 and
      ix-task-list v1.0.0 (+ CSS v1.0.0) on the page. THE TASK LIST AND AD MAKER RUN ON THE JOB RECORD. Ruled (Jeff, 7 Dec;
      claude/Ad-Maker-S14-Audit-v1_0.md, claude/Ad-Maker-S14-Job-Record-Spec-v1_0.md, canvas "Ad Maker S14" 1a and 1b):
@@ -1696,7 +1702,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.13.0', CSS_FILE = 'ta-admaker-v4.12.25.css';
+  var VERSION = '4.13.1', CSS_FILE = 'ta-admaker-v4.12.25.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.52 or later · ix-task-list v1.0.0 · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.3 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -4209,20 +4215,21 @@
   function asClick(o) { var u = o && clickSafe(o.url); return u ? { kind: o.kind, url: u } : null; }   // v4.12.7: every S.click is a web address
   function clickChoices() {   // v4.6.0: where a click on the ad can go
     var c = cust() || {}, out = [], so = c.socials || {};
-    var CLICK_SOCIAL = { instagram: 'Instagram', facebook: 'Facebook', linkedin: 'LinkedIn', tiktok: 'TikTok', youtube: 'YouTube', x: 'X', pinterest: 'Pinterest', houzz: 'Houzz' };   // v4.6.1
+    var CLICK_SOCIAL = { instagram: 'Instagram', facebook: 'Facebook', youtube: 'YouTube', linkedin: 'LinkedIn', tiktok: 'TikTok', x: 'X', pinterest: 'Pinterest', houzz: 'Houzz' };   // v4.6.1; v4.13.1 YouTube third
     var link = function (u) { return /^(https?:|tel:|mailto:)/i.test(u) ? u : 'https://' + u; };
-    if (c.defaultLink) out.push({ kind: 'default', label: 'The customer\u2019s default ad link \u00b7 ' + c.defaultLink, url: link(c.defaultLink) });
-    if (c.phone && clickSafe('tel:' + c.phone)) out.push({ kind: 'phone', label: 'Call ' + c.phone, url: clickSafe('tel:' + c.phone) });   // v4.12.7
-    if (c.website) out.push({ kind: 'website', label: 'The website \u00b7 ' + c.website, url: /^https?:/i.test(c.website) ? c.website : 'https://' + c.website });
-    if (c.booking) out.push({ kind: 'booking', label: 'Online booking \u00b7 ' + c.booking, url: link(c.booking) });
-    Object.keys(CLICK_SOCIAL).forEach(function (k) { if (so[k]) out.push({ kind: k, label: CLICK_SOCIAL[k] + ' \u00b7 ' + so[k], url: link(so[k]) }); });
+    // v4.13.1: no default ad link (a picture, not a page); booking and the social pages first, then the website, then Call
+    var add = function (kind, name, show, url) { out.push({ kind: kind, name: name, show: show, label: name + ' \u00b7 ' + show, url: url }); };
+    if (c.booking) add('booking', 'Online booking', c.booking, link(c.booking));
+    Object.keys(CLICK_SOCIAL).forEach(function (k) { if (so[k]) add(k, CLICK_SOCIAL[k], so[k], link(so[k])); });
+    if (c.website) add('website', 'The website', c.website, /^https?:/i.test(c.website) ? c.website : 'https://' + c.website);
+    if (c.phone && clickSafe('tel:' + c.phone)) out.push({ kind: 'phone', name: 'Call', show: c.phone, label: 'Call ' + c.phone, url: clickSafe('tel:' + c.phone) });   // v4.12.7
     return out;
   }
   function clickCardHTML() {
     var ch = clickChoices(), cur = S.click || null, typed = cur && cur.kind === 'custom';
     if (cur) S.clickNudge = false;   // v4.12.1
     return '<div class="am-card am-click' + (cur ? '' : ' need') + (!cur && S.clickNudge ? ' nudge' : '') + '"><div class="am-fch"><b>Where a click goes</b><span>' + (cur ? esc(cur.url) : S.clickNudge ? '<b class="am-bad">Pick where a click goes, then Save</b>' : 'Choose one before saving') + '</span></div>' +
-      ch.map(function (q) { return '<label class="am-clk"><input type="radio" name="am-click" data-click="' + esc(q.kind) + '" data-url="' + esc(q.url) + '"' + (cur && cur.kind === q.kind ? ' checked' : '') + '> ' + esc(q.label) + '</label>'; }).join('') +
+      ch.map(function (q) { return '<label class="am-clk"><input type="radio" name="am-click" data-click="' + esc(q.kind) + '" data-url="' + esc(q.url) + '"' + (cur && cur.kind === q.kind ? ' checked' : '') + '> <b>' + esc(q.name || q.label) + '</b>' + (q.name ? ' <span class="am-light">' + esc(q.show) + '</span>' : '') + '</label>'; }).join('') +   // v4.13.1
       (ch.length ? '' : '<div class="am-light">The customer record has no phone, website or social pages. Type the link.</div>') +
       '<label class="am-clk"><input type="radio" name="am-click" data-click="custom"' + (typed || S.clickCustom ? ' checked' : '') + '> A link I type</label><input class="am-inp" data-clickurl="1" placeholder="a website or a phone number" value="' + esc(typed ? cur.url : '') + '"' + (typed || S.clickCustom ? '' : ' style="display:none"') + '></div>';
   }
