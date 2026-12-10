@@ -6,6 +6,9 @@
      · ONE PLACE PER TOOL. On a re-fitted ad (the parts, with the toolbar across the top) the right-hand column no longer
        repeats what the top toolbar has: Undo / Redo (Reset all stays), Background and Delete are only on top. The right
        keeps the step tabs, Reset all, suggestions, Add, Words and More tools.
+     · ONE RULE FOR "TOO SMALL". The pink "Larger?" tag on the ad now appears on exactly the lines the "Small on a phone"
+       list names (under PHONE_MIN_PX on a phone); before, the tag used a different measure (SUGGEST_PX at design size),
+       so some small lines had a tag and others did not. It reads "Larger? Small on a phone".
      · THE LINES NO LONGER PILE UP. "Edit it in parts" kept the parts-kit habit of growing each retyped line's box (so a
        longer line had room); in place, inside a tight box, the grown lines overlapped. Its lines now keep the boxes they
        were printed in.
@@ -3513,7 +3516,7 @@
     x.sr.magic.els.forEach(function (m) {
       if (m.k !== 'text' || x.sugNo[m.id]) return; var st = (x.sr.style && x.sr.style[m.id]) || {}; if (st.show === false) return;
       var nw = String(m.txt || '').split(/\s+/).filter(Boolean).length, f = x.paint.fit[m.id];
-      if (f && f.size && f.size / kt < SUGGEST_PX && !(x.sr.sizes && x.sr.sizes[m.id] > 1)) out.push({ id: m.id, kind: 'larger', word: 'Larger? Small on a screen' });
+      if (f && f.size && f.size * phoneScale(x) < PHONE_MIN_PX) out.push({ id: m.id, kind: 'larger', word: 'Larger? Small on a phone' });   // v4.13.7: the same rule as the "Small on a phone" list, every line it names
     });
     return out;
   }
