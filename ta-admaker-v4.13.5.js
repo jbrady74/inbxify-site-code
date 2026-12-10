@@ -1,4 +1,10 @@
-/* ta-admaker-v4.13.4.js
+/* ta-admaker-v4.13.5.js
+   v4.13.5 (10 Dec 2026, Jeff's test on Graze Craze: "This ad's layout was not read") — CSS stays v4.12.25. EDIT IT IN
+     PARTS READS THE LAYOUT ITSELF. A saved banner taken as the source can come in with its words and pictures but no
+     layout (the parts and where each sits), and v4.13.4 then stopped with "Go back to Start and Read the ad first".
+     Now the button sends the ad's picture to the read Worker (TA_CONFIG.adReformatWorker) once, fresh, keeps the layout
+     it answers on that source, and goes on to break the ad into parts. Only if the Worker answers no layout does it say
+     so. Nothing else changed.
    v4.13.4 (10 Dec 2026, Jeff by voice: "now that I have the ad as it is … it's not breaking up into the components") —
      CSS stays v4.12.25. "THE AD AS IT IS" GETS "EDIT IT IN PARTS". Its card's second button (was Fine-tune this, which
      on a flat picture could only change what is round it) now rebuilds the ad from the parts its Read found, each
@@ -1727,7 +1733,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.13.4', CSS_FILE = 'ta-admaker-v4.12.25.css';
+  var VERSION = '4.13.5', CSS_FILE = 'ta-admaker-v4.12.25.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.52 or later · ix-task-list v1.0.0 · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.3 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -4184,7 +4190,7 @@
     var shape = S.shape || 'banner';
     var have = allCards().filter(function (q) { return q.partsOf === (y && y.id); })[0];
     if (have) { setForward(have); S.ed.piece = null; S.ed.open = S.ed.open || 'words'; go('finetune'); return; }
-    if (!layoutLead()) { toast('This ad\u2019s layout was not read, so it cannot be broken into parts. Go back to Start and Read the ad first.', 'err'); return; }
+    if (!layoutLead()) { readLayoutFor(y); return; }   // v4.13.5: read it now, then come back
     toast('Breaking the ad into its parts\u2026', 'info');
     layoutInput().then(function (input) {
       var sr = magicSr(shape); if (!sr) throw new Error('The ad could not be laid out in this shape.');
@@ -4196,6 +4202,25 @@
         setForward(x); e.piece = null; e.open = e.open || 'words'; go('finetune');
       });
     }).catch(function (er) { toast((er && er.message) || 'The ad could not be broken into parts.', 'err'); });
+  }
+  // v4.13.5 — the source has no layout read: one fresh read of its picture, kept on the source, then Edit it in parts again
+  function readLayoutFor(y) {
+    var lead = S.pool && S.pool.lead && S.pool.lead.snap; if (!lead) { var r0 = (S.srcs || [])[0]; lead = r0 && r0.snap; }
+    var pic = lead && (lead.srcCanvas || lead.verImg) || S.srcCanvas || S.verImg, worker = CFG().adReformatWorker, c = cust() || {};
+    if (!lead || !pic || !worker || y && y._layoutTried) { toast('This ad\u2019s layout could not be read, so it cannot be broken into parts.' + (!worker ? ' (TA_CONFIG.adReformatWorker is missing.)' : ''), 'err'); return; }
+    if (y) y._layoutTried = true;
+    toast('Reading where each part of the ad sits\u2026', 'info');
+    var cv, data;
+    try { cv = pic.getContext ? pic : imgToCanvas(pic); data = scaled(cv, SOURCE_MAX).toDataURL('image/jpeg', READ_JPEG).split(',')[1]; }
+    catch (e) { toast('The ad\u2019s picture could not be sent to be read (' + ((e && e.message) || e) + ').', 'err'); return; }
+    fetchJson(worker, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ image: { media_type: 'image/jpeg', data: data }, customer: { name: c.name } }) })
+      .then(function (r) {
+        if (!r.ok || !r.j || r.j.ok !== true) throw new Error((r.j && r.j.error) || ('ix-adreformat answered HTTP ' + r.status));
+        var L = r.j.layout; if (!L || !L.elements || !L.elements.length) throw new Error('the read found no parts on this ad');
+        lead.read = Object.assign({}, lead.read || {}, { layout: L }); if (!lead.srcCanvas) lead.srcCanvas = cv;
+        S.magicLead = null; S.magicImg = null; S.magicCl = null;
+        asisParts(y);
+      }).catch(function (e) { toast('This ad\u2019s layout could not be read: ' + ((e && e.message) || e) + '.', 'err'); });
   }
   function startImprove() {   // the one ad, re-fitted to this shape, straight into the tools and kept for Save
     var shape = S.shape || 'banner';
