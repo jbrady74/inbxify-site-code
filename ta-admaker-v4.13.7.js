@@ -1,4 +1,14 @@
-/* ta-admaker-v4.13.6.js
+/* ta-admaker-v4.13.7.js
+   v4.13.7 (10 Dec 2026, Jeff on the first real "Edit it in parts": "a mess … too much repetition … I want to go full
+     screen … tools on the right and tools on the top, you can't duplicate") — CSS stays v4.12.25.
+     · FINE-TUNE IS FULL SCREEN. The Ad Maker panel covers the whole window while Fine-tune is open (the TA Studio rail
+       and header go behind it) and comes back to its place on any other step.
+     · ONE PLACE PER TOOL. On a re-fitted ad (the parts, with the toolbar across the top) the right-hand column no longer
+       repeats what the top toolbar has: Undo / Redo (Reset all stays), Background and Delete are only on top. The right
+       keeps the step tabs, Reset all, suggestions, Add, Words and More tools.
+     · THE LINES NO LONGER PILE UP. "Edit it in parts" kept the parts-kit habit of growing each retyped line's box (so a
+       longer line had room); in place, inside a tight box, the grown lines overlapped. Its lines now keep the boxes they
+       were printed in.
    v4.13.6 (10 Dec 2026, Jeff's retest on Graze Craze: "This ad's layout could not be read") — CSS stays v4.12.25.
      v4.13.5 looked for the ad's picture only on the source's saved read, and a saved banner taken as the source can
      have none, so it stopped before asking. Now it falls back to the picture "The ad as it is" shows (the whole ad,
@@ -1738,7 +1748,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.13.6', CSS_FILE = 'ta-admaker-v4.12.25.css';
+  var VERSION = '4.13.7', CSS_FILE = 'ta-admaker-v4.12.25.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.52 or later · ix-task-list v1.0.0 · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.3 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -3879,10 +3889,10 @@
     var sel = e.piece, selName = sel ? (addOf(x, sel) ? addName(addOf(x, sel)) : x.sr.magic ? magicName(x, sel) : (PIECE_WORDS[sel] || sel)) : '';
     var pics = allPics(), adds = x.sr.magic ? [] : addable(x);
     return '<div class="am-simple">' + sizeRowHTML(x) + advHTML(x) +   // v4.3.0: What do you think? · v4.4.1: Size first when a line is picked
-      (x.sr.magic && !x.sr.magic.flat ? '' : sec('Background', '<div class="am-swrow">' + pal.map(function (h) { return '<button type="button" class="am-swb' + (bgNow === h ? ' on' : '') + '" style="background:' + h + ' !important" data-act="bgColour" data-v="' + h + '" title="' + esc(colourWord(h)) + '"></button>'; }).join('') + '<input type="color" class="am-bgc" data-bgc value="' + (bgNow || '#ffffff') + '" title="Any colour"></div>')) +
+      (x.sr.magic ? '' : sec('Background', '<div class="am-swrow">' + pal.map(function (h) { return '<button type="button" class="am-swb' + (bgNow === h ? ' on' : '') + '" style="background:' + h + ' !important" data-act="bgColour" data-v="' + h + '" title="' + esc(colourWord(h)) + '"></button>'; }).join('') + '<input type="color" class="am-bgc" data-bgc value="' + (bgNow || '#ffffff') + '" title="Any colour"></div>')) +
       sec('Add', '<div class="am-addrow"><button type="button" class="am-btn2" data-act="addTray">+ Photo</button><button type="button" class="am-btn2" data-act="addLogoX">+ Logo</button><button type="button" class="am-btn2" data-act="addShapeX" data-v="box">+ Box</button><button type="button" class="am-btn2" data-act="addShapeX" data-v="rounded">+ Rounded box</button><button type="button" class="am-btn2" data-act="addShapeX" data-v="circle">+ Circle</button>' + adds.map(function (k) { return '<button type="button" class="am-btn2" data-act="addExtra" data-v="' + k + '">+ ' + esc(PIECE_WORDS[k] || k) + '</button>'; }).join('') + '</div>' +
         (e.addTray ? (pics.length ? '<div class="am-addtray">' + pics.map(function (p, i) { return '<button type="button" class="am-addpic" data-act="addPhotoX" data-v="' + i + '" title="' + esc(p.label || 'photo') + '"><span data-addcv="' + i + '"></span></button>'; }).join('') + '</div><div class="am-note">Click a photo to drop it in. Then pick Rectangle or Circle, a border, and Crop in its toolbar.</div>' : '<div class="am-note">No photos in this job yet. Add a source on Start (paste or upload the photo).</div>') : '')) +
-      sec('Delete', sel ? '<button type="button" class="am-btn2" data-act="delSel">Delete ' + esc(selName) + '</button>' : '<div class="am-note">Click a piece on the ad, then Delete here (or press Delete).</div>') +
+      (fixedMode(x) ? '' : sec('Delete', sel ? '<button type="button" class="am-btn2" data-act="delSel">Delete ' + esc(selName) + '</button>' : '<div class="am-note">Click a piece on the ad, then Delete here (or press Delete).</div>')) +   // v4.13.7: on the top toolbar
       sec('Words', x.sr.magic ? magicTilesHTML(x) : tilesHTML(x)) +   // v4.2.0: tiles
       '<button type="button" class="am-more" data-act="moreTools">' + (e.more ? 'Fewer tools \u25be' : 'More tools \u25b8') + '</button></div>';
   }
@@ -4199,7 +4209,7 @@
     toast('Breaking the ad into its parts\u2026', 'info');
     layoutInput().then(function (input) {
       var sr = magicSr(shape); if (!sr) throw new Error('The ad could not be laid out in this shape.');
-      rebuildSr(sr);   // typed lines, every piece lifted, a flat background: all in place (no parts kit)
+      rebuildSr(sr, true);   // typed lines, every piece lifted, a flat background: all in place (no parts kit) · v4.13.7 boxes as printed
       input.magicImg = S.magicImg; input.magicBase = S.magicBase; S.input = input;
       return IxAdLayouts.paint(input, sr).then(function (p) {
         var e = S.ed, x = { id: e.next++, partsOf: y ? y.id : null, sr: sr, sr0: JSON.parse(JSON.stringify(sr)), paint: p, label: 'The ad, in parts', what: 'The ad rebuilt piece by piece where it was printed: every line typed again, so you can make it bigger, change it or take it out.', kept: false, mstep: 'tune' };
@@ -4246,13 +4256,14 @@
       });
     }).catch(function (e) { S.improveErr = (e && e.message) || 'The ad could not be laid out.'; render(); });
   }
-  function rebuildSr(sr) {   // v4.4.0: the ad rebuilt from its parts on a flat colour; nothing behind any piece
+  function rebuildSr(sr, inPlace) {   // v4.4.0: the ad rebuilt from its parts on a flat colour; nothing behind any piece · v4.13.7 inPlace: boxes kept
     var els = sr.magic.els; sr.magic.flat = true; sr.style = sr.style || {}; sr.style.mbg = Object.assign({}, sr.style.mbg || {}, { show: false });
     els.forEach(function (m) {
       m.lifted = true;
       if (m.k !== 'text' || m.inPic) return;   // words inside a picture stay part of that picture
       m.live = true;
       var n = Math.max(1, +m.lines || 1), h0 = m.h, w0 = m.w; if (n === 1) m.oneLine = true;
+      if (inPlace) return;
       m.h = Math.min(1, m.h * (n === 1 ? RB_GROW1 : RB_GROWN)); m.y = Math.max(0, Math.min(1 - m.h, m.y - (m.h - h0) / 2));
       m.w = Math.min(1, m.w * RB_GROWW); m.x = m.align === 'center' ? m.x - (m.w - w0) / 2 : m.align === 'right' ? m.x - (m.w - w0) : m.x; m.x = Math.max(0, Math.min(1 - m.w, m.x));
     });
@@ -5414,8 +5425,9 @@
     }).join('');
   }
   // ── v4.0.0 · Canva-style Fine-tune ───────────────────────
-  function histBar() {
+  function histBar(resetOnly) {
     var e = S.ed;
+    if (resetOnly) return '<div class="am-hist"><button type="button" class="am-btn2" data-act="resetAll">Reset all</button></div>';   // v4.13.7
     return '<div class="am-hist"><button type="button" class="am-btn2" data-act="undo"' + ((e.hist || []).length ? '' : ' disabled') + ' title="Undo (\u2318Z)">\u21b6 Undo</button><button type="button" class="am-btn2" data-act="redo"' + ((e.fut || []).length ? '' : ' disabled') + ' title="Redo (\u21e7\u2318Z)">\u21b7 Redo</button><button type="button" class="am-btn2" data-act="resetAll">Reset all</button></div>';
   }
   function layerKeys(x) { var ks = pieceSlots(x).map(function (q) { return q[0]; }); if (S.input && S.input.photo && (IxAdLayouts.LAYOUTS[x.sr.layout] || {}).usesPhoto) ks.push('photo'); return ks; }
@@ -5648,7 +5660,8 @@
         var rows = function (fn) { return textPieces.map(function (q) { return '<div class="am-trow"><span class="k">' + esc(q[1]) + '</span>' + fn(q[0]) + '</div>'; }).join(''); };
         var plate8 = typeof x.sr.plate === 'boolean' ? (x.sr.plate ? 'on' : 'off') : 'auto';
         var MST = mStepOf(x);   // v4.0.7: a Magic resize concept runs Remove, Add back, Fine-tune
-        panel = (MST ? mStepBar(x) : '') + histBar() + (MST && MST !== 'tune' ? '<div class="am-simple">' + sizeRowHTML(x) + advHTML(x) + '</div>' + (MST === 'kit' ? kitHTML(x) : MST === 'add' ? magicAddHTML(x) : magicRemoveHTML(x)) : simpleToolsHTML(x) + (!e.more ? '' : layersHTML(x) +   // v4.1.0: the simple tools first; the rest under More tools
+        panel = (MST ? mStepBar(x) : '') + histBar(fixedMode(x)) +   // v4.13.7: Undo / Redo are on the top toolbar
+ (MST && MST !== 'tune' ? '<div class="am-simple">' + sizeRowHTML(x) + advHTML(x) + '</div>' + (MST === 'kit' ? kitHTML(x) : MST === 'add' ? magicAddHTML(x) : magicRemoveHTML(x)) : simpleToolsHTML(x) + (!e.more ? '' : layersHTML(x) +   // v4.1.0: the simple tools first; the rest under More tools
         (asIsItem ? '<div class="am-grp"><h4>The ad as it is</h4><div class="am-note">The picture is the ad; only what is round it changes. Fine-tune a worded concept to re-set the words.</div></div>' + grp('colours', 'Colours', backgroundsGroupHTML(x)) :
         grp('words', 'Wording', wordRows(x) + headSel) +
         grp('colours', 'Background', backgroundsGroupHTML(x)) +   // v4.0.3: a piece's colour is in its toolbar
@@ -7872,6 +7885,7 @@
     var v = { start: vStart, read: vRead, clean: vClean, improvewait: vImproveWait, drafts: vPick, make: vPick, pick: vPick, finetune: vMake, tune: vMake, fix: vTune, save: vSave, setup: vSetup, canva: vCanva, check: vCheck, txa: vTxa, picture: vPicture }[S.screen] || vStart;   // v4.12.80: picture   // v4.11.0: the Canva screens   // v3.0.0 · v4.2.0: clean
     if (S.screen === 'fix' && S.reading) { shell(colh(W.fixing) + '<div class="am-prog"><b>Rebuilding the version from its recipe</b><div class="bar"><i></i></div></div>', '<div class="am-msg"></div><div class="am-grow"></div>' + ghost('startCancel', W.cancel)); return; }
     v();
+    fullScreen();   // v4.13.7
     if (S.sel) asSchedule();   // v4.12.23: autosave
     Object.keys(keep).forEach(function (k) { var el = document.querySelector('#' + MOUNT_ID + ' .am-col.' + k); if (el && keep[k]) el.scrollTop = keep[k]; });
     if (S.screen === 'start' && (S.src === 'drop' || S.src === 'paste' || S.srcChip === 'upload') && !S.drop) wireDrop();
@@ -7894,6 +7908,15 @@
     S.slotShape = (it.shape === 'banner' || it.shape === 'sidebar') ? it.shape : ''; S.src = ''; S.drop = null; S.box = null; S.boxed = false; S.col = { main: '', accent: '' }; S.fromVersion = ''; S.err = '';
   }
   function go(screen) { S.screen = screen; render(); }
+  // v4.13.7 — Fine-tune covers the whole window
+  function fullScreen() {
+    var m = document.getElementById(MOUNT_ID); if (!m) return;
+    var on = S.screen === 'finetune' || S.screen === 'tune';
+    if (!document.getElementById('am-full-css')) { var st = document.createElement('style'); st.id = 'am-full-css';
+      st.textContent = '#' + MOUNT_ID + '.am-full{position:fixed !important;inset:0 !important;z-index:9000 !important;overflow:auto !important;background:#FFFFFF !important;padding:12px 20px !important;margin:0 !important;max-width:none !important;width:auto !important;height:auto !important}';
+      document.head.appendChild(st); }
+    m.classList.toggle('am-full', on);
+  }
   function srcKey() { return [S.custId, S.src, S.fromVersion, S.drop && S.drop.name, S.box ? JSON.stringify(S.box) : ''].join('|'); }   // v2.8.3
   // v2.8.3: a new shape keeps the source and the read; only the proposals go. Kept ones are asked about first.
   function changeShape(sh) {
