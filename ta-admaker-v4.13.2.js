@@ -1,4 +1,9 @@
-/* ta-admaker-v4.13.1.js
+/* ta-admaker-v4.13.2.js
+   v4.13.2 (10 Dec 2026, Jeff by voice: "keep as is is still embellished … I need a completely unadulterated ad") — CSS stays
+     v4.12.25. THE AD AS IT IS MEANS NOTHING ADDED. Concepts from a saved ad of the same shape now open with "The ad as it is":
+     the saved picture alone, whole, with nothing put on it or under it (layout XF/YF; a margin, when the shapes differ, is
+     the colour round the ad's edge). The version with the website-and-phone band is still offered, after it, as "The ad
+     with a band" (it was labelled "The ad as it is" before). Nothing else changed.
    v4.13.1 (10 Dec 2026, Jeff by voice) — CSS stays v4.12.25. WHERE A CLICK GOES, TIDIED.
      · "The customer's default ad link" is gone from the list: that field holds the old default ad's picture, not a web
        page (ruled 27 Nov: those CUSTOMERS fields are deleted), so a click sent there opened an image.
@@ -1708,7 +1713,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.13.1', CSS_FILE = 'ta-admaker-v4.12.25.css';
+  var VERSION = '4.13.2', CSS_FILE = 'ta-admaker-v4.12.25.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.52 or later · ix-task-list v1.0.0 · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.3 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -3360,8 +3365,15 @@
       // v2.7.1: the ad as itself (same type only; the engine leaves these out otherwise). With a band in up to
       // AS_IS_GROUNDS ground colours (brand main, brand accent, the colour round the ad's edge), then As it is, then Filled.
       if (asIs.length && input.asIs) {   // v3.0.0: one as-is direction, with a band in the brand main
+        // v4.13.2: first the ad untouched (whole picture, nothing added), then the band version under its own name
+        var plainQ = asIs.filter(function (q) { return q.layout.slice(-1) === 'F'; })[0];
+        if (plainQ) {
+          var srP = JSON.parse(JSON.stringify(plainQ)), edge = IxAdLayouts.edgeColour ? hex(IxAdLayouts.edgeColour(input.asIs.img)) : '';
+          if (edge) srP.bg = edge;
+          props.push({ key: 'asis-plain', sr: srP, label: 'The ad as it is', what: 'The ' + (S.srcType || 'ad') + ' on file, exactly as it is. Nothing added.' });
+        }
         var bandQ = asIs.filter(function (q) { return q.layout.slice(-1) === 'B'; })[0] || asIs[0], srA = JSON.parse(JSON.stringify(bandQ)); if (hex(colours().main)) srA.bg = hex(colours().main);
-        props.push({ key: 'asis', sr: srA, label: 'The ad as it is', what: 'The ' + (S.srcType || 'ad') + ' on file, with a band carrying the website and phone.' });
+        if (!plainQ || bandQ !== plainQ) props.push({ key: 'asis', sr: srA, label: 'The ad with a band', what: 'The ' + (S.srcType || 'ad') + ' on file, with a band added carrying the website and phone.' });
       }
       if (false) {
         var cl0 = colours(), grounds = [], gWord = {};
