@@ -1,4 +1,11 @@
-/* ta-admaker-v4.13.2.js
+/* ta-admaker-v4.13.3.js
+   v4.13.3 (10 Dec 2026, Jeff by voice) — CSS stays v4.12.25. THE AD AS IT IS IS CHECKED FOR READABILITY BY ITSELF.
+     As soon as "The ad as it is" is painted, one AI look (CHECK_MODEL, through TA_CONFIG.anthropicProxy) sees it at its
+     desktop size (700 px wide for a banner, 480 for a sidebar) and at phone size (PHONE_W, 343 px), as a reader would, and
+     names anything hard to read: type too small, weak contrast, blurry or pixelated, cut off at an edge. The answer shows
+     on the concept's card: "Reads fine on desktop and phone", or the concerns under Desktop and Phone. Asked once per set of
+     concepts (kept while the concepts stay). The check advises; it changes nothing on the ad.
+     HARDCODING: HC-P-AM4133-1 the question asked and the card words.
    v4.13.2 (10 Dec 2026, Jeff by voice: "keep as is is still embellished … I need a completely unadulterated ad") — CSS stays
      v4.12.25. THE AD AS IT IS MEANS NOTHING ADDED. Concepts from a saved ad of the same shape now open with "The ad as it is":
      the saved picture alone, whole, with nothing put on it or under it (layout XF/YF; a margin, when the shapes differ, is
@@ -1713,7 +1720,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.13.2', CSS_FILE = 'ta-admaker-v4.12.25.css';
+  var VERSION = '4.13.3', CSS_FILE = 'ta-admaker-v4.12.25.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.52 or later · ix-task-list v1.0.0 · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.3 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -2974,6 +2981,36 @@
     var g = o.getContext('2d'); g.save(); g.beginPath(); g.ellipse(o.width / 2, o.height / 2, o.width / 2, o.height / 2, 0, 0, Math.PI * 2); g.clip(); g.drawImage(cv, 0, 0); g.restore();
     return o;
   }
+  // v4.13.3 — "The ad as it is": one AI look at desktop and phone size for anything hard to read (HC-P-AM4133-1)
+  function atWidth(cv, w) { var o = document.createElement('canvas'); o.width = Math.round(w); o.height = Math.max(1, Math.round(cv.height * w / cv.width)); var g = o.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(cv, 0, 0, o.width, o.height); return o; }
+  function readCheck(y) {
+    S.rcCache = S.rcCache || {};
+    var key = (S.draftSig || '') + '|' + (S.shape || 'banner');
+    if (S.rcCache[key]) { y.rc = S.rcCache[key]; return; }
+    var cv = y.paint && y.paint.canvas, cfg = CFG(); if (!cv) return;
+    var rc = S.rcCache[key] = y.rc = { busy: true, err: '', desk: [], phone: [] };
+    if (!cfg.anthropicProxy) { rc.busy = false; rc.err = 'TA_CONFIG.anthropicProxy is missing on this page'; render(); return; }
+    var deskW = (S.shape || 'banner') === 'banner' ? 700 : 480, img = function (c) { return { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.9).split(',')[1] } }; };
+    var content;
+    try { content = [img(atWidth(cv, deskW)), img(atWidth(cv, PHONE_W)), { type: 'text', text: 'These are the same ' + (S.shape || 'banner') + ' ad for an email newsletter, exactly as a reader sees it: image 1 on a desktop (' + deskW + ' px wide), image 2 on a phone (' + PHONE_W + ' px wide). Judge only whether it can be read at each size: type too small to read, weak contrast between words and background, blurry or pixelated words or logo, words cut off at an edge, too much text to take in. Name the words concerned. Do not suggest redesigns. Answer ONLY with JSON: {"desktop":["one plain sentence per concern"],"phone":["..."]}. Use empty lists when it reads fine at that size.' }]; }
+    catch (e) { rc.busy = false; rc.err = 'the picture could not be sent'; render(); return; }
+    fetchJson(cfg.anthropicProxy, { method: 'POST', headers: { 'Content-Type': 'application/json' }, ixQuiet: true, body: JSON.stringify({ model: CHECK_MODEL, max_tokens: 800, system: 'You check newsletter ads for readability. You answer ONLY with JSON, no prose, no code fences.', messages: [{ role: 'user', content: content }] }) })
+      .then(function (r) {
+        if (!r.ok || !r.j) throw new Error('the Anthropic proxy answered HTTP ' + r.status);
+        var txt = (r.j.content || []).map(function (q) { return q.type === 'text' ? q.text : ''; }).join('').replace(/```json|```/g, '').trim(), obj;
+        try { obj = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1)); } catch (e) { throw new Error('the answer could not be read'); }
+        var list = function (v) { return (Array.isArray(v) ? v : []).map(String).filter(function (t) { return t.trim(); }).slice(0, 6); };
+        rc.desk = list(obj.desktop); rc.phone = list(obj.phone); rc.busy = false; render();
+      }).catch(function (e) { rc.busy = false; rc.err = (e && e.message) || 'the check failed'; render(); });
+  }
+  function readCheckHTML(y) {
+    var rc = y.rc || (S.rcCache && S.rcCache[(S.draftSig || '') + '|' + (S.shape || 'banner')]);
+    if (!rc || rc.busy) return '<div class="am-dirw"><span class="am-light">Checking it at desktop and phone size\u2026</span></div>';
+    if (rc.err) return '<div class="am-dirw"><span class="am-light">The readability check could not run (' + esc(rc.err) + ').</span></div>';
+    if (!rc.desk.length && !rc.phone.length) return '<div class="am-dirw"><b>\u2713 Reads fine on desktop and phone.</b></div>';
+    var part = function (lab, l) { return l.length ? '<div><b>' + lab + ':</b> ' + l.map(esc).join(' ') + '</div>' : '<div><b>' + lab + ':</b> reads fine.</div>'; };
+    return '<div class="am-dirw"><span class="am-flag warn" style="background:#FBF3DF !important">Readability</span>' + part('Desktop', rc.desk) + part('Phone', rc.phone) + '</div>';
+  }
   function scaled(cv, maxSide) {
     var k = Math.min(1, maxSide / Math.max(cv.width, cv.height)); if (k === 1) return cv;
     var o = document.createElement('canvas'); o.width = Math.round(cv.width * k); o.height = Math.round(cv.height * k);
@@ -3399,7 +3436,7 @@
         });
       }, Promise.resolve()).then(function () {
         S.photo = photo0; S.usePhoto = use0;
-        return Promise.all(jobs.map(function (j) { return IxAdLayouts.paint(j.input, j.q.sr).then(function (p) { return { sr: j.q.sr, paint: p, mstep: j.q.mstep || null, label: j.q.label, what: j.q.what || '', picRef: j.pic ? picKey(j.pic) : null, picImg: j.pic ? j.pic.img : null }; }); }));
+        return Promise.all(jobs.map(function (j) { return IxAdLayouts.paint(j.input, j.q.sr).then(function (p) { return { sr: j.q.sr, paint: p, mstep: j.q.mstep || null, label: j.q.label, what: j.q.what || '', asis: j.q.key === 'asis-plain', picRef: j.pic ? picKey(j.pic) : null, picImg: j.pic ? j.pic.img : null }; }); }));
       }).then(function (res) {
         S.drafts = { banner: shape === 'banner' ? res : [], sidebar: shape === 'sidebar' ? res : [], leftOut: ch.leftOut }; S.draftSig = inputSig();
       });
@@ -5018,7 +5055,7 @@
   // v2.1.0 · Make: the engine's best pick per shape, with and without the photo
   function initMake() {
     var shape = S.shape || 'banner', n = 0;
-    var items = (S.drafts[shape] || []).map(function (d) { n++; return { id: n, picRef: d.picRef || null, picImg: d.picImg || null, sr: JSON.parse(JSON.stringify(d.sr)), sr0: JSON.parse(JSON.stringify(d.sr)), paint: d.paint, label: d.label || shapeLabel(shape), what: d.what || '', kept: false, mstep: d.mstep || undefined }; });
+    var items = (S.drafts[shape] || []).map(function (d) { n++; return { id: n, picRef: d.picRef || null, picImg: d.picImg || null, sr: JSON.parse(JSON.stringify(d.sr)), sr0: JSON.parse(JSON.stringify(d.sr)), paint: d.paint, label: d.label || shapeLabel(shape), what: d.what || '', asis: !!d.asis, kept: false, mstep: d.mstep || undefined }; });
     S.ed = { B: shape === 'banner' ? items : [], S: shape === 'sidebar' ? items : [], sel: shape, b: -1, s: -1, next: n + 1, piece: null, head: S.input.headlineSlot || 'headline', head0: S.input.headlineSlot || 'headline', w0: JSON.parse(JSON.stringify(S.words)), scope: 'one', palette: [] };
     syncSavePick();
   }
@@ -5487,11 +5524,11 @@
     var all0 = allCards(), nHid = all0.filter(function (y) { return y.hidden; }).length, items = all0.filter(function (y) { return !y.hidden || S.showHidden; }), nk = keptItems().length, wv = shape === 'banner' ? 520 : 380;   // v4.0.11
     var cards = items.map(function (y) {
       return '<div class="am-dir' + (y.kept ? ' kept' : '') + (y.asked ? ' asked' : '') + '"><div class="am-dirh">' + (y.asked ? '<span class="am-askedtag">Asked</span>' : '') + '<b>' + esc(y.label) + '</b>' + (y.kept ? '<span class="am-kepttag">' + W.kept + '</span>' : '') + '</div>' +
-        (y.what ? '<div class="am-dirw">' + esc(y.what) + '</div>' : '') + '<div class="am-dirpic" data-dircv="' + y.id + '"></div>' +
+        (y.what ? '<div class="am-dirw">' + esc(y.what) + '</div>' : '') + (y.asis ? readCheckHTML(y) : '') + '<div class="am-dirpic" data-dircv="' + y.id + '"></div>' +   // v4.13.3
         '<div class="am-diracts"><button type="button" class="am-btn2" data-act="keepItem" data-id="' + y.id + '">' + (y.kept ? 'Kept \u2713' : 'Keep as it is') + '</button>' +
         '<button type="button" class="am-btn2 dark" data-act="tuneItem" data-id="' + y.id + '">Fine-tune this</button><a href="#" class="am-up am-askfor" data-act="askFor" data-id="' + y.id + '">Change this one</a><a href="#" class="am-up am-hidec" data-act="hideItem" data-id="' + y.id + '">' + (y.hidden ? 'Unhide' : 'Hide') + '</a></div></div>';
     }).join('');
-    later(function () { drawShelf(); });   // v4.1.0
+    later(function () { drawShelf(); items.forEach(function (y) { if (y.asis) readCheck(y); }); });   // v4.1.0; v4.13.3 the as-is readability check
     later(function () { document.querySelectorAll('#' + MOUNT_ID + ' [data-dircv]').forEach(function (el) { var y = itemById(+el.getAttribute('data-dircv')); if (y && y.paint) { el.innerHTML = ''; el.appendChild(canvasView(y.paint.canvas, wv)); } }); });
     shell(colh('Pick \u00b7 ' + (all0.length - nHid) + ' concepts for the ' + shape, 'Keep one as it is, or take one into Fine-tune and change anything.') + askPanel() + shelfHTML() + (nHid ? '<div class="am-hidbar"><a href="#" class="am-up" data-act="showHidden">' + (S.showHidden ? 'Put the ' + nHid + ' hidden away again' : 'Show ' + nHid + ' hidden') + '</a></div>' : '') + '<div class="am-dirgrid ' + shape + '">' + cards + '</div>',
       barHTML(nk ? '<b>' + nk + ' kept for Save</b>' : 'Keep one as it is, or Fine-tune one', ghost('back', W.back) + btn('toSave', nk ? 'Review and save ' + nk : 'Review and save', 'primary', !nk)), { right: null });
