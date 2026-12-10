@@ -1,4 +1,16 @@
-/* ta-admaker-v4.13.0.js
+/* ta-admaker-v4.13.1.js
+   v4.13.1 (10 Dec 2026, Jeff by voice) — CSS stays v4.12.25. WHERE A CLICK GOES, TIDIED.
+     · "The customer's default ad link" is gone from the list: that field holds the old default ad's picture, not a web
+       page (ruled 27 Nov: those CUSTOMERS fields are deleted), so a click sent there opened an image.
+     · The order is Online booking, The website, Instagram, Facebook, YouTube (then any other social page), Call, then
+       A link I type at the bottom.
+     · Each choice shows its name in bold in a column of its own, with its link after it, small, so the links line up.
+     · A LINK I TYPE CAN BECOME THE ONLINE BOOKING LINK. When a typed web address is the choice, a tick under it reads
+       "Also save it as <customer>'s online booking link" (or "…replace their online booking link" when one is set).
+       Ticked, Save writes it to the CUSTOMERS field online-booking-link through Scenario 114 with the other customer
+       writes (key onlineBookingLink), and checks Webflow kept it, as it does for phone and website. NEEDS Scenario 114
+       to map fieldData.onlineBookingLink to online-booking-link; until it does, Save says Webflow did not keep it.
+     HARDCODING: HC-P-AM4131-1 that order. Nothing else changed.
    v4.13.0 (8 Dec 2026, Ad Maker Build S14b · PR 3) — CSS stays v4.12.25. Built on v4.12.103. Needs ix-sales v1.3.52 and
      ix-task-list v1.0.0 (+ CSS v1.0.0) on the page. THE TASK LIST AND AD MAKER RUN ON THE JOB RECORD. Ruled (Jeff, 7 Dec;
      claude/Ad-Maker-S14-Audit-v1_0.md, claude/Ad-Maker-S14-Job-Record-Spec-v1_0.md, canvas "Ad Maker S14" 1a and 1b):
@@ -1696,7 +1708,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.13.0', CSS_FILE = 'ta-admaker-v4.12.25.css';
+  var VERSION = '4.13.1', CSS_FILE = 'ta-admaker-v4.12.25.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.52 or later · ix-task-list v1.0.0 · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.3 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -4209,22 +4221,31 @@
   function asClick(o) { var u = o && clickSafe(o.url); return u ? { kind: o.kind, url: u } : null; }   // v4.12.7: every S.click is a web address
   function clickChoices() {   // v4.6.0: where a click on the ad can go
     var c = cust() || {}, out = [], so = c.socials || {};
-    var CLICK_SOCIAL = { instagram: 'Instagram', facebook: 'Facebook', linkedin: 'LinkedIn', tiktok: 'TikTok', youtube: 'YouTube', x: 'X', pinterest: 'Pinterest', houzz: 'Houzz' };   // v4.6.1
+    var CLICK_SOCIAL = { instagram: 'Instagram', facebook: 'Facebook', youtube: 'YouTube', linkedin: 'LinkedIn', tiktok: 'TikTok', x: 'X', pinterest: 'Pinterest', houzz: 'Houzz' };   // v4.6.1; v4.13.1 YouTube third
     var link = function (u) { return /^(https?:|tel:|mailto:)/i.test(u) ? u : 'https://' + u; };
-    if (c.defaultLink) out.push({ kind: 'default', label: 'The customer\u2019s default ad link \u00b7 ' + c.defaultLink, url: link(c.defaultLink) });
-    if (c.phone && clickSafe('tel:' + c.phone)) out.push({ kind: 'phone', label: 'Call ' + c.phone, url: clickSafe('tel:' + c.phone) });   // v4.12.7
-    if (c.website) out.push({ kind: 'website', label: 'The website \u00b7 ' + c.website, url: /^https?:/i.test(c.website) ? c.website : 'https://' + c.website });
-    if (c.booking) out.push({ kind: 'booking', label: 'Online booking \u00b7 ' + c.booking, url: link(c.booking) });
-    Object.keys(CLICK_SOCIAL).forEach(function (k) { if (so[k]) out.push({ kind: k, label: CLICK_SOCIAL[k] + ' \u00b7 ' + so[k], url: link(so[k]) }); });
+    // v4.13.1: no default ad link (a picture, not a page); booking, the website, the social pages, then Call
+    var add = function (kind, name, show, url) { out.push({ kind: kind, name: name, show: show, label: name + ' \u00b7 ' + show, url: url }); };
+    if (c.booking) add('booking', 'Online booking', c.booking, link(c.booking));
+    if (c.website) add('website', 'The website', c.website, /^https?:/i.test(c.website) ? c.website : 'https://' + c.website);
+    Object.keys(CLICK_SOCIAL).forEach(function (k) { if (so[k]) add(k, CLICK_SOCIAL[k], so[k], link(so[k])); });
+    if (c.phone && clickSafe('tel:' + c.phone)) out.push({ kind: 'phone', name: 'Call', show: c.phone, label: 'Call ' + c.phone, url: clickSafe('tel:' + c.phone) });   // v4.12.7
     return out;
+  }
+  // v4.13.1 — a typed web address may also be saved as the customer's online booking link
+  function bookAsk() { var c = cust() || {}; return !!(S.click && S.click.kind === 'custom' && /^https?:/i.test(S.click.url || '') && S.click.url !== c.booking); }
+  function bookTickHTML() {
+    if (!bookAsk()) return '';
+    var c = cust() || {}, nm = c.name || 'the customer';
+    return '<label class="am-clk" style="margin-left:24px"><input type="checkbox" data-clickbook="1"' + (S.clickToBooking ? ' checked' : '') + '> ' +
+      (c.booking ? 'On Save, also replace ' + esc(nm) + '\u2019s online booking link <span class="am-light">(now ' + esc(c.booking) + ')</span>' : 'On Save, also save it as ' + esc(nm) + '\u2019s online booking link') + '</label>';
   }
   function clickCardHTML() {
     var ch = clickChoices(), cur = S.click || null, typed = cur && cur.kind === 'custom';
     if (cur) S.clickNudge = false;   // v4.12.1
     return '<div class="am-card am-click' + (cur ? '' : ' need') + (!cur && S.clickNudge ? ' nudge' : '') + '"><div class="am-fch"><b>Where a click goes</b><span>' + (cur ? esc(cur.url) : S.clickNudge ? '<b class="am-bad">Pick where a click goes, then Save</b>' : 'Choose one before saving') + '</span></div>' +
-      ch.map(function (q) { return '<label class="am-clk"><input type="radio" name="am-click" data-click="' + esc(q.kind) + '" data-url="' + esc(q.url) + '"' + (cur && cur.kind === q.kind ? ' checked' : '') + '> ' + esc(q.label) + '</label>'; }).join('') +
+      ch.map(function (q) { return '<label class="am-clk"><input type="radio" name="am-click" data-click="' + esc(q.kind) + '" data-url="' + esc(q.url) + '"' + (cur && cur.kind === q.kind ? ' checked' : '') + '> <b style="display:inline-block;min-width:130px">' + esc(q.name || q.label) + '</b>' + (q.name ? '<span class="am-light">' + esc(q.show) + '</span>' : '') + '</label>'; }).join('') +   // v4.13.1
       (ch.length ? '' : '<div class="am-light">The customer record has no phone, website or social pages. Type the link.</div>') +
-      '<label class="am-clk"><input type="radio" name="am-click" data-click="custom"' + (typed || S.clickCustom ? ' checked' : '') + '> A link I type</label><input class="am-inp" data-clickurl="1" placeholder="a website or a phone number" value="' + esc(typed ? cur.url : '') + '"' + (typed || S.clickCustom ? '' : ' style="display:none"') + '></div>';
+      '<label class="am-clk"><input type="radio" name="am-click" data-click="custom"' + (typed || S.clickCustom ? ' checked' : '') + '> <b style="display:inline-block;min-width:130px">A link I type</b></label><input class="am-inp" data-clickurl="1" placeholder="a website or a phone number" value="' + esc(typed ? cur.url : '') + '"' + (typed || S.clickCustom ? '' : ' style="display:none"') + '>' + bookTickHTML() + '</div>';   // v4.13.1
   }
   function origHTML() {   // v4.6.0: the original ad, small, above the canvas on Improve
     if (!improveMode() || !S.magicRaw) return '';
@@ -5712,6 +5733,7 @@
     if (S.logoSwap && S.logoSwapKeep && c.logo && !c.logoLight) { fd.logoLinkLight = c.logo; fd.logoLink = fd.logoLink || ''; what.push('logo swap'); }
     Object.keys(S.contactDecide || {}).forEach(function (key) { if (S.contactDecide[key] !== 'both') return; var k = key.slice(0, key.indexOf('|')), v = key.slice(key.indexOf('|') + 1);   // v4.0.0: the contact check
       if (k === 'phone') { fd.phone = v; what.push('phone'); } if (k === 'website') { fd.website = v; what.push('website'); } if (k === 'email') { fd.email = v; what.push('email'); }   /* v4.0.1: 114's keys */ });
+    if (bookAsk() && S.clickToBooking) { fd.onlineBookingLink = S.click.url; what.push('online booking link'); }   // v4.13.1
     return { fd: fd, what: what };
   }
   function write114(fd, label) {
@@ -5720,7 +5742,7 @@
       .then(function (r) {
         if (!r.ok || !r.j || r.j.ok !== true) throw new Error('Scenario 114 did not confirm the customer write.' + said(r));
         var e = r.j.fieldData || {}, miss = [];
-        var pairs = { phone: 'business-phone', website: 'contact-website', email: 'business-email', brandColorMain: 'brand-color-main', brandColorAccent: 'brand-color-accent', brandFontHeading: 'brand-font-heading', brandFontBody: 'brand-font-body', logoLink: 'logo-link', logoLinkLight: 'logo-link-light', currentBannerAd: 'current-banner-ad', currentSidebarAd: 'current-sidebar-ad', currentSplashAd: 'current-splash-ad' };
+        var pairs = { phone: 'business-phone', website: 'contact-website', email: 'business-email', brandColorMain: 'brand-color-main', brandColorAccent: 'brand-color-accent', brandFontHeading: 'brand-font-heading', brandFontBody: 'brand-font-body', logoLink: 'logo-link', logoLinkLight: 'logo-link-light', currentBannerAd: 'current-banner-ad', currentSidebarAd: 'current-sidebar-ad', currentSplashAd: 'current-splash-ad', onlineBookingLink: 'online-booking-link' };   // v4.13.1 booking
         var idOf = function (v) { if (Array.isArray(v)) v = v[0]; return v && typeof v === 'object' ? (v.id || v.itemId || '') : (v || ''); };
         Object.keys(fd).forEach(function (k) { var slug = pairs[k]; if (slug && String(idOf(e[slug])).toUpperCase() !== String(fd[k]).toUpperCase()) miss.push(slug); });
         if (miss.length) throw new Error('Webflow did not keep ' + miss.join(', ') + '. Check Scenario 114\u2019s mapping for those fields.');
@@ -5728,6 +5750,7 @@
         if (fd.brandFontHeading) { c.fontHead = fd.brandFontHeading; c.fontBody = fd.brandFontBody; }
         if (fd.logoLink) c.logo = fd.logoLink;
         if (fd.phone) c.phone = fd.phone; if (fd.website) c.website = fd.website; if (fd.email) c.email = fd.email;
+        if (fd.onlineBookingLink) { c.booking = fd.onlineBookingLink; S.clickToBooking = false; }   // v4.13.1
       });
   }
   function step(label, who) { var st = { label: label, who: who, state: 'wait' }; S.saving.steps.push(st); return st; }
@@ -8409,6 +8432,7 @@
     if (t.matches('[data-tbin]')) { var ti = t.getAttribute('data-tbin'); if (ti === 'click') { var cv9 = t.value; S.click = cv9 ? asClick({ kind: cv9.split('|')[0], url: cv9.slice(cv9.indexOf('|') + 1) }) : null; render(); return; } t.blur(); tbApply(ti, t.value); return; }   // v4.7.0
     if (t.matches('[data-pgrp]')) { var gx = forward(), ga = gx && magicEl(gx, t.getAttribute('data-pgrp')), gb = gx && magicEl(gx, t.value); if (ga && gb) { pushHist(); var gid2 = ga.grp || gb.grp || ('g' + Date.now() % 100000); [ga, gb].forEach(function (o) { var old = o.grp; if (old && old !== gid2) gx.sr.magic.els.forEach(function (q) { if (q.grp === old) q.grp = gid2; }); o.grp = gid2; }); } render(); return; }   // v4.6.0
     if (t.matches('[data-what]')) { if (S.canva) { S.canva.what = t.getAttribute('data-what'); render(); } return; }   // v4.11.3: What happens
+    if (t.matches('[data-clickbook]')) { S.clickToBooking = !!t.checked; render(); return; }   // v4.13.1
     if (t.matches('[data-click]')) { var ck = t.getAttribute('data-click'); if (ck === 'custom') { var ci = document.querySelector('#' + MOUNT_ID + ' [data-clickurl]'), cu = ci ? ci.value.trim() : ''; S.click = cu ? asClick({ kind: 'custom', url: cu }) : null; S.clickCustom = true; } else { S.click = asClick({ kind: ck, url: t.getAttribute('data-url') }); S.clickCustom = false; } render(); return; }
     if (t.matches('[data-clickurl]')) { var cv2 = t.value.trim(); S.click = cv2 ? asClick({ kind: 'custom', url: cv2 }) : null; if (cv2 && !S.click) toast('That is not a web address or a phone number. Type the site (e.g. chemdry.com) or a phone number.', 'err'); render(); return; }   // v4.12.7
     if (t.matches('[data-pf]')) { var pfk = t.getAttribute('data-pf'); each(function (x) { var kk = styleKey(x, pfk), pp = pieceOf(x.sr, kk); pp.font = t.value.trim(); x._fontRetry = false; if (pp.font) IxAdLayouts.ensureFont(pp.font); tidy(x.sr, kk); }); render(); return; }   // v3.0.0
