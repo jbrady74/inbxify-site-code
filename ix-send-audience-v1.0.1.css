@@ -1,4 +1,5 @@
-/* ix-send-audience-v1.0.0.css */
+/* ix-send-audience-v1.0.1.css */
+/* v1.0.1 (11 Dec 2026): the two-way choice at the top (ix-send-audience v1.0.2). Tokens only. Everything else is v1.0.0. */
 /* v1.0.0 (11 Dec 2026, Month Plan S2): the Send area form (ix-send-audience-v1.0.0.js), as a window (T-A Pub Plans) or drawn in a panel (Quill Onboarding). Tokens only; the font sizes name the Portal-look tokens with a fallback, since Quill does not load that token file. */
 .ixsa-backdrop { position: fixed; inset: 0; z-index: 100001; display: flex; align-items: flex-start; justify-content: center; padding: 6vh 16px; background: color-mix(in srgb, var(--ix-text-dark) 45%, transparent); overflow: auto; }
 .ixsa-modal { width: min(760px, 100%); background: var(--ix-white); border-radius: var(--ix-radius-sm); box-shadow: var(--ix-shadow-lg); }
@@ -34,4 +35,12 @@
 .ixsa-save { height: 36px; padding: 0 20px; border: 1px solid var(--ix-teal); border-radius: var(--ix-radius-sm); background: var(--ix-teal); color: var(--ix-text-invert); font-family: inherit; font-weight: 600; font-size: var(--ix-fs-row, 14px); cursor: pointer; }
 .ixsa-save:hover:not(:disabled) { background: var(--ix-teal-deep); border-color: var(--ix-teal-deep); }
 .ixsa-save:disabled { background: var(--ix-cream-deep); border-color: var(--ix-border); color: var(--ix-text-light); cursor: not-allowed; }
-@media (max-width: 640px) { .ixsa-row { grid-template-columns: 1fr; } }
+.ixsa-mode { margin-top: 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ixsa-mq { grid-column: 1 / -1; font-weight: 600; font-size: var(--ix-fs-row, 14px); }
+.ixsa-mo { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 12px 14px; border: 1px solid var(--ix-border); border-radius: var(--ix-radius-sm); background: var(--ix-white); color: var(--ix-text-dark); font-family: inherit; cursor: pointer; }
+.ixsa-mo:hover:not(:disabled) { border-color: var(--ix-text-mid); }
+.ixsa-mo.is-on { border-color: var(--ix-teal); box-shadow: 0 0 0 1px var(--ix-teal); }
+.ixsa-mo--changed.is-on { border-color: var(--ix-changed-border); box-shadow: 0 0 0 1px var(--ix-changed-border); }
+.ixsa-mt { font-weight: 600; font-size: var(--ix-fs-row, 14px); }
+.ixsa-ms { font-size: var(--ix-fs-small, 12px); line-height: 1.4; color: var(--ix-text-light); }
+@media (max-width: 640px) { .ixsa-row, .ixsa-mode { grid-template-columns: 1fr; } }
