@@ -1,7 +1,15 @@
--- ix-content-schema-v1.13.0.sql
--- INBXIFY · D1 database "ix-content" (Worker binding IX_DB, HC-P-CH1-1) · Content Home phases 1 to 4, ASF Rethink B1, Print ads inventory, ASF Rethink C1, ASF Rethink A6, Ad Maker S10 job numbers, Ad Maker S11b website finds, Ad Maker S11d Send us your pictures, Ad Maker S14 job record.
+-- ix-content-schema-v1.14.0.sql
+-- INBXIFY · D1 database "ix-content" (Worker binding IX_DB, HC-P-CH1-1) · Content Home phases 1 to 4, ASF Rethink B1, Print ads inventory, ASF Rethink C1, ASF Rethink A6, Ad Maker S10 job numbers, Ad Maker S11b website finds, Ad Maker S11d Send us your pictures, Ad Maker S14 job record, Month Plan S3 shared month plans.
 -- A NEW, EMPTY database: paste the whole file into the D1 Console and run it once. Every CREATE is IF NOT EXISTS.
 -- The D1 Console flattens a paste to one line, so for a live database use the comment-free single lines below.
+--
+-- v1.14.0 (11 Dec 2026, Month Plan S3 · Share with Publishers; ix-sales v1.3.56 reads and writes these through its IX_DB binding):
+--   mp_versions: each shared picture of one title's month (version n, the JSON TA Studio sent, who shared it, from which page).
+--   mp_views: per portal member, title and month, the version they last opened (n) and the one before it (prev_n).
+--   mp_notes: numbered notes (1, 2, 3… per title and month) on an item (target) or the whole month; done_at when closed.
+--   mp_msgs: the messages of each note. mp_agree: a publisher member agreeing to version n.
+--   The live database (at v1.13.0) takes it as one line in the D1 Console:
+--   CREATE TABLE IF NOT EXISTS mp_versions (title_admin_id TEXT NOT NULL, month TEXT NOT NULL, n INTEGER NOT NULL, publisher_id TEXT NOT NULL, snapshot TEXT NOT NULL, shared_by_member TEXT, shared_by_email TEXT, shared_by_name TEXT, shared_at TEXT NOT NULL, ta_path TEXT, PRIMARY KEY (title_admin_id, month, n)); CREATE INDEX IF NOT EXISTS mp_versions_pub ON mp_versions (publisher_id, title_admin_id, month); CREATE TABLE IF NOT EXISTS mp_views (member_id TEXT NOT NULL, title_admin_id TEXT NOT NULL, month TEXT NOT NULL, n INTEGER NOT NULL, prev_n INTEGER, name TEXT, opened_at TEXT NOT NULL, PRIMARY KEY (member_id, title_admin_id, month)); CREATE TABLE IF NOT EXISTS mp_notes (id TEXT PRIMARY KEY, publisher_id TEXT NOT NULL, title_admin_id TEXT NOT NULL, month TEXT NOT NULL, num INTEGER NOT NULL, target TEXT NOT NULL, label TEXT, version_seen INTEGER, created_by_member TEXT, created_by_kind TEXT NOT NULL, created_at TEXT NOT NULL, done_at TEXT, done_by TEXT); CREATE UNIQUE INDEX IF NOT EXISTS mp_notes_num ON mp_notes (title_admin_id, month, num); CREATE INDEX IF NOT EXISTS mp_notes_open ON mp_notes (publisher_id, done_at); CREATE TABLE IF NOT EXISTS mp_msgs (id TEXT PRIMARY KEY, note_id TEXT NOT NULL, author_kind TEXT NOT NULL, author_member TEXT, author_email TEXT, author_name TEXT, body TEXT NOT NULL, at TEXT NOT NULL); CREATE INDEX IF NOT EXISTS mp_msgs_note ON mp_msgs (note_id, at); CREATE TABLE IF NOT EXISTS mp_agree (title_admin_id TEXT NOT NULL, month TEXT NOT NULL, n INTEGER NOT NULL, member_id TEXT NOT NULL, name TEXT, at TEXT NOT NULL, PRIMARY KEY (title_admin_id, month, n, member_id));
 --
 -- v1.13.0 (7 Dec 2026, Ad Maker Build S14 · the job record; ix-sales v1.3.51 reads and writes these through its IX_DB binding):
 --   ad_jobs (one row per job number), ad_job_links (what a job covers or came from), ad_sheets (each sheet version: the
@@ -439,3 +447,14 @@ CREATE TABLE IF NOT EXISTS client_profile (customer_id TEXT NOT NULL, question T
 CREATE TABLE IF NOT EXISTS ad_ideas (id TEXT PRIMARY KEY, publisher_id TEXT, customer_id TEXT, category TEXT, month TEXT, theme TEXT, headline TEXT, line TEXT, offer TEXT, source TEXT, source_ref TEXT, status TEXT NOT NULL DEFAULT 'idea', job_id TEXT, results TEXT, reaction TEXT, created_by TEXT, created_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS ad_ideas_customer ON ad_ideas (customer_id, month);
 CREATE INDEX IF NOT EXISTS ad_ideas_category ON ad_ideas (category, month);
+
+-- v1.14.0 · shared month plans (Month Plan S3)
+CREATE TABLE IF NOT EXISTS mp_versions (title_admin_id TEXT NOT NULL, month TEXT NOT NULL, n INTEGER NOT NULL, publisher_id TEXT NOT NULL, snapshot TEXT NOT NULL, shared_by_member TEXT, shared_by_email TEXT, shared_by_name TEXT, shared_at TEXT NOT NULL, ta_path TEXT, PRIMARY KEY (title_admin_id, month, n));
+CREATE INDEX IF NOT EXISTS mp_versions_pub ON mp_versions (publisher_id, title_admin_id, month);
+CREATE TABLE IF NOT EXISTS mp_views (member_id TEXT NOT NULL, title_admin_id TEXT NOT NULL, month TEXT NOT NULL, n INTEGER NOT NULL, prev_n INTEGER, name TEXT, opened_at TEXT NOT NULL, PRIMARY KEY (member_id, title_admin_id, month));
+CREATE TABLE IF NOT EXISTS mp_notes (id TEXT PRIMARY KEY, publisher_id TEXT NOT NULL, title_admin_id TEXT NOT NULL, month TEXT NOT NULL, num INTEGER NOT NULL, target TEXT NOT NULL, label TEXT, version_seen INTEGER, created_by_member TEXT, created_by_kind TEXT NOT NULL, created_at TEXT NOT NULL, done_at TEXT, done_by TEXT);
+CREATE UNIQUE INDEX IF NOT EXISTS mp_notes_num ON mp_notes (title_admin_id, month, num);
+CREATE INDEX IF NOT EXISTS mp_notes_open ON mp_notes (publisher_id, done_at);
+CREATE TABLE IF NOT EXISTS mp_msgs (id TEXT PRIMARY KEY, note_id TEXT NOT NULL, author_kind TEXT NOT NULL, author_member TEXT, author_email TEXT, author_name TEXT, body TEXT NOT NULL, at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS mp_msgs_note ON mp_msgs (note_id, at);
+CREATE TABLE IF NOT EXISTS mp_agree (title_admin_id TEXT NOT NULL, month TEXT NOT NULL, n INTEGER NOT NULL, member_id TEXT NOT NULL, name TEXT, at TEXT NOT NULL, PRIMARY KEY (title_admin_id, month, n, member_id));

@@ -1,6 +1,22 @@
-/* ta-month-plan-v1.0.9.js
+/* ta-month-plan-v1.0.10.js
    ════════════════════════════════════════════════════════════════
    INBXIFY · TA Studio · the Month Plan: proof that every obligation of the month is met
+
+   v1.0.10 (11 Dec 2026, Month Plan S3 · Share with Publishers; rulings in claude/Month-Plan-S3-Share-Scoping-v0_2.md,
+   mockup claude/Month-Plan-S3-Share-mockup-v0_3.html):
+     · SHARE BAND under the month row. It says which version the publisher has, who opened it and when, and whether they
+       agreed. It lists what has changed since that version (worked out live: IxMonthShare.diff). "Share version n" sends
+       a frozen picture of the month to ix-sales (POST /month-plan/share). Proposals that are not accepted are never in
+       it, and a line says how many are left out. When the version reads back, Jeff's own email opens to the publisher's
+       contact with the Portal link (ruled R5: inbxify itself emails no one).
+     · NOTES, Google-style, as on the Portal: numbered red circles on the items and the note pad on the right (the same
+       ix-month-share module). Jeff replies, marks a note Done or opens it again, and can start a note too. A publisher's
+       note emails Jeff (ix-sales v1.3.56). The pad shows only once the month has been shared.
+     · The picture holds: each edition (code, dates, banners in slot order with their customer, picture and Paid, Comp or
+       House mark; open slots; the splash; sponsors; Events, Real Estate and The Find counts), the articles per issue,
+       and every send due in the month grouped by customer and shape (placed in which editions, how many not placed).
+     NEEDS: ix-sales v1.3.56 (schema v1.14.0), ix-month-share-v1.0.0.js and .css before this file.
+     HARDCODING: HC-P-MP3-4 the words; HC-P-MP3-11 the email's subject and text. Companion: ta-month-plan-v1.0.10.css.
 
    v1.0.9 (11 Dec 2026, Month Plan S2; Jeff's rulings of 11 Dec, claude/Month-Plan-S2-Clone-Scoping-v0_2.md):
      · WHICH EDITIONS AN ISSUE HAS comes from the title's new TITLES-ADMIN field Editions per Issue (ix-issue-data
@@ -164,7 +180,7 @@
 (function () {
   'use strict';
   if (window.TaMonthPlan) return;
-  var VERSION = '1.0.9', FILE = 'ta-month-plan-v' + VERSION + '.js';
+  var VERSION = '1.0.10', FILE = 'ta-month-plan-v' + VERSION + '.js';
   var TAB = 'monthplan';                                                     // HC-P-MP1-1
   var MOUNT_ID = 'ta-mp-mount';
   var BANNER = 'banner';                                                     // HC-P-MP1-3
@@ -191,13 +207,28 @@
     notSet: function (k) { return 'TA_CONFIG.' + k + ' is not set on this page, so the Month Plan cannot read it.'; },
     noEPI: 'Editions per Issue is not set for this title (TITLES-ADMIN collection), so editions not made yet are not shown.',   // v1.0.9
     make: function (c) { return 'Make ' + c; }, makeLine: 'An empty plan from the Default Layout. Its banners can then be placed here.',   // v1.0.9
-    shell: 'Shell', fillFrom: function (c) { return 'fill from ' + c + ' on Pub Plans'; }   // v1.0.9
+    shell: 'Shell', fillFrom: function (c) { return 'fill from ' + c + ' on Pub Plans'; },   // v1.0.9
+    // v1.0.10 · share (HC-P-MP3-4, HC-P-MP3-11)
+    shK: 'Shared', sinceK: function (n) { return 'Since version ' + n; },
+    notShared: 'Not shared with the publisher yet. Nothing of this month shows on their Portal.',
+    shV: function (n, d, who) { return 'Version ' + n + ', ' + d + (who ? ' by ' + who : ''); },
+    opened: function (name, n, d) { return name + ' opened version ' + n + ' ' + d; }, notOpened: 'not opened yet',
+    agreed: function (name, n) { return name + ' agreed to version ' + n; }, notAgreed: 'not agreed yet',
+    shareB: function (n, k) { return 'Share version ' + n + (k ? ' \u00b7 ' + k + (k === 1 ? ' change' : ' changes') : ''); },
+    sameAs: function (n) { return 'Nothing has changed since version ' + n + '.'; },
+    leftOut: function (k) { return k + ' proposed banner' + (k === 1 ? ' is' : 's are') + ' not accepted, so ' + (k === 1 ? 'it is' : 'they are') + ' left out of what the publisher sees.'; },
+    shareErr: function (e) { return 'What the publisher has could not be read: ' + e + '. Share is off until it can be.'; },
+    shared: function (n, who) { return 'Version ' + n + ' shared with ' + who + '.'; },
+    mailOpen: ' Your email to them is open.', noMail: ' The PUBLISHERS record has no Business Email, so no email was opened.',
+    mailSub: function (m, t, n) { return m + ' plan for ' + t + ' \u00b7 version ' + n; },
+    mailBody: function (first, m, t, n, url, me) { return 'Hi ' + (first || 'there') + ',\n\nThe ' + m + ' plan for ' + t + ' is ready for you (version ' + n + '). You can see it, agree to it, or leave a note on anything, here:\n' + url + '\n\n' + (me || ''); }
   };
 
   // ── state ──────────────────────────────────────────────────
   var S = {
     month: '', months: [], plans: [], boards: {}, obligations: [], allocs: [], printIssues: [],
-    errors: [], loading: false, saving: false, moves: {}, seq: 0, message: null, list: null, cache: {}, step: '', allObs: [], shift: 0
+    errors: [], loading: false, saving: false, moves: {}, seq: 0, message: null, list: null, cache: {}, step: '', allObs: [], shift: 0,
+    share: null, shareErr: '', me: ''                                          // v1.0.10
   };
   function CFG() { return window.TA_CONFIG || {}; }
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -267,7 +298,8 @@
         return (Number(issueNo(a)) || 0) - (Number(issueNo(b)) || 0) || String(a.name).localeCompare(String(b.name)); });
       addPlaceholders(plans);
       var kept = S.cache[S.month];
-      if (kept) { S.boards = kept.boards; S.obligations = kept.obligations; S.allObs = kept.allObs || kept.obligations; S.errors = S.errors.concat(kept.errors); S.moves = readMoves(); S.loading = false; draw(); return; }
+      if (kept) { S.boards = kept.boards; S.obligations = kept.obligations; S.allObs = kept.allObs || kept.obligations; S.errors = S.errors.concat(kept.errors); S.moves = readMoves();
+        return readShare(ta, S.month).then(function (sh) { if (seq !== S.seq) return; S.share = sh.ok ? sh.data : null; S.shareErr = sh.ok ? '' : sh.error; S.loading = false; draw(); }); }
       return loadMonth(seq, ta, !!fresh);
     }).catch(function (e) {
       if (seq !== S.seq) return;
@@ -287,6 +319,7 @@
         types: hasPub ? getSigned(url('salesUrl') + '/obligations?publisher=' + encodeURIComponent(pub) + '&month=' + encodeURIComponent(k), 'Reading sale types') : null
       };
     }
+    var shP = readShare(ta, month);                                          // v1.0.10 what the publisher has
     var edP = Promise.all(rp.map(function (p) {
       return getPlain(boardUrl(p.id, fresh), 'Reading ' + p.name).then(function (b) {
         if (seq !== S.seq) return;
@@ -322,7 +355,11 @@
       var obs = all.filter(function (o) { return (o.dueBy ? String(o.dueBy).slice(0, 7) : String(o.dueMonth || '')) === month; });
       S.cache[month] = { boards: boards, obligations: obs, allObs: all, errors: errs };
       S.boards = boards; S.obligations = obs; S.allObs = all; S.errors = S.errors.concat(errs); S.moves = readMoves();
-      S.loading = false; draw();
+      return shP.then(function (sh) {                                        // v1.0.10
+        if (seq !== S.seq) return;
+        S.share = sh.ok ? sh.data : null; S.shareErr = sh.ok ? '' : sh.error;
+        S.loading = false; draw();
+      });
     }).catch(function (e) {
       if (seq !== S.seq) return;
       S.errors.push((e && e.message) || String(e)); S.loading = false; draw();
@@ -330,7 +367,7 @@
   }
   // v1.0.2 — a month being read shows nothing of any other month: the editions, sales and print items are cleared first
   function showLoading(step) {
-    S.loading = true; S.step = step || ''; S.boards = {}; S.obligations = []; S.allObs = [];
+    S.loading = true; S.step = step || ''; S.boards = {}; S.obligations = []; S.allObs = []; S.share = null; S.shareErr = '';   // v1.0.10
     draw();
   }
   function pickMonth(plans) {
@@ -520,6 +557,164 @@
   function readMoves() { try { return JSON.parse(localStorage.getItem(movesKey()) || '{}') || {}; } catch (e) { return {}; } }
   function writeMoves() { try { localStorage.setItem(movesKey(), JSON.stringify(S.moves)); } catch (e) {} }
 
+
+  // ══ v1.0.10 · SHARE WITH THE PUBLISHER ══════════════════════
+  // what the publisher has for this month (ix-sales /month-plan): never throws, answers { ok, data | error }
+  function readShare(ta, month) {
+    return getSigned(url('salesUrl') + '/month-plan?title=' + encodeURIComponent(ta) + '&month=' + encodeURIComponent(month), 'Reading what the publisher has')
+      .then(function (j) { return j.ok === true ? { ok: true, data: j } : { ok: false, error: String(j.error || 'no answer').replace(/\.+\s*$/, '') }; })
+      .catch(function (e) { return { ok: false, error: (e && e.message) || String(e) }; });
+  }
+  function shapeKey(o) { return String(o.shape || '').toLowerCase().replace(/[^a-z ]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30) || 'send'; }
+  function typeMark(o) { return key(o && o.type) === 'comp' ? 'comp' : 'paid'; }
+  // the articles of each issue, in the same order the band draws them (the note keys depend on it)
+  function issueGroups() {
+    var groups = [];
+    S.plans.forEach(function (p) { var n = issueOf(p), g = groups[groups.length - 1]; if (g && g.n === n) g.plans.push(p); else groups.push({ n: n, plans: [p] }); });
+    groups.forEach(function (g) {
+      var real = g.plans.filter(function (p) { return !p.placeholder; }), first = real[0] || g.plans[0], rows = [], seen = {};
+      articleSlots(first).forEach(function (s) { rows.push(s); if (s.asset && s.asset.id) seen[s.asset.id] = 1; });
+      real.slice(1).forEach(function (p) { articleSlots(p).forEach(function (s) { if (s.asset && s.asset.id && !seen[s.asset.id]) { seen[s.asset.id] = 1; rows.push(s); } }); });
+      g.real = real; g.rows = rows;
+    });
+    return groups;
+  }
+  function artTarget(n, s, k) { return 'a:' + n + ':' + (s.asset && s.asset.id ? s.asset.id : 'e' + (k + 1)); }
+  function bannerMark(p, s) {
+    var a = poolAd(p, s.asset.id) || {};
+    if (a.house) return 'house';
+    var ob = (S.allObs || []).filter(function (o) { var st = stateOf(o); return (st === 'accepted' || st === 'sent') && planOfEdition(o.editionId || '') === p && (o.adId === s.asset.id || o.customerId === a.customerId); })[0];
+    if (ob) return typeMark(ob);
+    var R = running(), runId = Object.keys(R).filter(function (k) { return R[k].slot.id === s.id; })[0];
+    var ro = runId ? S.obligations.filter(function (o) { return o.id === runId; })[0] : null;
+    return ro ? typeMark(ro) : '';
+  }
+  // the frozen picture of the month: only what is saved and accepted, never a proposal
+  function snapshot() {
+    var R = running();
+    var eds = S.plans.map(function (p) {
+      var code = codeOf(p);
+      if (p.placeholder) return { key: p.id, code: code, issue: issueNo(p), placeholder: true, banners: [], sponsors: [], other: [] };
+      var b = boardOf(p), sl = (b && b.slots) || [];
+      var banners = bannerSlots(p).map(function (s, i) {
+        if (!(s.asset && s.asset.id)) return { pos: i + 1, open: true };
+        var a = poolAd(p, s.asset.id) || {};
+        return { pos: i + 1, customerId: a.customerId || s.asset.customerId || '', customer: a.customer || s.asset.customer || s.asset.name || '', picture: s.asset.thumb || '', mark: bannerMark(p, s) };
+      });
+      var sp = b && b.splash, nl = sp && (sp.newsletters || [])[0], cur = nl && nl.current, house = sp && sp.house, ob = sendsIn(p, 'splash')[0];
+      var img = cur && cur.image ? cur.image : (house && house.image) || '', paid = !!(cur && cur.image);
+      var splashName = paid ? (cur.name || (ob && ob.customer) || 'Paid splash') : house ? (house.name || 'House splash') : '';
+      var splash = img || splashName ? { customerId: ob ? ob.customerId : (cur && cur.customerId) || '', name: splashName, picture: img, mark: ob ? typeMark(ob) : paid ? '' : 'house' } : null;
+      var sponsors = sendsIn(p, 'sponsor-band').map(function (o) { var c = currentBanner(o.customerId); return { customerId: o.customerId, customer: o.customer || '', franchise: o.franchise || '', picture: (c && c.picture) || '', mark: typeMark(o) }; });
+      var other = OTHER.map(function (x) {
+        var rows = sl.filter(function (s) { return s.assetType === x[0]; }), n = rows.reduce(function (t, s) { return t + (Number(s.listCount) || 0); }, 0);
+        return { label: otherLabel(b, x), count: n, inPlan: rows.length > 0 };
+      });
+      return { key: p.id, code: code, issue: issueOf(p), date: String(p.date || '').slice(0, 10), send: String(sendOf(p) || '').slice(0, 10), banners: banners, splash: splash, sponsors: sponsors, other: other };
+    });
+    var issues = issueGroups().map(function (g) {
+      return { n: g.n, codes: g.plans.map(codeOf), articles: g.rows.map(function (s) {
+        var a = s.asset, inEds = a && a.id ? g.real.filter(function (p) { return articleSlots(p).some(function (x) { return x.asset && x.asset.id === a.id; }); }) : [];
+        return { id: a && a.id ? a.id : '', blockType: s.blockType || 'Article', name: a && a.id ? (a.name || '') : '', only: a && a.id && inEds.length < g.real.length ? inEds.map(codeOf) : [] };
+      }) };
+    });
+    var groups = {};
+    S.obligations.forEach(function (o) {
+      var st = stateOf(o), k = (o.customerId || o.customer) + '|' + shapeKey(o) + (shapeKey(o) === 'sponsor band' ? '|' + (o.franchiseId || '') : '');
+      var g = groups[k] = groups[k] || { key: k, customerId: o.customerId || '', customer: o.customer || '', shape: shapeKey(o), franchise: o.franchise || '', mark: typeMark(o), count: 0, placedIn: [] };
+      g.count++;
+      var pl = (st === 'accepted' || st === 'sent') ? planOfEdition(o.editionId || '') : R[o.id] ? R[o.id].plan : null;
+      if (pl) g.placedIn.push(codeOf(pl));
+    });
+    var commitments = Object.keys(groups).map(function (k) { var g = groups[k]; g.placedIn.sort(); g.notPlaced = Math.max(0, g.count - g.placedIn.length); return g; })
+      .sort(function (a, b) { return a.customer.localeCompare(b.customer) || a.shape.localeCompare(b.shape); });
+    return { v: 1, month: S.month, editions: eds, issues: issues, commitments: commitments };
+  }
+  function shareInfo() {
+    if (!S.share || !window.IxMonthShare) return null;
+    var v = S.share.version, d = v ? IxMonthShare.diff(v.snapshot, snapshot()) : null;
+    return { v: v, d: d, next: v ? v.n + 1 : 1 };
+  }
+  function shareBand(P) {
+    if (S.loading || !S.plans.length) return '';
+    if (!window.IxMonthShare) return '<div class="ta-mp-err">ix-month-share is not on this page, so the month cannot be shared.</div>';
+    if (S.shareErr) return '<div class="ta-mp-share"><div class="r1"><span class="k">' + esc(W.shK) + '</span><span class="v is-err">' + esc(W.shareErr(S.shareErr)) + '</span></div></div>';
+    var I = shareInfo(); if (!I) return '';
+    var left = Object.keys(P).filter(function (id) { return !P[id].wait; }).length;
+    var line, list = '';
+    if (!I.v) line = esc(W.notShared);
+    else {
+      var vw = (S.share.views || [])[0], ag = (S.share.agreed || []).filter(function (a) { return a.n === I.v.n; })[0];
+      line = '<b>' + esc(W.shV(I.v.n, IxMonthShare.when(I.v.sharedAt), I.v.sharedBy)) + '</b> · ' + esc(vw ? W.opened(vw.name, vw.n, IxMonthShare.when(vw.openedAt)) : W.notOpened) +
+        ' · ' + (ag ? '<b class="ok">' + esc(W.agreed(ag.name, ag.n)) + '</b>' : esc(W.notAgreed));
+      list = '<div class="r2"><span class="k">' + esc(W.sinceK(I.v.n)) + '</span><div class="ls">' + (I.d.lines.length ? I.d.lines.map(function (l) {
+        var c = l.kind === 'Taken out' ? 'is-out' : l.kind === 'Moved' ? 'is-mv' : 'is-new';
+        return '<div class="li"><span class="ms-tag ' + c + '">' + esc(l.kind) + '</span><span>' + esc(l.text) + '</span></div>'; }).join('') : '<div class="li">' + esc(W.sameAs(I.v.n)) + '</div>') + '</div></div>';
+    }
+    var k = I.v ? I.d.lines.length : 0, can = !S.saving && (!I.v || k > 0);
+    return '<div class="ta-mp-share"><div class="r1"><span class="k">' + esc(W.shK) + '</span><span class="v">' + line + '</span>' +
+      '<button type="button" class="ix-btn ix-btn--primary ta-mp-shareb" data-mp-share' + (can ? '' : ' disabled') + '>' + esc(W.shareB(I.next, I.v ? k : 0)) + '</button></div>' +
+      list + (left ? '<div class="r3">' + esc(W.leftOut(left)) + '</div>' : '') + '</div>';
+  }
+  function share() {
+    if (S.saving || !S.share) return;
+    var I = shareInfo(); if (!I || (I.v && !I.d.lines.length)) return;
+    var snap = snapshot(), ta = taId(), month = S.month;
+    S.saving = true; S.message = null; draw();
+    var work = postSigned(url('salesUrl') + '/month-plan/share', { title: ta, month: month, snapshot: snap, taPath: location.pathname + location.search, name: S.me }, 'Sharing ' + monthName(month))
+      .then(function (j) {
+        if (j.ok !== true || !j.version) throw new Error(String(j.error || 'no answer').replace(/\.+\s*$/, ''));
+        return readShare(ta, month).then(function (sh) {
+          if (sh.ok) { S.share = sh.data; S.shareErr = ''; }
+          var back = sh.ok && sh.data.version && sh.data.version.n === j.version.n;        // TOAST-TRUTH
+          if (!back) throw new Error('version ' + j.version.n + ' did not read back');
+          var c = j.contact || {}, who = c.company || 'the publisher', first = String(c.person || '').split(/\s+/)[0];
+          var tName = (j.title && j.title.name) || '', mail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email || '');
+          S.message = { kind: 'ok', text: W.shared(j.version.n, who) + (mail && j.portalUrl ? W.mailOpen : W.noMail) };
+          if (mail && j.portalUrl) {
+            var href = 'mailto:' + String(c.email).replace(/[^A-Za-z0-9.@_+-]/g, '') + '?subject=' + encodeURIComponent(W.mailSub(monthName(month), tName, j.version.n)) +
+              '&body=' + encodeURIComponent(W.mailBody(first, monthName(month), tName, j.version.n, j.portalUrl, String(S.me || '').split(/\s+/)[0]));
+            setTimeout(function () { location.href = href; }, 50);
+          }
+        });
+      })
+      .catch(function (e) { S.message = { kind: 'err', text: monthName(month) + ' was not shared: ' + ((e && e.message) || e) + '.' }; });
+    var blur = window.IxSave && typeof IxSave.blur === 'function' ? function (w) { return IxSave.blur(function () { return w; }); } : function (w) { return w; };
+    return blur(work).then(function () { S.saving = false; draw(); });
+  }
+  // the note pad (one per page; it keeps its own element across redraws)
+  var PAD = null, PAD_EL = null;
+  function padApi() {
+    function post(path, b, label) { b.name = S.me; return postSigned(url('salesUrl') + path, b, label).then(function (j) { if (j.ok !== true || !j.note) throw new Error(String(j.error || 'no answer').replace(/\.+\s*$/, '')); return j.note; }); }
+    return {
+      add: function (target, label, body) { return post('/month-plan/notes', { title: taId(), month: S.month, target: target, label: label, body: body }, 'Saving the note'); },
+      reply: function (id, body) { return post('/month-plan/notes/' + id + '/reply', { body: body }, 'Saving the reply'); },
+      done: function (id, done) { return post('/month-plan/notes/' + id + '/done', { done: done }, done ? 'Closing the note' : 'Opening the note again'); }
+    };
+  }
+  function placePad(m) {
+    var slot = m.querySelector('#ta-mp-padslot'), host = m.querySelector('#ta-mp-main');
+    if (!slot || !window.IxMonthShare || !S.share || !S.share.version) { if (PAD) { PAD.destroy(); PAD = null; } return; }
+    if (!PAD_EL) { PAD_EL = document.createElement('aside'); PAD_EL.className = 'ms-pad ta-mp-pad'; }
+    slot.appendChild(PAD_EL);
+    var monthKey = taId() + '|' + S.month;
+    if (!PAD || PAD.monthKey !== monthKey) {
+      if (PAD) PAD.destroy();
+      PAD = IxMonthShare.Pad({ el: PAD_EL, host: host, monthLabel: monthName(S.month), staff: true, canAdd: true, api: padApi(),
+        onChange: function (st) { if (S.share && PAD && PAD.monthKey === monthKey) { S.share.notes = st.notes.slice(); PAD.notesSig = JSON.stringify(S.share.notes); } } });
+      PAD.monthKey = monthKey; PAD.notesSig = '';
+    } else PAD.setHost(host);
+    var sig = JSON.stringify(S.share.notes || []);
+    if (sig !== PAD.notesSig) { PAD.notesSig = sig; PAD.set(S.share.notes || []); } else PAD.repaint();
+  }
+  function msAttr(t, label) { return ' data-ms-target="' + esc(t) + '" data-ms-label="' + esc(label) + '"'; }
+  function myName() {
+    var ms = window.$memberstackDom; if (!ms || typeof ms.getCurrentMember !== 'function') return;
+    Promise.resolve(ms.getCurrentMember()).then(function (r) {
+      var cf = (r && r.data && r.data.customFields) || {}; S.me = ((cf['first-name'] || '') + ' ' + (cf['last-name'] || '')).trim() || (r && r.data && r.data.auth && r.data.auth.email) || '';
+    }).catch(function () {});
+  }
+
   // ── draw ───────────────────────────────────────────────────
   function paneEl() {
     var ps = document.querySelectorAll('.w-tab-pane[data-w-tab]');
@@ -535,7 +730,7 @@
   function info() {
     return { file: FILE, version: VERSION, title: W.title,
       blurb: 'Proof that every obligation of the month is met. Sales: inbxify proposes an edition for each open banner send; Accept writes it into that PubPlan and marks the send Assigned. Print: every print item of the month shows whether it is placed, hidden or not decided. Everything else is done in the IPP.',
-      scenarios: [], companions: 'ta-month-plan-v1.0.9.css · ix-header v1.1.0 · pathways: ix-issue-data /plans and /plan-board (TA_CONFIG.planList), ix-sales /revenue and /obligations/place (TA_CONFIG.salesUrl), ix-content /allocations and /nl-blocks/batch (TA_CONFIG.contentUrl) · ipp-revenue v1.10.7 asks before an accepted send is removed · ix-sales v1.3.55 records Mark on a sent edition as Fulfilled' };
+      scenarios: [], companions: 'ta-month-plan-v1.0.10.css · ix-month-share v1.0.0 · ix-sales v1.3.56 /month-plan · ix-header v1.1.0 · pathways: ix-issue-data /plans and /plan-board (TA_CONFIG.planList), ix-sales /revenue and /obligations/place (TA_CONFIG.salesUrl), ix-content /allocations and /nl-blocks/batch (TA_CONFIG.contentUrl) · ipp-revenue v1.10.7 asks before an accepted send is removed · ix-sales v1.3.55 records Mark on a sent edition as Fulfilled' };
   }
   function draw() {
     var m = mount(); if (!m) return;
@@ -577,7 +772,11 @@
         '<div class="ta-mp-sec"><h2 class="ix-sec-h">' + esc(W.printHead) + '</h2><span class="n">' + esc(printLine()) + '</span></div>' +
         printTable();
     }
-    m.innerHTML = head + tabs + errs + body;
+    var band = shareBand(P);                                                   // v1.0.10
+    if (body && S.share && S.share.version && window.IxMonthShare) body = '<div class="ta-mp-wrap"><div class="ta-mp-main" id="ta-mp-main">' + body + '</div><div class="ta-mp-padslot" id="ta-mp-padslot"></div></div>';
+    if (PAD_EL && PAD_EL.parentNode) PAD_EL.parentNode.removeChild(PAD_EL);   // keep the pad (and any half-written note) across the redraw
+    m.innerHTML = head + tabs + errs + band + body;
+    placePad(m);
     if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);            // never jump to the top
   }
   function countLine() {
@@ -610,11 +809,11 @@
       var real = g.plans.filter(function (p) { return !p.placeholder; }), first = real[0] || g.plans[0], rows = [], seen = {};
       articleSlots(first).forEach(function (s) { rows.push({ s: s }); if (s.asset && s.asset.id) seen[s.asset.id] = 1; });
       real.slice(1).forEach(function (p) { articleSlots(p).forEach(function (s) { if (s.asset && s.asset.id && !seen[s.asset.id]) { seen[s.asset.id] = 1; rows.push({ s: s }); } }); });
-      var lines = rows.map(function (r) {
+      var lines = rows.map(function (r, k) {
         var s = r.s, a = s.asset, inEds = a && a.id ? real.filter(function (p) { return articleSlots(p).some(function (x) { return x.asset && x.asset.id === a.id; }); }) : [];
         var only = a && a.id && inEds.length < real.length ? '<span class="only">only ' + esc(inEds.map(codeOf).join(', ')) + '</span>' : '';
-        return '<div class="ta-mp-art"><span class="bt">' + esc(s.blockType || 'Article') + '</span>' +
-          (a && a.id ? '<span class="t">' + esc(a.name || '') + '</span>' + only : '<span class="t is-empty">Empty article slot</span>') + '</div>';
+        return '<div class="ta-mp-art"' + msAttr(artTarget(g.n, s, k), 'Issue ' + g.n + ' \u00b7 ' + (a && a.id ? (a.name || '') : 'Empty article slot')) + '><span class="bt">' + esc(s.blockType || 'Article') + '</span>' +
+          (a && a.id ? '<span class="t">' + esc(a.name || '') + '</span>' + only : '<span class="t is-empty">Empty article slot</span>') + '<span class="pins" data-ms-slot></span></div>';
       }).join('') || '<div class="ta-mp-art"><span class="t is-empty">No article slots in this issue</span></div>';
       return '<div class="ta-mp-issue" style="grid-column:span ' + g.plans.length + '"><div class="ta-mp-ih">Issue ' + esc(g.n) + '<span>' + esc(g.plans.map(codeOf).join(' · ')) + '</span></div>' + lines + '</div>';
     }).join('');
@@ -642,7 +841,7 @@
     var name = paid ? (cur.name || (ob && ob.customer) || 'Paid splash') : house ? (house.name || 'House splash') : '';
     if (!img && !name) return '<div class="ta-mp-snone">No splash set</div>';
     var mark = ob ? markHtml(ob) : paid ? '<span class="ta-mp-m is-none" title="No sale on record for this edition">!</span>' : '<span class="ta-mp-m is-house" title="House ad">H</span>';
-    return '<div class="ta-mp-splash"><div class="ph">' + (img ? '<img src="' + esc(img) + '" alt="' + esc(name) + '" loading="lazy">' : '') + '</div>' +
+    return '<div class="ta-mp-splash"' + msAttr('s:' + p.id, codeOf(p) + ' \u00b7 Splash \u00b7 ' + name) + '><div class="ph">' + (img ? '<img src="' + esc(img) + '" alt="' + esc(name) + '" loading="lazy">' : '') + '</div>' +
       '<div class="tx"><div class="cap">' + mark + '<span class="who">' + esc(name) + '</span></div>' +
       '<div class="sub">' + (ob ? stateTag(ob) : paid ? '<span class="tag is-wt">No sale on record</span>' : '<span class="tag">House splash</span>') + '</div></div></div>';
   }
@@ -652,7 +851,7 @@
     if (!l.length) return '<div class="ta-mp-snone">No sponsors in this edition</div>';
     return l.map(function (o) {
       var cur = currentBanner(o.customerId);
-      return '<div class="ta-mp-slot is-full">' + pic(cur && cur.picture, o.customer) +
+      return '<div class="ta-mp-slot is-full"' + msAttr('sp:' + p.id + ':' + o.customerId, codeOf(p) + ' \u00b7 Sponsor \u00b7 ' + (o.customer || '')) + '>' + pic(cur && cur.picture, o.customer) +
         '<div class="cap">' + markHtml(o) + '<span class="who">' + esc(o.customer || '') + (o.franchise ? ' \u00b7 ' + esc(o.franchise) : '') + '</span>' + stateTag(o) + '</div></div>';
     }).join('');
   }
@@ -689,7 +888,7 @@
       var slots = bannerSlots(p), locked = lockedOf(p);
       var filled = slots.filter(function (s) { return s.asset && s.asset.id; }).length;
       var prop = slots.filter(function (s) { return bySlot[s.id]; }).length;
-      var head = '<div class="ta-mp-ed">' +
+      var head = '<div class="ta-mp-ed"' + msAttr('e:' + p.id, codeOf(p)) + '>' +
         '<div class="r1"><span class="code">' + esc(codeOf(p)) + '</span>' + (locked ? '<span class="lk">' + W.locked + '</span>' : p.shell ? '<span class="st is-sh">' + W.shell + '</span>' : '<span class="st">' + esc(p.planningStatus || '') + '</span>') + '</div>' +   // v1.0.9 shell
         '<div class="dt">' + esc(dayLine(p.date)) + (sendOf(p) ? ' · sends ' + esc(dayLine(sendOf(p))) : '') + '</div>' +
         '<div class="fill">' + slots.map(function (s) { return '<i class="' + (s.asset && s.asset.id ? 'f' : bySlot[s.id] ? 'p' : '') + '"></i>'; }).join('') + '</div>' +
@@ -706,6 +905,8 @@
     return '<div class="ta-mp-scroll"><div class="ta-mp-grid" style="grid-template-columns:repeat(' + Math.max(1, S.plans.length) + ',var(--ta-mp-col))">' + articleBand() + cols + '</div></div>';
   }
   function slotHtml(p, s, propId, locked) {
+    var ix = bannerSlots(p).indexOf(s) + 1, posW = ix === 1 ? 'Lead' : 'Banner ' + ix;   // v1.0.10 the note key of this slot
+    var tg = function (who) { return msAttr('b:' + p.id + ':' + ix, codeOf(p) + ' \u00b7 ' + posW + (who ? ' \u00b7 ' + who : '')); };
     if (s.asset && s.asset.id) {
       var a = poolAd(p, s.asset.id) || {};
       var ob = (S.allObs || []).filter(function (o) { var st = stateOf(o); return (st === 'accepted' || st === 'sent') && planOfEdition(o.editionId || '') === p && (o.adId === s.asset.id || o.customerId === a.customerId); })[0];
@@ -715,24 +916,26 @@
       var tag = ob ? '<span class="tag is-acc">' + (stateOf(ob) === 'sent' ? W.sent : W.accepted) + '</span>'
         : ro ? '<span class="tag is-wt">Not marked</span><button type="button" class="ta-mp-acc" data-mp-mark="' + esc(runId) + '"' + (S.saving ? ' disabled' : '') + '>Mark</button>'
         : a.house ? '<span class="tag">house</span>' : '';
-      return '<div class="ta-mp-slot is-full">' + pic(s.asset.thumb, s.asset.name) +
+      return '<div class="ta-mp-slot is-full"' + tg(a.customer || s.asset.customer || s.asset.name || '') + '>' + pic(s.asset.thumb, s.asset.name) +
         '<div class="cap">' + mark + '<span class="who">' + esc(a.customer || s.asset.customer || s.asset.name || '') + '</span>' + tag + '</div></div>';
     }
     if (propId) {
       var o = S.obligations.filter(function (x) { return x.id === propId; })[0] || {}, cur = currentBanner(o.customerId);
-      return '<div class="ta-mp-slot is-prop" data-mp-drop="' + esc(p.id + '|' + s.id) + '">' +
+      return '<div class="ta-mp-slot is-prop" data-mp-drop="' + esc(p.id + '|' + s.id) + '"' + tg('open') + '>' +
         '<div class="ta-mp-dragbox" data-mp-drag="' + esc(propId) + '">' + (cur ? pic(cur.picture, cur.name) : '<div class="ta-mp-pic is-nc">' + esc(o.customer || '') + '<small>' + esc(W.noCreative) + '</small></div>') + '</div>' +
         '<div class="cap">' + markHtml(o) + '<span class="who">' + esc(o.customer || '') + '</span><span class="tag is-prop">' + W.proposed + '</span>' +
         (cur ? '<button type="button" class="ta-mp-acc" data-mp-accept="' + esc(propId) + '"' + (S.saving ? ' disabled' : '') + '>Accept</button>' : '') + '</div></div>';
     }
-    return '<div class="ta-mp-slot is-open"' + (locked ? '' : ' data-mp-drop="' + esc(p.id + '|' + s.id) + '"') + '><div class="ta-mp-pic is-open">' + esc(locked ? W.locked : W.open) + '</div><div class="cap"></div></div>';
+    return '<div class="ta-mp-slot is-open"' + tg('open') + (locked ? '' : ' data-mp-drop="' + esc(p.id + '|' + s.id) + '"') + '><div class="ta-mp-pic is-open">' + esc(locked ? W.locked : W.open) + '</div><div class="cap"></div></div>';
   }
   function pic(src, alt) {
     return '<div class="ta-mp-pic">' + (src ? '<img src="' + esc(src) + '" alt="' + esc(alt || '') + '" loading="lazy" draggable="false">' : '<span>' + esc(alt || '') + '</span>') + '</div>';
   }
   function salesTable(P) {
     if (!S.obligations.length) return '<div class="ta-mp-empty">No sends are due this month.</div>';
+    var firstOf = {};                                                          // v1.0.10 one note target per customer and shape
     var rows = S.obligations.slice().sort(function (a, b) { return String(a.customer).localeCompare(String(b.customer)) || String(a.shape).localeCompare(String(b.shape)); }).map(function (o) {
+      var ck = 'c:' + (o.customerId || '') + ':' + shapeKey(o), tgt = /^c:[0-9a-f]{24}:/.test(ck) && !firstOf[ck] ? (firstOf[ck] = 1, msAttr(ck, (o.customer || '') + ' \u00b7 ' + (o.shape || ''))) : '';
       var st = stateOf(o), where = '', word = '';
       if (st === 'accepted') { var p = planOfEdition(o.editionId || ''); where = p ? codeOf(p) : ''; word = '<span class="ok">' + W.accepted + '</span>'; }
       else if (st === 'sent') { var ps = planOfEdition(o.editionId || ''); where = ps ? codeOf(ps) : ''; word = '<span class="ok">' + W.sent + '</span>'; }
@@ -742,7 +945,7 @@
       else if (key(o.shape) !== BANNER) word = '<span class="wt">Open · place it in the IPP</span>';
       else if (P[o.id] && !P[o.id].wait) { var pp = S.plans.filter(function (x) { return x.id === P[o.id].planId; })[0]; where = pp ? codeOf(pp) : ''; word = '<span class="pr">Open · ' + W.proposed.toLowerCase() + '</span>'; }
       else word = '<span class="wt">Open · ' + W.waiting.toLowerCase() + '</span>';
-      return '<tr><td><span class="who">' + markHtml(o) + esc(o.customer || '') + '</span></td><td>' + esc(o.shape || '') + '</td><td>' + esc(o.sales || o.name || '') + '</td><td>' + esc(where) + '</td><td>' + word + '</td></tr>';
+      return '<tr><td' + tgt + '><span class="who">' + markHtml(o) + esc(o.customer || '') + '</span>' + (tgt ? '<span class="pins" data-ms-slot></span>' : '') + '</td><td>' + esc(o.shape || '') + '</td><td>' + esc(o.sales || o.name || '') + '</td><td>' + esc(where) + '</td><td>' + word + '</td></tr>';
     }).join('');
     return '<div class="ta-mp-tbl"><table><colgroup><col style="width:26%"><col style="width:14%"><col style="width:28%"><col style="width:12%"><col></colgroup>' +
       '<thead><tr><th>Customer</th><th>Shape</th><th>Sale</th><th>Edition</th><th>Status</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
@@ -934,6 +1137,7 @@
       if (e.target.closest('[data-mp-mark-all]')) { mark(Object.keys(running())); return; }
       if (e.target.closest('[data-mp-refresh]')) { loadAll(true, true); return; }
       if ((el = e.target.closest('[data-mp-make]'))) { makeEdition(el.getAttribute('data-mp-make')); return; }   // v1.0.9
+      if (e.target.closest('[data-mp-share]')) { share(); return; }                                                  // v1.0.10
     });
     document.addEventListener('pointermove', dragMove);
     document.addEventListener('pointerup', function () { dragEnd(false); });
@@ -943,7 +1147,7 @@
   }
   function start() {
     if (!paneEl()) return;
-    mount(); loadAll(false, true);
+    mount(); myName(); loadAll(false, true);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
   window.TaMonthPlan = { version: VERSION, reload: function () { return loadAll(true, true); }, proposals: proposals, state: function () { return S; } };
