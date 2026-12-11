@@ -1,5 +1,9 @@
-/* client-manager-v1.4.33.js
+/* client-manager-v1.4.34.js
    ============================================================
+   v1.4.34 (11 Dec 2026, Ad Maker Build S14c · Test 1) — THE COLOUR AND FONT PARTS SIT ON ONE LINE, IN COLUMNS. Jeff:
+     "Improve alignment to world class standard". Each part is a fixed cell: a small caps label (80px, the row label's size) then the value,
+     centred on one 20px line. A swatch is 16px, square to the text, with its hex in tabular figures beside it. Main and
+     Heading share the first column, Accent and Body the second, so the two rows line up. No dot separators.
    v1.4.33 (11 Dec 2026, Ad Maker Build S14c · Test 1) — EVERY COLOUR AND FONT IS SHOWN, NAMED, WITHOUT EDIT. Jeff: "Why are
      we hiding the detail colors? BAd UX to have to 'edit' to see color hex!!!! Put it out there?!"
      · Colours always reads "Main ■ #C17B1E · Accent ■ #FFFFFF". A part not set says so in place: "Main missing" in red
@@ -990,7 +994,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var PUBLISHER_NAME = firstCustEl?.dataset?.publisherName || '';
   var PUBLISHER_ID = firstCustEl?.dataset?.publisherId || '';
 
-  var CM_VERSION = '1.4.33';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
+  var CM_VERSION = '1.4.34';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
 
   var CUSTOMERS = [];
   document.querySelectorAll('.customers-wrapper').forEach(function (el) {
@@ -1779,12 +1783,12 @@ document.addEventListener('DOMContentLoaded', function () {
   function kitParts(parts, draw) {   // v1.4.33 · "Main ■ #C17B1E · Accent none": each part named, set or not
     return parts.map(function (p) {
       var v = kitVal(p[1]), shown = v ? ((draw && draw(p[1])) || esc(v)) : '';
-      return '<span class="cm-kit-part"><span class="cm-quiet">' + p[0] + '</span> ' + (v ? shown : (p[2] ? '<span class="cm-kit-red">missing</span>' : '<span class="cm-quiet">none</span>')) + '</span>';
-    }).join('<span class="cm-quiet"> &nbsp;\u00b7&nbsp; </span>');
+      return '<span class="cm-kit-part"><span class="cm-kit-k">' + p[0] + '</span><span class="cm-kit-v">' + (v ? shown : (p[2] ? '<span class="cm-kit-red">Missing</span>' : '<span class="cm-quiet">None</span>')) + '</span></span>';
+    }).join('');   // v1.4.34: cells, not dots
   }
   function kitItems(M) {
     var e = M.kit && M.kit.edit, area = e && e.area != null ? e.area : ((M.kit && M.kit.area) || '');
-    var swatch = function (s) { var v = kitVal(s); return /^#[0-9A-F]{6}$/i.test(v) ? '<i class="cm-bsw" style="' + brandSw(v) + '"></i> ' + esc(v) : ''; };
+    var swatch = function (s) { var v = kitVal(s); return /^#[0-9A-F]{6}$/i.test(v) ? '<i class="cm-bsw" style="' + brandSw(v) + '"></i><span class="cm-kit-hex">' + esc(v.toUpperCase()) + '</span>' : ''; };   // v1.4.34
     var logo = function (s) { var v = kitVal(s); return /^https?:\/\//i.test(v) ? '<img class="cm-logo-read" src="' + esc(v) + '" alt="" style="background:repeating-conic-gradient(#E8E3D6 0% 25%,#fff 0% 50%) 50%/12px 12px">' : ''; };
     var social = ['facebook', 'instagram'].filter(function (s) { return kitVal(s); }).map(function (s) { return esc(fieldOf(s) ? fieldOf(s).l : s); }).join(' · ');
     return [
@@ -1792,8 +1796,8 @@ document.addEventListener('DOMContentLoaded', function () {
       { k: 'logoLight', l: 'Light logo', ok: !!kitVal('logo-link-light'), show: logo('logo-link-light'), miss: 'Missing · for dark panels' },
       { k: 'phone', l: 'Phone', ok: !!kitVal('business-phone'), show: esc(kitVal('business-phone')), miss: 'Missing' },
       { k: 'website', l: 'Website', ok: !!kitVal('business-website'), show: esc(kitVal('business-website').replace(/^https?:\/\/(www\.)?/i, '')), miss: 'Missing' },
-      { k: 'colours', l: 'Colours', ok: !!kitVal('brand-color-main'), show: kitParts([['Main', 'brand-color-main', true], ['Accent', 'brand-color-accent', false]], swatch), miss: 'Missing' },   // v1.4.33: both, named, always
-      { k: 'fonts', l: 'Fonts', ok: !!(kitVal('brand-font-heading') && kitVal('brand-font-body')), show: kitParts([['Heading', 'brand-font-heading', true], ['Body', 'brand-font-body', true]]), miss: 'Missing' },
+      { k: 'colours', l: 'Colours', ok: !!kitVal('brand-color-main'), show: '<span class="cm-kit-parts">' + kitParts([['Main', 'brand-color-main', true], ['Accent', 'brand-color-accent', false]], swatch) + '</span>', miss: 'Missing' },   // v1.4.33: both, named, always
+      { k: 'fonts', l: 'Fonts', ok: !!(kitVal('brand-font-heading') && kitVal('brand-font-body')), show: '<span class="cm-kit-parts">' + kitParts([['Heading', 'brand-font-heading', true], ['Body', 'brand-font-body', true]]) + '</span>', miss: 'Missing' },
       { k: 'area', l: 'Area line', ok: !!area.trim(), show: esc(area), miss: 'Missing', dirty: !!(e && e.area != null && e.area !== ((M.kit && M.kit.area) || '')) },
       { k: 'social', l: 'Social', ok: !!social, optional: true, show: social }   // v1.4.32: empty is a grey dash, not a tick
     ];
@@ -4329,6 +4333,13 @@ document.addEventListener('DOMContentLoaded', function () {
       '.cm-pl .cm-kf:not(.cm-dirty) .cm-kc{display:none}',   // v1.4.30: a field's cancel only while it differs
       '.cm-pl .cm-kit h3 .cm-kit-x{margin-left:auto}',
       '.cm-pl .cm-kit-row{display:grid;grid-template-columns:16px 110px 1fr;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--pl-rule-soft);font-size:13px}',
+      '.cm-pl .cm-kit-parts{display:grid;grid-template-columns:repeat(2,minmax(0,250px));column-gap:24px;align-items:center}',   // v1.4.34
+      '.cm-pl .cm-kit-part{display:grid;grid-template-columns:80px minmax(0,1fr);align-items:center;min-height:20px}',
+      '.cm-pl .cm-kit-k{font-family:var(--pl-caps) !important;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--pl-muted);line-height:20px}',
+      '.cm-pl .cm-kit-v{display:inline-flex;align-items:center;gap:8px;line-height:20px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.cm-pl .cm-kit-v .cm-bsw{display:block !important;width:16px !important;height:16px !important;border-radius:3px !important;flex:none;margin:0}',
+      '.cm-pl .cm-kit-row .cm-cap,.cm-pl .cm-kit-k{position:relative;top:1px}',   // caps sit on the value's optical line
+      '.cm-pl .cm-kit-hex{font-variant-numeric:tabular-nums;letter-spacing:.03em;color:var(--pl-ink)}',
       '.cm-pl .cm-kit-row.chg{box-shadow:inset 3px 0 0 var(--pl-gold);padding-left:8px}',
       '.cm-pl .cm-kit-red{color:var(--pl-red-deep)}',
       '.cm-pl .cm-ct-row{display:grid;grid-template-columns:120px 1fr auto;gap:14px;align-items:center;padding:10px 0;border-top:1px solid var(--pl-rule-soft);font-size:13px}',
