@@ -1,4 +1,4 @@
-/* ta-print-issues-v3.11.0.js
+/* ta-print-issues-v3.11.1.js
    ════════════════════════════════════════════════════════════════
    INBXIFY T-A — PRINT ISSUES (the list; was "Print Issue Allocator")
    Companions: ta-print-issues-v3.2.0.css (unchanged)
@@ -6,6 +6,22 @@
                                            drafts strip; unchanged)
                ta-print-review-v1.5.4.js  (Print Issue · Intake Review)
                ta-cadence-board-v0.7.36.js (Print Issue · Allocator)
+
+   ── v3.11.1 (11 Dec 2026) — THE PRINT ISSUE IS TYPED, NOT PICKED ──
+   Jeff, 11 Dec: "We need to get rid of this rigid drop-down of available print issues. I need January 2027 and it's
+   not there. I should be able to type it in simply." The "Which planned issue is this?" drop-down (schedule only, plus
+   "Not on the calendar…") is replaced by one text box:
+     · filled in with the likely issue: the row's issue when opened from a row; otherwise the first open issue on the
+       schedule after the newest one with a PDF, or else the month after it (e.g. January 2027);
+     · the schedule's open issues are offered as you type (a datalist); any name can be typed;
+     · a name already with a PDF or a review is refused at the box (red line, Read the PDF stays off);
+     · THE SUGGESTED ISSUE NUMBER follows the newest sent (locked) plan, then skips numbers already made (it used the
+       highest number on the page, so a test plan like WLN-910A made it suggest 911);
+     · a name not on the schedule is ADDED to it when Read the PDF is pressed (ix-content POST /titles-admin/print-plan,
+       as + Add print issue; read back before the PDF is read), with its month and year shown under the box and read
+       from the name when it says e.g. "January 2027". So a typed issue still gets its row on Print Issues and its
+       month on the Month Plan, which reads the month from the print issue's name.
+   HARDCODING: none new (the month list and the 2020 to 2100 year range are HC-P-C1-7's).
 
    ── v3.11.0 (11 Dec 2026, Month Plan S2) — THE UPLOAD MAKES EVERY EDITION OF EACH ISSUE ──
    Ruled (Jeff, 11 Dec, claude/Month-Plan-S2-Clone-Scoping-v0_2.md): a print import makes all of an issue's editions,
@@ -358,7 +374,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '3.11.0';
+  var VERSION = '3.11.1';
 
   /* v3.2.3 — the surface name, once. Read by headHtml() for both
      the canonical header and its fallback, and by the breadcrumb
@@ -1565,9 +1581,20 @@
     });
     return out;
   }
+  /* v3.11.1 — the next issue number follows the newest SENT (locked) plan, then skips numbers already made. The highest
+     number on the page is not used: test plans such as WLN-910A would make every suggestion 911 (Jeff, 11 Dec). */
   function nextPlanNumber() {
+    if (P && P.nextNum) return P.nextNum;
     var max = 0; pagePlans().forEach(function (p) { if (p.stem > max) max = p.stem; });
     return max ? max + 1 : 0;
+  }
+  function nextFromPlans(list) {
+    var stem = function (n) { var m = String(n || '').match(/-(\d+)[A-Za-z0-9-]*$/); return m ? parseInt(m[1], 10) : 0; };
+    var sent = 0, made = {};
+    (list || []).forEach(function (p) { var k = stem(p.name); if (!k) return; made[k] = 1; if (p.locked && k > sent) sent = k; });
+    if (!sent) return 0;
+    var n = sent + 1; while (made[n]) n++;
+    return n;
   }
   function planLabel(r) { return r.num + r.L; }
   function planName(r) { var sh = taShort(); return (sh ? sh + '-' : '') + planLabel(r); }
@@ -1706,7 +1733,7 @@
     P = {
       phase: 'pick', cancelled: false, handoff: false,
       file: null, source: '', pages: 0, done: 0,
-      issueName: slot ? slot.label : '', issueNameOrig: slot ? slot.label : '',
+      issueName: slot ? slot.label : null, issueNameOrig: slot ? slot.label : '', issueTyped: !!slot, newM: null, newY: null,   /* v3.11.1: null = suggest */
       expectSource: slot ? slot.source : '',
       coverB64: '',
       items: [], error: '', dupe: 0, draftHit: null, skipped: [],
@@ -1724,7 +1751,7 @@
     function done(n, why) {
       if (!live(run)) return;
       run.ePI = n; run.ePIWhy = why || '';
-      var nx = nextPlanNumber();
+      var nx = run.nextNum || nextPlanNumber();
       if (!run.plans.length && n && nx) run.plans = issueRows(nx);
       renderPz();
     }
@@ -1734,6 +1761,7 @@
       .then(function (j) {
         if (!j || !j.ok) { done(null, (j && j.error) || 'the Data Worker did not answer'); return; }
         if (!j.title) { done(null, 'the Data Worker is older than v1.0.243'); return; }
+        run.nextNum = nextFromPlans(j.plans);   /* v3.11.1 */
         var n = Number(j.title.editionsPerIssue);
         done(Number.isInteger(n) && n >= 1 && n <= 26 ? n : null, '');
       })
@@ -1765,7 +1793,23 @@
     /* v3.6.0 — a saved review of this PDF wins over a fresh read. */
     var hit = draftFor(run.file.name);
     if (hit && !run.draftIgnored) { run.draftHit = hit; renderPz(); return; }
-    if (!String(run.issueName).trim()) { run.error = 'Choose which planned issue this is first.'; renderPz(); return; }
+    if (!String(run.issueName).trim()) { run.error = 'Type which print issue this is first.'; renderPz(); return; }
+    var taken = issueTaken(run.issueName);
+    if (taken) { run.error = '“' + String(run.issueName).trim() + '” ' + taken + '.'; renderPz(); return; }
+    if (!onSchedule(run.issueName)) {   /* v3.11.1: add a typed issue to the print schedule first */
+      if (run.scheduling) return;
+      run.scheduling = true; run.error = ''; pzSyncRead();
+      var rb = pzEl() && pzEl().querySelector('[data-pz-read]'); if (rb) { rb.disabled = true; rb.textContent = 'Adding to the print schedule…'; }
+      ensureScheduled(run).then(function () {
+        run.scheduling = false; if (!live(run)) return;
+        if (window.IxToast && window.IxToast.show) window.IxToast.show(String(run.issueName).trim() + ' added to the print schedule (read back from Webflow).', 'ok');
+        startRead();
+      }).catch(function (e) {
+        run.scheduling = false; if (!live(run)) return;
+        run.error = 'Not added to the print schedule: ' + ((e && e.message) || e) + '. Nothing was read or changed.'; renderPz();
+      });
+      return;
+    }
 
     run.source = run.file.name; run.error = ''; run.reads = []; run.fails = {}; run.skipped = [];
     run.phase = 'reading'; run.done = 0;
@@ -2265,35 +2309,89 @@
     progPz();
   }
 
-  /* v3.9.0 — which planned issue this PDF is. */
+  /* v3.9.0 — which planned issue this PDF is.
+     v3.11.1 — TYPED, NOT PICKED (Jeff, 11 Dec: "I should be able to type it in simply"). One text box, filled in with
+     the issue this upload most likely is, with the schedule's open issues offered as you type. A name already on the
+     schedule is used as is. A new name is ADDED to the print schedule (TITLES-ADMIN print-issue-plan-json, the same
+     ix-content route as + Add print issue) when Read the PDF is pressed, with the month and year shown under the box
+     (read from the name when it says e.g. "January 2027"), so the issue still has its row on Print Issues and its
+     month for the Month Plan. A name that already has a PDF or a review is refused at the box. */
+  function issueTaken(name) {
+    var n = norm(name), hit = null;
+    if (!n) return null;
+    planOptions('').forEach(function (o) { if (!hit && o.taken && norm(o.label) === n) hit = o.why; });
+    if (!hit) S.parsed.forEach(function (I) { if (!hit && I.named && norm(I.name) === n) hit = 'already has a PDF'; });
+    return hit;
+  }
+  function onSchedule(name) { var n = norm(name); return !!n && S.plan.some(function (x) { return norm(x.label) === n; }); }
+  /* The likely next issue: the first open issue on the schedule after the newest with a PDF; else the month after it. */
+  function suggestIssue() {
+    var dated = S.plan.filter(function (x) { return x.y && x.m != null; }).sort(function (a, b) { return (a.y - b.y) || (a.m - b.m); });
+    var newest = null;
+    planOptions('').forEach(function (o) { if (!o.taken) return; dated.forEach(function (x) { if (norm(x.label) === norm(o.label) && (!newest || x.y * 12 + x.m > newest.y * 12 + newest.m)) newest = x; }); });
+    var after = newest ? newest.y * 12 + newest.m : -1;
+    var open = dated.filter(function (x) { return x.y * 12 + x.m > after && !issueTaken(x.label); })[0];
+    if (open) return open.label;
+    if (!newest) return '';
+    var nx = newest.y * 12 + newest.m + 1;
+    return MONTHS[nx % 12] + ' ' + Math.floor(nx / 12);
+  }
+  function monthOfName(name) {
+    var m = /^\s*([A-Za-z]+)\.?\s+(\d{4})\b/.exec(String(name || ''));
+    if (!m) return null;
+    var i = -1; MONTHS.forEach(function (mn, k) { if (mn.toLowerCase().indexOf(m[1].toLowerCase()) === 0 && m[1].length >= 3) i = k; });
+    return i < 0 ? null : { m: i, y: +m[2] };
+  }
   function pzReady() {
-    return !!(P.file && !P.dupe && !P.draftHit && String(P.issueName || '').trim());
+    return !!(P.file && !P.dupe && !P.draftHit && String(P.issueName || '').trim() && !issueTaken(P.issueName));
   }
   function pzSyncRead() {
     var m = pzEl(); var rb = m && m.querySelector('[data-pz-read]');
     if (rb) rb.disabled = !pzReady();
   }
+  function pzIssueStateHtml() {
+    var name = String(P.issueName || '').trim();
+    if (!name) return '<p class="tpi-pz-hint">Type the print issue’s name, e.g. January 2027.</p>';
+    var taken = issueTaken(name);
+    if (taken) return '<p class="tpi-pz-hint" style="color:#C2271A">“' + esc(name) + '” ' + esc(taken) + '. Type another name.</p>';
+    if (onSchedule(name)) return '<p class="tpi-pz-hint" style="color:#0F5C3F">On the print schedule.</p>';
+    if (P.newM == null) { var g = monthOfName(name); var now = new Date(); P.newM = g ? g.m : now.getMonth(); P.newY = g ? g.y : now.getFullYear(); }
+    return '<style>.tpi-ist{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:6px 0 2px;font-size:12px;color:#5A5E66}' +
+        '.tpi-ist select,.tpi-ist input{height:30px;box-sizing:border-box;border:1px solid #D9D3C7;border-radius:6px;padding:0 8px;font:13px inherit;color:#22252B;background:#fff}' +
+        '.tpi-ist select{width:130px}.tpi-ist input{width:72px}</style>' +
+      '<div class="tpi-ist"><span>Not on the print schedule yet. Read the PDF adds it for</span>' +
+      '<select data-pz-nm="1" aria-label="Month">' +
+        MONTHS.map(function (mn, i) { return '<option value="' + i + '"' + (i === P.newM ? ' selected' : '') + '>' + mn + '</option>'; }).join('') + '</select>' +
+      '<input data-pz-ny="1" inputmode="numeric" aria-label="Year" value="' + esc(P.newY) + '"></div>';
+  }
   function pzIssueHtml() {
-    var opts = planOptions('');
-    var n = norm(P.issueName);
-    var planned = !!n && opts.some(function (o) { return norm(o.label) === n; });
-    var off = P.pickOff || (!!n && !planned);
-    return '<label class="tpi-pz-lab">Which planned issue is this?</label>' +
-      '<span class="tpi-pz-f"><select class="ix-picker-input" data-pz-pick="1">' +
-        (!n && !off ? '<option value="" selected>Choose the planned issue\u2026</option>' : '') +
-        opts.map(function (o) {
-          var on = !off && norm(o.label) === n;
-          return '<option value="' + esc(o.label) + '"' + (on ? ' selected' : '') +
-            (o.taken && !on ? ' disabled' : '') + '>' + esc(o.label) +
-            (o.taken && !on ? ' \u00b7 ' + esc(o.why) : '') + '</option>';
-        }).join('') +
-        '<option value="__off"' + (off ? ' selected' : '') + '>Not on the calendar\u2026</option>' +
-      '</select></span>' +
-      (off
-        ? '<label class="tpi-pz-lab">Issue name</label>' +
-          '<span class="tpi-pz-f"><input class="ix-picker-input" data-pz-issue="1" value="' +
-            esc(P.issueName) + '" placeholder="e.g. Holiday 2026"></span>'
-        : '');
+    if (P.issueName == null || (P.issueName === '' && !P.issueTyped)) P.issueName = suggestIssue();
+    var opts = planOptions('').filter(function (o) { return !o.taken; });
+    return '<label class="tpi-pz-lab" for="pz-issue">Which print issue is this?</label>' +
+      '<span class="tpi-pz-f"><input class="ix-picker-input" id="pz-issue" data-pz-issue="1" list="pz-issue-list" autocomplete="off" value="' +
+        esc(P.issueName) + '" placeholder="e.g. January 2027"></span>' +
+      '<datalist id="pz-issue-list">' + opts.map(function (o) { return '<option value="' + esc(o.label) + '"></option>'; }).join('') + '</datalist>' +
+      '<div data-pz-ist="1">' + pzIssueStateHtml() + '</div>';
+  }
+  /* v3.11.1 — a typed issue that is not on the schedule is added to it before the PDF is read. */
+  function ensureScheduled(run) {
+    var name = String(run.issueName || '').trim();
+    if (onSchedule(name)) return Promise.resolve();
+    var y = parseInt(run.newY, 10), m = run.newM;
+    if (!(y >= 2020 && y <= 2100) || m == null) return Promise.reject(new Error('give the new issue its month and year (2020 to 2100)'));
+    return memberToken().then(function (tok) {
+      return fetch(contentUrl() + '/titles-admin/print-plan', { method: 'POST', credentials: 'omit', ixLabel: 'Add print issue',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok },
+        body: JSON.stringify({ taId: taId(), name: name, y: y, m: m + 1 }) });
+    }).then(function (res) {
+      return res.text().then(function (x) { var j = null; try { j = JSON.parse(x); } catch (er) {} if (!j) throw new Error('ix-content answered HTTP ' + res.status); return j; });
+    }).then(function (j) {
+      if (!j.ok || !Array.isArray(j.plan)) throw new Error(j.error || 'ix-content did not add it to the print schedule');
+      if (!j.plan.some(function (e) { return e && norm(e.name) === norm(name); })) throw new Error('the print schedule read back from Webflow does not hold “' + name + '”');
+      var el = planSource();
+      if (el) el.setAttribute('data-issue-plan', JSON.stringify(j.plan)); else if (window.TA_CONFIG) window.TA_CONFIG.printIssuePlan = JSON.stringify(j.plan);
+      var read = readPlan(); S.plan = read.plan; S.planned = read.ok;
+    });
   }
 
   function onPzInput(e) {
@@ -2321,27 +2419,19 @@
       });
       return;
     }
-    if (t.hasAttribute('data-pz-issue')) {
-      P.issueName = t.value; P.error = '';
+    if (t.hasAttribute('data-pz-issue')) {   /* v3.11.1: typed; the line under the box updates, the box is not redrawn */
+      P.issueName = t.value; P.issueTyped = true; P.error = ''; P.newM = null; P.newY = null;
+      P.expectSource = ''; for (var k = 0; k < S.plan.length; k++) if (norm(S.plan[k].label) === norm(t.value)) P.expectSource = S.plan[k].source || '';
+      var st = pzEl() && pzEl().querySelector('[data-pz-ist]'); if (st) st.innerHTML = pzIssueStateHtml();
       pzSyncRead();
+      return;
     }
+    if (t.hasAttribute('data-pz-ny')) { P.newY = t.value.replace(/[^0-9]/g, ''); if (t.value !== P.newY) t.value = P.newY; return; }
   }
 
   function onPzChange(e) {
     var t = e.target;
-    /* v3.9.0 — the planned-issue picker. A redraw is safe: P.file is
-       kept and the "Using …" line says so. */
-    if (t.hasAttribute('data-pz-pick')) {
-      if (t.value === '__off') { P.pickOff = true; P.issueName = ''; P.expectSource = ''; }
-      else {
-        P.pickOff = false; P.issueName = t.value; P.expectSource = '';
-        for (var i = 0; i < S.plan.length; i++) if (S.plan[i].label === t.value) P.expectSource = S.plan[i].source || '';
-      }
-      P.error = '';
-      renderPz();
-      var nf = pzEl() && pzEl().querySelector('[data-pz-issue]'); if (nf && P.pickOff) nf.focus();
-      return;
-    }
+    if (t.hasAttribute('data-pz-nm')) { P.newM = parseInt(t.value, 10); return; }   /* v3.11.1 */
     /* v3.3.1 — no renderPz() here. A redraw replaces the input and
        the browser shows it empty. Update the dependents in place. */
     if (t.hasAttribute('data-pz-file')) {
