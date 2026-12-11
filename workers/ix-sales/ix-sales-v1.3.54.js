@@ -1,4 +1,16 @@
-// ix-sales-v1.3.53.js
+// ix-sales-v1.3.54.js
+// v1.3.54 (11 Dec 2026, Ad Maker Build S14b) — A CURRENT AD CAN BE TAKEN OFF WITH NOTHING IN ITS PLACE. Jeff (11 Dec, AA
+//   ChemDry of North Jersey, whose current banner BA-001 is the wrong ad): "Need to be able to vacate Current Ads without
+//   requiring a replacement. Here I want to just delete this incorrect ad." Until now a current ad could only be replaced
+//   (make another version current), and /ads/delete refuses a current ad.
+//   · NEW POST /ads/vacate { publisher, adId, shape, delete? } (inbxify staff only). Checks the ad is still the client’s
+//     current <shape>, clears that one CUSTOMERS pointer (current-banner-ad etc.) directly (one PATCH + publish, read back),
+//     and nothing takes its place. delete:true then runs the same delete as /ads/delete (its refusals stand: an ad an
+//     obligation points at, or one the Run Log shows ran, is kept). When the ad is kept, its Run Log for the shape gets an
+//     end date of today (as Scenario 114’s /run-log does on any pointer change), so it shows under Other versions.
+//   · Answer: { ok, ad, shape, vacated: true, deleted: <the /ads/delete answer> | null, keptWhy }. keptWhy names why a
+//     requested delete did not happen; the take-off stands either way.
+//   Nothing else changes.
 // v1.3.53 (11 Dec 2026, Ad Maker Build S14b) — THE TASK LIST FINDS EVERY GAP AGAIN. Found by Jeff on Wyckoff Living NOW
 //   (11 Dec): "several banner ads need sidebars, but the task list is empty". GET /tasks read only open OBLIGATIONS with
 //   no creative and requests. Audit Decision 2 (ruled 7 Dec) counts two more things as sold, which the old Task list
@@ -843,7 +855,7 @@
 //           month falls back to the calendar month end.
 // ============================================================
 
-const VERSION = '1.3.53';
+const VERSION = '1.3.54';
 // v1.3.16 the obligations table sections, in order (HC-P-PP14-1)
 const SECTIONS = [{ key: 'needs', label: 'Needs you' }, { key: 'running', label: 'Running now' }, { key: 'later', label: 'Starting later' }, { key: 'ended', label: 'Ended' }];
 // v1.3.7 · CUSTOMERS slugs that make up a customer's brand record (HC-P-AMB1-1)
@@ -958,6 +970,7 @@ export default {
       if (p === '/ads/requests/counts' && m === 'GET') return run.out(await requestCounts(run), 200);
       if (p === '/ads/link-media' && m === 'POST') return run.out(await linkMedia(run, await run.body()), 200);           // v1.3.30
       if (p === '/ads/delete' && m === 'POST') return run.out(await deleteAd(run, await run.body()), 200);                 // v1.3.12
+      if (p === '/ads/vacate' && m === 'POST') return run.out(await vacateAd(run, await run.body()), 200);              // v1.3.54
       if (p === '/ads/send-approval' && m === 'POST') return run.out(await sendApproval(run, await run.body()), 200);   // v1.3.9
       if (p === '/ads/ask' && m === 'POST') return run.out(await ask(run, await run.body()), 200);           // v1.3.0
       if (p === '/ads/job-number' && m === 'POST') return run.out(await jobNumber(run, await run.body()), 200);           // v1.3.35
@@ -3443,6 +3456,22 @@ async function linkMedia(run, b) {                                    // v1.3.30
     }
   }
   return out;
+}
+// v1.3.54 · POST /ads/vacate · take a current ad off with nothing in its place; delete it too when asked
+async function vacateAd(run, b) {
+  if (!run.who || !run.who.staff) throw httpErr(403, 'Only inbxify staff take a current ad off.');
+  const shape = String(b.shape || ''), S = ADS_TAB.shapes[shape];
+  if (!S) throw httpErr(400, 'Unknown shape.');
+  if (!/^[0-9a-f]{24}$/.test(b.adId || '')) throw httpErr(400, 'Name the ad.');
+  const C = run.cfg.collections, X = await adContext(run, b.adId, b.publisher), adId = X.ad.id;
+  if (refId(fd(X.custRow)[S.pointer]) !== adId) throw httpErr(409, 'That ad is no longer the current ' + S.label.toLowerCase() + '. Reload to see what is current now.');
+  const w = await run.patch(C.customers, X.cust, { [S.pointer]: null });
+  const after = await run.getItem(C.customers, X.cust);
+  if (refId(fd(after || {})[S.pointer]) === adId) throw httpErr(502, 'Webflow did not clear the current ' + S.label.toLowerCase() + '. Nothing else was changed.');
+  let deleted = null, keptWhy = '';
+  if (b.delete) { try { deleted = await deleteAdCore(run, { adId, publisher: b.publisher }); } catch (e) { keptWhy = (e && e.message) || String(e); } }
+  if (!deleted) await runLog(run, { customerId: X.cust, before: { [S.pointer]: adId }, after: {} }).catch(e => run.warn('Taken off, but its Run Log end date was not written: ' + ((e && e.message) || e)));
+  return { ok: true, ad: adId, shape, vacated: true, deleted, keptWhy, unconfirmed: w.unconfirmed.filter(k => k !== S.pointer) };
 }
 async function deleteAd(run, b) {                                     // v1.3.12 · a true delete; the page asks first
   if (!run.who || !run.who.staff) throw httpErr(403, 'Only inbxify staff delete an ad.');
