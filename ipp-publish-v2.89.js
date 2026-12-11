@@ -1,4 +1,16 @@
-/* ipp-publish-v2.88.js */
+/* ipp-publish-v2.89.js */
+/* v2.89 (11 Dec 2026, Month Plan S2; Jeff ruled "build now"): ZIPS PER EDITION. The TITLES-ADMIN field send-zip-codes may
+   now hold a line per edition letter, for a title whose editions go to different places (Gardner News):
+       A: 07960; 07961
+       B: 07940
+       C: 07928-C002; 07928-C003
+   A line with no letter applies to every edition that has no line of its own, so a title like Wyckoff keeps one list
+   (07481; 07423-C004). Lines are split by a line break or "|". Entries are zips or zip plus carrier route. This plan's
+   edition letter (from its name, A when none) picks its line; Send Setup's chips, Delivery's Audience and the vendor
+   email all use it. The vendor email reads "Send to: Tranche B of <zips>" for a shared list (the vendor keeps the
+   tranches) and "Send to: <zips> (edition B)" for an edition's own line. Nothing else changes. CSS unchanged.
+   HARDCODING: HC-P-PUB89-1 the line format "<letter>: <zips>" and the separators; HC-P-PUB89-2 the words
+   "Send to: <zips> (edition <letter>)" and "edition <letter>" on Send Setup. */
 /* v2.88 (1 Dec 2026, Make Credits · Worker Moves S2; Jeff ruled Path A): THE NEWSLETTER WRITES GO THROUGH ix-content, NOT
    SCENARIO 124. patchNewsletter (the step stamps, Release and Unlock, Send Setup, Delivery, the vendor ticks) sends op
    nlmeta to ix-content POST /newsletter/write (v1.6.0), signed with the staff login, whenever the page names ix-content
@@ -1020,7 +1032,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '2.88';   // v2.42: FILE is derived from this
+  var VERSION = '2.89';   // v2.42: FILE is derived from this
   var DEFAULT_SEND_TIME = '08:00'; // HC-P-S7-17
   var FILE = 'ipp-publish-v' + VERSION + '.js';
   var MOUNTED = 'data-publish-mounted';
@@ -1195,7 +1207,22 @@
   function isAuto(k) { return isChanged(k) && (k in EM.seeded) && (k in EM.seedVal) && norm(k, EM.draft[k]) === EM.seedVal[k]; }
   function dirtyCls(k) { return isChanged(k) ? ' ipp-dirty' + (isAuto(k) ? ' ipp-auto' : '') : ''; }
   function fieldMissing(k) { var p = pubBoard(); return !!(p && p.types && p.types[k] === null); }
-  function titleInfo() { var p = pubBoard(); return (p && p.title) || { zips: null, sectorsDefault: null, has: {} }; }
+  function titleRaw() { var p = pubBoard(); return (p && p.title) || { zips: null, sectorsDefault: null, has: {} }; }
+  // v2.89: send-zip-codes, read for this edition. { all: [..], by: { A: [..] } } from the field's text.
+  function zipLines(txt) {
+    var out = { all: [], by: {} };
+    String(txt || '').split(/[\r\n|]+/).forEach(function (ln) {
+      var m = /^\s*([A-Za-z])\s*:\s*(.*)$/.exec(ln), list = (m ? m[2] : ln).split(/[\s,;]+/).filter(Boolean);
+      if (!list.length) return;
+      if (m) { var L = m[1].toUpperCase(); out.by[L] = (out.by[L] || []).concat(list); } else out.all = out.all.concat(list);
+    });
+    return out;
+  }
+  function titleInfo() {
+    var t = titleRaw(), z = zipLines(t.zips), L = editionLetter(), own = !!(z.by[L] && z.by[L].length);
+    var list = own ? z.by[L] : z.all;
+    return Object.assign({}, t, { zips: list.length ? list.join('; ') : null, zipsOwn: own, zipsLetter: L, zipsAny: !!(t.zips && String(t.zips).trim()) });
+  }
 
   // Defaults offered once, as gold changes waiting for Save.
   function seedDefaults() {
@@ -1263,9 +1290,9 @@
     var sub = rowHtml('subject', '<input type="text" class="' + cls('subject') + '" data-em-field="subject"' + (maxLen('subject') ? ' maxlength="' + maxLen('subject') + '"' : '') + ' value="' + esc(curVal('subject')) + '" placeholder="What the inbox shows as the subject"' + dis('subject') + '>');
     var pre = rowHtml('preview', '<input type="text" class="' + cls('preview') + '" data-em-field="preview"' + (maxLen('preview') ? ' maxlength="' + maxLen('preview') + '"' : '') + ' value="' + esc(curVal('preview')) + '" placeholder="The grey line after the subject in the inbox"' + dis('preview') + '>');
     var zips = (t.zips || '').split(/[\s,;]+/).filter(Boolean);
-    var zipHtml = '<div class="ipp-pub-em-row"><div class="ipp-pub-em-labelrow"><span class="ipp-pub-em-label">Zip codes</span><span class="ipp-pub-em-opt">from the title \u00b7 same every issue</span></div>' +
+    var zipHtml = '<div class="ipp-pub-em-row"><div class="ipp-pub-em-labelrow"><span class="ipp-pub-em-label">Zip codes</span><span class="ipp-pub-em-opt">from the title \u00b7 ' + (t.zipsOwn ? 'edition ' + esc(t.zipsLetter) + '\u2019s line' : 'same every issue') + '</span></div>' +   // v2.89, HC-P-PUB89-2
       (zips.length ? '<div class="ipp-pub-chips">' + zips.map(function (z) { return '<span class="ipp-pub-chip">' + esc(z) + '</span>'; }).join('') + '</div><p class="ipp-pub-em-note is-dim">Set once on the title. Change them there, not per issue.</p>'
-        : '<p class="ipp-pub-em-note is-bad">' + (t.has && t.has.zips ? 'No zip codes on the title yet. Fill send-zip-codes on this title\u2019s TITLES-ADMIN item.' : 'Create the TITLES-ADMIN field send-zip-codes (Plain text), then fill it for this title.') + '</p>') + '</div>';
+        : '<p class="ipp-pub-em-note is-bad">' + (t.has && t.has.zips && t.zipsAny ? 'send-zip-codes has no line for edition ' + esc(t.zipsLetter) + ' and no line for every edition. Add one on this title\u2019s TITLES-ADMIN item.' : t.has && t.has.zips ? 'No zip codes on the title yet. Fill send-zip-codes on this title\u2019s TITLES-ADMIN item.' : 'Create the TITLES-ADMIN field send-zip-codes (Plain text), then fill it for this title.') + '</p>') + '</div>';
     var vol = rowHtml('volume', '<input type="text" inputmode="numeric" class="' + cls('volume') + '" data-em-field="volume" value="' + esc(commas(curVal('volume'))) + '" placeholder="e.g. 8,500"' + dis('volume') + '>');
     var sl = sectorList(curVal('sectors')), sd = dis('sectors');
     var sec = rowHtml('sectors', '<div class="ipp-pub-secs' + (isChanged('sectors') ? ' is-changed' : '') + dirtyCls('sectors') + '">' +
@@ -3505,7 +3532,8 @@
       (vo ? VX.replBody.replace('{file}', vo.file || emailFileName()).replace('{when}', stampFull(vo.sentAt)) + '\n\n' : 'Please schedule the attached newsletter:\n\n') +
       '- Subject line: ' + savedVal('subject') + '\n' +
       '- Preview text: ' + savedVal('preview') + '\n' +
-      '- Send to: Tranche ' + editionLetter() + ' of ' + (t.zips || '') + '\n' +   // v2.68, HC-P-PUB68-1
+      (t.zipsOwn ? '- Send to: ' + (t.zips || '') + ' (edition ' + t.zipsLetter + ')\n'   // v2.89, HC-P-PUB89-2
+                 : '- Send to: Tranche ' + editionLetter() + ' of ' + (t.zips || '') + '\n') +   // v2.68, HC-P-PUB68-1
       '- Number of sends: ' + commas(savedVal('volume')) + '\n' +
       '- Sectors:\n' + sectorList(savedVal('sectors')).map(function (x) { return '    - ' + x; }).join('\n') + '\n' +
       '- Send date and time: ' + (d ? niceWhen(w, true) + (tzName(d) ? ' ' + tzName(d) : '') : '') + '\n' +
