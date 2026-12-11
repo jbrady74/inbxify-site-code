@@ -1,5 +1,11 @@
-/* client-manager-v1.4.31.js
+/* client-manager-v1.4.32.js
    ============================================================
+   v1.4.32 (11 Dec 2026, Ad Maker Build S14c · Test 1) — THE BRAND KIT LIST SAYS WHAT IS THERE. Test 1 saved an accent
+     colour with no main colour; the list read "Colours · Missing" and hid the accent, and Social showed a green tick over
+     "None on record".
+     · Colours with only an accent reads "Main colour missing ·" then the accent's swatch. Still counted missing: the
+       main colour is the one every ad uses.
+     · Social is optional. Empty, it shows a grey dash (no tick, no red) and "None on record · optional".
    v1.4.31 (11 Dec 2026, Ad Maker Build S14c) — THE CLIENTS LIST OPENS WITH THE SHARED TITLE ROW. Jeff: "Clients … ha[s]
      no i affordance - still on olde design". The list (and its brand view) draws IxHeader.titleRow: the title, the ⓘ
      (file, version, what it reads and writes), the client count, "+ Add Client" as the shared primary button. No
@@ -979,7 +985,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var PUBLISHER_NAME = firstCustEl?.dataset?.publisherName || '';
   var PUBLISHER_ID = firstCustEl?.dataset?.publisherId || '';
 
-  var CM_VERSION = '1.4.31';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
+  var CM_VERSION = '1.4.32';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
 
   var CUSTOMERS = [];
   document.querySelectorAll('.customers-wrapper').forEach(function (el) {
@@ -1763,6 +1769,7 @@ document.addEventListener('DOMContentLoaded', function () {
   }
   function kitVal(slug) { return String((MODAL.edit[slug] == null ? '' : MODAL.edit[slug])).trim(); }
   var DONE_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" role="img" aria-label="Done"><circle cx="12" cy="12" r="11" fill="#0F5C3F"/><path d="M7 12.5l3.2 3.2L17 9" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var OPT_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" role="img" aria-label="Optional, none"><circle cx="12" cy="12" r="9.5" fill="none" stroke="#B9B3A4" stroke-width="2"/><path d="M8 12h8" stroke="#B9B3A4" stroke-width="2.2" stroke-linecap="round"/></svg>';   // v1.4.32
   var MISS_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" role="img" aria-label="Missing"><circle cx="12" cy="12" r="9.5" fill="none" stroke="#C2271A" stroke-width="2.4"/></svg>';
   function kitItems(M) {
     var e = M.kit && M.kit.edit, area = e && e.area != null ? e.area : ((M.kit && M.kit.area) || '');
@@ -1774,10 +1781,10 @@ document.addEventListener('DOMContentLoaded', function () {
       { k: 'logoLight', l: 'Light logo', ok: !!kitVal('logo-link-light'), show: logo('logo-link-light'), miss: 'Missing · for dark panels' },
       { k: 'phone', l: 'Phone', ok: !!kitVal('business-phone'), show: esc(kitVal('business-phone')), miss: 'Missing' },
       { k: 'website', l: 'Website', ok: !!kitVal('business-website'), show: esc(kitVal('business-website').replace(/^https?:\/\/(www\.)?/i, '')), miss: 'Missing' },
-      { k: 'colours', l: 'Colours', ok: !!kitVal('brand-color-main'), show: swatch('brand-color-main') + (kitVal('brand-color-accent') ? ' &nbsp; ' + swatch('brand-color-accent') : ''), miss: 'Missing' },
+      { k: 'colours', l: 'Colours', ok: !!kitVal('brand-color-main'), show: swatch('brand-color-main') + (kitVal('brand-color-accent') ? ' &nbsp; ' + swatch('brand-color-accent') : ''), miss: 'Missing', missHtml: kitVal('brand-color-accent') ? '<span class="cm-kit-red">Main colour missing \u00b7</span> ' + (swatch('brand-color-accent') || esc(kitVal('brand-color-accent'))) : '' },   // v1.4.32
       { k: 'fonts', l: 'Fonts', ok: !!(kitVal('brand-font-heading') && kitVal('brand-font-body')), show: esc(kitVal('brand-font-heading')) + (kitVal('brand-font-body') ? ' / ' + esc(kitVal('brand-font-body')) : ''), miss: 'Missing · heading and body' },
       { k: 'area', l: 'Area line', ok: !!area.trim(), show: esc(area), miss: 'Missing', dirty: !!(e && e.area != null && e.area !== ((M.kit && M.kit.area) || '')) },
-      { k: 'social', l: 'Social', ok: true, optional: true, show: social || '<span class="cm-quiet">None on record</span>' }
+      { k: 'social', l: 'Social', ok: !!social, optional: true, show: social }   // v1.4.32: empty is a grey dash, not a tick
     ];
   }
   function recKit() {
@@ -1801,8 +1808,8 @@ document.addEventListener('DOMContentLoaded', function () {
       else if (M.kit.state === 'error') h += '<div class="cm-err">' + esc(M.kit.error) + '</div>';
       items.forEach(function (i) {
         var chg = i.dirty || (i.k === 'logo' && M.edit['logo-link'] !== M.orig['logo-link']) || (i.k === 'logoLight' && M.edit['logo-link-light'] !== M.orig['logo-link-light']);
-        h += '<div class="cm-kit-row' + (chg ? ' chg' : '') + '">' + (i.ok ? DONE_SVG : MISS_SVG) + '<span class="cm-cap">' + esc(i.l) + '</span><span>' +
-             (i.ok ? i.show : '<span class="cm-kit-red">' + esc(i.miss) + '</span>') + '</span></div>';
+        h += '<div class="cm-kit-row' + (chg ? ' chg' : '') + '">' + (i.ok ? DONE_SVG : i.optional ? OPT_SVG : MISS_SVG) + '<span class="cm-cap">' + esc(i.l) + '</span><span>' +
+             (i.ok ? i.show : i.optional ? '<span class="cm-quiet">None on record \u00b7 optional</span>' : (i.missHtml || '<span class="cm-kit-red">' + esc(i.miss) + '</span>')) + '</span></div>';
       });
     }
     h += '</section>';
