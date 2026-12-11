@@ -1,4 +1,5 @@
-/* ix-ads-board-v1.0.30.css (5 Dec 2026, Ad Maker Build S13): v1.0.29 plus the block at the end: a button that darkens on hover turns its words white, so Finish this ad stays readable (Jeff, 5 Dec). */
+/* ix-ads-board-v1.0.31.css (11 Dec 2026, Ad Maker Build S14b): v1.0.30 plus the block at the end: Remove as current's box keeps its buttons inside the tile, one under the other, full width (Jeff, 11 Dec). */
+/* was: ix-ads-board-v1.0.30.css (5 Dec 2026, Ad Maker Build S13): v1.0.29 plus the block at the end: a button that darkens on hover turns its words white, so Finish this ad stays readable (Jeff, 5 Dec). */
 /* was: ix-ads-board-v1.0.29.css (5 Dec 2026, Ad Maker Build S13 · Test T3): v1.0.28 plus the block at the end: the line under a pending card's buttons keeps a two-line height, so button rows line up across cards. */
 /* was: ix-ads-board-v1.0.28.css (5 Dec 2026, Ad Maker Build S13): v1.0.27 plus the block at the end: the line under an out-for-approval card's buttons (how to change the ad). */
 /* was: ix-ads-board-v1.0.27.css (5 Dec 2026, Ad Maker Build S13): v1.0.26 plus the block at the end. A Task list row that asks a question (Discard this draft?, Delete this ad for good?) puts the question and its buttons on their own line under the row, right-aligned, so they no longer run over the where-pill. */
@@ -521,3 +522,9 @@ section.publisher-wrapper .ps-ad .ps-ad-erow button.ix-btn.ix-btn--primary:not(.
 section.publisher-wrapper .ps-ad .ps-ad-erow button.ix-btn.ix-btn--secondary:hover:not(:disabled),
 .side-inbxify .ps-ad-acts button.ix-btn.ix-btn--secondary:hover:not(:disabled),
 section.publisher-wrapper .side-inbxify .ps-ad-acts button.ix-btn.ix-btn--secondary:hover:not(:disabled){background:var(--ps-ink)!important;background-image:none!important;border-color:var(--ps-ink)!important;color:var(--ps-paper)!important}
+/* v1.0.31 · Remove as current: the box and its buttons never overflow the tile */
+.ps-ad-vacbox{min-width:0;max-width:100%;overflow:hidden}
+.ps-ad-vacbox>div{overflow-wrap:anywhere}
+.ps-ad-vacbox .dba{flex-direction:column;align-items:stretch;gap:8px}
+.ps-ad-vacbox .dba .ix-btn{width:100%;min-width:0;max-width:100%;justify-content:center;white-space:normal;text-align:center}
+.ps-ad-vacbox .dba .ps-ad-cancel{align-self:center}

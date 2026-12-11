@@ -1,4 +1,8 @@
-// ix-ads-board-v1.0.36.js
+// ix-ads-board-v1.0.37.js
+// v1.0.37 (11 Dec 2026, Ad Maker Build S14b) — CSS v1.0.31. REMOVE AS CURRENT, AND ITS BUTTONS STAY INSIDE THE TILE. Jeff
+//   (11 Dec, on v1.0.36): the link reads "Remove as current"; the first button "Remove", the second "Remove and delete";
+//   the buttons keep to the tile’s width, never overflowing. The box’s buttons now sit one under the other, each the
+//   tile’s full width, with cancel under them (class ps-ad-vacbox, CSS v1.0.31). HC-P-AMS14b-5 words updated.
 // v1.0.36 (11 Dec 2026, Ad Maker Build S14b) — CSS stays v1.0.30. A CURRENT AD CAN BE TAKEN OFF WITH NOTHING IN ITS PLACE.
 //   Jeff (11 Dec, AA ChemDry of North Jersey, current banner BA-001 is the wrong ad): "Need to be able to vacate Current
 //   Ads without requiring a replacement. Here I want to just delete this incorrect ad." On inbxify’s side, a card on the
@@ -329,7 +333,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.36', CSS_VERSION = '1.0.30', FILE = 'ix-ads-board-v' + VERSION + '.js';
+  var VERSION = '1.0.37', CSS_VERSION = '1.0.31', FILE = 'ix-ads-board-v' + VERSION + '.js';
   var SH = ['banner', 'sidebar', 'splash', 'text'];                        // HC-P-PP8-8
   var MAKES = { banner: 1, sidebar: 1, splash: 1, text: 1 };   // v1.0.17 · HC-P-AMS7-2: the shapes Ad Maker makes
   var SHN = { banner: 'Banner', sidebar: 'Sidebar', splash: 'Splash', text: 'Text ad' };
@@ -420,9 +424,9 @@
                advs: 'Advertisers', advsNote: 'Clients of this publisher with an ad, ad space sold or an ad request. Every client is on the Clients tab.',
                none: { 'new': 'Nothing waiting to be started.', wip: 'Nothing in progress.', wait: 'Nothing is out with the publisher or an advertiser.', todo: 'Nothing has come back from the publisher.' } },
       act: { edit: 'Edit in Ad Maker', open: 'Open in Ad Maker', make: 'Make {shape}', approve: 'Approve & make current', makeCurrent: 'Make current', coming: 'Tool coming', send: 'Send for approval', sendAgain: 'Send again', hold: 'Approve for future use', sendRow: 'Send for approval', finish: 'Finish this ad', remind: 'Send a reminder', takeBack: 'Take back this email' },   // v1.0.31: remind, takeBack   // v1.0.27: finish
-        vac: { link: 'Take off as current', ask: 'Take this {shape} off as current?', what: 'Nothing runs as {name}’s {shape} until you make another version current. Issues already built keep it.',   // v1.0.36 · HC-P-AMS14b-5
-          keep: 'Take it off', del: 'Take it off and delete it', never: 'Delete cannot be undone.', going: 'Taking off…', cancel: 'cancel', label: 'Taking the ad off',
-          done: '{name}’s {shape} is off. Nothing runs in its place.', kept: 'Taken off, but not deleted: {why}', fail: 'Not taken off: {msg}' },
+        vac: { link: 'Remove as current', ask: 'Remove this {shape} as current?', what: 'Nothing runs as {name}’s {shape} until you make another version current. Issues already built keep it.',   // v1.0.36 · HC-P-AMS14b-5
+          keep: 'Remove', del: 'Remove and delete', never: 'Delete cannot be undone.', going: 'Removing…', cancel: 'cancel', label: 'Removing the ad as current',
+          done: '{name}’s {shape} is removed as current. Nothing runs in its place.', kept: 'Removed as current, but not deleted: {why}', fail: 'Not removed: {msg}' },
         del: { link: 'Delete this ad', ask: 'Delete this ad for good?', askSet: 'Delete these {n} proofs for good?', trash: 'Delete for good', what: 'The ad comes off the site. Any approval link for it stops working.', never: 'This cannot be undone.', go: 'Delete for good', going: 'Deleting\u2026', cancel: 'cancel',
           done: 'Deleted: {name}', withHead: 'Deleted with it:', withAd: 'the ADS row', withMedia1: '1 MEDIA row (the one holding its picture)', withMediaN: '{n} MEDIA rows (the ones holding its pictures)', withMedia0: 'no MEDIA row (none held its picture)', withFiles1: 'its picture file on Uploadcare', withFilesN: '{n} picture files on Uploadcare', withLinks1: '1 open link stopped', withLinksN: '{n} open links stopped', pic: 'picture file', left: 'Left for you to do:', canva: 'Open the design in Canva and move it to trash (File > Move to trash).', close: 'close', fail: 'Not deleted: {msg}', deleting: 'Deleting the ad' },
         tb: { link: 'Take back this email', ask: 'Take back the approval email to {to}?', what: 'The link in it stops working. If it is opened, the page says the link is closed. The ad stays pending, and you can send a new email at any time.',
@@ -700,7 +704,7 @@
     function vacHTML(c, sh, v) {
       var X = W.ix.vac, V = S.vac && S.vac.id === v.id && S.vac.sh === sh ? S.vac : null, low = SHN[sh].toLowerCase();
       if (!V) return '<div class="ps-ad-delrow"><span></span><button type="button" class="ps-ad-cancel" data-vac="' + esc(v.id + '|' + sh) + '">' + esc(X.link) + '</button></div>';
-      return '<div class="ps-ad-delbox" role="alertdialog"><b>' + esc(fill(X.ask, { shape: low })) + '</b><div>' + esc(fill(X.what, { name: c.name, shape: low })) + '</div><div class="never">' + esc(X.never) + '</div>' + (V.err ? '<div class="ps-ad-need">' + esc(V.err) + '</div>' : '') +
+      return '<div class="ps-ad-delbox ps-ad-vacbox" role="alertdialog"><b>' + esc(fill(X.ask, { shape: low })) + '</b><div>' + esc(fill(X.what, { name: c.name, shape: low })) + '</div><div class="never">' + esc(X.never) + '</div>' + (V.err ? '<div class="ps-ad-need">' + esc(V.err) + '</div>' : '') +
         '<div class="dba"><button type="button" class="ix-btn ix-btn--secondary" data-vacgo="0"' + (V.busy ? ' disabled' : '') + '>' + esc(V.busy === 1 ? X.going : X.keep) + '</button><button type="button" class="ix-btn ix-btn--danger" data-vacgo="1"' + (V.busy ? ' disabled' : '') + '>' + esc(V.busy === 2 ? X.going : X.del) + '</button><button type="button" class="ps-ad-cancel" data-vaccancel="1">' + esc(X.cancel) + '</button></div></div>';
     }
     async function goVacate(del) {
