@@ -1,5 +1,11 @@
-/* client-manager-v1.4.34.js
+/* client-manager-v1.4.35.js
    ============================================================
+   v1.4.35 (11 Dec 2026, Ad Maker Build S14c · Test 2) — A PROOF IS "PICKED" ONLY WHEN THE CLIENT HAS ANSWERED. Test 2 on
+     Kitchen Wise showed BA-046's B, C and D all "Answered · picked" while the job is Sent and waiting. The state read the
+     ad's own approval (and "selectable"), which says the ad may run, not that this round was answered.
+     · While the job is started, in Canva, saved or out, every sent proof reads "Sent · waiting for answer".
+     · Once the job is answered, authorized, approved or closed, the ad's approval decides: Approved = picked, Sent back =
+       changes asked, Not approved = not picked, anything else = waiting. "Selectable" no longer counts as picked.
    v1.4.34 (11 Dec 2026, Ad Maker Build S14c · Test 1) — THE COLOUR AND FONT PARTS SIT ON ONE LINE, IN COLUMNS. Jeff:
      "Improve alignment to world class standard". Each part is a fixed cell: a small caps label (80px, the row label's size) then the value,
      centred on one 20px line. A swatch is 16px, square to the text, with its hex in tabular figures beside it. Main and
@@ -994,7 +1000,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var PUBLISHER_NAME = firstCustEl?.dataset?.publisherName || '';
   var PUBLISHER_ID = firstCustEl?.dataset?.publisherId || '';
 
-  var CM_VERSION = '1.4.34';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
+  var CM_VERSION = '1.4.35';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
 
   var CUSTOMERS = [];
   document.querySelectorAll('.customers-wrapper').forEach(function (el) {
@@ -1684,10 +1690,11 @@ document.addEventListener('DOMContentLoaded', function () {
     if (p.state === 'hold') return 'hold';
     var cur = curField(job.shape), curId = cur ? MODAL.orig[cur.s] : '';
     if (p.ad_id && p.ad_id === curId) return '';
+    if (['answered', 'authorized', 'approved', 'closed'].indexOf(String(job.status || '')) < 0) return 'waiting';   // v1.4.35: no answer yet
     var v = p.ad_id ? adById(job.shape, p.ad_id) : null, ap = String((v && v.approval) || '').trim().toLowerCase();
     if (ap === 'sent back') return 'changes';
     if (ap === 'not approved') return 'notpicked';
-    if (ap === 'approved' || (v && v.selectable)) return 'picked';
+    if (ap === 'approved') return 'picked';
     return 'waiting';
   }
   function proofsOf(job) {
