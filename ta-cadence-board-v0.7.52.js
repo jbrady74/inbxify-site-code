@@ -1,4 +1,11 @@
-/* ta-cadence-board-v0.7.51.js
+/* ta-cadence-board-v0.7.52.js
+   ── v0.7.52 (11 Dec 2026, Month Plan S2) — ONE COLOUR PER ISSUE ──
+   Jeff, 11 Dec, on the December allocation: 126B showed in the same colour as 125A and 125B while 126A was blue, and
+   "the whole point of this was to create colour differentials between the first issue and the second issue in a
+   month". Lanes were per PLAN and sorted by the plan's issueNo; editions without an issueNo sorted first and took the
+   wrong colours. A lane is now an ISSUE: every edition of 125 shares one colour, every edition of 126 the next, in
+   issue order. The issue number is the plan's issueNo, or read from its name when that is missing. Solid (in a tile
+   on that PubPlan) versus outlined (assigned, in the rail) is unchanged. CSS unchanged (v0.6.44).
    ── v0.7.51 (3 Dec 2026, ASF Rethink C2) — DRAFT ITEMS, FOR THE ISSUE AND BY LINE ITEM ──
    Ruled (Jeff, 3 Dec): "We need BOTH - Draft Items for the whole issue up top, then individual buttons that persist
    unless the Draft has occurred." The drafting job (ix-draft-job v1.3.0) runs from here, not from Print Issues.
@@ -2452,7 +2459,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.7.51';
+  var VERSION = '0.7.52';
   var TAG = '[cadence-board v' + VERSION + ']';
 
   var RAIL_PX = 44;           // D-CB-3 — matches the mockup lock
@@ -4937,25 +4944,32 @@
      sorted by issue number ascending, so lane position is stable
      across sorts, filters and reloads. Pending edits count, so a
      selection lands in its lane before Save. */
+  /* v0.7.52 — a lane is an ISSUE, not a plan (Jeff, 11 Dec: "the whole point was to create colour differentials
+     between the first issue and the second issue in a month"). Every edition of one issue (125A, 125B) takes that
+     issue's colour; the next issue (126A, 126B) the next colour. The issue number comes from the plan's issueNo, or
+     from its name (WLN-126B -> 126) when issueNo is missing, which it was for some editions: they fell to the front of
+     the order and took the wrong colour. */
+  function issueNoOf(pid) {
+    var p = planRec(pid), n = planNo(p);
+    if (n >= 0) return n;
+    var m = /(\d+)\s*[A-Za-z]?\s*$/.exec(String((p && p.name) || planNameOf(pid) || ''));
+    return m ? parseInt(m[1], 10) : -1;
+  }
   function slateLanes() {
-    var seen = {}, list = [];
+    var seen = {}, pids = [], nums = [];
     for (var i = 0; i < S.slate.length; i++) {
       /* SAVED plans, not rowPlans(). A pending tick must not renumber
-         lanes and shove every other badge sideways mid-edit. */
+         lanes mid-edit. Placed plans count too (stray chips). */
       var ps = S.slate[i].plans || [];
       for (var j = 0; j < ps.length; j++) {
         var pid = ps[j] && ps[j].id;
-        if (pid && !seen[pid]) { seen[pid] = 1; list.push(pid); }
+        if (pid && !seen[pid]) { seen[pid] = 1; pids.push(pid); }
       }
     }
-    list.sort(function (a, b) {
-      var pa = planRec(a), pb = planRec(b);
-      var d = planNo(pa) - planNo(pb);
-      if (d) return d;
-      return planLabel(pa) < planLabel(pb) ? -1 : 1;
-    });
+    pids.forEach(function (pid) { var n = issueNoOf(pid); if (nums.indexOf(n) < 0) nums.push(n); });
+    nums.sort(function (a, b) { return a - b; });
     var map = {};
-    for (var k = 0; k < list.length; k++) map[list[k]] = k;
+    pids.forEach(function (pid) { map[pid] = nums.indexOf(issueNoOf(pid)); });
     return map;
   }
 
