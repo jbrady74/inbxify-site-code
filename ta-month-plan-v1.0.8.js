@@ -1,7 +1,14 @@
-/* ta-month-plan-v1.0.7.js
+/* ta-month-plan-v1.0.8.js
    ════════════════════════════════════════════════════════════════
    INBXIFY · TA Studio · the Month Plan: proof that every obligation of the month is met
 
+   v1.0.8 (11 Dec 2026, Month Plan S1i; Jeff, voice: the Month Plan's rows should match the IPP's layout elements):
+     · OTHER CONTENT ORDER: Events first (every edition has them), then Real Estate, then The Find.
+     · ROW NAMES FROM THE TITLE: each row takes the name the title's SECTIONS give that asset type on /plan-board
+       (Wyckoff: "On the Market" for Real Estate), the same name the IPP shows. The built-in names are only the fallback
+       when the board carries no section for it. Still counts only (Jeff: no need to list the items).
+     HARDCODING: HC-P-MP1-21 updated (order Events, Real Estate, The Find; names are fallbacks only).
+     Companion: ta-month-plan-v1.0.8.css.
    v1.0.7 (11 Dec 2026, Month Plan S1h; Jeff, voice, on v1.0.6: "Lists" lumps three things together and is not his
    word; treat each as important content, the way banners are):
      · "Lists" is gone. In its place OTHER CONTENT, a section with three labelled rows in every edition, the same rows in
@@ -143,7 +150,7 @@
 (function () {
   'use strict';
   if (window.TaMonthPlan) return;
-  var VERSION = '1.0.7', FILE = 'ta-month-plan-v' + VERSION + '.js';
+  var VERSION = '1.0.8', FILE = 'ta-month-plan-v' + VERSION + '.js';
   var TAB = 'monthplan';                                                     // HC-P-MP1-1
   var MOUNT_ID = 'ta-mp-mount';
   var BANNER = 'banner';                                                     // HC-P-MP1-3
@@ -480,7 +487,7 @@
   function info() {
     return { file: FILE, version: VERSION, title: W.title,
       blurb: 'Proof that every obligation of the month is met. Sales: inbxify proposes an edition for each open banner send; Accept writes it into that PubPlan and marks the send Assigned. Print: every print item of the month shows whether it is placed, hidden or not decided. Everything else is done in the IPP.',
-      scenarios: [], companions: 'ta-month-plan-v1.0.7.css · ix-header v1.1.0 · pathways: ix-issue-data /plans and /plan-board (TA_CONFIG.planList), ix-sales /revenue and /obligations/place (TA_CONFIG.salesUrl), ix-content /allocations and /nl-blocks/batch (TA_CONFIG.contentUrl) · ipp-revenue v1.10.7 asks before an accepted send is removed · ix-sales v1.3.55 records Mark on a sent edition as Fulfilled' };
+      scenarios: [], companions: 'ta-month-plan-v1.0.8.css · ix-header v1.1.0 · pathways: ix-issue-data /plans and /plan-board (TA_CONFIG.planList), ix-sales /revenue and /obligations/place (TA_CONFIG.salesUrl), ix-content /allocations and /nl-blocks/batch (TA_CONFIG.contentUrl) · ipp-revenue v1.10.7 asks before an accepted send is removed · ix-sales v1.3.55 records Mark on a sent edition as Fulfilled' };
   }
   function draw() {
     var m = mount(); if (!m) return;
@@ -516,7 +523,7 @@
         bannerGrid(P) +
         sectionGrid('Splash', 'each edition\u2019s splash', splashCell) +                  // v1.0.6
         sectionGrid('Sponsors', 'only the sponsors each edition carries', sponsorCell) +
-        sectionGrid('Other content', 'Real Estate, Events and The Find in each edition', otherCell) +   // v1.0.7
+        sectionGrid('Other content', 'the list blocks of each edition', otherCell) +   // v1.0.7
         '<div class="ta-mp-sec"><h2 class="ix-sec-h">' + esc(W.salesHead) + '</h2><span class="n">' + S.obligations.length + ' sends due in ' + esc(monthName(S.month)) + '</span></div>' +
         salesTable(P) +
         '<div class="ta-mp-sec"><h2 class="ix-sec-h">' + esc(W.printHead) + '</h2><span class="n">' + esc(printLine()) + '</span></div>' +
@@ -602,17 +609,21 @@
     }).join('');
   }
   // v1.0.7 — Real Estate, Events, The Find: a row each, a banner-sized box per edition (HC-P-MP1-21)
-  var OTHER = [['re', 'Real Estate', 'listing', 'listings'], ['event', 'Events', 'event', 'events'], ['text-ad', 'The Find', 'entry', 'entries']];
+  var OTHER = [['event', 'Events', 'event', 'events'], ['re', 'Real Estate', 'listing', 'listings'], ['text-ad', 'The Find', 'entry', 'entries']];   // v1.0.8 order
+  function otherLabel(b, x) {                                                  // v1.0.8 — the title's own section name
+    var sec = ((b && b.sections) || []).filter(function (z) { return z && z.assetType === x[0] && z.label; })[0];
+    return sec ? sec.label : x[1];
+  }
   function otherCell(p) {
     var b = boardOf(p), sl = (b && b.slots) || [];
     return OTHER.map(function (x) {
       var rows = sl.filter(function (s) { return s.assetType === x[0]; }), n = rows.reduce(function (t, s) { return t + (Number(s.listCount) || 0); }, 0);
-      var bt = rows.map(function (s) { return s.blockType || ''; }).filter(Boolean)[0] || x[1];
+      var lab = otherLabel(b, x), bt = rows.map(function (s) { return s.blockType || ''; }).filter(Boolean)[0] || lab;
       var box = !rows.length ? '<div class="ta-mp-ocbox is-no">Not in this edition</div>'
         : n ? '<div class="ta-mp-ocbox is-y"><b>' + n + '</b><span>' + (n === 1 ? x[2] : x[3]) + '</span></div>'
         : '<div class="ta-mp-ocbox is-empty">In the plan \u00b7 nothing in it yet</div>';
       var tag = !rows.length ? '' : n ? '<span class="tag is-acc">Planned</span>' : '<span class="tag is-wt">Empty</span>';
-      return '<div class="ta-mp-oc"><div class="ta-mp-pos">' + esc(x[1]) + '</div>' + box +
+      return '<div class="ta-mp-oc"><div class="ta-mp-pos">' + esc(lab) + '</div>' + box +
         '<div class="cap"><span class="who">' + (rows.length ? esc(bt) : '') + '</span>' + tag + '</div></div>';
     }).join('');
   }
