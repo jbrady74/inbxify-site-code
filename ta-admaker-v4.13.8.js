@@ -1,4 +1,8 @@
-/* ta-admaker-v4.13.6.js
+/* ta-admaker-v4.13.8.js
+   v4.13.8 (11 Dec 2026, Ad Maker Build S14c · save rail rollout) — EVERY SCREEN ENDS WITH THE ONE SAVE RAIL. Jeff: the
+     save bar "must be fixed to the bottom, period. always … fix them everywhere". Every step already drew ix-save-rail
+     through barHTML except "Rebuilding the version from its recipe", which drew the old white bar; it now uses barHTML
+     too. (v4.13.7 was the closed Fine-tune PR #389 and was never merged.)
    v4.13.6 (10 Dec 2026, Jeff's retest on Graze Craze: "This ad's layout could not be read") — CSS stays v4.12.25.
      v4.13.5 looked for the ad's picture only on the source's saved read, and a saved banner taken as the source can
      have none, so it stopped before asking. Now it falls back to the picture "The ad as it is" shows (the whole ad,
@@ -1738,7 +1742,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.13.6', CSS_FILE = 'ta-admaker-v4.12.25.css';
+  var VERSION = '4.13.8', CSS_FILE = 'ta-admaker-v4.12.25.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.52 or later · ix-task-list v1.0.0 · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.3 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -7870,7 +7874,7 @@
     // v2.0.2: every column keeps its scroll position across a re-render (a click on a sidebar draft used to jump the centre back to the top)
     var keep = {}; ['am-left', 'am-main', 'am-right'].forEach(function (k) { var el = document.querySelector('#' + MOUNT_ID + ' .am-col.' + k); keep[k] = el ? el.scrollTop : 0; });
     var v = { start: vStart, read: vRead, clean: vClean, improvewait: vImproveWait, drafts: vPick, make: vPick, pick: vPick, finetune: vMake, tune: vMake, fix: vTune, save: vSave, setup: vSetup, canva: vCanva, check: vCheck, txa: vTxa, picture: vPicture }[S.screen] || vStart;   // v4.12.80: picture   // v4.11.0: the Canva screens   // v3.0.0 · v4.2.0: clean
-    if (S.screen === 'fix' && S.reading) { shell(colh(W.fixing) + '<div class="am-prog"><b>Rebuilding the version from its recipe</b><div class="bar"><i></i></div></div>', '<div class="am-msg"></div><div class="am-grow"></div>' + ghost('startCancel', W.cancel)); return; }
+    if (S.screen === 'fix' && S.reading) { shell(colh(W.fixing) + '<div class="am-prog"><b>Rebuilding the version from its recipe</b><div class="bar"><i></i></div></div>', barHTML('', ghost('startCancel', W.cancel))); return; }   // v4.13.8: the one save rail
     v();
     if (S.sel) asSchedule();   // v4.12.23: autosave
     Object.keys(keep).forEach(function (k) { var el = document.querySelector('#' + MOUNT_ID + ' .am-col.' + k); if (el && keep[k]) el.scrollTop = keep[k]; });
