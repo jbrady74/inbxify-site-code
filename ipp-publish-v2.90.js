@@ -1,4 +1,9 @@
-/* ipp-publish-v2.89.js */
+/* ipp-publish-v2.90.js */
+/* v2.90 (11 Dec 2026, Month Plan S2): THE EDITION LETTERS WORK ON ONE LINE TOO. Jeff typed send-zip-codes in Webflow's
+   one-line box as "07069; 07059 C: 07940; 07928-C002". v2.89 read edition lines only at the start of a line, so that
+   went to every edition. Now a letter followed by a colon ("C:" or "C:07940") starts that edition's list wherever it
+   stands; what comes before any letter applies to every edition. Line breaks and "|" still work. Nothing else changes.
+   HARDCODING: HC-P-PUB89-1 now reads: a single letter and a colon starts an edition's list. */
 /* v2.89 (11 Dec 2026, Month Plan S2; Jeff ruled "build now"): ZIPS PER EDITION. The TITLES-ADMIN field send-zip-codes may
    now hold a line per edition letter, for a title whose editions go to different places (Gardner News):
        A: 07960; 07961
@@ -1032,7 +1037,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '2.89';   // v2.42: FILE is derived from this
+  var VERSION = '2.90';   // v2.42: FILE is derived from this
   var DEFAULT_SEND_TIME = '08:00'; // HC-P-S7-17
   var FILE = 'ipp-publish-v' + VERSION + '.js';
   var MOUNTED = 'data-publish-mounted';
@@ -1211,10 +1216,12 @@
   // v2.89: send-zip-codes, read for this edition. { all: [..], by: { A: [..] } } from the field's text.
   function zipLines(txt) {
     var out = { all: [], by: {} };
-    String(txt || '').split(/[\r\n|]+/).forEach(function (ln) {
-      var m = /^\s*([A-Za-z])\s*:\s*(.*)$/.exec(ln), list = (m ? m[2] : ln).split(/[\s,;]+/).filter(Boolean);
-      if (!list.length) return;
-      if (m) { var L = m[1].toUpperCase(); out.by[L] = (out.by[L] || []).concat(list); } else out.all = out.all.concat(list);
+    var cur = '';                                                          // v2.90: '' = every edition; a "C:" token switches
+    String(txt || '').replace(/([A-Za-z])\s*:/g, ' $1: ').split(/[\s,;|]+/).forEach(function (tk) {
+      if (!tk) return;
+      var m = /^([A-Za-z]):$/.exec(tk);
+      if (m) { cur = m[1].toUpperCase(); if (!out.by[cur]) out.by[cur] = []; return; }
+      if (cur) out.by[cur].push(tk); else out.all.push(tk);
     });
     return out;
   }
