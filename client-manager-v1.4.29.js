@@ -1,5 +1,34 @@
-/* client-manager-v1.4.28.js
+/* client-manager-v1.4.29.js
    ============================================================
+   v1.4.29 (11 Dec 2026, Ad Maker Build S14c · PR 4) — THE CLIENT PAGE'S NEW TABS. Ruled (Jeff, 11 Dec, canvas
+     "Ad Maker S14 · Task list and client page", artboards 2 to 5):
+     · TOP ROW: Overview · Creative · People · Commitments · Performance · History · Account · Billing.
+     · CREATIVE HAS SUB-TABS: Current ads · Proofs · Print ads · Pieces · Brand kit (equal-width buttons under the
+       top row). Current ads is the old Creative tab, minus the Brand kit card that sat on top of it, and minus the
+       "Make one in Studio › Ad Maker" line under an empty shape (Audit E10). Print ads and Pieces moved in unchanged.
+       An old link to #client=<id>&tab=printads|pieces still lands on that sub-tab.
+     · PROOFS (new): every proof not running now, from the client's jobs (ix-sales GET /jobs), one card per job,
+       newest first, with a dark band (job number, shape, rounds, proofs), the column header row (Proof · Picture ·
+       State · Went out on), and the rounds: the current one, then "Earlier rounds". Each proof: its letter (A to D),
+       its picture (the ADS version), its state, the sheet it went out on (ix-sales GET /sheets) and Open job. States
+       (ruled): Sent · waiting for answer · Answered · picked · Answered · changes asked · On hold · saved for later ·
+       Not picked · Earlier round. A proof that is the current ad is left out (it is on Current ads).
+     · BRAND KIT (moved): logo, light logo, phone, website, colours, fonts, area line, social, each with a green
+       check or a red open circle and the missing ones named at the top; click targets beside them with
+       "+ Add a click target". Editing follows the page's rules: Edit opens the fields, a changed one gets the gold
+       edge and its own cancel, and nothing saves until the gold save bar's Save. The record's fields go through
+       Scenario 114 as before; the area line and click targets go to ix-sales POST /kit (v1.3.51). The Account tab
+       no longer repeats these fields (one place per fact).
+     · HISTORY (new, was "Documents"): every sheet sent to the client, newest first (ix-sales GET /sheets): page
+       picture, sheet and job, version (current, or replaced by), sent date and to whom, answers state, Open PDF,
+       Open job. "+ Add a sheet you already sent" opens a small form (kind, job, version, date sent, sent to, PDF
+       link); the sheet is added on Save (POST /sheets).
+     · PERFORMANCE (new slot): the tab is there; the Performance Report chat fills it.
+     · PRINT ADS: "Make ads from this" passes the shapes ticked (Banner · Sidebar · Splash) to
+       IxAdsTab.makeFrom(customer, tile, shapes) (ta-admaker v4.13.0+), one linked job per shape.
+     HARDCODING: HC-P-AMS14c-1 the Creative sub-tab list (CM_SUBS); HC-P-AMS14c-2 the proof state words (PROOF_WORDS);
+     HC-P-CM140-1 (the tab list) changes as above.
+   client-manager-v1.4.28.js
    v1.4.28 (7 Dec 2026, Ad Maker Build S11d) — WEBSITE STATUS ON THE CLIENTS LIST. Asked by Jeff: a Website column with a
      green tick (their website was read) or a red cross (it could not be read: not reached, refused, too slow), "Not read"
      when it has not been tried, and a dash when the record has no website. Hover shows when and why. From ix-sales
@@ -939,7 +968,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var PUBLISHER_NAME = firstCustEl?.dataset?.publisherName || '';
   var PUBLISHER_ID = firstCustEl?.dataset?.publisherId || '';
 
-  var CM_VERSION = '1.4.28';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
+  var CM_VERSION = '1.4.29';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
 
   var CUSTOMERS = [];
   document.querySelectorAll('.customers-wrapper').forEach(function (el) {
@@ -1041,7 +1070,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var dc = 0;
     ALL_FIELDS.forEach(function (f) { if (MODAL.edit[f.s] !== MODAL.orig[f.s]) dc++; });
     if (MODAL.mode === 'add') dc += brandAddCount();   // v1.4.8
-    return dc + stagedCount();
+    return dc + stagedCount() + extraCount();   // v1.4.29: the kit and History
   }
   function shapeStaged(shape) {
     return Object.keys((MODAL && MODAL.approve) || {}).some(function (k) { return k.split('|')[1] === shape; });
@@ -1175,9 +1204,13 @@ document.addEventListener('DOMContentLoaded', function () {
 
   // ══ v1.4.0 · THE CLIENT PAGE ════════════════════════════════════
   var REC_TABS = [                                                  // HC-P-CM140-1
-    { k: 'overview', l: 'Overview' }, { k: 'creative', l: 'Creative' }, { k: 'printads', l: 'Print ads' }, { k: 'pieces', l: 'Pieces' }, { k: 'people', l: 'People' }, { k: 'commitments', l: 'Commitments' },   // v1.4.27: People   // v1.4.16: Print ads · v1.4.21: Pieces
+    { k: 'overview', l: 'Overview' }, { k: 'creative', l: 'Creative' }, { k: 'people', l: 'People' }, { k: 'commitments', l: 'Commitments' }, { k: 'performance', l: 'Performance' }, { k: 'history', l: 'History' },   // v1.4.29   // v1.4.27: People   // v1.4.16: Print ads · v1.4.21: Pieces
     { k: 'account', l: 'Account' }, { k: 'billing', l: 'Billing' }
   ];
+  var CM_SUBS = [                                                   // v1.4.29 · HC-P-AMS14c-1 · Creative's sub-tabs
+    { k: 'current', l: 'Current ads' }, { k: 'proofs', l: 'Proofs' }, { k: 'printads', l: 'Print ads' }, { k: 'pieces', l: 'Pieces' }, { k: 'kit', l: 'Brand kit' }
+  ];
+  function subKey(k) { return CM_SUBS.some(function (t) { return t.k === k; }) ? k : ''; }
   var ACCOUNT_GROUPS = ['who', 'reach', 'logo', 'directory', 'story', 'social', 'system'];
   var SHAPES_ORDER = ['banner', 'sidebar', 'text', 'splash'];
   var SHAPE_NOTE = {
@@ -1359,15 +1392,14 @@ document.addEventListener('DOMContentLoaded', function () {
   }
   function recCreative() {
     var M = MODAL;
-    var brand = GROUPS.find(function (g) { return g.id === 'brand'; });
-    var top = brand ? groupCard(brand) : '';
+    var top = '';   // v1.4.29: the Brand kit has its own sub-tab
     if (!M.ads || M.ads.state === 'loading') return top + '<div class="cm-card">' + emptyLine('Loading the versions\u2026') + '</div>';
     if (M.ads.state === 'error') return top + '<div class="cm-card"><div class="cm-err">' + esc(M.ads.error) + '</div></div>';
     var h = top + portalLine() + '<div class="cm-card">';   // v1.4.14
     SHAPES_ORDER.forEach(function (sh) {
       var f = curField(sh), vs = adVersions(sh), curId = M.edit[f.s];
       h += '<div class="cm-shape"><div><div class="cm-lbl">' + esc(f.l) + '</div></div><div class="cm-vers">';   // v1.4.20: no note
-      if (!vs.length) h += '<div class="cm-ver"><div class="cm-emptybox" style="height:72px">No ' + esc(SHAPE_LABEL[sh]) + ' versions</div><div class="cm-mt">Make one in Studio \u203a Ad Maker.</div></div>';
+      if (!vs.length) h += '<div class="cm-ver"><div class="cm-emptybox" style="height:72px">No ' + esc(SHAPE_LABEL[sh]) + ' versions</div></div>';   // v1.4.29: E10
       // waiting first, then current, then the rest — newest first inside each
       var order = vs.filter(isWaiting).concat(vs.filter(function (v) { return v.id === curId && !isWaiting(v); }), vs.filter(function (v) { return v.id !== curId && !isWaiting(v); }));
       order.forEach(function (v) { h += verCard(v, sh, curId); });
@@ -1452,8 +1484,10 @@ document.addEventListener('DOMContentLoaded', function () {
   }
   function recAccount() {
     var M = MODAL, h = '<div class="cm-grid acct">';
-    GROUPS.forEach(function (g) {
-      if (ACCOUNT_GROUPS.indexOf(g.id) < 0) return;
+    GROUPS.forEach(function (g0) {
+      if (ACCOUNT_GROUPS.indexOf(g0.id) < 0) return;
+      var g = { id: g0.id, label: g0.label, fields: g0.fields.filter(function (f) { return KIT_SLUGS.indexOf(f.s) < 0; }) };   // v1.4.29: on the Brand kit
+      if (!g.fields.length) return;
       var open = !!(M.groupOpen && M.groupOpen[g.id]);
       var dirty = g.fields.some(function (f) { return M.edit[f.s] !== M.orig[f.s]; });
       h += '<div class="cm-card cm-span-6' + (dirty ? ' dirty' : '') + '"><h3>' + esc(g.label) +
@@ -1490,7 +1524,10 @@ document.addEventListener('DOMContentLoaded', function () {
     var items = needsYou();
     var waiting = 0; SHAPES_ORDER.forEach(function (sh) { adVersions(sh).forEach(function (v) { if (isWaiting(v) && !M.approve[v.id + '|' + sh]) waiting++; }); });
     var owed = 0; if (M.sales && M.sales.state === 'ok') M.sales.rows.forEach(function (r) { var b = r.board || {}; owed += (b.due || 0) + (b.missed || 0); });
-    var counts = { creative: waiting, commitments: owed, printads: M.printAdsN || 0, pieces: M.piecesN || 0, people: M.peopleN || 0 };   // v1.4.27   // v1.4.16 · v1.4.21
+    if (M.tab === 'creative' && !M.sub) M.sub = 'current';   // v1.4.29
+    if (M.tab === 'printads' || M.tab === 'pieces') { M.sub = M.tab; M.tab = 'creative'; }   // v1.4.29: an older caller
+    var counts = { creative: waiting, commitments: owed, printads: M.printAdsN || 0, pieces: M.piecesN || 0, people: M.peopleN || 0,
+      current: waiting, proofs: proofCount(M), history: (M.sheets && M.sheets.state === 'ok') ? M.sheets.rows.length : 0 };   // v1.4.29
     var status = M.edit['client-status'] || '';
     var sCls = /^active$/i.test(status) ? 'ok' : (/inactive|paused/i.test(status) ? 'plain' : 'warn');
     var cat = refName('majors', M.edit['major-category']) || '';
@@ -1510,8 +1547,19 @@ document.addEventListener('DOMContentLoaded', function () {
       h += '<button class="cm-tab' + (M.tab === t.k ? ' on' : '') + '" onclick="cmTab(\'' + t.k + '\')">' + esc(t.l) +
            (counts[t.k] ? '<span class="cm-ct">' + counts[t.k] + '</span>' : '') + '</button>';
     });
-    h += '</div><div class="cm-pane">';
-    h += M.tab === 'people' ? '<div id="cm-people">' + (window.IxPeople ? '' : '<p class="cm-muted">ix-people v1.0.0 is not on this page, so the people cannot be shown.</p>') + '</div>' : M.tab === 'pieces' ? '<div id="cm-pieces">' + (window.IxPieces ? '' : '<p class="cm-muted">ix-pieces v1.0.0 is not on this page, so the pieces cannot be shown.</p>') + '</div>' : M.tab === 'printads' ? '<div id="cm-printads">' + (window.IxPrintAds ? '' : '<p class="cm-muted">ix-print-ads v1.0.0 is not on this page, so the print ads cannot be shown.</p>') + '</div>' : M.tab === 'creative' ? recCreative() : M.tab === 'commitments' ? recCommitments() : M.tab === 'account' ? recAccount() : M.tab === 'billing' ? recBilling() : recOverview();
+    h += '</div>';
+    if (M.tab === 'creative') {                                       // v1.4.29: Creative's sub-tabs
+      h += '<div class="cm-subtabs">';
+      CM_SUBS.forEach(function (t) {
+        h += '<button type="button" class="cm-subtab' + (M.sub === t.k ? ' on' : '') + '" data-sub="' + t.k + '" onclick="cmSub(\'' + t.k + '\')">' + esc(t.l) +
+             (t.k !== 'current' && counts[t.k] ? '<span class="cm-ct">' + counts[t.k] + '</span>' : '') + '</button>';
+      });
+      h += '</div>';
+    }
+    h += '<div class="cm-pane">';
+    var paneKey = M.tab === 'creative' ? (M.sub === 'current' ? 'creative' : M.sub) : M.tab;   // v1.4.29
+    h += paneKey === 'proofs' ? recProofs() : paneKey === 'kit' ? recKit() : paneKey === 'history' ? recHistory() : paneKey === 'performance' ? recPerformance() :
+      paneKey === 'people' ? '<div id="cm-people">' + (window.IxPeople ? '' : '<p class="cm-muted">ix-people v1.0.0 is not on this page, so the people cannot be shown.</p>') + '</div>' : paneKey === 'pieces' ? '<div id="cm-pieces">' + (window.IxPieces ? '' : '<p class="cm-muted">ix-pieces v1.0.0 is not on this page, so the pieces cannot be shown.</p>') + '</div>' : paneKey === 'printads' ? '<div id="cm-printads">' + (window.IxPrintAds ? '' : '<p class="cm-muted">ix-print-ads v1.0.0 is not on this page, so the print ads cannot be shown.</p>') + '</div>' : paneKey === 'creative' ? recCreative() : paneKey === 'commitments' ? recCommitments() : paneKey === 'account' ? recAccount() : paneKey === 'billing' ? recBilling() : recOverview();
     h += '</div>';
 
     h += '<div class="asm-save-bar cm-save' + (dc > 0 ? ' has-changes' : '') + '"><div class="cm-mf-l">';
@@ -1523,10 +1571,12 @@ document.addEventListener('DOMContentLoaded', function () {
     h += '</div></div></div>';
     mount.innerHTML = h;
     if (M.tab === 'commitments') drawCommitments(); else if (CM_TABLE) { try { CM_TSTATE = CM_TABLE.state(); } catch (e) {} CM_TABLE.destroy(); CM_TABLE = null; }   // v1.4.15
-    if (M.tab === 'printads' && window.IxPrintAds) drawPrintAds(M);   // v1.4.16
-    if (M.tab === 'people' && window.IxPeople) drawPeople(M);   // v1.4.27
+    if (paneKey === 'printads' && window.IxPrintAds) drawPrintAds(M);   // v1.4.16 · v1.4.29 paneKey
+    if ((M.tab === 'creative' || paneKey === 'history') && M.custId) { loadJobs(M); loadSheets(M); }   // v1.4.29: Proofs' count, History
+    if (paneKey === 'kit' && M.custId) loadKit(M);                     // v1.4.29
+    if (paneKey === 'people' && window.IxPeople) drawPeople(M);   // v1.4.27
     if (window.IxPeople && M.peopleN == null && M.custId) { M.peopleN = 0; window.IxPeople.tab.count(M.custId).then(function (n) { if (MODAL === M && n !== M.peopleN) { M.peopleN = n; renderModal(); } }); }   // v1.4.27: the tab's count
-    if (M.tab === 'pieces' && window.IxPieces) drawPieces(M);   // v1.4.21
+    if (paneKey === 'pieces' && window.IxPieces) drawPieces(M);   // v1.4.21 · v1.4.29 paneKey
     else if (window.IxPieces && M.piecesN == null && M.custId) { M.piecesN = 0; window.IxPieces.tab.count(M.custId).then(function (n) { if (MODAL === M && n !== M.piecesN) { M.piecesN = n; renderModal(); } }); }   // v1.4.21: the tab's count
   }
   // v1.4.16 · the Print ads tab (ix-print-ads draws it; this page gives it the customer and the two hand-offs)
@@ -1535,10 +1585,10 @@ document.addEventListener('DOMContentLoaded', function () {
     window.IxPrintAds.tab.mount(el, {
       customerId: M.custId,
       onCount: function (n) { if (MODAL !== M) return; var was = M.printAdsN; M.printAdsN = n; if (was !== n) { renderModal(); } },
-      onMake: function (custId, tileId) {
-        if (!window.IxAdsTab || !window.IxAdsTab.makeFrom) { alertLine('Ad Maker v4.12.44 is not on this page, so it cannot be opened from here.'); return; }
+      onMake: function (custId, tileId, shapes) {                    // v1.4.29: the shapes ticked (Banner · Sidebar · Splash)
+        if (!window.IxAdsTab || !window.IxAdsTab.makeFrom) { alertLine('Ad Maker v4.13.0 is not on this page, so it cannot be opened from here.'); return; }
         if (window.cmCloseModal) window.cmCloseModal();
-        window.IxAdsTab.makeFrom(custId, tileId);
+        window.IxAdsTab.makeFrom(custId, tileId, Array.isArray(shapes) && shapes.length ? shapes : undefined);
       }
     });
   }
@@ -1552,7 +1602,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var put = { 'brand-color-main': main, 'brand-color-accent': accent || M.orig['brand-color-accent'] || '', 'brand-color-evidence': String(ev || '').slice(0, 300) };
         var rec = CUSTOMERS.find(function (x) { return x.id === M.custId; });
         Object.keys(put).forEach(function (k) { if (M.edit[k] === M.orig[k]) M.edit[k] = put[k]; M.orig[k] = put[k]; if (rec) rec[k] = put[k]; }); }); },
-      onCount: function (n) { if (MODAL !== M) return; var was = M.piecesN; M.piecesN = n; if (was !== n) { var keep = document.getElementById('cm-pieces'); if (keep) { var tabs = mount.querySelectorAll('.cm-tab'); tabs.forEach(function (b) { if (/^Pieces/.test(b.textContent)) b.innerHTML = 'Pieces' + (n ? '<span class="cm-ct">' + n + '</span>' : ''); }); } } } });
+      onCount: function (n) { if (MODAL !== M) return; var was = M.piecesN; M.piecesN = n; if (was !== n) { var keep = document.getElementById('cm-pieces'); if (keep) { var tabs = mount.querySelectorAll('.cm-tab, .cm-subtab'); tabs.forEach(function (b) { if (/^Pieces/.test(b.textContent)) b.innerHTML = 'Pieces' + (n ? '<span class="cm-ct">' + n + '</span>' : ''); }); } } } });
   }
   // v1.4.27 · the People tab (ix-people draws it)
   function drawPeople(M) {
@@ -1561,6 +1611,319 @@ document.addEventListener('DOMContentLoaded', function () {
       onCount: function (n) { if (MODAL !== M) return; var was = M.peopleN; M.peopleN = n; if (was !== n) { var tabs = mount.querySelectorAll('.cm-tab'); tabs.forEach(function (b) { if (/^People/.test(b.textContent)) b.innerHTML = 'People' + (n ? '<span class="cm-ct">' + n + '</span>' : ''); }); } } });
     M.personSel = '';
   }
+  // ══ v1.4.29 · PROOFS, BRAND KIT, HISTORY, PERFORMANCE (Ad Maker Build S14c · PR 4) ══════════
+  // ix-sales (TA_CONFIG.salesUrl) with the page's staff login: the job record's /jobs, /sheets and /kit (v1.3.51+).
+  function salesApi(path, opts) {
+    opts = opts || {};
+    if (!CFG.salesUrl) return Promise.reject(new Error('TA_CONFIG.salesUrl is not set, so ix-sales cannot be asked.'));
+    if (!PUBLISHER_ID) return Promise.reject(new Error('The page names no publisher, so ix-sales cannot be asked.'));
+    return memberToken().then(function (tok) {
+      if (!tok) throw new Error('No Memberstack login on this page, so ix-sales cannot be asked.');
+      var init = { method: opts.method || 'GET', headers: { Authorization: 'Bearer ' + tok }, cache: 'no-store' };
+      if (opts.body) { init.headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(opts.body); }
+      return fetch(CFG.salesUrl + path, init);
+    }).then(function (r) { return r.json().catch(function () { return { ok: false, error: 'HTTP ' + r.status }; }); })
+      .then(function (j) { if (!j || j.ok !== true) throw new Error((j && j.error) || 'ix-sales did not answer.'); return j; });
+  }
+  function q(o) { return Object.keys(o).map(function (k) { return k + '=' + encodeURIComponent(o[k]); }).join('&'); }
+  function paneRepaint(M) { if (MODAL === M) repaintKeepScroll(); }
+  function dayOf(s) { if (!s) return ''; var d = new Date(s); return isNaN(d) ? String(s).slice(0, 10) : d.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }); }
+
+  // ── the client's jobs and sheets, read once per opening (Refresh reads again) ──
+  function loadJobs(M, again) {
+    if (!again && M.jobs && M.jobs.state !== 'error') return;
+    M.jobs = { state: 'loading' };
+    salesApi('/jobs?' + q({ publisher: PUBLISHER_ID, customer: M.custId }))
+      .then(function (j) { M.jobs = { state: 'ok', rows: j.jobs || [] }; }, function (e) { M.jobs = { state: 'error', error: e.message }; })
+      .then(function () { paneRepaint(M); });
+  }
+  function loadSheets(M, again) {
+    if (!again && M.sheets && M.sheets.state !== 'error') return;
+    M.sheets = { state: 'loading' };
+    salesApi('/sheets?' + q({ publisher: PUBLISHER_ID, customer: M.custId }))
+      .then(function (j) { M.sheets = { state: 'ok', rows: j.sheets || [] }; }, function (e) { M.sheets = { state: 'error', error: e.message }; })
+      .then(function () { paneRepaint(M); });
+  }
+  window.cmRefreshWork = function () { if (!MODAL) return; loadJobs(MODAL, true); loadSheets(MODAL, true); };
+
+  // ── PROOFS ──
+  var PROOF_WORDS = {                                                // HC-P-AMS14c-2 · ruled 11 Dec
+    waiting: 'Sent · waiting for answer', picked: 'Answered · picked', changes: 'Answered · changes asked',
+    hold: 'On hold · saved for later', notpicked: 'Not picked', earlier: 'Earlier round'
+  };
+  var PROOF_PILL = { waiting: 'blue', picked: 'ok', changes: 'warn', hold: 'amber', notpicked: 'plain', earlier: 'plain' };
+  // Where one proof stands: its place on the job, then its ADS row's approval. A proof that is the current ad is left out.
+  function proofState(p, job) {
+    if (p.state === 'earlier') return 'earlier';
+    if (p.state === 'hold') return 'hold';
+    var cur = curField(job.shape), curId = cur ? MODAL.orig[cur.s] : '';
+    if (p.ad_id && p.ad_id === curId) return '';
+    var v = p.ad_id ? adById(job.shape, p.ad_id) : null, ap = String((v && v.approval) || '').trim().toLowerCase();
+    if (ap === 'sent back') return 'changes';
+    if (ap === 'not approved') return 'notpicked';
+    if (ap === 'approved' || (v && v.selectable)) return 'picked';
+    return 'waiting';
+  }
+  function proofsOf(job) {
+    return (job.proofs || []).filter(function (p) { return p && (p.ad_id || p.state === 'hold'); })
+      .map(function (p) { return { p: p, st: proofState(p, job) }; }).filter(function (x) { return !!x.st; });
+  }
+  function proofCount(M) {
+    if (!M.jobs || M.jobs.state !== 'ok' || !M.ads || M.ads.state !== 'ok') return 0;
+    return M.jobs.rows.reduce(function (n, j) { return n + proofsOf(j).length; }, 0);
+  }
+  function proofSheets(job) {                                        // the proof sheets sent for this job, newest first
+    var rows = (MODAL.sheets && MODAL.sheets.state === 'ok') ? MODAL.sheets.rows : [];
+    return rows.filter(function (s) { return s.job_id === job.id && s.kind === 'proofs'; });
+  }
+  function sheetLine(s) {
+    if (!s) return '<span class="cm-quiet">No sheet recorded · add it on History</span>';
+    return '<span class="cm-pf-sheet"><span>Ad proofs · ' + esc(s.version || 'v1.0') + '</span><span class="cm-quiet">' +
+      esc(dayOf(s.sent_at) || 'date not recorded') + (s.sent_to ? ' · to ' + esc(s.sent_to) : '') + '</span></span>';
+  }
+  function proofRow(x, job, sheet) {
+    var p = x.p, v = p.ad_id ? adById(job.shape, p.ad_id) : null, old = x.st === 'earlier';
+    var thumb = v ? (adThumb(v, job.shape) || '<div class="cm-emptybox">No picture</div>')
+      : '<div class="cm-emptybox">' + (p.state === 'hold' ? 'Held in Canva' + (p.page ? ' · page ' + esc(p.page) : '') : 'Not found') + '</div>';
+    var open = p.ad_id ? '<button type="button" class="cm-lk" onclick="cmOpenProofJob(\'' + esc(p.ad_id) + '\')">Open job</button>' : '<span></span>';
+    return '<div class="cm-pf-row' + (old ? ' old' : '') + '"><span class="cm-pf-letter">' + esc(p.letter || '–') + '</span>' +
+      '<div class="cm-pf-pic">' + thumb + '</div>' +
+      '<span><span class="cm-chip ' + PROOF_PILL[x.st] + '">' + esc(PROOF_WORDS[x.st]) + '</span></span>' +
+      sheetLine(sheet) + '<span class="cm-pf-open">' + open + '</span></div>';
+  }
+  function recProofs() {
+    var M = MODAL;
+    var head = '<div class="cm-pane-intro"><span>Every proof not running now: sent, on hold, answered and earlier rounds. Each job is its own table, newest job first. What runs now is on Current ads.</span>' +
+      '<button type="button" class="cm-lk" onclick="cmRefreshWork()">Refresh</button></div>';
+    if (!M.jobs || M.jobs.state === 'loading' || !M.ads || M.ads.state === 'loading') return head + '<div class="cm-card">' + emptyLine('Reading this client’s jobs…') + '</div>';
+    if (M.jobs.state === 'error') return head + '<div class="cm-card"><div class="cm-err">' + esc(M.jobs.error) + '</div></div>';
+    if (M.ads.state === 'error') return head + '<div class="cm-card"><div class="cm-err">' + esc(M.ads.error) + '</div></div>';
+    var h = head, any = false;
+    M.jobs.rows.forEach(function (job) {
+      var xs = proofsOf(job); if (!xs.length) return; any = true;
+      var now = xs.filter(function (x) { return x.st !== 'earlier'; }), before = xs.filter(function (x) { return x.st === 'earlier'; });
+      var sh = proofSheets(job), cur = sh.filter(function (s) { return !s.replaced_by; })[0] || null, prev = sh.filter(function (s) { return s !== cur; })[0] || null;
+      var rounds = (now.length ? 1 : 0) + (before.length ? 1 : 0);
+      h += '<div class="cm-pf-job"><div class="cm-pf-band"><h2>' + esc(job.job_no || 'Job') + '</h2><span>' +
+        esc(cap(SHAPE_LABEL[job.shape] || job.shape)) + ' · ' + rounds + ' round' + (rounds === 1 ? '' : 's') + ' · ' + xs.length + ' proof' + (xs.length === 1 ? '' : 's') + '</span></div>';
+      h += '<div class="cm-pf-row cm-pf-hd"><span class="cm-cap">Proof</span><span class="cm-cap">Picture</span><span class="cm-cap">State</span><span class="cm-cap">Went out on</span><span></span></div>';
+      if (now.length) {
+        h += '<div class="cm-pf-round">Latest round' + (cur && cur.sent_at ? ' · sent ' + esc(dayOf(cur.sent_at)) : '') + '</div>';
+        now.forEach(function (x) { h += proofRow(x, job, cur); });
+      }
+      if (before.length) {
+        h += '<div class="cm-pf-round">Earlier rounds' + (prev && prev.sent_at ? ' · last sent ' + esc(dayOf(prev.sent_at)) : '') + '</div>';
+        before.forEach(function (x) { h += proofRow(x, job, prev); });
+      }
+      h += '</div>';
+    });
+    if (!any) h += '<div class="cm-card">' + emptyLine('No proofs waiting, on hold or from earlier rounds. Proofs appear here once Ad Maker saves them to a job.') + '</div>';
+    return h;
+  }
+  function cap(s) { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); }
+  window.cmOpenProofJob = function (adId) {
+    if (!window.TaAdMaker || !window.TaAdMaker.openAd) { alertLine('Ad Maker is not on this page, so the job cannot be opened from here.'); return; }
+    if (dirtyCount()) { cmToast('Save or cancel your changes first, then open the job.', 'err'); return; }
+    if (window.cmCloseModal) window.cmCloseModal();
+    window.TaAdMaker.openAd(adId);
+  };
+
+  // ── BRAND KIT ──
+  var KIT_SLUGS = ['logo-link', 'logo-link-light', 'business-phone', 'business-website', 'brand-color-main', 'brand-color-accent', 'brand-font-heading', 'brand-font-body', 'facebook', 'instagram'];
+  function kitGroup() { return { id: 'kit', label: 'Brand kit', fields: KIT_SLUGS.map(fieldOf).filter(Boolean) }; }
+  var CLICK_WORDS = { form: 'Opens a form', page: 'Opens a page', call: 'Calls', email: 'Emails' };   // ix-sales JOB.clickActions
+  function loadKit(M, again) {
+    if (!again && M.kit && (M.kit.state === 'ok' || M.kit.req)) return;
+    var keepEdit = M.kit && M.kit.edit;
+    M.kit = { state: 'loading', req: true, edit: keepEdit || null };
+    salesApi('/kit?' + q({ publisher: PUBLISHER_ID, customer: M.custId }))
+      .then(function (j) { M.kit = { state: 'ok', area: (j.kit && j.kit.areaLine) || '', targets: (j.kit && j.kit.clickTargets) || [], edit: keepEdit || null }; },
+            function (e) { M.kit = { state: 'error', error: e.message, edit: keepEdit || null }; })
+      .then(function () { paneRepaint(M); });
+  }
+  function kitEdit(M) {                                              // staged kit changes: area line, new and removed targets
+    if (!M.kit) M.kit = { state: 'loading' };
+    if (!M.kit.edit) M.kit.edit = { area: null, adds: [], removes: [] };
+    return M.kit.edit;
+  }
+  function kitDirty(M) {
+    var e = M.kit && M.kit.edit; if (!e) return 0;
+    return (e.area != null && e.area !== (M.kit.area || '') ? 1 : 0) + e.adds.filter(function (a) { return a.target.trim(); }).length + e.removes.length;
+  }
+  function kitVal(slug) { return String((MODAL.edit[slug] == null ? '' : MODAL.edit[slug])).trim(); }
+  var DONE_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" role="img" aria-label="Done"><circle cx="12" cy="12" r="11" fill="#0F5C3F"/><path d="M7 12.5l3.2 3.2L17 9" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var MISS_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" role="img" aria-label="Missing"><circle cx="12" cy="12" r="9.5" fill="none" stroke="#C2271A" stroke-width="2.4"/></svg>';
+  function kitItems(M) {
+    var e = M.kit && M.kit.edit, area = e && e.area != null ? e.area : ((M.kit && M.kit.area) || '');
+    var swatch = function (s) { var v = kitVal(s); return /^#[0-9A-F]{6}$/i.test(v) ? '<i class="cm-bsw" style="' + brandSw(v) + '"></i> ' + esc(v) : ''; };
+    var logo = function (s) { var v = kitVal(s); return /^https?:\/\//i.test(v) ? '<img class="cm-logo-read" src="' + esc(v) + '" alt="" style="background:repeating-conic-gradient(#E8E3D6 0% 25%,#fff 0% 50%) 50%/12px 12px">' : ''; };
+    var social = ['facebook', 'instagram'].filter(function (s) { return kitVal(s); }).map(function (s) { return esc(fieldOf(s) ? fieldOf(s).l : s); }).join(' · ');
+    return [
+      { k: 'logo', l: 'Logo', ok: !!kitVal('logo-link'), show: logo('logo-link'), miss: 'Missing' },
+      { k: 'logoLight', l: 'Light logo', ok: !!kitVal('logo-link-light'), show: logo('logo-link-light'), miss: 'Missing · for dark panels' },
+      { k: 'phone', l: 'Phone', ok: !!kitVal('business-phone'), show: esc(kitVal('business-phone')), miss: 'Missing' },
+      { k: 'website', l: 'Website', ok: !!kitVal('business-website'), show: esc(kitVal('business-website').replace(/^https?:\/\/(www\.)?/i, '')), miss: 'Missing' },
+      { k: 'colours', l: 'Colours', ok: !!kitVal('brand-color-main'), show: swatch('brand-color-main') + (kitVal('brand-color-accent') ? ' &nbsp; ' + swatch('brand-color-accent') : ''), miss: 'Missing' },
+      { k: 'fonts', l: 'Fonts', ok: !!(kitVal('brand-font-heading') && kitVal('brand-font-body')), show: esc(kitVal('brand-font-heading')) + (kitVal('brand-font-body') ? ' / ' + esc(kitVal('brand-font-body')) : ''), miss: 'Missing · heading and body' },
+      { k: 'area', l: 'Area line', ok: !!area.trim(), show: esc(area), miss: 'Missing', dirty: !!(e && e.area != null && e.area !== ((M.kit && M.kit.area) || '')) },
+      { k: 'social', l: 'Social', ok: true, optional: true, show: social || '<span class="cm-quiet">None on record</span>' }
+    ];
+  }
+  function recKit() {
+    var M = MODAL, g = kitGroup(), open = !!(M.groupOpen && M.groupOpen.kit), e = M.kit && M.kit.edit;
+    var dirtyRec = g.fields.some(function (f) { return M.edit[f.s] !== M.orig[f.s]; });
+    var items = kitItems(M), missing = items.filter(function (i) { return !i.ok && !i.optional; });
+    var h = '<div class="cm-kit"><section class="cm-card' + (dirtyRec || (e && e.area != null && e.area !== (M.kit.area || '')) ? ' dirty' : '') + '">';
+    h += '<h3>Brand kit <span class="cm-quiet" style="font-weight:400;text-transform:none;letter-spacing:0">Every ad uses this. Nothing is picked each time.</span>' +
+         '<button class="cm-lk" onclick="cmEditGroup(\'kit\')">' + (open ? 'Done' : 'Edit') + '</button></h3>';
+    if (missing.length) h += '<p class="cm-kit-miss">' + missing.length + ' missing: ' + missing.map(function (i) { return esc(i.l); }).join(', ') + '. They show on every brief until filled.</p>';
+    if (open) {
+      h += '<div class="cm-gr">';
+      g.fields.forEach(function (f) { h += renderField(f, false); });
+      var areaNow = e && e.area != null ? e.area : ((M.kit && M.kit.area) || ''), areaDirty = !!(e && e.area != null && e.area !== ((M.kit && M.kit.area) || ''));
+      h += '<div class="cm-gi cm-w6' + (areaDirty ? ' cm-dirty' : '') + '"><div class="cm-gi-d ' + (areaNow.trim() ? 'cm-gi-ok' : 'cm-gi-mt') + '"></div><span class="cm-gi-l">Area line</span>' +
+           '<div class="cm-gi-e"><input class="cm-ei" type="text" maxlength="80" value="' + esc(areaNow) + '" placeholder="e.g. Northern &amp; Central NJ" oninput="cmKitArea(this.value)">' +
+           (areaDirty ? '<button class="cm-cancel-lk" onclick="cmKitArea(null)">cancel</button>' : '') + '</div></div>';
+      h += '</div>';
+    } else {
+      if (!M.kit || M.kit.state === 'loading') h += emptyLine('Reading the area line and click targets…');
+      else if (M.kit.state === 'error') h += '<div class="cm-err">' + esc(M.kit.error) + '</div>';
+      items.forEach(function (i) {
+        var chg = i.dirty || (i.k === 'logo' && M.edit['logo-link'] !== M.orig['logo-link']) || (i.k === 'logoLight' && M.edit['logo-link-light'] !== M.orig['logo-link-light']);
+        h += '<div class="cm-kit-row' + (chg ? ' chg' : '') + '">' + (i.ok ? DONE_SVG : MISS_SVG) + '<span class="cm-cap">' + esc(i.l) + '</span><span>' +
+             (i.ok ? i.show : '<span class="cm-kit-red">' + esc(i.miss) + '</span>') + '</span></div>';
+      });
+    }
+    h += '</section>';
+    // click targets
+    h += '<section class="cm-card"><h3>Click targets<button class="cm-lk" onclick="cmKitAddTarget()">+ Add a click target</button></h3>' +
+         '<p class="cm-quiet" style="margin:0 0 10px">Where a click on an ad can go. The brief offers these; the proof sheet asks the client to confirm.</p>';
+    if (M.kit && M.kit.state === 'ok') {
+      var rm = (e && e.removes) || [];
+      if (!M.kit.targets.length && !(e && e.adds.length)) h += emptyLine('None yet.');
+      M.kit.targets.forEach(function (t) {
+        var gone = rm.indexOf(t.id) >= 0;
+        h += '<div class="cm-ct-row' + (gone ? ' gone' : '') + '"><div class="cm-ct-pic">' + (t.picture_url ? '<img src="' + esc(t.picture_url) + '" alt="">' : esc(t.action === 'call' ? 'phone call' : t.action === 'email' ? 'email' : 'page')) + '</div>' +
+             '<div class="cm-ct-txt"><b>' + esc(CLICK_WORDS[t.action] || t.action) + (t.label ? ' · “' + esc(t.label) + '”' : '') + '</b><span>' + esc(t.target) + '</span>' +
+             '<span class="cm-quiet">' + (t.confirmed_at ? 'Confirmed' + (t.confirmed_by ? ' by ' + esc(t.confirmed_by) : '') + ' · ' + esc(dayOf(t.confirmed_at)) : 'Not confirmed') + '</span></div>' +
+             '<button class="cm-lk" onclick="cmKitRemoveTarget(\'' + esc(t.id) + '\')">' + (gone ? 'Keep' : 'Remove') + '</button></div>';
+      });
+      ((e && e.adds) || []).forEach(function (a, i) {
+        h += '<div class="cm-ct-row chg"><div class="cm-ct-form">' +
+             '<select class="cm-esel" onchange="cmKitTarget(' + i + ',\'action\',this.value)">' + Object.keys(CLICK_WORDS).map(function (k) { return '<option value="' + k + '"' + (a.action === k ? ' selected' : '') + '>' + esc(CLICK_WORDS[k]) + '</option>'; }).join('') + '</select>' +
+             '<input class="cm-ei" type="text" placeholder="Address, phone or email" value="' + esc(a.target) + '" oninput="cmKitTarget(' + i + ',\'target\',this.value)">' +
+             '<input class="cm-ei" type="text" placeholder="Button words (optional)" value="' + esc(a.label) + '" oninput="cmKitTarget(' + i + ',\'label\',this.value)">' +
+             '<span class="cm-ct-form-r"><label class="cm-quiet"><input type="checkbox"' + (a.confirmed ? ' checked' : '') + ' onchange="cmKitTarget(' + i + ',\'confirmed\',this.checked)"> The client confirmed this</label>' +
+             '<button class="cm-cancel-lk" onclick="cmKitTarget(' + i + ',\'drop\')">cancel</button></span></div></div>';
+      });
+    }
+    h += '</section></div>';
+    return h;
+  }
+  window.cmKitArea = function (v) { if (!MODAL) return; var e = kitEdit(MODAL); e.area = v; if (v == null) repaintKeepScroll(); else { updateSaveBar(); } };
+  window.cmKitAddTarget = function () { if (!MODAL) return; kitEdit(MODAL).adds.push({ action: 'page', target: '', label: '', confirmed: false }); repaintKeepScroll(); };
+  window.cmKitTarget = function (i, k, v) {
+    if (!MODAL) return; var e = kitEdit(MODAL), a = e.adds[i]; if (!a) return;
+    if (k === 'drop') { e.adds.splice(i, 1); repaintKeepScroll(); return; }
+    a[k] = v; if (k === 'action' || k === 'confirmed') repaintKeepScroll(); else updateSaveBar();
+  };
+  window.cmKitRemoveTarget = function (id) { if (!MODAL) return; var e = kitEdit(MODAL), i = e.removes.indexOf(id); if (i >= 0) e.removes.splice(i, 1); else e.removes.push(id); repaintKeepScroll(); };
+
+  // ── HISTORY ──
+  var SHEET_WORDS = { proofs: 'Ad proofs', will_run: 'What will run', report: 'Performance report' };   // ix-sales JOB.sheetKinds
+  var ANSWER_WORDS = { waiting: 'Waiting for answers', answered: 'Answered, publisher to authorize', authorized: 'Authorized' };
+  function recHistory() {
+    var M = MODAL;
+    var h = '<div class="cm-pane-intro"><span>Everything sent to this client, newest first: ad proofs, What will run, performance reports.</span>' +
+      (M.histAdd ? '' : '<button type="button" class="cm-pbtn ghost" onclick="cmHistAdd()">+ Add a sheet you already sent</button>') + '</div>';
+    if (M.histAdd) h += histForm(M);
+    if (!M.sheets || M.sheets.state === 'loading') return h + '<div class="cm-card">' + emptyLine('Reading what was sent…') + '</div>';
+    if (M.sheets.state === 'error') return h + '<div class="cm-card"><div class="cm-err">' + esc(M.sheets.error) + '</div></div>';
+    var jobs = (M.jobs && M.jobs.state === 'ok') ? M.jobs.rows : [], jobNo = function (id) { var j = jobs.find(function (x) { return x.id === id; }); return j ? j.job_no : ''; };
+    var byId = {}; M.sheets.rows.forEach(function (s) { byId[s.id] = s; });
+    h += '<div class="cm-card cm-hist"><div class="cm-hs-row cm-hs-hd"><span></span><span class="cm-cap">Sheet</span><span class="cm-cap">Version</span><span class="cm-cap">Sent</span><span class="cm-cap">Answers</span><span></span></div>';
+    if (!M.sheets.rows.length) h += '<div class="cm-hs-row">' + emptyLine('Nothing sent yet, or nothing recorded. Add a sheet you already sent above.') + '</div>';
+    M.sheets.rows.forEach(function (s) {
+      var no = jobNo(s.job_id), old = !!s.replaced_by, rb = old ? byId[s.replaced_by] : null;
+      h += '<div class="cm-hs-row' + (old ? ' old' : '') + '"><div class="cm-hs-pic">' + (s.thumb_url ? '<img src="' + esc(s.thumb_url) + '" alt="">' : 'page 1') + '</div>' +
+        '<span class="cm-hs-name"><b>' + esc(SHEET_WORDS[s.kind] || s.kind) + (no ? ' · ' + esc(no) : '') + '</b>' + (s.period ? '<span class="cm-quiet">' + esc(s.period) + '</span>' : '') + '</span>' +
+        '<span class="cm-hs-ver"><b>' + esc(s.version || '') + '</b>' + (old ? '<span class="cm-quiet">Replaced by ' + esc((rb && rb.version) || 'a later version') + '</span>' : '<span class="cm-chip ok">Current</span>') + '</span>' +
+        '<span class="cm-hs-sent"><span>' + esc(dayOf(s.sent_at) || 'date not recorded') + '</span>' + (s.sent_to ? '<span class="cm-quiet">to ' + esc(s.sent_to) + '</span>' : '') + '</span>' +
+        '<span>' + (s.kind === 'report' ? '<span class="cm-quiet">—</span>' : '<span class="cm-chip ' + (s.answers === 'authorized' ? 'ok' : old ? 'plain' : 'wait') + '">' + esc(old && s.answers === 'waiting' ? 'Replaced, not answered' : (ANSWER_WORDS[s.answers] || 'Waiting for answers')) + '</span>') + '</span>' +
+        '<span class="cm-hs-act"><a class="cm-pbtn ghost" href="' + esc(s.pdf_url) + '" target="_blank" rel="noopener">Open PDF</a>' +
+        (histJobAd(jobs, s.job_id) ? '<button type="button" class="cm-lk" onclick="cmOpenProofJob(\'' + esc(histJobAd(jobs, s.job_id)) + '\')">Open job ' + esc(no) + '</button>' : '') + '</span></div>';
+    });
+    return h + '</div>';
+  }
+  function histJobAd(jobs, id) { var j = id && jobs.find(function (x) { return x.id === id; }); var p = j && (j.proofs || []).filter(function (x) { return x && x.ad_id; })[0]; return p ? p.ad_id : ''; }
+  function histForm(M) {
+    var a = M.histAdd, jobs = (M.jobs && M.jobs.state === 'ok') ? M.jobs.rows : [];
+    var opt = function (v, l, cur) { return '<option value="' + esc(v) + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + esc(l) + '</option>'; };
+    var box = function (w, label, has, inner) { return '<div class="cm-gi cm-w' + w + '"><div class="cm-gi-d ' + (has ? 'cm-gi-ok' : 'cm-gi-mt') + '"></div><span class="cm-gi-l">' + label + '</span><div class="cm-gi-e">' + inner + '</div></div>'; };
+    var h = '<div class="cm-card dirty cm-hist-add"><h3>Add a sheet you already sent<button class="cm-cancel-lk" onclick="cmHistAdd(null)">cancel</button></h3><div class="cm-gr">';
+    h += box(2, 'Kind', true, '<select class="cm-esel" onchange="cmHistSet(\'kind\',this.value)">' + Object.keys(SHEET_WORDS).map(function (k) { return opt(k, SHEET_WORDS[k], a.kind); }).join('') + '</select>');
+    h += box(2, 'Job', !!a.job, '<select class="cm-esel" onchange="cmHistSet(\'job\',this.value)">' + opt('', 'No job', a.job) + jobs.map(function (j) { return opt(j.id, j.job_no + ' \u00b7 ' + (SHAPE_LABEL[j.shape] || j.shape), a.job); }).join('') + '</select>');
+    h += box(2, 'Version', !!a.version, '<input class="cm-ei" type="text" value="' + esc(a.version) + '" placeholder="v1.0" oninput="cmHistSet(\'version\',this.value,1)">');
+    h += box(2, 'Date sent', !!a.sentAt, '<input class="cm-ei" type="date" value="' + esc(a.sentAt) + '" onchange="cmHistSet(\'sentAt\',this.value)">');
+    h += box(4, 'Sent to', !!a.sentTo, '<input class="cm-ei" type="text" value="' + esc(a.sentTo) + '" placeholder="e.g. Doug Drohan, to pass on" oninput="cmHistSet(\'sentTo\',this.value,1)">');
+    h += box(6, 'Link to the PDF (https)', histReady(a), '<input class="cm-ei" type="text" inputmode="url" value="' + esc(a.pdfUrl) + '" placeholder="https://ucarecdn.com/\u2026/2026-12-08 Client BA-046 Ad proofs v1.0.pdf" oninput="cmHistSet(\'pdfUrl\',this.value,1)">');
+    if (a.pdfUrl && !/^https:\/\//.test(a.pdfUrl)) h += '<div class="cm-w6 cm-err">The link must start with https:// to be saved.</div>';
+    return h + '</div><p class="cm-quiet" style="margin:8px 0 0">Added when you press Save.</p></div>';
+  }
+  window.cmHistAdd = function (off) {
+    if (!MODAL) return;
+    MODAL.histAdd = off === null ? null : { kind: 'proofs', job: '', version: 'v1.0', sentAt: '', sentTo: '', pdfUrl: '' };
+    if (MODAL.histAdd && (!MODAL.jobs || MODAL.jobs.state === 'error')) loadJobs(MODAL, true);
+    repaintKeepScroll();
+  };
+  window.cmHistSet = function (k, v, quiet) { if (!MODAL || !MODAL.histAdd) return; MODAL.histAdd[k] = v; if (quiet) updateSaveBar(); else repaintKeepScroll(); };
+  function histReady(a) { return !!(a && /^https:\/\//.test(a.pdfUrl || '')); }
+
+  // ── PERFORMANCE (the slot; the Performance Report chat fills it) ──
+  function recPerformance() {
+    return '<div class="cm-card">' + emptyLine('This client’s performance reports and numbers will show here. Sent reports already appear on History.') + '</div>';
+  }
+
+  // ── the kit and History join the page's one Save ──
+  function extraCount() { var M = MODAL; if (!M || M.mode === 'add') return 0; return kitDirty(M) + (M.histAdd ? 1 : 0); }
+  function updateSaveBar() {                                          // the count and the buttons, without redrawing the inputs
+    var dc = dirtyCount(), bar = mount.querySelector('.cm-save'); if (!bar) return;
+    bar.classList.toggle('has-changes', dc > 0);
+    var t = bar.querySelector('.cm-mf-dc'); if (t) t.textContent = dc > 0 ? dc + ' unsaved change' + (dc > 1 ? 's' : '') : 'No unsaved changes';
+    bar.querySelectorAll('.cm-mf-sv, .cm-mf-pub').forEach(function (b) { b.disabled = dc === 0; });
+    if (dc > 0 && !bar.querySelector('.cm-mf-ca')) { var r = bar.querySelector('.cm-mf-r'); if (r) r.insertAdjacentHTML('afterbegin', '<button class="asm-cancel-link cm-mf-ca" onclick="cmCancelAll()">cancel</button>'); }
+  }
+  function saveExtras(publish, report, inChain) {
+    var M = MODAL, jobs = [], said = [], bad = [];
+    var e = M.kit && M.kit.edit;
+    if (kitDirty(M)) {
+      var body = { publisher: PUBLISHER_ID, customer: M.custId };
+      if (e.area != null && e.area !== (M.kit.area || '')) body.areaLine = e.area;
+      var ts = e.adds.filter(function (a) { return a.target.trim(); }).map(function (a) { return { action: a.action, target: a.target.trim(), label: a.label.trim() || undefined, confirmed: !!a.confirmed, source: 'hand' }; })
+        .concat(e.removes.map(function (id) { return { id: id, remove: true }; }));
+      if (ts.length) body.clickTargets = ts;
+      jobs.push(salesApi('/kit', { method: 'POST', body: body }).then(function (j) {
+        M.kit = { state: 'ok', area: (j.kit && j.kit.areaLine) || '', targets: (j.kit && j.kit.clickTargets) || [], edit: null }; said.push('the brand kit');
+      }, function (err) { bad.push('the brand kit (' + err.message + ')'); }));
+    }
+    if (M.histAdd) {
+      var a = M.histAdd;
+      if (!histReady(a)) bad.push('the sheet (its PDF link must start with https://)');
+      else jobs.push(salesApi('/sheets', { method: 'POST', body: { publisher: PUBLISHER_ID, customer: M.custId, kind: a.kind, job: a.job || undefined, version: a.version || 'v1.0',
+          sentAt: a.sentAt ? new Date(a.sentAt + 'T12:00:00Z').toISOString() : undefined, sentTo: a.sentTo || undefined, pdfUrl: a.pdfUrl, answers: a.kind === 'report' ? undefined : 'waiting' } })
+        .then(function () { M.histAdd = null; said.push('the sheet'); loadSheets(M, true); }, function (err) { bad.push('the sheet (' + err.message + ')'); }));
+    }
+    if (!inChain) cmSaveBusy(true, publish);
+    return Promise.all(jobs).then(function () {
+      if (inChain && report) { report.notSaved = report.notSaved.concat(bad); report.saved = report.saved.concat(said); return; }
+      cmSaveBusy(false, publish);
+      if (!bad.length) { M.editing = {}; M.groupOpen = {}; }   // as the record's own Save closes its cards
+      repaintKeepScroll();
+      if (bad.length) cmToast('Not saved: ' + bad.join(', ') + '. Still showing as unsaved.' + (said.length ? ' Saved: ' + said.join(' and ') + '.' : ''), 'err');
+      else cmToast(cap(said.join(' and ')) + ' saved', 'ok');
+    });
+  }
+
   function alertLine(msg) { if (window.IxToast && window.IxToast.show) window.IxToast.show(msg, 'err'); else console.warn('[client-manager]', msg); }
 
   // Portal fonts, once (HC-P-CM140-3).
@@ -2562,7 +2925,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!m) return;
     var id = m[1];
     var tm = /(?:^#|&)tab=([a-z]+)/i.exec(location.hash || ''), tab = tm ? tm[1].toLowerCase() : '';   // v1.4.4
-    if (['overview', 'creative', 'commitments', 'account', 'billing'].indexOf(tab) < 0) tab = '';
+    if (['overview', 'creative', 'commitments', 'account', 'billing', 'people', 'performance', 'history'].indexOf(tab) < 0 && !subKey(tab)) tab = '';   // v1.4.29
     if (!CUSTOMERS.some(function (c) { return c.id === id; })) { console.warn('[CLIENT MGR] #client=' + id + ' is not on this page'); return; }
     var go = function () {
       var pane = mount.closest('.w-tab-pane');
@@ -3067,6 +3430,8 @@ document.addEventListener('DOMContentLoaded', function () {
       MODAL.createState = ''; MODAL.createError = '';
     }
     MODAL.approve = {};   // v1.2.4
+    if (MODAL.kit) MODAL.kit.edit = null;   // v1.4.29
+    MODAL.histAdd = null;                   // v1.4.29
     MODAL.editing = {};
     MODAL.groupOpen = {};   // v1.4.0
     renderModal();
@@ -3091,13 +3456,19 @@ document.addEventListener('DOMContentLoaded', function () {
     repaintKeepScroll();
   };
   // v1.4.0 — the client page's handlers.
-  window.cmTab = function (k) { if (!MODAL) return; MODAL.tab = k; renderModal(); };
+  window.cmTab = function (k) {                                       // v1.4.29: a sub-tab key opens Creative on it
+    if (!MODAL) return;
+    if (subKey(k)) { MODAL.tab = 'creative'; MODAL.sub = k; } else MODAL.tab = k;
+    if (MODAL.tab === 'creative' && !MODAL.sub) MODAL.sub = 'current';
+    renderModal();
+  };
+  window.cmSub = function (k) { if (!MODAL || !subKey(k)) return; MODAL.tab = 'creative'; MODAL.sub = k; renderModal(); };   // v1.4.29
   window.cmEditGroup = function (gid) {
     if (!MODAL) return;
     MODAL.groupOpen = MODAL.groupOpen || {};
     MODAL.groupOpen[gid] = !MODAL.groupOpen[gid];
-    var g = GROUPS.find(function (x) { return x.id === gid; });
-    if (g) g.fields.forEach(function (f) { MODAL.editing[f.s] = MODAL.groupOpen[gid]; });
+    var g = gid === 'kit' ? kitGroup() : GROUPS.find(function (x) { return x.id === gid; });   // v1.4.29
+    if (g) g.fields.forEach(function (f) { if (gid === 'kit' || KIT_SLUGS.indexOf(f.s) < 0) MODAL.editing[f.s] = MODAL.groupOpen[gid]; });
     repaintKeepScroll();
   };
   window.cmSendBackAd = function (shape, adId) {
@@ -3278,7 +3649,7 @@ document.addEventListener('DOMContentLoaded', function () {
       if (M.edit[f.s] !== M.orig[f.s]) changes[f.s] = M.edit[f.s];
     });
     var stagedKeys = Object.keys(M.approve || {});
-    if (!Object.keys(changes).length && !stagedKeys.length) return;
+    if (!Object.keys(changes).length && !stagedKeys.length) { if (extraCount()) saveExtras(publish); return; }   // v1.4.29
 
     // Option fields go to 114 as Webflow option ids (v1.2.4).
     var noId = Object.keys(changes).filter(function (k) {
@@ -3308,6 +3679,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!Object.keys(changes).length) return null;
         return send114(changes, publish, report);
       })
+      .then(function () { return extraCount() ? saveExtras(publish, report, true) : null; })   // v1.4.29
       .then(function () {
         M.editing = {};
         M.groupOpen = {};   // v1.4.0
@@ -3850,6 +4222,55 @@ document.addEventListener('DOMContentLoaded', function () {
       '.cm-pl .cm-pbtn.ghost{background:var(--pl-paper) !important;color:var(--pl-blue-text) !important}',
       '.cm-pl .cm-pbtn[disabled]{opacity:.45;cursor:default}',
       '.cm-pl .asm-cancel-link{font-family:var(--pl-sans) !important;font-size:12.5px}',
+      // v1.4.29 · Creative's sub-tabs (fixed width, left-justified), Proofs, Brand kit, History
+      '.cm-pl .cm-subtabs{display:flex;gap:8px;margin:14px 0 0}',
+      '.cm-pl .cm-subtab{width:132px;height:32px;box-sizing:border-box;flex:none;border:1px solid var(--pl-rule) !important;border-radius:6px !important;background:var(--pl-paper) !important;color:var(--pl-ink-2) !important;font-family:var(--pl-sans) !important;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 8px}',
+      '.cm-pl .cm-subtab.on{background:var(--pl-ink) !important;color:#fff !important;border-color:var(--pl-ink) !important}',
+      '.cm-pl .cm-subtab .cm-ct{margin-left:6px;font-weight:400}',
+      '.cm-pl .cm-pane-intro{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 12px;font-size:13px;color:var(--pl-muted)}',
+      '.cm-pl .cm-cap{font-family:var(--pl-caps) !important;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--pl-muted)}',
+      '.cm-pl .cm-chip.blue{color:#23379A;background:#E8EDFB}',
+      '.cm-pl .cm-chip.amber{color:var(--pl-amber);background:#FBF1DE}',
+      '.cm-pl .cm-pf-job{background:var(--pl-paper);border:1px solid var(--pl-ink);border-radius:8px;overflow:hidden;margin:0 0 16px}',
+      '.cm-pl .cm-pf-band{display:flex;align-items:baseline;gap:14px;padding:14px 16px;background:var(--pl-ink);color:#fff}',
+      '.cm-pl .cm-pf-band h2{margin:0;font-family:var(--pl-serif) !important;font-weight:600;font-size:22px;line-height:1.1;color:#fff !important}',
+      '.cm-pl .cm-pf-band span{font-size:13px;color:#D6D8DC}',
+      '.cm-pl .cm-pf-row{display:grid;grid-template-columns:56px 168px 230px 1fr 130px;align-items:center;gap:16px;padding:10px 16px;border-top:1px solid var(--pl-rule-soft);font-size:13px}',
+      '.cm-pl .cm-pf-hd{background:var(--pl-ground-2);border-top:0}',
+      '.cm-pl .cm-pf-round{padding:8px 16px 6px;border-top:1px solid var(--pl-rule);font-size:12px;font-weight:600;color:var(--pl-muted);background:#FBF9F5}',
+      '.cm-pl .cm-pf-letter{width:36px;height:36px;border-radius:50%;border:1.5px solid var(--pl-ink);display:flex;align-items:center;justify-content:center;font-family:var(--pl-serif) !important;font-size:16px;font-weight:600}',
+      '.cm-pl .cm-pf-pic{width:168px;height:56px;display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--pl-ground-2);border:1px solid var(--pl-rule-soft)}',
+      '.cm-pl .cm-pf-pic img{max-width:100%;max-height:100%;display:block}',
+      '.cm-pl .cm-pf-pic .cm-emptybox{height:100%;width:100%;font-size:10.5px}',
+      '.cm-pl .cm-pf-sheet,.cm-pl .cm-hs-sent,.cm-pl .cm-hs-ver,.cm-pl .cm-hs-name{display:flex;flex-direction:column;gap:2px;align-items:flex-start}',
+      '.cm-pl .cm-pf-open{justify-self:end}',
+      '.cm-pl .cm-pf-row.old{color:var(--pl-muted)}',
+      '.cm-pl .cm-pf-row.old .cm-pf-letter{border-color:#9A9EA6;color:var(--pl-muted)}',
+      '.cm-pl .cm-pf-row.old .cm-pf-pic{opacity:.7}',
+      '.cm-pl .cm-kit{display:grid;grid-template-columns:1.1fr 1fr;gap:16px;align-items:start}',
+      '.cm-pl .cm-kit-miss{margin:0 0 10px;font-size:13px;color:var(--pl-red-deep)}',
+      '.cm-pl .cm-kit-row{display:grid;grid-template-columns:16px 110px 1fr;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--pl-rule-soft);font-size:13px}',
+      '.cm-pl .cm-kit-row.chg{box-shadow:inset 3px 0 0 var(--pl-gold);padding-left:8px}',
+      '.cm-pl .cm-kit-red{color:var(--pl-red-deep)}',
+      '.cm-pl .cm-ct-row{display:grid;grid-template-columns:120px 1fr auto;gap:14px;align-items:center;padding:10px 0;border-top:1px solid var(--pl-rule-soft);font-size:13px}',
+      '.cm-pl .cm-ct-row.chg{box-shadow:inset 3px 0 0 var(--pl-gold);padding-left:8px}',
+      '.cm-pl .cm-ct-row.gone{opacity:.5;text-decoration:line-through}',
+      '.cm-pl .cm-ct-pic{width:120px;height:72px;display:flex;align-items:center;justify-content:center;background:var(--pl-ground-2);border:1px solid var(--pl-rule-soft);font-size:11px;color:var(--pl-muted);overflow:hidden;text-align:center}',
+      '.cm-pl .cm-ct-pic img{width:100%;height:100%;object-fit:cover}',
+      '.cm-pl .cm-ct-txt{display:flex;flex-direction:column;gap:3px;min-width:0;word-break:break-all}',
+      '.cm-pl .cm-ct-form{grid-column:1 / -1;display:grid;grid-template-columns:150px minmax(0,1fr);gap:8px;align-items:center}',
+      '.cm-pl .cm-ct-form input[type=text],.cm-pl .cm-ct-form select{width:100%;box-sizing:border-box;min-width:0}',
+      '.cm-pl .cm-ct-form > input:nth-of-type(2){grid-column:2}',
+      '.cm-pl .cm-ct-form-r{grid-column:1 / -1;display:flex;align-items:center;justify-content:space-between;gap:12px}',
+      '.cm-pl .cm-hist{padding:0;overflow:hidden}',
+      '.cm-pl .cm-hs-row{display:grid;grid-template-columns:84px 1fr 130px 210px 220px 150px;align-items:center;gap:14px;padding:12px 16px;border-top:1px solid var(--pl-rule-soft);font-size:13px}',
+      '.cm-pl .cm-hs-hd{background:var(--pl-ground-2);border-top:0;padding-top:10px;padding-bottom:10px}',
+      '.cm-pl .cm-hs-row.old{color:var(--pl-muted)}',
+      '.cm-pl .cm-hs-pic{width:84px;height:108px;display:flex;align-items:center;justify-content:center;background:var(--pl-ground-2);border:1px solid var(--pl-rule-soft);font-size:10.5px;color:var(--pl-muted);overflow:hidden}',
+      '.cm-pl .cm-hs-pic img{width:100%;height:100%;object-fit:cover;object-position:top}',
+      '.cm-pl .cm-hs-act{display:flex;flex-direction:column;gap:6px;align-items:flex-start}',
+      '.cm-pl .cm-hist-add{margin:0 0 14px}',
+
       // v1.3.0: the record surface
       '.cm-rec{max-width:1100px}',
       '.cm-back{font-family:"DM Mono",monospace;font-size:11px;letter-spacing:.03em;color:#5a6a5a;background:none;border:none;padding:2px 0;margin:0 0 10px;cursor:pointer}',

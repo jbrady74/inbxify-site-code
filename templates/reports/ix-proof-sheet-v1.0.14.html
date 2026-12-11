@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- templates/reports/ix-proof-sheet-v1.0.13.html
+<!-- templates/reports/ix-proof-sheet-v1.0.14.html
      INBXIFY · Ad proofs sheet (letter pages): 1 proofs + what we need, 2 why + common questions, 3 looking ahead (optional).
      v1.0.0 (5 Dec 2026, Ad Maker Build S13): made from the Kitchen Wise BA-046 sheet sent 5 Dec.
      v1.0.1 (5 Dec 2026): "When someone clicks your ad" (ruling 24).
@@ -33,6 +33,13 @@
        fixed-width face, so long booking links wrap neatly instead of crowding the text.
      v1.0.13 (7 Dec 2026): a stamp beside the page-1 title says what the sheet is for (stamp, default "Newsletter
        proofs"; null hides), because this work is for the email newsletter only, not the printed magazine.
+     v1.0.14 (11 Dec 2026, Ad Maker Build S14c): two rulings (Jeff, 11 Dec).
+       · LETTERS: proofs in one round are lettered A, B, C, D in order, by position. A label given in the data is
+         ignored (a "B2" can no longer appear); a fifth proof and on are left off and named in the console.
+       · FILE NAME: the page's title, which Chrome offers as the PDF's name, is
+         "YYYY-MM-DD <exact client name> <job no> <kind> vN" from sentDate (the day the sheet is sent; default today),
+         customer (the exact CMS name), jobNo, kind (default "Ad Proofs") and version (default "v1.0"). Save as PDF
+         and keep that name. New fields: sentDate, jobNo, kind, version.
      Blank: every word, picture and colour comes from the JSON in <script id="proof-data">. No customer data in this
      file (public repo). Fill: replace the JSON (or set window.PROOF_DATA before this script runs), open in Chrome,
      print to PDF, letter, no margins.
@@ -175,6 +182,10 @@ body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#22252B}
   "tagline": "Publisher line",
   "logo": ""
  },
+ "sentDate": "",
+ "jobNo": "BA-000",
+ "kind": "Ad Proofs",
+ "version": "v1.0",
  "tag": "Ad proofs · for your review",
  "customer": "Customer name",
  "title": "Banner proofs",
@@ -292,6 +303,11 @@ body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#22252B}
   function closing(){ var C=D.closing; if(!C||!C.name) return ''; var P=D.publisher||{}; return '<div class="cls">'+(C.photo?'<img class="pic" src="'+C.photo+'">':'')+'<div class="tx">'+(C.line?'<div class="ln">'+esc(C.line)+'</div>':'')+'<b>'+esc(C.name)+'</b>'+(C.role?' · '+esc(C.role):'')+(C.org?', '+esc(C.org):'')+'<br>'+[C.email,C.phone].filter(Boolean).map(esc).join(' · ')+'</div>'+(P.logo?'<img class="lg" src="'+P.logo+'">':'')+'</div>'; }
 
   // Page 1
+  // v1.0.14 · letters by position, A to D (ruling 11 Dec)
+  if((D.proofs||[]).length>4) console.warn('[proof sheet] '+(D.proofs.length-4)+' proof(s) after D left off: one round holds A to D.');
+  D.proofs=(D.proofs||[]).slice(0,4).map(function(p,i){ var L='ABCD'.charAt(i); if(p.label&&p.label!==L) console.warn('[proof sheet] proof '+(i+1)+' labelled "'+p.label+'" is lettered '+L+'.'); return Object.assign({},p,{label:L,name:(p.name&&/^Proof\s/.test(p.name))||!p.name?'Proof '+L:p.name}); });
+  // v1.0.14 · the PDF's name (ruling 11 Dec): YYYY-MM-DD <exact client name> <job no> <kind> vN
+  (function(){ var d=D.sentDate||new Date().toISOString().slice(0,10); document.title=[d,D.customer,D.jobNo,D.kind||'Ad Proofs',D.version||'v1.0'].filter(function(x){ return x&&String(x).trim(); }).join(' ').replace(/[\/:*?"<>|]/g,' ').replace(/\s+/g,' ').trim(); })();
   var left=(D.proofs||[]).map(function(p){ return '<div class="pf"><div class="lb"><b>'+p.label+'</b> '+esc(p.name)+'</div>'+(p.img?'<img src="'+p.img+'">':'<div class="ph">Proof '+p.label+' picture</div>')+(p.note?'<div class="pn">'+p.note+'</div>':'')+'</div>'; }).join('');
   var M=D.made||{}; var made=(M.items||[]).length?'<h2>'+esc(M.title||'What we made')+'</h2>'+M.items.map(function(m){ return '<div class="mi"><b>'+m.head+'</b>'+m.text+'</div>'; }).join(''):'';
   var S=D.assumed||{}, asm=(S.items||[]).length?'<div class="asm"><h3>'+esc(S.title||'What we assumed')+'</h3>'+S.items.map(function(r){ return '<div class="r"><span class="k">'+esc(r.label)+'</span><span class="v">'+r.value+'</span></div>'; }).join('')+(S.note?'<div class="nt">'+S.note+'</div>':'')+'</div>':'';
