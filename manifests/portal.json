@@ -22,7 +22,7 @@
     "ix-save-rail-v1.0.3.css",
     "ix-month-share-v1.0.0.css",
     "ta-month-plan-v1.0.12.css",
-    "ps-month-plan-v1.0.1.css",
+    "ps-month-plan-v1.0.2.css",
     "ix-progress-v1.0.4.js"
   ],
   "body": [
@@ -35,6 +35,6 @@
     "ix-ads-board-v1.0.38.js",
     "ps-ads-v1.0.14.js",
     "ix-month-share-v1.0.0.js",
-    "ps-month-plan-v1.0.1.js"
+    "ps-month-plan-v1.0.2.js"
   ]
 }

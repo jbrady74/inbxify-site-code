@@ -1,4 +1,4 @@
-/* ps-month-plan-v1.0.1.css · companion to ps-month-plan-v1.0.1.js (Publisher Portal · Month Plan tab, Month Plan S3, 11 Dec 2026).
+/* ps-month-plan-v1.0.2.css · companion to ps-month-plan-v1.0.2.js (v1.0.2: the version is a quiet line at the end of the month row; the plan starts under the months) (Publisher Portal · Month Plan tab, Month Plan S3, 11 Dec 2026).
    The tab wears TA Studio's Month Plan design: ta-month-plan-v1.0.12.css draws it on the Portal too. This file only fits it
    to the Portal: TA Studio's section heading (ix-header §W, which the Portal does not load: the 2px ink rule with the coral
    bar), the title name in the title row, the dot on a month with a version not yet opened, and a struck-out banner taken
@@ -10,5 +10,7 @@
 .ps-portal .pm .pm-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ix-blue); margin-left: 6px; vertical-align: 2px; }
 .ps-portal .pm .pm-gone .ta-mp-pic s { color: var(--ix-danger); }
 .ps-portal .pm .pm-agree.is-done .v { color: var(--ix-ok-deep); font-weight: 600; }
-.ps-portal .pm .ta-mp-share .v .ms-tag { margin-left: 4px; }
 .ps-portal .ta-mp .ta-mp-grid { width: 100%; }
+.ps-portal .pm .ta-mp-tabs { align-items: center; }
+.ps-portal .pm .pm-ver { margin-left: auto; padding-left: 16px; color: var(--ix-text-mid); font-size: var(--ix-fs-cell); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ps-portal .pm .pm-first { margin-top: 16px; }

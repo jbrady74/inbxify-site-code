@@ -1,7 +1,12 @@
-/* ps-month-plan-v1.0.1.js
+/* ps-month-plan-v1.0.2.js
    ════════════════════════════════════════════════════════════════
    INBXIFY · Publisher Portal · the Month Plan tab. Month Plan S3 · Share with Publishers, rulings of 11 Dec 2026
    (claude/Month-Plan-S3-Share-Scoping-v0_2.md, mockup claude/Month-Plan-S3-Share-mockup-v0_3.html).
+
+   v1.0.2 (11 Dec 2026, Jeff: "We do not need the Version to have such ceremony. We need to get to the plan fast and make it
+     intuitive."): the version box is gone. The version is one quiet line at the right end of the month row ("Version 2 ·
+     shared Dec 11 · since version 1: 2 added, 1 moved"), so the plan starts straight under the months. The section heading
+     repeating the month name is gone too (the month row already says it). Companion: ps-month-plan-v1.0.2.css.
 
    v1.0.1 (11 Dec 2026, Jeff on the Portal view): "Why is Doug's portal view chopped up and returns the same busy design
      elements I jettisoned on my view? The view for a publisher needs to be void of superfluous information while still
@@ -40,7 +45,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '1.0.1', FILE = 'ps-month-plan-v' + VERSION + '.js';
+  var VERSION = '1.0.2', FILE = 'ps-month-plan-v' + VERSION + '.js';
   var KEY = 'plan';                                                          // HC-P-MP3-1
   var MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -130,7 +135,7 @@
     if (!el) return;
     var info = ctx.info({ file: FILE, version: VERSION, title: W.title,
       blurb: 'The month plans inbxify has shared with this publisher: read-only, with numbered notes and Agree. Each version is the picture TA Studio’s Month Plan sent with Share, drawn in TA Studio’s Month Plan design.',
-      scenarios: [], companions: 'ps-month-plan-v1.0.1.css · ta-month-plan-v1.0.12.css · ix-month-share-v1.0.0.js/.css · ix-sales v1.3.57 /month-plan routes' });
+      scenarios: [], companions: 'ps-month-plan-v1.0.2.css · ta-month-plan-v1.0.12.css · ix-month-share-v1.0.0.js/.css · ix-sales v1.3.57 /month-plan routes' });
     var t = S.titles.length ? titleOf() : null;
     var h = '<div class="pm ix-own ta-mp"><div class="ps-titlerow"><h1>' + esc(W.title) + '</h1>' + info + '<div class="sp"></div>' +
       (t ? '<span class="pm-tname">' + esc(t.name) + '</span>' : '') + '</div>';
@@ -139,12 +144,13 @@
     if (t && t.months.length) h += '<div class="ta-mp-tabs">' + t.months.map(function (m) {
       var unseen = !staffView() && m.seen < m.n;
       return '<button type="button" class="ta-mp-tab' + (m.month === S.month ? ' is-on' : '') + '" data-pm-month="' + esc(m.month) + '" title="' + esc(monthName(m.month) + ' · version ' + m.n) + '"' + (S.loading ? ' disabled' : '') + '>' +
-        esc(shortMonth(m.month)) + (unseen ? '<i class="pm-dot" title="' + esc(W.fresh) + '"></i>' : '') + '</button>'; }).join('') + '</div>';
+        esc(shortMonth(m.month)) + (unseen ? '<i class="pm-dot" title="' + esc(W.fresh) + '"></i>' : '') + '</button>'; }).join('') +
+      (!S.loading && S.data && S.data.version ? verLine() : '') + '</div>';   // v1.0.2 the version, quietly, at the row's end
     if (S.err) h += '<div class="ta-mp-err" role="alert">' + esc(S.err) + '</div>';
     if (S.loading) h += '<div class="ta-mp-loading" role="status" aria-live="polite"><div class="ta-mp-ring" aria-hidden="true"></div><div class="ta-mp-lt">' + esc(S.month ? monthName(S.month) : W.title) + '</div></div>';
     else if (!S.titles.length && !S.err) h += '<div class="ta-mp-empty">' + esc(W.nothing) + '</div>';
     else if (S.data && !S.data.version) h += '<div class="ta-mp-empty">' + esc(W.noShare) + '</div>';
-    else if (S.data && S.data.version) h += verBand() + '<div class="ta-mp-wrap"><div class="ta-mp-main" id="pm-body">' + body() + '</div><div class="ta-mp-rail" id="pm-rail"><aside class="ms-pad" id="pm-pad"></aside></div></div>';
+    else if (S.data && S.data.version) h += '<div class="ta-mp-wrap"><div class="ta-mp-main" id="pm-body">' + body() + '</div><div class="ta-mp-rail" id="pm-rail"><aside class="ms-pad" id="pm-pad"></aside></div></div>';
     h += '</div>';
     el.innerHTML = h;
     var padEl = el.querySelector('#pm-pad');
@@ -166,13 +172,11 @@
     };
   }
   // the version band (TA Studio's Share band look): which version this is and what changed since the one opened before
-  function verBand() {
-    var D = S.data, v = D.version, cmp = D.compare, X = diffOf();
-    var chips = cmp ? W.newCount(X.counts).map(function (c) { return '<span class="ms-tag ' + (/taken out/.test(c) ? 'is-out' : /moved/.test(c) ? 'is-mv' : 'is-new') + '">' + esc(c) + '</span>'; }).join(' ') : '';
-    var sub;
-    if (staffView()) { var vw = (D.views || [])[0]; sub = esc(W.shared(dateTime(v.sharedAt), v.sharedBy)) + ' · ' + esc(vw ? W.staffSeen(vw.name, vw.n, dateTime(vw.openedAt)) : W.staffNotSeen); }
-    else sub = esc(W.shared(dateTime(v.sharedAt))) + ' · ' + (cmp ? (chips ? esc(W.since(cmp.n)) + ' ' + chips : esc(W.same(cmp.n))) : esc(W.first));
-    return '<div class="ta-mp-share"><div class="r1"><span class="k">' + esc(W.verLine(v.n)) + '</span><span class="v">' + sub + '</span></div></div>';
+  function verLine() {                                                    // v1.0.2 one quiet line, no box
+    var D = S.data, v = D.version, cmp = D.compare, X = diffOf(), parts = [W.verLine(v.n), 'shared ' + dateTime(v.sharedAt)];
+    if (staffView()) { var vw = (D.views || [])[0]; parts.push(vw ? W.staffSeen(vw.name, vw.n, dateTime(vw.openedAt)) : W.staffNotSeen); }
+    else if (cmp) { var c = W.newCount(X.counts); parts.push(c.length ? W.since(cmp.n) + ' ' + c.join(', ') : W.same(cmp.n)); }
+    return '<span class="pm-ver">' + esc(parts.join(' · ')) + '</span>';
   }
   function diffOf() {
     var D = S.data;
@@ -225,8 +229,7 @@
       }
       return '<div class="ta-mp-col">' + head + '<div class="ta-mp-cells">' + cells + '</div></div>';
     }).join('');
-    var h = '<div class="ta-mp-sec"><h2 class="ix-sec-h">' + esc(monthName(S.month)) + '</h2></div>' +
-      '<div class="ta-mp-scroll"><div class="ta-mp-grid" style="' + cols + '">' + band + colsHtml + '</div></div>';
+    var h = '<div class="ta-mp-scroll pm-first"><div class="ta-mp-grid" style="' + cols + '">' + band + colsHtml + '</div></div>';
     // splash, sponsors, other content: TA Studio's sections, same columns
     h += section(W.splash, eds, cols, function (e) {
       var s = e.splash, t = 's:' + e.key;
