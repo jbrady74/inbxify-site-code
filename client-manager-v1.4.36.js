@@ -1,5 +1,12 @@
-/* client-manager-v1.4.35.js
+/* client-manager-v1.4.36.js
    ============================================================
+   v1.4.36 (11 Dec 2026, Ad Maker Build S14c) — CURRENT ADS SHOWS ONLY WHAT RUNS NOW, IN A 2×2. Ruled (Jeff, 11 Dec, option
+     A): "Current ads shows only what runs now … so you could redesign so the 4 ad types are in a 2x2 setup".
+     · Four fixed cards, Banner · Sidebar on top, Text ad · Splash below (SHAPES_ORDER). Each holds the running version:
+       picture centred in a fixed frame, its name, its date, "Running now". Nothing running reads so, in a dashed frame.
+     · Every other version (sent, held, answered, earlier) lives on Proofs. A card with other versions says how many,
+       and the link opens Proofs.
+     · The Publisher Portal line stays above: choosing what runs is still done there.
    v1.4.35 (11 Dec 2026, Ad Maker Build S14c · Test 2) — A PROOF IS "PICKED" ONLY WHEN THE CLIENT HAS ANSWERED. Test 2 on
      Kitchen Wise showed BA-046's B, C and D all "Answered · picked" while the job is Sent and waiting. The state read the
      ad's own approval (and "selectable"), which says the ad may run, not that this round was answered.
@@ -1000,7 +1007,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var PUBLISHER_NAME = firstCustEl?.dataset?.publisherName || '';
   var PUBLISHER_ID = firstCustEl?.dataset?.publisherId || '';
 
-  var CM_VERSION = '1.4.35';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
+  var CM_VERSION = '1.4.36';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
 
   var CUSTOMERS = [];
   document.querySelectorAll('.customers-wrapper').forEach(function (el) {
@@ -1427,16 +1434,21 @@ document.addEventListener('DOMContentLoaded', function () {
     var top = '';   // v1.4.29: the Brand kit has its own sub-tab
     if (!M.ads || M.ads.state === 'loading') return top + '<div class="cm-card">' + emptyLine('Loading the versions\u2026') + '</div>';
     if (M.ads.state === 'error') return top + '<div class="cm-card"><div class="cm-err">' + esc(M.ads.error) + '</div></div>';
-    var h = top + portalLine() + '<div class="cm-card">';   // v1.4.14
+    var h = top + portalLine() + '<div class="cm-run4">';   // v1.4.36: what runs now, one card per shape
     SHAPES_ORDER.forEach(function (sh) {
-      var f = curField(sh), vs = adVersions(sh), curId = M.edit[f.s];
-      h += '<div class="cm-shape"><div><div class="cm-lbl">' + esc(f.l) + '</div></div><div class="cm-vers">';   // v1.4.20: no note
-      if (!vs.length) h += '<div class="cm-ver"><div class="cm-emptybox" style="height:72px">No ' + esc(SHAPE_LABEL[sh]) + ' versions</div></div>';   // v1.4.29: E10
-      // waiting first, then current, then the rest — newest first inside each
-      var order = vs.filter(isWaiting).concat(vs.filter(function (v) { return v.id === curId && !isWaiting(v); }), vs.filter(function (v) { return v.id !== curId && !isWaiting(v); }));
-      order.forEach(function (v) { h += verCard(v, sh, curId); });
-      if (curId && !adById(sh, curId)) h += '<div class="cm-ver gold"><div class="cm-emptybox" style="height:72px">Current version not found</div><div class="cm-mt">Archived, or no longer this customer\u2019s. Make another current.</div></div>';
-      h += '</div></div>';
+      var f = curField(sh); if (!f) return;
+      var vs = adVersions(sh), curId = M.edit[f.s], cur = curId ? adById(sh, curId) : null, others = vs.filter(function (v) { return v.id !== curId; }).length;
+      h += '<section class="cm-card cm-run"><h3>' + esc(f.l) + (others ? '<button class="cm-lk" onclick="cmSub(\'proofs\')">' + others + ' other version' + (others === 1 ? '' : 's') + ' \u2192</button>' : '') + '</h3>';
+      if (cur) {
+        h += '<div class="cm-run-pic cm-run-pic--' + sh + '">' + (adThumb(cur, sh) || '<span class="cm-quiet">No picture</span>') + '</div>' +
+             '<div class="cm-run-ft"><div class="cm-run-nm" title="' + esc(cur.name) + '">' + esc(cur.name) + '</div>' +
+             '<div class="cm-run-mt"><span class="cm-chip ok">Running now</span><span class="cm-quiet">' + esc(adDate(cur)) + '</span></div></div>';
+      } else if (curId) {
+        h += '<div class="cm-run-pic cm-run-none"><span class="cm-kit-red">The current version is archived or no longer this client\u2019s.</span></div><div class="cm-run-ft"><div class="cm-quiet">Make another current in the Publisher Portal.</div></div>';
+      } else {
+        h += '<div class="cm-run-pic cm-run-none"><span class="cm-quiet">Nothing running</span></div><div class="cm-run-ft"><div class="cm-quiet">' + (vs.length ? 'Pick one in the Publisher Portal.' : 'No ' + esc(SHAPE_LABEL[sh]) + ' made yet.') + '</div></div>';
+      }
+      h += '</section>';
     });
     return h + '</div>';
   }
@@ -4281,6 +4293,16 @@ document.addEventListener('DOMContentLoaded', function () {
       '.cm-pl .cm-kv dt{font-size:12.5px;color:var(--pl-muted);padding-top:1px}',
       '.cm-pl .cm-kv dd{margin:0;min-width:0;overflow-wrap:anywhere}',
       '.cm-pl .cm-kv dd.chg{box-shadow:inset 3px 0 0 var(--pl-gold);padding-left:8px}',
+      '.cm-pl .cm-run4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}',   // v1.4.36
+      '.cm-pl .cm-run4 > .cm-run{display:grid !important;grid-template-columns:minmax(0,1fr) !important;grid-template-rows:auto 220px auto;grid-auto-flow:row !important;height:340px;margin:0 !important;overflow:hidden;align-content:start}',
+      '.cm-pl .cm-run h3{margin-bottom:12px}',
+      '.cm-pl .cm-run-pic{display:flex;align-items:center;justify-content:center;background:var(--pl-ground) !important;border:1px solid var(--pl-rule-soft);overflow:hidden;padding:12px}',
+      '.cm-pl .cm-run-pic img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;display:block;box-shadow:0 1px 3px rgba(0,0,0,.12)}',
+      '.cm-pl .cm-run-pic .cm-ca-txt{font-size:14px;line-height:1.5;color:var(--pl-ink-2);text-align:left;max-width:100%}',
+      '.cm-pl .cm-run-none{border:1px dashed var(--pl-rule) !important;background:transparent !important}',
+      '.cm-pl .cm-run-ft{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding-top:12px}',
+      '.cm-pl .cm-run-nm{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      '.cm-pl .cm-run-mt{display:flex;align-items:center;gap:10px;white-space:nowrap}',
       '.cm-pl .cm-shape{display:grid;grid-template-columns:210px minmax(0,1fr);gap:20px;padding:18px 0;border-top:1px solid var(--pl-rule-soft)}',
       '.cm-pl .cm-shape:first-child{border-top:0;padding-top:4px}',
       '.cm-pl .cm-lbl{font-family:var(--pl-serif) !important;font-size:22px;color:var(--pl-ink);line-height:1.1}',
