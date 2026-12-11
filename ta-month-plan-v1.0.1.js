@@ -1,7 +1,26 @@
-/* ta-month-plan-v1.0.0.js
+/* ta-month-plan-v1.0.1.js
    ════════════════════════════════════════════════════════════════
    INBXIFY · TA Studio · the Month Plan: proof that every obligation of the month is met
 
+   v1.0.1 (11 Dec 2026, Month Plan S1b; Jeff on the first live look, voice):
+     1 · AN ISSUE STAYS WHOLE. December showed only 125B and 126A: v1.0.0 put each PubPlan in the month of its own
+         masthead date, so an issue whose A and B fall in two months was split, and a plan with no date was dropped.
+         Now an issue (the number in the plan name, e.g. WLN-125B → 125) belongs to one month (rule 5) and all its
+         editions show there, A then B. A plan with no date joins its issue; one whose issue has
+         no date at all is named in a line at the top, not dropped silently.
+     2 · THE ARTICLES ARE BACK. A band above the banners, one cell per issue spanning its editions: each article slot of
+         the issue in order (its block type, then the article's name, or "Empty article slot"). An article that is in
+         only some of the issue's editions says which. Read-only: articles are placed on the Allocator and the Picker.
+     3 · A ROLLING 12 MONTHS. The month row was every month the title ever had, and ran off the page (January 2027 could
+         not be reached). It is now this month and the next eleven, short labels (DEC ’26), always one row. A month
+         with no PubPlans is shown lighter and still opens, saying so.
+     4 · NOTHING MISSING. An edition the title's pattern has but the issue does not have yet (126B before it is cloned)
+         shows as a "Not made yet" column. Each edition also shows its lists: Real Estate, Events and The Find, planned
+         with their count or not.
+     5 · THE MONTH OF AN ISSUE is the print issue that feeds it (from its print items); without print items, the month
+         most of its editions fall in, the later month on a tie.
+     HARDCODING: HC-P-MP1-13 that month rule; HC-P-MP1-12 the edition pattern is the letters the title's plans use; HC-P-MP1-10 the issue number is the digits before the edition letter at the end of the plan name;
+     HC-P-MP1-11 the window of 12 months from this month. Nothing else changed. Companion: ta-month-plan-v1.0.1.css.
    v1.0.0 (11 Dec 2026, Month Plan S1). Scoping: Month-Plan-Scoping-v0_2.md, mockup month-plan-mockup-v0_2.html, and
    Jeff's rulings of 11 Dec (voice):
      · The Month Plan is an ACCOUNTABILITY VIEW, not another way to build a newsletter. It shows two checklists for the
@@ -33,7 +52,7 @@
      · ix-content POST /nl-blocks/batch { taId, ops:[{ op:'update', id, version, fields:{ <adFields.ad>: adId } }] }
      · ix-sales   POST /obligations/place { edition, title, assign:[{ id, ad }] }
    NEEDS: TA_CONFIG.taItemId, planList, salesUrl, contentUrl; ix-header v1.1.0 (title row, Refresh); ix-info v1.0.2;
-   ix-issue-data v1.0.242, ix-sales v1.3.15+, ix-content v1.2.1+. Companion: ta-month-plan-v1.0.0.css.
+   ix-issue-data v1.0.242, ix-sales v1.3.15+, ix-content v1.2.1+. Companion: ta-month-plan-v1.0.1.css.
    HARDCODING (provisional, for the doc-maintenance chat):
      HC-P-MP1-1 the tab name 'MonthPlan'.
      HC-P-MP1-2 the proposal rule: weekly-type sales first (most sends), a customer at most once per edition, sends
@@ -51,7 +70,7 @@
 (function () {
   'use strict';
   if (window.TaMonthPlan) return;
-  var VERSION = '1.0.0', FILE = 'ta-month-plan-v' + VERSION + '.js';
+  var VERSION = '1.0.1', FILE = 'ta-month-plan-v' + VERSION + '.js';
   var TAB = 'monthplan';                                                     // HC-P-MP1-1
   var MOUNT_ID = 'ta-mp-mount';
   var BANNER = 'banner';                                                     // HC-P-MP1-3
@@ -119,32 +138,39 @@
     S.errors = []; S.loading = true; draw();
     var miss = ['taItemId', 'planList', 'salesUrl', 'contentUrl'].filter(function (k) { return !String(CFG()[k] || '').trim(); });
     if (miss.length) { S.loading = false; S.errors = miss.map(W.notSet); draw(); return Promise.resolve(); }
-    return getPlain(url('planList').split('?')[0] + '?titleAdminId=' + encodeURIComponent(ta) + '&fresh=1', 'Reading plans').then(function (j) {
+    return Promise.all([
+      getPlain(url('planList').split('?')[0] + '?titleAdminId=' + encodeURIComponent(ta) + '&fresh=1', 'Reading plans'),
+      getSigned(url('contentUrl') + '/allocations?taId=' + encodeURIComponent(ta), 'Reading print items')
+    ]).then(function (two) {
+      var j = two[0], al = two[1];
       if (j.ok !== true) throw new Error('The plan list could not be read: ' + (j.error || 'no answer'));
-      var plans = (j.plans || []).filter(function (p) { return ym(p.date); });
-      var months = []; plans.forEach(function (p) { var k = ym(p.date); if (months.indexOf(k) < 0) months.push(k); });
-      months.sort();
-      S.months = months;
-      if (!keepMonth || months.indexOf(S.month) < 0) S.month = pickMonth(plans, months);
-      S.plans = plans.filter(function (p) { return ym(p.date) === S.month; }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
-      return Promise.all(S.plans.map(function (p) {
+      if (al.ok !== true) S.errors.push('The print items could not be read: ' + (al.error || 'no answer') + '.');
+      S.allocs = al.ok === true ? (al.rows || []).filter(function (x) { return !x.removed; }) : [];
+      var plans = j.plans || [];
+      var issueMonth = issueMonths(plans);                                  // v1.0.1 the whole issue in one month
+      plans.forEach(function (p) { var n = issueNo(p); p._month = (n && issueMonth[n]) || ym(p.date); });
+      var undated = plans.filter(function (p) { return !p._month; });
+      if (undated.length) S.errors.push('These PubPlans have no date and no dated edition of their issue, so no month shows them: ' + undated.map(function (p) { return p.name; }).join(', ') + '.');
+      S.months = rolling12();
+      if (!keepMonth || !S.month) S.month = pickMonth(plans.filter(function (p) { return p._month; }));
+      S.plans = plans.filter(function (p) { return p._month === S.month; }).sort(function (a, b) {
+        return (Number(issueNo(a)) || 0) - (Number(issueNo(b)) || 0) || String(a.name).localeCompare(String(b.name)); });
+      addPlaceholders(plans);
+      return Promise.all(realPlans().map(function (p) {
         return getPlain(boardUrl(p.id), 'Reading ' + p.name).then(function (b) { if (b.ok === false) throw new Error(p.name + ': ' + (b.error || 'no answer')); return b; });
       }));
     }).then(function (boards) {
       if (seq !== S.seq) return;
-      S.boards = {}; (boards || []).forEach(function (b, i) { S.boards[S.plans[i].id] = b; });
+      var rp = realPlans(); S.boards = {}; (boards || []).forEach(function (b, i) { S.boards[rp[i].id] = b; });
       var first = S.plans.map(nlOf).filter(Boolean)[0] || '';
       return Promise.all([
-        getSigned(url('salesUrl') + '/revenue?title=' + encodeURIComponent(ta) + (first ? '&edition=' + encodeURIComponent(first) : ''), 'Reading sales'),
-        getSigned(url('contentUrl') + '/allocations?taId=' + encodeURIComponent(ta), 'Reading print items')
+        getSigned(url('salesUrl') + '/revenue?title=' + encodeURIComponent(ta) + (first ? '&edition=' + encodeURIComponent(first) : ''), 'Reading sales')
       ]);
     }).then(function (r) {
       if (seq !== S.seq || !r) return;
-      var sales = r[0], al = r[1];
+      var sales = r[0];
       if (sales.ok !== true) S.errors.push('What was sold could not be read: ' + (sales.error || 'no answer') + '.');
       S.obligations = sales.ok === true ? (sales.obligations || []).filter(dueThisMonth) : [];
-      if (al.ok !== true) S.errors.push('The print items could not be read: ' + (al.error || 'no answer') + '.');
-      S.allocs = al.ok === true ? (al.rows || []).filter(function (x) { return !x.removed; }) : [];
       S.moves = readMoves();
       if (sales.ok !== true || !sales.publisher) return;
       // /revenue does not carry the sale's type (Paid, Comp); /obligations does, so the marks come from there
@@ -161,11 +187,39 @@
       S.loading = false; draw();
     });
   }
-  function pickMonth(plans, months) {
+  function pickMonth(plans) {
     var today = new Date().toISOString().slice(0, 10);
-    var next = plans.filter(function (p) { return String(p.date).slice(0, 10) >= today; }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); })[0];
-    return next ? ym(next.date) : (months[months.length - 1] || '');
+    var next = plans.filter(function (p) { return String(p.date || '').slice(0, 10) >= today; }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); })[0];
+    return next ? next._month : rolling12()[0];
   }
+  // v1.0.1 — which month an issue belongs to (HC-P-MP1-13). First, the print issue that feeds it: the print issue named
+  // most often by the print items allocated to any of its editions ("December 2026"). Else the month most of its dated
+  // editions fall in; a tie goes to the later month (125A Nov 29 and 125B Dec 6 is December's).
+  function issueMonths(plans) {
+    var byId = {}, out = {}, MONS = MON.map(function (m) { return m.toLowerCase(); });
+    plans.forEach(function (p) { byId[p.id] = issueNo(p); });
+    var votes = {};
+    S.allocs.forEach(function (r) {
+      var m = /^\s*([A-Za-z]+)\s+(\d{4})/.exec(String(r.printIssue || '')); if (!m) return;
+      var mi = MONS.indexOf(m[1].toLowerCase()); if (mi < 0) return;
+      var k = m[2] + '-' + (mi < 9 ? '0' : '') + (mi + 1);
+      (r.plans || []).forEach(function (pid) { var n = byId[pid]; if (!n) return; votes[n] = votes[n] || {}; votes[n][k] = (votes[n][k] || 0) + 1; });
+    });
+    var dates = {};
+    plans.forEach(function (p) { var n = issueNo(p), k = ym(p.date); if (!n || !k) return; dates[n] = dates[n] || {}; dates[n][k] = (dates[n][k] || 0) + 1; });
+    Object.keys(dates).concat(Object.keys(votes)).forEach(function (n) {
+      var v = votes[n] || dates[n] || {};
+      out[n] = Object.keys(v).sort(function (a, b) { return v[b] - v[a] || b.localeCompare(a); })[0];
+    });
+    return out;
+  }
+  function issueNo(p) { var m = /(\d+)\s*[A-Za-z]?\s*$/.exec(String((p && p.name) || '')); return m ? m[1] : ''; }   // HC-P-MP1-10
+  function rolling12() {                                                     // HC-P-MP1-11 this month and the next eleven
+    var d = new Date(), y = d.getFullYear(), m = d.getMonth(), out = [];
+    for (var i = 0; i < 12; i++) { var mm = (m + i) % 12, yy = y + Math.floor((m + i) / 12); out.push(yy + '-' + (mm < 9 ? '0' : '') + (mm + 1)); }
+    return out;
+  }
+  function shortMonth(k) { var m = /^(\d{4})-(\d{2})$/.exec(k); return m ? MON[+m[2] - 1].slice(0, 3) + ' \u2019' + m[1].slice(2) : k; }
   function dueThisMonth(o) { return (o.dueBy ? String(o.dueBy).slice(0, 7) : String(o.dueMonth || '')) === S.month; }
 
   // ── the editions ───────────────────────────────────────────
@@ -173,8 +227,26 @@
   function nlOf(p) { var b = boardOf(p), l = b && b.publish && Array.isArray(b.publish.newsletters) ? b.publish.newsletters : []; return l.length ? l[0].id : ''; }
   function sendOf(p) { var b = boardOf(p), l = b && b.publish && Array.isArray(b.publish.newsletters) ? b.publish.newsletters : []; var v = l.length && l[0].values; return v ? (v.sendAt || '') : ''; }
   function codeOf(p) { var b = boardOf(p), n = String((b && b.plan && b.plan.name) || p.name || ''); var m = /(\d+[A-Z]?)\s*$/.exec(n); return m ? m[1] : n; }
-  function issueOf(p) { var b = boardOf(p); var n = b && b.plan && b.plan.issueNumber; if (n) return String(n); var m = /(\d+)[A-Z]?\s*$/.exec(String(p.name || '')); return m ? m[1] : ''; }
-  function lockedOf(p) { var b = boardOf(p); return !!(b && b.plan && b.plan.locked); }
+  function issueOf(p) { var n = issueNo(p); if (n) return n; var b = boardOf(p); return b && b.plan && b.plan.issueNumber ? String(b.plan.issueNumber) : ''; }   // one rule for grouping and months
+  function realPlans() { return S.plans.filter(function (p) { return !p.placeholder; }); }
+  // v1.0.1 — an edition the title's pattern has but this issue does not yet (e.g. 126B before it is cloned) shows as a
+  // placeholder column. The pattern is the edition letters the title's plans use (HC-P-MP1-12).
+  function addPlaceholders(all) {
+    var letters = []; all.forEach(function (p) { var m = /\d+\s*([A-Za-z])\s*$/.exec(String(p.name || '')); if (m && letters.indexOf(m[1].toUpperCase()) < 0) letters.push(m[1].toUpperCase()); });
+    letters.sort(); if (letters.length < 2) return;
+    var out = [], issues = [];
+    S.plans.forEach(function (p) { var n = issueNo(p); if (issues.indexOf(n) < 0) issues.push(n); });
+    issues.forEach(function (n) {
+      var mine = S.plans.filter(function (p) { return issueNo(p) === n; });
+      var base = String(mine[0].name || '').replace(/\s*[A-Za-z]\s*$/, '');
+      letters.forEach(function (L) {
+        var hit = mine.filter(function (p) { return /([A-Za-z])\s*$/.exec(String(p.name))[1].toUpperCase() === L; })[0];
+        out.push(hit || { id: 'ph-' + n + L, name: base + L, placeholder: true, date: '' });
+      });
+    });
+    S.plans = out;
+  }
+  function lockedOf(p) { if (p.placeholder) return true; var b = boardOf(p); return !!(b && b.plan && b.plan.locked); }
   function bannerSlots(p) {
     var b = boardOf(p); if (!b || !Array.isArray(b.slots)) return [];
     return b.slots.filter(function (s) { return s.assetType === 'ad'; }).sort(function (a, c) { return (Number(a.position) || 0) - (Number(c.position) || 0); });
@@ -220,7 +292,7 @@
       if (!bannerSlots(p).some(function (s) { return s.id === mv.slotId && !(s.asset && s.asset.id); })) return;
       place(o, p, mv.slotId);
     });
-    var free = S.plans.filter(function (p) { return !lockedOf(p); });
+    var free = realPlans().filter(function (p) { return !lockedOf(p); });
     var byCust = {};
     open.forEach(function (o) { if (out[o.id]) return; (byCust[o.customerId] = byCust[o.customerId] || []).push(o); });
     Object.keys(byCust).sort(function (a, b) { return byCust[b].length - byCust[a].length || String(byCust[a][0].customer).localeCompare(String(byCust[b][0].customer)); })
@@ -264,7 +336,7 @@
   function info() {
     return { file: FILE, version: VERSION, title: W.title,
       blurb: 'Proof that every obligation of the month is met. Sales: inbxify proposes an edition for each open banner send; Accept writes it into that PubPlan and marks the send Assigned. Print: every print item of the month shows whether it is placed, hidden or not decided. Everything else is done in the IPP.',
-      scenarios: [], companions: 'ta-month-plan-v1.0.0.css · ix-header v1.1.0 · pathways: ix-issue-data /plans and /plan-board (TA_CONFIG.planList), ix-sales /revenue and /obligations/place (TA_CONFIG.salesUrl), ix-content /allocations and /nl-blocks/batch (TA_CONFIG.contentUrl) · ipp-revenue v1.10.7 asks before an accepted send is removed' };
+      scenarios: [], companions: 'ta-month-plan-v1.0.1.css · ix-header v1.1.0 · pathways: ix-issue-data /plans and /plan-board (TA_CONFIG.planList), ix-sales /revenue and /obligations/place (TA_CONFIG.salesUrl), ix-content /allocations and /nl-blocks/batch (TA_CONFIG.contentUrl) · ipp-revenue v1.10.7 asks before an accepted send is removed' };
   }
   function draw() {
     var m = mount(); if (!m) return;
@@ -272,12 +344,12 @@
     var P = proposals(), propIds = Object.keys(P).filter(function (id) { return !P[id].wait; });
     var acceptable = propIds.filter(function (id) { return canAccept(id, P[id]); });
     var waiting = banners().filter(function (o) { return stateOf(o) === 'open' && (!P[o.id] || P[o.id].wait); });
-    var status = S.loading ? 'Reading…' : (S.plans.length ? countLine() : '');
+    var status = S.loading ? 'Reading…' : (S.plans.length ? countLine() : monthName(S.month));
     var head = window.IxHeader && typeof IxHeader.titleRow === 'function'
       ? IxHeader.titleRow({ title: W.title, info: info(), status: status, actions: [], refresh: 'month-plan' })
       : '<div class="ta-mp-head"><h2>' + esc(W.title) + '</h2><span>' + esc(status) + '</span><button type="button" class="ix-btn ix-btn--secondary" data-mp-refresh>Refresh</button></div>';
     var tabs = '<div class="ta-mp-tabs">' + S.months.map(function (k) {
-      return '<button type="button" class="ta-mp-tab' + (k === S.month ? ' is-on' : '') + '" data-mp-month="' + esc(k) + '">' + esc(monthName(k)) + '</button>';
+      return '<button type="button" class="ta-mp-tab' + (k === S.month ? ' is-on' : '') + '" data-mp-month="' + esc(k) + '" title="' + esc(monthName(k)) + '">' + esc(shortMonth(k)) + '</button>';
     }).join('') + '</div>';
     var errs = S.errors.map(function (e) { return '<div class="ta-mp-err">' + esc(e) + '</div>'; }).join('');
     var msg = S.message ? '<div class="ta-mp-msg is-' + esc(S.message.kind) + '">' + esc(S.message.text) + '</div>' : '';
@@ -291,7 +363,7 @@
           '<div class="ta-mp-ask is-wait' + (waiting.length ? ' has' : '') + '" data-mp-drop="wait"><span class="k">' + W.waiting + ' · ' + waiting.length + '</span>' +
             '<span class="ta-mp-chips">' + waiting.map(chipHtml).join('') + '</span><span class="v">' + esc(W.waitLine(waiting.length)) + '</span></div>' +
         '</div>' + msg +
-        '<div class="ta-mp-sec"><h2 class="ix-sec-h">Banners</h2><span class="n">every banner of every edition</span></div>' +
+        '<div class="ta-mp-sec"><h2 class="ix-sec-h">' + esc(monthName(S.month)) + '</h2><span class="n">every article and banner of every edition</span></div>' +
         bannerGrid(P) +
         '<div class="ta-mp-sec"><h2 class="ix-sec-h">' + esc(W.salesHead) + '</h2><span class="n">' + S.obligations.length + ' sends due in ' + esc(monthName(S.month)) + '</span></div>' +
         salesTable(P) +
@@ -319,10 +391,43 @@
     var o = S.obligations.filter(function (x) { return x.id === id; })[0];
     return !!(o && pr && !pr.wait && currentBanner(o.customerId));
   }
+  // v1.0.1 — the articles: one cell per issue, spanning its editions (read-only)
+  function articleSlots(p) {
+    var b = boardOf(p); if (!b || !Array.isArray(b.slots)) return [];
+    return b.slots.filter(function (s) { return s.assetType === 'article'; }).sort(function (a, c) { return (Number(a.position) || 0) - (Number(c.position) || 0); });
+  }
+  function articleBand() {
+    var groups = [];
+    S.plans.forEach(function (p) { var n = issueOf(p), g = groups[groups.length - 1]; if (g && g.n === n) g.plans.push(p); else groups.push({ n: n, plans: [p] }); });
+    var cells = groups.map(function (g) {
+      var real = g.plans.filter(function (p) { return !p.placeholder; }), first = real[0] || g.plans[0], rows = [], seen = {};
+      articleSlots(first).forEach(function (s) { rows.push({ s: s }); if (s.asset && s.asset.id) seen[s.asset.id] = 1; });
+      real.slice(1).forEach(function (p) { articleSlots(p).forEach(function (s) { if (s.asset && s.asset.id && !seen[s.asset.id]) { seen[s.asset.id] = 1; rows.push({ s: s }); } }); });
+      var lines = rows.map(function (r) {
+        var s = r.s, a = s.asset, inEds = a && a.id ? real.filter(function (p) { return articleSlots(p).some(function (x) { return x.asset && x.asset.id === a.id; }); }) : [];
+        var only = a && a.id && inEds.length < real.length ? '<span class="only">only ' + esc(inEds.map(codeOf).join(', ')) + '</span>' : '';
+        return '<div class="ta-mp-art"><span class="bt">' + esc(s.blockType || 'Article') + '</span>' +
+          (a && a.id ? '<span class="t">' + esc(a.name || '') + '</span>' + only : '<span class="t is-empty">Empty article slot</span>') + '</div>';
+      }).join('') || '<div class="ta-mp-art"><span class="t is-empty">No article slots in this issue</span></div>';
+      return '<div class="ta-mp-issue" style="grid-column:span ' + g.plans.length + '"><div class="ta-mp-ih">Issue ' + esc(g.n) + '<span>' + esc(g.plans.map(codeOf).join(' · ')) + '</span></div>' + lines + '</div>';
+    }).join('');
+    return cells;
+  }
+  // v1.0.1 — Real Estate, Events, The Find: planned (with the count) or not, per edition
+  function listsOf(p) {
+    var b = boardOf(p), sl = (b && b.slots) || [];
+    return [['re', 'Real Estate'], ['event', 'Events'], ['text-ad', 'The Find']].map(function (x) {
+      var rows = sl.filter(function (s) { return s.assetType === x[0]; }), n = rows.reduce(function (t, s) { return t + (Number(s.listCount) || 0); }, 0);
+      return rows.length && n ? '<span class="y">' + x[1] + ' · ' + n + '</span>' : '<span class="n">' + x[1] + '</span>';
+    }).join('');
+  }
   function bannerGrid(P) {
     var bySlot = {}; Object.keys(P).forEach(function (id) { if (!P[id].wait) bySlot[P[id].slotId] = id; });
     var rows = 0; S.plans.forEach(function (p) { rows = Math.max(rows, bannerSlots(p).length); });
     var cols = S.plans.map(function (p) {
+      if (p.placeholder) return '<div class="ta-mp-col is-ph"><div class="ta-mp-ed"><div class="r1"><span class="code">' + esc(codeOf(p)) + '</span><span class="lk is-ph">Not made yet</span></div>' +
+        '<div class="dt">Clone ' + esc(codeOf(S.plans.filter(function (x) { return issueNo(x) === issueNo(p) && !x.placeholder; })[0] || p)) + ' on Pub Plans to make it</div><div class="fill"><i></i></div><div class="ft">No PubPlan yet</div></div>' +
+        '<div class="ta-mp-cells"><div class="ta-mp-phbody">Sends due this month can be proposed here once ' + esc(codeOf(p)) + ' exists.</div></div></div>';
       var slots = bannerSlots(p), locked = lockedOf(p);
       var filled = slots.filter(function (s) { return s.asset && s.asset.id; }).length;
       var prop = slots.filter(function (s) { return bySlot[s.id]; }).length;
@@ -336,9 +441,10 @@
         var s = slots[i];
         cells += '<div class="ta-mp-pos">' + (i === 0 ? 'Lead banner' : 'Banner ' + (i + 1)) + '</div>' + (s ? slotHtml(p, s, bySlot[s.id], locked) : '<div class="ta-mp-none"></div>');
       }
+      cells += '<div class="ta-mp-pos">Lists</div><div class="ta-mp-lists">' + listsOf(p) + '</div>';
       return '<div class="ta-mp-col">' + head + '<div class="ta-mp-cells">' + cells + '</div></div>';
     }).join('');
-    return '<div class="ta-mp-grid" style="grid-template-columns:repeat(' + Math.max(1, S.plans.length) + ',minmax(0,1fr))">' + cols + '</div>';
+    return '<div class="ta-mp-scroll"><div class="ta-mp-grid" style="grid-template-columns:repeat(' + Math.max(1, S.plans.length) + ',var(--ta-mp-col))">' + articleBand() + cols + '</div></div>';
   }
   function slotHtml(p, s, propId, locked) {
     if (s.asset && s.asset.id) {
