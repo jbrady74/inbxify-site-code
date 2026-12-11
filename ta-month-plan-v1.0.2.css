@@ -1,4 +1,7 @@
-/* ta-month-plan-v1.0.1.css */
+/* ta-month-plan-v1.0.2.css */
+/* v1.0.2 (11 Dec 2026, Month Plan S1c): the loader. While a month is read the page shows a large spinning ring in the
+   middle of the page, the month's name and the step under it, and nothing else; reduced motion gets a slow pulse.
+   Everything else is v1.0.1. */
 /* v1.0.1 (11 Dec 2026, Month Plan S1b): the month row is twelve short labels on one line (it scrolls sideways only if the
    window is narrower than the page minimum); the articles band (one cell per issue across its editions); each edition's
    lists; a "Not made yet" edition column. Tokens only. Everything else is v1.0.0. */
@@ -140,3 +143,13 @@ body.ta-mp-dragging, body.ta-mp-dragging * { cursor: grabbing !important; user-s
 .ta-mp-col.is-ph .code { color: var(--ix-text-faint); }
 .ta-mp-ed .lk.is-ph { background: var(--ix-white); color: var(--ix-text-light); border: 1px dashed var(--ix-border); }
 .ta-mp-phbody { margin-top: 12px; padding: 16px; border: 1.5px dashed var(--ix-border); color: var(--ix-text-light); font-size: var(--ix-fs-small); }
+
+/* v1.0.2 · the loader */
+.ta-mp-loading { min-height: 60vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--ix-sp-12); text-align: center; }
+.ta-mp-ring { width: 72px; height: 72px; border-radius: 50%; border: 6px solid var(--ix-border-soft); border-top-color: var(--ix-here); border-right-color: var(--ix-text-dark);
+  animation: ta-mp-spin .9s linear infinite; }
+.ta-mp-lt { margin-top: var(--ix-sp-8); font: var(--ix-fw-section) var(--ix-fs-section) var(--ix-font-display); color: var(--ix-text-dark); }
+.ta-mp-ls { font-size: var(--ix-fs-body); color: var(--ix-text-mid); font-variant-numeric: tabular-nums; }
+@keyframes ta-mp-spin { to { transform: rotate(360deg); } }
+@keyframes ta-mp-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .ta-mp-ring { animation: ta-mp-pulse 1.6s ease-in-out infinite; } }

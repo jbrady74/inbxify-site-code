@@ -1,7 +1,19 @@
-/* ta-month-plan-v1.0.1.js
+/* ta-month-plan-v1.0.2.js
    ════════════════════════════════════════════════════════════════
    INBXIFY · TA Studio · the Month Plan: proof that every obligation of the month is met
 
+   v1.0.2 (11 Dec 2026, Month Plan S1c; Jeff, voice, on v1.0.1 live):
+     1 · NEVER THE WRONG MONTH. Clicking JAN '27 showed "January 2027" over December's editions while January was being
+         read. Now a month click clears the page at once: until that month's own answers are in, the page shows only
+         the title row, the month row and the loader, never another month's editions, sales or print items.
+     2 · A LOADER YOU CAN SEE. "Reading…" in the title row was too small to notice. While a month is read, a large
+         spinning ring sits in the middle of the page with the step underneath ("Reading 126A · 3 of 4 editions").
+     3 · FASTER. The title's plan list and print items are read once and kept until Refresh or Accept; a month already
+         read in this visit opens at once from memory (Refresh reads it again). The editions are read from the Data
+         Worker's cache (10 minutes) when you switch months, and fresh on Refresh and after Accept. Sales are asked
+         for as soon as the first edition answers, and the sale types (Paid, Comp) beside them when the page names
+         TA_CONFIG.publisherId, instead of one after the other.
+     HARDCODING: HC-P-MP1-14 the loader's words. Nothing else changed. Companion: ta-month-plan-v1.0.2.css.
    v1.0.1 (11 Dec 2026, Month Plan S1b; Jeff on the first live look, voice):
      1 · AN ISSUE STAYS WHOLE. December showed only 125B and 126A: v1.0.0 put each PubPlan in the month of its own
          masthead date, so an issue whose A and B fall in two months was split, and a plan with no date was dropped.
@@ -20,7 +32,7 @@
      5 · THE MONTH OF AN ISSUE is the print issue that feeds it (from its print items); without print items, the month
          most of its editions fall in, the later month on a tie.
      HARDCODING: HC-P-MP1-13 that month rule; HC-P-MP1-12 the edition pattern is the letters the title's plans use; HC-P-MP1-10 the issue number is the digits before the edition letter at the end of the plan name;
-     HC-P-MP1-11 the window of 12 months from this month. Nothing else changed. Companion: ta-month-plan-v1.0.1.css.
+     HC-P-MP1-11 the window of 12 months from this month. Nothing else changed. Companion: ta-month-plan-v1.0.2.css.
    v1.0.0 (11 Dec 2026, Month Plan S1). Scoping: Month-Plan-Scoping-v0_2.md, mockup month-plan-mockup-v0_2.html, and
    Jeff's rulings of 11 Dec (voice):
      · The Month Plan is an ACCOUNTABILITY VIEW, not another way to build a newsletter. It shows two checklists for the
@@ -70,7 +82,7 @@
 (function () {
   'use strict';
   if (window.TaMonthPlan) return;
-  var VERSION = '1.0.1', FILE = 'ta-month-plan-v' + VERSION + '.js';
+  var VERSION = '1.0.2', FILE = 'ta-month-plan-v' + VERSION + '.js';
   var TAB = 'monthplan';                                                     // HC-P-MP1-1
   var MOUNT_ID = 'ta-mp-mount';
   var BANNER = 'banner';                                                     // HC-P-MP1-3
@@ -91,13 +103,16 @@
     open: 'Open slot',
     salesHead: 'Sales this month', printHead: 'Print this month',
     noPlans: 'This title has no PubPlans in this month yet. Add them on Pub Plans, then come back.',
+    readList: 'Reading this title\u2019s PubPlans',                                  // HC-P-MP1-14
+    readEd: function (p, n, of) { return 'Reading ' + codeOf(p) + ' \u00b7 ' + (n + 1) + ' of ' + of + ' editions'; },
+    readSales: 'Reading what was sold',
     notSet: function (k) { return 'TA_CONFIG.' + k + ' is not set on this page, so the Month Plan cannot read it.'; }
   };
 
   // ── state ──────────────────────────────────────────────────
   var S = {
     month: '', months: [], plans: [], boards: {}, obligations: [], allocs: [], printIssues: [],
-    errors: [], loading: false, saving: false, moves: {}, seq: 0, message: null
+    errors: [], loading: false, saving: false, moves: {}, seq: 0, message: null, list: null, cache: {}, step: ''
   };
   function CFG() { return window.TA_CONFIG || {}; }
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -130,23 +145,32 @@
       return fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify(body), credentials: 'omit', ixLabel: label });
     }).then(readJson);
   }
-  function boardUrl(planId) { return url('planList').split('?')[0].replace(/\/plans$/, '/plan-board') + '?planId=' + encodeURIComponent(planId) + '&fresh=1'; }
+  function boardUrl(planId, fresh) { return url('planList').split('?')[0].replace(/\/plans$/, '/plan-board') + '?planId=' + encodeURIComponent(planId) + (fresh ? '&fresh=1' : ''); }
 
   // ── load ───────────────────────────────────────────────────
-  function loadAll(keepMonth) {
+  // v1.0.2 — two reads. The title's list (plans and print items) once per visit; each month's editions and sales on
+  // their own, kept per month in S.cache. loadAll(keepMonth, fresh): fresh re-reads everything (first open, Refresh,
+  // after Accept); a month click without fresh reads only what is not kept.
+  function loadAll(keepMonth, fresh) {
     var ta = taId(), seq = ++S.seq;
-    S.errors = []; S.loading = true; draw();
+    S.errors = [];
     var miss = ['taItemId', 'planList', 'salesUrl', 'contentUrl'].filter(function (k) { return !String(CFG()[k] || '').trim(); });
     if (miss.length) { S.loading = false; S.errors = miss.map(W.notSet); draw(); return Promise.resolve(); }
-    return Promise.all([
+    if (fresh || !S.list) { S.cache = {}; S.list = null; }
+    showLoading(W.readList);
+    var listP = S.list ? Promise.resolve(S.list) : Promise.all([
       getPlain(url('planList').split('?')[0] + '?titleAdminId=' + encodeURIComponent(ta) + '&fresh=1', 'Reading plans'),
       getSigned(url('contentUrl') + '/allocations?taId=' + encodeURIComponent(ta), 'Reading print items')
     ]).then(function (two) {
       var j = two[0], al = two[1];
       if (j.ok !== true) throw new Error('The plan list could not be read: ' + (j.error || 'no answer'));
-      if (al.ok !== true) S.errors.push('The print items could not be read: ' + (al.error || 'no answer') + '.');
-      S.allocs = al.ok === true ? (al.rows || []).filter(function (x) { return !x.removed; }) : [];
-      var plans = j.plans || [];
+      return { plans: j.plans || [], allocs: al.ok === true ? (al.rows || []).filter(function (x) { return !x.removed; }) : [],
+               allocErr: al.ok === true ? '' : 'The print items could not be read: ' + (al.error || 'no answer') + '.' };
+    });
+    return listP.then(function (L) {
+      if (seq !== S.seq) return;
+      S.list = L; S.allocs = L.allocs; if (L.allocErr) S.errors.push(L.allocErr);
+      var plans = L.plans;
       var issueMonth = issueMonths(plans);                                  // v1.0.1 the whole issue in one month
       plans.forEach(function (p) { var n = issueNo(p); p._month = (n && issueMonth[n]) || ym(p.date); });
       var undated = plans.filter(function (p) { return !p._month; });
@@ -156,36 +180,64 @@
       S.plans = plans.filter(function (p) { return p._month === S.month; }).sort(function (a, b) {
         return (Number(issueNo(a)) || 0) - (Number(issueNo(b)) || 0) || String(a.name).localeCompare(String(b.name)); });
       addPlaceholders(plans);
-      return Promise.all(realPlans().map(function (p) {
-        return getPlain(boardUrl(p.id), 'Reading ' + p.name).then(function (b) { if (b.ok === false) throw new Error(p.name + ': ' + (b.error || 'no answer')); return b; });
-      }));
-    }).then(function (boards) {
-      if (seq !== S.seq) return;
-      var rp = realPlans(); S.boards = {}; (boards || []).forEach(function (b, i) { S.boards[rp[i].id] = b; });
-      var first = S.plans.map(nlOf).filter(Boolean)[0] || '';
-      return Promise.all([
-        getSigned(url('salesUrl') + '/revenue?title=' + encodeURIComponent(ta) + (first ? '&edition=' + encodeURIComponent(first) : ''), 'Reading sales')
-      ]);
-    }).then(function (r) {
-      if (seq !== S.seq || !r) return;
-      var sales = r[0];
-      if (sales.ok !== true) S.errors.push('What was sold could not be read: ' + (sales.error || 'no answer') + '.');
-      S.obligations = sales.ok === true ? (sales.obligations || []).filter(dueThisMonth) : [];
-      S.moves = readMoves();
-      if (sales.ok !== true || !sales.publisher) return;
-      // /revenue does not carry the sale's type (Paid, Comp); /obligations does, so the marks come from there
-      return getSigned(url('salesUrl') + '/obligations?publisher=' + encodeURIComponent(sales.publisher) + '&month=' + encodeURIComponent(S.month), 'Reading sale types').then(function (t) {
-        if (t.ok !== true) { S.errors.push('The sale types could not be read, so Paid and Comp marks may be missing: ' + (t.error || 'no answer') + '.'); return; }
-        var ty = {}; (t.obligations || []).forEach(function (x) { ty[x.id] = x.type || ''; });
-        S.obligations.forEach(function (o) { o.type = ty[o.id] || ''; });
-      });
+      var kept = S.cache[S.month];
+      if (kept) { S.boards = kept.boards; S.obligations = kept.obligations; S.errors = S.errors.concat(kept.errors); S.moves = readMoves(); S.loading = false; draw(); return; }
+      return loadMonth(seq, ta, !!fresh);
     }).catch(function (e) {
       if (seq !== S.seq) return;
-      S.errors.push((e && e.message) || String(e));
-    }).then(function () {
-      if (seq !== S.seq) return;
-      S.loading = false; draw();
+      S.errors.push((e && e.message) || String(e)); S.loading = false; draw();
     });
+  }
+  function loadMonth(seq, ta, fresh) {
+    var rp = realPlans(), boards = {}, errs = [], done = 0, month = S.month;
+    var salesP = null, typesP = null, pub = String(CFG().publisherId || '').trim();
+    showLoading(rp.length ? W.readEd(rp[0], 0, rp.length) : W.readSales);
+    function askSales(nl) {
+      if (salesP) return;
+      salesP = getSigned(url('salesUrl') + '/revenue?title=' + encodeURIComponent(ta) + (nl ? '&edition=' + encodeURIComponent(nl) : ''), 'Reading sales');
+      if (/^[0-9a-f]{24}$/.test(pub)) typesP = getSigned(url('salesUrl') + '/obligations?publisher=' + encodeURIComponent(pub) + '&month=' + encodeURIComponent(month), 'Reading sale types');
+    }
+    var edP = Promise.all(rp.map(function (p) {
+      return getPlain(boardUrl(p.id, fresh), 'Reading ' + p.name).then(function (b) {
+        if (seq !== S.seq) return;
+        if (b.ok === false) throw new Error(p.name + ': ' + (b.error || 'no answer'));
+        boards[p.id] = b; done++;
+        var nl = b.publish && Array.isArray(b.publish.newsletters) && b.publish.newsletters[0] ? b.publish.newsletters[0].id : '';
+        askSales(nl);                                                         // sales start with the first edition's answer
+        var next = rp.filter(function (x) { return !boards[x.id]; })[0];
+        showLoading(next ? W.readEd(next, done, rp.length) : W.readSales);
+      });
+    }));
+    return edP.then(function () {
+      if (seq !== S.seq) return;
+      askSales('');
+      return salesP;
+    }).then(function (sales) {
+      if (seq !== S.seq || !sales) return;
+      if (sales.ok !== true) errs.push('What was sold could not be read: ' + (sales.error || 'no answer') + '.');
+      var obs = sales.ok === true ? (sales.obligations || []).filter(function (o) { return (o.dueBy ? String(o.dueBy).slice(0, 7) : String(o.dueMonth || '')) === month; }) : [];
+      // /revenue does not carry the sale's type (Paid, Comp); /obligations does
+      if (!typesP && sales.ok === true && sales.publisher) typesP = getSigned(url('salesUrl') + '/obligations?publisher=' + encodeURIComponent(sales.publisher) + '&month=' + encodeURIComponent(month), 'Reading sale types');
+      return (typesP || Promise.resolve(null)).then(function (t) {
+        if (t && t.ok !== true) errs.push('The sale types could not be read, so Paid and Comp marks may be missing: ' + (t.error || 'no answer') + '.');
+        var ty = {}; ((t && t.obligations) || []).forEach(function (x) { ty[x.id] = x.type || ''; });
+        obs.forEach(function (o) { o.type = ty[o.id] || ''; });
+        return obs;
+      });
+    }).then(function (obs) {
+      if (seq !== S.seq) return;
+      S.cache[month] = { boards: boards, obligations: obs || [], errors: errs };
+      S.boards = boards; S.obligations = obs || []; S.errors = S.errors.concat(errs); S.moves = readMoves();
+      S.loading = false; draw();
+    }).catch(function (e) {
+      if (seq !== S.seq) return;
+      S.errors.push((e && e.message) || String(e)); S.loading = false; draw();
+    });
+  }
+  // v1.0.2 — a month being read shows nothing of any other month: the editions, sales and print items are cleared first
+  function showLoading(step) {
+    S.loading = true; S.step = step || ''; S.boards = {}; S.obligations = [];
+    draw();
   }
   function pickMonth(plans) {
     var today = new Date().toISOString().slice(0, 10);
@@ -336,7 +388,7 @@
   function info() {
     return { file: FILE, version: VERSION, title: W.title,
       blurb: 'Proof that every obligation of the month is met. Sales: inbxify proposes an edition for each open banner send; Accept writes it into that PubPlan and marks the send Assigned. Print: every print item of the month shows whether it is placed, hidden or not decided. Everything else is done in the IPP.',
-      scenarios: [], companions: 'ta-month-plan-v1.0.1.css · ix-header v1.1.0 · pathways: ix-issue-data /plans and /plan-board (TA_CONFIG.planList), ix-sales /revenue and /obligations/place (TA_CONFIG.salesUrl), ix-content /allocations and /nl-blocks/batch (TA_CONFIG.contentUrl) · ipp-revenue v1.10.7 asks before an accepted send is removed' };
+      scenarios: [], companions: 'ta-month-plan-v1.0.2.css · ix-header v1.1.0 · pathways: ix-issue-data /plans and /plan-board (TA_CONFIG.planList), ix-sales /revenue and /obligations/place (TA_CONFIG.salesUrl), ix-content /allocations and /nl-blocks/batch (TA_CONFIG.contentUrl) · ipp-revenue v1.10.7 asks before an accepted send is removed' };
   }
   function draw() {
     var m = mount(); if (!m) return;
@@ -344,17 +396,19 @@
     var P = proposals(), propIds = Object.keys(P).filter(function (id) { return !P[id].wait; });
     var acceptable = propIds.filter(function (id) { return canAccept(id, P[id]); });
     var waiting = banners().filter(function (o) { return stateOf(o) === 'open' && (!P[o.id] || P[o.id].wait); });
-    var status = S.loading ? 'Reading…' : (S.plans.length ? countLine() : monthName(S.month));
+    var status = S.loading ? '' : (S.plans.length ? countLine() : monthName(S.month));
     var head = window.IxHeader && typeof IxHeader.titleRow === 'function'
       ? IxHeader.titleRow({ title: W.title, info: info(), status: status, actions: [], refresh: 'month-plan' })
       : '<div class="ta-mp-head"><h2>' + esc(W.title) + '</h2><span>' + esc(status) + '</span><button type="button" class="ix-btn ix-btn--secondary" data-mp-refresh>Refresh</button></div>';
     var tabs = '<div class="ta-mp-tabs">' + S.months.map(function (k) {
       return '<button type="button" class="ta-mp-tab' + (k === S.month ? ' is-on' : '') + '" data-mp-month="' + esc(k) + '" title="' + esc(monthName(k)) + '">' + esc(shortMonth(k)) + '</button>';
     }).join('') + '</div>';
-    var errs = S.errors.map(function (e) { return '<div class="ta-mp-err">' + esc(e) + '</div>'; }).join('');
+    var errs = S.loading ? '' : S.errors.map(function (e) { return '<div class="ta-mp-err">' + esc(e) + '</div>'; }).join('');
     var msg = S.message ? '<div class="ta-mp-msg is-' + esc(S.message.kind) + '">' + esc(S.message.text) + '</div>' : '';
     var body = '';
-    if (!S.loading && !S.plans.length && !S.errors.length) body = '<div class="ta-mp-empty">' + esc(W.noPlans) + '</div>';
+    if (S.loading) body = '<div class="ta-mp-loading" role="status" aria-live="polite"><div class="ta-mp-ring" aria-hidden="true"></div>' +
+      '<div class="ta-mp-lt">' + esc(monthName(S.month) || W.title) + '</div><div class="ta-mp-ls">' + esc(S.step || '') + '</div></div>';
+    else if (!S.plans.length && !S.errors.length) body = '<div class="ta-mp-empty">' + esc(W.noPlans) + '</div>';
     else if (S.plans.length) {
       body =
         '<div class="ta-mp-asks">' +
@@ -563,7 +617,7 @@
     var blur = window.IxSave && typeof IxSave.blur === 'function' ? function (w) { return IxSave.blur(function () { return w; }); } : function (w) { return w; };
     return blur(work.catch(function (e) { problems.push((e && e.message) || String(e)); }).then(function () {
       go.forEach(function (id) { delete S.moves[id]; }); writeMoves();
-      return loadAll(true);
+      return loadAll(true, true);
     })).then(function () {
       S.saving = false;
       var now = banners(), done = go.filter(function (id) { var o = now.filter(function (x) { return x.id === id; })[0]; return o && stateOf(o) === 'accepted'; }).length;   // TOAST-TRUTH: what reads back
@@ -631,21 +685,21 @@
     m.addEventListener('pointerdown', function (e) { var el = e.target.closest && e.target.closest('[data-mp-drag]'); if (el && !(e.target.closest('button'))) dragStart(e, el); });
     m.addEventListener('click', function (e) {
       var el;
-      if ((el = e.target.closest('[data-mp-month]'))) { var k = el.getAttribute('data-mp-month'); if (k !== S.month) { S.month = k; S.message = null; loadAll(true); } return; }
+      if ((el = e.target.closest('[data-mp-month]'))) { var k = el.getAttribute('data-mp-month'); if (k !== S.month && !S.saving) { S.month = k; S.message = null; loadAll(true, false); } return; }
       if ((el = e.target.closest('[data-mp-accept]'))) { accept([el.getAttribute('data-mp-accept')]); return; }
       if (e.target.closest('[data-mp-accept-all]')) { var P = proposals(); accept(Object.keys(P)); return; }
-      if (e.target.closest('[data-mp-refresh]')) { loadAll(true); return; }
+      if (e.target.closest('[data-mp-refresh]')) { loadAll(true, true); return; }
     });
     document.addEventListener('pointermove', dragMove);
     document.addEventListener('pointerup', function () { dragEnd(false); });
     document.addEventListener('pointercancel', function () { dragEnd(true); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') dragEnd(true); });
-    if (window.IxHeader && typeof IxHeader.onRefresh === 'function') IxHeader.onRefresh('month-plan', function () { S.message = null; return loadAll(true); });
+    if (window.IxHeader && typeof IxHeader.onRefresh === 'function') IxHeader.onRefresh('month-plan', function () { S.message = null; return loadAll(true, true); });
   }
   function start() {
     if (!paneEl()) return;
-    mount(); loadAll(false);
+    mount(); loadAll(false, true);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
-  window.TaMonthPlan = { version: VERSION, reload: function () { return loadAll(true); }, proposals: proposals, state: function () { return S; } };
+  window.TaMonthPlan = { version: VERSION, reload: function () { return loadAll(true, true); }, proposals: proposals, state: function () { return S; } };
 })();
