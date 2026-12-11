@@ -1,4 +1,10 @@
-/* ipp-picker-v1.85.js */
+/* ipp-picker-v1.86.js */
+/* v1.86 (11 Dec 2026, Month Plan S2): THE GREETING ROW TELLS THE TRUTH. Jeff, on TAW-101C: Greeting showed ticked (and
+   could not be unticked) on the Content Controller while Layout had no Greeting block. The row was ticked by rule, not by
+   the plan. Now it is ticked only when the plan has the block. When it has none, the row is unticked, says "Missing.
+   Every issue needs it: tick to add it, then Save.", and ticking it adds the block like any other (Save writes it). Once
+   there it still cannot be turned off. Nothing else changes.
+   HARDCODING: HC-P-PK186-1 the words "Missing. Every issue needs it: tick to add it, then Save." */
 /* v1.85 (24 Nov 2026, Jeff): EDIT ARTICLE ON A FILLED ARTICLE TILE.
    Until now the only way from a placed article to its form was "Set it on the article", shown only when the article has
    no Section. An article with the wrong Section (or any other fix) had no way in. A saved, filled article tile now shows
@@ -1182,8 +1188,8 @@
   'use strict';
   if (!window.IPP) { console.error('[ipp-picker] shell not loaded'); return; }
   var IPP = window.IPP;
-  var VERSION = '1.84';
-  var FILE = 'ipp-picker-v1.85.js';
+  var VERSION = '1.86';
+  var FILE = 'ipp-picker-v1.86.js';
 
   /* ════════════════════════════════════════════════════════════
      IPP.editState — CANONICAL EDIT-STATE CONTROLLER
@@ -1377,7 +1383,7 @@
   }
   function ccLiveBlocks(e){ return ccBlocks(e).filter(function(s){ return !P.removes[s.id]; }); }
   function ccLive(e){ return ccLiveBlocks(e).length + ccAdds(e).length; }
-  function ccOn(e){ return isGreetingEntry(e) || ccLive(e) > 0; }
+  function ccOn(e){ return ccLive(e) > 0; }   // v1.86: the Greeting too is ticked only when the plan has the block
   // Blocks holding anything, as the Worker counts them (filledIds).
   function ccFilled(e){
     var f = (e.plan && Array.isArray(e.plan.filledIds)) ? e.plan.filledIds : [];
@@ -1446,11 +1452,12 @@
     ccBlocks(e).forEach(function(s){ if (P.removes[s.id]) cancelKey(s.id); });
   }
   function ccRowHtml(e){
-    var on = ccOn(e), gr = isGreetingEntry(e), filled = gr || ccFilled(e).length > 0, st = ccPending(e), label = ccLabel(e), n = ccCountText(e);
+    var on = ccOn(e), gr = isGreetingEntry(e), filled = gr || ccFilled(e).length > 0, grMissing = gr && !on && !ccPending(e), st = ccPending(e), label = ccLabel(e), n = ccCountText(e);
     var cls = 'ipp-cc-item' + (on ? ' ipp-on' : '') + (filled && on ? ' ipp-locked' : '') + (st ? ' ipp-cc-pending' : '');
     return '<div class="' + cls + '" data-cc-key="' + esc(e.key) + '" role="checkbox" aria-checked="' + (on ? 'true' : 'false') + '" tabindex="0">' +
       '<div class="ipp-cc-box"></div><div class="ipp-cc-label" title="' + esc(label) + '">' + esc(label) + '</div>' +
       '<span class="ipp-cc-count"' + (n ? '' : ' hidden') + '>' + esc(n) + '</span>' +
+      (grMissing ? '<span class="ipp-cc-note">Missing. Every issue needs it: tick to add it, then Save.</span>' : '') +
       (st ? '<span class="ipp-cc-note">' + esc(ccNote(e)) + (LOCKED ? '' : '<button type="button" class="ix-revert ipp-cc-cx" data-ipp-cc-cancel="' + esc(e.key) + '">Cancel</button>') + '</span>' : '') +
       '</div>';
   }
@@ -1480,7 +1487,7 @@
       var item = t.closest('.ipp-cc-item'); if (!item) return;
       if (LOCKED) return;   // v1.24: a locked plan's Content Controller does not toggle
       var e = ccEntry(item.getAttribute('data-cc-key')); if (!e) return;
-      if (isGreetingEntry(e)) { IPP.toast('The <b>Greeting</b> is always in the issue.'); return; }
+      if (isGreetingEntry(e) && ccOn(e)) { IPP.toast('The <b>Greeting</b> is always in the issue.'); return; }   // v1.86: a missing Greeting ticks on like any block
       if (P.saving) return;
       if (ccOn(e)) {
         if (ccFilled(e).length) { IPP.toast('Cannot turn off <b>' + esc(ccLabel(e)) + '</b> \u2014 it has content. Remove items first.', true); return; }   // HC-P-S16-2
