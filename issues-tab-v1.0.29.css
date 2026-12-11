@@ -791,7 +791,7 @@ a.it-od-code:hover { text-decoration: underline; }
 .it-od-row { position: relative; }
 .it-od-top .it-menu-btn { color: var(--ix-text-invert); }
 .it-od-top .it-menu-btn:hover,
-.it-od-top .it-menu-btn[aria-expanded="true"] { color: var(--ix-text-invert); background: rgba(255, 255, 255, 0.16); }
+.it-od-top .it-menu-btn[aria-expanded="true"] { color: var(--ix-text-invert); background: var(--ix-ink-rule); }
 .it-menu-item[disabled] { color: var(--ix-text-light); cursor: default; }
 .it-menu-item[disabled]:hover { background: none; }
 .it-menu-why { display: block; max-width: 260px; padding: 0 10px var(--ix-sp-8); font-size: var(--ix-fs-small); line-height: 1.4; color: var(--ix-text-light); white-space: normal; }
