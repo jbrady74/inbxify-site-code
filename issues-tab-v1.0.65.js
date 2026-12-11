@@ -1,3 +1,19 @@
+// issues-tab-v1.0.65.js
+// v1.0.65 (11 Dec 2026, Month Plan S2): EDITION SHELLS AND FILL FROM A. Jeff's rulings of 11 Dec
+//   (claude/Month-Plan-S2-Clone-Scoping-v0_2.md, mockup canvas "Month Plan S2 · B shells and Fill from A"):
+//   1 · A SHELL TAG. An edition after the first that holds only what Fill keeps (banners, articles, sponsors, a splash)
+//       and has not been filled shows a small blue tag on its top edge: "Shell · 3 banners placed" (ix-issue-data
+//       v1.0.243 /plans shell, shellBanners). It sits where the clone tag sits; a plan never shows both.
+//   2 · FILL FROM A, in the shell's ⋯ menu: "Fill from WLN-127A…". When the first edition is not compiled and
+//       current, the item is grey with the reason under it (/plans fill.why). Fill lives only on Pub Plans (ruling 6).
+//   3 · THE FILL WINDOW. ix-content POST /nl-blocks/fill with dryRun first, then three equal cards: Stays (the banners,
+//       articles, sponsors and splash already in the edition, and its newsletter), Copied (keep or delete each, pink in
+//       the IPP), Left empty (A's other paid banners, not copied: ruling 1). Then the zip codes, filled in from A, with
+//       the same same-day check as Add edition. Fill writes it and opens the clone report, which says "filled".
+//   4 · On Deck rows get the same ⋯ menu when they are shells (a B of the Next issue), holding Fill from A only.
+//   + Edition on the first edition is unchanged: it makes a new edition (C, D…) with the next free letter.
+//   Needs ix-issue-data v1.0.243 and ix-content v1.7.5. CSS: issues-tab-v1.0.29.css.
+//   HARDCODING (provisional): HC-P-MP2-7 the words of the Shell tag, the menu item and the Fill window.
 // issues-tab-v1.0.64.js
 // v1.0.64 (25 Nov 2026, TA Reskin S2): PUB PLANS IN THE PORTAL LOOK. Built to the canvas "One look", page S2 Pub Plans,
 //   boards "Pub Plans as ruled 25 Nov" at 1440 and 1280. Jeff's rulings of 25 Nov: On Deck keeps its deep teal; the Next
@@ -1674,7 +1690,11 @@
     return '<div class="it-ps' + (warn ? ' it-ps--warn' : '') + '">' + PS_W.line + ': <b>' + esc(ps.label || PS_W.none) + '</b></div>';
   }
   function cloneStrip(iss) {
-    return (iss.itemId && S.cl && S.cl[iss.itemId]) ? '<span class="it-cltag" title="' + esc(PS_W.cloneSub) + '">' + PS_W.clone + '</span>' : '';   // v1.0.57
+    if (iss.itemId && S.cl && S.cl[iss.itemId]) return '<span class="it-cltag" title="' + esc(PS_W.cloneSub) + '">' + PS_W.clone + '</span>';   // v1.0.57
+    var sh = iss.itemId && S.sh ? S.sh[iss.itemId] : null;                                                                                       // v1.0.65
+    if (sh) return '<span class="it-shtag" title="Banners placed by the Month Plan stay. Fill it from the first edition in the \u22EF menu.">Shell \u00B7 ' +
+      (sh.banners ? sh.banners + ' banner' + (sh.banners === 1 ? '' : 's') + ' placed' : 'nothing placed yet') + '</span>';
+    return '';
   }
   function anyPnac() {
     var known = false, hit = false;
@@ -1967,9 +1987,10 @@
       .then(function (res) {
         var b = res.body || {};
         if (!b.ok || !Array.isArray(b.plans)) throw new Error(b.error || ('HTTP ' + res.status));
-        var map = {}, send = {}, cf = {}, cl = {};
-        b.plans.forEach(function (p) { if (p && p.id) { map[p.id] = p.publish || null; send[p.id] = p.sendAt || null; cf[p.id] = p.cloneFrom || null; cl[p.id] = !!p.cloneOpen; } });   // v1.0.43: sendAt; v1.0.54 cloneFrom; v1.0.56 cloneOpen
-        S.pub = map; S.send = send; S.cf = cf; S.cl = cl; S.pubState = 'ok'; S.pubWhy = '';
+        var map = {}, send = {}, cf = {}, cl = {}, sh = {}, fl = {};
+        b.plans.forEach(function (p) { if (p && p.id) { map[p.id] = p.publish || null; send[p.id] = p.sendAt || null; cf[p.id] = p.cloneFrom || null; cl[p.id] = !!p.cloneOpen;
+          if (p.shell) sh[p.id] = { banners: Number(p.shellBanners) || 0 }; fl[p.id] = p.fill || null; } });   // v1.0.43: sendAt; v1.0.54 cloneFrom; v1.0.56 cloneOpen; v1.0.65 shell, fill
+        S.pub = map; S.send = send; S.cf = cf; S.cl = cl; S.sh = sh; S.fill = fl; S.pubState = 'ok'; S.pubWhy = '';
         var v = b.meta && b.meta.version;
         if (v && !b.plans.some(function (p) { return 'publish' in p; })) {
           console.warn('[Issues] Data Worker ' + v + ' answers no publish step (needs v1.0.59 or later).');
@@ -1997,6 +2018,11 @@
     if (!iss.itemId || ui === 'busy' || ui === 'confirm') return '';
     var items = [];
     if (editionOk(iss)) items.push('<button type="button" role="menuitem" class="it-menu-item" data-it-edition="1" data-ed-key="' + esc(k) + '">Add edition (clone)</button>');   // v1.0.50
+    var fl = S.sh && S.sh[iss.itemId] && S.fill ? S.fill[iss.itemId] : null;                                     // v1.0.65
+    if (fl && fl.from) items.push(fl.ok
+      ? '<button type="button" role="menuitem" class="it-menu-item" data-it-fill="' + esc(k) + '">Fill from ' + esc(fl.from) + '\u2026</button>'
+      : '<button type="button" role="menuitem" class="it-menu-item" disabled aria-disabled="true">Fill from ' + esc(fl.from) + '\u2026</button>' +
+        '<span class="it-menu-why">' + esc(fl.why || 'Not ready') + '</span>');
     if (zone === 'active' && deleteOk(iss)) items.push('<button type="button" role="menuitem" class="it-menu-item" data-it-delplan="' + esc(k) + '">Delete plan\u2026</button>');   // v1.0.63
     if (!items.length) return '';
     var open = S.menu === k;
@@ -2169,18 +2195,20 @@
     var nameEl = document.querySelector('.pubplan-slot-wrapper[data-titleadmin-name]');
     var titleName = nameEl ? nameEl.dataset.titleadminName || '' : '';
     var info = {                                                                 // the ⓘ (standing rule)
-      file: 'issues-tab-v1.0.64.js', version: '1.0.64', title: 'Pub Plans',
+      file: 'issues-tab-v1.0.65.js', version: '1.0.65', title: 'Pub Plans',
       blurb: 'Every PubPlan for this title. Next Newsletter on top, with On Deck beside it: the Next issue’s other editions. Then In Planning, every plan not yet Next, soonest first. Then the Archive: sent plans, newest first; a row opens its plan, view-only.\n\n' +
              'Editions are added from the first edition of an issue (+ Edition, or the ⋯ menu), once it is compiled and unchanged since. When Next goes out, the first On Deck edition becomes Next. ' +
              'A new plan takes the title’s Default Layout when it is made; plans that already exist keep their slots.\n\n' +
+             'A Shell is an edition made at print import (or by Make on the Month Plan) that holds only what the Month Plan placed. Fill it once from its first edition in its ⋯ menu: its banners, articles, sponsors and splash stay; the rest of the first edition is copied to keep or delete; the first edition’s other paid banners are left out.\n\n' +
              'Each tile shows its newsletter’s Publishing status. Set as Next moves a plan into Next. Set to go live, on the Next card once the issue is released, sets its newsletter to Publish Next as Current; the day before the issue date, Scenario 108 makes that issue the title’s current issue and locks its plan, if it is still released. A red banner shows when no issue is set to go live, and a red tag marks a plan whose clone is not finished.\n\n' +
              'Refresh reads every plan’s step and status again. The page blurs while a write runs.',
       scenarios: [{ name: 'ix-content · POST /nl-blocks/hydrate', note: 'Add: the plan, its NEWSLETTER and the Default Layout blocks' },
                   { name: 'ix-content · POST /nl-blocks/clone', note: 'Clone, Add edition' },
+                  { name: 'ix-content · POST /nl-blocks/fill', note: 'Fill from A on a Shell (a dry run first, then the fill)' },
                   { name: 'ix-content · POST /nl-blocks/delete-plan', note: 'Delete plan in the ⋯ menu: the plan, its NEWSLETTER and its blocks, after a window that names them' },
                   { name: '107 · Promote Next', note: 'Set as Next, Set to go live' },
                   { name: 'ix-issue-data · GET /plans', note: 'Steps, Publishing status, send times, clone tags; Refresh reads it again' }],
-      companions: 'issues-tab-v1.0.27.css · ix-header v1.1.0 (title row, Refresh, save blur) · ix-table v1.1.0 (Archive) · ix-buttons (ix-btn--danger) · pathways: ix-issue-data /plans (TA_CONFIG.planList), ix-content (TA_CONFIG.contentUrl), Scenario 107 webhook (TA_CONFIG.makePromoteNext)'
+      companions: 'issues-tab-v1.0.29.css · ix-header v1.1.0 (title row, Refresh, save blur) · ix-table v1.1.0 (Archive) · ix-buttons (ix-btn--danger) · pathways: ix-issue-data /plans (TA_CONFIG.planList), ix-content (TA_CONFIG.contentUrl), Scenario 107 webhook (TA_CONFIG.makePromoteNext)'
     };
     if (window.IxHeader && typeof IxHeader.titleRow === 'function') {          // v1.0.64: the shared title row
       wireRefresh();
@@ -2232,7 +2260,7 @@
     var code = l.url ? '<a class="it-od-code"' + linkAttrs(l) + '>' + esc(iss.title) + '</a>' : '<span class="it-od-code">' + esc(iss.title) + '</span>';
     return '<div class="it-od-row' + sharp(k) + '" data-it-key="' + esc(k) + '">' +
       cloneStrip(iss) +                                                     // v1.0.56
-      '<div class="it-od-top">' + code + (l.url ? '<a class="it-od-open"' + linkAttrs(l) + '>' + OD_W.open + ' \u2197</a>' : '') + '</div>' +
+      '<div class="it-od-top">' + code + (l.url ? '<a class="it-od-open"' + linkAttrs(l) + '>' + OD_W.open + ' \u2197</a>' : '') + tileMenu(iss, 'ondeck') + '</div>' +   // v1.0.65: Fill from A on a shell
       '<div class="it-od-when">' + esc(formatWhen(iss) || 'No publication date') + '</div>' +
       (send ? '<div class="it-od-send">Sends ' + esc(send) + '</div>' : '<div class="it-od-send it-od-send--none">Send time not set</div>') +
       stepPill(iss) +
@@ -2920,9 +2948,11 @@
     var rowList = (p && Array.isArray(p.rows)) ? p.rows : (p && p.rows && Array.isArray(p.rows.results)) ? p.rows.results : [];   // v1.0.63: ix-content's rows
     var bad     = rowList.filter(function (r) { return !r || r.ok !== true; }).length;
     var made    = Number(p && p.blockCount) || 0;
-    if (!acks && !pend && !carried.length && !dropped.length && !bad) { showSuccessAndReload(issueName); return; }
+    var filled = !!(p && p.fillFrom), fillErr = filled && p.error ? String(p.error) : '';                              // v1.0.65
+    if (!acks && !pend && !carried.length && !dropped.length && !bad && !fillErr) { showSuccessAndReload(issueName); return; }
     var parts = [];
-    parts.push(esc(issueName) + ' created · ' + (made - bad) + ' of ' + made + ' slots copied');
+    parts.push(filled ? esc(issueName) + ' filled from ' + esc(p.fillFrom) + ' · ' + made + ' slots'
+                      : esc(issueName) + ' created · ' + (made - bad) + ' of ' + made + ' slots copied');
     if (bad) parts.push('<strong>' + bad + ' slot' + (bad === 1 ? '' : 's') + ' failed to copy</strong>');
     var NLNAMES = { subject: 'subject', preview: 'preview', closing: 'closing note', volume: 'send volume',
                     sectors: 'sectors', sendAt: 'send time', splash: 'splash' };          // v1.0.51
@@ -2940,6 +2970,7 @@
         carried.map(function (k) { return esc(NLNAMES[k] || k); }).join(', ') + '</span>' : '') +
       (lines.length ? '<span class="ppm-report-sub">' + lines.length + ' past event' +
         (lines.length === 1 ? '' : 's') + ' not carried over: ' + lines.join(', ') + '</span>' : '') +
+      (fillErr ? '<span class="ppm-report-sub"><strong>' + esc(fillErr) + '</strong></span>' : '') +   // v1.0.65
       '</span><button type="button" class="ppm-report-ok">Open ' + esc(issueName) + '</button>';   // v1.0.53
     document.body.appendChild(toast);
     var slug = String((p && p.pubplanSlug) || '').trim() || String(issueName || '').trim().toLowerCase();   // v1.0.53
@@ -3508,6 +3539,139 @@
       btn.getAttribute('data-clone-issue-name') || 'this issue'
     );
   });
+
+
+  // ═══════════════════════════════════════════════════════════════
+  // v1.0.65 — FILL FROM A (Month Plan S2, ruled 11 Dec). A shell edition (made at print import, or by Make on the Month
+  // Plan) is filled once from its first edition. The window first asks ix-content for a dry run, then shows what stays,
+  // what is copied and what is left empty, with the zip codes. Fill writes it (POST /nl-blocks/fill).
+  // ═══════════════════════════════════════════════════════════════
+  var _fillEsc = null;
+  function closeFillModal() {
+    var b = document.querySelector('[data-fill-backdrop]');
+    if (b && b.parentNode) b.parentNode.removeChild(b);
+    if (_fillEsc) { document.removeEventListener('keydown', _fillEsc); _fillEsc = null; }
+  }
+  function fillRows(list) {
+    return list.map(function (r) {
+      return '<div class="it-fill-row"><span class="it-fill-k">' + esc(r[0]) + '</span>' + (r[1] ? '<span class="it-fill-v">' + esc(r[1]) + '</span>' : '') + '</div>';
+    }).join('');
+  }
+  function fillCards(p, src, dst) {
+    var rep = p.report || {}, kept = rep.kept || {}, cop = rep.copied || {}, emp = rep.emptied || [];
+    var keep = [];
+    (kept.banners || []).forEach(function (b) { keep.push(['Banner · ' + (b.name || 'an ad'), b.extra ? 'added after the last slot' : 'kept in place']); });
+    (kept.articles || []).forEach(function (a) { keep.push(['Article · ' + (a.name || 'an article'), a.extra ? 'added after the last slot' : 'kept in place']); });
+    (kept.sponsors || []).forEach(function (s) { keep.push(['Sponsor · ' + (s.sponsor || 'a sponsor'), s.section || '']); });
+    if (kept.splash) keep.push(['Splash · ' + kept.splash, 'not asked again']);
+    keep.push(['Its newsletter', 'same item']);
+    var copy = [[src + '’s layout', 'slot order and count']];
+    if (cop.articles) copy.push([cop.articles + ' article' + (cop.articles === 1 ? '' : 's'), '']);
+    if (cop.houseAds) copy.push([cop.houseAds + ' house ad' + (cop.houseAds === 1 ? '' : 's'), '']);
+    if (cop.events || rep.droppedEvents) copy.push(['Events ' + (cop.events || 0), rep.droppedEvents ? rep.droppedEvents + ' ended, left out' : '']);
+    if (cop.listings) copy.push(['Listings ' + cop.listings, '']);
+    if (cop.find) copy.push(['The Find ' + cop.find, '']);
+    if (cop.greeting) copy.push(['Greeting', '']);
+    if ((cop.words || []).length) copy.push(['Words: ' + cop.words.join(', '), '']);
+    if (cop.splash) copy.push(['Splash', 'confirm, always']);
+    if (cop.sendAt) copy.push(['Send time', 'same time of day']);
+    if (cop.sectionsToConfirm) copy.push([cop.sectionsToConfirm + ' section sponsor' + (cop.sectionsToConfirm === 1 ? '' : 's') + ' to confirm', '']);
+    var empty = emp.map(function (e) { return ['Slot ' + e.position + (e.had ? ' · ' + e.had : ''), 'not copied']; });
+    return '<div class="it-fill-cards">' +
+      '<div class="it-fill-card it-fill-card--keep"><div class="it-fill-h">Stays, untouched</div>' +
+        '<div class="it-fill-sub">Already in ' + esc(dst) + '. Not pink, not asked again.</div>' + fillRows(keep) + '</div>' +
+      '<div class="it-fill-card it-fill-card--copy"><div class="it-fill-h">Copied · keep or delete each</div>' +
+        '<div class="it-fill-sub">From ' + esc(src) + '. Pink in the IPP, with Keep all.</div>' + fillRows(copy) + '</div>' +
+      '<div class="it-fill-card it-fill-card--empty"><div class="it-fill-h">Left empty for you</div>' +
+        '<div class="it-fill-sub">' + esc(src) + '’s other paid banners. Ads here come from the Month Plan.</div>' +
+        (empty.length ? fillRows(empty) : '<div class="it-fill-none">No banner slot is left empty.</div>') +
+        (empty.length ? '<div class="it-fill-foot">Fill these on the IPP Revenue tab. Compile will not pass while a slot is empty.</div>' : '') + '</div>' +
+    '</div>';
+  }
+  function openFillModal(iss) {
+    var context = readTaContext();
+    if (!context) { window.alert('Cannot fill: missing T-A context. Please reload the page.'); return; }
+    var fl = iss && iss.itemId && S.fill ? S.fill[iss.itemId] : null;
+    if (!fl || !fl.ok || !fl.fromId) { window.alert('This edition cannot be filled now' + (fl && fl.why ? ': ' + fl.why : '') + '.'); return; }
+    if (!requireContent('fill an edition')) return;
+    if (document.querySelector('[data-fill-backdrop]')) return;
+    var src = (S.issues || []).filter(function (o) { return o.itemId === fl.fromId; })[0] || null;
+    var srcName = fl.from || (src && src.title) || 'the first edition';
+    var zipsByNl = gatherNewsletterZips();
+    var startZips = normZips((src && zipsByNl[src.newsletterId]) || '').join('; ');
+    document.body.insertAdjacentHTML('beforeend',
+      '<div class="ppm-backdrop" data-fill-backdrop>' +
+        '<div class="ppm-modal it-fill-modal" role="dialog" aria-modal="true" aria-labelledby="pfill-title">' +
+          '<div class="ppm-hdr"><h3 id="pfill-title">Fill ' + esc(iss.title) + ' from ' + esc(srcName) + '</h3>' +
+            '<button type="button" class="ppm-close" data-fill-cancel aria-label="Close">&times;</button></div>' +
+          '<div class="ppm-body">' +
+            '<div class="ppm-error" data-fill-error hidden></div>' +
+            '<div data-fill-cards><div class="it-fill-wait"><span class="it-fill-spin" aria-hidden="true"></span>Working out what the fill does…</div></div>' +
+            '<div class="ppm-field it-fill-zips"><label class="ppm-label" for="pfill-zips">Zip codes</label>' +
+              '<input type="text" id="pfill-zips" class="ppm-input" data-fill-zips autocomplete="off" spellcheck="false" placeholder="07481; 07417" value="' + esc(startZips) + '">' +
+              '<div class="ppm-hint">' + (startZips ? 'From ' + esc(srcName) + '. ' : '') + 'A zip never goes out twice on the same day.</div></div>' +
+          '</div>' +
+          '<div class="ppm-actions">' +
+            '<a href="javascript:void(0)" class="ppm-cancel-link" data-fill-cancel>Cancel</a>' +
+            '<button type="button" class="ppm-create-btn" data-fill-submit disabled>Fill ' + esc(iss.title) + '</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>');
+    var bd = document.querySelector('[data-fill-backdrop]');
+    var errEl = bd.querySelector('[data-fill-error]'), btn = bd.querySelector('[data-fill-submit]'), zf = bd.querySelector('[data-fill-zips]');
+    function err(msg) { errEl.textContent = msg; errEl.hidden = false; }
+    zf.addEventListener('input', function () { zf.classList.toggle('ix-dirty', normZips(zf.value).join('; ') !== startZips); });
+    _fillEsc = function (e) { if (e.key === 'Escape') closeFillModal(); };
+    document.addEventListener('keydown', _fillEsc);
+    bd.addEventListener('click', function (e) { if (e.target === bd) closeFillModal(); });
+    Array.prototype.forEach.call(bd.querySelectorAll('[data-fill-cancel]'), function (el) {
+      el.addEventListener('click', function (e) { e.preventDefault(); closeFillModal(); });
+    });
+    var base = { taId: context.taId, sourcePubplanId: fl.fromId, targetPubplanId: iss.itemId };
+    contentPost('/nl-blocks/fill', Object.assign({ dryRun: true }, base), 'Fill · check', true).then(function (p) {
+      if (!document.body.contains(bd)) return;
+      if (p.ok !== true) { bd.querySelector('[data-fill-cards]').innerHTML = ''; err(contentWhy(p, 'ix-content could not work out the fill.')); return; }
+      bd.querySelector('[data-fill-cards]').innerHTML = fillCards(p, srcName, iss.title);
+      btn.disabled = false;
+    }).catch(function (e) { bd.querySelector('[data-fill-cards]').innerHTML = ''; err('The fill could not be worked out: ' + ((e && e.message) || e) + '. Nothing was changed.'); });
+
+    btn.addEventListener('click', function () {
+      errEl.hidden = true;
+      var zips = normZips(zf.value), date = isoOfIssue(iss), p = parseIssueTitle(iss.title), clash = [];
+      (S.issues || []).forEach(function (o) {
+        var q = parseIssueTitle(o.title);
+        if (!q || !p || q.stem !== p.stem || o.itemId === iss.itemId || isoOfIssue(o) !== date) return;
+        var theirs = normZips(zipsByNl[o.newsletterId] || '');
+        zips.forEach(function (z) { if (theirs.indexOf(z) !== -1) clash.push(z + ' (' + o.title + ')'); });
+      });
+      if (clash.length) { err('Already sent on ' + date + ': ' + clash.join(', ') + '. A zip can repeat on another day, never twice on the same day.'); zf.focus(); return; }
+      var cancel = bd.querySelector('.ppm-cancel-link');
+      btn.disabled = true; btn.textContent = 'Filling…';
+      if (cancel) cancel.style.pointerEvents = 'none';
+      blurWhile(contentPost('/nl-blocks/fill', Object.assign({ sendZipCodes: zips.join(';') }, base), 'Fill ' + iss.title)
+        .then(function (r) {
+          if (r.ok !== true && r._status !== 207) {
+            err(contentWhy(r, 'Nothing was filled.'));
+            btn.disabled = false; btn.textContent = 'Fill ' + iss.title; if (cancel) cancel.style.pointerEvents = '';
+            return;
+          }
+          closeFillModal();
+          showCloneReport(r.name || iss.title, Object.assign({ fillFrom: srcName }, r));
+        })
+        .catch(function (e) {
+          err('The fill did not answer: ' + ((e && e.message) || e) + '. Reload Pub Plans to see what ' + iss.title + ' holds before trying again.');
+          btn.disabled = false; btn.textContent = 'Fill ' + iss.title; if (cancel) cancel.style.pointerEvents = '';
+        }), bd);
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-it-fill]');
+    if (!b) return;
+    e.preventDefault(); e.stopPropagation();
+    if (b.disabled) return;
+    if (S.menu) { S.menu = ''; renderZones(); }
+    openFillModal(findByKey(b.getAttribute('data-it-fill') || ''));
+  }, true);
 
   // ════════════════════════════════════════════════════════════
   // SET AS NEXT (v1.0.23 — replaces Promote to Next)

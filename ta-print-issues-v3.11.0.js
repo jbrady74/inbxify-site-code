@@ -1,4 +1,4 @@
-/* ta-print-issues-v3.10.7.js
+/* ta-print-issues-v3.11.0.js
    ════════════════════════════════════════════════════════════════
    INBXIFY T-A — PRINT ISSUES (the list; was "Print Issue Allocator")
    Companions: ta-print-issues-v3.2.0.css (unchanged)
@@ -6,6 +6,23 @@
                                            drafts strip; unchanged)
                ta-print-review-v1.5.4.js  (Print Issue · Intake Review)
                ta-cadence-board-v0.7.36.js (Print Issue · Allocator)
+
+   ── v3.11.0 (11 Dec 2026, Month Plan S2) — THE UPLOAD MAKES EVERY EDITION OF EACH ISSUE ──
+   Ruled (Jeff, 11 Dec, claude/Month-Plan-S2-Clone-Scoping-v0_2.md): a print import makes all of an issue's editions,
+   not only A, so the Month Plan can place banners in every edition at once; each later edition is then filled from its
+   A on Pub Plans (issues-tab v1.0.65, ix-content v1.7.5 /nl-blocks/fill). How many: the title's new TITLES-ADMIN field
+   Editions per Issue (2 for Wyckoff's A and B, 4 for A to D), read from ix-issue-data v1.0.243 /plans
+   title.editionsPerIssue when the window opens. Nothing is guessed: when the field is empty the window says so and
+   suggests no plans; they can still be added by hand.
+     · "Newsletter plans this issue feeds" lists one row per edition, grouped by issue: the issue number once (it
+       changes every edition of that issue), the edition letter, its date and what will happen. A date typed on one
+       edition suggests the next edition's date a week later, until that one is typed itself.
+     · "+ add an issue" adds the next issue with all its editions; "+ add an edition" adds the next letter to the last
+       issue; × takes one edition out.
+     · Every edition is made through ix-content POST /nl-blocks/hydrate from the Default Layout, with its own letter
+       (TOAST-TRUTH as before: the echo must hold the name, number and label sent).
+   Retires HC-P-C1-4 (edition letter A only). HARDCODING (provisional): HC-P-MP2-1 editions are lettered A, B, C… in
+   order up to Editions per Issue; HC-P-MP2-2 the next edition's date is suggested 7 days after the one before.
 
    ── v3.10.7 (3 Dec 2026, ASF Rethink C2) — DRAFT THIS ISSUE MOVES TO THE ALLOCATOR ──
    Jeff (3 Dec): the drafting job's buttons belong on the Allocator ("Draft items" for the issue, "Draft" on each row;
@@ -341,7 +358,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '3.10.7';
+  var VERSION = '3.11.0';
 
   /* v3.2.3 — the surface name, once. Read by headHtml() for both
      the canonical header and its fallback, and by the breadcrumb
@@ -1530,8 +1547,11 @@
 
   /* ══════════════════════════════════════════════════════════
      v3.10.0 — THE NEWSLETTER PLANS THIS PRINT ISSUE FEEDS (ASF Rethink C1)
+     v3.11.0 — EVERY EDITION OF EACH ISSUE (Month Plan S2): the title's Editions per Issue (TITLES-ADMIN, read from
+     ix-issue-data /plans title.editionsPerIssue) sets how many plans each issue gets: A, B, C… (HC-P-MP2-1).
      ══════════════════════════════════════════════════════════ */
-  var PLAN_LETTER = 'A';   /* HC-P-C1-4: only each issue's A plan is made here; B and on are cloned from a finished A */
+  var LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  var ED_GAP_DAYS = 7;   /* HC-P-MP2-2: the next edition's date is suggested a week after the one before */
   function taShort() {
     var el = document.querySelector('[data-ta-short]');
     return el ? String(el.getAttribute('data-ta-short') || '').trim().toUpperCase() : '';
@@ -1549,42 +1569,77 @@
     var max = 0; pagePlans().forEach(function (p) { if (p.stem > max) max = p.stem; });
     return max ? max + 1 : 0;
   }
-  function planName(r) { var sh = taShort(); return (sh ? sh + '-' : '') + r.num + PLAN_LETTER; }
+  function planLabel(r) { return r.num + r.L; }
+  function planName(r) { var sh = taShort(); return (sh ? sh + '-' : '') + planLabel(r); }
   function planExists(r) {
     if (!r.num) return false;
     var n = planName(r).toUpperCase();
     return pagePlans().some(function (p) { return p.name === n; }) || P.plansMade.indexOf(planName(r)) > -1;
   }
   function run0Made() { return P.plansMade && P.plansMade.length; }
+  function addDaysIso(iso, n) {
+    var m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + n)).toISOString().slice(0, 10) : '';
+  }
+  var _gid = 0;
+  /* One issue's editions: A, B, … up to the title's Editions per Issue (one edition when it is not set). */
+  function issueRows(num) {
+    var n = P.ePI || 1, g = ++_gid, out = [];
+    for (var i = 0; i < n; i++) out.push({ g: g, num: num ? String(num) : '', L: LETTERS[i], date: '', auto: i > 0, err: '' });
+    return out;
+  }
+  function groupOf(g) { return P.plans.filter(function (r) { return r.g === g; }); }
+  function isFirstOfGroup(i) { return i === 0 || P.plans[i - 1].g !== P.plans[i].g; }
+  /* A date typed on one edition suggests the dates after it in the same issue, until those are typed themselves. */
+  function suggestDates(g) {
+    var rows = groupOf(g);
+    for (var i = 1; i < rows.length; i++) if (rows[i].auto && rows[i - 1].date) rows[i].date = addDaysIso(rows[i - 1].date, ED_GAP_DAYS);
+  }
   function planStateHtml(r) {
     if (r.err) return '<span class="tpi-pl-bad">' + esc(r.err) + '</span>';
     if (!r.num) return '<span class="tpi-pl-mute">Type the issue number</span>';
     if (planExists(r)) return '<span class="tpi-pl-ok">' + esc(planName(r)) + ' · already made · kept as is</span>';
     return '<span class="tpi-pl-mute">' + esc(planName(r)) + ' · made when you press Read the PDF</span>';
   }
+  function ePIHtml() {
+    if (P.ePI === undefined) return '<p class="tpi-pz-hint">Reading how many editions this title sends per issue…</p>';
+    if (P.ePI === null) return '<p class="tpi-pl-bad tpi-pl-note">Editions per Issue is not set for this title (TITLES-ADMIN collection, field Editions per Issue). No plans are suggested. ' +
+      'Add them by hand below, or set the field and open this window again.' + (P.ePIWhy ? ' (' + esc(P.ePIWhy) + ')' : '') + '</p>';
+    return '';
+  }
   function pzPlansHtml() {
     var rows = P.plans.map(function (r, i) {
-      var made = planExists(r);
-      return '<div class="tpi-pl-row">' +
-        '<label class="tpi-pl-cell"><span class="tpi-pl-k">Issue</span><input class="ix-picker-input tpi-pl-num" inputmode="numeric" data-pz-pnum="' + i + '" value="' + esc(r.num) + '"' + (made ? ' disabled' : '') + ' aria-label="Issue number"></label>' +
-        '<label class="tpi-pl-cell"><span class="tpi-pl-k">Date</span><input type="date" class="ix-picker-input tpi-pl-date" data-pz-pdate="' + i + '" value="' + esc(r.date) + '"' + (made ? ' disabled' : '') + ' aria-label="Publication date"></label>' +
+      var made = planExists(r), first = isFirstOfGroup(i);
+      return '<div class="tpi-pl-row' + (first && i ? ' tpi-pl-row--new' : '') + '">' +
+        (first
+          ? '<label class="tpi-pl-cell"><span class="tpi-pl-k">Issue</span><input class="ix-picker-input tpi-pl-num" inputmode="numeric" data-pz-pnum="' + i + '" value="' + esc(r.num) + '"' +
+              (groupOf(r.g).some(planExists) ? ' disabled' : '') + ' aria-label="Issue number"></label>'
+          : '<span class="tpi-pl-cell tpi-pl-cell--blank" aria-hidden="true"></span>') +
+        '<span class="tpi-pl-cell"><span class="tpi-pl-k">Edition</span><span class="tpi-pl-ed">' + esc(r.L) + '</span></span>' +
+        '<label class="tpi-pl-cell"><span class="tpi-pl-k">Date</span><input type="date" class="ix-picker-input tpi-pl-date" data-pz-pdate="' + i + '" value="' + esc(r.date) + '"' + (made ? ' disabled' : '') + ' aria-label="Publication date of edition ' + esc(r.L) + '"></label>' +
         '<span class="tpi-pl-st">' + planStateHtml(r) + '</span>' +
-        '<button type="button" class="tpi-pl-x" data-pz-prm="' + i + '" aria-label="Take this plan out">×</button>' +
+        '<button type="button" class="tpi-pl-x" data-pz-prm="' + i + '" aria-label="Take edition ' + esc(r.L) + ' out">×</button>' +
       '</div>';
     }).join('');
     return '<style>' +
-      '.tpi-pl{margin:4px 0 14px}.tpi-pl-row{display:flex;align-items:center;gap:10px;height:40px}' +
-      '.tpi-pl-cell{display:flex;align-items:center;gap:6px}.tpi-pl-k{font-size:12px;color:#5A5E66;width:34px}' +
-      '.tpi-pl-num{width:72px!important}.tpi-pl-date{width:150px!important}' +
+      '.tpi-pl{margin:4px 0 14px}.tpi-pl-row{display:flex;align-items:center;gap:10px;height:40px}.tpi-pl-row--new{margin-top:6px;border-top:1px solid #F1ECE2}' +
+      '.tpi-pl-cell{display:flex;align-items:center;gap:6px;flex:none}.tpi-pl-row>.tpi-pl-cell:nth-child(1){width:118px}.tpi-pl-row>.tpi-pl-cell:nth-child(2){width:86px}.tpi-pl-row>.tpi-pl-cell:nth-child(3){width:196px}' +
+      '.tpi-pl-k{flex:none;font-size:12px;color:#5A5E66;width:34px}.tpi-pl-row>.tpi-pl-cell:nth-child(2) .tpi-pl-k{width:46px}' +
+      '.tpi-pl-ed{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;box-sizing:border-box;border:1px solid #D9D3C7;border-radius:6px;font-weight:700;font-size:13px}' +
+      '.tpi-pl input.tpi-pl-num,.tpi-pl input.tpi-pl-date{height:30px!important;min-height:0!important;min-width:0!important;padding:0 8px!important;box-sizing:border-box!important;font-size:13px!important}' +
+      '.tpi-pl input.tpi-pl-num{width:72px!important}.tpi-pl input.tpi-pl-date{width:150px!important}' +
       '.tpi-pl-st{flex:1;min-width:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
-      '.tpi-pl-ok{color:#0F5C3F}.tpi-pl-mute{color:#5A5E66}.tpi-pl-bad{color:#C2271A}' +
+      '.tpi-pl-ok{color:#0F5C3F}.tpi-pl-mute{color:#5A5E66}.tpi-pl-bad{color:#C2271A}.tpi-pl-note{font-size:12px;line-height:1.45;margin:4px 0 8px}' +
       '.tpi-pl-x{width:28px;height:28px;border:0;background:transparent;color:#5A5E66;font-size:18px;cursor:pointer}' +
-      '.tpi-pl-add{border:0;background:transparent;color:#3550C8;font-size:13px;padding:4px 0;cursor:pointer}' +
+      '.tpi-pl-adds{display:flex;gap:18px}.tpi-pl-add{border:0;background:transparent;color:#3550C8;font-size:13px;padding:4px 0;cursor:pointer}' +
     '</style>' +
     '<label class="tpi-pz-lab">Newsletter plans this issue feeds</label>' +
-    '<div class="tpi-pl">' + (rows || '<p class="tpi-pz-hint">No plans will be made. Add one if this issue feeds a newsletter that has no plan yet.</p>') +
-      '<button type="button" class="tpi-pl-add" data-pz-padd="1">+ add a plan</button>' +
-      '<p class="tpi-pz-hint">Each is the issue’s A plan, made from the Default Layout. B and later editions are cloned from a finished A, as today.</p>' +
+    '<div class="tpi-pl">' + ePIHtml() +
+      (P.ePI === undefined ? '' : (rows || '<p class="tpi-pz-hint">No plans will be made. Add one if this issue feeds a newsletter that has no plan yet.</p>') +
+      '<div class="tpi-pl-adds"><button type="button" class="tpi-pl-add" data-pz-padd="1">+ add an issue</button>' +
+        (P.plans.length ? '<button type="button" class="tpi-pl-add" data-pz-pedd="1">+ add an edition</button>' : '') + '</div>' +
+      '<p class="tpi-pz-hint">Every edition is made from the Default Layout' + (P.ePI ? ' (' + P.ePI + ' per issue, from Editions per Issue)' : '') +
+        '. The Month Plan can then place banners in each one. Each later edition is filled from its A on Pub Plans, once A is compiled.</p>') +
     '</div>';
   }
   function contentUrl() { return String(cfg().contentUrl || '').replace(/\/+$/, ''); }
@@ -1610,8 +1665,8 @@
     var todo = run.plans.filter(function (r) { return r.num && !planExists(r); });
     var bad = run.plans.filter(function (r) { return r.num && !planExists(r) && !/^\d{4}-\d{2}-\d{2}$/.test(r.date); });
     if (bad.length) { bad.forEach(function (r) { r.err = 'Give ' + planName(r) + ' its publication date'; }); run.error = 'Each new plan needs its publication date.'; renderPz(); return; }
-    var nums = run.plans.map(function (r) { return r.num; }).filter(Boolean);
-    if (nums.some(function (n, i) { return nums.indexOf(n) !== i; })) { run.error = 'The same issue number is listed twice.'; renderPz(); return; }
+    var names = run.plans.filter(function (r) { return r.num; }).map(planName);
+    if (names.some(function (n, i) { return names.indexOf(n) !== i; })) { run.error = 'The same plan is listed twice.'; renderPz(); return; }
     if (!todo.length) { startRead(); return; }
     if (!taShort()) { run.error = 'This title has no short code on the page (data-ta-short), so the plans cannot be named. Make them on the Pub Plans tab instead, or take the rows out.'; renderPz(); return; }
     var ta = taId(), m = pzEl(), rb = m && m.querySelector('[data-pz-read]');
@@ -1620,8 +1675,8 @@
     todo.forEach(function (r) {
       chain = chain.then(function (ok) {
         if (!ok || !live(run)) return false;
-        var label = r.num + PLAN_LETTER, name = planName(r);
-        return hydrate({ taId: ta, issueName: name, issueNumber: Number(r.num), issueLabel: label, edition: '', publicationDate: r.date, editionLetter: PLAN_LETTER })
+        var label = planLabel(r), name = planName(r);
+        return hydrate({ taId: ta, issueName: name, issueNumber: Number(r.num), issueLabel: label, edition: '', publicationDate: r.date, editionLetter: r.L })
           .then(function (j) {
             if (j.ok === false) throw new Error(String(j.error || 'ix-content refused').replace(/\.+\s*$/, ''));
             var fd = j.fieldData || {};
@@ -1655,11 +1710,34 @@
       expectSource: slot ? slot.source : '',
       coverB64: '',
       items: [], error: '', dupe: 0, draftHit: null, skipped: [],
-      plans: (function () { var n = nextPlanNumber(); return n ? [{ num: String(n), date: '' }] : []; })(),   /* v3.10.0 */
+      plans: [], ePI: undefined, ePIWhy: '',   /* v3.11.0: filled once Editions per Issue is read */
       plansMade: []
     };
     mountPz();
     renderPz();
+    readEditions(P);   /* v3.11.0 */
+  }
+
+  /* v3.11.0 — the title's Editions per Issue (ix-issue-data /plans title.editionsPerIssue), then the first issue's rows. */
+  function readEditions(run) {
+    var base = String(cfg().planList || '').trim(), ta = taId();
+    function done(n, why) {
+      if (!live(run)) return;
+      run.ePI = n; run.ePIWhy = why || '';
+      var nx = nextPlanNumber();
+      if (!run.plans.length && n && nx) run.plans = issueRows(nx);
+      renderPz();
+    }
+    if (!base || !/^[0-9a-f]{24}$/.test(ta)) { done(null, 'TA_CONFIG.planList or the title id is not on this page'); return; }
+    fetch(base + (base.indexOf('?') < 0 ? '?' : '&') + 'titleAdminId=' + encodeURIComponent(ta) + '&fresh=1', { method: 'GET' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (!j || !j.ok) { done(null, (j && j.error) || 'the Data Worker did not answer'); return; }
+        if (!j.title) { done(null, 'the Data Worker is older than v1.0.243'); return; }
+        var n = Number(j.title.editionsPerIssue);
+        done(Number.isInteger(n) && n >= 1 && n <= 26 ? n : null, '');
+      })
+      .catch(function (e) { done(null, (e && e.message) || String(e)); });
   }
 
   /* The run object is captured by every async step, so a closed or
@@ -2223,11 +2301,24 @@
     if (t.hasAttribute('data-pz-pnum') || t.hasAttribute('data-pz-pdate')) {   /* v3.10.0: no redraw while typing */
       var r = P.plans[+t.getAttribute(t.hasAttribute('data-pz-pnum') ? 'data-pz-pnum' : 'data-pz-pdate')];
       if (!r) return;
-      if (t.hasAttribute('data-pz-pnum')) { r.num = t.value.replace(/[^0-9]/g, ''); if (t.value !== r.num) t.value = r.num; }
-      else r.date = t.value;
+      if (t.hasAttribute('data-pz-pnum')) {
+        var num = t.value.replace(/[^0-9]/g, ''); if (t.value !== num) t.value = num;
+        groupOf(r.g).forEach(function (x) { x.num = num; x.err = ''; });   /* v3.11.0: the issue's editions share its number */
+      } else {
+        r.date = t.value; r.auto = false;
+        var was = groupOf(r.g).map(function (x) { return x.date; });
+        suggestDates(r.g);                                                  /* v3.11.0 */
+        groupOf(r.g).forEach(function (x, k) {
+          if (x.date === was[k]) return;
+          var el = pzEl() && pzEl().querySelector('[data-pz-pdate="' + P.plans.indexOf(x) + '"]'); if (el) el.value = x.date;
+        });
+      }
       r.err = ''; P.error = '';
-      var st = t.closest('.tpi-pl-row') && t.closest('.tpi-pl-row').querySelector('.tpi-pl-st');
-      if (st) st.innerHTML = planStateHtml(r);
+      groupOf(r.g).forEach(function (x) {
+        var el = pzEl() && pzEl().querySelector('[data-pz-pdate="' + P.plans.indexOf(x) + '"]');
+        var st = el && el.closest('.tpi-pl-row') && el.closest('.tpi-pl-row').querySelector('.tpi-pl-st');
+        if (st) st.innerHTML = planStateHtml(x);
+      });
       return;
     }
     if (t.hasAttribute('data-pz-issue')) {
@@ -2269,7 +2360,7 @@
   function onPzClick(e) {
     var t = e.target.closest && e.target.closest(
       '[data-pz-cancel],[data-pz-close],[data-pz-read],[data-pz-retry],[data-pz-over],[data-pz-restitch],' +
-      '[data-pz-skip],[data-pz-resume],[data-pz-discard],[data-pz-padd],[data-pz-prm]');
+      '[data-pz-skip],[data-pz-resume],[data-pz-discard],[data-pz-padd],[data-pz-pedd],[data-pz-prm]');
     if (!t) return;
     e.preventDefault();
     if (t.hasAttribute('data-pz-cancel') || t.hasAttribute('data-pz-close')) { closePz(); return; }
@@ -2277,7 +2368,12 @@
     if (t.hasAttribute('data-pz-padd')) {   /* v3.10.0 */
       var last = P.plans.length ? parseInt(P.plans[P.plans.length - 1].num, 10) : 0;
       var nx = last ? last + 1 : (nextPlanNumber() || '');
-      P.plans.push({ num: nx ? String(nx) : '', date: '' }); renderPz(); return;
+      P.plans = P.plans.concat(issueRows(nx)); renderPz(); return;   /* v3.11.0: every edition of the issue */
+    }
+    if (t.hasAttribute('data-pz-pedd') && P.plans.length) {   /* v3.11.0: one more edition on the last issue */
+      var lr = P.plans[P.plans.length - 1], li = LETTERS.indexOf(lr.L) + 1;
+      if (li < LETTERS.length) P.plans.push({ g: lr.g, num: lr.num, L: LETTERS[li], date: lr.date ? addDaysIso(lr.date, ED_GAP_DAYS) : '', auto: true, err: '' });
+      renderPz(); return;
     }
     if (t.hasAttribute('data-pz-prm')) { P.plans.splice(+t.getAttribute('data-pz-prm'), 1); P.error = ''; renderPz(); return; }   /* v3.10.0 */
     if (t.hasAttribute('data-pz-retry'))  { retryFailed(); return; }

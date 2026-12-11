@@ -1,3 +1,30 @@
+// ix-issue-data-v1.0.243.js
+// v1.0.243 (11 Dec 2026, Month Plan S2): EDITION SHELLS AND FILL FROM A.
+//   Jeff's rulings of 11 Dec (scoping claude/Month-Plan-S2-Clone-Scoping-v0_2.md): a print PDF import makes every edition
+//   of an issue as a shell (Default Layout); the Month Plan places banners in it; then the edition is FILLED from the
+//   issue's first edition (A), once, keeping its own NEWSLETTER so ix-sales sends stay recorded against it.
+//   1 · /plans gains title: { editionsPerIssue } from the new TITLES-ADMIN field Editions per Issue (Number,
+//       slug editions-per-issue). null when the field is missing or empty (nothing is guessed).
+//   2 · /plans plans[] gain shell (true for an edition other than the first that has not been filled and holds only
+//       what Fill keeps: banners, articles, sponsors, a splash), shellBanners (banners placed in it) and
+//       fill: { ok, why, from, fromId } (ok when it is a shell and its first edition may be cloned: compiled, current).
+//   3 · /clone-rows&fill=1&newPlanId=<B>&newNlId=<B's NEWSLETTER> answers the merge for ix-content /nl-blocks/fill:
+//       A's rows in A's order, with B's own items kept in place of A's:
+//       · every banner already in B keeps its row, moved to A's banner slots in order; extra ones go after the last row;
+//       · A's other paid banners are left out (the slot stays, empty); A's house ads come pink (rulings 1 and 2);
+//       · articles already in B keep their rows: first in the A slot holding the same article, then in A's first
+//         article slot of the same block type; A's copy of an article B has is skipped (ruling 4);
+//       · a section B already sponsors keeps B's sponsor, not asked again; other sections are marked spon:<section>;
+//       · a splash already on B's NEWSLETTER is kept and not asked; otherwise A's splash is copied and marked (ruling 3);
+//       · everything else is copied as a clone copies it (pink, ended events dropped, list designs re-fit).
+//       The answer: ops (rows to create), keep (B rows kept, with their new position, name, slot-key), del (B rows to
+//       delete), the NEWSLETTER fields, the plan design-json stamped filledFrom, and a report. It writes nothing.
+//   4 · /clone-rows ops carry srcId (the source row) so the merge can find each row's slot. Make never read ops.
+//   HARDCODING (provisional): HC-P-MP2-3 the plan design-json key filledFrom; HC-P-MP2-4 kept banners take A's banner
+//   slots in order (paid or empty slots first, house-ad slots last), extras after A's last row; HC-P-MP2-5 the field slug editions-per-issue; HC-P-MP2-6 the shell test
+//   (no list items, greeting words, notes, words, or items to keep or delete).
+//   /health says 1.0.243.
+//
 // ix-issue-data-v1.0.242.js
 // v1.0.242 (5 Dec 2026, IPP Words Redesign S1 follow-up): /plan-board plan GAINS publisherId and publisherName, so the
 //   IPP Words tab can read the publisher's default voice (the studio's standing instruction stored under the publisher's
@@ -4786,7 +4813,7 @@
 const ARTICLE_FORMATS = { 'standard': 'standard', 'photo-essay': 'photo-essay', 'video': 'video' };
 // v1.0.106: the photo essay treatment when the article names none. HC-P-CB-20.
 const DEFAULT_TREATMENT = 'polaroid';
-const VERSION = '1.0.242';   // v1.0.242 (/plan-board plan.publisherId, plan.publisherName: the Words voice default per publisher);   // v1.0.241 (/site ownHosts[]);   // v1.0.240 (Local Domains S3: /site switcher[], the publisher's other titles);   // v1.0.239 (/form: a platform-widget token passes during a bot-check switch);   // v1.0.238 (Local Domains S2c: /domains follows a TITLES publish, 60 s, never stale);   // v1.0.237 (Title Branding S3: Button fill per publisher, black or white words);   // v1.0.236 (GET /quill-list: Quill home's roster without Make);   // v1.0.235 (Local Domains S2b: live switch, sitemaps, Turnstile per publisher, Directory guard);   // v1.0.234 (GET /asset: one asset and its MEDIA without Make);   // v1.0.233 (GET /intake: the Intake pool without Make);   // v1.0.232 (/media: caption, alt, available; all=1);   // v1.0.231 (Title Branding S1: publisher brand, font catalogue, link colours, font chains);   // v1.0.230 (/media?photo=1&article=: every photo of an article);   // v1.0.229 (No byline; /recent-writers; byline facts on /article-preview);   // v1.0.228 (POST /article-preview);   // v1.0.227 (plan.saved.assets; /article-issues);   // v1.0.226 (the audience from PUBLISHERS Mailchimp Settings); v1.0.225 (the email tile prints the Email teaser);   // v1.0.224 (Send Settings: the title's tag in the publisher's audience);   // v1.0.223 (approval note to the inbxify Relationship Email);   // v1.0.222 (Test and Distribution: publish.send, /test-note, /vendor-send, /test-review, /test-answer);   // v1.0.221 (/domains: title domains from TITLES Site Domain);   // v1.0.220 (our own links go through the click link too);   // v1.0.219 (all live sponsor sales; kept pages keyed by version);   // v1.0.218 (site sponsor: the current sale only);   // v1.0.217 (site labels: one sponsor phrase);   // v1.0.216 (issue page title separator "·");   // v1.0.215 (paid label: PUBLISHERS settings-json labels.sponsored, else the platform token);   // v1.0.214 (ADS img-main only; one-time ADS routes gone);   // v1.0.213 (ADS img-main first; one splash picture per row; rename and backfill);   // v1.0.212 (/ads-image-backfill, read-only report);   // v1.0.211 (our click links on /email-html);   // v1.0.210 (revenue-done; section.franchiseId);   // v1.0.208 (Compile hold and PF backfill read the home tables from D1);   // v1.0.207 (REAL ESTATE read img-main only; /re-image-backfill removed);   // v1.0.206 (REAL ESTATE img-main read first; /re-image-backfill);   // v1.0.205 (EVENTS read img-main only; /event-image-backfill removed);   // v1.0.204 (a franchise is named by its PRODUCT LIBRARY Name everywhere on the site);   // v1.0.203 (comments: the email-art pair with newsletter-render);   // v1.0.202 (EVENTS img-main; /event-image-backfill);   // v1.0.201 (main-image no longer read);   // v1.0.200 (PF Backfill reads the saved pages); v1.0.199   // v1.0.199 (the headshot is cut as a circle);   // v1.0.198 (/assemble on the read switch); v1.0.197   // v1.0.197 (published-version rule: dates first); v1.0.196   // v1.0.196 (site compare: each side, probe);    // v1.0.195 (public pages on the read switch: "site");   // v1.0.194 (/quill-status and /article-print on the read switch);   // v1.0.193 (franchise sponsor from ix-sales /sponsors: /site-ads and /site?franchise=);   // v1.0.192 (every picture handed out is sized where it is shown);   // v1.0.191 (/plans counts a clone's items as the IPP rail does);   // v1.0.190   // v1.0.190 (/links, /greeting-context, /release-check on the read switch);   // v1.0.189 (/clone-rows on the read switch; compare covers it and reads sets as sets); v1.0.188 (open picture on /email-html);   // v1.0.187 (ad ids for the collector; sponsor link; RE tags; /site issue.id);   // v1.0.186 (/site-ads houses[]); v1.0.185 (franchises[]);   // v1.0.184 (contentHome.reads switch; one title per home read; /read-compare);   // v1.0.183 (lightBlock receives tagLink);   // v1.0.182 (no tracking tags on tel:, mailto: and other non-web links);   // v1.0.181 (blockFields names the greeting words)   // v1.0.180 (blockFields.designJson, allocFields, allocations[].version)   // v1.0.179 (blockFields names every field Layout writes)   // v1.0.177 (phone and email links count as working links on /links)   // v1.0.176 (D1 version on every NL-BLOCKS row of /plan-board)   // v1.0.175 (D1 copy for /plan-board and /plans; planner wait 20 s)   // v1.0.174 (article tile facts on /plan-board)   // v1.0.173 (paid from the article; pin in place)   // v1.0.172 (/customer-ads: staff login or key; customers=; archived=1; runLog); v1.0.171 (sent plans refuse at /release-check); v1.0.170 (IX_SERVICE_KEY, keyOk)   // v1.0.169 (planner reads wait 8 s at most; /plan-board NEWSLETTER from the plan);   // v1.0.168 (/release-check: plan's newsletter-item-id, no waits, 20 s budget; slot name);   // v1.0.167 (frames with a size; Wide; site cards from the Wide frame);   // v1.0.166 (positioned crops from MEDIA image-recipe; /media?photo=1);   // v1.0.165 (list design follows the count at read time);   // v1.0.164 (clone re-fits a list design to the kept count);   // v1.0.163 (nav never served from the page cache);   // v1.0.162 (/site sections[]; nav target sections);   // v1.0.161 (/archives articles[].expert);   // v1.0.160 (Find items carry title, text, business, hasLink);   // v1.0.159 (current rows carry title, text, link);   // v1.0.158 (/customer-ads returns the customer's switches);   // v1.0.157 (/current-ads-fill removed; /customer-ads without a customer gives the option lists);   // v1.0.156 (LBP Rich Text marks an LBP);   // v1.0.155 (fill dry run: inventory of every ad row's fields);   // v1.0.154 (email in-article ads read the current banner; LBP rows and Archived versions hold no shape; fill skip=);   // v1.0.153 (fill takes the newest live row of the shape; ADS status not read);   // v1.0.152 (ADS customer read as one id or the first of a list; fill report says why);   // v1.0.151 (current ad per shape on CUSTOMERS; /customer-ads; /current-ads-fill; site approval filter and companion chain retired);   // v1.0.150 (subscribe on /form; /site title.adminId and title.home);   // v1.0.149 (missed[] 4 to 6 weeks back);   // v1.0.148 (missed[] on /site?article=);   // v1.0.147 (/site title.favicon from TITLES);   // v1.0.146 (/archives sections[] with franchise pages; ad pictures sized; eyebrow optional);   // v1.0.145 (house button link and text as the email: house-button-link, else the token default);   // v1.0.144 (site banners only when Approved; no default-paid-ad fallback on the site);   // v1.0.143 (no competitor category on /site-ads or /site?article=);   // v1.0.142 (/site-ads, /site-ads-drop; customer ids on article sponsor and paid);   // v1.0.141 (byline switches on /assemble; business is the switch alone);   // v1.0.140 (/quill-status next);   // v1.0.139 (/quill-status);   // v1.0.138 (step labelled Release, release stamp only; /plans released);   // v1.0.137 (clone keeps the source's masthead-to-send gap);   // v1.0.136 (statusLabel, cloneOpen on /plans; PNAC no longer outranks the ticks; old "yes" is not a copied item);   // v1.0.135 (clone only from the first edition, compiled and current; /plans cloneFrom); v1.0.134 (clone only from a compiled issue; splash and sponsors always confirmed); v1.0.133 (publish.fields.clonePending; /assemble always fresh); v1.0.132 (clone copies everything, marks each copied item to confirm, copies the NEWSLETTER fields); v1.0.131 (franchise band fields on newsletter blocks); v1.0.129 (clean-up writes with its own temporary WEBFLOW_WRITE_TOKEN); v1.0.128 (clean-up alts: no file names, MEDIA found by photo, every alt listed); v1.0.127 (clean-up: report open, write behind CLEANUP_KEY); v1.0.126 (/image-fields-cleanup, one-time); v1.0.125 (/site?article= carries image); v1.0.124 (photo essay gallery sized: ASM.uc.gallery); v1.0.123 (article pictures sized at delivery: ucSized, ASM.uc.card, /article image); v1.0.122 (/changed: rebuild on publish); v1.0.121 (/warm reads every article of the title, offset); v1.0.120 (pages kept ready in KV, unversioned keys, one list read per run, /warm); v1.0.119 (Archives: one-day date run takes the date style); v1.0.118 (standing sponsor withdrawn: PRODUCT LIBRARY is shared across publishers); v1.0.117 (Week-of dates, weather from the send day, newsletter lookup kept, standing franchise sponsor);   // v1.0.116 (article franchise mascot, wordmark, band colour); v1.0.115 (franchise treatment 3: mascot, wordmark, band colour); v1.0.114 (franchise page v1.1: description, dek, year);   // v1.0.113 (byline switches: hide-writer-titles, show-business-in-byline);   // v1.0.112 (/site?franchise=, the franchise page);   // v1.0.111 (website slug contact-website on /directory);   // v1.0.110 (stale answers served while a rebuild runs);   // v1.0.109 (confirmed CUSTOMERS slugs on /directory);   // v1.0.108 (Page Header Font on /site);   // v1.0.107 (/directory);   // v1.0.106 (photo essay treatment);   // v1.0.105 (article format, paid, gallery);   // v1.0.104 (article byline);   // v1.0.103 (/site?article=<ARTICLES slug>);   // v1.0.102 (/site?issue=<NEWSLETTER slug>);   // v1.0.101 (nav {page:<collection>} links);   // v1.0.100   // v1.0.100 (/site, /form, Archives without current-issue articles);   // v1.0.99   // v1.0.99 (Archives: issue number from NEWSLETTER issue-no only);   // v1.0.98   // v1.0.98 (Archives: legacy-issue headlines; one current issue);   // v1.0.97   // v1.0.97 (Archives: date passed, not current; article edition falls back to associated-newsletter);   // v1.0.96   // v1.0.93 (asOf; 108 is the trigger);   // v1.0.92 (production rules: date passed; draft + live writes; /assemble pageFrame removed);   // v1.0.91 (older published issues count);   // v1.0.90 (test issues never count; /page-frame-backfill);   // v1.0.89 (/assemble pageFrame: issue date span, latest edition);   // v1.0.88 (real TITLES slugs for the three old colours; any CSS colour form on /splash);   // v1.0.87 (Title Design S1: context.title from TITLES, splash colours from TITLES);   // v1.0.86 (DESIGNS switch slug house-ad-2);   // v1.0.85 (/catalog house.why);   // v1.0.84 (house ads: kinds, versions, house designs, born-filled rows); v1.0.83 (lead photos whole, never cropped); v1.0.82 (lead item then rows: x_lead, photoLead, photoRow; plain teaser); v1.0.81 (Zillow default link for listings); v1.0.79 (hide-phase-tag clears the RE flag); v1.0.78 (/publish-state); v1.0.77 (fill-ins: article type and the one design; the Find's theme); v1.0.76 (sectors optional in the Setup step); v1.0.75 (Reserved Tiles: slot-note, holds, compile and write refusals, shelf usedArticleIds); v1.0.74 (word ranges on /plan-board, one table); v1.0.73 (/release-check: word ranges at the write, skip list); v1.0.72 (words in the compile basis);   // v1.0.71 (nlmeta gated except the stamp fields); v1.0.70 (/release-check reads a 124 batch); v1.0.69 (release lock: /release-check, plan.saved, publish.stamps); v1.0.68 (greeting-basis on the GR row; the content diff); v1.0.67 (greeting-done on the GR row; /greeting-context); v1.0.66 (slots[].updatedAt); v1.0.65 (sendAt on /plans); v1.0.64 (D15 designChoices full set; R13 Around Town refusal; customers[])
+const VERSION = '1.0.243';   // v1.0.243 (Month Plan S2: /plans shell, fill, title.editionsPerIssue; /clone-rows fill=1);   // v1.0.242 (/plan-board plan.publisherId, plan.publisherName: the Words voice default per publisher);   // v1.0.241 (/site ownHosts[]);   // v1.0.240 (Local Domains S3: /site switcher[], the publisher's other titles);   // v1.0.239 (/form: a platform-widget token passes during a bot-check switch);   // v1.0.238 (Local Domains S2c: /domains follows a TITLES publish, 60 s, never stale);   // v1.0.237 (Title Branding S3: Button fill per publisher, black or white words);   // v1.0.236 (GET /quill-list: Quill home's roster without Make);   // v1.0.235 (Local Domains S2b: live switch, sitemaps, Turnstile per publisher, Directory guard);   // v1.0.234 (GET /asset: one asset and its MEDIA without Make);   // v1.0.233 (GET /intake: the Intake pool without Make);   // v1.0.232 (/media: caption, alt, available; all=1);   // v1.0.231 (Title Branding S1: publisher brand, font catalogue, link colours, font chains);   // v1.0.230 (/media?photo=1&article=: every photo of an article);   // v1.0.229 (No byline; /recent-writers; byline facts on /article-preview);   // v1.0.228 (POST /article-preview);   // v1.0.227 (plan.saved.assets; /article-issues);   // v1.0.226 (the audience from PUBLISHERS Mailchimp Settings); v1.0.225 (the email tile prints the Email teaser);   // v1.0.224 (Send Settings: the title's tag in the publisher's audience);   // v1.0.223 (approval note to the inbxify Relationship Email);   // v1.0.222 (Test and Distribution: publish.send, /test-note, /vendor-send, /test-review, /test-answer);   // v1.0.221 (/domains: title domains from TITLES Site Domain);   // v1.0.220 (our own links go through the click link too);   // v1.0.219 (all live sponsor sales; kept pages keyed by version);   // v1.0.218 (site sponsor: the current sale only);   // v1.0.217 (site labels: one sponsor phrase);   // v1.0.216 (issue page title separator "·");   // v1.0.215 (paid label: PUBLISHERS settings-json labels.sponsored, else the platform token);   // v1.0.214 (ADS img-main only; one-time ADS routes gone);   // v1.0.213 (ADS img-main first; one splash picture per row; rename and backfill);   // v1.0.212 (/ads-image-backfill, read-only report);   // v1.0.211 (our click links on /email-html);   // v1.0.210 (revenue-done; section.franchiseId);   // v1.0.208 (Compile hold and PF backfill read the home tables from D1);   // v1.0.207 (REAL ESTATE read img-main only; /re-image-backfill removed);   // v1.0.206 (REAL ESTATE img-main read first; /re-image-backfill);   // v1.0.205 (EVENTS read img-main only; /event-image-backfill removed);   // v1.0.204 (a franchise is named by its PRODUCT LIBRARY Name everywhere on the site);   // v1.0.203 (comments: the email-art pair with newsletter-render);   // v1.0.202 (EVENTS img-main; /event-image-backfill);   // v1.0.201 (main-image no longer read);   // v1.0.200 (PF Backfill reads the saved pages); v1.0.199   // v1.0.199 (the headshot is cut as a circle);   // v1.0.198 (/assemble on the read switch); v1.0.197   // v1.0.197 (published-version rule: dates first); v1.0.196   // v1.0.196 (site compare: each side, probe);    // v1.0.195 (public pages on the read switch: "site");   // v1.0.194 (/quill-status and /article-print on the read switch);   // v1.0.193 (franchise sponsor from ix-sales /sponsors: /site-ads and /site?franchise=);   // v1.0.192 (every picture handed out is sized where it is shown);   // v1.0.191 (/plans counts a clone's items as the IPP rail does);   // v1.0.190   // v1.0.190 (/links, /greeting-context, /release-check on the read switch);   // v1.0.189 (/clone-rows on the read switch; compare covers it and reads sets as sets); v1.0.188 (open picture on /email-html);   // v1.0.187 (ad ids for the collector; sponsor link; RE tags; /site issue.id);   // v1.0.186 (/site-ads houses[]); v1.0.185 (franchises[]);   // v1.0.184 (contentHome.reads switch; one title per home read; /read-compare);   // v1.0.183 (lightBlock receives tagLink);   // v1.0.182 (no tracking tags on tel:, mailto: and other non-web links);   // v1.0.181 (blockFields names the greeting words)   // v1.0.180 (blockFields.designJson, allocFields, allocations[].version)   // v1.0.179 (blockFields names every field Layout writes)   // v1.0.177 (phone and email links count as working links on /links)   // v1.0.176 (D1 version on every NL-BLOCKS row of /plan-board)   // v1.0.175 (D1 copy for /plan-board and /plans; planner wait 20 s)   // v1.0.174 (article tile facts on /plan-board)   // v1.0.173 (paid from the article; pin in place)   // v1.0.172 (/customer-ads: staff login or key; customers=; archived=1; runLog); v1.0.171 (sent plans refuse at /release-check); v1.0.170 (IX_SERVICE_KEY, keyOk)   // v1.0.169 (planner reads wait 8 s at most; /plan-board NEWSLETTER from the plan);   // v1.0.168 (/release-check: plan's newsletter-item-id, no waits, 20 s budget; slot name);   // v1.0.167 (frames with a size; Wide; site cards from the Wide frame);   // v1.0.166 (positioned crops from MEDIA image-recipe; /media?photo=1);   // v1.0.165 (list design follows the count at read time);   // v1.0.164 (clone re-fits a list design to the kept count);   // v1.0.163 (nav never served from the page cache);   // v1.0.162 (/site sections[]; nav target sections);   // v1.0.161 (/archives articles[].expert);   // v1.0.160 (Find items carry title, text, business, hasLink);   // v1.0.159 (current rows carry title, text, link);   // v1.0.158 (/customer-ads returns the customer's switches);   // v1.0.157 (/current-ads-fill removed; /customer-ads without a customer gives the option lists);   // v1.0.156 (LBP Rich Text marks an LBP);   // v1.0.155 (fill dry run: inventory of every ad row's fields);   // v1.0.154 (email in-article ads read the current banner; LBP rows and Archived versions hold no shape; fill skip=);   // v1.0.153 (fill takes the newest live row of the shape; ADS status not read);   // v1.0.152 (ADS customer read as one id or the first of a list; fill report says why);   // v1.0.151 (current ad per shape on CUSTOMERS; /customer-ads; /current-ads-fill; site approval filter and companion chain retired);   // v1.0.150 (subscribe on /form; /site title.adminId and title.home);   // v1.0.149 (missed[] 4 to 6 weeks back);   // v1.0.148 (missed[] on /site?article=);   // v1.0.147 (/site title.favicon from TITLES);   // v1.0.146 (/archives sections[] with franchise pages; ad pictures sized; eyebrow optional);   // v1.0.145 (house button link and text as the email: house-button-link, else the token default);   // v1.0.144 (site banners only when Approved; no default-paid-ad fallback on the site);   // v1.0.143 (no competitor category on /site-ads or /site?article=);   // v1.0.142 (/site-ads, /site-ads-drop; customer ids on article sponsor and paid);   // v1.0.141 (byline switches on /assemble; business is the switch alone);   // v1.0.140 (/quill-status next);   // v1.0.139 (/quill-status);   // v1.0.138 (step labelled Release, release stamp only; /plans released);   // v1.0.137 (clone keeps the source's masthead-to-send gap);   // v1.0.136 (statusLabel, cloneOpen on /plans; PNAC no longer outranks the ticks; old "yes" is not a copied item);   // v1.0.135 (clone only from the first edition, compiled and current; /plans cloneFrom); v1.0.134 (clone only from a compiled issue; splash and sponsors always confirmed); v1.0.133 (publish.fields.clonePending; /assemble always fresh); v1.0.132 (clone copies everything, marks each copied item to confirm, copies the NEWSLETTER fields); v1.0.131 (franchise band fields on newsletter blocks); v1.0.129 (clean-up writes with its own temporary WEBFLOW_WRITE_TOKEN); v1.0.128 (clean-up alts: no file names, MEDIA found by photo, every alt listed); v1.0.127 (clean-up: report open, write behind CLEANUP_KEY); v1.0.126 (/image-fields-cleanup, one-time); v1.0.125 (/site?article= carries image); v1.0.124 (photo essay gallery sized: ASM.uc.gallery); v1.0.123 (article pictures sized at delivery: ucSized, ASM.uc.card, /article image); v1.0.122 (/changed: rebuild on publish); v1.0.121 (/warm reads every article of the title, offset); v1.0.120 (pages kept ready in KV, unversioned keys, one list read per run, /warm); v1.0.119 (Archives: one-day date run takes the date style); v1.0.118 (standing sponsor withdrawn: PRODUCT LIBRARY is shared across publishers); v1.0.117 (Week-of dates, weather from the send day, newsletter lookup kept, standing franchise sponsor);   // v1.0.116 (article franchise mascot, wordmark, band colour); v1.0.115 (franchise treatment 3: mascot, wordmark, band colour); v1.0.114 (franchise page v1.1: description, dek, year);   // v1.0.113 (byline switches: hide-writer-titles, show-business-in-byline);   // v1.0.112 (/site?franchise=, the franchise page);   // v1.0.111 (website slug contact-website on /directory);   // v1.0.110 (stale answers served while a rebuild runs);   // v1.0.109 (confirmed CUSTOMERS slugs on /directory);   // v1.0.108 (Page Header Font on /site);   // v1.0.107 (/directory);   // v1.0.106 (photo essay treatment);   // v1.0.105 (article format, paid, gallery);   // v1.0.104 (article byline);   // v1.0.103 (/site?article=<ARTICLES slug>);   // v1.0.102 (/site?issue=<NEWSLETTER slug>);   // v1.0.101 (nav {page:<collection>} links);   // v1.0.100   // v1.0.100 (/site, /form, Archives without current-issue articles);   // v1.0.99   // v1.0.99 (Archives: issue number from NEWSLETTER issue-no only);   // v1.0.98   // v1.0.98 (Archives: legacy-issue headlines; one current issue);   // v1.0.97   // v1.0.97 (Archives: date passed, not current; article edition falls back to associated-newsletter);   // v1.0.96   // v1.0.93 (asOf; 108 is the trigger);   // v1.0.92 (production rules: date passed; draft + live writes; /assemble pageFrame removed);   // v1.0.91 (older published issues count);   // v1.0.90 (test issues never count; /page-frame-backfill);   // v1.0.89 (/assemble pageFrame: issue date span, latest edition);   // v1.0.88 (real TITLES slugs for the three old colours; any CSS colour form on /splash);   // v1.0.87 (Title Design S1: context.title from TITLES, splash colours from TITLES);   // v1.0.86 (DESIGNS switch slug house-ad-2);   // v1.0.85 (/catalog house.why);   // v1.0.84 (house ads: kinds, versions, house designs, born-filled rows); v1.0.83 (lead photos whole, never cropped); v1.0.82 (lead item then rows: x_lead, photoLead, photoRow; plain teaser); v1.0.81 (Zillow default link for listings); v1.0.79 (hide-phase-tag clears the RE flag); v1.0.78 (/publish-state); v1.0.77 (fill-ins: article type and the one design; the Find's theme); v1.0.76 (sectors optional in the Setup step); v1.0.75 (Reserved Tiles: slot-note, holds, compile and write refusals, shelf usedArticleIds); v1.0.74 (word ranges on /plan-board, one table); v1.0.73 (/release-check: word ranges at the write, skip list); v1.0.72 (words in the compile basis);   // v1.0.71 (nlmeta gated except the stamp fields); v1.0.70 (/release-check reads a 124 batch); v1.0.69 (release lock: /release-check, plan.saved, publish.stamps); v1.0.68 (greeting-basis on the GR row; the content diff); v1.0.67 (greeting-done on the GR row; /greeting-context); v1.0.66 (slots[].updatedAt); v1.0.65 (sendAt on /plans); v1.0.64 (D15 designChoices full set; R13 Around Town refusal; customers[])
 // v1.0.170 — the X-IX-Key header against both secrets: IX_KEY (Make, 206) or IX_SERVICE_KEY (ix-content).
 function anyKey(env) { return !!(env.IX_KEY || env.IX_SERVICE_KEY); }
 function keyOk(env, request) {
@@ -4916,7 +4943,8 @@ const JOIN = {
   title: { publisher: 'associated-client', designJson: 'design-json',
            defaultLayout: 'default-layout-json',                          // v1.0.54
            tokens: 'email-tokens-file',                                   // v1.0.6
-           legacySplashLogo: 'title-masthead-ulc-link-for-splash' },      // v1.0.6, until 106 retires
+           legacySplashLogo: 'title-masthead-ulc-link-for-splash',        // v1.0.6, until 106 retires
+           editionsPerIssue: 'editions-per-issue' },                      // v1.0.243, HC-P-MP2-5
   titlePage: { fontHeader: 'page-header-font' },   // v1.0.108, HC-P-CB-22: optional; NOT part of titleDesign (compile unchanged)
   titleSite: { titleAdmin: 'titles-admin', current: 'current-newsletter' },   // v1.0.3: TITLES -> TITLES-ADMIN; current v1.0.97, HC-P-AR1-7
   // v1.0.87 — the title's design values on its TITLES item (HC-P-TD1-2)
@@ -7307,6 +7335,45 @@ async function buildPlans(run, cfg, C, taId) {
       run.warn('The unfinished clone on plan ' + pid + ' was counted roughly: its board could not be built (' + ((e && e.message) || e) + ').');
     }
   }
+  // v1.0.243 — shells and Fill from A (Month Plan S2)
+  const shells = {};
+  try {
+    if (/^[0-9a-f]{24}$/.test(C.blocks || '')) {
+      blocksAll = blocksAll || await plansBlocks(run, C, taId);
+      let houseIds = null;
+      if (/^[0-9a-f]{24}$/.test(C.ads || '')) {
+        const [adsAll, adSchema] = await Promise.all([run.cachedList('ads', C.ads), run.cachedSchema('ads', C.ads)]);
+        const kindMap = optionMaps(adSchema)[JOIN.ad.houseKind] || {};
+        houseIds = new Set((adsAll || []).filter(a => { const k = String(((a.fieldData || {})[JOIN.ad.houseKind]) || ''); return k && kindMap[k]; }).map(a => a.id));
+      }
+      rows.filter(r => refId((r.fieldData || {})[P.titleAdmin]) === taId).forEach(r => {
+        const cf = cloneFrom[r.id];
+        if (!cf || cf.why !== 'not the first edition') return;              // only an edition after the first
+        const rws = blocksAll.filter(b => refId((b.fieldData || {})[JOIN.block.plan]) === r.id);
+        shells[r.id] = shellOf(run, cfg, r, rws, nlByPlan[r.id] || null, houseIds);
+      });
+    }
+  } catch (e) { run.warn('Which editions are shells could not be worked out: ' + ((e && e.message) || e)); }
+  const fillOfPlan = r => {
+    const sh = shells[r.id];
+    if (!sh) return { ok: false, why: 'first edition', from: null, fromId: null };
+    const f0 = firstEditionOf(rows, r);
+    const from = f0 ? String((f0.fieldData || {}).name || '') || null : null, fromId = f0 ? f0.id : null;
+    if (!sh.shell) return { ok: false, why: SHELL_WHY[sh.why] || sh.why, from, fromId };
+    const cf = f0 ? cloneFrom[f0.id] : null;
+    if (!cf || cf.ok !== true) return { ok: false, why: cf && cf.why === 'changed' ? from + ' changed after it was compiled' : (from || 'The first edition') + ' is not compiled yet', from, fromId };
+    return { ok: true, why: '', from, fromId };
+  };
+  let editionsPerIssue = null;
+  try {
+    if (/^[0-9a-f]{24}$/.test(C.titles || '')) {
+      const ta = await run.getItem('TITLES-ADMIN', C.titles, taId);
+      const v = ta ? (ta.fieldData || {})[JOIN.title.editionsPerIssue] : null;
+      const n = Number(v);
+      if (v != null && String(v).trim() !== '' && Number.isInteger(n) && n >= 1 && n <= 26) editionsPerIssue = n;
+      else if (ta && v != null && String(v).trim() !== '') run.warn('TITLES-ADMIN ' + JOIN.title.editionsPerIssue + ' is "' + v + '", not a whole number from 1 to 26; treated as not set.');
+    } else run.warn('IX_CONFIG.collections.titles is not set, so Editions per Issue is not read.');
+  } catch (e) { run.warn('Editions per Issue could not be read: ' + ((e && e.message) || e)); }
   const plans = rows
     .filter(r => refId((r.fieldData || {})[P.titleAdmin]) === taId)
     .map(r => {
@@ -7323,11 +7390,13 @@ async function buildPlans(run, cfg, C, taId) {
         sendAt: sendAtOf(nlByPlan[r.id] || null),                                                           // v1.0.65
         cloneFrom: cloneFrom[r.id] || { ok: false, why: 'unknown', first: null },                           // v1.0.135
         cloneOpen: (cloneItems[r.id] || 0) > 0, cloneItems: cloneItems[r.id] || 0,                           // v1.0.136
+        shell: !!(shells[r.id] && shells[r.id].shell), shellBanners: shells[r.id] ? shells[r.id].banners : 0,   // v1.0.243
+        fill: fillOfPlan(r),                                                                                  // v1.0.243
       };
     })
     .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || b.name.localeCompare(a.name));
   const sec = sectionsOf(run, cfg.sections, cfg.assetTypes || {}, allocSchema ? optionMaps(allocSchema) : {});   // v1.0.17
-  return { plans, sections: sec.list, loosePositionFrom: Number(cfg.loosePositionFrom) };
+  return { plans, sections: sec.list, loosePositionFrom: Number(cfg.loosePositionFrom), title: { id: taId, editionsPerIssue } };   // title v1.0.243
 }
 
 // v1.0.184 — /plans' NL-BLOCKS: the home table for the title with "d1", else Webflow's list (today).
@@ -8128,6 +8197,12 @@ async function cloneRowsRoute(env, ctx, url, request) {
       if (rel.released) return json({ ok: false, mode: 'clone', released: true, at: rel.at, nlId: newNlId, error: RELEASE_MSG, meta: run.meta(null) }, 409);
     }
     const edition = url.searchParams.get('edition') === '1';   // v1.0.31
+    if (url.searchParams.get('fill') === '1') {                                             // v1.0.243
+      if (!newPlanId || !newNlId) return fail(400, 'fill=1 needs newPlanId (the edition to fill) and newNlId (its NEWSLETTER).');
+      const fo = await buildFill(run, sourcePlanId, newPlanId, newNlId);
+      const copyAgeF = await run.copyAge();
+      return json(Object.assign({ ok: true, mode: 'fill' }, fo, { meta: Object.assign(run.meta(fo.rowCount), { reads: readsMeta(sw), copyAge: copyAgeF }) }), 200);
+    }
     const out = await buildClone(run, sourcePlanId, newName, newDate, newPlanId || NEW_PLAN, newNlId || NEW_NL, edition);
     const copyAge = await run.copyAge();                                                   // v1.0.189
     return json(Object.assign({ ok: true, mode: edition ? 'edition' : 'clone' }, out, { meta: Object.assign(run.meta(out.rowCount), { reads: readsMeta(sw), copyAge }) }), 200);
@@ -8271,7 +8346,7 @@ async function buildClone(run, sourcePlanId, newName, newDate, planRef, nlRef, e
 
     summary.push({ position: pos, blockType: bt, assetType: at,
       needsAck: holdsAd && hasAck, pending: hasAck ? tokens : [], droppedEvents: gone, designRefit });   // designRefit v1.0.164
-    ops.push({ position: pos, body: JSON.stringify({ isArchived: false, isDraft: true, fieldData: fd }) });
+    ops.push({ position: pos, srcId: b.id, body: JSON.stringify({ isArchived: false, isDraft: true, fieldData: fd }) });   // srcId v1.0.243
   });
 
   if (!rows.length) run.warn('The source issue has no NL-BLOCKS rows (a legacy issue?). Nothing to clone; use + Add a PubPlan.');
@@ -8291,6 +8366,204 @@ async function buildClone(run, sourcePlanId, newName, newDate, planRef, nlRef, e
     // Ready to sit raw in a Make JSON body (Make cannot escape JSON).
     planDesignJsonQuoted: JSON.stringify(String((plan.fieldData || {})[JOIN.plan.designJson] || '')),
     droppedJson: JSON.stringify(dropped),
+  };
+}
+
+// v1.0.243 — is this edition a shell (Month Plan S2)? It may hold only what Fill keeps: banners, articles, sponsors and a
+// splash. Anything a clone or hand work puts there (list items, greeting words, notes, the newsletter's words, items
+// still to keep or delete) means it is not a shell, and Fill would overwrite work. A plan already filled carries
+// design-json filledFrom (HC-P-MP2-3).
+const SHELL_WHY = {
+  filled: 'has already been filled from its first edition',
+  words: 'already has its subject, preview or closing',
+  cloned: 'still has copied items to keep or delete',
+  lists: 'already has events, listings or The Find in it',
+  greeting: 'already has its greeting written',
+  notes: 'has slot notes',
+};
+function shellOf(run, cfg, plan, rows, nl, houseIds) {   // houseIds: house ads (born on the Default Layout) are not counted as placed
+  const B = JOIN.block, P = JOIN.publish, cc = cloneCfg(cfg), at = cfg.assetTypes || {};
+  const blank = v => v == null || (typeof v === 'string' && !v.trim()) || (Array.isArray(v) && !v.length);
+  const no = (why, banners) => ({ shell: false, why, banners: banners || 0 });
+  let pdj = null;
+  try { pdj = JSON.parse(String((plan.fieldData || {})[JOIN.plan.designJson] || '') || 'null'); } catch (e) { pdj = null; }
+  if (pdj && typeof pdj === 'object' && pdj.filledFrom) return no('filled');
+  if (nl) {
+    const f = nl.fieldData || {};
+    if (['subject', 'preview', 'closing'].some(k => !blank(f[P[k]]))) return no('words');
+    if (!blank(f[cc.nlPendingField])) return no('cloned');
+  }
+  let banners = 0;
+  for (const b of rows) {
+    const fd = b.fieldData || {};
+    let dj = null;
+    try { dj = fd[B.designJson] ? JSON.parse(String(fd[B.designJson])) : null; } catch (e) { dj = null; }
+    if (pendingOf(fd[cc.ackField], cc).length) return no('cloned', banners);
+    if (eventIdsFor(fd, dj).length || reIdsFor(fd, dj).length || idList(dj && dj.txaAds).length) return no('lists', banners);
+    if (!blank(fd[B.greetTitle]) || !blank(fd[B.greetParagraph]) || !blank(fd[B.greetSupershort])) return no('greeting', banners);
+    if (!blank(fd[B.note])) return no('notes', banners);
+    const adId = refId(Array.isArray(fd[B.ad]) ? fd[B.ad][0] : fd[B.ad]);
+    if (at[String(fd[B.assetType] || '')] === 'ad' && adId && !(houseIds && houseIds.has(adId))) banners++;
+  }
+  return { shell: true, why: '', banners };
+}
+
+// v1.0.243 — the merge for ix-content /nl-blocks/fill: fill edition B (a shell) from the issue's first edition A.
+// Writes nothing. Rules: the v1.0.243 header (rulings 1 to 4 of Month Plan S2).
+async function buildFill(run, sourcePlanId, targetPlanId, targetNlId) {
+  const C = run.cfg.collections, B = JOIN.block, PB = JOIN.planBoard, S = JOIN.splash, cc = cloneCfg(run.cfg);
+  if (sourcePlanId === targetPlanId) throw httpErr(400, 'An edition cannot be filled from itself. Nothing was filled.');
+  const [src, tgt] = await Promise.all([run.getItem('PUBLICATION PLAN', C.plan, sourcePlanId), run.getItem('PUBLICATION PLAN', C.plan, targetPlanId)]);
+  if (!src) throw httpErr(404, 'sourcePlanId is not in the PUBLICATION PLAN collection.');
+  if (!tgt) throw httpErr(404, 'newPlanId (the edition to fill) is not in the PUBLICATION PLAN collection.');
+  const sf = src.fieldData || {}, tf = tgt.fieldData || {};
+  const taId = refId(tf[PB.titleAdmin]);
+  if (!taId || refId(sf[PB.titleAdmin]) !== taId) throw httpErr(409, 'The two plans belong to different titles. Nothing was filled.');
+  const num = v => String(v == null ? '' : v).trim();
+  if (!num(sf[PB.issueNumber]) || num(sf[PB.issueNumber]) !== num(tf[PB.issueNumber]))
+    throw httpErr(409, String(tf.name || 'This edition') + ' is not an edition of the same issue as ' + String(sf.name || 'the source') + '. Nothing was filled.');
+  const newName = String(tf.name || '').trim(), newDate = calDay(tf[PB.date]);
+  if (!newName || !newDate) throw httpErr(409, 'The edition to fill has no name or no publication date. Give it a date on Pub Plans first. Nothing was filled.');
+  if (!/^[0-9a-f]{24}$/.test(C.newsletter || '')) throw httpErr(500, 'IX_CONFIG.collections.newsletter is not set.');
+  const tNl = await run.getItem('NEWSLETTER', C.newsletter, targetNlId);
+  if (!tNl) throw httpErr(404, 'newNlId is not a NEWSLETTER item.');
+  if (refId((tNl.fieldData || {})[JOIN.newsletter.plan]) !== targetPlanId) throw httpErr(409, 'newNlId is not the NEWSLETTER of ' + newName + '. Nothing was filled.');
+  const blocksAll = await plansBlocks(run, C, taId);
+  const tRows = blocksAll.filter(b => refId((b.fieldData || {})[B.plan]) === targetPlanId);
+  const sh = shellOf(run, run.cfg, tgt, tRows, tNl);
+  if (!sh.shell) throw httpErr(409, newName + ' ' + (SHELL_WHY[sh.why] || sh.why) + ', so it cannot be filled. Nothing was filled.');
+
+  // A's rows as a clone copies them (first edition, compiled and current: checked inside).
+  const base = await buildClone(run, sourcePlanId, newName, newDate, targetPlanId, targetNlId, true);
+  const [boardA, boardB] = await Promise.all([buildBoard(run, sourcePlanId), buildBoard(run, targetPlanId)]);
+  const slotA = new Map((boardA.slots || []).map(s => [s.id, s]));
+  const byPos = (a, b) => (Number(a.position) || 0) - (Number(b.position) || 0);
+  const slotsB = (boardB.slots || []).slice().sort(byPos);
+  const has = s => !!(s && s.asset && s.asset.id && !s.asset.missing);
+  const houseB = new Set((boardB.adPool || []).filter(a => a && a.house).map(a => a.id));   // a house ad born on the Default Layout is not kept
+  const keptBanners = slotsB.filter(s => s.assetType === 'ad' && has(s) && !houseB.has(s.asset.id));
+  const keptArticles = slotsB.filter(s => s.assetType === 'article' && has(s));
+  const bSpon = {};
+  slotsB.forEach(s => { if (s.sponsor && s.sponsor.id && s.section && s.section.id && !bSpon[s.section.id]) bSpon[s.section.id] = { sponsor: s.sponsor, section: s.section }; });
+
+  let batch;
+  try { batch = JSON.parse(JSON.parse('"' + base.batchLiteral + '"')); } catch (e) { throw httpErr(502, 'The copy of ' + String(sf.name || 'the source') + ' could not be read back. Nothing was filled.'); }
+  const items = (batch.ops || []).map(o => {
+    const body = typeof o.body === 'string' ? JSON.parse(o.body) : (o.body || {});
+    return { o, body, fd: body.fieldData || {}, slot: slotA.get(o.srcId) || null, pos: Number(o.position) };
+  });
+  const toks = fd => pendingOf(fd[cc.ackField], cc);
+  const setToks = (fd, t) => { if (t.length) fd[cc.ackField] = t.join(','); else delete fd[cc.ackField]; };
+  const drop = (fd, tk) => setToks(fd, toks(fd).filter(x => x !== tk));
+
+  // Articles already in B: first the A slot holding the same article, then A's first article slot of the same block type.
+  const replaced = new Map();
+  const artLeft = [], artExtra = [];
+  keptArticles.forEach(bs => {
+    const i = items.findIndex((it, k) => !replaced.has(k) && refId(Array.isArray(it.fd[B.article]) ? it.fd[B.article][0] : it.fd[B.article]) === bs.asset.id);
+    if (i >= 0) replaced.set(i, bs); else artLeft.push(bs);
+  });
+  artLeft.forEach(bs => {
+    const i = items.findIndex((it, k) => !replaced.has(k) && it.slot && it.slot.assetType === 'article' && String(it.slot.blockType || '') === String(bs.blockType || ''));
+    if (i >= 0) replaced.set(i, bs); else artExtra.push(bs);
+  });
+  // Banners already in B take A's banner slots in order (HC-P-MP2-4): first the slots holding a paid banner or nothing,
+  // then, only if more are kept than those, the slots holding a house ad. A's other paid banners are left out; house
+  // ads stay pink (rulings 1 and 2).
+  const banLeft = keptBanners.slice(), emptied = [];
+  const isHouse = it => toks(it.fd).includes('house');
+  const adSlots = items.map((it, k) => k).filter(k => !replaced.has(k) && items[k].slot && items[k].slot.assetType === 'ad');
+  adSlots.filter(k => !isHouse(items[k])).concat(adSlots.filter(k => isHouse(items[k]))).forEach(k => { if (banLeft.length) replaced.set(k, banLeft.shift()); });
+  items.forEach((it, k) => {
+    if (replaced.has(k) || !it.slot || it.slot.assetType !== 'ad') return;
+    const adId = refId(Array.isArray(it.fd[B.ad]) ? it.fd[B.ad][0] : it.fd[B.ad]);
+    if (adId && !isHouse(it)) {
+      const a = it.slot.asset || {};
+      emptied.push({ position: it.pos, had: a.customer || a.name || null });
+      delete it.fd[B.ad]; drop(it.fd, 'ad');
+    }
+  });
+  // Sections B already sponsors keep B's sponsor, not asked again.
+  items.forEach((it, k) => {
+    if (replaced.has(k) || !it.slot || !it.slot.section) return;
+    const bs = bSpon[it.slot.section.id];
+    if (!bs) return;
+    it.fd[B.sponsor] = bs.sponsor.id; drop(it.fd, 'sponsor');
+  });
+
+  // What is created, what of B is kept (with its new place), what of B goes.
+  const out = [], keep = [];
+  const keptOf = (bs, pos, slotKey, extra) => ({ id: bs.id, position: pos, name: newName + '-b' + pos, slotKey,
+    kind: bs.assetType, what: (bs.asset && (bs.asset.customer || bs.asset.name)) || null, extra: !!extra });
+  items.forEach((it, k) => {
+    const bs = replaced.get(k);
+    if (bs) keep.push(keptOf(bs, it.pos, String(it.fd[B.slotKey] || ('slot-' + it.pos)), false));
+    else out.push(it);
+  });
+  const lim = Number(run.cfg.loosePositionFrom) > 0 ? Number(run.cfg.loosePositionFrom) : Infinity;
+  let maxPos = 0;
+  items.forEach(it => { if (it.pos < lim && it.pos > maxPos) maxPos = it.pos; });
+  [...banLeft, ...artExtra].forEach(bs => { maxPos = Math.floor(maxPos) + 1; keep.push(keptOf(bs, maxPos, 'slot-' + maxPos, true)); });
+  if (maxPos >= lim) run.warn('Kept items were placed at position ' + maxPos + ', at or past loosePositionFrom (' + lim + '). Check their order on Layout.');
+  const keptIds = new Set(keep.map(r => r.id));
+  const del = tRows.filter(b => !keptIds.has(b.id)).map(b => b.id);
+
+  // The NEWSLETTER: B's own splash is kept; sponsors are asked per section B does not already sponsor.
+  const blank = v => v == null || (typeof v === 'string' && !v.trim()) || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !v.url);
+  let nlFd = {}; try { nlFd = JSON.parse(base.nlFieldDataJson || '{}'); } catch (e) { nlFd = {}; }
+  let carried = []; try { carried = JSON.parse(base.nlCarriedJson || '[]'); } catch (e) { carried = []; }
+  let marks = Array.isArray(base.nlPending) ? base.nlPending.slice() : carried.slice();
+  const tnf = tNl.fieldData || {};
+  const splashSlugs = [S.paidAd, S.paidGo, S.paidName];
+  const bSplash = splashSlugs.some(sl => !blank(tnf[sl]));
+  if (bSplash) {
+    splashSlugs.forEach(sl => { delete nlFd[sl]; });
+    carried = carried.filter(k => k !== 'splash'); marks = marks.filter(k => k !== 'splash');
+  }
+  if (marks.includes('sponsors')) {
+    const secs = new Set();
+    out.forEach(it => { if (it.slot && it.slot.assetType !== 'ad' && it.slot.section && it.slot.section.id) secs.add(it.slot.section.id); });
+    keep.forEach(r => { const bs = slotsB.find(s => s.id === r.id); if (bs && bs.assetType !== 'ad' && bs.section && bs.section.id) secs.add(bs.section.id); });
+    marks = marks.filter(k => k !== 'sponsors');
+    [...secs].filter(id => !bSpon[id]).forEach(id => marks.push('spon:' + id));
+  }
+  if (cc.nlPendingField in nlFd) nlFd[cc.nlPendingField] = marks.join(',');
+
+  // The plan's design-json: A's, stamped filledFrom (HC-P-MP2-3).
+  let pdj = {};
+  if (base.planDesignJson) {
+    try { pdj = JSON.parse(base.planDesignJson); } catch (e) { run.warn('The source plan\'s design-json is not valid JSON; the filled plan gets only its filledFrom stamp.'); pdj = {}; }
+  }
+  if (!pdj || typeof pdj !== 'object' || Array.isArray(pdj)) pdj = {};
+  pdj.filledFrom = { id: sourcePlanId, name: String(sf.name || ''), at: new Date().toISOString() };
+
+  let pendingCount = 0;
+  out.forEach(it => { pendingCount += toks(it.fd).length; });
+  const ops = out.map(it => ({ position: it.pos, srcId: it.o.srcId, body: JSON.stringify(Object.assign({}, it.body, { fieldData: it.fd })) }));
+  const count = tk => out.reduce((n, it) => n + toks(it.fd).filter(t => tk instanceof RegExp ? tk.test(t) : t === tk).length, 0);
+  const report = {
+    kept: {
+      banners: keep.filter(r => r.kind === 'ad').map(r => ({ name: r.what, extra: r.extra })),
+      articles: keep.filter(r => r.kind === 'article').map(r => ({ name: r.what, extra: r.extra })),
+      sponsors: Object.keys(bSpon).map(id => ({ section: bSpon[id].section.name || null, sponsor: bSpon[id].sponsor.name || null })),
+      splash: bSplash ? (String(tnf[S.paidName] || '').trim() || 'its own splash') : null,
+    },
+    copied: {
+      articles: count('article'), houseAds: count('house'), events: count(/^ev:/), listings: count(/^re:/), find: count(/^txa:/),
+      greeting: count(/^gr-/) > 0, blocks: count('block'), sponsors: count('sponsor'),
+      words: carried.filter(k => ['subject', 'preview', 'closing'].includes(k)), sendAt: carried.includes('sendAt'),
+      splash: carried.includes('splash'), sectionsToConfirm: marks.filter(k => k.indexOf('spon:') === 0).length,
+    },
+    emptied,
+    droppedEvents: (base.dropped || []).length,
+  };
+  return {
+    sourcePlan: base.sourcePlan, target: { id: targetPlanId, name: newName, date: newDate, nlId: targetNlId },
+    newName, newDate, rowCount: ops.length + keep.length, createCount: ops.length,
+    keep, del, report, dropped: base.dropped || [], undated: base.undated || [], pendingCount,
+    nlSourceId: base.nlSourceId, nlCarried: carried, nlPending: marks, nlSendGapDays: base.nlSendGapDays,
+    nlFieldDataJson: JSON.stringify(nlFd), planDesignJson: JSON.stringify(pdj),
+    batchLiteral: JSON.stringify(JSON.stringify({ ops })).slice(1, -1),
   };
 }
 
