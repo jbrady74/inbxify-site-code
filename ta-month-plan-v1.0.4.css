@@ -1,4 +1,5 @@
-/* ta-month-plan-v1.0.3.css */
+/* ta-month-plan-v1.0.4.css */
+/* v1.0.4 (11 Dec 2026, Month Plan S1e): the ‹ › month steps and the Sponsors row. Everything else is v1.0.3. */
 /* v1.0.3 (11 Dec 2026, Month Plan S1d): the "Not marked" tag and the Mark all button. Everything else is v1.0.2. */
 /* v1.0.2 (11 Dec 2026, Month Plan S1c): the loader. While a month is read the page shows a large spinning ring in the
    middle of the page, the month's name and the step under it, and nothing else; reduced motion gets a slow pulse.
@@ -158,3 +159,11 @@ body.ta-mp-dragging, body.ta-mp-dragging * { cursor: grabbing !important; user-s
 /* v1.0.3 · running but not marked */
 .ta-mp-slot .tag.is-wt { color: var(--ix-warn); }
 .ta-mp .ta-mp-markall { height: var(--ix-ctl-h); padding: 0 14px; white-space: nowrap; }
+
+/* v1.0.4 · month steps and sponsors */
+.ta-mp .ta-mp-tab.ta-mp-step { min-width: 20px; text-align: center; font-size: var(--ix-fs-18) !important; letter-spacing: 0 !important; color: var(--ix-text-dark); }
+.ta-mp .ta-mp-tab.ta-mp-step:disabled { opacity: .35; cursor: default; }
+.ta-mp-spons { display: flex; align-items: center; gap: 6px; height: 28px; font-size: var(--ix-fs-small); white-space: nowrap; overflow: hidden; }
+.ta-mp-spons .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ta-mp-spons .tag { font: 600 var(--ix-fs-tiny) var(--ix-font-caps); letter-spacing: 1px; text-transform: uppercase; color: var(--ix-ok); }
+.ta-mp-spons.is-none { color: var(--ix-text-faint); }
