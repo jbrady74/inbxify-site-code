@@ -1,7 +1,15 @@
-/* ta-month-plan-v1.0.4.js
+/* ta-month-plan-v1.0.5.js
    ════════════════════════════════════════════════════════════════
    INBXIFY · TA Studio · the Month Plan: proof that every obligation of the month is met
 
+   v1.0.5 (11 Dec 2026, Month Plan S1f; Jeff on v1.0.4's Sponsors row: "Unacceptable UX"): the v1.0.4 row was loose text
+     lines, one per sponsor, so an edition with two sponsors pushed its Lists down out of line with the other editions,
+     the franchise name was cut off ("Pet Sp…"), and "No sponsor in this edition" repeated in every other column.
+     Now sponsors follow the banner rule: ONE ROW PER FRANCHISE sponsored anywhere in the month, the same rows in every
+     edition so every column lines up. The row is labelled with the franchise ("Sponsor · Pet Spotlight"); each edition
+     shows the sponsor's banner picture at the banner size with the caption (mark, customer, Accepted or Sent), or an
+     empty dashed box where that franchise has no sponsor send in the edition. A month with no sponsor sends shows no
+     sponsor rows at all. HARDCODING unchanged. Companion: ta-month-plan-v1.0.5.css.
    v1.0.4 (11 Dec 2026, Month Plan S1e; Jeff will enter sales after the fact, some starting in November):
      1 · EARLIER MONTHS. A ‹ button before the month row moves the twelve months back one month at a time (and › forward
          again, never past this month as the first). The month row still starts at this month when the page opens.
@@ -112,7 +120,7 @@
 (function () {
   'use strict';
   if (window.TaMonthPlan) return;
-  var VERSION = '1.0.4', FILE = 'ta-month-plan-v' + VERSION + '.js';
+  var VERSION = '1.0.5', FILE = 'ta-month-plan-v' + VERSION + '.js';
   var TAB = 'monthplan';                                                     // HC-P-MP1-1
   var MOUNT_ID = 'ta-mp-mount';
   var BANNER = 'banner';                                                     // HC-P-MP1-3
@@ -449,7 +457,7 @@
   function info() {
     return { file: FILE, version: VERSION, title: W.title,
       blurb: 'Proof that every obligation of the month is met. Sales: inbxify proposes an edition for each open banner send; Accept writes it into that PubPlan and marks the send Assigned. Print: every print item of the month shows whether it is placed, hidden or not decided. Everything else is done in the IPP.',
-      scenarios: [], companions: 'ta-month-plan-v1.0.4.css · ix-header v1.1.0 · pathways: ix-issue-data /plans and /plan-board (TA_CONFIG.planList), ix-sales /revenue and /obligations/place (TA_CONFIG.salesUrl), ix-content /allocations and /nl-blocks/batch (TA_CONFIG.contentUrl) · ipp-revenue v1.10.7 asks before an accepted send is removed · ix-sales v1.3.55 records Mark on a sent edition as Fulfilled' };
+      scenarios: [], companions: 'ta-month-plan-v1.0.5.css · ix-header v1.1.0 · pathways: ix-issue-data /plans and /plan-board (TA_CONFIG.planList), ix-sales /revenue and /obligations/place (TA_CONFIG.salesUrl), ix-content /allocations and /nl-blocks/batch (TA_CONFIG.contentUrl) · ipp-revenue v1.10.7 asks before an accepted send is removed · ix-sales v1.3.55 records Mark on a sent edition as Fulfilled' };
   }
   function draw() {
     var m = mount(); if (!m) return;
@@ -532,12 +540,24 @@
     return cells;
   }
   // v1.0.4 — sponsor-band sends placed in this edition (HC-P-MP1-17)
-  function sponsorsOf(p) {
-    var l = (S.allObs || []).filter(function (o) { var st = stateOf(o); return key(o.shape) === 'sponsor-band' && (st === 'accepted' || st === 'sent') && planOfEdition(o.editionId || '') === p; });
-    if (!l.length) return '<div class="ta-mp-spons is-none">No sponsor in this edition</div>';
-    return l.map(function (o) {
-      return '<div class="ta-mp-spons">' + markHtml(o) + '<span class="who">' + esc(o.customer || '') + (o.franchise ? ' \u00b7 ' + esc(o.franchise) : '') + '</span>' +
-        '<span class="tag is-acc">' + (stateOf(o) === 'sent' ? W.sent : W.accepted) + '</span></div>';
+  // v1.0.5 — sponsors as rows like banners: one row per franchise sponsored anywhere in the month, the same in every edition
+  function sponsorSends() {
+    return (S.allObs || []).filter(function (o) { var st = stateOf(o); return key(o.shape) === 'sponsor-band' && (st === 'accepted' || st === 'sent') && planOfEdition(o.editionId || ''); });
+  }
+  function sponsorFranchises() {
+    var out = [];
+    sponsorSends().forEach(function (o) { var f = o.franchise || o.customer || 'Sponsor'; if (out.indexOf(f) < 0) out.push(f); });
+    return out.sort();
+  }
+  function sponsorCells(p) {
+    var sends = sponsorSends();
+    return sponsorFranchises().map(function (f) {
+      var o = sends.filter(function (x) { return (x.franchise || x.customer || 'Sponsor') === f && planOfEdition(x.editionId || '') === p; })[0];
+      var head = '<div class="ta-mp-pos" title="' + esc('Sponsor \u00b7 ' + f) + '">Sponsor \u00b7 ' + esc(f) + '</div>';
+      if (!o) return head + '<div class="ta-mp-slot is-open"><div class="ta-mp-pic is-open">Not sponsored here</div><div class="cap"></div></div>';
+      var cur = currentBanner(o.customerId);
+      return head + '<div class="ta-mp-slot is-full">' + pic(cur && cur.picture, o.customer) +
+        '<div class="cap">' + markHtml(o) + '<span class="who">' + esc(o.customer || '') + '</span><span class="tag is-acc">' + (stateOf(o) === 'sent' ? W.sent : W.accepted) + '</span></div></div>';
     }).join('');
   }
   // v1.0.1 — Real Estate, Events, The Find: planned (with the count) or not, per edition
@@ -568,7 +588,7 @@
         var s = slots[i];
         cells += '<div class="ta-mp-pos">' + (i === 0 ? 'Lead banner' : 'Banner ' + (i + 1)) + '</div>' + (s ? slotHtml(p, s, bySlot[s.id], locked) : '<div class="ta-mp-none"></div>');
       }
-      cells += '<div class="ta-mp-pos">Sponsors</div>' + sponsorsOf(p);         // v1.0.4
+      cells += sponsorCells(p);                                               // v1.0.5 rows like banners
       cells += '<div class="ta-mp-pos">Lists</div><div class="ta-mp-lists">' + listsOf(p) + '</div>';
       return '<div class="ta-mp-col">' + head + '<div class="ta-mp-cells">' + cells + '</div></div>';
     }).join('');
