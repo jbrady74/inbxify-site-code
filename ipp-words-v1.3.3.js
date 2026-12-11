@@ -1,4 +1,9 @@
-/* ipp-words-v1.3.2.js */
+/* ipp-words-v1.3.3.js */
+/* v1.3.3 (11 Dec 2026, Month Plan S2): USE GREETING PER TITLE. When the title's TITLES-ADMIN switch Use Greeting is off
+   (ix-issue-data v1.0.246, /plan-board greeting.use false) and the plan has no Greeting block, the three greeting rows,
+   the top card and the header say "This title does not use a greeting." instead of asking for the block. Nothing else
+   changes. CSS stays v1.1.2.
+   HARDCODING: HC-P-WD133-1 the words "This title does not use a greeting." */
 /* v1.3.2 (11 Dec 2026, Month Plan S2): NO GREETING BLOCK NO LONGER BLOCKS THE WHOLE SAVE. Jeff, on TAW-101C (a plan
    with no Greeting block): the tab let him type the three greeting parts and Keep the subject and preview, then every
    Save answered "Can't save · This plan has no Greeting block" and nothing saved. Now, with no Greeting block:
@@ -379,7 +384,7 @@
    ============================================================ */
 (function () {
   'use strict';
-  var VERSION = '1.3.2', FILE = 'ipp-words-v1.3.2.js', VIEW = 'words', MOUNTED = 'data-words-mounted';
+  var VERSION = '1.3.3', FILE = 'ipp-words-v1.3.3.js', VIEW = 'words', MOUNTED = 'data-words-mounted';
 
   // ── constants ───────────────────────────────────────────────
   var GR = 'GR';                                                            // the Greeting block type (HC-P-S16-1 class)
@@ -449,6 +454,8 @@
   function answered(k) { return copied(k) && (!!W.keep[k] || hasDraft(k)); }
   function pinkKeys() { return KEYS.filter(pinkKey); }
   var NO_GR = 'Needs a Greeting block. Add it on the Editorial Picker.';   // HC-P-WD132-1
+  function grUsed() { var b = boardData(), g = b && b.greeting; return !(g && g.use === false); }   // v1.3.3
+  function noGrText() { return grUsed() ? NO_GR : 'This title does not use a greeting.'; }   // HC-P-WD133-1
   function noGr(k) { return GR_KEYS.indexOf(k) >= 0 && !grSlot(); }        // v1.3.2: a greeting part with nowhere to save
   function dropNoGr() { GR_KEYS.forEach(function (k) { if (noGr(k)) { delete W.draft[k]; delete W.keep[k]; delete W.ai[k]; } }); }
   function cpSlug() { var p = pubBoard(); return (p && p.fields && p.fields.clonePending) || ''; }
@@ -1026,7 +1033,7 @@
     tk.disabled = !f.gs || f.locked || busy || f.noField || f.stale;
     tk.title = f.stale ? 'Keep the words or write them again; that marks the newsletter done again.' : f.noField ? 'The plan data has no done field yet.' : f.done ? 'Undo marks the newsletter not done' : 'Tick when editorial and revenue picks are final and the layout is set';
     var h = p.querySelector('[data-wd-done-h]'), dp = p.querySelector('[data-wd-done-p]'), m = p.querySelector('[data-wd-done-m]'), stamp = p.querySelector('[data-wd-done-stamp]'), diff = p.querySelector('[data-wd-diff]');
-    if (!f.gs) { h.textContent = 'This plan has no Greeting block.'; dp.textContent = 'The subject line, preview text and closing still save. Add the Greeting block on the Editorial Picker to write the greeting.'; put(stamp, ''); }
+    if (!f.gs) { h.textContent = grUsed() ? 'This plan has no Greeting block.' : 'This title does not use a greeting.'; dp.textContent = grUsed() ? 'The subject line, preview text and closing still save. Add the Greeting block on the Editorial Picker to write the greeting.' : 'The subject line, preview text and closing save as usual.'; put(stamp, ''); }
     else if (f.noField) { h.textContent = 'The plan data has no done field.'; dp.textContent = 'NL-BLOCKS needs a Switch field, greeting-done. Until then the words can be written without the tick.'; put(stamp, ''); }
     else if (f.stale) { h.textContent = at ? 'Changed since ' + at : 'Changed since the words were done'; dp.textContent = ''; put(stamp, ''); }
     else if (f.done) { h.textContent = 'Marked done'; dp.textContent = f.noBasis ? 'NL-BLOCKS has no greeting-basis field yet, so the stale check is off.' : ''; put(stamp, (at ? 'Done ' + esc(at) : 'Done') + (f.locked ? '' : ' <button type="button" class="ix-revert ipp-wd-undo-done" data-wd-untick>Undo</button>')); }
@@ -1046,7 +1053,7 @@
       var left = KEYS.length - f.written.length;
       IPP.head('words', { badge: wdInfo(), action: null,
         tone: f.nlFail ? 'bad' : !f.gs || !f.nl ? '' : (f.stale || (!f.done && !f.noField) || left ? 'bad' : 'ok'),
-        status: f.nlFail ? NL_FAIL : !f.gs ? 'This plan has no Greeting block.' : !f.nl ? 'No newsletter linked to this plan.'
+        status: f.nlFail ? NL_FAIL : !f.gs ? (grUsed() ? 'This plan has no Greeting block.' : 'This title does not use a greeting.') : !f.nl ? 'No newsletter linked to this plan.'
               : f.stale ? 'The issue changed after the words were written'
               : (!f.done && !f.noField) ? 'Mark the newsletter done first'
               : left ? left + ' of ' + KEYS.length + ' still to write' : 'Every part written' });
@@ -1060,7 +1067,7 @@
       if (values) fe.value = lost ? '' : val(k);
       var off = noGr(k);
       if (off && values) fe.value = '';
-      if (lost) fe.placeholder = NL_FAIL_PART; else fe.placeholder = off ? NO_GR : placeholder(k);
+      if (lost) fe.placeholder = NL_FAIL_PART; else fe.placeholder = off ? noGrText() : placeholder(k);
       fe.readOnly = f.locked || !!W.saving || waiting || lost || W.aiBusy || off;
       if (RANGE) fe.maxLength = RANGE[k][1]; else fe.removeAttribute('maxlength');
       grow(fe);
