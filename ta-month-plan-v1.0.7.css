@@ -1,4 +1,4 @@
-/* ta-month-plan-v1.0.6.css */
+/* ta-month-plan-v1.0.7.css */
 /* v1.0.6 (11 Dec 2026, Month Plan S1g): Splash, Sponsors and Lists as sections of their own under the banners, each a
    grid with the same edition columns; a small edition code heads every cell; the splash is a phone-shaped picture
    (9:16) beside its name. Everything else is v1.0.5. */
@@ -139,13 +139,6 @@ body.ta-mp-dragging, body.ta-mp-dragging * { cursor: grabbing !important; user-s
 .ta-mp-art .t.is-empty { color: var(--ix-text-faint); }
 .ta-mp-art .only { color: var(--ix-warn); font-size: var(--ix-fs-label); }
 
-/* v1.0.1 · lists per edition */
-.ta-mp-lists { display: flex; gap: 6px; }
-.ta-mp-lists span { flex: 1; min-width: 0; height: 28px; display: flex; align-items: center; justify-content: center; padding: 0 4px; overflow: hidden;
-  border: 1px solid var(--ix-border); font-size: var(--ix-fs-11); white-space: nowrap; }
-.ta-mp-lists span.y { color: var(--ix-ok); border-color: var(--ix-ok); font-weight: 600; }
-.ta-mp-lists span.n { color: var(--ix-text-faint); border-style: dashed; }
-
 /* v1.0.1 · an edition not made yet */
 .ta-mp-col.is-ph .ta-mp-ed { background: var(--ix-cream-warm); }
 .ta-mp-col.is-ph .code { color: var(--ix-text-faint); }
@@ -192,3 +185,16 @@ body.ta-mp-dragging, body.ta-mp-dragging * { cursor: grabbing !important; user-s
 .ta-mp-splash .tag, .ta-mp-scell .tag { font: 600 var(--ix-fs-tiny) var(--ix-font-caps); letter-spacing: 1px; text-transform: uppercase; color: var(--ix-text-light); }
 .ta-mp-splash .tag.is-acc { color: var(--ix-ok); }
 .ta-mp-splash .tag.is-wt { color: var(--ix-warn); }
+
+/* v1.0.7 · Other content: Real Estate, Events, The Find, a banner-sized box each */
+.ta-mp-oc .ta-mp-pos { margin-top: 0; }
+.ta-mp-ocbox { height: 79px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 8px; text-align: center;
+  border-radius: var(--ix-radius-sm); font-size: var(--ix-fs-small); }
+.ta-mp-ocbox.is-y { border: 1.5px solid var(--ix-ok); color: var(--ix-ok); background: var(--ix-cream-deep); }
+.ta-mp-ocbox.is-y b { font: 600 var(--ix-fs-18) var(--ix-font-display); }
+.ta-mp-ocbox.is-empty { border: 1.5px solid var(--ix-warn); color: var(--ix-warn); background: var(--ix-warn-pale); font-weight: 600; }
+.ta-mp-ocbox.is-no { border: 1.5px dashed var(--ix-border); color: var(--ix-text-faint); }
+.ta-mp-oc .cap { display: flex; align-items: center; gap: 6px; height: 24px; margin-top: 4px; font-size: var(--ix-fs-small); white-space: nowrap; overflow: hidden; }
+.ta-mp-oc .cap .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ta-mp-oc .tag.is-acc { color: var(--ix-ok); }
+.ta-mp-oc .tag.is-wt { color: var(--ix-warn); }
