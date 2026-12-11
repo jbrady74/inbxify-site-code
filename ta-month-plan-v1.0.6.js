@@ -1,7 +1,19 @@
-/* ta-month-plan-v1.0.5.js
+/* ta-month-plan-v1.0.6.js
    ════════════════════════════════════════════════════════════════
    INBXIFY · TA Studio · the Month Plan: proof that every obligation of the month is met
 
+   v1.0.6 (11 Dec 2026, Month Plan S1g; Jeff, voice, on v1.0.5's sponsor rows: a sponsor varies per edition, so a row per
+   franchise that sits empty in most editions "is stupid"; sponsors are their own thing, and the splash is different again):
+     · THREE SECTIONS UNDER THE BANNERS, each its own heading and its own grid with the same edition columns (so an
+       edition stays in the same column down the page, but a long section never pushes another out of line):
+       1 SPLASH — each edition's splash: a phone-shaped picture (the paid splash on its NEWSLETTER, else the title's house
+         splash), the name, and its mark: the sale's Paid/Comp mark with Accepted or Sent when a splash send is placed
+         in that edition, H for the house splash, ! for a paid splash with no sale on record.
+       2 SPONSORS — only the sponsors an edition has, each its banner at banner size with mark, customer · franchise and
+         Accepted or Sent; an edition with none says "No sponsors in this edition".
+       3 LISTS — Real Estate, Events, The Find per edition (moved out of the banner columns).
+     · The v1.0.5 franchise rows are gone. Nothing else changed. HARDCODING: HC-P-MP1-19 the shape label 'splash';
+       HC-P-MP1-20 the phone-shaped splash frame (9:16). Companion: ta-month-plan-v1.0.6.css.
    v1.0.5 (11 Dec 2026, Month Plan S1f; Jeff on v1.0.4's Sponsors row: "Unacceptable UX"): the v1.0.4 row was loose text
      lines, one per sponsor, so an edition with two sponsors pushed its Lists down out of line with the other editions,
      the franchise name was cut off ("Pet Sp…"), and "No sponsor in this edition" repeated in every other column.
@@ -9,7 +21,7 @@
      edition so every column lines up. The row is labelled with the franchise ("Sponsor · Pet Spotlight"); each edition
      shows the sponsor's banner picture at the banner size with the caption (mark, customer, Accepted or Sent), or an
      empty dashed box where that franchise has no sponsor send in the edition. A month with no sponsor sends shows no
-     sponsor rows at all. HARDCODING unchanged. Companion: ta-month-plan-v1.0.5.css.
+     sponsor rows at all. HARDCODING unchanged. Companion: ta-month-plan-v1.0.6.css.
    v1.0.4 (11 Dec 2026, Month Plan S1e; Jeff will enter sales after the fact, some starting in November):
      1 · EARLIER MONTHS. A ‹ button before the month row moves the twelve months back one month at a time (and › forward
          again, never past this month as the first). The month row still starts at this month when the page opens.
@@ -120,7 +132,7 @@
 (function () {
   'use strict';
   if (window.TaMonthPlan) return;
-  var VERSION = '1.0.5', FILE = 'ta-month-plan-v' + VERSION + '.js';
+  var VERSION = '1.0.6', FILE = 'ta-month-plan-v' + VERSION + '.js';
   var TAB = 'monthplan';                                                     // HC-P-MP1-1
   var MOUNT_ID = 'ta-mp-mount';
   var BANNER = 'banner';                                                     // HC-P-MP1-3
@@ -457,7 +469,7 @@
   function info() {
     return { file: FILE, version: VERSION, title: W.title,
       blurb: 'Proof that every obligation of the month is met. Sales: inbxify proposes an edition for each open banner send; Accept writes it into that PubPlan and marks the send Assigned. Print: every print item of the month shows whether it is placed, hidden or not decided. Everything else is done in the IPP.',
-      scenarios: [], companions: 'ta-month-plan-v1.0.5.css · ix-header v1.1.0 · pathways: ix-issue-data /plans and /plan-board (TA_CONFIG.planList), ix-sales /revenue and /obligations/place (TA_CONFIG.salesUrl), ix-content /allocations and /nl-blocks/batch (TA_CONFIG.contentUrl) · ipp-revenue v1.10.7 asks before an accepted send is removed · ix-sales v1.3.55 records Mark on a sent edition as Fulfilled' };
+      scenarios: [], companions: 'ta-month-plan-v1.0.6.css · ix-header v1.1.0 · pathways: ix-issue-data /plans and /plan-board (TA_CONFIG.planList), ix-sales /revenue and /obligations/place (TA_CONFIG.salesUrl), ix-content /allocations and /nl-blocks/batch (TA_CONFIG.contentUrl) · ipp-revenue v1.10.7 asks before an accepted send is removed · ix-sales v1.3.55 records Mark on a sent edition as Fulfilled' };
   }
   function draw() {
     var m = mount(); if (!m) return;
@@ -491,6 +503,9 @@
         '</div>' + msg +
         '<div class="ta-mp-sec"><h2 class="ix-sec-h">' + esc(monthName(S.month)) + '</h2><span class="n">every article and banner of every edition</span></div>' +
         bannerGrid(P) +
+        sectionGrid('Splash', 'each edition\u2019s splash', splashCell) +                  // v1.0.6
+        sectionGrid('Sponsors', 'only the sponsors each edition carries', sponsorCell) +
+        sectionGrid('Lists', 'planned in each edition', function (p) { return p.placeholder ? '' : '<div class="ta-mp-lists">' + listsOf(p) + '</div>'; }) +
         '<div class="ta-mp-sec"><h2 class="ix-sec-h">' + esc(W.salesHead) + '</h2><span class="n">' + S.obligations.length + ' sends due in ' + esc(monthName(S.month)) + '</span></div>' +
         salesTable(P) +
         '<div class="ta-mp-sec"><h2 class="ix-sec-h">' + esc(W.printHead) + '</h2><span class="n">' + esc(printLine()) + '</span></div>' +
@@ -540,24 +555,39 @@
     return cells;
   }
   // v1.0.4 — sponsor-band sends placed in this edition (HC-P-MP1-17)
-  // v1.0.5 — sponsors as rows like banners: one row per franchise sponsored anywhere in the month, the same in every edition
-  function sponsorSends() {
-    return (S.allObs || []).filter(function (o) { var st = stateOf(o); return key(o.shape) === 'sponsor-band' && (st === 'accepted' || st === 'sent') && planOfEdition(o.editionId || ''); });
+  // v1.0.6 — a section of its own: a heading, then one cell per edition in the same columns as the banners
+  function sectionGrid(title, note, cellFn) {
+    var cells = S.plans.map(function (p) {
+      return '<div class="ta-mp-scell' + (p.placeholder ? ' is-ph' : '') + '"><div class="ta-mp-scode">' + esc(codeOf(p)) + '</div>' +
+        (p.placeholder ? '<div class="ta-mp-snone">Not made yet</div>' : cellFn(p)) + '</div>';
+    }).join('');
+    return '<div class="ta-mp-sec"><h2 class="ix-sec-h">' + esc(title) + '</h2><span class="n">' + esc(note) + '</span></div>' +
+      '<div class="ta-mp-scroll"><div class="ta-mp-grid ta-mp-sgrid" style="grid-template-columns:repeat(' + Math.max(1, S.plans.length) + ',var(--ta-mp-col))">' + cells + '</div></div>';
   }
-  function sponsorFranchises() {
-    var out = [];
-    sponsorSends().forEach(function (o) { var f = o.franchise || o.customer || 'Sponsor'; if (out.indexOf(f) < 0) out.push(f); });
-    return out.sort();
+  function sendsIn(p, shapeKey) {
+    return (S.allObs || []).filter(function (o) { var st = stateOf(o); return key(o.shape) === shapeKey && (st === 'accepted' || st === 'sent') && planOfEdition(o.editionId || '') === p; });
   }
-  function sponsorCells(p) {
-    var sends = sponsorSends();
-    return sponsorFranchises().map(function (f) {
-      var o = sends.filter(function (x) { return (x.franchise || x.customer || 'Sponsor') === f && planOfEdition(x.editionId || '') === p; })[0];
-      var head = '<div class="ta-mp-pos" title="' + esc('Sponsor \u00b7 ' + f) + '">Sponsor \u00b7 ' + esc(f) + '</div>';
-      if (!o) return head + '<div class="ta-mp-slot is-open"><div class="ta-mp-pic is-open">Not sponsored here</div><div class="cap"></div></div>';
+  function stateTag(o) { return '<span class="tag is-acc">' + (stateOf(o) === 'sent' ? W.sent : W.accepted) + '</span>'; }
+  // the splash (HC-P-MP1-19, HC-P-MP1-20)
+  function splashCell(p) {
+    var b = boardOf(p), sp = b && b.splash, nl = sp && (sp.newsletters || [])[0], cur = nl && nl.current, house = sp && sp.house;
+    var ob = sendsIn(p, 'splash')[0];
+    var img = cur && cur.image ? cur.image : (house && house.image) || '', paid = !!(cur && cur.image);
+    var name = paid ? (cur.name || (ob && ob.customer) || 'Paid splash') : house ? (house.name || 'House splash') : '';
+    if (!img && !name) return '<div class="ta-mp-snone">No splash set</div>';
+    var mark = ob ? markHtml(ob) : paid ? '<span class="ta-mp-m is-none" title="No sale on record for this edition">!</span>' : '<span class="ta-mp-m is-house" title="House ad">H</span>';
+    return '<div class="ta-mp-splash"><div class="ph">' + (img ? '<img src="' + esc(img) + '" alt="' + esc(name) + '" loading="lazy">' : '') + '</div>' +
+      '<div class="tx"><div class="cap">' + mark + '<span class="who">' + esc(name) + '</span></div>' +
+      '<div class="sub">' + (ob ? stateTag(ob) : paid ? '<span class="tag is-wt">No sale on record</span>' : '<span class="tag">House splash</span>') + '</div></div></div>';
+  }
+  // the sponsors an edition carries, nothing else
+  function sponsorCell(p) {
+    var l = sendsIn(p, 'sponsor-band');
+    if (!l.length) return '<div class="ta-mp-snone">No sponsors in this edition</div>';
+    return l.map(function (o) {
       var cur = currentBanner(o.customerId);
-      return head + '<div class="ta-mp-slot is-full">' + pic(cur && cur.picture, o.customer) +
-        '<div class="cap">' + markHtml(o) + '<span class="who">' + esc(o.customer || '') + '</span><span class="tag is-acc">' + (stateOf(o) === 'sent' ? W.sent : W.accepted) + '</span></div></div>';
+      return '<div class="ta-mp-slot is-full">' + pic(cur && cur.picture, o.customer) +
+        '<div class="cap">' + markHtml(o) + '<span class="who">' + esc(o.customer || '') + (o.franchise ? ' \u00b7 ' + esc(o.franchise) : '') + '</span>' + stateTag(o) + '</div></div>';
     }).join('');
   }
   // v1.0.1 — Real Estate, Events, The Find: planned (with the count) or not, per edition
@@ -588,8 +618,7 @@
         var s = slots[i];
         cells += '<div class="ta-mp-pos">' + (i === 0 ? 'Lead banner' : 'Banner ' + (i + 1)) + '</div>' + (s ? slotHtml(p, s, bySlot[s.id], locked) : '<div class="ta-mp-none"></div>');
       }
-      cells += sponsorCells(p);                                               // v1.0.5 rows like banners
-      cells += '<div class="ta-mp-pos">Lists</div><div class="ta-mp-lists">' + listsOf(p) + '</div>';
+
       return '<div class="ta-mp-col">' + head + '<div class="ta-mp-cells">' + cells + '</div></div>';
     }).join('');
     return '<div class="ta-mp-scroll"><div class="ta-mp-grid" style="grid-template-columns:repeat(' + Math.max(1, S.plans.length) + ',var(--ta-mp-col))">' + articleBand() + cols + '</div></div>';
