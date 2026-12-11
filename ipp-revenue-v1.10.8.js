@@ -1,4 +1,10 @@
-/* ipp-revenue-v1.10.7.js */
+/* ipp-revenue-v1.10.8.js */
+/* v1.10.8 (11 Dec 2026, Ad Maker Build S14b; Jeff, WLN-126B: Keep all 17 then Save showed "Save stopped: Cannot set
+   properties of undefined (setting 'saved')"): A SPLASH ANSWER THE READ-BACK ALREADY SHOWS IS COUNTED, NOT A CRASH. The save
+   reads the plan back before it finishes; once that read shows the splash Keep landed, the tidy-up after a load drops the
+   unsaved splash change (it is no longer a change), and the last step then tried to mark it saved. Now a splash or sponsor
+   answer that is gone by then counts as saved. The writes were never affected; only the closing step. Nothing else changes.
+   CSS v1.6.9 unchanged. */
 /* v1.10.7 (11 Dec 2026, Month Plan S1; Jeff, 11 Dec: an obligation placed from the Month Plan must be hard to take out by
    accident): REMOVING A BANNER THAT FULFILS A SALE ASKS FIRST. Remove on a banner slot whose ad carries a send Assigned to
    this issue (GET /revenue: here, status Assigned, shape banner, the same ad, else the same customer) opens a window that
@@ -714,7 +720,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.10.7';
+  var VERSION = '1.10.8';
   var FILE = 'ipp-revenue-v1.10.7.js';
   var BATCH_URL_CEILING = 1800, BATCH_CHUNK = 15;   // HC-P-RV1-2
   var HOUSE = '__house', NONE = '__none';
@@ -2778,10 +2784,12 @@
         sok.forEach(function (id) {                                // v1.5
           if (failed[SEC + id]) R.sponFails[id] = failed[SEC + id];
           else if (R.spon[id]) { R.spon[id].saved = true; okN++; }
+          else okN++;                                              // v1.10.8
         });
         spk.forEach(function (id) {
           if (failed[SP + id]) R.spFails[id] = failed[SP + id];
-          else { R.sp[id].saved = true; okN++; if (R.sp[id].kind !== 'keep') refreshSplash(id); }
+          else if (R.sp[id]) { R.sp[id].saved = true; okN++; if (R.sp[id].kind !== 'keep') refreshSplash(id); }
+          else okN++;                                              // v1.10.8 the read-back already showed it landed
         });
         okN += fFinish(fp, failed);                                // v1.8.0
         if (dN) { if (failed['done:' + pnl0]) R.doneFail = failed['done:' + pnl0]; else { R.done = {}; R.skip = {}; R.doneFail = ''; okN += dN; } }   // v1.10.0
