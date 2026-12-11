@@ -1,4 +1,8 @@
-/* ta-cadence-board-v0.7.52.js
+/* ta-cadence-board-v0.7.53.js
+   ── v0.7.53 (11 Dec 2026) — THE ISSUE COMES FROM THE PLAN'S NAME ──
+   Jeff's Test 3 on v0.7.52 failed: 126B still showed in 125's colour. v0.7.52 used the plan's stored issue number
+   (the page's data-issue-number) before its name, and 126B's stored number is not 126. The issue is now read from
+   the plan's name first (WLN-126B -> 126), the stored number only when the name has no number. Nothing else changes.
    ── v0.7.52 (11 Dec 2026, Month Plan S2) — ONE COLOUR PER ISSUE ──
    Jeff, 11 Dec, on the December allocation: 126B showed in the same colour as 125A and 125B while 126A was blue, and
    "the whole point of this was to create colour differentials between the first issue and the second issue in a
@@ -2459,7 +2463,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.7.52';
+  var VERSION = '0.7.53';
   var TAG = '[cadence-board v' + VERSION + ']';
 
   var RAIL_PX = 44;           // D-CB-3 — matches the mockup lock
@@ -4949,11 +4953,13 @@
      issue's colour; the next issue (126A, 126B) the next colour. The issue number comes from the plan's issueNo, or
      from its name (WLN-126B -> 126) when issueNo is missing, which it was for some editions: they fell to the front of
      the order and took the wrong colour. */
+  /* v0.7.53 — the NAME first (WLN-126B -> 126), the stored issue number only when the name has none. v0.7.52 trusted
+     the stored number first, and 126B still took 125's colour: its stored issue number is not 126. */
   function issueNoOf(pid) {
-    var p = planRec(pid), n = planNo(p);
-    if (n >= 0) return n;
+    var p = planRec(pid);
     var m = /(\d+)\s*[A-Za-z]?\s*$/.exec(String((p && p.name) || planNameOf(pid) || ''));
-    return m ? parseInt(m[1], 10) : -1;
+    if (m) return parseInt(m[1], 10);
+    return planNo(p);
   }
   function slateLanes() {
     var seen = {}, pids = [], nums = [];
