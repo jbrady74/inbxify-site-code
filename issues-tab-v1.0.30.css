@@ -1,4 +1,5 @@
-/* issues-tab-v1.0.29.css */
+/* issues-tab-v1.0.30.css */
+/* v1.0.30 (11 Dec 2026, Month Plan S2 follow-up): Open ↗ stays at the right of an On Deck row that has a ⋯ menu; the Fill window's zip note; a calm (dark) report for a fill that worked and leaves items to confirm. Tokens only. Everything else is v1.0.29. */
 /* v1.0.29 (11 Dec 2026, Month Plan S2): the Shell tag, a greyed ⋯ menu item with its reason, the ⋯ menu on On Deck, and the Fill from A window (three equal cards). Tokens only. Everything else is v1.0.28. */
 /* v1.0.28 (25 Nov 2026, TA Reskin S4b): the section headings (In Planning, Archive) are semibold, --ix-fw-section. Everything else is v1.0.27. */
 /* ============================================================
@@ -536,7 +537,7 @@ a.it-next-code:focus-visible { outline: 2px solid var(--ix-text-invert); outline
 .it-od-top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ix-sp-12); }
 .it-od-code { font-family: var(--ix-font-display); font-size: var(--ix-fs-section); font-weight: 400; line-height: 1.1; color: var(--ix-text-invert); text-decoration: none; white-space: nowrap; }
 a.it-od-code:hover { text-decoration: underline; }
-.it-od-open { font-size: var(--ix-fs-body); font-weight: 600; color: var(--ix-text-invert); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.it-od-open { margin-left: auto; font-size: var(--ix-fs-body); font-weight: 600; color: var(--ix-text-invert); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 .it-od-open:hover { text-decoration-thickness: 2px; }
 .it-od-when { margin-top: 6px; font-size: var(--ix-fs-row); font-weight: 600; white-space: nowrap; }
 .it-od-send { margin-top: 2px; font-size: var(--ix-fs-body); font-weight: 600; color: var(--ix-text-invert); white-space: nowrap; }
@@ -751,6 +752,10 @@ a.it-od-code:hover { text-decoration: underline; }
 .ppm-success-banner--attn .ppm-success-icon { background: color-mix(in srgb, var(--ix-text-invert) 22%, transparent); }
 /* Needs you: something to keep or delete, or something left behind */
 .ppm-success-banner--attn { align-items: flex-start; max-width: min(720px, calc(100vw - 32px)); background: var(--ix-danger); }
+/* v1.0.30: it worked, and leaves items to keep or delete: dark, not red */
+.ppm-success-banner--todo { align-items: flex-start; max-width: min(720px, calc(100vw - 32px)); background: var(--ix-teal); }
+.ppm-success-banner--todo .ppm-success-icon { background: var(--ix-ok); }
+.it-fill-zipnote { margin-top: var(--ix-sp-12); }
 .ppm-report { display: flex; flex-direction: column; gap: 4px; }
 .ppm-report-sub { font-size: var(--ix-fs-cell); font-weight: 400; }
 .ppm-report-ok {

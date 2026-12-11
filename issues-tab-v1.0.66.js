@@ -1,4 +1,20 @@
-// issues-tab-v1.0.65.js
+// issues-tab-v1.0.66.js
+// v1.0.66 (11 Dec 2026, Month Plan S2 follow-up, from Jeff's Test 4 on Test Living Now):
+//   1 · FRESH PLANS. The tiles were built only from the Webflow-rendered plan list, which lags a new plan by about two
+//       minutes, so a new edition (TAW-101B) did not show after Refresh. Now, when the Data Worker's /plans answers
+//       (ix-issue-data v1.0.247: slug, newsletterId, newsletterSlug), a plan it knows and the page does not is drawn
+//       from it, the page's plans take its name, date and Planning Status, and a plan it no longer has is dropped.
+//       Without v1.0.247 nothing changes. + Edition counts the letters from the same list.
+//   2 · DELETE PLAN on On Deck rows too (same rules as In Planning: not released, not set to go live).
+//   3 · THE ADD PUBPLAN LINE no longer says every issue starts as edition A: "Type the issue number. Add a letter for
+//       a later edition (128B); it starts as a shell you fill from A here."
+//   4 · OPEN ↗ stays at the right of an On Deck row when the row has a ⋯ menu (CSS v1.0.30).
+//   5 · FILL WINDOW: "slot order" (no longer cut off); the splash is listed when it is copied; the zip box is gone:
+//       the zips are the title's (TITLES-ADMIN send-zip-codes, shown on Send Setup), set once, not per edition.
+//   6 · FILL REPORT: dark, not red, when the fill worked and only leaves items to keep or delete (red stays for a
+//       failure); counts every copied item the IPP rail counts (blocks plus the newsletter's, splash and sponsors
+//       included); "1 slot", not "1 slots".
+//   HARDCODING: HC-P-IT66-1 the Add PubPlan line; HC-P-IT66-2 the words "splash" and "section sponsor" in the report.
 // v1.0.65 (11 Dec 2026, Month Plan S2): EDITION SHELLS AND FILL FROM A. Jeff's rulings of 11 Dec
 //   (claude/Month-Plan-S2-Clone-Scoping-v0_2.md, mockup canvas "Month Plan S2 · B shells and Fill from A"):
 //   1 · A SHELL TAG. An edition after the first that holds only what Fill keeps (banners, articles, sponsors, a splash)
@@ -1968,6 +1984,27 @@
     return d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   }
 
+  // v1.0.66 — the Data Worker's plans are fresher than the page's list: add what the page lacks, refresh what it has,
+  // drop what the Worker no longer has. Only when the answer carries slugs (ix-issue-data v1.0.247).
+  function mergePlans(plans) {
+    if (!Array.isArray(plans) || !plans.length || !plans.some(function (p) { return p && 'slug' in p; })) return;
+    var byId = {}; plans.forEach(function (p) { if (p && p.id) byId[p.id] = p; });
+    var have = {};
+    S.issues = (S.issues || []).filter(function (i) { return !i.itemId || byId[i.itemId]; });
+    S.issues.forEach(function (i) {
+      var p = byId[i.itemId]; if (!p) return; have[i.itemId] = 1;
+      if (p.name) i.title = p.name;
+      if (p.date) i.isoDate = String(p.date).slice(0, 10);
+      if (p.planningStatus) i.status = p.planningStatus;
+      if (!i.newsletterId && p.newsletterId) i.newsletterId = p.newsletterId;
+    });
+    plans.forEach(function (p) {
+      if (!p || !p.id || have[p.id] || !p.name) return;
+      S.issues.push({ title: p.name, dateText: '', isoDate: String(p.date || '').slice(0, 10),
+        pubplanUrl: resolveUrl(p.slug || '', PUBPLAN_PATH_PREFIX), newsletterUrl: resolveUrl(p.newsletterSlug || '', NEWSLETTER_PATH_PREFIX),
+        status: p.planningStatus || '', itemId: p.id, newsletterId: p.newsletterId || '', echoNext: false });
+    });
+  }
   function loadPublishSteps() {
     var base = String(cfg().planList || '').trim();
     var ta = String(cfg().taItemId || '').trim();
@@ -1991,6 +2028,7 @@
         b.plans.forEach(function (p) { if (p && p.id) { map[p.id] = p.publish || null; send[p.id] = p.sendAt || null; cf[p.id] = p.cloneFrom || null; cl[p.id] = !!p.cloneOpen;
           if (p.shell) sh[p.id] = { banners: Number(p.shellBanners) || 0 }; fl[p.id] = p.fill || null; } });   // v1.0.43: sendAt; v1.0.54 cloneFrom; v1.0.56 cloneOpen; v1.0.65 shell, fill
         S.pub = map; S.send = send; S.cf = cf; S.cl = cl; S.sh = sh; S.fill = fl; S.pubState = 'ok'; S.pubWhy = '';
+        mergePlans(b.plans);   // v1.0.66
         var v = b.meta && b.meta.version;
         if (v && !b.plans.some(function (p) { return 'publish' in p; })) {
           console.warn('[Issues] Data Worker ' + v + ' answers no publish step (needs v1.0.59 or later).');
@@ -2023,7 +2061,7 @@
       ? '<button type="button" role="menuitem" class="it-menu-item" data-it-fill="' + esc(k) + '">Fill from ' + esc(fl.from) + '\u2026</button>'
       : '<button type="button" role="menuitem" class="it-menu-item" disabled aria-disabled="true">Fill from ' + esc(fl.from) + '\u2026</button>' +
         '<span class="it-menu-why">' + esc(fl.why || 'Not ready') + '</span>');
-    if (zone === 'active' && deleteOk(iss)) items.push('<button type="button" role="menuitem" class="it-menu-item" data-it-delplan="' + esc(k) + '">Delete plan\u2026</button>');   // v1.0.63
+    if ((zone === 'active' || zone === 'ondeck') && deleteOk(iss)) items.push('<button type="button" role="menuitem" class="it-menu-item" data-it-delplan="' + esc(k) + '">Delete plan\u2026</button>');   // v1.0.63
     if (!items.length) return '';
     var open = S.menu === k;
     return '<span class="it-menu">' +
@@ -2195,7 +2233,7 @@
     var nameEl = document.querySelector('.pubplan-slot-wrapper[data-titleadmin-name]');
     var titleName = nameEl ? nameEl.dataset.titleadminName || '' : '';
     var info = {                                                                 // the ⓘ (standing rule)
-      file: 'issues-tab-v1.0.65.js', version: '1.0.65', title: 'Pub Plans',
+      file: 'issues-tab-v1.0.66.js', version: '1.0.66', title: 'Pub Plans',
       blurb: 'Every PubPlan for this title. Next Newsletter on top, with On Deck beside it: the Next issue’s other editions. Then In Planning, every plan not yet Next, soonest first. Then the Archive: sent plans, newest first; a row opens its plan, view-only.\n\n' +
              'Editions are added from the first edition of an issue (+ Edition, or the ⋯ menu), once it is compiled and unchanged since. When Next goes out, the first On Deck edition becomes Next. ' +
              'A new plan takes the title’s Default Layout when it is made; plans that already exist keep their slots.\n\n' +
@@ -2208,7 +2246,7 @@
                   { name: 'ix-content · POST /nl-blocks/delete-plan', note: 'Delete plan in the ⋯ menu: the plan, its NEWSLETTER and its blocks, after a window that names them' },
                   { name: '107 · Promote Next', note: 'Set as Next, Set to go live' },
                   { name: 'ix-issue-data · GET /plans', note: 'Steps, Publishing status, send times, clone tags; Refresh reads it again' }],
-      companions: 'issues-tab-v1.0.29.css · ix-header v1.1.0 (title row, Refresh, save blur) · ix-table v1.1.0 (Archive) · ix-buttons (ix-btn--danger) · pathways: ix-issue-data /plans (TA_CONFIG.planList), ix-content (TA_CONFIG.contentUrl), Scenario 107 webhook (TA_CONFIG.makePromoteNext)'
+      companions: 'issues-tab-v1.0.30.css · ix-header v1.1.0 (title row, Refresh, save blur) · ix-table v1.1.0 (Archive) · ix-buttons (ix-btn--danger) · pathways: ix-issue-data /plans (TA_CONFIG.planList), ix-content (TA_CONFIG.contentUrl), Scenario 107 webhook (TA_CONFIG.makePromoteNext)'
     };
     if (window.IxHeader && typeof IxHeader.titleRow === 'function') {          // v1.0.64: the shared title row
       wireRefresh();
@@ -2584,7 +2622,7 @@
               'inputmode="text" autocomplete="off" spellcheck="false">' +
           '</div>' +
           '<div class="ppm-help">' + (_addMode === 'slots'
-            ? 'Every issue starts as edition A. Add more editions with + Edition on its tile.'
+            ? 'Type the issue number. Add a letter for a later edition (128B); it starts as a shell you fill from A here.'   // HC-P-IT66-1
             : 'Add a letter only for a second edition of the same issue — e.g. 118B.') + '</div>' +
           '<div class="ppm-preview" data-pp-add-preview>Plan name: ' +
             esc(context.taShort) + '-' + defaultNumber + (_addMode === 'slots' ? 'A' : '') +
@@ -2951,23 +2989,26 @@
     var filled = !!(p && p.fillFrom), fillErr = filled && p.error ? String(p.error) : '';                              // v1.0.65
     if (!acks && !pend && !carried.length && !dropped.length && !bad && !fillErr) { showSuccessAndReload(issueName); return; }
     var parts = [];
-    parts.push(filled ? esc(issueName) + ' filled from ' + esc(p.fillFrom) + ' · ' + made + ' slots'
+    parts.push(filled ? esc(issueName) + ' filled from ' + esc(p.fillFrom) + ' · ' + made + ' slot' + (made === 1 ? '' : 's')
                       : esc(issueName) + ' created · ' + (made - bad) + ' of ' + made + ' slots copied');
     if (bad) parts.push('<strong>' + bad + ' slot' + (bad === 1 ? '' : 's') + ' failed to copy</strong>');
     var NLNAMES = { subject: 'subject', preview: 'preview', closing: 'closing note', volume: 'send volume',
                     sectors: 'sectors', sendAt: 'send time', splash: 'splash' };          // v1.0.51
-    var nlCount = carried.length;
+    var nlPend  = (p && Array.isArray(p.nlPending)) ? p.nlPending : null;    // v1.0.66: what the newsletter still asks, as the IPP rail counts it
+    var nlCount = nlPend ? nlPend.length : carried.length;
     if (pend || nlCount) parts.push((pend + nlCount) + ' copied item' + ((pend + nlCount) === 1 ? '' : 's') + ' to keep or delete');
     else if (acks) parts.push(acks + ' ad' + (acks === 1 ? '' : 's') + ' to approve');
     var lines = dropped.map(function (d) {
       return esc(d.name || d.eventId) + (d.lastDate ? ' (ended ' + esc(d.lastDate) + ')' : '');
     });
     var toast = document.createElement('div');
-    toast.className = 'ppm-success-banner ppm-success-banner--attn';
-    toast.innerHTML = '<span class="ppm-success-icon">!</span>' +
+    var calm = !bad && !fillErr && !dropped.length;   // v1.0.66: it worked; what is left is yours to confirm
+    var nlShow = nlPend || carried, nlSeen = {};
+    var nlWords = nlShow.map(function (k) { var w = /^spon:/.test(k) ? 'section sponsor' : (NLNAMES[k] || k); if (nlSeen[w]) return ''; nlSeen[w] = 1; return esc(w); }).filter(Boolean);   // HC-P-IT66-2
+    toast.className = 'ppm-success-banner ' + (calm ? 'ppm-success-banner--todo' : 'ppm-success-banner--attn');
+    toast.innerHTML = '<span class="ppm-success-icon">' + (calm ? '\u2713' : '!') + '</span>' +
       '<span class="ppm-report"><span>' + parts.join(' · ') + '</span>' +
-      (carried.length ? '<span class="ppm-report-sub">Newsletter fields copied: ' +
-        carried.map(function (k) { return esc(NLNAMES[k] || k); }).join(', ') + '</span>' : '') +
+      (nlWords.length ? '<span class="ppm-report-sub">Newsletter fields copied: ' + nlWords.join(', ') + '</span>' : '') +
       (lines.length ? '<span class="ppm-report-sub">' + lines.length + ' past event' +
         (lines.length === 1 ? '' : 's') + ' not carried over: ' + lines.join(', ') + '</span>' : '') +
       (fillErr ? '<span class="ppm-report-sub"><strong>' + esc(fillErr) + '</strong></span>' : '') +   // v1.0.65
@@ -3383,7 +3424,7 @@
     if (!p) { window.alert('Cannot add an edition: "' + src.title + '" does not end in an issue number.'); return; }
     if (document.querySelector('[data-ed-backdrop]')) return;
 
-    var all = gatherIssues();
+    var all = (S.issues && S.issues.length) ? S.issues : gatherIssues();   // v1.0.66: the merged list
     var zipsByNl = gatherNewsletterZips();
     var used = all.map(function (i) { var q = parseIssueTitle(i.title); return q && q.stem === p.stem ? q.letter : null; })
                   .filter(Boolean);
@@ -3565,7 +3606,8 @@
     (kept.sponsors || []).forEach(function (s) { keep.push(['Sponsor · ' + (s.sponsor || 'a sponsor'), s.section || '']); });
     if (kept.splash) keep.push(['Splash · ' + kept.splash, 'not asked again']);
     keep.push(['Its newsletter', 'same item']);
-    var copy = [[src + '’s layout', 'slot order and count']];
+    var copy = [[src + '’s layout', 'slot order']];   // v1.0.66: was cut off
+    var nlp = Array.isArray(p.nlPending) ? p.nlPending : [];   // v1.0.66
     if (cop.articles) copy.push([cop.articles + ' article' + (cop.articles === 1 ? '' : 's'), '']);
     if (cop.houseAds) copy.push([cop.houseAds + ' house ad' + (cop.houseAds === 1 ? '' : 's'), '']);
     if (cop.events || rep.droppedEvents) copy.push(['Events ' + (cop.events || 0), rep.droppedEvents ? rep.droppedEvents + ' ended, left out' : '']);
@@ -3573,7 +3615,7 @@
     if (cop.find) copy.push(['The Find ' + cop.find, '']);
     if (cop.greeting) copy.push(['Greeting', '']);
     if ((cop.words || []).length) copy.push(['Words: ' + cop.words.join(', '), '']);
-    if (cop.splash) copy.push(['Splash', 'confirm, always']);
+    if (cop.splash || nlp.indexOf('splash') !== -1) copy.push(['Splash', 'confirm, always']);
     if (cop.sendAt) copy.push(['Send time', 'same time of day']);
     if (cop.sectionsToConfirm) copy.push([cop.sectionsToConfirm + ' section sponsor' + (cop.sectionsToConfirm === 1 ? '' : 's') + ' to confirm', '']);
     var empty = emp.map(function (e) { return ['Slot ' + e.position + (e.had ? ' · ' + e.had : ''), 'not copied']; });
@@ -3597,8 +3639,6 @@
     if (document.querySelector('[data-fill-backdrop]')) return;
     var src = (S.issues || []).filter(function (o) { return o.itemId === fl.fromId; })[0] || null;
     var srcName = fl.from || (src && src.title) || 'the first edition';
-    var zipsByNl = gatherNewsletterZips();
-    var startZips = normZips((src && zipsByNl[src.newsletterId]) || '').join('; ');
     document.body.insertAdjacentHTML('beforeend',
       '<div class="ppm-backdrop" data-fill-backdrop>' +
         '<div class="ppm-modal it-fill-modal" role="dialog" aria-modal="true" aria-labelledby="pfill-title">' +
@@ -3607,9 +3647,7 @@
           '<div class="ppm-body">' +
             '<div class="ppm-error" data-fill-error hidden></div>' +
             '<div data-fill-cards><div class="it-fill-wait"><span class="it-fill-spin" aria-hidden="true"></span>Working out what the fill does…</div></div>' +
-            '<div class="ppm-field it-fill-zips"><label class="ppm-label" for="pfill-zips">Zip codes</label>' +
-              '<input type="text" id="pfill-zips" class="ppm-input" data-fill-zips autocomplete="off" spellcheck="false" placeholder="07481; 07417" value="' + esc(startZips) + '">' +
-              '<div class="ppm-hint">' + (startZips ? 'From ' + esc(srcName) + '. ' : '') + 'A zip never goes out twice on the same day.</div></div>' +
+            '<div class="ppm-hint it-fill-zipnote">The zips are the title\u2019s, set once (TITLES-ADMIN send-zip-codes, shown on Send Setup).</div>' +   // v1.0.66: no zip box
           '</div>' +
           '<div class="ppm-actions">' +
             '<a href="javascript:void(0)" class="ppm-cancel-link" data-fill-cancel>Cancel</a>' +
@@ -3618,9 +3656,8 @@
         '</div>' +
       '</div>');
     var bd = document.querySelector('[data-fill-backdrop]');
-    var errEl = bd.querySelector('[data-fill-error]'), btn = bd.querySelector('[data-fill-submit]'), zf = bd.querySelector('[data-fill-zips]');
+    var errEl = bd.querySelector('[data-fill-error]'), btn = bd.querySelector('[data-fill-submit]');
     function err(msg) { errEl.textContent = msg; errEl.hidden = false; }
-    zf.addEventListener('input', function () { zf.classList.toggle('ix-dirty', normZips(zf.value).join('; ') !== startZips); });
     _fillEsc = function (e) { if (e.key === 'Escape') closeFillModal(); };
     document.addEventListener('keydown', _fillEsc);
     bd.addEventListener('click', function (e) { if (e.target === bd) closeFillModal(); });
@@ -3637,18 +3674,10 @@
 
     btn.addEventListener('click', function () {
       errEl.hidden = true;
-      var zips = normZips(zf.value), date = isoOfIssue(iss), p = parseIssueTitle(iss.title), clash = [];
-      (S.issues || []).forEach(function (o) {
-        var q = parseIssueTitle(o.title);
-        if (!q || !p || q.stem !== p.stem || o.itemId === iss.itemId || isoOfIssue(o) !== date) return;
-        var theirs = normZips(zipsByNl[o.newsletterId] || '');
-        zips.forEach(function (z) { if (theirs.indexOf(z) !== -1) clash.push(z + ' (' + o.title + ')'); });
-      });
-      if (clash.length) { err('Already sent on ' + date + ': ' + clash.join(', ') + '. A zip can repeat on another day, never twice on the same day.'); zf.focus(); return; }
       var cancel = bd.querySelector('.ppm-cancel-link');
       btn.disabled = true; btn.textContent = 'Filling…';
       if (cancel) cancel.style.pointerEvents = 'none';
-      blurWhile(contentPost('/nl-blocks/fill', Object.assign({ sendZipCodes: zips.join(';') }, base), 'Fill ' + iss.title)
+      blurWhile(contentPost('/nl-blocks/fill', base, 'Fill ' + iss.title)
         .then(function (r) {
           if (r.ok !== true && r._status !== 207) {
             err(contentWhy(r, 'Nothing was filled.'));
