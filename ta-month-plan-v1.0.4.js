@@ -1,7 +1,18 @@
-/* ta-month-plan-v1.0.3.js
+/* ta-month-plan-v1.0.4.js
    ════════════════════════════════════════════════════════════════
    INBXIFY · TA Studio · the Month Plan: proof that every obligation of the month is met
 
+   v1.0.4 (11 Dec 2026, Month Plan S1e; Jeff will enter sales after the fact, some starting in November):
+     1 · EARLIER MONTHS. A ‹ button before the month row moves the twelve months back one month at a time (and › forward
+         again, never past this month as the first). The month row still starts at this month when the page opens.
+     2 · MARK ON A SENT EDITION RECORDS IT SENT. Mark (and Mark all) on an edition whose date is today or earlier sends
+         sent: true, and ix-sales v1.3.55 records the send Fulfilled at that edition's date instead of Assigned. The
+         banner then reads Sent. Editions still to come are marked Assigned, as before.
+     3 · A SPONSORS ROW in each edition, under the banners: every sponsor-band send placed in that edition (customer and
+         franchise, Accepted or Sent). Open sponsor sends stay in "Sales this month" (placed on the IPP Sponsors pill).
+     HARDCODING: HC-P-MP1-16 "sent" means the edition's date is on or before today; HC-P-MP1-17 the shape label
+     'sponsor band'. Needs ix-sales v1.3.55 for item 2 (older versions ignore sent and leave the send Assigned).
+     Companion: ta-month-plan-v1.0.4.css.
    v1.0.3 (11 Dec 2026, Month Plan S1d; Jeff on v1.0.2 live: Senior Care Authority and other sold banners showed "!",
    no sale on record):
      1 · THE RIGHT MONTH'S SALES. ix-sales /revenue answers the month of the edition it is given, and v1.0.2 gave it the
@@ -32,7 +43,7 @@
          Worker's cache (10 minutes) when you switch months, and fresh on Refresh and after Accept. Sales are asked
          for as soon as the first edition answers, and the sale types (Paid, Comp) beside them when the page names
          TA_CONFIG.publisherId, instead of one after the other.
-     HARDCODING: HC-P-MP1-14 the loader's words. Nothing else changed. Companion: ta-month-plan-v1.0.3.css.
+     HARDCODING: HC-P-MP1-14 the loader's words. Nothing else changed. Companion: ta-month-plan-v1.0.4.css.
    v1.0.1 (11 Dec 2026, Month Plan S1b; Jeff on the first live look, voice):
      1 · AN ISSUE STAYS WHOLE. December showed only 125B and 126A: v1.0.0 put each PubPlan in the month of its own
          masthead date, so an issue whose A and B fall in two months was split, and a plan with no date was dropped.
@@ -101,7 +112,7 @@
 (function () {
   'use strict';
   if (window.TaMonthPlan) return;
-  var VERSION = '1.0.3', FILE = 'ta-month-plan-v' + VERSION + '.js';
+  var VERSION = '1.0.4', FILE = 'ta-month-plan-v' + VERSION + '.js';
   var TAB = 'monthplan';                                                     // HC-P-MP1-1
   var MOUNT_ID = 'ta-mp-mount';
   var BANNER = 'banner';                                                     // HC-P-MP1-3
@@ -131,7 +142,7 @@
   // ── state ──────────────────────────────────────────────────
   var S = {
     month: '', months: [], plans: [], boards: {}, obligations: [], allocs: [], printIssues: [],
-    errors: [], loading: false, saving: false, moves: {}, seq: 0, message: null, list: null, cache: {}, step: '', allObs: []
+    errors: [], loading: false, saving: false, moves: {}, seq: 0, message: null, list: null, cache: {}, step: '', allObs: [], shift: 0
   };
   function CFG() { return window.TA_CONFIG || {}; }
   function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -294,7 +305,8 @@
   }
   function issueNo(p) { var m = /(\d+)\s*[A-Za-z]?\s*$/.exec(String((p && p.name) || '')); return m ? m[1] : ''; }   // HC-P-MP1-10
   function rolling12() {                                                     // HC-P-MP1-11 this month and the next eleven
-    var d = new Date(), y = d.getFullYear(), m = d.getMonth(), out = [];
+    var d = new Date(), y = d.getFullYear(), m = d.getMonth() + (S.shift || 0), out = [];   // v1.0.4 shifted back by ‹
+    while (m < 0) { m += 12; y--; }
     for (var i = 0; i < 12; i++) { var mm = (m + i) % 12, yy = y + Math.floor((m + i) / 12); out.push(yy + '-' + (mm < 9 ? '0' : '') + (mm + 1)); }
     return out;
   }
@@ -437,7 +449,7 @@
   function info() {
     return { file: FILE, version: VERSION, title: W.title,
       blurb: 'Proof that every obligation of the month is met. Sales: inbxify proposes an edition for each open banner send; Accept writes it into that PubPlan and marks the send Assigned. Print: every print item of the month shows whether it is placed, hidden or not decided. Everything else is done in the IPP.',
-      scenarios: [], companions: 'ta-month-plan-v1.0.3.css · ix-header v1.1.0 · pathways: ix-issue-data /plans and /plan-board (TA_CONFIG.planList), ix-sales /revenue and /obligations/place (TA_CONFIG.salesUrl), ix-content /allocations and /nl-blocks/batch (TA_CONFIG.contentUrl) · ipp-revenue v1.10.7 asks before an accepted send is removed' };
+      scenarios: [], companions: 'ta-month-plan-v1.0.4.css · ix-header v1.1.0 · pathways: ix-issue-data /plans and /plan-board (TA_CONFIG.planList), ix-sales /revenue and /obligations/place (TA_CONFIG.salesUrl), ix-content /allocations and /nl-blocks/batch (TA_CONFIG.contentUrl) · ipp-revenue v1.10.7 asks before an accepted send is removed · ix-sales v1.3.55 records Mark on a sent edition as Fulfilled' };
   }
   function draw() {
     var m = mount(); if (!m) return;
@@ -450,7 +462,8 @@
     var head = window.IxHeader && typeof IxHeader.titleRow === 'function'
       ? IxHeader.titleRow({ title: W.title, info: info(), status: status, actions: [], refresh: 'month-plan' })
       : '<div class="ta-mp-head"><h2>' + esc(W.title) + '</h2><span>' + esc(status) + '</span><button type="button" class="ix-btn ix-btn--secondary" data-mp-refresh>Refresh</button></div>';
-    var tabs = '<div class="ta-mp-tabs">' + S.months.map(function (k) {
+    var tabs = '<div class="ta-mp-tabs"><button type="button" class="ta-mp-tab ta-mp-step" data-mp-shift="-1" title="Earlier months"' + (S.loading ? ' disabled' : '') + '>\u2039</button>' +
+      (S.shift ? '<button type="button" class="ta-mp-tab ta-mp-step" data-mp-shift="1" title="Later months"' + (S.loading ? ' disabled' : '') + '>\u203a</button>' : '') + S.months.map(function (k) {
       return '<button type="button" class="ta-mp-tab' + (k === S.month ? ' is-on' : '') + '" data-mp-month="' + esc(k) + '" title="' + esc(monthName(k)) + '">' + esc(shortMonth(k)) + '</button>';
     }).join('') + '</div>';
     var errs = S.loading ? '' : S.errors.map(function (e) { return '<div class="ta-mp-err">' + esc(e) + '</div>'; }).join('');
@@ -518,6 +531,15 @@
     }).join('');
     return cells;
   }
+  // v1.0.4 — sponsor-band sends placed in this edition (HC-P-MP1-17)
+  function sponsorsOf(p) {
+    var l = (S.allObs || []).filter(function (o) { var st = stateOf(o); return key(o.shape) === 'sponsor-band' && (st === 'accepted' || st === 'sent') && planOfEdition(o.editionId || '') === p; });
+    if (!l.length) return '<div class="ta-mp-spons is-none">No sponsor in this edition</div>';
+    return l.map(function (o) {
+      return '<div class="ta-mp-spons">' + markHtml(o) + '<span class="who">' + esc(o.customer || '') + (o.franchise ? ' \u00b7 ' + esc(o.franchise) : '') + '</span>' +
+        '<span class="tag is-acc">' + (stateOf(o) === 'sent' ? W.sent : W.accepted) + '</span></div>';
+    }).join('');
+  }
   // v1.0.1 — Real Estate, Events, The Find: planned (with the count) or not, per edition
   function listsOf(p) {
     var b = boardOf(p), sl = (b && b.slots) || [];
@@ -546,6 +568,7 @@
         var s = slots[i];
         cells += '<div class="ta-mp-pos">' + (i === 0 ? 'Lead banner' : 'Banner ' + (i + 1)) + '</div>' + (s ? slotHtml(p, s, bySlot[s.id], locked) : '<div class="ta-mp-none"></div>');
       }
+      cells += '<div class="ta-mp-pos">Sponsors</div>' + sponsorsOf(p);         // v1.0.4
       cells += '<div class="ta-mp-pos">Lists</div><div class="ta-mp-lists">' + listsOf(p) + '</div>';
       return '<div class="ta-mp-col">' + head + '<div class="ta-mp-cells">' + cells + '</div></div>';
     }).join('');
@@ -684,6 +707,8 @@
     });
   }
 
+  // v1.0.4 — an edition has gone out when its date is today or earlier (HC-P-MP1-16)
+  function isSent(p) { var d = String((p && p.date) || '').slice(0, 10); return !!d && d <= new Date().toISOString().slice(0, 10); }
   // v1.0.3 — Mark: a send already running in an edition is recorded against that edition and banner (ix-sales only)
   function mark(ids) {
     if (S.saving) return;
@@ -696,7 +721,7 @@
       return chain.then(function () {
         var g = byPlan[pid], nl = nlOf(g.p);
         if (!nl) { problems.push(codeOf(g.p) + ': the plan data does not name its edition, so nothing was marked there.'); return; }
-        return postSigned(url('salesUrl') + '/obligations/place', { edition: nl, title: ta, assign: g.list.map(function (id) { return { id: id, ad: R[id].slot.asset.id }; }) }, 'Marking sends').then(function (q) {
+        return postSigned(url('salesUrl') + '/obligations/place', { edition: nl, title: ta, assign: g.list.map(function (id) { var it = { id: id, ad: R[id].slot.asset.id }; if (isSent(g.p)) it.sent = true; return it; }) }, 'Marking sends').then(function (q) {
           (q.results || []).forEach(function (x) { if (!x.ok) problems.push((S.obligations.filter(function (o) { return o.id === x.id; })[0] || {}).customer + ' in ' + codeOf(g.p) + ': ' + (x.error || 'no answer') + '.'); });
           if (q.ok !== true && !(q.results || []).length) problems.push(codeOf(g.p) + ': ' + (q.error || 'no answer') + '.');
         });
@@ -705,7 +730,7 @@
     var blur = window.IxSave && typeof IxSave.blur === 'function' ? function (w) { return IxSave.blur(function () { return w; }); } : function (w) { return w; };
     return blur(work.catch(function (e) { problems.push((e && e.message) || String(e)); }).then(function () { return loadAll(true, true); })).then(function () {
       S.saving = false;
-      var done = go.filter(function (id) { var o = S.obligations.filter(function (x) { return x.id === id; })[0]; return o && stateOf(o) === 'accepted'; }).length;   // TOAST-TRUTH
+      var done = go.filter(function (id) { var o = S.obligations.filter(function (x) { return x.id === id; })[0], st = o && stateOf(o); return st === 'accepted' || st === 'sent'; }).length;   // TOAST-TRUTH
       S.message = problems.length || done < go.length
         ? { kind: 'err', text: done + ' of ' + go.length + ' marked. ' + problems.join(' ') }
         : { kind: 'ok', text: done + ' running send' + (done === 1 ? '' : 's') + ' marked against ' + (done === 1 ? 'its' : 'their') + ' edition.' };
@@ -773,6 +798,7 @@
       if ((el = e.target.closest('[data-mp-month]'))) { var k = el.getAttribute('data-mp-month'); if (k !== S.month && !S.saving) { S.month = k; S.message = null; loadAll(true, true); } return; }   // v1.0.3 always fresh
       if ((el = e.target.closest('[data-mp-accept]'))) { accept([el.getAttribute('data-mp-accept')]); return; }
       if (e.target.closest('[data-mp-accept-all]')) { var P = proposals(); accept(Object.keys(P)); return; }
+      if ((el = e.target.closest('[data-mp-shift]'))) { if (!S.loading && !S.saving) { S.shift = Math.min(0, (S.shift || 0) + Number(el.getAttribute('data-mp-shift'))); S.months = rolling12(); draw(); } return; }
       if ((el = e.target.closest('[data-mp-mark]'))) { mark([el.getAttribute('data-mp-mark')]); return; }
       if (e.target.closest('[data-mp-mark-all]')) { mark(Object.keys(running())); return; }
       if (e.target.closest('[data-mp-refresh]')) { loadAll(true, true); return; }
