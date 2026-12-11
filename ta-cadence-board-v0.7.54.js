@@ -1,4 +1,9 @@
-/* ta-cadence-board-v0.7.53.js
+/* ta-cadence-board-v0.7.54.js
+   ── v0.7.54 (11 Dec 2026) — EVERY CHIP GETS ITS ISSUE'S COLOUR ──
+   Test 3 failed again on v0.7.53: 126B still showed in 125's colour. The colour map was built only from the plans
+   rows have SAVED; 126B's chips come from the edition, not from any row's saved plans, so 126B was missing from the
+   map and every chip of a missing plan fell back to lane 0 (the first issue's colour). Now a plan missing from the
+   map takes its issue's colour (laneFor), and a new issue the next colour.
    ── v0.7.53 (11 Dec 2026) — THE ISSUE COMES FROM THE PLAN'S NAME ──
    Jeff's Test 3 on v0.7.52 failed: 126B still showed in 125's colour. v0.7.52 used the plan's stored issue number
    (the page's data-issue-number) before its name, and 126B's stored number is not 126. The issue is now read from
@@ -2463,7 +2468,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.7.53';
+  var VERSION = '0.7.54';
   var TAG = '[cadence-board v' + VERSION + ']';
 
   var RAIL_PX = 44;           // D-CB-3 — matches the mockup lock
@@ -4976,7 +4981,17 @@
     nums.sort(function (a, b) { return a - b; });
     var map = {};
     pids.forEach(function (pid) { map[pid] = nums.indexOf(issueNoOf(pid)); });
+    Object.defineProperty(map, '__nums', { value: nums, enumerable: false });   /* v0.7.54 */
     return map;
+  }
+  /* v0.7.54 — a chip's colour for ANY plan, not only plans some row has saved. 126B's chips are not in any row's saved
+     plans (the edition carries them), so lanes[126B] was missing and the chip fell back to lane 0, the first issue's
+     colour. A plan missing from the map takes the colour of its issue; a new issue takes the next colour. */
+  function laneFor(lanes, pid) {
+    if (lanes[pid] != null) return lanes[pid];
+    var nums = lanes.__nums || [], n = issueNoOf(pid), i = nums.indexOf(n);
+    if (i < 0) { nums.push(n); nums.sort(function (a, b) { return a - b; }); i = nums.indexOf(n); }
+    return i;
   }
 
   /* v0.7.7 - plan ids this row's asset actually sits in (blocks and
@@ -5027,7 +5042,7 @@
       var p = planRec(pid);
       /* v0.7.10 - a control: opens the list, where the plan can be recorded. */
       h += '<button type="button" class="ixcb-chip ixcb-chip--in ixcb-chip--stray" data-lane="' +
-             (lanes[pid] != null ? lanes[pid] : 0) + '" data-ixcb="slate-pop" data-id="' + esc(r.id) +
+             laneFor(lanes, pid) + '" data-ixcb="slate-pop" data-id="' + esc(r.id) +
              '" data-kind="iss" title="In this newsletter, but not recorded on this row. Click to record it.">' +
              esc(p ? planLabel(p) : (planNameOf(pid) || 'placed')) + '</button>';
     }
@@ -5053,7 +5068,7 @@
       var t = tip || (isLk ? 'Locked plan \u2014 read-only'
               : isIn ? 'In a tile on this PubPlan' : 'Assigned, in the rail \u2014 can be unticked');
       return '<button class="ixcb-chip' + (isIn ? ' ixcb-chip--in' : '') + (isLk ? ' ixcb-chip--locked' : '') +
-             (extra || '') + '" data-lane="' + (lanes[pid] != null ? lanes[pid] : 0) + '"' + CHIP_ATTR +
+             (extra || '') + '" data-lane="' + laneFor(lanes, pid) + '"' + CHIP_ATTR +
              ' title="' + esc(t) + '">' + esc(p ? planLabel(p) : (planNameOf(pid) || pid)) + '</button>';
     }
     var was = [];
