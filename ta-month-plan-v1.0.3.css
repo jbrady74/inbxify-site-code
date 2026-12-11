@@ -1,4 +1,5 @@
-/* ta-month-plan-v1.0.2.css */
+/* ta-month-plan-v1.0.3.css */
+/* v1.0.3 (11 Dec 2026, Month Plan S1d): the "Not marked" tag and the Mark all button. Everything else is v1.0.2. */
 /* v1.0.2 (11 Dec 2026, Month Plan S1c): the loader. While a month is read the page shows a large spinning ring in the
    middle of the page, the month's name and the step under it, and nothing else; reduced motion gets a slow pulse.
    Everything else is v1.0.1. */
@@ -153,3 +154,7 @@ body.ta-mp-dragging, body.ta-mp-dragging * { cursor: grabbing !important; user-s
 @keyframes ta-mp-spin { to { transform: rotate(360deg); } }
 @keyframes ta-mp-pulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .ta-mp-ring { animation: ta-mp-pulse 1.6s ease-in-out infinite; } }
+
+/* v1.0.3 · running but not marked */
+.ta-mp-slot .tag.is-wt { color: var(--ix-warn); }
+.ta-mp .ta-mp-markall { height: var(--ix-ctl-h); padding: 0 14px; white-space: nowrap; }
