@@ -1,5 +1,10 @@
 // ============================================================
-// ta-studio-v1.4.16.js
+// ta-studio-v1.4.17.js
+//
+// v1.4.17 (11 Dec 2026, Ad Maker Build S14c): STUDIO OPENS WITH THE SHARED TITLE ROW. Jeff: "Studio ha[s] no i
+//   affordance - still on olde design". With ix-header v1.1 on the page the header is IxHeader.titleRow: the title,
+//   the ⓘ (file, version, what Studio holds), the triage banner slot on the right. No Refresh. The old row stays the
+//   fallback. Nothing else changed.
 //
 // v1.4.16 (4 Dec 2026, Ad Maker Build S12 · build C): THE CREATE BUTTON IS GONE (Jeff, 4 Dec: "remove").
 //   The gold Create button and its menu (Article, Ad, RE Listing, Event) are no longer drawn on Studio's tab strip.
@@ -1512,7 +1517,7 @@
     //    Previously the header badge hardcoded 'v1.4.1' and drifted
     //    eight patches out of date. Bump THIS on every version bump;
     //    the ⓘ popover reads it. ──
-    var STD_VERSION = '1.4.16';
+    var STD_VERSION = '1.4.17';
 
     // ── v1.4.10: live TITLE name for the .ix-hdr subheader.
     //    Reads the same already-Webflow-bound hidden element PubPlan
@@ -1625,7 +1630,13 @@
         //   inside IxHeader; local getTitleName() is now only a
         //   fallback. Triage banner slot passes through as an action
         //   so renderTriageBanner() still finds #std-triage-banner.
-        ((window.IxHeader && IxHeader.render)
+        ((window.IxHeader && IxHeader.titleRow)   // v1.4.17
+          ? IxHeader.titleRow({ title: 'Studio', refresh: false,
+              info: { file: 'ta-studio-v' + STD_VERSION + '.js', version: STD_VERSION, title: 'Studio',
+                blurb: 'Intake, Components, Assemble and the Transcriber for this title. New ads start on the Ads tab; articles, events and listings on Content Library.',
+                scenarios: [], companions: 'ta-intake-manager, ta-components-tab, ix-transcribe' },
+              actions: ['<div id="std-triage-banner" class="std-triage-banner-slot"></div>'] })
+          : (window.IxHeader && IxHeader.render)
           ? IxHeader.render({
               icon:    '\u29BE',
               title:   'Studio',

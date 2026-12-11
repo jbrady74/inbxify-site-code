@@ -1,5 +1,9 @@
-/* client-manager-v1.4.30.js
+/* client-manager-v1.4.31.js
    ============================================================
+   v1.4.31 (11 Dec 2026, Ad Maker Build S14c) — THE CLIENTS LIST OPENS WITH THE SHARED TITLE ROW. Jeff: "Clients … ha[s]
+     no i affordance - still on olde design". The list (and its brand view) draws IxHeader.titleRow: the title, the ⓘ
+     (file, version, what it reads and writes), the client count, "+ Add Client" as the shared primary button. No
+     Refresh: the list is read from the page. Pages without ix-header v1.1 keep the old row.
    v1.4.30 (11 Dec 2026, Ad Maker Build S14c · Test 1) — THE BRAND KIT CARD EDITS IN ONE MODE. Jeff on v1.4.29: "i clicked
      EDIT so why the individual pencils? … no cancel shows … SHITTY UX".
      · Edit opens every kit field as a box. No pencil on any field, in either mode. The card's link reads Edit, then cancel
@@ -975,7 +979,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var PUBLISHER_NAME = firstCustEl?.dataset?.publisherName || '';
   var PUBLISHER_ID = firstCustEl?.dataset?.publisherId || '';
 
-  var CM_VERSION = '1.4.30';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
+  var CM_VERSION = '1.4.31';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
 
   var CUSTOMERS = [];
   document.querySelectorAll('.customers-wrapper').forEach(function (el) {
@@ -2195,10 +2199,7 @@ document.addEventListener('DOMContentLoaded', function () {
     //         live TITLE name (same on every tab) — the old
     //         "ADVERTISERS · CONTRIBUTORS · SPONSORS" line is dropped
     //         so all tabs read identically.
-    var _cmAdd = '<button class="cm-add-btn" onclick="cmAddClient()">+ Add Client</button>';
-    h += (window.IxHeader && IxHeader.render)
-      ? IxHeader.render({ icon: '&#x1F465;', title: 'Clients', actions: [_cmAdd] })
-      : '<div class="ix-hdr"><div class="ix-hdr-left"><div class="ix-hdr-icon">&#x1F465;</div><div><h3>Clients</h3></div></div><div class="ix-hdr-right">' + _cmAdd + '</div></div>';
+    h += listHeader();   // v1.4.31
 
     // Filter pills
     // v1.1.3: filter row is now the banded Row 2 (.ix-tabs-l1),
@@ -2321,10 +2322,7 @@ document.addEventListener('DOMContentLoaded', function () {
   function renderBrand() {
     var counts = countByStatus();
     var h = '';
-    var _cmAdd = '<button class="cm-add-btn" onclick="cmAddClient()">+ Add Client</button>';
-    h += (window.IxHeader && IxHeader.render)
-      ? IxHeader.render({ icon: '&#x1F465;', title: 'Clients', actions: [_cmAdd] })
-      : '<div class="ix-hdr"><div class="ix-hdr-left"><div class="ix-hdr-icon">&#x1F465;</div><div><h3>Clients</h3></div></div><div class="ix-hdr-right">' + _cmAdd + '</div></div>';
+    h += listHeader();   // v1.4.31
     h += '<div class="cm-tb ix-tabs-l1">';
     h += pill('all', 'All ' + CUSTOMERS.length, false, 'on');
     h += pill('active', 'Active ' + counts.active, false, 'gn');
@@ -2846,6 +2844,27 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         h += '</div>';
     return h;
+  }
+
+  // v1.4.31 — the list's title row: the shared one when the page has ix-header v1.1, else the old row.
+  function listHeader() {
+    if (window.IxHeader && IxHeader.titleRow) {
+      try {
+        return IxHeader.titleRow({ title: 'Clients',
+          info: { file: 'client-manager-v' + CM_VERSION + '.js', version: CM_VERSION, title: 'Clients',
+            blurb: 'Every client of this title, read from the page. Open one for its record: Creative (current ads, proofs, print ads, pieces, brand kit), People, Commitments, History, Account. Saves go to Scenario 114; jobs, proof sheets, the area line and click targets to ix-sales.',
+            scenarios: [{ name: '114 \u00b7 updateCustomer', note: 'client fields' }, { name: '111 \u00b7 createEditCustomer', note: 'Add Client' },
+                        { name: 'G \u00b7 approveAd', note: 'ad approvals' }, { name: 'ix-sales', note: '/jobs, /sheets, /kit' }],
+            companions: 'ix-header, ix-info, ix-print-ads, ix-pieces' },
+          status: CUSTOMERS.length + ' client' + (CUSTOMERS.length === 1 ? '' : 's'),
+          actions: ['<button type="button" class="ix-btn ix-btn--primary" onclick="cmAddClient()">+ Add Client</button>'],
+          refresh: false });
+      } catch (e) { console.warn('[CLIENT MGR] title row failed', e); }
+    }
+    var add = '<button class="cm-add-btn" onclick="cmAddClient()">+ Add Client</button>';
+    return (window.IxHeader && IxHeader.render)
+      ? IxHeader.render({ icon: '&#x1F465;', title: 'Clients', actions: [add] })
+      : '<div class="ix-hdr"><div class="ix-hdr-left"><div class="ix-hdr-icon">&#x1F465;</div><div><h3>Clients</h3></div></div><div class="ix-hdr-right">' + add + '</div></div>';
   }
 
   // v1.3.0 — the ⓘ badge (ix-info) carries the version; nothing if the page lacks it.
