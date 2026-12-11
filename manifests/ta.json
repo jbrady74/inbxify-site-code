@@ -59,7 +59,7 @@
     "ta-print-issues-v3.2.0.css",
     "ta-cadence-board-v0.6.44.css",
     "ta-print-parse-v1.2.0.css",
-    "ta-month-plan-v1.0.7.css",
+    "ta-month-plan-v1.0.8.css",
     "ix-progress-v1.0.4.js"
   ],
   "body": [
@@ -123,7 +123,7 @@
     "ix-draft-job-v1.3.2.js",
     "ta-print-issues-v3.10.7.js",
     "ta-cadence-board-v0.7.51.js",
-    "ta-month-plan-v1.0.7.js",
+    "ta-month-plan-v1.0.8.js",
     "ix-success-toast-v1.0.1.js"
   ]
 }
