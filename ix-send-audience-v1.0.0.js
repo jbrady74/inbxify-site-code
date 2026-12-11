@@ -85,7 +85,7 @@
           '<button type="button" class="ixsa-save" data-ixsa-save' + (!anyChanged() || F.busy ? ' disabled' : '') + '>' + (F.busy ? W.saving : W.save) + '</button></div>' +
       '</div>';
     }
-    function addFrom(k, text) {
+    function addFrom(k, text, quiet) {
       var list = listOf(k).slice(), bad = [], dup = [];
       String(text || '').split(/[\s,;|]+/).forEach(function (raw) {
         var v = raw.trim().toUpperCase(); if (!v) return;
@@ -93,7 +93,8 @@
       });
       setList(k, list);
       F.msg[k] = bad.length ? bad.join(', ') + W.bad : dup.length ? dup.join(', ') + W.dup : '';
-      F.note = ''; paint();
+      F.note = ''; if (quiet) return;
+      paint();
       var inp = host.querySelector('[data-ixsa-in="' + k + '"]'); if (inp) inp.focus();
     }
     function load() {
@@ -107,8 +108,18 @@
         F.msg = {}; F.note = ''; paint();
       }).catch(function (e) { F.note = 'The title could not be read: ' + ((e && e.message) || e); F.noteKind = 'bad'; paint(); });
     }
+    function takeTyped() {                                          // what is still in the boxes goes in before Save
+      var bad = false;
+      Array.prototype.forEach.call(host.querySelectorAll('[data-ixsa-in]'), function (inp) {
+        if (!inp.value.trim()) return; var k = inp.getAttribute('data-ixsa-in');
+        addFrom(k, inp.value, true); if (F.msg[k]) bad = true;
+      });
+      return !bad;
+    }
     function save() {
-      if (F.busy || !anyChanged()) return;
+      if (F.busy) return;
+      if (!takeTyped()) { paint(); return; }
+      if (!anyChanged()) { paint(); return; }
       F.busy = true; F.note = ''; paint();
       call('POST', { taId: opt.taId, audience: F.draft }).then(function (r) {
         F.busy = false;
@@ -134,8 +145,10 @@
       var txt = (e.clipboardData || window.clipboardData).getData('text'); if (!/[\s,;|]/.test(txt)) return;
       e.preventDefault(); addFrom(k, txt);
     });
+    host.addEventListener('mousedown', function (e) { if (e.target.closest('[data-ixsa-save],[data-ixsa-cancel],[data-ixsa-del]')) e.preventDefault(); });   // keep the box's focus: Save takes what is typed
     host.addEventListener('focusout', function (e) {
-      var k = e.target.getAttribute && e.target.getAttribute('data-ixsa-in'); if (k && e.target.value.trim()) addFrom(k, e.target.value);
+      var el = e.target, k = el.getAttribute && el.getAttribute('data-ixsa-in');
+      if (k) setTimeout(function () { if (host.contains(el) && el.value.trim() && !F.busy) addFrom(k, el.value); }, 0);   // after the browser has finished moving focus
     });
     F.dirty = anyChangedSafe; function anyChangedSafe() { return !!F.draft && anyChanged(); }
     load();
