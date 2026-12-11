@@ -1,4 +1,6 @@
-/* ta-month-plan-v1.0.10.css */
+/* ta-month-plan-v1.0.11.css */
+/* v1.0.11 (11 Dec 2026, Month Plan S3): the share message and the email to copy sit inside the Share band (rows r0 and r4);
+   the Proposed and Waiting boxes hide when they hold nothing. Everything else is v1.0.10. */
 /* v1.0.10 (11 Dec 2026, Month Plan S3): the Share band under the month row (what the publisher has, what changed since,
    Share version n), and the two-column page once a month is shared: the Month Plan on the left, the note pad (ix-month-
    share-v1.0.0.css) on the right. Note circles sit inside the card corners here, because the edition grid scrolls
@@ -237,3 +239,19 @@ body.ta-mp-dragging, body.ta-mp-dragging * { cursor: grabbing !important; user-s
 .ta-mp .ms-pin.is-corner + .ms-pin.is-corner + .ms-pin.is-corner { right: 56px; }
 .ta-mp .ms-add.is-corner { top: 4px; left: 4px; }
 .ta-mp-art .pins, .ta-mp-tbl td .pins { display: inline-flex; align-items: center; flex: none; }
+
+/* ── v1.0.11 · inside the Share band ─────────────────────────── */
+.ta-mp-asks[hidden] { display: none; }
+.ta-mp-share .r0 { margin-top: 10px; padding: 8px 12px; padding-left: 146px; }
+.ta-mp-share .r0.is-ok { background: var(--ix-ok-pale); color: var(--ix-ok-deep); }
+.ta-mp-share .r0.is-err { background: var(--ix-danger-pale); color: var(--ix-danger-deep); }
+.ta-mp-share .r4 { display: flex; gap: 16px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--ix-border-soft); }
+.ta-mp-share .mail { flex: 1; min-width: 0; }
+.ta-mp-share .mail .hint { color: var(--ix-text-mid); margin-bottom: 6px; }
+.ta-mp-mrow { display: grid; grid-template-columns: 70px minmax(0, 1fr) 90px; gap: 12px; align-items: start; padding: 6px 0; border-top: 1px solid var(--ix-border-soft); }
+.ta-mp-mrow:first-of-type { border-top: 0; }
+.ta-mp-mrow .mk { font-weight: 600; color: var(--ix-text-mid); padding-top: 6px; }
+.ta-mp-mrow .mv { padding-top: 6px; overflow-wrap: anywhere; }
+.ta-mp-mrow .mv.is-pre { white-space: pre-line; background: var(--ix-cream); border: 1px solid var(--ix-border-soft); padding: 8px 10px; }
+.ta-mp-copy { width: 90px; }
+.ta-mp-copy.is-done { color: var(--ix-ok); border-color: var(--ix-ok); }

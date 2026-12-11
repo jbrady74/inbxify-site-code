@@ -1,6 +1,16 @@
-/* ta-month-plan-v1.0.10.js
+/* ta-month-plan-v1.0.11.js
    ════════════════════════════════════════════════════════════════
    INBXIFY · TA Studio · the Month Plan: proof that every obligation of the month is met
+
+   v1.0.11 (11 Dec 2026, Month Plan S3, Jeff on Test 1, voice):
+     · EVERYTHING ABOUT SHARING IS INSIDE THE SHARE BAND. The "shared" or "not shared" message now shows in the band, not
+       under the Proposed and Waiting boxes.
+     · NO EMAIL CLIENT. Opening the computer's email app opened the wrong account. After Share, the band shows the email
+       to send: To, Subject and the message, each with a Copy button, for Jeff to paste into his own email (as the IPP's
+       copy-and-paste texts). It stays in the band until the page is left.
+     · PROPOSED AND WAITING SHOW ONLY WHEN THEY HOLD SOMETHING: a proposal to accept, a send waiting for a slot, or a
+       running send to mark. A month with nothing to act on no longer shows the two empty boxes.
+     Companion: ta-month-plan-v1.0.11.css. Everything else is v1.0.10.
 
    v1.0.10 (11 Dec 2026, Month Plan S3 · Share with Publishers; rulings in claude/Month-Plan-S3-Share-Scoping-v0_2.md,
    mockup claude/Month-Plan-S3-Share-mockup-v0_3.html):
@@ -180,7 +190,7 @@
 (function () {
   'use strict';
   if (window.TaMonthPlan) return;
-  var VERSION = '1.0.10', FILE = 'ta-month-plan-v' + VERSION + '.js';
+  var VERSION = '1.0.11', FILE = 'ta-month-plan-v' + VERSION + '.js';
   var TAB = 'monthplan';                                                     // HC-P-MP1-1
   var MOUNT_ID = 'ta-mp-mount';
   var BANNER = 'banner';                                                     // HC-P-MP1-3
@@ -219,7 +229,8 @@
     leftOut: function (k) { return k + ' proposed banner' + (k === 1 ? ' is' : 's are') + ' not accepted, so ' + (k === 1 ? 'it is' : 'they are') + ' left out of what the publisher sees.'; },
     shareErr: function (e) { return 'What the publisher has could not be read: ' + e + '. Share is off until it can be.'; },
     shared: function (n, who) { return 'Version ' + n + ' shared with ' + who + '.'; },
-    mailOpen: ' Your email to them is open.', noMail: ' The PUBLISHERS record has no Business Email, so no email was opened.',
+    mailK: 'Email to send', mailTo: 'To', mailSubK: 'Subject', mailBodyK: 'Message', copy: 'Copy', copied: 'Copied',     // v1.0.11
+    mailHint: 'Copy these into your own email and send it.', noMail: 'The PUBLISHERS record has no Business Email. Add it, then copy the message below to the publisher\u2019s contact.',
     mailSub: function (m, t, n) { return m + ' plan for ' + t + ' \u00b7 version ' + n; },
     mailBody: function (first, m, t, n, url, me) { return 'Hi ' + (first || 'there') + ',\n\nThe ' + m + ' plan for ' + t + ' is ready for you (version ' + n + '). You can see it, agree to it, or leave a note on anything, here:\n' + url + '\n\n' + (me || ''); }
   };
@@ -654,13 +665,14 @@
     var k = I.v ? I.d.lines.length : 0, can = !S.saving && (!I.v || k > 0);
     return '<div class="ta-mp-share"><div class="r1"><span class="k">' + esc(W.shK) + '</span><span class="v">' + line + '</span>' +
       '<button type="button" class="ix-btn ix-btn--primary ta-mp-shareb" data-mp-share' + (can ? '' : ' disabled') + '>' + esc(W.shareB(I.next, I.v ? k : 0)) + '</button></div>' +
-      list + (left ? '<div class="r3">' + esc(W.leftOut(left)) + '</div>' : '') + '</div>';
+      (S.shareMsg && S.shareMsg.key === taId() + '|' + S.month ? '<div class="r0 is-' + esc(S.shareMsg.kind) + '" role="status">' + esc(S.shareMsg.text) + '</div>' : '') +   // v1.0.11
+      list + (left ? '<div class="r3">' + esc(W.leftOut(left)) + '</div>' : '') + mailHtml() + '</div>';
   }
   function share() {
     if (S.saving || !S.share) return;
     var I = shareInfo(); if (!I || (I.v && !I.d.lines.length)) return;
     var snap = snapshot(), ta = taId(), month = S.month;
-    S.saving = true; S.message = null; draw();
+    S.saving = true; S.message = null; S.shareMsg = null; S.shareMail = null; draw();
     var work = postSigned(url('salesUrl') + '/month-plan/share', { title: ta, month: month, snapshot: snap, taPath: location.pathname + location.search, name: S.me }, 'Sharing ' + monthName(month))
       .then(function (j) {
         if (j.ok !== true || !j.version) throw new Error(String(j.error || 'no answer').replace(/\.+\s*$/, ''));
@@ -670,18 +682,32 @@
           if (!back) throw new Error('version ' + j.version.n + ' did not read back');
           var c = j.contact || {}, who = c.company || 'the publisher', first = String(c.person || '').split(/\s+/)[0];
           var tName = (j.title && j.title.name) || '', mail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email || '');
-          S.message = { kind: 'ok', text: W.shared(j.version.n, who) + (mail && j.portalUrl ? W.mailOpen : W.noMail) };
-          if (mail && j.portalUrl) {
-            var href = 'mailto:' + String(c.email).replace(/[^A-Za-z0-9.@_+-]/g, '') + '?subject=' + encodeURIComponent(W.mailSub(monthName(month), tName, j.version.n)) +
-              '&body=' + encodeURIComponent(W.mailBody(first, monthName(month), tName, j.version.n, j.portalUrl, String(S.me || '').split(/\s+/)[0]));
-            setTimeout(function () { location.href = href; }, 50);
-          }
+          S.shareMsg = { key: ta + '|' + month, kind: 'ok', text: W.shared(j.version.n, who) + (mail ? '' : ' ' + W.noMail) };      // v1.0.11 in the band
+          S.shareMail = { key: ta + '|' + month, n: j.version.n, to: mail ? String(c.email) : '', subject: W.mailSub(monthName(month), tName, j.version.n),
+            body: W.mailBody(first, monthName(month), tName, j.version.n, j.portalUrl || '', String(S.me || '').split(/\s+/)[0]) };
         });
       })
-      .catch(function (e) { S.message = { kind: 'err', text: monthName(month) + ' was not shared: ' + ((e && e.message) || e) + '.' }; });
+      .catch(function (e) { S.shareMsg = { key: ta + '|' + month, kind: 'err', text: monthName(month) + ' was not shared: ' + ((e && e.message) || e) + '.' }; });
     var blur = window.IxSave && typeof IxSave.blur === 'function' ? function (w) { return IxSave.blur(function () { return w; }); } : function (w) { return w; };
     return blur(work).then(function () { S.saving = false; draw(); });
   }
+  // v1.0.11 · the email to send, each part with its own Copy button
+  function mailHtml() {
+    var M = S.shareMail; if (!M || M.key !== taId() + '|' + S.month) return '';
+    function row(k, label, val, pre) {
+      return '<div class="ta-mp-mrow"><span class="mk">' + esc(label) + '</span><span class="mv' + (pre ? ' is-pre' : '') + '">' + esc(val || '\u2014') + '</span>' +
+        (val ? '<button type="button" class="ix-btn ix-btn--secondary ta-mp-copy" data-mp-copy="' + k + '">' + esc(W.copy) + '</button>' : '<span class="ta-mp-copy"></span>') + '</div>';
+    }
+    return '<div class="r4"><span class="k">' + esc(W.mailK) + '</span><div class="mail"><div class="hint">' + esc(W.mailHint) + '</div>' +
+      row('to', W.mailTo, M.to) + row('subject', W.mailSubK, M.subject) + row('body', W.mailBodyK, M.body, true) + '</div></div>';
+  }
+  function copyMail(k, btn) {
+    var M = S.shareMail, v = M && M[k]; if (!v) return;
+    var done = function () { btn.textContent = W.copied; btn.classList.add('is-done'); setTimeout(function () { btn.textContent = W.copy; btn.classList.remove('is-done'); }, 1600); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(done, function () { fallbackCopy(v); done(); });
+    else { fallbackCopy(v); done(); }
+  }
+  function fallbackCopy(v) { var t = document.createElement('textarea'); t.value = v; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (e) {} document.body.removeChild(t); }
   // the note pad (one per page; it keeps its own element across redraws)
   var PAD = null, PAD_EL = null;
   function padApi() {
@@ -730,7 +756,7 @@
   function info() {
     return { file: FILE, version: VERSION, title: W.title,
       blurb: 'Proof that every obligation of the month is met. Sales: inbxify proposes an edition for each open banner send; Accept writes it into that PubPlan and marks the send Assigned. Print: every print item of the month shows whether it is placed, hidden or not decided. Everything else is done in the IPP.',
-      scenarios: [], companions: 'ta-month-plan-v1.0.10.css · ix-month-share v1.0.0 · ix-sales v1.3.56 /month-plan · ix-header v1.1.0 · pathways: ix-issue-data /plans and /plan-board (TA_CONFIG.planList), ix-sales /revenue and /obligations/place (TA_CONFIG.salesUrl), ix-content /allocations and /nl-blocks/batch (TA_CONFIG.contentUrl) · ipp-revenue v1.10.7 asks before an accepted send is removed · ix-sales v1.3.55 records Mark on a sent edition as Fulfilled' };
+      scenarios: [], companions: 'ta-month-plan-v1.0.11.css · ix-month-share v1.0.0 · ix-sales v1.3.56 /month-plan · ix-header v1.1.0 · pathways: ix-issue-data /plans and /plan-board (TA_CONFIG.planList), ix-sales /revenue and /obligations/place (TA_CONFIG.salesUrl), ix-content /allocations and /nl-blocks/batch (TA_CONFIG.contentUrl) · ipp-revenue v1.10.7 asks before an accepted send is removed · ix-sales v1.3.55 records Mark on a sent edition as Fulfilled' };
   }
   function draw() {
     var m = mount(); if (!m) return;
@@ -755,7 +781,7 @@
     else if (!S.plans.length && !S.errors.length) body = '<div class="ta-mp-empty">' + esc(W.noPlans) + '</div>';
     else if (S.plans.length) {
       body =
-        '<div class="ta-mp-asks">' +
+        (propIds.length || waiting.length || nRun ? '<div class="ta-mp-asks">' : '<div class="ta-mp-asks" hidden>') +   // v1.0.11 only when there is something to act on
           '<div class="ta-mp-ask is-prop"><span class="k">' + W.proposed + '</span><span class="v">' + esc(W.propLine(propIds.length)) + '</span>' +
             '<button type="button" class="ix-btn ta-mp-ai" data-mp-accept-all' + (acceptable.length && !S.saving ? '' : ' disabled') + '>' + esc(acceptable.length ? W.acceptAll(acceptable.length) : W.noneProposed) + '</button>' +
             (nRun ? '<button type="button" class="ix-btn ix-btn--secondary ta-mp-markall" data-mp-mark-all' + (S.saving ? ' disabled' : '') + '>Mark all ' + nRun + '</button>' : '') + '</div>' +
@@ -1138,6 +1164,7 @@
       if (e.target.closest('[data-mp-refresh]')) { loadAll(true, true); return; }
       if ((el = e.target.closest('[data-mp-make]'))) { makeEdition(el.getAttribute('data-mp-make')); return; }   // v1.0.9
       if (e.target.closest('[data-mp-share]')) { share(); return; }                                                  // v1.0.10
+      if ((el = e.target.closest('[data-mp-copy]'))) { copyMail(el.getAttribute('data-mp-copy'), el); return; }   // v1.0.11
     });
     document.addEventListener('pointermove', dragMove);
     document.addEventListener('pointerup', function () { dragEnd(false); });
