@@ -3440,3 +3440,5 @@
   white-space: nowrap;
 }
 .ix-nl a.nlw-svisit:hover{ color: var(--nl-ink-deep); border-bottom-color: var(--nl-ink); }
+/* real estate: the last listing already draws a line, so the sponsor foot draws none of its own (Jeff, 11 Dec) */
+.ix-nl .nlw-sfoot--re{ border-top: 0; padding-top: 0; margin-top: 18px; }
