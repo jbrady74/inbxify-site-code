@@ -48,7 +48,7 @@
   var ENTRY = /^\d{5}(-[A-Z]\d{3})?$/;                               // HC-P-SA1-2
   var W = {                                                         // HC-P-SA1-1
     title: 'Send area',
-    lede: 'Where this title’s newsletter goes: zips, or a zip and carrier route (07481-C012). Set once. For a list every edition shares, the email vendor keeps the tranches; we name the tranche.',
+    lede: 'Where this title’s newsletter goes: zips, or a zip and carrier route (07481-C012). Set once.',
     all: 'Every edition', allSub: 'Used by every edition without a list of its own.',
     ed: 'Edition ', edSub: 'Only if this edition goes somewhere else.',
     add: 'Add a zip', legacy: 'Filled from the old send-zip-codes text. Check it, then Save to make it the Send area.',
@@ -118,7 +118,7 @@
             return '<button type="button" role="radio" aria-checked="' + on + '" class="ixsa-mo' + (on ? ' is-on' : '') + (on && F.mode !== modeOf(F.saved) && F.row && F.row.audience ? ' ixsa-mo--changed' : '') + '" data-ixsa-mode="' + m + '"' + (F.busy ? ' disabled' : '') + '>' +
               '<span class="ixsa-mt">' + (m === 'same' ? W.modeSame : W.modeEach) + '</span><span class="ixsa-ms">' + (m === 'same' ? W.modeSameSub : W.modeEachSub) + '</span></button>'; }).join('') + '</div>' +
         '<div class="ixsa-rows">' + shown().map(rowHtml).join('') + '</div>' +
-        (missingEach().length ? '<div class="ixsa-dim">' + missingEach().map(function (L) { return W.ed + L; }).join(', ') + W.needEach + '</div>' : '') +
+        (missingEach().length ? '<div class="ixsa-dim">' + missingEach().map(function (L) { return W.ed + L; }).join(', ') + (missingEach().length > 1 ? ' have no zips yet.' : W.needEach) + '</div>' : '') +
         (F.note ? '<div class="ixsa-note' + (F.noteKind ? ' is-' + F.noteKind : '') + '">' + esc(F.note) + '</div>' : '') +
         '<div class="ixsa-ft"><span class="ixsa-by">' + esc(by) + '</span>' +
           (movedFromStart() && !F.busy ? '<a href="javascript:void(0)" class="ixsa-cancel" data-ixsa-cancel>' + W.cancel + '</a>' : '') +   // v1.0.1
