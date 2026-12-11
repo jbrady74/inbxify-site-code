@@ -1,3 +1,12 @@
+// ix-send-audience-v1.0.1.js
+// v1.0.1 (11 Dec 2026, Month Plan S2, Jeff's test on Test Living Now):
+//   1 · CANCEL goes back to how the form opened. With no Send area saved yet, it opened filled from the old
+//       send-zip-codes text; Cancel emptied every row (it went back to the saved, empty Send area). Now it goes back to
+//       the rows as they opened, the old text included.
+//   2 · AN EDITION PAST EDITIONS PER ISSUE is named before Save, on its row: "Edition C is past this title's 2 editions
+//       per issue. Remove its zips, or raise Editions per Issue on the title." Save stays off while one has zips (the
+//       Worker refused it anyway, but only after Save). Nothing else changes.
+// ============================================================
 // ix-send-audience-v1.0.0.js
 // ============================================================
 // INBXIFY · the Send area form (one module, used by T-A Pub Plans and Quill Onboarding)
@@ -24,7 +33,7 @@
 (function () {
   'use strict';
   if (window.IxSendAudience) return;
-  var VERSION = '1.0.0';
+  var VERSION = '1.0.1';
   var ENTRY = /^\d{5}(-[A-Z]\d{3})?$/;                               // HC-P-SA1-2
   var W = {                                                         // HC-P-SA1-1
     title: 'Send area',
@@ -41,7 +50,7 @@
   function same(x, y) { return JSON.stringify(x || []) === JSON.stringify(y || []); }
 
   function Form(host, opt, modal) {
-    var F = { host: host, opt: opt, modal: modal, row: null, saved: { all: [], editions: {} }, draft: null, msg: {}, note: '', noteKind: '', busy: false, legacy: false };
+    var F = { start: null, host: host, opt: opt, modal: modal, row: null, saved: { all: [], editions: {} }, draft: null, msg: {}, note: '', noteKind: '', busy: false, legacy: false };
     function call(method, body) {
       var u = String(opt.contentUrl || '').replace(/\/+$/, '');
       if (!u) return Promise.reject(new Error('the ix-content address is not set on this page'));
@@ -54,13 +63,16 @@
     function letters() {
       var n = (F.row && F.row.editionsPerIssue) || 1, out = [];
       for (var i = 0; i < n && i < 26; i++) out.push(String.fromCharCode(65 + i));
-      Object.keys(F.draft.editions).concat(Object.keys(F.saved.editions)).forEach(function (L) { if (out.indexOf(L) < 0) out.push(L); });
+      Object.keys(F.draft.editions).concat(Object.keys(F.saved.editions), Object.keys((F.start && F.start.editions) || {})).forEach(function (L) { if (out.indexOf(L) < 0) out.push(L); });
       return out.sort();
     }
     function listOf(k, src) { src = src || F.draft; return k === '*' ? src.all : (src.editions[k] || []); }
     function setList(k, list) { if (k === '*') F.draft.all = list; else if (list.length) F.draft.editions[k] = list; else delete F.draft.editions[k]; }
     function changed(k) { return !same(listOf(k), listOf(k, F.saved)); }
     function anyChanged() { return changed('*') || letters().some(changed); }
+    function movedFromStart() { var st = F.start || F.saved; return !same(listOf('*'), listOf('*', st)) || letters().some(function (k) { return !same(listOf(k), listOf(k, st)); }); }   // v1.0.1
+    function pastEpi(k) { var n = F.row && F.row.editionsPerIssue; return !!n && k !== '*' && k.charCodeAt(0) - 65 >= n && listOf(k).length > 0; }   // v1.0.1
+    function anyPast() { return letters().some(pastEpi); }
     function rowHtml(k) {
       var list = listOf(k), ch = changed(k);
       return '<div class="ixsa-row' + (ch ? ' ixsa-row--changed' : '') + '" data-ixsa-row="' + k + '">' +
@@ -68,6 +80,7 @@
         '<div class="ixsa-rc"><div class="ixsa-chips">' + (list.length ? list.map(function (z) {
           return '<span class="ixsa-chip">' + esc(z) + (F.busy ? '' : '<button type="button" class="ixsa-x" data-ixsa-del="' + k + '|' + esc(z) + '" aria-label="Remove ' + esc(z) + '">×</button>') + '</span>'; }).join('') : '<span class="ixsa-none">' + W.none + '</span>') +
         '</div><input type="text" class="ixsa-in" data-ixsa-in="' + k + '" placeholder="' + W.add + '" autocomplete="off" spellcheck="false"' + (F.busy ? ' disabled' : '') + '>' +
+        (pastEpi(k) ? '<div class="ixsa-msg">Edition ' + k + ' is past this title\u2019s ' + F.row.editionsPerIssue + ' edition' + (F.row.editionsPerIssue === 1 ? '' : 's') + ' per issue. Remove its zips, or raise Editions per Issue on the title.</div>' : '') +   // v1.0.1
         (F.msg[k] ? '<div class="ixsa-msg">' + esc(F.msg[k]) + '</div>' : '') + '</div></div>';
     }
     function paint() {
@@ -81,8 +94,8 @@
         '<div class="ixsa-rows">' + rowHtml('*') + letters().map(rowHtml).join('') + '</div>' +
         (F.note ? '<div class="ixsa-note' + (F.noteKind ? ' is-' + F.noteKind : '') + '">' + esc(F.note) + '</div>' : '') +
         '<div class="ixsa-ft"><span class="ixsa-by">' + esc(by) + '</span>' +
-          (anyChanged() && !F.busy ? '<a href="javascript:void(0)" class="ixsa-cancel" data-ixsa-cancel>' + W.cancel + '</a>' : '') +
-          '<button type="button" class="ixsa-save" data-ixsa-save' + (!anyChanged() || F.busy ? ' disabled' : '') + '>' + (F.busy ? W.saving : W.save) + '</button></div>' +
+          (movedFromStart() && !F.busy ? '<a href="javascript:void(0)" class="ixsa-cancel" data-ixsa-cancel>' + W.cancel + '</a>' : '') +   // v1.0.1
+          '<button type="button" class="ixsa-save" data-ixsa-save' + (!anyChanged() || F.busy || anyPast() ? ' disabled' : '') + '>' + (F.busy ? W.saving : W.save) + '</button></div>' +
       '</div>';
     }
     function addFrom(k, text, quiet) {
@@ -104,7 +117,7 @@
         F.row = r.title;
         F.saved = r.title.audience ? clone(r.title.audience) : { all: [], editions: {} };
         F.legacy = !r.title.audience && !!r.title.fromLegacy;
-        F.draft = clone(F.legacy ? r.title.fromLegacy : F.saved);
+        F.draft = clone(F.legacy ? r.title.fromLegacy : F.saved); F.start = clone(F.draft); F.startLegacy = F.legacy;   // v1.0.1: Cancel comes back here
         F.msg = {}; F.note = ''; paint();
       }).catch(function (e) { F.note = 'The title could not be read: ' + ((e && e.message) || e); F.noteKind = 'bad'; paint(); });
     }
@@ -119,12 +132,12 @@
     function save() {
       if (F.busy) return;
       if (!takeTyped()) { paint(); return; }
-      if (!anyChanged()) { paint(); return; }
+      if (!anyChanged() || anyPast()) { paint(); return; }
       F.busy = true; F.note = ''; paint();
       call('POST', { taId: opt.taId, audience: F.draft }).then(function (r) {
         F.busy = false;
         if (!r || r.ok !== true) { F.note = (r && r.error) || 'Not saved.'; F.noteKind = 'bad'; paint(); return; }
-        F.row.audience = r.audience; F.saved = clone(r.audience); F.draft = clone(r.audience); F.legacy = false; F.msg = {};
+        F.row.audience = r.audience; F.saved = clone(r.audience); F.draft = clone(r.audience); F.start = clone(r.audience); F.legacy = false; F.startLegacy = false; F.msg = {};
         F.note = W.saved + ((r.warnings && r.warnings.length) ? ' ' + r.warnings.join('. ') + '.' : ''); F.noteKind = (r.warnings && r.warnings.length) ? 'warn' : 'ok';
         paint(); if (opt.onSaved) opt.onSaved(r.audience);
       }).catch(function (e) { F.busy = false; F.note = 'Not saved: ' + ((e && e.message) || e) + '. Your changes are kept here.'; F.noteKind = 'bad'; paint(); });
@@ -132,7 +145,7 @@
     host.addEventListener('click', function (e) {
       var t = e.target, el;
       if ((el = t.closest('[data-ixsa-del]'))) { var p = el.getAttribute('data-ixsa-del').split('|'); setList(p[0], listOf(p[0]).filter(function (z) { return z !== p[1]; })); F.msg[p[0]] = ''; paint(); return; }
-      if (t.closest('[data-ixsa-cancel]')) { e.preventDefault(); F.draft = clone(F.saved); F.legacy = false; F.msg = {}; F.note = ''; paint(); return; }
+      if (t.closest('[data-ixsa-cancel]')) { e.preventDefault(); F.draft = clone(F.start || F.saved); F.legacy = !!F.startLegacy; F.msg = {}; F.note = ''; paint(); return; }   // v1.0.1
       if (t.closest('[data-ixsa-save]')) { save(); return; }
       if (t.closest('[data-ixsa-close]') && modal) { modal.close(); return; }
     });
