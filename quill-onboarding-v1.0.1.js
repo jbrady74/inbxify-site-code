@@ -1,6 +1,11 @@
-// quill-onboarding-v1.0.0.js
+// quill-onboarding-v1.0.1.js
 // ============================================================
-// quill-onboarding-v1.0.0.js
+// quill-onboarding-v1.0.1.js
+//
+// v1.0.1 (11 Dec 2026, Month Plan S2; Jeff ruled option 1, Quill during onboarding) — SEND AREAS. A third sub-tab:
+//   pick a title (ix-content v1.7.6 GET /titles-admin/send-audience, every TITLES-ADMIN item, with whether its Send area
+//   is saved), and the shared Send area form (ix-send-audience v1.0.0) opens under it. The same form T-A Pub Plans opens.
+//   QUILL_CONFIG.contentUrl names ix-content; HC-P-SA1-3 the default address. Nothing else changes.
 // INBXIFY — Quill · Onboarding tab (Title domains; Checklist not built yet)
 //
 // v1.0.0 (2 Dec 2026, Local Domains S2c) — THE TITLE DOMAINS PANEL.
@@ -32,11 +37,12 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-onboarding-v1.0.0.js', VERSION = '1.0.0';
+  var FILE = 'quill-onboarding-v1.0.1.js', VERSION = '1.0.1';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     domainsUrl: String(QC.domainsUrl || 'https://ix-domains.jeff-2cd.workers.dev').replace(/\/+$/, ''),   // HC-P-LD2c-3
-    cnameTarget: String(QC.domainsCname || 'domains.inbxify.com')                                       // HC-P-LD2c-3
+    cnameTarget: String(QC.domainsCname || 'domains.inbxify.com'),                                      // HC-P-LD2c-3
+    contentUrl: String(QC.contentUrl || 'https://ix-content.jeff-2cd.workers.dev').replace(/\/+$/, '')   // v1.0.1, HC-P-SA1-3
   };
 
   // ── words (HC-P-LD2c-4) ──────────────────────────────────
@@ -65,7 +71,12 @@
       '<div class="qpf-tabs" role="tablist">' +
         '<button type="button" class="qpf-tab unb" data-sub="checklist" title="' + esc(W.notBuilt) + '">Checklist</button>' +
         '<button type="button" class="qpf-tab" data-sub="domains">Title domains</button>' +
+        '<button type="button" class="qpf-tab" data-sub="audience">Send areas</button>' +   // v1.0.1
       '</div>' +
+      '<section class="qpf-view" data-view="audience" hidden>' +                                       // v1.0.1
+        '<div class="qsa-pick"><label for="qsa-sel">Title</label> <select id="qsa-sel" class="qsa-sel"><option value="">Reading titles\u2026</option></select>' +
+        ' <span class="qsa-sum" id="qsa-sum"></span></div><div id="qsa-form"></div>' +
+      '</section>' +
       '<section class="qpf-view" data-view="checklist" hidden><div class="ps-unbuilt"><p>' + esc(W.checklist) + '</p><p class="qpf-nb">' + esc(W.notBuilt) + '</p></div></section>' +
       '<section class="qpf-view" data-view="domains" hidden>' +
         '<div class="qpf-status" id="qob-status"></div>' +
@@ -88,6 +99,33 @@
   function showSub(k) {
     S.el.querySelectorAll('[data-sub]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-sub') === k); });
     S.el.querySelectorAll('[data-view]').forEach(function (v) { v.hidden = v.getAttribute('data-view') !== k; });
+    if (k === 'audience' && !S.aud) audLoad();   // v1.0.1
+  }
+
+  // v1.0.1 — Send areas: every title, then the shared form for the one picked
+  function audLoad() {
+    S.aud = { titles: [] };
+    var sel = $('qsa-sel'), sum = $('qsa-sum');
+    if (!window.IxSendAudience) { sel.innerHTML = '<option value="">ix-send-audience is not loaded on this page</option>'; return; }
+    token().then(function (tok) {
+      if (!tok) throw new Error(W.noLogin);
+      return fetch(CFG.contentUrl + '/titles-admin/send-audience', { headers: { Authorization: 'Bearer ' + tok }, cache: 'no-store' });
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j || j.ok !== true) throw new Error((j && j.error) || 'ix-content did not answer');
+      S.aud.titles = j.titles || [];
+      var done = S.aud.titles.filter(function (t) { return t.audience; }).length;
+      sum.textContent = done + ' of ' + S.aud.titles.length + ' titles have a saved Send area';
+      sel.innerHTML = '<option value="">Pick a title</option>' + S.aud.titles.map(function (t) {
+        return '<option value="' + esc(t.taId) + '">' + esc(t.name) + (t.audience ? '' : ' \u00b7 not saved yet') + '</option>'; }).join('');
+    }).catch(function (e) { sel.innerHTML = '<option value="">' + esc((e && e.message) || String(e)) + '</option>'; });
+    sel.addEventListener('change', function () {
+      var host = $('qsa-form'); host.innerHTML = '';
+      if (!sel.value) return;
+      IxSendAudience.mount(host, { taId: sel.value, contentUrl: CFG.contentUrl, token: token, onSaved: function () {
+        var t = S.aud.titles.filter(function (x) { return x.taId === sel.value; })[0]; if (t) t.audience = true;
+        var o = sel.options[sel.selectedIndex]; if (o) o.textContent = o.textContent.replace(' \u00b7 not saved yet', '');
+      } });
+    });
   }
 
   function infoBadge() {
@@ -105,7 +143,7 @@
         { name: 'ix-issue-data /domains', note: 'the title-domain list ix-domains reads (TITLES Site Domain, Live, Search Console File)' },
         { name: 'ix-members /whoami', note: 'ix-domains checks the login is staff' } ],
       heading: 'Pathways',
-      companions: 'quill-onboarding-v1.0.0.css · quill-home v2.0.5 · quill-performance-v1.2.0.css (tabs, table) · ps-shell-v1.0.3.css · ix-info v1.0.2'
+      companions: 'quill-onboarding-v1.0.0.css · ix-send-audience v1.0.0 (Send areas) · quill-home v2.0.5 · quill-performance-v1.2.0.css (tabs, table) · ps-shell-v1.0.3.css · ix-info v1.0.2'
     });
   }
 

@@ -1,3 +1,17 @@
+// ix-content-v1.7.6.js
+//
+// v1.7.6 (11 Dec 2026, Month Plan S2) — SEND AREA, A FORM, NOT A TEXT BOX. Ruled (Jeff, 11 Dec): a title's zips and
+//   zip+carrier routes (one list for every edition, and a list per edition letter when editions go to different places)
+//   are written only by a form (T-A Pub Plans day to day, Quill Onboarding at setup), checked here, stored as JSON.
+//     GET  /titles-admin/send-audience[?taId=]   { ok, title | titles[] }   audience.read (staff)
+//          each: { taId, name, editionsPerIssue, audience, legacyText, fromLegacy, hasField }
+//     POST /titles-admin/send-audience { taId, audience: { all: [...], editions: { A: [...] } } }   audience.write (staff)
+//          every entry 07481 or 07481-C012; letters A..Z within the title's Editions per Issue; up to 400 per list;
+//          a zip in two editions is saved with a warning. Writes TITLES-ADMIN send-audience-json
+//          { v:1, all, editions, updatedAt, by }, publishes, reads back. Refuses (400) with every reason, nothing saved.
+//   fromLegacy is the old send-zip-codes text read the ipp-publish v2.90 way, offered to the form for the first fill.
+//   HARDCODING: HC-P-MP2-10 the slugs send-audience-json and send-zip-codes; HC-P-MP2-11 the entry pattern, 400 per list.
+//
 // ix-content-v1.7.5.js
 //
 // v1.7.5 (11 Dec 2026, Month Plan S2) — FILL AN EDITION FROM ITS FIRST EDITION.
@@ -471,7 +485,7 @@
 //   (HOME_TABLES, code: a table name is how code reaches D1); HC-P-CH3-2 batch size cap 50 ops (BATCH_MAX);
 //   HC-P-CH3-3 burst 429 wait cap 20 s (DEFAULTS.burst). Field slugs and create defaults live in KV, not code.
 
-const VERSION = '1.7.5';
+const VERSION = '1.7.6';
 const WF = 'https://api.webflow.com/v2';                         // HC-P-CH1-8
 const PAGE = 100;                                                // HC-P-CH1-8 · Webflow lists at most 100 a request
 const KV_KEYS = {                                                // HC-P-CH1-7
@@ -530,6 +544,8 @@ export default {
       if (p === '/ai/marks' && m === 'GET') return json(await aiMarksGet(request, env, url), 200, cors);           // v1.4.0
       if (p === '/ai/marks' && m === 'POST') return json(await aiMarksPost(request, env), 200, cors);              // v1.4.0
       if (p === '/titles-admin/print-plan' && m === 'POST') return json(await printPlanAdd(request, env), 200, cors);   // v1.7.1
+      if (p === '/titles-admin/send-audience' && m === 'GET') return json(await audienceGet(request, env, url), 200, cors);   // v1.7.6
+      if (p === '/titles-admin/send-audience' && m === 'POST') return json(await audiencePost(request, env), 200, cors);      // v1.7.6
       if (p === '/titles-admin/print-plan/remove' && m === 'POST') return json(await printPlanRemove(request, env), 200, cors);   // v1.7.2
       if (p === '/drafts' && m === 'GET') return json(await draftsGet(request, env, url), 200, cors);                  // v1.7.0
       if (p === '/drafts/one' && m === 'GET') return json(await draftOneGet(request, env, url), 200, cors);            // v1.7.0
@@ -651,6 +667,8 @@ const RULES = {                                                  // HC-P-CH1-9 �
   'printads.write': (who /*, row */) => who.staff,
   'newsletter.write': (who /*, row */) => who.staff,             // v1.6.0 NEWSLETTER nlmeta and splash (HC-P-MC2-1)
   'printplan.write': (who /*, row */) => who.staff,              // v1.7.1 a title's print schedule (HC-P-C1-6)
+  'audience.read': (who /*, row */) => who.staff,                // v1.7.6 a title's send area
+  'audience.write': (who /*, row */) => who.staff,
   'drafts.read': (who /*, row */) => who.staff,                  // v1.7.0 drafts (HC-P-C1-3)
   'drafts.write': (who /*, row */) => who.staff,
   'sections.read': (who /*, row */) => who.staff,                // v1.7.3 how a section's page is read (HC-P-A6-2)
@@ -3564,6 +3582,103 @@ async function printPlanAdd(request, env) {
   if (!got.some(e => e && key(e.name) === key(name) && Number(e.y) === y && Number(e.m) === m))
     throw httpErr(502, 'Webflow did not keep "' + name + '" on the print schedule (it reads back without it). Check ' + PRINT_PLAN_FIELD + ' on TITLES-ADMIN.');
   return { ok: true, taId, added: { name, y, m }, plan: got, published, warning, meta: { version: VERSION, webflow: pacer.meta() } };
+}
+
+
+// ─────────────────────────────────────────────────────────────────────────────────────────
+// v1.7.6 · SEND AREA (Month Plan S2): the title's zips and zip+carrier routes, per edition when needed. Written only by
+// the Send area form (T-A Pub Plans and Quill Onboarding), checked here, stored as JSON on TITLES-ADMIN.
+const AUD_FIELD = 'send-audience-json';                           // HC-P-MP2-10 · the field the form writes
+const AUD_LEGACY = 'send-zip-codes';                              // HC-P-MP2-10 · the old hand-typed text (read for the first fill)
+const AUD_EPI = 'editions-per-issue';                             // HC-P-MP2-5 (ix-issue-data's slug)
+const AUD_ENTRY = /^\d{5}(-[A-Z]\d{3})?$/;                         // HC-P-MP2-11 · 07481 or 07481-C012
+const AUD_MAX = 400;                                               // HC-P-MP2-11 · entries per list
+function audParse(v) {
+  if (!v || typeof v !== 'string') return null;
+  try { const o = JSON.parse(v); return o && typeof o === 'object' ? { all: Array.isArray(o.all) ? o.all : [], editions: (o.editions && typeof o.editions === 'object') ? o.editions : {}, updatedAt: o.updatedAt || null, by: o.by || null } : null; } catch (e) { return null; }
+}
+function audFromLegacy(txt) {                                      // the same reading as ipp-publish v2.90
+  const out = { all: [], editions: {} }; let cur = '';
+  String(txt || '').replace(/([A-Za-z])\s*:/g, ' $1: ').split(/[\s,;|]+/).forEach(tk => {
+    if (!tk) return; const m = /^([A-Za-z]):$/.exec(tk);
+    if (m) { cur = m[1].toUpperCase(); out.editions[cur] = out.editions[cur] || []; return; }
+    (cur ? out.editions[cur] : out.all).push(tk.toUpperCase());
+  });
+  return (out.all.length || Object.keys(out.editions).length) ? out : null;
+}
+function audEpi(fd) { const n = Number(fd[AUD_EPI]); return Number.isInteger(n) && n > 0 && n <= 26 ? n : null; }
+function audRow(item) {
+  const fd = item.fieldData || {};
+  return { taId: item.id, name: String(fd.name || ''), editionsPerIssue: audEpi(fd), audience: audParse(fd[AUD_FIELD]),
+           legacyText: String(fd[AUD_LEGACY] || '').trim() || null, fromLegacy: audFromLegacy(fd[AUD_LEGACY]), hasField: AUD_FIELD in fd };
+}
+async function audienceGet(request, env, url) {
+  await aiGate(request, env, 'audience.read');
+  const cfg = await loadConfig(env), cid = cfg.s && cfg.s.tenancy && cfg.s.tenancy.titlesAdmin;
+  if (!ID24.test(cid || '')) throw httpErr(500, KV_KEYS.settings + '.tenancy.titlesAdmin is missing.');
+  const pacer = new Pacer(env, cfg.s, { burst: true, maxCalls: 20 });
+  const taId = url.searchParams.get('taId') || '';
+  if (taId) {
+    if (!ID24.test(taId)) throw httpErr(400, 'taId must be a TITLES-ADMIN id.');
+    const cur = await pacer.call('/collections/' + cid + '/items/' + taId);
+    if (!cur.data) throw httpErr(404, 'No TITLES-ADMIN item ' + taId + '.');
+    return { ok: true, title: audRow(cur.data), field: AUD_FIELD, meta: { version: VERSION, webflow: pacer.meta() } };
+  }
+  const rows = []; let offset = 0;
+  for (let i = 0; i < 20; i++) {
+    const r = await pacer.call('/collections/' + cid + '/items?limit=100&offset=' + offset);
+    const items = (r.data && r.data.items) || [];
+    items.forEach(it => { if (!it.isArchived) rows.push(audRow(it)); });
+    offset += items.length;
+    if (!items.length || offset >= ((r.data && r.data.pagination && r.data.pagination.total) || 0)) break;
+  }
+  rows.sort((a, b) => a.name.localeCompare(b.name));
+  return { ok: true, titles: rows, field: AUD_FIELD, meta: { version: VERSION, webflow: pacer.meta() } };
+}
+async function audiencePost(request, env) {
+  const who = await aiGate(request, env, 'audience.write');
+  const b = await request.json().catch(() => null);
+  if (!b) throw httpErr(400, 'Send JSON: { taId, audience: { all: [...], editions: { A: [...] } } }.');
+  const taId = String(b.taId || ''), a = b.audience || {};
+  if (!ID24.test(taId)) throw httpErr(400, 'taId (a TITLES-ADMIN id) is required.');
+  const cfg = await loadConfig(env), cid = cfg.s && cfg.s.tenancy && cfg.s.tenancy.titlesAdmin;
+  if (!ID24.test(cid || '')) throw httpErr(500, KV_KEYS.settings + '.tenancy.titlesAdmin is missing.');
+  const pacer = new Pacer(env, cfg.s, { burst: true, maxCalls: 8 });
+  const cur = await pacer.call('/collections/' + cid + '/items/' + taId);
+  if (!cur.data) throw httpErr(404, 'No TITLES-ADMIN item ' + taId + '.');
+  const epi = audEpi(cur.data.fieldData || {});
+  const bad = [];
+  const clean = (list, where) => {
+    if (!Array.isArray(list)) { bad.push(where + ' is not a list'); return []; }
+    if (list.length > AUD_MAX) bad.push(where + ' has more than ' + AUD_MAX + ' entries');
+    const seen = new Set(), out = [];
+    list.forEach(x => { const v = String(x || '').trim().toUpperCase(); if (!v) return;
+      if (!AUD_ENTRY.test(v)) bad.push(where + ': "' + v + '" is not a zip (07481) or a zip and carrier route (07481-C012)');
+      else if (!seen.has(v)) { seen.add(v); out.push(v); } });
+    return out;
+  };
+  const all = clean(a.all || [], 'Every edition');
+  const editions = {};
+  Object.keys(a.editions || {}).forEach(k => {
+    const L = String(k).trim().toUpperCase();
+    if (!/^[A-Z]$/.test(L)) { bad.push('"' + k + '" is not an edition letter'); return; }
+    if (epi && L.charCodeAt(0) - 65 >= epi) { bad.push('Edition ' + L + ' is past this title\'s ' + epi + ' edition' + (epi === 1 ? '' : 's') + ' per issue'); return; }
+    const list = clean(a.editions[k], 'Edition ' + L);
+    if (list.length) editions[L] = list;
+  });
+  if (!all.length && !Object.keys(editions).length) bad.push('There are no zips at all');
+  if (bad.length) throw httpErr(400, 'Not saved: ' + bad.join('; ') + '.');
+  const warnings = [], owner = {};
+  Object.keys(editions).forEach(L => editions[L].forEach(v => { if (owner[v] && owner[v] !== L) warnings.push(v + ' is in editions ' + owner[v] + ' and ' + L); else owner[v] = L; }));
+  const doc = { v: 1, all, editions, updatedAt: new Date().toISOString(), by: (who && who.email) || null };
+  await pacer.call('/collections/' + cid + '/items/' + taId, { method: 'PATCH', body: { fieldData: { [AUD_FIELD]: JSON.stringify(doc) } } });
+  let published = true;
+  try { await publishItems(pacer, cid, [taId]); } catch (e) { published = false; warnings.push('Saved, but Webflow did not publish it yet (' + ((e && e.message) || e) + ')'); }
+  const back = await pacer.call('/collections/' + cid + '/items/' + taId);
+  const got = audParse(((back.data || {}).fieldData || {})[AUD_FIELD]);
+  const same = got && JSON.stringify(got.all) === JSON.stringify(all) && JSON.stringify(got.editions) === JSON.stringify(editions);
+  if (!same) throw httpErr(502, 'Webflow did not keep the send area (it reads back different). Check that TITLES-ADMIN has the Plain text field ' + AUD_FIELD + '.');
+  return { ok: true, taId, audience: got, published, warnings, meta: { version: VERSION, webflow: pacer.meta() } };
 }
 
 // v1.7.2 · take issues off the schedule (Print Issues offers it only on blank ones)
