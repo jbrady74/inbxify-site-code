@@ -1,4 +1,7 @@
-/* ta-month-plan-v1.0.5.css */
+/* ta-month-plan-v1.0.6.css */
+/* v1.0.6 (11 Dec 2026, Month Plan S1g): Splash, Sponsors and Lists as sections of their own under the banners, each a
+   grid with the same edition columns; a small edition code heads every cell; the splash is a phone-shaped picture
+   (9:16) beside its name. Everything else is v1.0.5. */
 /* v1.0.5 (11 Dec 2026, Month Plan S1f): the loose v1.0.4 sponsor lines are gone (sponsors use the banner slot styles);
    position labels never wrap; banner boxes are a fixed 79px so rows line up to the pixel in every edition. Everything else
    is v1.0.4. */
@@ -172,3 +175,20 @@ body.ta-mp-dragging, body.ta-mp-dragging * { cursor: grabbing !important; user-s
    fraction shorter per box, and by Banner 9 the rows no longer lined up across editions. 4:1 of the 316px cell = 79px.
    HC-P-MP1-18 */
 .ta-mp-pic, .ta-mp-none { aspect-ratio: auto; height: 79px; }
+
+/* v1.0.6 · sections of their own */
+.ta-mp-sgrid { align-items: stretch; }
+.ta-mp-scell { padding: 12px 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.ta-mp-sgrid > .ta-mp-scell + .ta-mp-scell { border-left: 1px solid var(--ix-border); }
+.ta-mp-scode { font: 600 var(--ix-fs-18) var(--ix-font-display); color: var(--ix-text-dark); }
+.ta-mp-scell.is-ph .ta-mp-scode { color: var(--ix-text-faint); }
+.ta-mp-snone { padding: 12px; border: 1.5px dashed var(--ix-border); border-radius: var(--ix-radius-sm); color: var(--ix-text-faint); font-size: var(--ix-fs-small); text-align: center; }
+.ta-mp-splash { display: flex; align-items: center; gap: 12px; }
+.ta-mp-splash .ph { flex: none; width: 72px; height: 128px; border: 1px solid var(--ix-border); border-radius: var(--ix-radius-sm); background: var(--ix-cream-deep); overflow: hidden; }
+.ta-mp-splash .ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ta-mp-splash .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.ta-mp-splash .cap { display: flex; align-items: center; gap: 6px; font-size: var(--ix-fs-small); white-space: nowrap; overflow: hidden; }
+.ta-mp-splash .cap .who { overflow: hidden; text-overflow: ellipsis; }
+.ta-mp-splash .tag, .ta-mp-scell .tag { font: 600 var(--ix-fs-tiny) var(--ix-font-caps); letter-spacing: 1px; text-transform: uppercase; color: var(--ix-text-light); }
+.ta-mp-splash .tag.is-acc { color: var(--ix-ok); }
+.ta-mp-splash .tag.is-wt { color: var(--ix-warn); }
