@@ -1,0 +1,14 @@
+/* ps-month-plan-v1.0.1.css · companion to ps-month-plan-v1.0.1.js (Publisher Portal · Month Plan tab, Month Plan S3, 11 Dec 2026).
+   The tab wears TA Studio's Month Plan design: ta-month-plan-v1.0.12.css draws it on the Portal too. This file only fits it
+   to the Portal: TA Studio's section heading (ix-header §W, which the Portal does not load: the 2px ink rule with the coral
+   bar), the title name in the title row, the dot on a month with a version not yet opened, and a struck-out banner taken
+   out since the last version. Tokens only. v1.0.0's own look (cards, month buttons, version box) is gone. */
+.ps-portal .ta-mp { min-width: 0; padding-bottom: var(--ix-sp-32); --ta-mp-col: minmax(0, 1fr); }   /* every edition fits the width: no sideways scroll */
+.ps-portal .ta-mp-sec .ix-sec-h { position: relative; display: flex; align-items: flex-end; gap: 16px; padding-top: 14px; border-top: 2px solid var(--ix-rule-ink); }
+.ps-portal .ta-mp-sec .ix-sec-h::before { content: ""; position: absolute; left: 0; top: -3px; width: 48px; height: 4px; background: var(--ix-here); }
+.ps-portal .pm .pm-tname { color: var(--ix-text-mid); margin-bottom: 4px; white-space: nowrap; }
+.ps-portal .pm .pm-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ix-blue); margin-left: 6px; vertical-align: 2px; }
+.ps-portal .pm .pm-gone .ta-mp-pic s { color: var(--ix-danger); }
+.ps-portal .pm .pm-agree.is-done .v { color: var(--ix-ok-deep); font-weight: 600; }
+.ps-portal .pm .ta-mp-share .v .ms-tag { margin-left: 4px; }
+.ps-portal .ta-mp .ta-mp-grid { width: 100%; }
