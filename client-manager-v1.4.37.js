@@ -1,5 +1,14 @@
-/* client-manager-v1.4.36.js
+/* client-manager-v1.4.37.js
    ============================================================
+   v1.4.37 (11 Dec 2026, Ad Maker Build S14c) — THE CLIENT PAGE ENDS WITH THE ONE SAVE RAIL. Jeff: "that save bar - it is
+     a real problem - it must be fixed to the bottom, period. always. We have a gold standard for these bars". The client
+     page and Add Client drew the old .asm-save-bar, which sat in the flow and could land mid-screen over the content.
+     · Both now draw ix-save-rail's bar (ix-save-rail v1.0.3 CSS, already on TA): gold, full width, fixed to the bottom
+       of the window, above everything, with the page given room so nothing hides under it.
+     · Left: the unsaved count (Add Client also says how many fields are filled). Right: Cancel as a real button, then
+       Save & Publish, then Save. Cancel, Save and Publish stay dimmed while nothing has changed.
+     · The buttons keep their cm-mf-* classes, so every handler (cmDoSave, cmCancelAll, cmDoCreate, busy states) is
+       unchanged.
    v1.4.36 (11 Dec 2026, Ad Maker Build S14c) — CURRENT ADS SHOWS ONLY WHAT RUNS NOW, IN A 2×2. Ruled (Jeff, 11 Dec, option
      A): "Current ads shows only what runs now … so you could redesign so the 4 ad types are in a 2x2 setup".
      · Four fixed cards, Banner · Sidebar on top, Text ad · Splash below (SHAPES_ORDER). Each holds the running version:
@@ -1007,7 +1016,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var PUBLISHER_NAME = firstCustEl?.dataset?.publisherName || '';
   var PUBLISHER_ID = firstCustEl?.dataset?.publisherId || '';
 
-  var CM_VERSION = '1.4.36';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
+  var CM_VERSION = '1.4.37';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
 
   var CUSTOMERS = [];
   document.querySelectorAll('.customers-wrapper').forEach(function (el) {
@@ -1606,13 +1615,10 @@ document.addEventListener('DOMContentLoaded', function () {
       paneKey === 'people' ? '<div id="cm-people">' + (window.IxPeople ? '' : '<p class="cm-muted">ix-people v1.0.0 is not on this page, so the people cannot be shown.</p>') + '</div>' : paneKey === 'pieces' ? '<div id="cm-pieces">' + (window.IxPieces ? '' : '<p class="cm-muted">ix-pieces v1.0.0 is not on this page, so the pieces cannot be shown.</p>') + '</div>' : paneKey === 'printads' ? '<div id="cm-printads">' + (window.IxPrintAds ? '' : '<p class="cm-muted">ix-print-ads v1.0.0 is not on this page, so the print ads cannot be shown.</p>') + '</div>' : paneKey === 'creative' ? recCreative() : paneKey === 'commitments' ? recCommitments() : paneKey === 'account' ? recAccount() : paneKey === 'billing' ? recBilling() : recOverview();
     h += '</div>';
 
-    h += '<div class="asm-save-bar cm-save' + (dc > 0 ? ' has-changes' : '') + '"><div class="cm-mf-l">';
-    h += '<span class="cm-mf-dc">' + (dc > 0 ? dc + ' unsaved change' + (dc > 1 ? 's' : '') : 'No unsaved changes') + '</span>';
-    h += '</div><div class="asm-save-right cm-mf-r">';
-    if (dc > 0) h += '<button class="asm-cancel-link cm-mf-ca" onclick="cmCancelAll()">cancel</button>';
-    h += '<button class="cm-mf-sv cm-pbtn"' + (dc === 0 ? ' disabled' : '') + ' onclick="cmDoSave(false)">Save</button>';
-    h += '<button class="cm-mf-pub cm-pbtn ghost"' + (dc === 0 ? ' disabled' : '') + ' onclick="cmDoSave(true)">Save &amp; Publish</button>';
-    h += '</div></div></div>';
+    h += cmRail(dc, '', [   // v1.4.37: the one save rail
+      '<button type="button" class="ix-sr-btn ix-sr-btn--ghost cm-mf-pub"' + (dc === 0 ? ' disabled' : '') + ' onclick="cmDoSave(true)">Save &amp; Publish</button>',
+      '<button type="button" class="ix-sr-btn ix-sr-btn--save cm-mf-sv"' + (dc === 0 ? ' disabled' : '') + ' onclick="cmDoSave(false)">Save</button>']);
+    h += '</div>';
     mount.innerHTML = h;
     if (M.tab === 'commitments') drawCommitments(); else if (CM_TABLE) { try { CM_TSTATE = CM_TABLE.state(); } catch (e) {} CM_TABLE.destroy(); CM_TABLE = null; }   // v1.4.15
     if (paneKey === 'printads' && window.IxPrintAds) drawPrintAds(M);   // v1.4.16 · v1.4.29 paneKey
@@ -1971,12 +1977,19 @@ document.addEventListener('DOMContentLoaded', function () {
 
   // ── the kit and History join the page's one Save ──
   function extraCount() { var M = MODAL; if (!M || M.mode === 'add') return 0; return kitDirty(M) + (M.histAdd ? 1 : 0); }
+  // v1.4.37 · the one save rail (ix-save-rail v1.0.3's bar and CSS): fixed to the bottom, gold, Cancel then the saves.
+  function dcText(dc) { return dc > 0 ? dc + ' unsaved change' + (dc > 1 ? 's' : '') : 'No unsaved changes'; }
+  function cmRail(dc, lead, buttons) {
+    return '<div class="ix-save-rail ix-own cm-save' + (dc > 0 ? ' has-changes' : '') + '" data-ixsr="cm" role="region" aria-label="Save"><div class="ix-sr-row">' +
+      '<div class="ix-sr-note">' + (lead || '') + '<b class="cm-mf-dc">' + dcText(dc) + '</b></div>' +
+      '<div class="ix-sr-acts cm-mf-r"><button type="button" class="ix-sr-btn ix-sr-btn--ghost cm-mf-ca"' + (dc === 0 ? ' disabled' : '') + ' onclick="cmCancelAll()">Cancel</button>' +
+      buttons.join('') + '</div></div></div>';
+  }
   function updateSaveBar() {                                          // the count and the buttons, without redrawing the inputs
     var dc = dirtyCount(), bar = mount.querySelector('.cm-save'); if (!bar) return;
     bar.classList.toggle('has-changes', dc > 0);
     var t = bar.querySelector('.cm-mf-dc'); if (t) t.textContent = dc > 0 ? dc + ' unsaved change' + (dc > 1 ? 's' : '') : 'No unsaved changes';
-    bar.querySelectorAll('.cm-mf-sv, .cm-mf-pub').forEach(function (b) { b.disabled = dc === 0; });
-    if (dc > 0 && !bar.querySelector('.cm-mf-ca')) { var r = bar.querySelector('.cm-mf-r'); if (r) r.insertAdjacentHTML('afterbegin', '<button class="asm-cancel-link cm-mf-ca" onclick="cmCancelAll()">cancel</button>'); }
+    bar.querySelectorAll('.cm-mf-sv, .cm-mf-pub, .cm-mf-ca').forEach(function (b) { b.disabled = dc === 0; });   // v1.4.37: Cancel is always there
   }
   function saveExtras(publish, report, inChain) {
     var M = MODAL, jobs = [], said = [], bad = [];
@@ -2699,20 +2712,16 @@ document.addEventListener('DOMContentLoaded', function () {
     h += '</div>';
 
     // v1.3.0 — the canonical sticky save bar (title-admin-page-design .asm-save-bar).
-    h += '<div class="asm-save-bar' + (dc > 0 ? ' has-changes' : '') + '"><div class="cm-mf-l">';
-    h += '<span class="cm-mf-i">' + fc + ' of ' + TOTAL_FIELDS + ' fields populated</span>';
-    if (dc > 0) h += '<span class="cm-mf-dc">' + dc + ' unsaved change' + (dc > 1 ? 's' : '') + '</span>';
-    h += '</div><div class="asm-save-right cm-mf-r">';
-    if (dc > 0) h += '<button class="asm-cancel-link cm-mf-ca" onclick="cmCancelAll()">cancel</button>';   // beside Save
+    var rb;   // v1.4.37: the one save rail
     if (isAdd) {
       var creating = M.createState === 'creating' || M.createState === 'colours';   // v1.4.8
-      h += '<button class="cm-mf-sv"' + ((dc === 0 || creating) ? ' disabled' : '') + ' onclick="cmDoCreate()">' +
-           (creating ? '<span class="cm-spin"></span> ' + (M.createState === 'colours' ? 'Saving colours\u2026' : 'Adding\u2026') : 'Create Client') + '</button>';
+      rb = ['<button type="button" class="ix-sr-btn ix-sr-btn--save cm-mf-sv"' + ((dc === 0 || creating) ? ' disabled' : '') + ' onclick="cmDoCreate()">' +
+           (creating ? '<span class="cm-spin"></span> ' + (M.createState === 'colours' ? 'Saving colours\u2026' : 'Adding\u2026') : 'Create Client') + '</button>'];
     } else {
-      h += '<button class="cm-mf-sv"' + (dc === 0 ? ' disabled' : '') + ' onclick="cmDoSave(false)">Save</button>';
-      h += '<button class="cm-mf-pub"' + (dc === 0 ? ' disabled' : '') + ' onclick="cmDoSave(true)">Save &amp; Publish</button>';
+      rb = ['<button type="button" class="ix-sr-btn ix-sr-btn--ghost cm-mf-pub"' + (dc === 0 ? ' disabled' : '') + ' onclick="cmDoSave(true)">Save &amp; Publish</button>',
+            '<button type="button" class="ix-sr-btn ix-sr-btn--save cm-mf-sv"' + (dc === 0 ? ' disabled' : '') + ' onclick="cmDoSave(false)">Save</button>'];
     }
-    h += '</div></div>';
+    h += cmRail(dc, '<span class="cm-mf-i">' + fc + ' of ' + TOTAL_FIELDS + ' fields filled</span> \u00b7 ', rb);
 
     h += '</div>';
     mount.innerHTML = h;
@@ -3493,8 +3502,9 @@ document.addEventListener('DOMContentLoaded', function () {
       // Update footer counts
       var dc = dirtyCount();   // v1.2.4
       var dcEl = portal.querySelector('.cm-mf-dc');
-      if (dcEl) dcEl.textContent = dc > 0 ? dc + ' unsaved change' + (dc > 1 ? 's' : '') : '';
-      var barEl = portal.querySelector('.asm-save-bar'); if (barEl) barEl.classList.toggle('has-changes', dc > 0);   // v1.3.0
+      if (dcEl) dcEl.textContent = dcText(dc);
+      var barEl = portal.querySelector('.cm-save'); if (barEl) barEl.classList.toggle('has-changes', dc > 0);   // v1.4.37
+      var caBtn = portal.querySelector('.cm-mf-ca'); if (caBtn) caBtn.disabled = dc === 0;
       var svBtn = portal.querySelector('.cm-mf-sv');
       var pubBtn = portal.querySelector('.cm-mf-pub');
       if (svBtn) svBtn.disabled = dc === 0;
@@ -4325,7 +4335,7 @@ document.addEventListener('DOMContentLoaded', function () {
       '.cm-pl .cm-gr{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px 12px}',
       '.cm-pl .cm-gi-l{font-family:var(--pl-sans) !important;font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--pl-muted)}',
       '.cm-pl .cm-gi-v,.cm-pl .cm-esel,.cm-pl .cm-ei,.cm-pl .cm-ein,.cm-pl textarea,.cm-pl input,.cm-pl select{font-family:var(--pl-sans) !important}',
-      '.cm-pl .cm-save{margin:0 -22px;border-radius:0}',
+      '.cm-save .cm-mf-i{font-weight:400}',   // v1.4.37: the rail itself is ix-save-rail's CSS
       '.cm-pl .cm-mf-dc{font-family:var(--pl-sans) !important;font-size:12.5px;color:var(--pl-muted)}',
       '.cm-pl .has-changes .cm-mf-dc{color:var(--pl-amber);font-weight:600}',
       '.cm-pl .cm-pbtn{font-family:var(--pl-sans) !important;font-size:13px;font-weight:600;letter-spacing:0;padding:7px 18px;border-radius:999px;border:1.5px solid var(--pl-blue);background:var(--pl-blue) !important;color:#fff !important;cursor:pointer}',

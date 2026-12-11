@@ -1,5 +1,11 @@
 // ============================================================
-// ta-studio-v1.4.17.js
+// ta-studio-v1.4.18.js
+//
+// v1.4.18 (11 Dec 2026, Ad Maker Build S14c · save rail rollout): ASSEMBLE ENDS WITH THE ONE SAVE RAIL. Jeff: the save bar
+//   "must be fixed to the bottom, period. always … proliferate them … fix them everywhere". The open asset's bar
+//   (#asm-save-bar) is now ix-save-rail v1.0.3's bar: gold, full width, fixed to the bottom of the window. Left: what
+//   Save will do. Right: Cancel (closes without saving) and Reset as real buttons, then Save. Same id, same data-asm-*
+//   hooks, so every handler and the error and saving states are unchanged.
 //
 // v1.4.17 (11 Dec 2026, Ad Maker Build S14c): STUDIO OPENS WITH THE SHARED TITLE ROW. Jeff: "Studio ha[s] no i
 //   affordance - still on olde design". With ix-header v1.1 on the page the header is IxHeader.titleRow: the title,
@@ -1517,7 +1523,7 @@
     //    Previously the header badge hardcoded 'v1.4.1' and drifted
     //    eight patches out of date. Bump THIS on every version bump;
     //    the ⓘ popover reads it. ──
-    var STD_VERSION = '1.4.17';
+    var STD_VERSION = '1.4.18';
 
     // ── v1.4.10: live TITLE name for the .ix-hdr subheader.
     //    Reads the same already-Webflow-bound hidden element PubPlan
@@ -2301,7 +2307,7 @@
         bar.classList.remove('has-changes');
         if (btn)   { btn.disabled = true; btn.textContent = 'No changes'; }
         if (reset) reset.disabled = true;
-        if (info)  info.textContent = 'Clean \u2014 no pending changes';
+        if (info)  info.textContent = 'No unsaved changes';
         // Cancel is always enabled so user can close the asset
       } else {
         bar.classList.add('has-changes');
@@ -3488,16 +3494,15 @@
 
     function renderSaveBar(dirtyCount) {
       var h = '';
-      h += '<div class="asm-save-bar' + (dirtyCount > 0 ? ' has-changes' : '') + (S.edit.saveJustFinished ? ' just-saved' : '') + '" id="asm-save-bar">';
-      h += '<a class="asm-cancel-link" data-asm-cancel href="javascript:void(0)">\u2715 cancel \u2014 close without saving</a>';
-      h += '<div class="asm-save-right">';
-      h += '<span class="asm-save-info">' + (dirtyCount > 0 ? (dirtyCount + ' field' + (dirtyCount === 1 ? '' : 's') + ' ready to save') : 'Clean \u2014 no pending changes') + '</span>';
-      h += '<button class="asm-reset-btn" data-asm-reset' + (dirtyCount === 0 ? ' disabled' : '') + '>\u21BB Reset</button>';
-      h += '<button class="asm-save-btn" data-asm-save' + (dirtyCount === 0 ? ' disabled' : '') + '>';
+      h += '<div class="ix-save-rail ix-own std-rail' + (dirtyCount > 0 ? ' has-changes' : '') + (S.edit.saveJustFinished ? ' just-saved' : '') + '" id="asm-save-bar" data-ixsr="std" role="region" aria-label="Save"><div class="ix-sr-row">';   // v1.4.18: the one save rail
+      h += '<div class="ix-sr-note"><b class="asm-save-info">' + (dirtyCount > 0 ? (dirtyCount + ' field' + (dirtyCount === 1 ? '' : 's') + ' ready to save') : 'No unsaved changes') + '</b></div>';
+      h += '<div class="ix-sr-acts">';
+      h += '<button type="button" class="ix-sr-btn ix-sr-btn--ghost" data-asm-cancel>Cancel</button>';
+      h += '<button type="button" class="ix-sr-btn ix-sr-btn--ghost asm-reset-btn" data-asm-reset' + (dirtyCount === 0 ? ' disabled' : '') + '>Reset</button>';
+      h += '<button type="button" class="ix-sr-btn ix-sr-btn--save asm-save-btn" data-asm-save' + (dirtyCount === 0 ? ' disabled' : '') + '>';
       h += (dirtyCount === 0 ? 'No changes' : 'Save ' + dirtyCount + ' change' + (dirtyCount === 1 ? '' : 's'));
       h += '</button>';
-      h += '</div>';
-      h += '</div>';
+      h += '</div></div></div>';
       return h;
     }
 
