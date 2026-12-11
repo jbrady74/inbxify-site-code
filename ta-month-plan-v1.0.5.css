@@ -1,4 +1,7 @@
-/* ta-month-plan-v1.0.4.css */
+/* ta-month-plan-v1.0.5.css */
+/* v1.0.5 (11 Dec 2026, Month Plan S1f): the loose v1.0.4 sponsor lines are gone (sponsors use the banner slot styles);
+   position labels never wrap; banner boxes are a fixed 79px so rows line up to the pixel in every edition. Everything else
+   is v1.0.4. */
 /* v1.0.4 (11 Dec 2026, Month Plan S1e): the ‹ › month steps and the Sponsors row. Everything else is v1.0.3. */
 /* v1.0.3 (11 Dec 2026, Month Plan S1d): the "Not marked" tag and the Mark all button. Everything else is v1.0.2. */
 /* v1.0.2 (11 Dec 2026, Month Plan S1c): the loader. While a month is read the page shows a large spinning ring in the
@@ -160,10 +163,12 @@ body.ta-mp-dragging, body.ta-mp-dragging * { cursor: grabbing !important; user-s
 .ta-mp-slot .tag.is-wt { color: var(--ix-warn); }
 .ta-mp .ta-mp-markall { height: var(--ix-ctl-h); padding: 0 14px; white-space: nowrap; }
 
-/* v1.0.4 · month steps and sponsors */
+/* v1.0.4 · month steps */
 .ta-mp .ta-mp-tab.ta-mp-step { min-width: 20px; text-align: center; font-size: var(--ix-fs-18) !important; letter-spacing: 0 !important; color: var(--ix-text-dark); }
 .ta-mp .ta-mp-tab.ta-mp-step:disabled { opacity: .35; cursor: default; }
-.ta-mp-spons { display: flex; align-items: center; gap: 6px; height: 28px; font-size: var(--ix-fs-small); white-space: nowrap; overflow: hidden; }
-.ta-mp-spons .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.ta-mp-spons .tag { font: 600 var(--ix-fs-tiny) var(--ix-font-caps); letter-spacing: 1px; text-transform: uppercase; color: var(--ix-ok); }
-.ta-mp-spons.is-none { color: var(--ix-text-faint); }
+/* v1.0.5 · labels on one line, cut with … when long */
+.ta-mp-pos { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* v1.0.5 · every banner box is one fixed height. With aspect-ratio a column 1px narrower (no left border) came out a
+   fraction shorter per box, and by Banner 9 the rows no longer lined up across editions. 4:1 of the 316px cell = 79px.
+   HC-P-MP1-18 */
+.ta-mp-pic, .ta-mp-none { aspect-ratio: auto; height: 79px; }
