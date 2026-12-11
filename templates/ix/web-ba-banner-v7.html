@@ -1,0 +1,17 @@
+<!-- templates/ix/web-ba-banner-v7.html -->
+<!-- web-ba-banner-v7 (Newsletter Manager S1, 11 Dec 2026) = v6 in a ruled slot, named for the advertiser.
+     Jeff's rulings of 11 Dec (Ad look review v0.1): option B, the banner sits between two thin rules in the title's
+     Accent colour with its label set into the top rule (no white tile); option 2, the label names the advertiser.
+     Label words, in order: this row's NL-BLOCKS block-text (a label typed for this placement), then
+     "<label-ad-from> <adName>" (adName is ADS customer-name; label-ad-from is "From", ix/email-tokens-v26), then the
+     labels map (ctx.lblPartners), then "Featured local partners".
+     The label sits INSIDE the ad's link, so ix-ba-rotate (which moves each spot's link) moves the name with its ad.
+     Two or three ads together: newsletter-render v1.27.0 wraps them in .nlw-ba-group (one slot, no group label) and
+     web-blocks-v80.css shows each ad's name as a plain line above it. Needs web-blocks-v80.css.
+     The data-ixp-* attributes for the site collector are unchanged. The sold flag still gates the whole block. -->
+<!-- web-ba-banner-v6 = web-ba-banner-v5.html with its header comment repaired (22 Nov 2026). -->
+{{#sold}}
+<div class="nlw-ba" data-ixp-slot="{{slot}}"{{#pinned}} data-ix-pin="1"{{/pinned}}>
+  <a href="{{adLink}}" target="_blank" rel="noopener" data-ixp-ad="{{adId}}" data-ixp-adv="{{customerId}}" data-ixp-shape="banner"><span class="nlw-ba-label">{{#blockText}}{{blockText}}{{/blockText}}{{^blockText}}{{#adName}}{{ctx.label-ad-from}} {{adName}}{{/adName}}{{^adName}}{{#ctx.lblPartners}}{{ctx.lblPartners}}{{/ctx.lblPartners}}{{^ctx.lblPartners}}Featured local partners{{/ctx.lblPartners}}{{/adName}}{{/blockText}}</span><img src="{{adImage}}" alt="{{adName}}" loading="lazy"></a>
+</div>
+{{/sold}}

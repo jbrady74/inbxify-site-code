@@ -1,0 +1,46 @@
+<!-- templates/ix/web-ev-cards-v11.html -->
+<!-- web-ev-cards-v11 (Newsletter Manager S1, 11 Dec 2026) = web-ev-cards-v10.html with the SPONSOR ROW (Jeff, 11 Dec, Ad look review v0.2, option H): above a sponsor's or payer's banner, the sponsor's round logo (initials in a circle when the customer has no logo), "Sponsored by" and the name, and a Visit link (ctx.label-visit). Needs ix-issue-data v1.0.244 (sponsorLogo, sponsorInitials, paidByLogo, paidByInitials), ix/email-tokens-v26 and web-blocks-v80.css. The events sponsor's banner now links to the sponsor when a link is set (it had no link). Nothing else changed. -->
+<!-- web-ev-cards-v10.html (Sponsored Label S1, 26 Nov 2026) = web-ev-cards-v9.html with one sponsor phrase.
+  Jeff, 26 Nov (option A): a paid article and a franchise or block sponsor say the same thing, "Sponsored by <name>",
+  so "Presented by" and "<franchise> is presented by" go. Every sponsor line now prints the token ctx.label-sponsored
+  (the publisher's label, else the platform default "Sponsored by") before the name; the sponsor ad's label names the
+  sponsor, as the paid ad's does. Nothing else changed.
+-->
+<!-- v9 (26 Oct 2026, November Build): THE WEB COPIES THE EMAIL. Jeff: web
+     must look like email (email-ev-cards-v12); one chip size everywhere; rows
+     carry no picture. Built on its own class names (.nlw-evm-*), styled by
+     web-blocks-v72, so none of the older event rules reach it.
+     THE LEAD: the whole photo across the top, then the 72px date chip beside
+     the title, day, time and place, two lines of description and Details.
+     EVERY OTHER EVENT: the same chip, title, time and place, chevron.
+     Needs ix-issue-data v1.0.82+ (x_lead, photoLead, teaserShort).
+     Block tokens: rubric franchiseArt franchiseName sponsorName sponsorAd evCount -->
+<div class="nlw-ev nlw-evm nlw-ev--n{{evCount}}">
+  {{#franchiseArt}}<div class="nlw-franchise"><img src="{{franchiseArt}}" alt="{{franchiseName}}" loading="lazy"></div>{{/franchiseArt}}
+  {{#rubric}}<div class="nlw-rubric">{{rubric}}</div>{{/rubric}}
+
+  <div class="nlw-evm-list">
+    {{#each cards}}
+    <div class="nlw-evm-card{{#x_lead}} is-lead{{/x_lead}}">
+      {{#x_lead}}{{#photoLead}}<a class="nlw-evm-photo" href="{{link}}" target="_blank" rel="noopener"><img src="{{photoLead}}" alt="{{title}}" loading="lazy"></a>{{/photoLead}}{{/x_lead}}
+      <div class="nlw-evm-row">
+        <a class="nlw-evm-chip" href="{{link}}" target="_blank" rel="noopener"><span class="nlw-evm-mo">{{dtMonth}}</span><span class="nlw-evm-day">{{dtDay}}</span><span class="nlw-evm-dow">{{dtDow}}</span></a>
+        <div class="nlw-evm-body">
+          {{#x_lead}}{{#eyebrow}}<p class="nlw-evm-eyebrow">{{eyebrow}}</p>{{/eyebrow}}{{/x_lead}}
+          <h3 class="nlw-evm-title"><a href="{{link}}" target="_blank" rel="noopener">{{title}}</a></h3>
+          <p class="nlw-evm-meta">{{#x_lead}}<b>{{dtDow}}</b><span class="nlw-evm-sep">&middot;</span>{{/x_lead}}{{dtTime}}{{#venue}}<span class="nlw-evm-sep">&middot;</span>{{venue}}{{/venue}}</p>
+          {{#x_lead}}{{#teaserShort}}<p class="nlw-evm-teaser">{{teaserShort}}</p>{{/teaserShort}}<a class="nlw-evm-more" href="{{link}}" target="_blank" rel="noopener">Details &rarr;</a>{{/x_lead}}
+        </div>
+        {{^x_lead}}<a class="nlw-evm-chev" href="{{link}}" target="_blank" rel="noopener" aria-label="Details">&rsaquo;</a>{{/x_lead}}
+      </div>
+    </div>
+    {{/each}}
+  </div>
+
+  {{#hasSponsor}}
+  <div class="nlw-sfoot nlw-sfoot--ev">
+    <div class="nlw-srow"><span class="nlw-smark{{^sponsorLogo}} nlw-smark--ini{{/sponsorLogo}}">{{#sponsorLogo}}<img src="{{sponsorLogo}}" alt="">{{/sponsorLogo}}{{^sponsorLogo}}{{sponsorInitials}}{{/sponsorLogo}}</span><span class="nlw-swho">{{ctx.label-sponsored}}<b>{{sponsorName}}</b></span>{{#sponsorLink}}<a class="nlw-svisit" href="{{sponsorLink}}" target="_blank" rel="noopener" data-ixp-ad="{{sponsorAdId}}" data-ixp-adv="{{sponsorId}}" data-ixp-slot="{{sponsorSlot}}" data-ixp-shape="sponsor">{{ctx.label-visit}} &rarr;</a>{{/sponsorLink}}</div>
+    {{#sponsorAd}}{{#sponsorLink}}<a class="nlw-sfoot-ad" href="{{sponsorLink}}" target="_blank" rel="noopener" data-ixp-ad="{{sponsorAdId}}" data-ixp-adv="{{sponsorId}}" data-ixp-slot="{{sponsorSlot}}" data-ixp-shape="sponsor"><img src="{{sponsorAd}}" alt="{{sponsorName}}" loading="lazy"></a>{{/sponsorLink}}{{^sponsorLink}}<img src="{{sponsorAd}}" alt="{{sponsorName}}" loading="lazy">{{/sponsorLink}}{{/sponsorAd}}
+  </div>
+  {{/hasSponsor}}
+</div>

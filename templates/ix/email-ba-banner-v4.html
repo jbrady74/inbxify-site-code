@@ -1,0 +1,42 @@
+<!-- templates/ix/email-ba-banner-v4.html -->
+<!--
+  v4 (Newsletter Manager S1, 11 Dec 2026) = email-ba-banner-v3 in a ruled slot, named for the advertiser.
+  Jeff's rulings of 11 Dec (Ad look review v0.1): option B, no white tile; the banner sits between two thin rules in
+  ctx.accent, with its label set into the top rule. Option 2, the label names the advertiser: this row's block-text,
+  then "<ctx.label-ad-from> <adName>" (ADS customer-name), then ctx.lblPartners, then "Featured local partners".
+  Three marked parts, read by newsletter-render v1.27.0:
+    ix-top     the top rule with the label set into it (a lone ad keeps it)
+    ix-name    the label on its own line (shown only when two or three ads sit together; a lone ad loses it)
+    ix-bottom  the bottom rule (a lone ad keeps it)
+  Ads together lose their own top and bottom; the Worker draws one rule above and one below the group.
+  The banner keeps its one width (ctx.banner-w, full width on phones) and its 1px border in ctx.ad-border.
+  The sold flag gates the whole block: an unsold slot renders nothing.
+  Fields: adImage adLink adName blockText   Flags: sold
+-->
+{{#sold}}
+<tr>
+<td style="padding:8px 0 {{ctx.tile-gap}};">
+  <!-- ix-top -->
+  <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%"><tr>
+    <td width="50%" valign="middle" style="font-size:0;line-height:0;"><div style="border-top:1px solid {{ctx.accent}};height:1px;font-size:0;line-height:0;">&nbsp;</div></td>
+    <td valign="middle" align="center" style="padding:0 12px;white-space:nowrap;"><span style="font-family:{{&ctx.font-ui}};font-size:13px;font-weight:500;color:{{ctx.text-mid}};">{{#blockText}}{{blockText}}{{/blockText}}{{^blockText}}{{#adName}}{{ctx.label-ad-from}} {{adName}}{{/adName}}{{^adName}}{{#ctx.lblPartners}}{{ctx.lblPartners}}{{/ctx.lblPartners}}{{^ctx.lblPartners}}Featured local partners{{/ctx.lblPartners}}{{/adName}}{{/blockText}}</span></td>
+    <td width="50%" valign="middle" style="font-size:0;line-height:0;"><div style="border-top:1px solid {{ctx.accent}};height:1px;font-size:0;line-height:0;">&nbsp;</div></td>
+  </tr></table>
+  <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%"><tr><td height="16" style="height:16px;font-size:0;line-height:0;">&nbsp;</td></tr></table>
+  <!-- /ix-top -->
+  <!-- ix-name -->
+  <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%"><tr><td align="center" style="padding:0 0 10px;"><span style="font-family:{{&ctx.font-ui}};font-size:13px;font-weight:500;color:{{ctx.text-mid}};">{{#blockText}}{{blockText}}{{/blockText}}{{^blockText}}{{#adName}}{{ctx.label-ad-from}} {{adName}}{{/adName}}{{^adName}}{{#ctx.lblPartners}}{{ctx.lblPartners}}{{/ctx.lblPartners}}{{^ctx.lblPartners}}Featured local partners{{/ctx.lblPartners}}{{/adName}}{{/blockText}}</span></td></tr></table>
+  <!-- /ix-name -->
+  <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%"><tr>
+    <td align="center">
+      <a href="{{adLink}}" target="_blank" style="display:block;"><img src="{{adImage}}" alt="{{adName}}" width="{{ctx.banner-w}}" class="mobile-full"
+         style="display:block;width:100%;max-width:{{ctx.banner-w}}px;height:auto;margin:0 auto;border:1px solid {{ctx.ad-border}};"></a>
+    </td>
+  </tr></table>
+  <!-- ix-bottom -->
+  <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%"><tr><td height="22" style="height:22px;font-size:0;line-height:0;">&nbsp;</td></tr>
+  <tr><td style="font-size:0;line-height:0;"><div style="border-top:1px solid {{ctx.accent}};height:1px;font-size:0;line-height:0;">&nbsp;</div></td></tr></table>
+  <!-- /ix-bottom -->
+</td>
+</tr>
+{{/sold}}
