@@ -1,7 +1,12 @@
--- ix-content-schema-v1.14.0.sql
+-- ix-content-schema-v1.14.1.sql
 -- INBXIFY · D1 database "ix-content" (Worker binding IX_DB, HC-P-CH1-1) · Content Home phases 1 to 4, ASF Rethink B1, Print ads inventory, ASF Rethink C1, ASF Rethink A6, Ad Maker S10 job numbers, Ad Maker S11b website finds, Ad Maker S11d Send us your pictures, Ad Maker S14 job record, Month Plan S3 shared month plans.
 -- A NEW, EMPTY database: paste the whole file into the D1 Console and run it once. Every CREATE is IF NOT EXISTS.
 -- The D1 Console flattens a paste to one line, so for a live database use the comment-free single lines below.
+--
+-- v1.14.1 (11 Dec 2026, Month Plan S3; ix-sales v1.3.57): when Jeff's copied email told the publisher about a version or a
+--   reply. The live database (at v1.14.0) takes it as one line in the D1 Console:
+--   ALTER TABLE mp_versions ADD COLUMN emailed_at TEXT; ALTER TABLE mp_msgs ADD COLUMN emailed_at TEXT;
+--   (The CREATE TABLE lines for mp_versions and mp_msgs below are the v1.14.0 shape; on a new database run them, then this line.)
 --
 -- v1.14.0 (11 Dec 2026, Month Plan S3 · Share with Publishers; ix-sales v1.3.56 reads and writes these through its IX_DB binding):
 --   mp_versions: each shared picture of one title's month (version n, the JSON TA Studio sent, who shared it, from which page).
@@ -458,3 +463,5 @@ CREATE INDEX IF NOT EXISTS mp_notes_open ON mp_notes (publisher_id, done_at);
 CREATE TABLE IF NOT EXISTS mp_msgs (id TEXT PRIMARY KEY, note_id TEXT NOT NULL, author_kind TEXT NOT NULL, author_member TEXT, author_email TEXT, author_name TEXT, body TEXT NOT NULL, at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS mp_msgs_note ON mp_msgs (note_id, at);
 CREATE TABLE IF NOT EXISTS mp_agree (title_admin_id TEXT NOT NULL, month TEXT NOT NULL, n INTEGER NOT NULL, member_id TEXT NOT NULL, name TEXT, at TEXT NOT NULL, PRIMARY KEY (title_admin_id, month, n, member_id));
+ALTER TABLE mp_versions ADD COLUMN emailed_at TEXT;
+ALTER TABLE mp_msgs ADD COLUMN emailed_at TEXT;

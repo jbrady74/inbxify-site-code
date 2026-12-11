@@ -1,6 +1,20 @@
-/* ta-month-plan-v1.0.11.js
+/* ta-month-plan-v1.0.12.js
    ════════════════════════════════════════════════════════════════
    INBXIFY · TA Studio · the Month Plan: proof that every obligation of the month is met
+
+   v1.0.12 (11 Dec 2026, Month Plan S3, Jeff's rulings after Test 1):
+     · THE EMAIL ASSEMBLER (ruling 3: "the same email assembler that the Distribution email to Stirista uses"). The Share
+       band's "Email to send" puts together everything the publisher has not been told yet: a new version (its link), and
+       Jeff's replies to their notes in note order ("Note 2 · Senior Care Authority" · what they wrote · the reply). To,
+       Subject and Message each have a Copy button, as on the IPP's Distribution step; "Mark as sent" records it (ix-sales
+       v1.3.57 POST /month-plan/emailed) so the same thing is never assembled twice. It shows whenever something is untold,
+       not only right after Share. inbxify emails the publisher nothing itself.
+     · THE RIGHT COLUMN (ruling 2): Proposed and Waiting move out of the top of the page into the right-hand column, above
+       the Notes pad, stacked. The column stays in view while the page scrolls (unless it is taller than the window), so a
+       Waiting chip can be dragged to a slot anywhere in the month. A month with nothing proposed, waiting or to mark, and
+       not shared, has no right column.
+     · No note count on Quill (ruling 4).
+     Needs ix-sales v1.3.57 and schema v1.14.1. Companion: ta-month-plan-v1.0.12.css. Everything else is v1.0.11.
 
    v1.0.11 (11 Dec 2026, Month Plan S3, Jeff on Test 1, voice):
      · EVERYTHING ABOUT SHARING IS INSIDE THE SHARE BAND. The "shared" or "not shared" message now shows in the band, not
@@ -190,7 +204,7 @@
 (function () {
   'use strict';
   if (window.TaMonthPlan) return;
-  var VERSION = '1.0.11', FILE = 'ta-month-plan-v' + VERSION + '.js';
+  var VERSION = '1.0.12', FILE = 'ta-month-plan-v' + VERSION + '.js';
   var TAB = 'monthplan';                                                     // HC-P-MP1-1
   var MOUNT_ID = 'ta-mp-mount';
   var BANNER = 'banner';                                                     // HC-P-MP1-3
@@ -230,7 +244,10 @@
     shareErr: function (e) { return 'What the publisher has could not be read: ' + e + '. Share is off until it can be.'; },
     shared: function (n, who) { return 'Version ' + n + ' shared with ' + who + '.'; },
     mailK: 'Email to send', mailTo: 'To', mailSubK: 'Subject', mailBodyK: 'Message', copy: 'Copy', copied: 'Copied',     // v1.0.11
-    mailHint: 'Copy these into your own email and send it.', noMail: 'The PUBLISHERS record has no Business Email. Add it, then copy the message below to the publisher\u2019s contact.',
+    mailHint: 'Everything the publisher has not been told yet. Copy it into your own email, send it, then press Mark as sent.', noMail: 'The PUBLISHERS record has no Business Email. Add it there.',
+    mailSent: 'Mark as sent', mailMarking: 'Recording\u2026', mailDone: 'Recorded as sent.',
+    repSub: function (m, t) { return 'Replies to your notes \u00b7 ' + m + ' plan for ' + t; },
+    repHead: 'Answers to your notes:', repYou: 'You wrote: ', repMe: 'My reply: ', seeAt: function (url) { return 'The plan is here:\n' + url; },
     mailSub: function (m, t, n) { return m + ' plan for ' + t + ' \u00b7 version ' + n; },
     mailBody: function (first, m, t, n, url, me) { return 'Hi ' + (first || 'there') + ',\n\nThe ' + m + ' plan for ' + t + ' is ready for you (version ' + n + '). You can see it, agree to it, or leave a note on anything, here:\n' + url + '\n\n' + (me || ''); }
   };
@@ -672,7 +689,7 @@
     if (S.saving || !S.share) return;
     var I = shareInfo(); if (!I || (I.v && !I.d.lines.length)) return;
     var snap = snapshot(), ta = taId(), month = S.month;
-    S.saving = true; S.message = null; S.shareMsg = null; S.shareMail = null; draw();
+    S.saving = true; S.message = null; S.shareMsg = null; draw();
     var work = postSigned(url('salesUrl') + '/month-plan/share', { title: ta, month: month, snapshot: snap, taPath: location.pathname + location.search, name: S.me }, 'Sharing ' + monthName(month))
       .then(function (j) {
         if (j.ok !== true || !j.version) throw new Error(String(j.error || 'no answer').replace(/\.+\s*$/, ''));
@@ -683,29 +700,81 @@
           var c = j.contact || {}, who = c.company || 'the publisher', first = String(c.person || '').split(/\s+/)[0];
           var tName = (j.title && j.title.name) || '', mail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email || '');
           S.shareMsg = { key: ta + '|' + month, kind: 'ok', text: W.shared(j.version.n, who) + (mail ? '' : ' ' + W.noMail) };      // v1.0.11 in the band
-          S.shareMail = { key: ta + '|' + month, n: j.version.n, to: mail ? String(c.email) : '', subject: W.mailSub(monthName(month), tName, j.version.n),
-            body: W.mailBody(first, monthName(month), tName, j.version.n, j.portalUrl || '', String(S.me || '').split(/\s+/)[0]) };
+
         });
       })
       .catch(function (e) { S.shareMsg = { key: ta + '|' + month, kind: 'err', text: monthName(month) + ' was not shared: ' + ((e && e.message) || e) + '.' }; });
     var blur = window.IxSave && typeof IxSave.blur === 'function' ? function (w) { return IxSave.blur(function () { return w; }); } : function (w) { return w; };
     return blur(work).then(function () { S.saving = false; draw(); });
   }
-  // v1.0.11 · the email to send, each part with its own Copy button
+  // v1.0.12 · THE EMAIL ASSEMBLER: everything the publisher has not been told yet, in one email to copy (as the IPP's
+  // Distribution email). A version not yet emailed, then Jeff's replies not yet emailed, in note order.
+  function pendingMail() {
+    var sh = S.share; if (!sh || !sh.version) return null;
+    var v = sh.version.emailedAt ? null : sh.version, notes = (sh.notes || []).slice().sort(function (a, b) { return a.num - b.num; });
+    var reps = [];
+    notes.forEach(function (n) {
+      var ms = n.msgs || [], mine = ms.filter(function (m) { return m.kind === 'staff' && !m.emailedAt; });
+      if (!mine.length) return;
+      var lastSent = -1; ms.forEach(function (m, i) { if (m.kind === 'staff' && m.emailedAt) lastSent = i; });
+      var firstNew = ms.indexOf(mine[0]);
+      var theirs = ms.filter(function (m, i) { return m.kind !== 'staff' && i > lastSent && i < firstNew; });
+      reps.push({ n: n, theirs: theirs, mine: mine });
+    });
+    if (!v && !reps.length) return null;
+    var c = sh.contact || {}, tName = (sh.title && sh.title.name) || '', m = monthName(S.month), url = sh.portalUrl || '';
+    var first = String(c.person || '').split(/\s+/)[0] || 'there', me = String(S.me || '').split(/\s+/)[0];
+    var parts = ['Hi ' + first + ','];
+    if (v) parts.push('The ' + m + ' plan for ' + tName + ' is ready for you (version ' + v.n + '). You can see it, agree to it, or leave a note on anything, here:\n' + url);
+    if (reps.length) {
+      parts.push(W.repHead);
+      reps.forEach(function (r) {
+        parts.push('Note ' + r.n.num + ' · ' + r.n.label + '\n' +
+          r.theirs.map(function (x) { return W.repYou + x.body; }).join('\n') + (r.theirs.length ? '\n' : '') +
+          r.mine.map(function (x) { return W.repMe + x.body; }).join('\n'));
+      });
+      if (!v && url) parts.push(W.seeAt(url));
+    }
+    if (me) parts.push(me);
+    return { to: c.email || '', subject: v ? W.mailSub(m, tName, v.n) : W.repSub(m, tName), body: parts.join('\n\n'),
+             n: v ? v.n : 0, msgIds: reps.reduce(function (a, r) { return a.concat(r.mine.map(function (x) { return x.id; })); }, []) };
+  }
   function mailHtml() {
-    var M = S.shareMail; if (!M || M.key !== taId() + '|' + S.month) return '';
+    var M = pendingMail(); if (!M) return '';
     function row(k, label, val, pre) {
-      return '<div class="ta-mp-mrow"><span class="mk">' + esc(label) + '</span><span class="mv' + (pre ? ' is-pre' : '') + '">' + esc(val || '\u2014') + '</span>' +
+      return '<div class="ta-mp-mrow"><span class="mk">' + esc(label) + '</span><span class="mv' + (pre ? ' is-pre' : '') + '">' + esc(val || W.noMail) + '</span>' +
         (val ? '<button type="button" class="ix-btn ix-btn--secondary ta-mp-copy" data-mp-copy="' + k + '">' + esc(W.copy) + '</button>' : '<span class="ta-mp-copy"></span>') + '</div>';
     }
     return '<div class="r4"><span class="k">' + esc(W.mailK) + '</span><div class="mail"><div class="hint">' + esc(W.mailHint) + '</div>' +
-      row('to', W.mailTo, M.to) + row('subject', W.mailSubK, M.subject) + row('body', W.mailBodyK, M.body, true) + '</div></div>';
+      row('to', W.mailTo, M.to) + row('subject', W.mailSubK, M.subject) + row('body', W.mailBodyK, M.body, true) +
+      '<div class="ta-mp-mfoot"><button type="button" class="ix-btn ix-btn--primary ta-mp-msent" data-mp-mailsent' + (S.mailing ? ' disabled' : '') + '>' + esc(S.mailing ? W.mailMarking : W.mailSent) + '</button>' +
+      (S.mailErr ? '<span class="err">' + esc(S.mailErr) + '</span>' : '') + '</div></div></div>';
   }
   function copyMail(k, btn) {
-    var M = S.shareMail, v = M && M[k]; if (!v) return;
+    var M = pendingMail(), v = M && M[k]; if (!v) return;
     var done = function () { btn.textContent = W.copied; btn.classList.add('is-done'); setTimeout(function () { btn.textContent = W.copy; btn.classList.remove('is-done'); }, 1600); };
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(done, function () { fallbackCopy(v); done(); });
     else { fallbackCopy(v); done(); }
+  }
+  function markMailed() {
+    var M = pendingMail(); if (!M || S.mailing) return;
+    var ta = taId(), month = S.month;
+    S.mailing = true; S.mailErr = ''; refreshBand();
+    postSigned(url('salesUrl') + '/month-plan/emailed', { title: ta, month: month, n: M.n || undefined, msgIds: M.msgIds }, 'Recording the email')
+      .then(function (j) {
+        if (j.ok !== true) throw new Error(String(j.error || 'no answer').replace(/\.+\s*$/, ''));
+        return readShare(ta, month).then(function (sh) {
+          if (ta + '|' + month !== taId() + '|' + S.month) return;
+          if (sh.ok) { S.share = sh.data; if (PAD) { PAD.notesSig = JSON.stringify(S.share.notes || []); PAD.set(S.share.notes || []); } }
+          S.shareMsg = { key: ta + '|' + month, kind: 'ok', text: W.mailDone };
+        });
+      })
+      .catch(function (e) { S.mailErr = (e && e.message) || String(e); })
+      .then(function () { S.mailing = false; refreshBand(); });
+  }
+  function refreshBand() {                                                   // the band alone, so the pad and the page keep their state
+    var b = document.querySelector('#' + MOUNT_ID + ' .ta-mp-share'); if (!b) return;
+    var d = document.createElement('div'); d.innerHTML = shareBand(proposals()); if (d.firstChild) b.parentNode.replaceChild(d.firstChild, b);
   }
   function fallbackCopy(v) { var t = document.createElement('textarea'); t.value = v; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); } catch (e) {} document.body.removeChild(t); }
   // the note pad (one per page; it keeps its own element across redraws)
@@ -719,6 +788,7 @@
     };
   }
   function placePad(m) {
+    if (!window.__taMpRailWired) { window.__taMpRailWired = true; window.addEventListener('resize', railSticky); }
     var slot = m.querySelector('#ta-mp-padslot'), host = m.querySelector('#ta-mp-main');
     if (!slot || !window.IxMonthShare || !S.share || !S.share.version) { if (PAD) { PAD.destroy(); PAD = null; } return; }
     if (!PAD_EL) { PAD_EL = document.createElement('aside'); PAD_EL.className = 'ms-pad ta-mp-pad'; }
@@ -727,11 +797,16 @@
     if (!PAD || PAD.monthKey !== monthKey) {
       if (PAD) PAD.destroy();
       PAD = IxMonthShare.Pad({ el: PAD_EL, host: host, monthLabel: monthName(S.month), staff: true, canAdd: true, api: padApi(),
-        onChange: function (st) { if (S.share && PAD && PAD.monthKey === monthKey) { S.share.notes = st.notes.slice(); PAD.notesSig = JSON.stringify(S.share.notes); } } });
+        onChange: function (st) { if (S.share && PAD && PAD.monthKey === monthKey) { var sig = JSON.stringify(st.notes); if (sig !== PAD.notesSig) { S.share.notes = st.notes.slice(); PAD.notesSig = sig; S.shareMsg = null; refreshBand(); } } railSticky(); } });
       PAD.monthKey = monthKey; PAD.notesSig = '';
     } else PAD.setHost(host);
     var sig = JSON.stringify(S.share.notes || []);
     if (sig !== PAD.notesSig) { PAD.notesSig = sig; PAD.set(S.share.notes || []); } else PAD.repaint();
+  }
+  // v1.0.12 · the right column stays in view while scrolling, unless it is taller than the window (then it scrolls with the page)
+  function railSticky() {
+    var r = document.getElementById('ta-mp-rail'); if (!r) return;
+    r.classList.toggle('is-sticky', r.offsetHeight + 32 < window.innerHeight);
   }
   function msAttr(t, label) { return ' data-ms-target="' + esc(t) + '" data-ms-label="' + esc(label) + '"'; }
   function myName() {
@@ -756,7 +831,7 @@
   function info() {
     return { file: FILE, version: VERSION, title: W.title,
       blurb: 'Proof that every obligation of the month is met. Sales: inbxify proposes an edition for each open banner send; Accept writes it into that PubPlan and marks the send Assigned. Print: every print item of the month shows whether it is placed, hidden or not decided. Everything else is done in the IPP.',
-      scenarios: [], companions: 'ta-month-plan-v1.0.11.css · ix-month-share v1.0.0 · ix-sales v1.3.56 /month-plan · ix-header v1.1.0 · pathways: ix-issue-data /plans and /plan-board (TA_CONFIG.planList), ix-sales /revenue and /obligations/place (TA_CONFIG.salesUrl), ix-content /allocations and /nl-blocks/batch (TA_CONFIG.contentUrl) · ipp-revenue v1.10.7 asks before an accepted send is removed · ix-sales v1.3.55 records Mark on a sent edition as Fulfilled' };
+      scenarios: [], companions: 'ta-month-plan-v1.0.12.css · ix-month-share v1.0.0 · ix-sales v1.3.56 /month-plan · ix-header v1.1.0 · pathways: ix-issue-data /plans and /plan-board (TA_CONFIG.planList), ix-sales /revenue and /obligations/place (TA_CONFIG.salesUrl), ix-content /allocations and /nl-blocks/batch (TA_CONFIG.contentUrl) · ipp-revenue v1.10.7 asks before an accepted send is removed · ix-sales v1.3.55 records Mark on a sent edition as Fulfilled' };
   }
   function draw() {
     var m = mount(); if (!m) return;
@@ -775,19 +850,19 @@
     }).join('') + '</div>';
     var errs = S.loading ? '' : S.errors.map(function (e) { return '<div class="ta-mp-err">' + esc(e) + '</div>'; }).join('');
     var msg = S.message ? '<div class="ta-mp-msg is-' + esc(S.message.kind) + '">' + esc(S.message.text) + '</div>' : '';
-    var body = '';
+    var body = '', asks = '';
     if (S.loading) body = '<div class="ta-mp-loading" role="status" aria-live="polite"><div class="ta-mp-ring" aria-hidden="true"></div>' +
       '<div class="ta-mp-lt">' + esc(monthName(S.month) || W.title) + '</div><div class="ta-mp-ls">' + esc(S.step || '') + '</div></div>';
     else if (!S.plans.length && !S.errors.length) body = '<div class="ta-mp-empty">' + esc(W.noPlans) + '</div>';
     else if (S.plans.length) {
-      body =
-        (propIds.length || waiting.length || nRun ? '<div class="ta-mp-asks">' : '<div class="ta-mp-asks" hidden>') +   // v1.0.11 only when there is something to act on
+      asks = !(propIds.length || waiting.length || nRun) ? '' : '<div class="ta-mp-asks is-rail">' +   // v1.0.12 in the right column, only when there is something to act on
           '<div class="ta-mp-ask is-prop"><span class="k">' + W.proposed + '</span><span class="v">' + esc(W.propLine(propIds.length)) + '</span>' +
             '<button type="button" class="ix-btn ta-mp-ai" data-mp-accept-all' + (acceptable.length && !S.saving ? '' : ' disabled') + '>' + esc(acceptable.length ? W.acceptAll(acceptable.length) : W.noneProposed) + '</button>' +
             (nRun ? '<button type="button" class="ix-btn ix-btn--secondary ta-mp-markall" data-mp-mark-all' + (S.saving ? ' disabled' : '') + '>Mark all ' + nRun + '</button>' : '') + '</div>' +
           '<div class="ta-mp-ask is-wait' + (waiting.length ? ' has' : '') + '" data-mp-drop="wait"><span class="k">' + W.waiting + ' · ' + waiting.length + '</span>' +
             '<span class="ta-mp-chips">' + waiting.map(chipHtml).join('') + '</span><span class="v">' + esc(W.waitLine(waiting.length)) + '</span></div>' +
-        '</div>' + msg +
+        '</div>';
+      body = msg +
         '<div class="ta-mp-sec"><h2 class="ix-sec-h">' + esc(monthName(S.month)) + '</h2><span class="n">every article and banner of every edition</span></div>' +
         bannerGrid(P) +
         sectionGrid('Splash', 'each edition\u2019s splash', splashCell) +                  // v1.0.6
@@ -799,10 +874,12 @@
         printTable();
     }
     var band = shareBand(P);                                                   // v1.0.10
-    if (body && S.share && S.share.version && window.IxMonthShare) body = '<div class="ta-mp-wrap"><div class="ta-mp-main" id="ta-mp-main">' + body + '</div><div class="ta-mp-padslot" id="ta-mp-padslot"></div></div>';
+    var padOn = !!(body && S.share && S.share.version && window.IxMonthShare);
+    if (body && (asks || padOn)) body = '<div class="ta-mp-wrap"><div class="ta-mp-main" id="ta-mp-main">' + body + '</div><div class="ta-mp-rail" id="ta-mp-rail">' + asks +
+      (padOn ? '<div class="ta-mp-padslot" id="ta-mp-padslot"></div>' : '') + '</div></div>';   // v1.0.12 one right column: to do, then notes
     if (PAD_EL && PAD_EL.parentNode) PAD_EL.parentNode.removeChild(PAD_EL);   // keep the pad (and any half-written note) across the redraw
     m.innerHTML = head + tabs + errs + band + body;
-    placePad(m);
+    placePad(m); railSticky();
     if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);            // never jump to the top
   }
   function countLine() {
@@ -1165,6 +1242,7 @@
       if ((el = e.target.closest('[data-mp-make]'))) { makeEdition(el.getAttribute('data-mp-make')); return; }   // v1.0.9
       if (e.target.closest('[data-mp-share]')) { share(); return; }                                                  // v1.0.10
       if ((el = e.target.closest('[data-mp-copy]'))) { copyMail(el.getAttribute('data-mp-copy'), el); return; }   // v1.0.11
+      if (e.target.closest('[data-mp-mailsent]')) { markMailed(); return; }                                         // v1.0.12
     });
     document.addEventListener('pointermove', dragMove);
     document.addEventListener('pointerup', function () { dragEnd(false); });
