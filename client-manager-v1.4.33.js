@@ -1,5 +1,10 @@
-/* client-manager-v1.4.32.js
+/* client-manager-v1.4.33.js
    ============================================================
+   v1.4.33 (11 Dec 2026, Ad Maker Build S14c · Test 1) — EVERY COLOUR AND FONT IS SHOWN, NAMED, WITHOUT EDIT. Jeff: "Why are
+     we hiding the detail colors? BAd UX to have to 'edit' to see color hex!!!! Put it out there?!"
+     · Colours always reads "Main ■ #C17B1E · Accent ■ #FFFFFF". A part not set says so in place: "Main missing" in red
+       (the main colour is required), "Accent none" in grey (optional).
+     · Fonts the same: "Heading Lora · Body Inter", a part not set reads "Heading missing" / "Body missing" in red.
    v1.4.32 (11 Dec 2026, Ad Maker Build S14c · Test 1) — THE BRAND KIT LIST SAYS WHAT IS THERE. Test 1 saved an accent
      colour with no main colour; the list read "Colours · Missing" and hid the accent, and Social showed a green tick over
      "None on record".
@@ -985,7 +990,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var PUBLISHER_NAME = firstCustEl?.dataset?.publisherName || '';
   var PUBLISHER_ID = firstCustEl?.dataset?.publisherId || '';
 
-  var CM_VERSION = '1.4.32';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
+  var CM_VERSION = '1.4.33';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
 
   var CUSTOMERS = [];
   document.querySelectorAll('.customers-wrapper').forEach(function (el) {
@@ -1771,6 +1776,12 @@ document.addEventListener('DOMContentLoaded', function () {
   var DONE_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" role="img" aria-label="Done"><circle cx="12" cy="12" r="11" fill="#0F5C3F"/><path d="M7 12.5l3.2 3.2L17 9" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var OPT_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" role="img" aria-label="Optional, none"><circle cx="12" cy="12" r="9.5" fill="none" stroke="#B9B3A4" stroke-width="2"/><path d="M8 12h8" stroke="#B9B3A4" stroke-width="2.2" stroke-linecap="round"/></svg>';   // v1.4.32
   var MISS_SVG = '<svg width="16" height="16" viewBox="0 0 24 24" role="img" aria-label="Missing"><circle cx="12" cy="12" r="9.5" fill="none" stroke="#C2271A" stroke-width="2.4"/></svg>';
+  function kitParts(parts, draw) {   // v1.4.33 · "Main ■ #C17B1E · Accent none": each part named, set or not
+    return parts.map(function (p) {
+      var v = kitVal(p[1]), shown = v ? ((draw && draw(p[1])) || esc(v)) : '';
+      return '<span class="cm-kit-part"><span class="cm-quiet">' + p[0] + '</span> ' + (v ? shown : (p[2] ? '<span class="cm-kit-red">missing</span>' : '<span class="cm-quiet">none</span>')) + '</span>';
+    }).join('<span class="cm-quiet"> &nbsp;\u00b7&nbsp; </span>');
+  }
   function kitItems(M) {
     var e = M.kit && M.kit.edit, area = e && e.area != null ? e.area : ((M.kit && M.kit.area) || '');
     var swatch = function (s) { var v = kitVal(s); return /^#[0-9A-F]{6}$/i.test(v) ? '<i class="cm-bsw" style="' + brandSw(v) + '"></i> ' + esc(v) : ''; };
@@ -1781,8 +1792,8 @@ document.addEventListener('DOMContentLoaded', function () {
       { k: 'logoLight', l: 'Light logo', ok: !!kitVal('logo-link-light'), show: logo('logo-link-light'), miss: 'Missing · for dark panels' },
       { k: 'phone', l: 'Phone', ok: !!kitVal('business-phone'), show: esc(kitVal('business-phone')), miss: 'Missing' },
       { k: 'website', l: 'Website', ok: !!kitVal('business-website'), show: esc(kitVal('business-website').replace(/^https?:\/\/(www\.)?/i, '')), miss: 'Missing' },
-      { k: 'colours', l: 'Colours', ok: !!kitVal('brand-color-main'), show: swatch('brand-color-main') + (kitVal('brand-color-accent') ? ' &nbsp; ' + swatch('brand-color-accent') : ''), miss: 'Missing', missHtml: kitVal('brand-color-accent') ? '<span class="cm-kit-red">Main colour missing \u00b7</span> ' + (swatch('brand-color-accent') || esc(kitVal('brand-color-accent'))) : '' },   // v1.4.32
-      { k: 'fonts', l: 'Fonts', ok: !!(kitVal('brand-font-heading') && kitVal('brand-font-body')), show: esc(kitVal('brand-font-heading')) + (kitVal('brand-font-body') ? ' / ' + esc(kitVal('brand-font-body')) : ''), miss: 'Missing · heading and body' },
+      { k: 'colours', l: 'Colours', ok: !!kitVal('brand-color-main'), show: kitParts([['Main', 'brand-color-main', true], ['Accent', 'brand-color-accent', false]], swatch), miss: 'Missing' },   // v1.4.33: both, named, always
+      { k: 'fonts', l: 'Fonts', ok: !!(kitVal('brand-font-heading') && kitVal('brand-font-body')), show: kitParts([['Heading', 'brand-font-heading', true], ['Body', 'brand-font-body', true]]), miss: 'Missing' },
       { k: 'area', l: 'Area line', ok: !!area.trim(), show: esc(area), miss: 'Missing', dirty: !!(e && e.area != null && e.area !== ((M.kit && M.kit.area) || '')) },
       { k: 'social', l: 'Social', ok: !!social, optional: true, show: social }   // v1.4.32: empty is a grey dash, not a tick
     ];
@@ -1809,7 +1820,7 @@ document.addEventListener('DOMContentLoaded', function () {
       items.forEach(function (i) {
         var chg = i.dirty || (i.k === 'logo' && M.edit['logo-link'] !== M.orig['logo-link']) || (i.k === 'logoLight' && M.edit['logo-link-light'] !== M.orig['logo-link-light']);
         h += '<div class="cm-kit-row' + (chg ? ' chg' : '') + '">' + (i.ok ? DONE_SVG : i.optional ? OPT_SVG : MISS_SVG) + '<span class="cm-cap">' + esc(i.l) + '</span><span>' +
-             (i.ok ? i.show : i.optional ? '<span class="cm-quiet">None on record \u00b7 optional</span>' : (i.missHtml || '<span class="cm-kit-red">' + esc(i.miss) + '</span>')) + '</span></div>';
+             (i.ok || i.k === 'colours' || i.k === 'fonts' ? i.show : i.optional ? '<span class="cm-quiet">None on record \u00b7 optional</span>' : '<span class="cm-kit-red">' + esc(i.miss) + '</span>') + '</span></div>';
       });
     }
     h += '</section>';
