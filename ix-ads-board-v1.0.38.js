@@ -1,4 +1,11 @@
-// ix-ads-board-v1.0.37.js
+// ix-ads-board-v1.0.38.js
+// v1.0.38 (11 Dec 2026, Ad Maker Build S14c · save rail rollout) — CSS v1.0.31. THE STAGED-CHANGES CARD BECOMES THE ONE
+//   SAVE RAIL. Jeff: the save bar "must be fixed to the bottom, period. always … fix them everywhere"; the small lower-right
+//   card (.ps-ad-savebar) is the look he ruled out on 28 Nov. While anything is staged, the board now ends with
+//   ix-save-rail v1.0.3's bar: gold, full width, fixed to the bottom. Left: how many changes and what they are, on one
+//   line (the full list on hover). Right: Cancel and Save, same ids (#ps-ad-cancelall, #ps-ad-saveall), so the handlers
+//   are unchanged. While saving, the rail shows the step it is on. Needs ix-save-rail-v1.0.3.css on the page (the
+//   Portal manifest gains it in the same PR).
 // v1.0.37 (11 Dec 2026, Ad Maker Build S14b) — CSS v1.0.31. REMOVE AS CURRENT, AND ITS BUTTONS STAY INSIDE THE TILE. Jeff
 //   (11 Dec, on v1.0.36): the link reads "Remove as current"; the first button "Remove", the second "Remove and delete";
 //   the buttons keep to the tile’s width, never overflowing. The box’s buttons now sit one under the other, each the
@@ -333,7 +340,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.37', CSS_VERSION = '1.0.31', FILE = 'ix-ads-board-v' + VERSION + '.js';
+  var VERSION = '1.0.38', CSS_VERSION = '1.0.31', FILE = 'ix-ads-board-v' + VERSION + '.js';
   var SH = ['banner', 'sidebar', 'splash', 'text'];                        // HC-P-PP8-8
   var MAKES = { banner: 1, sidebar: 1, splash: 1, text: 1 };   // v1.0.17 · HC-P-AMS7-2: the shapes Ad Maker makes
   var SHN = { banner: 'Banner', sidebar: 'Sidebar', splash: 'Splash', text: 'Text ad' };
@@ -957,13 +964,17 @@
       var ids = Object.keys(S.staged);
       if (!ids.length && !S.saving) return '';
       var steps = IX ? W.ix.save.steps : W.save.steps;
+      var rail = function (note, title, acts) {   // v1.0.38: the one save rail
+        return '<div class="ix-save-rail ix-own ps-ad-rail" data-ixsr="ab" role="region" aria-label="Save"><div class="ix-sr-row"><div class="ix-sr-note"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + note + '</div><div class="ix-sr-acts">' + acts + '</div></div></div>';
+      };
       if (S.saving) {
-        var st = S.saving;
-        return '<div class="ps-ad-savebar" role="status"><div class="what">' + (ctx.who.staff ? '<b>' + esc(W.save.saving) + '</b><ul class="steps">' + steps.map(function (s, i) { return '<li class="' + (i < st.step ? 'done' : i === st.step ? 'on' : '') + '">' + (i < st.step ? '✓ ' : '') + esc(s) + '</li>'; }).join('') + '</ul>' : '<b>' + esc(W.save.saving) + '</b>') + '</div></div>';
+        var st = S.saving, cur = steps[Math.min(st.step, steps.length - 1)] || '';
+        return rail('<b>' + esc(W.save.saving) + '</b>' + (ctx.who.staff && cur ? ' \u00b7 ' + esc(cur) + ' (' + (Math.min(st.step, steps.length - 1) + 1) + ' of ' + steps.length + ')' : ''), '', '<button type="button" class="ix-sr-btn ix-sr-btn--save" disabled>' + esc(W.save.saving) + '</button>');
       }
       var missing = ids.some(function (id) { return S.staged[id].act === 'back' && !S.staged[id].note; });
-      var list = ids.map(function (id) { var f = findV(id); if (!f) return ''; return '<li>' + esc(fill(W.save.line, { name: f.c.name, shape: SHN[f.sh].toLowerCase(), what: stagedWhat(S.staged[id], f.v).toLowerCase() })) + '</li>'; }).join('');
-      return '<div class="ps-ad-savebar"><div class="what"><b>' + esc(ids.length > 1 ? fill(W.save.n, { n: ids.length }) : W.save.n1) + '</b><ul>' + list + '</ul>' + (missing ? '<div class="ps-ad-need">' + esc(W.save.need) + '</div>' : '') + '</div><button type="button" class="ps-ad-cancel" id="ps-ad-cancelall">' + esc(W.cancel) + '</button><button type="button" class="ix-btn ix-btn--primary" id="ps-ad-saveall"' + (missing ? ' disabled' : '') + '>' + esc(W.save.save) + '</button></div>';
+      var lines = ids.map(function (id) { var f = findV(id); if (!f) return ''; return fill(W.save.line, { name: f.c.name, shape: SHN[f.sh].toLowerCase(), what: stagedWhat(S.staged[id], f.v).toLowerCase() }); }).filter(Boolean);
+      return rail('<b>' + esc(ids.length > 1 ? fill(W.save.n, { n: ids.length }) : W.save.n1) + '</b> \u00b7 ' + esc(lines.join(' \u00b7 ')) + (missing ? ' \u00b7 <span class="is-bad">' + esc(W.save.need) + '</span>' : ''), lines.join('\n'),
+        '<button type="button" class="ix-sr-btn ix-sr-btn--ghost" id="ps-ad-cancelall">' + esc(W.cancel) + '</button><button type="button" class="ix-sr-btn ix-sr-btn--save" id="ps-ad-saveall"' + (missing ? ' disabled' : '') + '>' + esc(W.save.save) + '</button>');
     }
     function render() {
       var y = window.scrollY, act = document.activeElement, keep = act && act.id === 'ps-ad-q' ? { s: act.selectionStart, e: act.selectionEnd } : null;

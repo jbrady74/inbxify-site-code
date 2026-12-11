@@ -1,4 +1,9 @@
-/* ix-forms-v1.0.0.js
+/* ix-forms-v1.0.1.js
+   v1.0.1 (11 Dec 2026, Ad Maker Build S14c · save rail rollout): THE BAR IS THE ONE SAVE RAIL. Jeff: the save bar "must be
+   fixed to the bottom, period. always … fix them everywhere". IxForm.bar() now draws ix-save-rail v1.0.3's bar (gold,
+   full width, fixed to the bottom of the window; needs ix-save-rail-v1.0.3.css on the page) with the class ix-form-rail.
+   Left: what is being edited, the changed count, what is still needed, any error. Right: Reset, Cancel and Save as real
+   buttons. Same data-ixf-reset / data-ixf-cancel / data-ixf-save hooks. The old in-flow .ix-form-bar is no longer drawn.
    ════════════════════════════════════════════════════════════════
    INBXIFY ix series · ONE FORM for every surface (Publisher Portal S14, 24 Nov 2026)
 
@@ -40,7 +45,7 @@
 (function () {
   'use strict';
   if (window.IxForm) return;
-  var VERSION = '1.0.0';
+  var VERSION = '1.0.1';
   var W = { reset: 'Reset', cancel: 'Cancel', save: 'Save', saving: 'Saving…', fieldCancel: 'cancel', changed: '{n} field{s} changed' };   // HC-P-PP14-3
   var COLS = 4;                                                                                                                     // HC-P-PP14-3
 
@@ -104,13 +109,15 @@
   function bar(b) {
     b = b || {};
     var n = b.changed || 0;
-    return '<div class="ix-form-bar"><div class="ix-form-what">' +
-        (b.what ? '<b>' + esc(b.what) + '</b>' : '') + '<span class="ix-form-count">' + esc(changedWords(n)) + '</span>' +
-        (b.need ? '<span class="ix-form-need">' + esc(b.need) + '</span>' : '') +
-        (b.err ? '<span class="ix-form-err" role="alert">' + esc(b.err) + '</span>' : '') + '</div>' +
-      '<button type="button" class="ix-revert ix-form-reset" data-ixf-reset="1"' + (n && !b.saving ? '' : ' disabled') + '>' + esc(b.resetLabel || W.reset) + '</button>' +
-      '<button type="button" class="ix-revert ix-form-cancel" data-ixf-cancel="1"' + (b.saving ? ' disabled' : '') + '>' + esc(b.cancelLabel || W.cancel) + '</button>' +
-      '<button type="button" class="ix-btn ix-btn--primary ix-form-save" data-ixf-save="1"' + (b.canSave && !b.saving ? '' : ' disabled') + '>' + esc(b.saving ? W.saving : (b.saveLabel || W.save)) + '</button></div>';
+    var bits = [];   // v1.0.1: the one save rail
+    if (b.what) bits.push('<b>' + esc(b.what) + '</b>');
+    bits.push('<span class="ix-form-count">' + esc(changedWords(n)) + '</span>');
+    if (b.need) bits.push('<span class="is-bad">' + esc(b.need) + '</span>');
+    if (b.err) bits.push('<span class="is-bad" role="alert">' + esc(b.err) + '</span>');
+    return '<div class="ix-save-rail ix-own ix-form-rail" data-ixsr="ixf" role="region" aria-label="Save"><div class="ix-sr-row"><div class="ix-sr-note">' + bits.join(' \u00b7 ') + '</div><div class="ix-sr-acts">' +
+      '<button type="button" class="ix-sr-btn ix-sr-btn--ghost ix-form-reset" data-ixf-reset="1"' + (n && !b.saving ? '' : ' disabled') + '>' + esc(b.resetLabel || W.reset) + '</button>' +
+      '<button type="button" class="ix-sr-btn ix-sr-btn--ghost ix-form-cancel" data-ixf-cancel="1"' + (b.saving ? ' disabled' : '') + '>' + esc(b.cancelLabel || W.cancel) + '</button>' +
+      '<button type="button" class="ix-sr-btn ix-sr-btn--save ix-form-save" data-ixf-save="1"' + (b.canSave && !b.saving ? '' : ' disabled') + '>' + esc(b.saving ? W.saving : (b.saveLabel || W.save)) + '</button></div></div></div>';
   }
   function wrap(inner, o) { o = o || {}; return '<div class="ix-form ix-own"' + (o.label ? ' role="group" aria-label="' + esc(o.label) + '"' : '') + '>' + inner + '</div>'; }
 

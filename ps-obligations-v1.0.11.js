@@ -1,4 +1,6 @@
-// ps-obligations-v1.0.10.js
+// ps-obligations-v1.0.11.js
+// v1.0.11 (11 Dec 2026, Ad Maker Build S14c · save rail rollout): the sale form's bar is ix-forms v1.0.1's save rail (gold,
+//   fixed to the bottom). refreshSaveBar() finds it by its new class, .ix-form-rail. Nothing else changed.
 // ============================================================
 // INBXIFY · Publisher Portal · the Obligations tab
 //
@@ -153,7 +155,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.10';
+  var VERSION = '1.0.11';
   var WEBS = ['Whole run', 'Weeks in an issue'];                      // v1.0.6 · HC-P-PP11-4
   var ART_PER = [['month', 'each month'], ['sale', 'over the whole sale']];   // v1.0.8 · HC-P-A5-7
   var ART_TYPE = 'Article';                                            // v1.0.10 · HC-S-12 (ix-sales makes them)
@@ -796,7 +798,7 @@
     if (s2) s2.addEventListener('click', function () { if (s2.disabled) return; if (F().mode === 'edit') askEdit(); else doSave(); });
   }
   function refreshSaveBar() {                                          // update the bottom bar without a full re-draw (typing keeps focus)
-    var bar = el.querySelector('.ix-form-bar'); if (!bar) return;
+    var bar = el.querySelector('.ix-form-rail'); if (!bar) return;   // v1.0.11
     var tmp = document.createElement('div'); tmp.innerHTML = barHtml();
     bar.parentNode.replaceChild(tmp.firstChild, bar);
     wireBar();

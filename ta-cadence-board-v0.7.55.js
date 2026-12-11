@@ -1,4 +1,8 @@
-/* ta-cadence-board-v0.7.54.js
+/* ta-cadence-board-v0.7.55.js
+   ── v0.7.55 (11 Dec 2026, Ad Maker Build S14c · save rail rollout) — THE ALLOCATOR'S SAVE BAR IS THE ONE SAVE RAIL ──
+   Jeff: the save bar "must be fixed to the bottom, period. always … fix them everywhere". slateSaveBar() now draws
+   ix-save-rail v1.0.3's bar (gold, full width, fixed to the bottom of the window): "N changes pending" left; Cancel all
+   changes and Save right, as real buttons. Same data-ixcb hooks, same rules for when Save is dimmed. Nothing else changed.
    ── v0.7.54 (11 Dec 2026) — EVERY CHIP GETS ITS ISSUE'S COLOUR ──
    Test 3 failed again on v0.7.53: 126B still showed in 125's colour. The colour map was built only from the plans
    rows have SAVED; 126B's chips come from the edition, not from any row's saved plans, so 126B was missing from the
@@ -2468,7 +2472,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.7.54';
+  var VERSION = '0.7.55';
   var TAG = '[cadence-board v' + VERSION + ']';
 
   var RAIL_PX = 44;           // D-CB-3 — matches the mockup lock
@@ -5564,15 +5568,14 @@
     var n = slateDirtyCount();
     if (!n) return '';
     var wired = allocWired();   /* v0.7.36 */
-    return '<div class="ixcb-savebar ixcb-savebar--foot" role="region" aria-label="Unsaved changes">' +
-             '<span class="ixcb-savebar-t">' + n + ' change' + (n === 1 ? '' : 's') + ' pending</span>' +
-             '<span class="ixcb-savebar-sp"></span>' +
-             '<button type="button" class="ix-revert" data-ixcb="slate-cancel">Cancel all changes</button>' +
-             '<button type="button" class="ix-btn ix-btn--primary" data-ixcb="slate-save"' +
+    return '<div class="ix-save-rail ix-own ixcb-rail" data-ixsr="ixcb" role="region" aria-label="Unsaved changes"><div class="ix-sr-row">' +   /* v0.7.55: the one save rail */
+             '<div class="ix-sr-note"><b class="ixcb-savebar-t">' + n + ' change' + (n === 1 ? '' : 's') + ' pending</b></div><div class="ix-sr-acts">' +
+             '<button type="button" class="ix-sr-btn ix-sr-btn--ghost" data-ixcb="slate-cancel">Cancel all changes</button>' +
+             '<button type="button" class="ix-sr-btn ix-sr-btn--save" data-ixcb="slate-save"' +
                (wired && !S.slateSaving ? '' : ' disabled') +
                (wired ? '' : ' title="TA_CONFIG.contentUrl (ix-content) is not configured, so nothing can be written yet."') +
                '>' + (S.slateSaving ? 'Saving\u2026' : 'Save') + '</button>' +
-           '</div>';
+           '</div></div></div>';
   }
 
   /* ── Delete confirm ──
