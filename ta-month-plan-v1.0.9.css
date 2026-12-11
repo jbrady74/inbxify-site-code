@@ -1,4 +1,5 @@
-/* ta-month-plan-v1.0.8.css */
+/* ta-month-plan-v1.0.9.css */
+/* v1.0.9 (11 Dec 2026, Month Plan S2): the Make box in a "Not made yet" column (date, Make button, one line) and the Shell status tag. Everything else is v1.0.8. */
 /* v1.0.6 (11 Dec 2026, Month Plan S1g): Splash, Sponsors and Lists as sections of their own under the banners, each a
    grid with the same edition columns; a small edition code heads every cell; the splash is a phone-shaped picture
    (9:16) beside its name. Everything else is v1.0.5. */
@@ -198,3 +199,13 @@ body.ta-mp-dragging, body.ta-mp-dragging * { cursor: grabbing !important; user-s
 .ta-mp-oc .cap .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ta-mp-oc .tag.is-acc { color: var(--ix-ok); }
 .ta-mp-oc .tag.is-wt { color: var(--ix-warn); }
+
+/* ── v1.0.9 · Month Plan S2 ── */
+.ta-mp-ed .st.is-sh { background: var(--ix-blue-glow); color: var(--ix-blue-deep); }
+.ta-mp-make { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.ta-mp-mk-l { font-size: var(--ix-fs-small); font-weight: 600; color: var(--ix-text-mid); }
+.ta-mp-mk-d { width: 100%; height: var(--ix-ctl-h); box-sizing: border-box; padding: 0 10px; border: 1px solid var(--ix-border-input); border-radius: var(--ix-radius-sharp);
+  font: var(--ix-fs-body) var(--ix-font-body); color: var(--ix-text-dark); background: var(--ix-surface); }
+.ta-mp-mk-d:focus { outline: none; border-color: var(--ix-blue); box-shadow: 0 0 0 3px var(--ix-blue-ghost); }
+.ta-mp-mk-b { width: 100%; }
+.ta-mp-mk-p { margin: 0; font-size: var(--ix-fs-small); line-height: 1.45; color: var(--ix-text-light); }

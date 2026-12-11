@@ -1,6 +1,20 @@
-/* ta-month-plan-v1.0.8.js
+/* ta-month-plan-v1.0.9.js
    ════════════════════════════════════════════════════════════════
    INBXIFY · TA Studio · the Month Plan: proof that every obligation of the month is met
+
+   v1.0.9 (11 Dec 2026, Month Plan S2; Jeff's rulings of 11 Dec, claude/Month-Plan-S2-Clone-Scoping-v0_2.md):
+     · WHICH EDITIONS AN ISSUE HAS comes from the title's new TITLES-ADMIN field Editions per Issue (ix-issue-data
+       v1.0.243 /plans title.editionsPerIssue), not from the letters the title's past plans used (retires HC-P-MP1-12).
+       A missing edition shows as "Not made yet". When the field is empty, no missing edition is shown and a line at
+       the top says why. An edition beyond the count that exists anyway still shows.
+     · MAKE 128B (ruling 5): a "Not made yet" column has a date (suggested a week after the edition before) and a
+       Make button. It makes an empty plan from the Default Layout through ix-content POST /nl-blocks/hydrate, the
+       route Pub Plans' + Add PubPlan uses, then reads the month again. It only makes the shell; banners are then
+       placed here as in any edition.
+     · SHELLS: an edition that is a shell (/plans shell) says "Shell" where its status shows, and its foot says
+       "fill from 127A on Pub Plans". Fill lives only on Pub Plans (ruling 6); this page has no Fill button.
+     HARDCODING: HC-P-MP2-1 and HC-P-MP2-2 as Print Issues (letters A, B, C… up to the count; next date a week later);
+     HC-P-MP2-7 the words. Companion: ta-month-plan-v1.0.9.css.
 
    v1.0.8 (11 Dec 2026, Month Plan S1i; Jeff, voice: the Month Plan's rows should match the IPP's layout elements):
      · OTHER CONTENT ORDER: Events first (every edition has them), then Real Estate, then The Find.
@@ -150,7 +164,7 @@
 (function () {
   'use strict';
   if (window.TaMonthPlan) return;
-  var VERSION = '1.0.8', FILE = 'ta-month-plan-v' + VERSION + '.js';
+  var VERSION = '1.0.9', FILE = 'ta-month-plan-v' + VERSION + '.js';
   var TAB = 'monthplan';                                                     // HC-P-MP1-1
   var MOUNT_ID = 'ta-mp-mount';
   var BANNER = 'banner';                                                     // HC-P-MP1-3
@@ -174,7 +188,10 @@
     readList: 'Reading this title\u2019s PubPlans',                                  // HC-P-MP1-14
     readEd: function (p, n, of) { return 'Reading ' + codeOf(p) + ' \u00b7 ' + (n + 1) + ' of ' + of + ' editions'; },
     readSales: 'Reading what was sold',
-    notSet: function (k) { return 'TA_CONFIG.' + k + ' is not set on this page, so the Month Plan cannot read it.'; }
+    notSet: function (k) { return 'TA_CONFIG.' + k + ' is not set on this page, so the Month Plan cannot read it.'; },
+    noEPI: 'Editions per Issue is not set for this title (TITLES-ADMIN collection), so editions not made yet are not shown.',   // v1.0.9
+    make: function (c) { return 'Make ' + c; }, makeLine: 'An empty plan from the Default Layout. Its banners can then be placed here.',   // v1.0.9
+    shell: 'Shell', fillFrom: function (c) { return 'fill from ' + c + ' on Pub Plans'; }   // v1.0.9
   };
 
   // ── state ──────────────────────────────────────────────────
@@ -232,12 +249,13 @@
     ]).then(function (two) {
       var j = two[0], al = two[1];
       if (j.ok !== true) throw new Error('The plan list could not be read: ' + (j.error || 'no answer'));
-      return { plans: j.plans || [], allocs: al.ok === true ? (al.rows || []).filter(function (x) { return !x.removed; }) : [],
+      return { plans: j.plans || [], ePI: j.title && Number.isInteger(Number(j.title.editionsPerIssue)) && j.title.editionsPerIssue ? Number(j.title.editionsPerIssue) : null, allocs: al.ok === true ? (al.rows || []).filter(function (x) { return !x.removed; }) : [],
                allocErr: al.ok === true ? '' : 'The print items could not be read: ' + (al.error || 'no answer') + '.' };
     });
     return listP.then(function (L) {
       if (seq !== S.seq) return;
       S.list = L; S.allocs = L.allocs; if (L.allocErr) S.errors.push(L.allocErr);
+      S.ePI = L.ePI; if (!S.ePI) S.errors.push(W.noEPI);   // v1.0.9
       var plans = L.plans;
       var issueMonth = issueMonths(plans);                                  // v1.0.1 the whole issue in one month
       plans.forEach(function (p) { var n = issueNo(p); p._month = (n && issueMonth[n]) || ym(p.date); });
@@ -358,22 +376,52 @@
   function codeOf(p) { var b = boardOf(p), n = String((b && b.plan && b.plan.name) || p.name || ''); var m = /(\d+[A-Z]?)\s*$/.exec(n); return m ? m[1] : n; }
   function issueOf(p) { var n = issueNo(p); if (n) return n; var b = boardOf(p); return b && b.plan && b.plan.issueNumber ? String(b.plan.issueNumber) : ''; }   // one rule for grouping and months
   function realPlans() { return S.plans.filter(function (p) { return !p.placeholder; }); }
-  // v1.0.1 — an edition the title's pattern has but this issue does not yet (e.g. 126B before it is cloned) shows as a
-  // placeholder column. The pattern is the edition letters the title's plans use (HC-P-MP1-12).
+  // v1.0.1 — an edition the title has but this issue does not yet (e.g. 126B) shows as a placeholder column.
+  // v1.0.9 — how many editions an issue has comes from Editions per Issue (S.ePI), letters A, B, C… (HC-P-MP2-1);
+  // an edition that exists beyond the count still shows. No count: nothing is added (nothing is guessed).
+  var LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
   function addPlaceholders(all) {
-    var letters = []; all.forEach(function (p) { var m = /\d+\s*([A-Za-z])\s*$/.exec(String(p.name || '')); if (m && letters.indexOf(m[1].toUpperCase()) < 0) letters.push(m[1].toUpperCase()); });
-    letters.sort(); if (letters.length < 2) return;
+    if (!S.ePI) return;
     var out = [], issues = [];
     S.plans.forEach(function (p) { var n = issueNo(p); if (issues.indexOf(n) < 0) issues.push(n); });
     issues.forEach(function (n) {
       var mine = S.plans.filter(function (p) { return issueNo(p) === n; });
       var base = String(mine[0].name || '').replace(/\s*[A-Za-z]\s*$/, '');
+      var letters = LETTERS.slice(0, S.ePI).split('');
+      mine.forEach(function (p) { var m = /([A-Za-z])\s*$/.exec(String(p.name)); var L = m ? m[1].toUpperCase() : 'A'; if (letters.indexOf(L) < 0) letters.push(L); });
+      letters.sort();
       letters.forEach(function (L) {
-        var hit = mine.filter(function (p) { return /([A-Za-z])\s*$/.exec(String(p.name))[1].toUpperCase() === L; })[0];
-        out.push(hit || { id: 'ph-' + n + L, name: base + L, placeholder: true, date: '' });
+        var hit = mine.filter(function (p) { var m = /([A-Za-z])\s*$/.exec(String(p.name)); return (m ? m[1].toUpperCase() : 'A') === L; })[0];
+        out.push(hit || { id: 'ph-' + n + L, name: base + L, letter: L, placeholder: true, date: '' });
       });
     });
     S.plans = out;
+  }
+  // v1.0.9 — the date suggested for a missing edition: a week after the edition before it (HC-P-MP2-2).
+  function phDate(p) {
+    var i = S.plans.indexOf(p), prev = null;
+    for (var k = i - 1; k >= 0; k--) if (issueNo(S.plans[k]) === issueNo(p) && S.plans[k].date) { prev = S.plans[k]; break; }
+    var m = prev && /^(\d{4})-(\d{2})-(\d{2})/.exec(String(prev.date));
+    return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + 7 * (i - S.plans.indexOf(prev)))).toISOString().slice(0, 10) : '';
+  }
+  // v1.0.9 — Make: an empty plan from the Default Layout (ix-content /nl-blocks/hydrate), then the month read again.
+  function makeEdition(phId) {
+    if (S.saving) return;
+    var p = S.plans.filter(function (x) { return x.id === phId; })[0]; if (!p) return;
+    var inp = document.querySelector('[data-mp-mkdate="' + phId + '"]'), date = inp ? inp.value : '';
+    var code = codeOf(p), L = p.letter || (/([A-Za-z])\s*$/.exec(code) || [0, 'A'])[1].toUpperCase();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { S.message = { kind: 'err', text: 'Give ' + code + ' its publication date first.' }; draw(); return; }
+    S.saving = true; S.message = null; draw();
+    var work = postSigned(url('contentUrl') + '/nl-blocks/hydrate', { taId: taId(), issueName: p.name, issueNumber: Number(issueNo(p)), issueLabel: code, edition: '', publicationDate: date, editionLetter: L }, 'Make ' + code)
+      .then(function (j) {
+        var fd = j.fieldData || {};
+        if (j.ok === false || !fd.name) throw new Error(String(j.error || 'ix-content made nothing').replace(/\.+\s*$/, ''));
+        if (String(fd.name).trim() !== p.name || String(fd['issue-number-display'] || '').trim() !== code) throw new Error('ix-content stored "' + fd.name + '" (' + fd['issue-number-display'] + '), not ' + p.name + '. Check it on Pub Plans');
+        return loadAll(true, true).then(function () { S.message = { kind: 'ok', text: p.name + ' made from the Default Layout. Its banners can be placed now.' }; });
+      })
+      .catch(function (e) { S.message = { kind: 'err', text: p.name + ' was not made: ' + ((e && e.message) || e) + '.' }; });
+    var blur = window.IxSave && typeof IxSave.blur === 'function' ? function (w) { return IxSave.blur(function () { return w; }); } : function (w) { return w; };
+    return blur(work).then(function () { S.saving = false; draw(); });
   }
   function lockedOf(p) { if (p.placeholder) return true; var b = boardOf(p); return !!(b && b.plan && b.plan.locked); }
   function bannerSlots(p) {
@@ -487,7 +535,7 @@
   function info() {
     return { file: FILE, version: VERSION, title: W.title,
       blurb: 'Proof that every obligation of the month is met. Sales: inbxify proposes an edition for each open banner send; Accept writes it into that PubPlan and marks the send Assigned. Print: every print item of the month shows whether it is placed, hidden or not decided. Everything else is done in the IPP.',
-      scenarios: [], companions: 'ta-month-plan-v1.0.8.css · ix-header v1.1.0 · pathways: ix-issue-data /plans and /plan-board (TA_CONFIG.planList), ix-sales /revenue and /obligations/place (TA_CONFIG.salesUrl), ix-content /allocations and /nl-blocks/batch (TA_CONFIG.contentUrl) · ipp-revenue v1.10.7 asks before an accepted send is removed · ix-sales v1.3.55 records Mark on a sent edition as Fulfilled' };
+      scenarios: [], companions: 'ta-month-plan-v1.0.9.css · ix-header v1.1.0 · pathways: ix-issue-data /plans and /plan-board (TA_CONFIG.planList), ix-sales /revenue and /obligations/place (TA_CONFIG.salesUrl), ix-content /allocations and /nl-blocks/batch (TA_CONFIG.contentUrl) · ipp-revenue v1.10.7 asks before an accepted send is removed · ix-sales v1.3.55 records Mark on a sent edition as Fulfilled' };
   }
   function draw() {
     var m = mount(); if (!m) return;
@@ -632,16 +680,21 @@
     var rows = 0; S.plans.forEach(function (p) { rows = Math.max(rows, bannerSlots(p).length); });
     var cols = S.plans.map(function (p) {
       if (p.placeholder) return '<div class="ta-mp-col is-ph"><div class="ta-mp-ed"><div class="r1"><span class="code">' + esc(codeOf(p)) + '</span><span class="lk is-ph">Not made yet</span></div>' +
-        '<div class="dt">Clone ' + esc(codeOf(S.plans.filter(function (x) { return issueNo(x) === issueNo(p) && !x.placeholder; })[0] || p)) + ' on Pub Plans to make it</div><div class="fill"><i></i></div><div class="ft">No PubPlan yet</div></div>' +
-        '<div class="ta-mp-cells"><div class="ta-mp-phbody">Sends due this month can be proposed here once ' + esc(codeOf(p)) + ' exists.</div></div></div>';
+        '<div class="dt">No PubPlan yet</div><div class="fill"><i></i></div><div class="ft">Make it below</div></div>' +
+        '<div class="ta-mp-cells"><div class="ta-mp-phbody ta-mp-make">' +                                       // v1.0.9 Make
+          '<label class="ta-mp-mk-l" for="mk-' + esc(p.id) + '">Date</label>' +
+          '<input type="date" id="mk-' + esc(p.id) + '" class="ta-mp-mk-d" data-mp-mkdate="' + esc(p.id) + '" value="' + esc(phDate(p)) + '">' +
+          '<button type="button" class="ix-btn ix-btn--primary ta-mp-mk-b" data-mp-make="' + esc(p.id) + '"' + (S.saving ? ' disabled' : '') + '>' + esc(W.make(codeOf(p))) + '</button>' +
+          '<p class="ta-mp-mk-p">' + esc(W.makeLine) + '</p></div></div></div>';
       var slots = bannerSlots(p), locked = lockedOf(p);
       var filled = slots.filter(function (s) { return s.asset && s.asset.id; }).length;
       var prop = slots.filter(function (s) { return bySlot[s.id]; }).length;
       var head = '<div class="ta-mp-ed">' +
-        '<div class="r1"><span class="code">' + esc(codeOf(p)) + '</span>' + (locked ? '<span class="lk">' + W.locked + '</span>' : '<span class="st">' + esc(p.planningStatus || '') + '</span>') + '</div>' +
+        '<div class="r1"><span class="code">' + esc(codeOf(p)) + '</span>' + (locked ? '<span class="lk">' + W.locked + '</span>' : p.shell ? '<span class="st is-sh">' + W.shell + '</span>' : '<span class="st">' + esc(p.planningStatus || '') + '</span>') + '</div>' +   // v1.0.9 shell
         '<div class="dt">' + esc(dayLine(p.date)) + (sendOf(p) ? ' · sends ' + esc(dayLine(sendOf(p))) : '') + '</div>' +
         '<div class="fill">' + slots.map(function (s) { return '<i class="' + (s.asset && s.asset.id ? 'f' : bySlot[s.id] ? 'p' : '') + '"></i>'; }).join('') + '</div>' +
-        '<div class="ft">' + filled + ' of ' + slots.length + ' filled' + (prop ? ' · ' + prop + ' proposed' : '') + '</div></div>';
+        '<div class="ft">' + filled + ' of ' + slots.length + ' filled' + (prop ? ' · ' + prop + ' proposed' : '') +
+          (p.shell && p.fill && p.fill.from ? ' · ' + esc(W.fillFrom(String(p.fill.from).replace(/^.*?(\d+[A-Z]?)$/, '$1'))) : '') + '</div></div>';   // v1.0.9
       var cells = '';
       for (var i = 0; i < rows; i++) {
         var s = slots[i];
@@ -880,6 +933,7 @@
       if ((el = e.target.closest('[data-mp-mark]'))) { mark([el.getAttribute('data-mp-mark')]); return; }
       if (e.target.closest('[data-mp-mark-all]')) { mark(Object.keys(running())); return; }
       if (e.target.closest('[data-mp-refresh]')) { loadAll(true, true); return; }
+      if ((el = e.target.closest('[data-mp-make]'))) { makeEdition(el.getAttribute('data-mp-make')); return; }   // v1.0.9
     });
     document.addEventListener('pointermove', dragMove);
     document.addEventListener('pointerup', function () { dragEnd(false); });

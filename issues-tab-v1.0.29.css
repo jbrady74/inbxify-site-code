@@ -1,4 +1,5 @@
-/* issues-tab-v1.0.28.css */
+/* issues-tab-v1.0.29.css */
+/* v1.0.29 (11 Dec 2026, Month Plan S2): the Shell tag, a greyed ⋯ menu item with its reason, the ⋯ menu on On Deck, and the Fill from A window (three equal cards). Tokens only. Everything else is v1.0.28. */
 /* v1.0.28 (25 Nov 2026, TA Reskin S4b): the section headings (In Planning, Archive) are semibold, --ix-fw-section. Everything else is v1.0.27. */
 /* ============================================================
    INBXIFY · TA Studio · PUB PLANS (issues-tab) · THE PORTAL LOOK
@@ -769,3 +770,50 @@ a.it-od-code:hover { text-decoration: underline; }
 }
 .ppm-report-ok:hover { background: color-mix(in srgb, var(--ix-text-invert) 14%, transparent); }
 @media (prefers-reduced-motion: reduce) { .ppm-backdrop, .ppm-modal, .ppm-success-banner { animation: none; } }
+
+/* ── v1.0.29 · Month Plan S2: Shell tag, Fill from A ─────────────────────────────────────────────────────────── */
+/* "Shell · 3 banners placed": the clone tag's place and shape, in blue */
+.it-shtag {
+  position: absolute;
+  top: -9px;
+  left: var(--ix-sp-16);
+  z-index: 1;
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: var(--ix-radius-pill);
+  background: var(--ix-blue-glow);
+  color: var(--ix-blue-deep);
+  border: 1px solid var(--ix-blue-light);
+  font-size: var(--ix-fs-label);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.it-od-row { position: relative; }
+.it-od-top .it-menu-btn { color: var(--ix-text-invert); }
+.it-od-top .it-menu-btn:hover,
+.it-od-top .it-menu-btn[aria-expanded="true"] { color: var(--ix-text-invert); background: rgba(255, 255, 255, 0.16); }
+.it-menu-item[disabled] { color: var(--ix-text-light); cursor: default; }
+.it-menu-item[disabled]:hover { background: none; }
+.it-menu-why { display: block; max-width: 260px; padding: 0 10px var(--ix-sp-8); font-size: var(--ix-fs-small); line-height: 1.4; color: var(--ix-text-light); white-space: normal; }
+
+/* The Fill window: three equal cards, one height */
+.ppm-modal.it-fill-modal { max-width: 1040px; }
+.it-fill-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--ix-sp-16); }
+.it-fill-card { display: flex; flex-direction: column; gap: 0; padding: var(--ix-sp-16); border: 1px solid var(--ix-border); border-radius: var(--ix-radius-sm); background: var(--ix-surface); }
+.it-fill-card--copy { background: var(--ix-salmon-ghost); border-color: var(--ix-salmon-soft); }
+.it-fill-card--empty { border-style: dashed; }
+.it-fill-h { font-size: var(--ix-fs-label); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ix-text-mid); }
+.it-fill-card--keep .it-fill-h { color: var(--ix-ok-deep); }
+.it-fill-card--copy .it-fill-h { color: var(--ix-salmon-ink); }
+.it-fill-sub { margin: 4px 0 6px; min-height: 34px; font-size: var(--ix-fs-small); line-height: 1.4; color: var(--ix-text-light); }
+.it-fill-row { display: flex; justify-content: space-between; align-items: center; gap: var(--ix-sp-12); height: 32px; padding: 0; margin: 0; line-height: 1.2; border-bottom: 1px solid var(--ix-border-soft); font-size: var(--ix-fs-body); }
+.it-fill-row:last-of-type { border-bottom: 0; }
+.it-fill-k { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ix-text-dark); }
+.it-fill-v { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--ix-fs-small); color: var(--ix-text-light); }
+.it-fill-none { font-size: var(--ix-fs-body); color: var(--ix-text-light); }
+.it-fill-foot { margin-top: auto; padding-top: var(--ix-sp-12); font-size: var(--ix-fs-small); line-height: 1.4; color: var(--ix-text-light); }
+.it-fill-wait { display: flex; align-items: center; justify-content: center; gap: var(--ix-sp-12); min-height: 240px; font-size: var(--ix-fs-row); color: var(--ix-text-mid); }
+.it-fill-spin { width: 28px; height: 28px; border: 3px solid var(--ix-border); border-top-color: var(--ix-blue); border-radius: 50%; animation: itFillSpin 0.9s linear infinite; }
+@keyframes itFillSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .it-fill-spin { animation: none; } }
+.it-fill-zips .ppm-input { max-width: 360px; }

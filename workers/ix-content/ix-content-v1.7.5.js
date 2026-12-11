@@ -1,3 +1,18 @@
+// ix-content-v1.7.5.js
+//
+// v1.7.5 (11 Dec 2026, Month Plan S2) — FILL AN EDITION FROM ITS FIRST EDITION.
+//   Ruled (Jeff, 11 Dec; claude/Month-Plan-S2-Clone-Scoping-v0_2.md): a print import makes every edition of an issue as
+//   a shell; the Month Plan places banners in it; then Pub Plans fills it from the issue's first edition, once.
+//     POST /nl-blocks/fill { taId, sourcePubplanId, targetPubplanId, sendZipCodes?, dryRun? }   nl_blocks.hydrate (staff)
+//   The merge (what is copied, what of the edition is kept, what goes) is ix-issue-data v1.0.243 /clone-rows&fill=1.
+//   This route writes it in ONE D1 transaction: A's rows created, the edition's kept rows (its banners, articles and
+//   their sponsors) moved to their new places, its other rows deleted, each touched row guarded by its version. The
+//   edition keeps its PUBLICATION PLAN and its NEWSLETTER, so the Month Plan's sends stay recorded against it. Then the
+//   NEWSLETTER fields (words, send time, splash unless the edition had its own, what to confirm, zip codes) and the
+//   plan's design-json (stamped filledFrom) go to Webflow. dryRun answers the report only. Answers 207 with the reason
+//   when the rows went in but a Webflow write did not. Refused (409) on the "webflow" save path for NL-BLOCKS.
+//   HARDCODING: none new here (the rules are ix-issue-data's HC-P-MP2-3, -4, -6).
+//
 // ix-content-v1.7.4.js
 //
 // v1.7.4 (5 Dec 2026, IPP Words Redesign S1) — THE NEWSLETTER WORDS GET STANDING INSTRUCTIONS.
@@ -456,7 +471,7 @@
 //   (HOME_TABLES, code: a table name is how code reaches D1); HC-P-CH3-2 batch size cap 50 ops (BATCH_MAX);
 //   HC-P-CH3-3 burst 429 wait cap 20 s (DEFAULTS.burst). Field slugs and create defaults live in KV, not code.
 
-const VERSION = '1.7.4';
+const VERSION = '1.7.5';
 const WF = 'https://api.webflow.com/v2';                         // HC-P-CH1-8
 const PAGE = 100;                                                // HC-P-CH1-8 · Webflow lists at most 100 a request
 const KV_KEYS = {                                                // HC-P-CH1-7
@@ -542,6 +557,11 @@ export default {
       if (p === '/nl-blocks/delete-plan' && m === 'POST') {                                // v1.3.1
         if (origin && !allowed.includes(origin)) return json({ ok: false, error: 'This origin may not call ix-content.' }, 403, cors);
         const out = await deletePlanRoute(request, env, ctx);
+        return json(out.body, out.status, cors);
+      }
+      if (p === '/nl-blocks/fill' && m === 'POST') {                                       // v1.7.5
+        if (origin && !allowed.includes(origin)) return json({ ok: false, error: 'This origin may not call ix-content.' }, 403, cors);
+        const out = await fillRoute(request, env, ctx);
         return json(out.body, out.status, cors);
       }
       if ((p === '/nl-blocks/hydrate' || p === '/nl-blocks/clone') && m === 'POST') {                          // v1.2.0
@@ -2738,6 +2758,123 @@ async function refreshPlan(db, env, cfg, pacer, sch, y, taId, body, by, hx) {
   return { status: ok ? 200 : 207, body: { ok, op: 'refresh', pubplanId: planId, created: made.results.length, deleted: deleted.length, rows: made.results, published: made.published,
     ...(kept.length ? { error: 'The new blocks are in place, but ' + kept.length + ' old block(s) could not be deleted. Open the plan and check its slots.', kept } : {}),
     meta: { version: VERSION, by, source: 'webflow, then d1', releaseCheck: gate.meta, ...pacer.meta() } } };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────────────────
+// FILL AN EDITION FROM ITS FIRST EDITION (v1.7.5, Month Plan S2) — POST /nl-blocks/fill
+//   { taId, sourcePubplanId (A), targetPubplanId (B), sendZipCodes?, dryRun? }
+//   B is a shell (made at print import or by Make on the Month Plan). The merge comes from ix-issue-data
+//   /clone-rows&fill=1; this route writes it. B keeps its PUBLICATION PLAN and its NEWSLETTER (the Month Plan's sends in
+//   ix-sales are recorded against that NEWSLETTER). One D1 transaction: A's rows made, B's kept rows moved, B's other
+//   rows deleted, every touched B row guarded by its version. Then B's NEWSLETTER fields (and zip codes) and the plan's
+//   design-json (stamped filledFrom) go to Webflow. dryRun: the report only, nothing written.
+// ─────────────────────────────────────────────────────────────────────────────────────────
+async function fillRoute(request, env, ctx) {
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== 'object') return { status: 400, body: { ok: false, error: 'The body must be JSON.' } };
+  const taId = String(body.taId || ''), A = String(body.sourcePubplanId || ''), Bp = String(body.targetPubplanId || '');
+  if (!ID24.test(taId)) return { status: 400, body: { ok: false, error: 'taId (a TITLES-ADMIN id) is required.' } };
+  if (!ID24.test(A)) return { status: 400, body: { ok: false, error: 'sourcePubplanId (the first edition) is required.' } };
+  if (!ID24.test(Bp)) return { status: 400, body: { ok: false, error: 'targetPubplanId (the edition to fill) is required.' } };
+  const dryRun = body.dryRun === true;
+  const gate = await permit(env, request, 'nl_blocks.hydrate', null);
+  if (!gate.ok) return { status: gate.status, body: { ok: false, error: gate.why } };
+  const by = gate.who.email || gate.who.memberId;
+  const db = needDb(env);
+  const cfg = await loadConfig(env);
+  const y = hydrateCfg(homeCfg(cfg, 'nl_blocks'));
+  const T = cfg.s.tenancy, planCid = T.plans, nlCid = y.newsletterCollectionId, pf = y.planFields, nf = y.nlFields, rf = y.rowFields;
+  const meta = extra => ({ version: VERSION, by, ...(extra || {}) });
+  if (savePathOf(cfg, 'nl_blocks') !== 'd1') return { status: 409, body: { ok: false, error: 'Fill writes NL-BLOCKS through D1, and NL-BLOCKS is on the "webflow" save path. Nothing was filled.', meta: meta() } };
+  if ((await titleOfPlan(db, cfg, Bp)) !== taId || (await titleOfPlan(db, cfg, A)) !== taId)
+    return { status: 403, body: { ok: false, error: 'Both plans must belong to this title. Nothing was filled.', meta: meta() } };
+  const prow = await db.prepare('SELECT field_data FROM copy_items WHERE collection_id=? AND item_id=?').bind(planCid, Bp).first();
+  const pfd = prow ? JSON.parse(prow.field_data || '{}') : {};
+  const name = String(pfd[pf.name] || pfd.name || '').trim(), day = dayOf(pfd[pf.publicationDate]);
+  const nlId = String(pfd[pf.newsletterItemId] || '').trim();
+  if (!name || !day) return { status: 409, body: { ok: false, error: 'The edition to fill has no name or no publication date in the copy. Nothing was filled.', meta: meta() } };
+  if (!ID24.test(nlId)) return { status: 409, body: { ok: false, error: name + ' has no NEWSLETTER (PUBLICATION PLAN ' + pf.newsletterItemId + ' is empty). Nothing was filled.', meta: meta() } };
+
+  const r = await issueData(env, cfg, '/clone-rows?sourcePlanId=' + A + '&newName=' + encodeURIComponent(name) + '&newDate=' + day +
+    '&newPlanId=' + Bp + '&newNlId=' + nlId + '&edition=1&fill=1', { timeoutMs: 60000 });
+  const fo = r.data || {};
+  if (r.status === 409 || r.status === 404 || r.status === 400) return { status: r.status, body: { ok: false, error: fo.error || 'ix-issue-data refused the fill.', meta: meta() } };
+  if (r.status !== 200 || !fo.ok) return { status: 502, body: { ok: false, error: 'ix-issue-data /clone-rows refused (' + r.status + '): ' + (fo.error || r.text.slice(0, 200)) + ' Nothing was filled.', meta: meta() } };
+  const summary = { source: fo.sourcePlan || null, target: fo.target || null, createCount: fo.createCount || 0, keepCount: (fo.keep || []).length,
+    deleteCount: (fo.del || []).length, pendingCount: fo.pendingCount || 0, report: fo.report || null, dropped: fo.dropped || [], undated: fo.undated || [],
+    nlCarried: fo.nlCarried || [], nlPending: fo.nlPending || [] };
+  if (dryRun) return { status: 200, body: { ok: true, mode: 'fill', dryRun: true, ...summary, meta: meta() } };
+
+  const pacer = new Pacer(env, cfg.s, { burst: true, maxCalls: 60 });
+  const sch = await homeSchema(pacer, cfg, 'nl_blocks', true);
+  const pub = await publisherOfTitle(db, cfg, taId);
+  let batch;
+  try { batch = JSON.parse(JSON.parse('"' + fo.batchLiteral + '"')); } catch (e) { return { status: 502, body: { ok: false, error: 'The fill batch from ix-issue-data could not be read. Nothing was filled.', meta: meta() } }; }
+  const rawRows = (batch.ops || []).map(o => { const b = typeof o.body === 'string' ? JSON.parse(o.body) : (o.body || {}); return b.fieldData || {}; });
+
+  // B as D1 holds it now. Every B row must be either kept or deleted by the merge: anything else means B changed.
+  const have = await readHomeRows(db, 'nl_blocks', 'WHERE t.plan_id=? AND t.is_archived=0', [Bp]);
+  const find = id => have.find(x => x.id === id || (x.wf_id && x.wf_id === id)) || null;
+  const keepRows = [], delRows = [], seen = new Set();
+  for (const k of (fo.keep || [])) {
+    const b = find(String(k.id)); if (!b) return { status: 409, body: { ok: false, error: name + ' changed while the fill was worked out (a kept row is gone). Reload Pub Plans and try again. Nothing was filled.', meta: meta() } };
+    keepRows.push({ b, k }); seen.add(b.id);
+  }
+  for (const id of (fo.del || [])) {
+    const b = find(String(id)); if (!b) continue;                       // already gone: nothing to delete
+    delRows.push(b); seen.add(b.id);
+  }
+  const unknown = have.filter(x => !seen.has(x.id));
+  if (unknown.length) return { status: 409, body: { ok: false, error: name + ' changed while the fill was worked out (' + unknown.length + ' row(s) not accounted for). Reload Pub Plans and try again. Nothing was filled.', meta: meta() } };
+
+  const now = iso(), extra = [];
+  for (const { b, k } of keepRows) {
+    const fields = { ...b.fields, [sch.h.positionField]: Number(k.position), [rf.name]: String(k.name), [rf.slotKey]: String(k.slotKey) };
+    const row = d1Row(sch, b.id, fields, { title: b.title_admin_id, publisher: b.publisher_id }, { draft: b.is_draft, archived: b.is_archived, wfUpdated: b.wf_updated }, b.created_at);
+    row.wf_id = b.wf_id || null;
+    const s = storeHomeStmts(db, 'nl_blocks', row, b, by, 'fill-keep', now);
+    extra.push(guardStmt(db, 'nl_blocks', b.id, b.version));
+    if (s.changed) extra.push(...s.stmts, outboxStmt(db, 'nl_blocks', b.id, b.wf_id || null, now));
+  }
+  for (const b of delRows) extra.push(guardStmt(db, 'nl_blocks', b.id, b.version), ...homeDeleteStmts(db, 'nl_blocks', b, by, 'fill-delete', now), outboxStmt(db, 'nl_blocks', b.id, b.wf_id || null, now));
+  const undo = { rows: [], nlId: null, planId: null };
+  const hx = { ctx, d1first: true, taId, pub };
+  try { await createRowsD1(db, cfg, sch, rawRows, by, 'fill', undo, hx, extra); }
+  catch (e) {
+    return { status: isGuardTrip(e) ? 409 : ((e && e.status) || 502), body: { ok: false, mode: 'fill',
+      error: isGuardTrip(e) ? name + ' changed while it was being filled. Nothing was filled. Reload Pub Plans and try again.' : 'Nothing was filled: ' + ((e && e.message) || e), meta: meta({ savePath: 'd1' }) } };
+  }
+  queueDrain(env, ctx, cfg, 'fill · ' + by);
+
+  // The NEWSLETTER and the plan, in Webflow (the master for both). The rows are already in.
+  const problems = [];
+  try {
+    const nlFields = fo.nlFieldDataJson ? JSON.parse(fo.nlFieldDataJson) : {};
+    if (body.sendZipCodes != null && nf.sendZipCodes) nlFields[nf.sendZipCodes] = String(body.sendZipCodes);
+    if (Object.keys(nlFields).length) {
+      const n3 = await pacer.call('/collections/' + nlCid + '/items/' + nlId, { method: 'PATCH', body: { fieldData: nlFields } });
+      await publishItems(pacer, nlCid, [nlId]);
+      if (n3.data && n3.data.id) await copyStoreItem(db, pacer, cfg, nlCid, n3.data);
+    }
+  } catch (e) { problems.push('The rows are in, but ' + name + '\'s NEWSLETTER fields (words, send time, splash, zip codes and what to confirm) were not written: ' + e.message + '. Fill them on the IPP Words and Send Setup tabs.'); }
+  try {
+    if (fo.planDesignJson) {
+      const p3 = await pacer.call('/collections/' + planCid + '/items/' + Bp, { method: 'PATCH', body: { fieldData: { [pf.designJson]: String(fo.planDesignJson) } } });
+      await publishItems(pacer, planCid, [Bp]);
+      if (p3.data && p3.data.id) await copyStoreItem(db, pacer, cfg, planCid, p3.data);
+    }
+  } catch (e) { problems.push('The plan\'s design-json (with its filled stamp) was not written: ' + e.message + '. Pub Plans may still show ' + name + ' as a shell; do not fill it again.'); }
+
+  // TOAST-TRUTH: what D1 holds for B now.
+  const after = await readHomeRows(db, 'nl_blocks', 'WHERE t.plan_id=? AND t.is_archived=0', [Bp]);
+  const want = (fo.createCount || 0) + keepRows.length;
+  if (after.length !== want) problems.push(name + ' holds ' + after.length + ' rows; the fill meant ' + want + '. Open its Layout tab and check.');
+  const labels = labelsOfSchema(sch);
+  return { status: problems.length ? 207 : 200, body: { ok: !problems.length, mode: 'fill', pubplanId: Bp, name,
+    fieldData: { name, 'issue-number': pfd[pf.issueNumber], 'issue-number-display': pfd[pf.issueNumberDisplay] },
+    newsletterId: nlId, rows: after.map(x => ({ ok: true, id: x.id, row: shapeHome(x, labels) })),
+    blockCount: after.length, ackCount: 0, ...summary, error: problems.length ? problems.join(' ') : undefined,
+    meta: meta({ savePath: 'd1', source: 'd1, then webflow (trailing copy)', ...pacer.meta() }) } };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────────────────
