@@ -1,0 +1,108 @@
+/* ta-month-plan-v1.0.0.css */
+/* v1.0.0 (11 Dec 2026, Month Plan S1). Companion to ta-month-plan-v1.0.0.js. The look of month-plan-mockup-v0_2.html in
+   TA Studio's Portal look: ix-tokens + ix-tokens-portal-look only, no typed colours. Every banner of every edition is one
+   size (4:1 frame, the picture contained). Proposed = dashed purple edge (an AI result, platform rule); accepted = green
+   tag; an open slot = dashed hairline. The dragged proposal follows the pointer (fixed, no pointer events) and the page
+   scrolls at the window's edges (the script). HARDCODING: HC-P-MP1-9 the 4:1 banner frame and the 34px row heights. */
+
+.ta-mp { min-width: var(--ix-page-min); padding: 0 0 var(--ix-sp-32); font-family: var(--ix-font-body); color: var(--ix-text-dark); }
+.ta-mp *, .ta-mp *::before, .ta-mp *::after { box-sizing: border-box; }
+.ta-mp-head { display: flex; align-items: baseline; gap: var(--ix-sp-16); margin: 0 0 var(--ix-sp-16); }
+.ta-mp-head h2 { margin: 0; font: 400 var(--ix-fs-page-title)/1 var(--ix-font-display); }
+
+/* month tabs: the level-1 row of ix-header §U */
+.ta-mp-tabs { display: flex; gap: 28px; border-bottom: 1px solid var(--ix-border); margin: var(--ix-sp-8) 0 0; }
+.ta-mp .ta-mp-tab { all: unset; cursor: pointer; padding: 10px 0 8px; margin-bottom: -1px; border-bottom: 3px solid transparent;
+  font: 600 var(--ix-fs-small) var(--ix-font-caps) !important; letter-spacing: 1.2px !important; text-transform: uppercase !important; color: var(--ix-text-light); white-space: nowrap; }
+.ta-mp .ta-mp-tab.is-on { color: var(--ix-text-dark); border-bottom-color: var(--ix-here); }
+.ta-mp .ta-mp-tab:focus-visible { outline: 2px solid var(--ix-blue); outline-offset: 2px; }
+
+.ta-mp-err, .ta-mp-msg, .ta-mp-empty { margin: var(--ix-sp-16) 0 0; padding: 10px 14px; border: 1px solid var(--ix-border); background: var(--ix-white); font-size: var(--ix-fs-body); }
+.ta-mp-err, .ta-mp-msg.is-err { border-left: 3px solid var(--ix-danger); color: var(--ix-danger); }
+.ta-mp-msg.is-ok { border-left: 3px solid var(--ix-ok); color: var(--ix-ok); }
+.ta-mp-empty { color: var(--ix-text-light); }
+
+/* what needs Jeff: proposals and the waiting sends */
+.ta-mp-asks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ix-sp-12); margin-top: var(--ix-sp-16); }
+.ta-mp-ask { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 12px; background: var(--ix-white); border: 1px solid var(--ix-border); font-size: var(--ix-fs-cell); }
+.ta-mp-ask .k { font: 600 var(--ix-fs-label) var(--ix-font-caps); letter-spacing: 1.2px; text-transform: uppercase; color: var(--ix-text-light); white-space: nowrap; }
+.ta-mp-ask .v { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ix-text-mid); }
+.ta-mp-ask.is-prop { border-left: 3px solid var(--ix-ai-purple); }
+.ta-mp-ask.is-wait { border-left: 3px solid var(--ix-hair); }
+.ta-mp-ask.is-wait.has { border-left-color: var(--ix-warn); }
+.ta-mp-ask.is-wait.is-over { outline: 2px solid var(--ix-blue); outline-offset: 2px; }
+.ta-mp .ta-mp-ai { height: var(--ix-ctl-h); padding: 0 16px; border-radius: var(--ix-radius); border: 1px solid var(--ix-ai-purple) !important;
+  background: var(--ix-ai-purple) !important; color: var(--ix-white) !important; font: 600 var(--ix-fs-body) var(--ix-font-body) !important; white-space: nowrap; cursor: pointer; }
+.ta-mp .ta-mp-ai:disabled { opacity: .45; cursor: default; }
+.ta-mp-chips { display: flex; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.ta-mp-chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 5px; border: 1px solid var(--ix-border); border-radius: 14px;
+  background: var(--ix-cream-warm); font-size: var(--ix-fs-small); font-weight: 600; white-space: nowrap; cursor: grab; user-select: none; touch-action: none; }
+.ta-mp-nc { display: inline-flex; align-items: center; justify-content: center; width: 15px; height: 15px; border-radius: 50%; font-style: normal; font-size: var(--ix-fs-9); font-weight: 700;
+  background: var(--ix-warn-pale); color: var(--ix-warn); border: 1px solid var(--ix-warn); }
+
+/* sections */
+.ta-mp-sec { display: flex; align-items: baseline; gap: 10px; margin: var(--ix-sec-gap) 0 12px; }
+.ta-mp-sec .ix-sec-h { margin: 0; font: var(--ix-fw-section) var(--ix-fs-section) var(--ix-font-display); }
+.ta-mp-sec .n { font-size: var(--ix-fs-cell); color: var(--ix-text-light); }
+
+/* the banner grid: one column per edition */
+.ta-mp-grid { display: grid; gap: 0; width: max-content; max-width: 100%; background: var(--ix-white); border: 1px solid var(--ix-border); }
+.ta-mp-col + .ta-mp-col { border-left: 1px solid var(--ix-border); }
+.ta-mp-ed { padding: 12px 14px 10px; background: var(--ix-cream-deep); border-bottom: 1px solid var(--ix-border); }
+.ta-mp-ed .r1 { display: flex; align-items: center; gap: 8px; }
+.ta-mp-ed .code { font: 600 26px/1 var(--ix-font-display); }
+.ta-mp-ed .st, .ta-mp-ed .lk { margin-left: auto; font: 600 var(--ix-fs-tiny) var(--ix-font-caps); letter-spacing: 1.2px; text-transform: uppercase; padding: 3px 7px; border-radius: var(--ix-radius-sharp);
+  background: var(--ix-white); color: var(--ix-text-mid); white-space: nowrap; }
+.ta-mp-ed .lk { background: var(--ix-text-dark); color: var(--ix-white); }
+.ta-mp-ed .dt { margin-top: 6px; font-size: var(--ix-fs-cell); color: var(--ix-text-mid); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ta-mp-ed .fill { display: flex; gap: 3px; margin-top: 8px; }
+.ta-mp-ed .fill i { flex: 1; height: 5px; background: var(--ix-border-soft); }
+.ta-mp-ed .fill i.f { background: var(--ix-ok); }
+.ta-mp-ed .fill i.p { background: var(--ix-ai-purple); }
+.ta-mp-ed .ft { margin-top: 4px; font-size: var(--ix-fs-label); color: var(--ix-text-light); white-space: nowrap; }
+.ta-mp-cells { padding: 4px 12px 14px; }
+.ta-mp-pos { margin: 12px 0 4px; font: 600 var(--ix-fs-tiny) var(--ix-font-caps); letter-spacing: 1.2px; text-transform: uppercase; color: var(--ix-text-faint); }
+.ta-mp-none { aspect-ratio: 4 / 1; }
+.ta-mp-none + .ta-mp-pos, .ta-mp-none { visibility: hidden; }
+
+.ta-mp-slot { position: relative; border-radius: var(--ix-radius-sm); }
+.ta-mp-pic { aspect-ratio: 4 / 1; width: 100%; position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center;
+  background: var(--ix-white); border: 1px solid var(--ix-border); border-radius: var(--ix-radius-sm); font-size: var(--ix-fs-small); color: var(--ix-text-mid); }
+.ta-mp-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+.ta-mp-pic.is-open { border: 1.5px dashed var(--ix-border); color: var(--ix-text-faint); }
+.ta-mp-pic.is-nc { flex-direction: column; gap: 2px; background: var(--ix-warn-pale); color: var(--ix-warn); font-weight: 700; text-align: center; padding: 0 8px; }
+.ta-mp-pic.is-nc small { font-weight: 400; font-size: var(--ix-fs-label); line-height: 1.2; }
+.ta-mp-slot.is-prop .ta-mp-pic { outline: 2px dashed var(--ix-ai-purple); outline-offset: 2px; }
+.ta-mp-dragbox { cursor: grab; touch-action: none; user-select: none; }
+.ta-mp-slot.is-over .ta-mp-pic { outline: 2px solid var(--ix-blue); outline-offset: 2px; }
+.ta-mp-slot .cap { display: flex; align-items: center; gap: 6px; height: 24px; margin-top: 4px; font-size: var(--ix-fs-small); white-space: nowrap; overflow: hidden; }
+.ta-mp-slot .cap .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ta-mp-slot .tag { font: 600 var(--ix-fs-tiny) var(--ix-font-caps); letter-spacing: 1px; text-transform: uppercase; color: var(--ix-text-light); }
+.ta-mp-slot .tag.is-acc { color: var(--ix-ok); }
+.ta-mp-slot .tag.is-prop { color: var(--ix-ai-purple); }
+.ta-mp .ta-mp-acc { height: 22px; padding: 0 10px; border-radius: var(--ix-radius-sm); border: 1px solid var(--ix-text-dark) !important; background: var(--ix-text-dark) !important;
+  color: var(--ix-cream) !important; font: 600 var(--ix-fs-label) var(--ix-font-body) !important; cursor: pointer; }
+.ta-mp .ta-mp-acc:disabled { opacity: .45; cursor: default; }
+
+/* marks: the sale says Paid or Comp */
+.ta-mp-m { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 16px; height: 16px; border-radius: 50%; font: 700 var(--ix-fs-9-5) var(--ix-font-body); }
+.ta-mp-m.is-paid { background: var(--ix-ok); color: var(--ix-white); }
+.ta-mp-m.is-comp { border: 1.5px solid var(--ix-info); color: var(--ix-info); font: 600 var(--ix-fs-11) var(--ix-font-display); }
+.ta-mp-m.is-house { border: 1px solid var(--ix-hair); color: var(--ix-text-light); font-size: var(--ix-fs-8); }
+.ta-mp-m.is-none { background: var(--ix-warn-pale); color: var(--ix-warn); border: 1px solid var(--ix-warn); }
+
+/* the two checklists (ix-table look) */
+.ta-mp-tbl { background: var(--ix-white); border: 1px solid var(--ix-border); }
+.ta-mp-tbl table { width: 100% !important; table-layout: fixed !important; border-collapse: collapse !important; margin: 0 !important; }
+.ta-mp-tbl th { height: 34px; padding: 0 12px !important; background: var(--ix-cream-deep) !important; text-align: left; font: 600 var(--ix-fs-table-head) var(--ix-font-body) !important; color: var(--ix-text-mid); white-space: nowrap; }
+.ta-mp-tbl td { height: 34px; padding: 0 12px !important; border-top: 1px solid var(--ix-border-soft); font-size: var(--ix-fs-cell) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ta-mp-tbl .who { display: inline-flex; align-items: center; gap: 6px; }
+.ta-mp .ok { color: var(--ix-ok); font-weight: 600; }
+.ta-mp .bad { color: var(--ix-danger); font-weight: 600; }
+.ta-mp .wt { color: var(--ix-warn); font-weight: 600; }
+.ta-mp .pr { color: var(--ix-ai-purple); font-weight: 600; }
+.ta-mp .hid { color: var(--ix-text-light); }
+
+/* the drag */
+.ta-mp-ghost { position: fixed !important; z-index: 99999; pointer-events: none; opacity: .9; box-shadow: var(--ix-shadow-md); background: var(--ix-white); }
+body.ta-mp-dragging, body.ta-mp-dragging * { cursor: grabbing !important; user-select: none !important; }

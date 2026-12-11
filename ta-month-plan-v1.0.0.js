@@ -1,0 +1,545 @@
+/* ta-month-plan-v1.0.0.js
+   ════════════════════════════════════════════════════════════════
+   INBXIFY · TA Studio · the Month Plan: proof that every obligation of the month is met
+
+   v1.0.0 (11 Dec 2026, Month Plan S1). Scoping: Month-Plan-Scoping-v0_2.md, mockup month-plan-mockup-v0_2.html, and
+   Jeff's rulings of 11 Dec (voice):
+     · The Month Plan is an ACCOUNTABILITY VIEW, not another way to build a newsletter. It shows two checklists for the
+       month: print → newsletter (every print item has been decided) and sales → newsletter (every sold send sits in an
+       edition). Slot order and every other change stay in the IPP.
+     · inbxify PROPOSES where each open banner send goes (spread across the month's editions by what the sale says).
+       A proposal lives only on this page until it is accepted; the PubPlans and the IPP never show a guess.
+     · ACCEPT writes it: the banner goes into the edition's PubPlan slot (ix-content /nl-blocks/batch, as the Revenue
+       Picker writes it) and the send goes Assigned to that edition (ix-sales /obligations/place). The page then reads
+       everything again and shows what landed (TOAST-TRUTH). Every send shows back whether it is Accepted or still Open.
+     · The only moving done here is a proposal from one edition or slot to another, before it is accepted. Proposals
+       are dragged; the drag scrolls the page when the pointer nears the top or bottom edge, so an open slot that is off
+       screen can be reached (Jeff, 11 Dec), and the mouse wheel keeps working during a drag.
+     · Every banner of every edition is shown, one size for all (the Lead and Splash get no bigger treatment).
+     · Comp or Paid is never ticked here: the mark comes from the sale (ix-sales type).
+   Taking an accepted send out again is done in the IPP, which asks first (ipp-revenue v1.10.7) and puts it back to
+   Open, so it shows as Waiting here.
+
+   WHERE IT DRAWS: the Webflow tab pane named MonthPlan (data-w-tab, case and spaces ignored), into a mount it adds
+   (#ta-mp-mount). The tab and its pane are added in the Designer on the TITLES-ADMIN Template.
+   READS (every one fresh on load and on Refresh):
+     · ix-issue-data GET {TA_CONFIG.planList}?titleAdminId=     the title's plans (date, status, open)
+     · ix-issue-data GET /plan-board?planId=&fresh=1            per plan of the month: slots (assetType "ad" = banner
+       slots, with version and asset), adFields.ad, customers[].current.banner, adPool (house ads), publish.newsletters
+       (the edition's NEWSLETTER id and send time), allocations (print items in the plan, with placement), plan.locked
+     · ix-sales   GET {TA_CONFIG.salesUrl}/revenue?title=&edition=   every send of the title due that month (signed)
+     · ix-content GET {TA_CONFIG.contentUrl}/allocations?taId=        the title's print items (signed)
+   WRITES (Accept only, signed with the Memberstack login):
+     · ix-content POST /nl-blocks/batch { taId, ops:[{ op:'update', id, version, fields:{ <adFields.ad>: adId } }] }
+     · ix-sales   POST /obligations/place { edition, title, assign:[{ id, ad }] }
+   NEEDS: TA_CONFIG.taItemId, planList, salesUrl, contentUrl; ix-header v1.1.0 (title row, Refresh); ix-info v1.0.2;
+   ix-issue-data v1.0.242, ix-sales v1.3.15+, ix-content v1.2.1+. Companion: ta-month-plan-v1.0.0.css.
+   HARDCODING (provisional, for the doc-maintenance chat):
+     HC-P-MP1-1 the tab name 'MonthPlan'.
+     HC-P-MP1-2 the proposal rule: weekly-type sales first (most sends), a customer at most once per edition, sends
+                spread evenly over the month's editions, a sale's "Week n" puts it in the month's nth edition, the
+                lowest open banner slot of the edition below the Lead (the Lead only when nothing else is open);
+                locked plans are never proposed into.
+     HC-P-MP1-3 the shape label 'banner' (ix-sales slot-shape label, as ipp-revenue HC-P-RV110-2).
+     HC-P-MP1-4 the hidden print dispositions 'held' and 'not-for-newsletter' (as ix-issue-data hiddenDispositions);
+                the print item types 'print-ad' and 'house-ad' are left to the Allocator's ad table.
+     HC-P-MP1-5 the ALLOCATIONS type field slug, TA_CONFIG.allocTypeField or 'type'.
+     HC-P-MP1-6 the edge zone for drag scrolling (90px) and its top speed (22px a frame).
+     HC-P-MP1-7 the words (W).
+     HC-P-MP1-8 a proposal moved by hand is remembered in this browser only (localStorage, per title and month).
+   ════════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+  if (window.TaMonthPlan) return;
+  var VERSION = '1.0.0', FILE = 'ta-month-plan-v' + VERSION + '.js';
+  var TAB = 'monthplan';                                                     // HC-P-MP1-1
+  var MOUNT_ID = 'ta-mp-mount';
+  var BANNER = 'banner';                                                     // HC-P-MP1-3
+  var HIDDEN = ['held', 'not-for-newsletter'];                               // HC-P-MP1-4
+  var AD_TYPES = ['print-ad', 'house-ad'];
+  var EDGE = 90, SPEED = 22;                                                 // HC-P-MP1-6
+  var MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  var DAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  var W = {                                                                  // HC-P-MP1-7
+    title: 'Month Plan',
+    proposed: 'Proposed', waiting: 'Waiting', accepted: 'Accepted', sent: 'Sent', missed: 'Missed',
+    acceptAll: function (n) { return 'Accept all ' + n; },
+    noneProposed: 'Nothing to accept',
+    propLine: function (n) { return n ? n + ' placed by inbxify from the sales. None is in a PubPlan until accepted.' : 'Every banner send of the month is accepted or waiting.'; },
+    waitLine: function (n) { return n ? 'drag into an open slot' : 'Nothing waiting'; },
+    noCreative: 'No current banner. Make one current in Ad Maker before it can be accepted.',
+    locked: 'Locked',
+    open: 'Open slot',
+    salesHead: 'Sales this month', printHead: 'Print this month',
+    noPlans: 'This title has no PubPlans in this month yet. Add them on Pub Plans, then come back.',
+    notSet: function (k) { return 'TA_CONFIG.' + k + ' is not set on this page, so the Month Plan cannot read it.'; }
+  };
+
+  // ── state ──────────────────────────────────────────────────
+  var S = {
+    month: '', months: [], plans: [], boards: {}, obligations: [], allocs: [], printIssues: [],
+    errors: [], loading: false, saving: false, moves: {}, seq: 0, message: null
+  };
+  function CFG() { return window.TA_CONFIG || {}; }
+  function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function url(k) { return String(CFG()[k] || '').replace(/\/+$/, ''); }
+  function taId() { return String(CFG().taItemId || '').trim(); }
+  function ym(d) { var m = /^(\d{4})-(\d{2})/.exec(String(d || '')); return m ? m[1] + '-' + m[2] : ''; }
+  function monthName(k) { var m = /^(\d{4})-(\d{2})$/.exec(k); return m ? MON[+m[2] - 1] + ' ' + m[1] : k; }
+  function dayLine(d) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d || '')); if (!m) return '';
+    var dt = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+    return DAY[dt.getUTCDay()] + ' ' + MON[+m[2] - 1].slice(0, 3) + ' ' + (+m[3]);
+  }
+  function key(s) { return String(s || '').trim().toLowerCase().replace(/\s+/g, '-'); }
+
+  // ── signed calls ───────────────────────────────────────────
+  function memberToken() {
+    var ms = window.$memberstackDom;
+    if (!ms || typeof ms.getMemberCookie !== 'function') return Promise.reject(new Error('Memberstack is not on this page, so the request cannot be signed'));
+    return Promise.resolve(ms.getMemberCookie()).then(function (t) { if (!t) throw new Error('you are not signed in. Sign in and try again'); return t; });
+  }
+  function readJson(r) {
+    return r.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) {} if (!j || typeof j !== 'object') j = { ok: false, error: 'HTTP ' + r.status }; j._status = r.status; return j; });
+  }
+  function getPlain(u, label) { return fetch(u, { cache: 'no-store', credentials: 'omit', ixQuiet: true, ixLabel: label }).then(readJson); }
+  function getSigned(u, label) {
+    return memberToken().then(function (t) { return fetch(u, { headers: { Authorization: 'Bearer ' + t }, cache: 'no-store', credentials: 'omit', ixQuiet: true, ixLabel: label }); }).then(readJson);
+  }
+  function postSigned(u, body, label) {
+    return memberToken().then(function (t) {
+      return fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t }, body: JSON.stringify(body), credentials: 'omit', ixLabel: label });
+    }).then(readJson);
+  }
+  function boardUrl(planId) { return url('planList').split('?')[0].replace(/\/plans$/, '/plan-board') + '?planId=' + encodeURIComponent(planId) + '&fresh=1'; }
+
+  // ── load ───────────────────────────────────────────────────
+  function loadAll(keepMonth) {
+    var ta = taId(), seq = ++S.seq;
+    S.errors = []; S.loading = true; draw();
+    var miss = ['taItemId', 'planList', 'salesUrl', 'contentUrl'].filter(function (k) { return !String(CFG()[k] || '').trim(); });
+    if (miss.length) { S.loading = false; S.errors = miss.map(W.notSet); draw(); return Promise.resolve(); }
+    return getPlain(url('planList').split('?')[0] + '?titleAdminId=' + encodeURIComponent(ta) + '&fresh=1', 'Reading plans').then(function (j) {
+      if (j.ok !== true) throw new Error('The plan list could not be read: ' + (j.error || 'no answer'));
+      var plans = (j.plans || []).filter(function (p) { return ym(p.date); });
+      var months = []; plans.forEach(function (p) { var k = ym(p.date); if (months.indexOf(k) < 0) months.push(k); });
+      months.sort();
+      S.months = months;
+      if (!keepMonth || months.indexOf(S.month) < 0) S.month = pickMonth(plans, months);
+      S.plans = plans.filter(function (p) { return ym(p.date) === S.month; }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
+      return Promise.all(S.plans.map(function (p) {
+        return getPlain(boardUrl(p.id), 'Reading ' + p.name).then(function (b) { if (b.ok === false) throw new Error(p.name + ': ' + (b.error || 'no answer')); return b; });
+      }));
+    }).then(function (boards) {
+      if (seq !== S.seq) return;
+      S.boards = {}; (boards || []).forEach(function (b, i) { S.boards[S.plans[i].id] = b; });
+      var first = S.plans.map(nlOf).filter(Boolean)[0] || '';
+      return Promise.all([
+        getSigned(url('salesUrl') + '/revenue?title=' + encodeURIComponent(ta) + (first ? '&edition=' + encodeURIComponent(first) : ''), 'Reading sales'),
+        getSigned(url('contentUrl') + '/allocations?taId=' + encodeURIComponent(ta), 'Reading print items')
+      ]);
+    }).then(function (r) {
+      if (seq !== S.seq || !r) return;
+      var sales = r[0], al = r[1];
+      if (sales.ok !== true) S.errors.push('What was sold could not be read: ' + (sales.error || 'no answer') + '.');
+      S.obligations = sales.ok === true ? (sales.obligations || []).filter(dueThisMonth) : [];
+      if (al.ok !== true) S.errors.push('The print items could not be read: ' + (al.error || 'no answer') + '.');
+      S.allocs = al.ok === true ? (al.rows || []).filter(function (x) { return !x.removed; }) : [];
+      S.moves = readMoves();
+      if (sales.ok !== true || !sales.publisher) return;
+      // /revenue does not carry the sale's type (Paid, Comp); /obligations does, so the marks come from there
+      return getSigned(url('salesUrl') + '/obligations?publisher=' + encodeURIComponent(sales.publisher) + '&month=' + encodeURIComponent(S.month), 'Reading sale types').then(function (t) {
+        if (t.ok !== true) { S.errors.push('The sale types could not be read, so Paid and Comp marks may be missing: ' + (t.error || 'no answer') + '.'); return; }
+        var ty = {}; (t.obligations || []).forEach(function (x) { ty[x.id] = x.type || ''; });
+        S.obligations.forEach(function (o) { o.type = ty[o.id] || ''; });
+      });
+    }).catch(function (e) {
+      if (seq !== S.seq) return;
+      S.errors.push((e && e.message) || String(e));
+    }).then(function () {
+      if (seq !== S.seq) return;
+      S.loading = false; draw();
+    });
+  }
+  function pickMonth(plans, months) {
+    var today = new Date().toISOString().slice(0, 10);
+    var next = plans.filter(function (p) { return String(p.date).slice(0, 10) >= today; }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); })[0];
+    return next ? ym(next.date) : (months[months.length - 1] || '');
+  }
+  function dueThisMonth(o) { return (o.dueBy ? String(o.dueBy).slice(0, 7) : String(o.dueMonth || '')) === S.month; }
+
+  // ── the editions ───────────────────────────────────────────
+  function boardOf(p) { return S.boards[p.id] || null; }
+  function nlOf(p) { var b = boardOf(p), l = b && b.publish && Array.isArray(b.publish.newsletters) ? b.publish.newsletters : []; return l.length ? l[0].id : ''; }
+  function sendOf(p) { var b = boardOf(p), l = b && b.publish && Array.isArray(b.publish.newsletters) ? b.publish.newsletters : []; var v = l.length && l[0].values; return v ? (v.sendAt || '') : ''; }
+  function codeOf(p) { var b = boardOf(p), n = String((b && b.plan && b.plan.name) || p.name || ''); var m = /(\d+[A-Z]?)\s*$/.exec(n); return m ? m[1] : n; }
+  function issueOf(p) { var b = boardOf(p); var n = b && b.plan && b.plan.issueNumber; if (n) return String(n); var m = /(\d+)[A-Z]?\s*$/.exec(String(p.name || '')); return m ? m[1] : ''; }
+  function lockedOf(p) { var b = boardOf(p); return !!(b && b.plan && b.plan.locked); }
+  function bannerSlots(p) {
+    var b = boardOf(p); if (!b || !Array.isArray(b.slots)) return [];
+    return b.slots.filter(function (s) { return s.assetType === 'ad'; }).sort(function (a, c) { return (Number(a.position) || 0) - (Number(c.position) || 0); });
+  }
+  function adField(p) { var b = boardOf(p); return (b && b.adFields && b.adFields.ad) || ''; }
+  function poolAd(p, id) { var b = boardOf(p); return ((b && b.adPool) || []).filter(function (a) { return a.id === id; })[0] || null; }
+  function customerOf(cid) {
+    for (var i = 0; i < S.plans.length; i++) {
+      var b = boardOf(S.plans[i]); var c = ((b && b.customers) || []).filter(function (x) { return x.id === cid; })[0];
+      if (c) return c;
+    }
+    return null;
+  }
+  function currentBanner(cid) { var c = customerOf(cid); return c && c.current && c.current.banner ? c.current.banner : null; }
+
+  // ── the sends ──────────────────────────────────────────────
+  function banners() { return S.obligations.filter(function (o) { return key(o.shape) === BANNER; }); }
+  function planOfEdition(nlId) { return S.plans.filter(function (p) { return nlOf(p) === nlId; })[0] || null; }
+  function stateOf(o) {
+    if (o.status === 'Fulfilled') return 'sent';
+    if (o.status === 'Missed') return 'missed';
+    if (o.status === 'Assigned' && planOfEdition(o.editionId || (o.edition && o.edition.id) || '')) return 'accepted';
+    if (o.status === 'Assigned') return 'elsewhere';
+    return 'open';
+  }
+
+  // The proposal (HC-P-MP1-2). Worked out fresh from what is saved; a hand move (S.moves) wins when its slot is still open.
+  function proposals() {
+    var taken = {}, perEd = {}, out = {};
+    S.plans.forEach(function (p) {
+      perEd[p.id] = {};
+      bannerSlots(p).forEach(function (s) { if (s.asset && s.asset.id) { taken[s.id] = 1; var a = poolAd(p, s.asset.id); if (a && a.customerId) perEd[p.id][a.customerId] = 1; } });
+    });
+    S.obligations.forEach(function (o) { if (stateOf(o) === 'accepted') { var p = planOfEdition(o.editionId || ''); if (p) perEd[p.id][o.customerId] = 1; } });
+    var open = banners().filter(function (o) { return stateOf(o) === 'open'; });
+    function place(o, p, slotId) { out[o.id] = { planId: p.id, slotId: slotId }; taken[slotId] = 1; perEd[p.id][o.customerId] = 1; }
+    // hand moves first
+    open.forEach(function (o) {
+      var mv = S.moves[o.id]; if (!mv) return;
+      if (mv.wait) { out[o.id] = { wait: true }; return; }
+      var p = S.plans.filter(function (x) { return x.id === mv.planId; })[0];
+      if (!p || lockedOf(p) || taken[mv.slotId]) return;
+      if (!bannerSlots(p).some(function (s) { return s.id === mv.slotId && !(s.asset && s.asset.id); })) return;
+      place(o, p, mv.slotId);
+    });
+    var free = S.plans.filter(function (p) { return !lockedOf(p); });
+    var byCust = {};
+    open.forEach(function (o) { if (out[o.id]) return; (byCust[o.customerId] = byCust[o.customerId] || []).push(o); });
+    Object.keys(byCust).sort(function (a, b) { return byCust[b].length - byCust[a].length || String(byCust[a][0].customer).localeCompare(String(byCust[b][0].customer)); })
+      .forEach(function (cid) {
+        var list = byCust[cid], n = free.length;
+        list.forEach(function (o, i) {
+          var want = -1, wk = /(\d)/.exec(String(o.week || ''));
+          if (wk && +wk[1] >= 1 && +wk[1] <= S.plans.length) want = free.indexOf(S.plans[+wk[1] - 1]);
+          var order = [];
+          if (want >= 0) order.push(want);
+          var start = n ? Math.min(n - 1, Math.floor((i + 0.5) * n / list.length)) : 0;
+          for (var k = 0; k < n; k++) order.push((start + k) % n);
+          for (var j = 0; j < order.length; j++) {
+            var p = free[order[j]]; if (!p || perEd[p.id][cid]) continue;
+            var all = bannerSlots(p), empty = all.filter(function (x) { return !(x.asset && x.asset.id) && !taken[x.id]; });
+            var s = empty.filter(function (x) { return x !== all[0]; })[0] || empty[0];     // the Lead last: who leads is Layout's call
+            if (s) { place(o, p, s.id); return; }
+          }
+        });
+      });
+    return out;
+  }
+
+  // ── remembered hand moves (HC-P-MP1-8) ─────────────────────
+  function movesKey() { return 'ta-mp:' + taId() + ':' + S.month; }
+  function readMoves() { try { return JSON.parse(localStorage.getItem(movesKey()) || '{}') || {}; } catch (e) { return {}; } }
+  function writeMoves() { try { localStorage.setItem(movesKey(), JSON.stringify(S.moves)); } catch (e) {} }
+
+  // ── draw ───────────────────────────────────────────────────
+  function paneEl() {
+    var ps = document.querySelectorAll('.w-tab-pane[data-w-tab]');
+    for (var i = 0; i < ps.length; i++) if (key(ps[i].getAttribute('data-w-tab')).replace(/-/g, '') === TAB) return ps[i];
+    return null;
+  }
+  function mount() {
+    var p = paneEl(); if (!p) return null;
+    var m = document.getElementById(MOUNT_ID);
+    if (!m) { m = document.createElement('div'); m.id = MOUNT_ID; m.className = 'ix-own ta-mp'; p.appendChild(m); wire(m); }
+    return m;
+  }
+  function info() {
+    return { file: FILE, version: VERSION, title: W.title,
+      blurb: 'Proof that every obligation of the month is met. Sales: inbxify proposes an edition for each open banner send; Accept writes it into that PubPlan and marks the send Assigned. Print: every print item of the month shows whether it is placed, hidden or not decided. Everything else is done in the IPP.',
+      scenarios: [], companions: 'ta-month-plan-v1.0.0.css · ix-header v1.1.0 · pathways: ix-issue-data /plans and /plan-board (TA_CONFIG.planList), ix-sales /revenue and /obligations/place (TA_CONFIG.salesUrl), ix-content /allocations and /nl-blocks/batch (TA_CONFIG.contentUrl) · ipp-revenue v1.10.7 asks before an accepted send is removed' };
+  }
+  function draw() {
+    var m = mount(); if (!m) return;
+    var y = window.scrollY;
+    var P = proposals(), propIds = Object.keys(P).filter(function (id) { return !P[id].wait; });
+    var acceptable = propIds.filter(function (id) { return canAccept(id, P[id]); });
+    var waiting = banners().filter(function (o) { return stateOf(o) === 'open' && (!P[o.id] || P[o.id].wait); });
+    var status = S.loading ? 'Reading…' : (S.plans.length ? countLine() : '');
+    var head = window.IxHeader && typeof IxHeader.titleRow === 'function'
+      ? IxHeader.titleRow({ title: W.title, info: info(), status: status, actions: [], refresh: 'month-plan' })
+      : '<div class="ta-mp-head"><h2>' + esc(W.title) + '</h2><span>' + esc(status) + '</span><button type="button" class="ix-btn ix-btn--secondary" data-mp-refresh>Refresh</button></div>';
+    var tabs = '<div class="ta-mp-tabs">' + S.months.map(function (k) {
+      return '<button type="button" class="ta-mp-tab' + (k === S.month ? ' is-on' : '') + '" data-mp-month="' + esc(k) + '">' + esc(monthName(k)) + '</button>';
+    }).join('') + '</div>';
+    var errs = S.errors.map(function (e) { return '<div class="ta-mp-err">' + esc(e) + '</div>'; }).join('');
+    var msg = S.message ? '<div class="ta-mp-msg is-' + esc(S.message.kind) + '">' + esc(S.message.text) + '</div>' : '';
+    var body = '';
+    if (!S.loading && !S.plans.length && !S.errors.length) body = '<div class="ta-mp-empty">' + esc(W.noPlans) + '</div>';
+    else if (S.plans.length) {
+      body =
+        '<div class="ta-mp-asks">' +
+          '<div class="ta-mp-ask is-prop"><span class="k">' + W.proposed + '</span><span class="v">' + esc(W.propLine(propIds.length)) + '</span>' +
+            '<button type="button" class="ix-btn ta-mp-ai" data-mp-accept-all' + (acceptable.length && !S.saving ? '' : ' disabled') + '>' + esc(acceptable.length ? W.acceptAll(acceptable.length) : W.noneProposed) + '</button></div>' +
+          '<div class="ta-mp-ask is-wait' + (waiting.length ? ' has' : '') + '" data-mp-drop="wait"><span class="k">' + W.waiting + ' · ' + waiting.length + '</span>' +
+            '<span class="ta-mp-chips">' + waiting.map(chipHtml).join('') + '</span><span class="v">' + esc(W.waitLine(waiting.length)) + '</span></div>' +
+        '</div>' + msg +
+        '<div class="ta-mp-sec"><h2 class="ix-sec-h">Banners</h2><span class="n">every banner of every edition</span></div>' +
+        bannerGrid(P) +
+        '<div class="ta-mp-sec"><h2 class="ix-sec-h">' + esc(W.salesHead) + '</h2><span class="n">' + S.obligations.length + ' sends due in ' + esc(monthName(S.month)) + '</span></div>' +
+        salesTable(P) +
+        '<div class="ta-mp-sec"><h2 class="ix-sec-h">' + esc(W.printHead) + '</h2><span class="n">' + esc(printLine()) + '</span></div>' +
+        printTable();
+    }
+    m.innerHTML = head + tabs + errs + body;
+    if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);            // never jump to the top
+  }
+  function countLine() {
+    var b = banners(), acc = b.filter(function (o) { var s = stateOf(o); return s === 'accepted' || s === 'sent'; }).length;
+    return S.plans.length + (S.plans.length === 1 ? ' edition · ' : ' editions · ') + acc + ' of ' + b.length + ' banner sends accepted';
+  }
+  function chipHtml(o) {
+    var cur = currentBanner(o.customerId);
+    return '<span class="ta-mp-chip" data-mp-drag="' + esc(o.id) + '" title="' + esc(o.customer + ' · ' + (o.sales || o.name || '')) + '">' + markHtml(o) + esc(o.customer || 'Customer') +
+      (cur ? '' : '<i class="ta-mp-nc" title="' + esc(W.noCreative) + '">!</i>') + '</span>';
+  }
+  function markHtml(o) {
+    var t = key(o.type || '');
+    if (t === 'comp') return '<span class="ta-mp-m is-comp" title="Complimentary">C</span>';
+    return '<span class="ta-mp-m is-paid" title="Paid sale">$</span>';
+  }
+  function canAccept(id, pr) {
+    var o = S.obligations.filter(function (x) { return x.id === id; })[0];
+    return !!(o && pr && !pr.wait && currentBanner(o.customerId));
+  }
+  function bannerGrid(P) {
+    var bySlot = {}; Object.keys(P).forEach(function (id) { if (!P[id].wait) bySlot[P[id].slotId] = id; });
+    var rows = 0; S.plans.forEach(function (p) { rows = Math.max(rows, bannerSlots(p).length); });
+    var cols = S.plans.map(function (p) {
+      var slots = bannerSlots(p), locked = lockedOf(p);
+      var filled = slots.filter(function (s) { return s.asset && s.asset.id; }).length;
+      var prop = slots.filter(function (s) { return bySlot[s.id]; }).length;
+      var head = '<div class="ta-mp-ed">' +
+        '<div class="r1"><span class="code">' + esc(codeOf(p)) + '</span>' + (locked ? '<span class="lk">' + W.locked + '</span>' : '<span class="st">' + esc(p.planningStatus || '') + '</span>') + '</div>' +
+        '<div class="dt">' + esc(dayLine(p.date)) + (sendOf(p) ? ' · sends ' + esc(dayLine(sendOf(p))) : '') + '</div>' +
+        '<div class="fill">' + slots.map(function (s) { return '<i class="' + (s.asset && s.asset.id ? 'f' : bySlot[s.id] ? 'p' : '') + '"></i>'; }).join('') + '</div>' +
+        '<div class="ft">' + filled + ' of ' + slots.length + ' filled' + (prop ? ' · ' + prop + ' proposed' : '') + '</div></div>';
+      var cells = '';
+      for (var i = 0; i < rows; i++) {
+        var s = slots[i];
+        cells += '<div class="ta-mp-pos">' + (i === 0 ? 'Lead banner' : 'Banner ' + (i + 1)) + '</div>' + (s ? slotHtml(p, s, bySlot[s.id], locked) : '<div class="ta-mp-none"></div>');
+      }
+      return '<div class="ta-mp-col">' + head + '<div class="ta-mp-cells">' + cells + '</div></div>';
+    }).join('');
+    return '<div class="ta-mp-grid" style="grid-template-columns:repeat(' + Math.max(1, S.plans.length) + ',minmax(0,1fr))">' + cols + '</div>';
+  }
+  function slotHtml(p, s, propId, locked) {
+    if (s.asset && s.asset.id) {
+      var a = poolAd(p, s.asset.id) || {};
+      var ob = S.obligations.filter(function (o) { return stateOf(o) === 'accepted' && planOfEdition(o.editionId || '') === p && (o.adId === s.asset.id || o.customerId === a.customerId); })[0];
+      var mark = a.house ? '<span class="ta-mp-m is-house" title="House ad">H</span>' : ob ? markHtml(ob) : '<span class="ta-mp-m is-none" title="No sale on record for this edition">!</span>';
+      return '<div class="ta-mp-slot is-full">' + pic(s.asset.thumb, s.asset.name) +
+        '<div class="cap">' + mark + '<span class="who">' + esc(a.customer || s.asset.customer || s.asset.name || '') + '</span>' +
+        (ob ? '<span class="tag is-acc">' + W.accepted + '</span>' : a.house ? '<span class="tag">house</span>' : '') + '</div></div>';
+    }
+    if (propId) {
+      var o = S.obligations.filter(function (x) { return x.id === propId; })[0] || {}, cur = currentBanner(o.customerId);
+      return '<div class="ta-mp-slot is-prop" data-mp-drop="' + esc(p.id + '|' + s.id) + '">' +
+        '<div class="ta-mp-dragbox" data-mp-drag="' + esc(propId) + '">' + (cur ? pic(cur.picture, cur.name) : '<div class="ta-mp-pic is-nc">' + esc(o.customer || '') + '<small>' + esc(W.noCreative) + '</small></div>') + '</div>' +
+        '<div class="cap">' + markHtml(o) + '<span class="who">' + esc(o.customer || '') + '</span><span class="tag is-prop">' + W.proposed + '</span>' +
+        (cur ? '<button type="button" class="ta-mp-acc" data-mp-accept="' + esc(propId) + '"' + (S.saving ? ' disabled' : '') + '>Accept</button>' : '') + '</div></div>';
+    }
+    return '<div class="ta-mp-slot is-open"' + (locked ? '' : ' data-mp-drop="' + esc(p.id + '|' + s.id) + '"') + '><div class="ta-mp-pic is-open">' + esc(locked ? W.locked : W.open) + '</div><div class="cap"></div></div>';
+  }
+  function pic(src, alt) {
+    return '<div class="ta-mp-pic">' + (src ? '<img src="' + esc(src) + '" alt="' + esc(alt || '') + '" loading="lazy" draggable="false">' : '<span>' + esc(alt || '') + '</span>') + '</div>';
+  }
+  function salesTable(P) {
+    if (!S.obligations.length) return '<div class="ta-mp-empty">No sends are due this month.</div>';
+    var rows = S.obligations.slice().sort(function (a, b) { return String(a.customer).localeCompare(String(b.customer)) || String(a.shape).localeCompare(String(b.shape)); }).map(function (o) {
+      var st = stateOf(o), where = '', word = '';
+      if (st === 'accepted') { var p = planOfEdition(o.editionId || ''); where = p ? codeOf(p) : ''; word = '<span class="ok">' + W.accepted + '</span>'; }
+      else if (st === 'sent') { var ps = planOfEdition(o.editionId || ''); where = ps ? codeOf(ps) : ''; word = '<span class="ok">' + W.sent + '</span>'; }
+      else if (st === 'missed') word = '<span class="bad">' + W.missed + '</span>';
+      else if (st === 'elsewhere') word = '<span class="ok">' + W.accepted + '</span>', where = 'another title';
+      else if (key(o.shape) !== BANNER) word = '<span class="wt">Open · place it in the IPP</span>';
+      else if (P[o.id] && !P[o.id].wait) { var pp = S.plans.filter(function (x) { return x.id === P[o.id].planId; })[0]; where = pp ? codeOf(pp) : ''; word = '<span class="pr">Open · ' + W.proposed.toLowerCase() + '</span>'; }
+      else word = '<span class="wt">Open · ' + W.waiting.toLowerCase() + '</span>';
+      return '<tr><td><span class="who">' + markHtml(o) + esc(o.customer || '') + '</span></td><td>' + esc(o.shape || '') + '</td><td>' + esc(o.sales || o.name || '') + '</td><td>' + esc(where) + '</td><td>' + word + '</td></tr>';
+    }).join('');
+    return '<div class="ta-mp-tbl"><table><colgroup><col style="width:26%"><col style="width:14%"><col style="width:28%"><col style="width:12%"><col></colgroup>' +
+      '<thead><tr><th>Customer</th><th>Shape</th><th>Sale</th><th>Edition</th><th>Status</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }
+
+  // ── print → newsletter ─────────────────────────────────────
+  function planIds() { return S.plans.map(function (p) { return p.id; }); }
+  function typeOf(r) { var f = String(CFG().allocTypeField || 'type'); return key((r.labels || {})[f] || ''); }   // HC-P-MP1-5
+  function dispOf(r) {
+    var slug = ''; for (var i = 0; i < S.plans.length; i++) { var b = boardOf(S.plans[i]); if (b && b.allocFields && b.allocFields.disposition) { slug = b.allocFields.disposition; break; } }
+    return key(slug ? (r.labels || {})[slug] : '');
+  }
+  function printRows() {
+    var ids = planIds(), issues = {};
+    S.allocs.forEach(function (r) { if ((r.plans || []).some(function (pid) { return ids.indexOf(pid) >= 0; }) && r.printIssue) issues[r.printIssue] = 1; });
+    if (!Object.keys(issues).length) issues[monthName(S.month)] = 1;
+    S.printIssues = Object.keys(issues);
+    return S.allocs.filter(function (r) { return issues[r.printIssue] && AD_TYPES.indexOf(typeOf(r)) < 0; })
+      .sort(function (a, b) { return (Number(a.page) || 0) - (Number(b.page) || 0); });
+  }
+  function placementOf(r) {
+    for (var i = 0; i < S.plans.length; i++) {
+      var b = boardOf(S.plans[i]); var a = ((b && b.allocations) || []).filter(function (x) { return x.id === r.id; })[0];
+      if (a) return { plan: S.plans[i], placed: !!a.placement };
+    }
+    return null;
+  }
+  function printState(r) {
+    if (HIDDEN.indexOf(dispOf(r)) >= 0) return { k: 'hid', w: 'Hidden' };
+    var pl = placementOf(r);
+    if (pl && pl.placed) return { k: 'ok', w: 'In ' + codeOf(pl.plan) };
+    if (pl) return { k: 'wt', w: 'Allocated to ' + codeOf(pl.plan) + ', not in a tile yet' };
+    if ((r.plans || []).length) return { k: 'ok', w: 'Allocated outside this month' };
+    return { k: 'bad', w: 'Not decided · on the Allocator' };
+  }
+  function printLine() {
+    var rows = printRows(), open = rows.filter(function (r) { return printState(r).k === 'bad'; }).length;
+    return (S.printIssues.join(', ') || 'No print issue') + ' · ' + rows.length + ' items · ' + (open ? open + ' not decided' : 'all decided');
+  }
+  function printTable() {
+    var rows = printRows();
+    if (!rows.length) return '<div class="ta-mp-empty">No print items feed this month yet. They appear once the print issue is through Intake Review.</div>';
+    return '<div class="ta-mp-tbl"><table><colgroup><col style="width:8%"><col style="width:52%"><col style="width:14%"><col></colgroup>' +
+      '<thead><tr><th>Page</th><th>Print item</th><th>Type</th><th>Status</th></tr></thead><tbody>' +
+      rows.map(function (r) { var st = printState(r); var f = r.fields || {};
+        return '<tr><td>p' + esc(r.page == null ? '' : r.page) + '</td><td>' + esc(f.name || f['print-title'] || r.id) + '</td><td>' + esc(typeOf(r).replace(/-/g, ' ')) + '</td><td><span class="' + st.k + '">' + esc(st.w) + '</span></td></tr>'; }).join('') +
+      '</tbody></table></div>';
+  }
+
+  // ── accept ─────────────────────────────────────────────────
+  function accept(ids) {
+    if (S.saving) return;
+    var P = proposals(), ta = taId();
+    var go = ids.filter(function (id) { return canAccept(id, P[id]); });
+    if (!go.length) return;
+    var byPlan = {};
+    go.forEach(function (id) { (byPlan[P[id].planId] = byPlan[P[id].planId] || []).push(id); });
+    S.saving = true; S.message = null; draw();
+    var problems = [], plans = Object.keys(byPlan);
+    var work = plans.reduce(function (chain, pid) {
+      return chain.then(function () {
+        var p = S.plans.filter(function (x) { return x.id === pid; })[0], af = adField(p), nl = nlOf(p);
+        if (!af || !nl) { problems.push(codeOf(p) + ': the plan data does not name the ad field or the edition, so nothing was written there.'); return; }
+        var items = byPlan[pid].map(function (id) {
+          var o = S.obligations.filter(function (x) { return x.id === id; })[0], s = bannerSlots(p).filter(function (x) { return x.id === P[id].slotId; })[0];
+          return { o: o, s: s, ad: currentBanner(o.customerId).id };
+        }).filter(function (it) { return it.s; });
+        var ops = items.map(function (it) { var f = {}; f[af] = it.ad; return { op: 'update', id: it.s.id, version: it.s.version, fields: f }; });
+        return postSigned(url('contentUrl') + '/nl-blocks/batch', { taId: ta, ops: ops }, 'Month Plan · ' + codeOf(p)).then(function (r) {
+          var res = Array.isArray(r.results) ? r.results : [];
+          var landed = items.filter(function (it, i) { return r._status === 200 || (res[i] && (res[i].ok || res[i].sent) && !res[i].error); });
+          if (r._status !== 200 && r._status !== 207) problems.push(codeOf(p) + ': ' + (r.error || 'the PubPlan refused the write') + '.');
+          items.forEach(function (it, i) { if (landed.indexOf(it) < 0 && res[i] && res[i].error) problems.push(codeOf(p) + ' · ' + it.o.customer + ': ' + res[i].error); });
+          if (!landed.length) return;
+          return postSigned(url('salesUrl') + '/obligations/place', { edition: nl, title: ta, assign: landed.map(function (it) { return { id: it.o.id, ad: it.ad }; }) }, 'Marking sends').then(function (q) {
+            (q.results || []).forEach(function (x) { if (!x.ok) problems.push('The sale for ' + (landed.filter(function (it) { return it.o.id === x.id; })[0] || { o: {} }).o.customer + ' was not marked Assigned: ' + (x.error || 'no answer') + '. The banner is in ' + codeOf(p) + '; Save on its Revenue tab marks it.'); });
+            if (q.ok !== true && !(q.results || []).length) problems.push('The sales for ' + codeOf(p) + ' were not marked Assigned: ' + (q.error || 'no answer') + '.');
+          });
+        });
+      });
+    }, Promise.resolve());
+    var blur = window.IxSave && typeof IxSave.blur === 'function' ? function (w) { return IxSave.blur(function () { return w; }); } : function (w) { return w; };
+    return blur(work.catch(function (e) { problems.push((e && e.message) || String(e)); }).then(function () {
+      go.forEach(function (id) { delete S.moves[id]; }); writeMoves();
+      return loadAll(true);
+    })).then(function () {
+      S.saving = false;
+      var now = banners(), done = go.filter(function (id) { var o = now.filter(function (x) { return x.id === id; })[0]; return o && stateOf(o) === 'accepted'; }).length;   // TOAST-TRUTH: what reads back
+      S.message = problems.length || done < go.length
+        ? { kind: 'err', text: done + ' of ' + go.length + ' accepted. ' + problems.join(' ') }
+        : { kind: 'ok', text: done + ' send' + (done === 1 ? '' : 's') + ' accepted and written into the PubPlans.' };
+      draw();
+    });
+  }
+
+  // ── drag, with page scrolling at the edges ─────────────────
+  var D = null;
+  function dragStart(e, el) {
+    if (S.saving || e.button !== 0) return;
+    var id = el.getAttribute('data-mp-drag'), r = el.getBoundingClientRect();
+    var ghost = el.cloneNode(true); ghost.className += ' ta-mp-ghost';
+    ghost.style.width = r.width + 'px'; ghost.style.left = r.left + 'px'; ghost.style.top = r.top + 'px';
+    document.body.appendChild(ghost);
+    D = { id: id, ghost: ghost, dx: e.clientX - r.left, dy: e.clientY - r.top, x: e.clientX, y: e.clientY, over: null, raf: 0, moved: false, sx: e.clientX, sy: e.clientY };
+    document.body.classList.add('ta-mp-dragging');
+    e.preventDefault();
+    D.raf = requestAnimationFrame(tick);
+  }
+  function dragMove(e) {
+    if (!D) return;
+    D.x = e.clientX; D.y = e.clientY;
+    if (Math.abs(D.x - D.sx) + Math.abs(D.y - D.sy) > 4) D.moved = true;
+    D.ghost.style.left = (D.x - D.dx) + 'px'; D.ghost.style.top = (D.y - D.dy) + 'px';
+    hover();
+  }
+  function hover() {
+    var t = document.elementFromPoint(D.x, D.y), d = t && t.closest ? t.closest('[data-mp-drop]') : null;
+    if (d !== D.over) { if (D.over) D.over.classList.remove('is-over'); D.over = d; if (d) d.classList.add('is-over'); }
+  }
+  function tick() {                                                           // the page scrolls while the pointer sits near an edge
+    if (!D) return;
+    var h = window.innerHeight, v = 0;
+    if (D.y < EDGE) v = -SPEED * (1 - D.y / EDGE);
+    else if (D.y > h - EDGE) v = SPEED * (1 - (h - D.y) / EDGE);
+    if (v) { window.scrollBy(0, Math.round(v)); hover(); }
+    D.raf = requestAnimationFrame(tick);
+  }
+  function dragEnd(cancel) {
+    if (!D) return;
+    cancelAnimationFrame(D.raf);
+    var d = D.over, id = D.id, moved = D.moved;
+    if (d) d.classList.remove('is-over');
+    if (D.ghost.parentNode) D.ghost.parentNode.removeChild(D.ghost);
+    document.body.classList.remove('ta-mp-dragging');
+    D = null;
+    if (cancel || !d || !moved) return;
+    var t = d.getAttribute('data-mp-drop');
+    if (t === 'wait') S.moves[id] = { wait: true };
+    else {
+      var pr = t.split('|'), P = proposals(), other = Object.keys(P).filter(function (k) { return P[k].slotId === pr[1] && k !== id; })[0];
+      var from = P[id];
+      S.moves[id] = { planId: pr[0], slotId: pr[1] };
+      if (other) S.moves[other] = from && !from.wait ? { planId: from.planId, slotId: from.slotId } : { wait: true };   // a swap between proposals
+    }
+    writeMoves(); S.message = null; draw();
+  }
+
+  // ── wiring ─────────────────────────────────────────────────
+  function wire(m) {
+    m.addEventListener('pointerdown', function (e) { var el = e.target.closest && e.target.closest('[data-mp-drag]'); if (el && !(e.target.closest('button'))) dragStart(e, el); });
+    m.addEventListener('click', function (e) {
+      var el;
+      if ((el = e.target.closest('[data-mp-month]'))) { var k = el.getAttribute('data-mp-month'); if (k !== S.month) { S.month = k; S.message = null; loadAll(true); } return; }
+      if ((el = e.target.closest('[data-mp-accept]'))) { accept([el.getAttribute('data-mp-accept')]); return; }
+      if (e.target.closest('[data-mp-accept-all]')) { var P = proposals(); accept(Object.keys(P)); return; }
+      if (e.target.closest('[data-mp-refresh]')) { loadAll(true); return; }
+    });
+    document.addEventListener('pointermove', dragMove);
+    document.addEventListener('pointerup', function () { dragEnd(false); });
+    document.addEventListener('pointercancel', function () { dragEnd(true); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') dragEnd(true); });
+    if (window.IxHeader && typeof IxHeader.onRefresh === 'function') IxHeader.onRefresh('month-plan', function () { S.message = null; return loadAll(true); });
+  }
+  function start() {
+    if (!paneEl()) return;
+    mount(); loadAll(false);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  window.TaMonthPlan = { version: VERSION, reload: function () { return loadAll(true); }, proposals: proposals, state: function () { return S; } };
+})();

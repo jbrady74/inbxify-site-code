@@ -1,4 +1,11 @@
-/* ipp-revenue-v1.10.6.js */
+/* ipp-revenue-v1.10.7.js */
+/* v1.10.7 (11 Dec 2026, Month Plan S1; Jeff, 11 Dec: an obligation placed from the Month Plan must be hard to take out by
+   accident): REMOVING A BANNER THAT FULFILS A SALE ASKS FIRST. Remove on a banner slot whose ad carries a send Assigned to
+   this issue (GET /revenue: here, status Assigned, shape banner, the same ad, else the same customer) opens a window that
+   names the customer and the sale, and says the send goes back to Open (Waiting on the Month Plan) when you Save. Cancel
+   leaves the slot as it was; "Remove anyway" stages the Remove exactly as before. A banner with no such send, a new pick
+   not yet saved, and house ads are removed at once, as before. Save still marks the send Open again (POST
+   /obligations/place unassign, unchanged). HARDCODING: HC-P-RV1107-1 the window's words. CSS v1.6.9 unchanged. */
 /* v1.10.6 (10 Dec 2026, Jeff: "photos are not showing up on the revenue picker"): A PICTURE THAT FAILS TO LOAD IS TRIED AGAIN.
    On WLN-126A about 40 of the shelf's and slots' ad pictures came up broken. Every one of them loaded when asked for one at
    a time a few minutes later; Uploadcare reported no incident. The Revenue tab asks for dozens of sized pictures at once,
@@ -707,8 +714,8 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.10.6';
-  var FILE = 'ipp-revenue-v1.10.6.js';
+  var VERSION = '1.10.7';
+  var FILE = 'ipp-revenue-v1.10.7.js';
   var BATCH_URL_CEILING = 1800, BATCH_CHUNK = 15;   // HC-P-RV1-2
   var HOUSE = '__house', NONE = '__none';
 
@@ -1974,6 +1981,36 @@
     if (w) { try { w.opener = null; } catch (e) {} }
     if (!w) toast('The browser blocked the new tab. Allow pop-ups for inbxify.com, or open ' + c.name + ' from the T-A Clients tab.', 'err');
     else R.awayFor = c.name;                                                 // v1.7.7 read again on return; v1.7.8 the window said it
+  }
+  // v1.10.7 — the send this banner fulfils in this issue, or null. Read from GET /revenue (OB): Assigned here, shape
+  // banner, the slot's ad, else the ad's customer. A slot whose pick is not saved yet carries no send.
+  function soldSendOf(s) {
+    if (!s || !s.asset || !s.asset.id || !obOk()) return null;
+    var ad = s.asset.id, a = adById(ad) || {}, cid = a.customerId || '';
+    var l = obList().filter(function (o) { return isHere(o) && shapeKey(o.shape) === SHAPE.banner; });
+    return l.filter(function (o) { return o.adId === ad; })[0] || (cid ? l.filter(function (o) { return o.customerId === cid; })[0] : null) || null;
+  }
+  // v1.10.7 — the window before a sale's banner is removed (ix-modals). HC-P-RV1107-1
+  function askRemove(o, go) {
+    if (document.querySelector('[data-ipp-rv-askremove]')) return;
+    var ov = document.createElement('div'); ov.className = 'ix-overlay'; ov.setAttribute('data-ipp-rv-askremove', '');
+    ov.innerHTML = '<div class="ix-modal" role="dialog" aria-modal="true" aria-labelledby="ippRvRmT" style="width:100%;max-width:500px">' +
+      '<div class="ix-modal-bar"></div>' +
+      '<div class="ix-modal-head"><div class="ix-modal-title-block"><h3 class="ix-modal-title" id="ippRvRmT">This banner fulfils ' + esc(o.customer || 'a customer') + '\u2019s sale</h3></div></div>' +
+      '<div class="ix-modal-body"><p style="margin:0;font:400 14px/1.5 var(--ix-font-body);color:var(--ix-text-mid)">' +
+        'It is one of the sends sold in ' + esc(o.sales || o.name || 'their sale') + '. If you remove it and Save, that send goes back to Open and shows as Waiting on the Month Plan until it is placed in another edition.</p></div>' +
+      '<div class="ix-modal-footer"><button type="button" class="ix-revert" data-askremove="cancel">Cancel</button>' +
+      '<div class="ix-modal-footer-right"><button type="button" class="ix-btn ix-btn--danger" data-askremove="go">Remove anyway</button></div></div></div>';
+    document.body.appendChild(ov);
+    var close = function () { if (ov.parentNode) ov.parentNode.removeChild(ov); document.removeEventListener('keydown', onKey); };
+    var onKey = function (e) { if (e.key === 'Escape') close(); };
+    document.addEventListener('keydown', onKey);
+    ov.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-askremove]');
+      if (e.target === ov || (b && b.getAttribute('data-askremove') === 'cancel')) { close(); return; }
+      if (b && b.getAttribute('data-askremove') === 'go') { close(); go(); }
+    });
+    var c = ov.querySelector('[data-askremove="cancel"]'); if (c) c.focus();
   }
   // v1.7.8 — the window before the client page opens (ix-modals). shape: 'splash' | 'text ad'.
   function askClient(c, shape) {
@@ -3713,7 +3750,11 @@
       if ((el = t.closest('[data-rv-remove]'))) {
         if (!locked()) { var rk = el.getAttribute('data-rv-remove'), rs = slotById(rk);
           if (rs && rs.isNew) delete R.pending[rk];                                   // v1.4 just the pick
-          else if (rs && rs.asset && rs.asset.id) R.pending[rk] = { kind: 'remove' }; else delete R.pending[rk];
+          else if (rs && rs.asset && rs.asset.id) {
+            var rob = soldSendOf(rs);                                                   // v1.10.7 a sale's send asks first
+            if (rob) { askRemove(rob, function () { R.pending[rk] = { kind: 'remove' }; render(); }); return; }
+            R.pending[rk] = { kind: 'remove' };
+          } else delete R.pending[rk];
           render(); }
         return;
       }
