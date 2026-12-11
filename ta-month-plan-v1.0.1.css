@@ -1,4 +1,7 @@
-/* ta-month-plan-v1.0.0.css */
+/* ta-month-plan-v1.0.1.css */
+/* v1.0.1 (11 Dec 2026, Month Plan S1b): the month row is twelve short labels on one line (it scrolls sideways only if the
+   window is narrower than the page minimum); the articles band (one cell per issue across its editions); each edition's
+   lists; a "Not made yet" edition column. Tokens only. Everything else is v1.0.0. */
 /* v1.0.0 (11 Dec 2026, Month Plan S1). Companion to ta-month-plan-v1.0.0.js. The look of month-plan-mockup-v0_2.html in
    TA Studio's Portal look: ix-tokens + ix-tokens-portal-look only, no typed colours. Every banner of every edition is one
    size (4:1 frame, the picture contained). Proposed = dashed purple edge (an AI result, platform rule); accepted = green
@@ -11,7 +14,7 @@
 .ta-mp-head h2 { margin: 0; font: 400 var(--ix-fs-page-title)/1 var(--ix-font-display); }
 
 /* month tabs: the level-1 row of ix-header §U */
-.ta-mp-tabs { display: flex; gap: 28px; border-bottom: 1px solid var(--ix-border); margin: var(--ix-sp-8) 0 0; }
+.ta-mp-tabs { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 24px; border-bottom: 1px solid var(--ix-border); margin: var(--ix-sp-8) 0 0; }
 .ta-mp .ta-mp-tab { all: unset; cursor: pointer; padding: 10px 0 8px; margin-bottom: -1px; border-bottom: 3px solid transparent;
   font: 600 var(--ix-fs-small) var(--ix-font-caps) !important; letter-spacing: 1.2px !important; text-transform: uppercase !important; color: var(--ix-text-light); white-space: nowrap; }
 .ta-mp .ta-mp-tab.is-on { color: var(--ix-text-dark); border-bottom-color: var(--ix-here); }
@@ -106,3 +109,34 @@
 /* the drag */
 .ta-mp-ghost { position: fixed !important; z-index: 99999; pointer-events: none; opacity: .9; box-shadow: var(--ix-shadow-md); background: var(--ix-white); }
 body.ta-mp-dragging, body.ta-mp-dragging * { cursor: grabbing !important; user-select: none !important; }
+
+/* v1.0.1 · the articles band */
+.ta-mp { --ta-mp-col: 340px; }
+.ta-mp-scroll { overflow-x: auto; }
+.ta-mp-issue { border-bottom: 1px solid var(--ix-border); }
+.ta-mp-issue { padding: 0 0 8px; }
+.ta-mp-issue + .ta-mp-issue { border-left: 1px solid var(--ix-border); }
+.ta-mp-grid > .ta-mp-col { border-left: 1px solid var(--ix-border); }
+.ta-mp-grid > .ta-mp-issue + .ta-mp-col, .ta-mp-grid > .ta-mp-col:first-child { border-left: 0; }
+.ta-mp-ih { display: flex; align-items: baseline; gap: 10px; padding: 10px 14px; background: var(--ix-text-dark); color: var(--ix-cream);
+  font: 600 var(--ix-fs-18) var(--ix-font-display); }
+.ta-mp-ih span { font: 600 var(--ix-fs-label) var(--ix-font-caps); letter-spacing: 1.2px; text-transform: uppercase; color: var(--ix-border); }
+.ta-mp-art { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 14px; border-top: 1px solid var(--ix-border-soft); font-size: var(--ix-fs-body); white-space: nowrap; overflow: hidden; }
+.ta-mp-art:first-of-type { border-top: 0; }
+.ta-mp-art .bt { flex: 0 0 40px; font: 600 var(--ix-fs-tiny) var(--ix-font-caps); letter-spacing: 1px; text-transform: uppercase; color: var(--ix-text-light); }
+.ta-mp-art .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ta-mp-art .t.is-empty { color: var(--ix-text-faint); }
+.ta-mp-art .only { color: var(--ix-warn); font-size: var(--ix-fs-label); }
+
+/* v1.0.1 · lists per edition */
+.ta-mp-lists { display: flex; gap: 6px; }
+.ta-mp-lists span { flex: 1; min-width: 0; height: 28px; display: flex; align-items: center; justify-content: center; padding: 0 4px; overflow: hidden;
+  border: 1px solid var(--ix-border); font-size: var(--ix-fs-11); white-space: nowrap; }
+.ta-mp-lists span.y { color: var(--ix-ok); border-color: var(--ix-ok); font-weight: 600; }
+.ta-mp-lists span.n { color: var(--ix-text-faint); border-style: dashed; }
+
+/* v1.0.1 · an edition not made yet */
+.ta-mp-col.is-ph .ta-mp-ed { background: var(--ix-cream-warm); }
+.ta-mp-col.is-ph .code { color: var(--ix-text-faint); }
+.ta-mp-ed .lk.is-ph { background: var(--ix-white); color: var(--ix-text-light); border: 1px dashed var(--ix-border); }
+.ta-mp-phbody { margin-top: 12px; padding: 16px; border: 1.5px dashed var(--ix-border); color: var(--ix-text-light); font-size: var(--ix-fs-small); }
