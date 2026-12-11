@@ -1,7 +1,18 @@
-/* ta-month-plan-v1.0.6.js
+/* ta-month-plan-v1.0.7.js
    ════════════════════════════════════════════════════════════════
    INBXIFY · TA Studio · the Month Plan: proof that every obligation of the month is met
 
+   v1.0.7 (11 Dec 2026, Month Plan S1h; Jeff, voice, on v1.0.6: "Lists" lumps three things together and is not his
+   word; treat each as important content, the way banners are):
+     · "Lists" is gone. In its place OTHER CONTENT, a section with three labelled rows in every edition, the same rows in
+       every column so they line up like the banner rows: Real Estate, Events, The Find. Each row is a box the size of a
+       banner: the number of items planned in that block (green), "In the plan · nothing in it yet" (amber) when the
+       block is on the PubPlan but empty, or a dashed "Not in this edition" when the PubPlan has no such block. The
+       caption names the block. The box is where the real listings will show once the board carries them.
+     · "Sales this month" is renamed "Obligations this month" (what it always was: every sale's send due in the month,
+       whenever it was sold). "Print this month" is unchanged.
+     HARDCODING: HC-P-MP1-21 the three rows and their order (Real Estate, Events, The Find) and their asset types
+     ('re', 'event', 'text-ad'). Companion: ta-month-plan-v1.0.7.css.
    v1.0.6 (11 Dec 2026, Month Plan S1g; Jeff, voice, on v1.0.5's sponsor rows: a sponsor varies per edition, so a row per
    franchise that sits empty in most editions "is stupid"; sponsors are their own thing, and the splash is different again):
      · THREE SECTIONS UNDER THE BANNERS, each its own heading and its own grid with the same edition columns (so an
@@ -132,7 +143,7 @@
 (function () {
   'use strict';
   if (window.TaMonthPlan) return;
-  var VERSION = '1.0.6', FILE = 'ta-month-plan-v' + VERSION + '.js';
+  var VERSION = '1.0.7', FILE = 'ta-month-plan-v' + VERSION + '.js';
   var TAB = 'monthplan';                                                     // HC-P-MP1-1
   var MOUNT_ID = 'ta-mp-mount';
   var BANNER = 'banner';                                                     // HC-P-MP1-3
@@ -151,7 +162,7 @@
     noCreative: 'No current banner. Make one current in Ad Maker before it can be accepted.',
     locked: 'Locked',
     open: 'Open slot',
-    salesHead: 'Sales this month', printHead: 'Print this month',
+    salesHead: 'Obligations this month', printHead: 'Print this month',
     noPlans: 'This title has no PubPlans in this month yet. Add them on Pub Plans, then come back.',
     readList: 'Reading this title\u2019s PubPlans',                                  // HC-P-MP1-14
     readEd: function (p, n, of) { return 'Reading ' + codeOf(p) + ' \u00b7 ' + (n + 1) + ' of ' + of + ' editions'; },
@@ -469,7 +480,7 @@
   function info() {
     return { file: FILE, version: VERSION, title: W.title,
       blurb: 'Proof that every obligation of the month is met. Sales: inbxify proposes an edition for each open banner send; Accept writes it into that PubPlan and marks the send Assigned. Print: every print item of the month shows whether it is placed, hidden or not decided. Everything else is done in the IPP.',
-      scenarios: [], companions: 'ta-month-plan-v1.0.6.css · ix-header v1.1.0 · pathways: ix-issue-data /plans and /plan-board (TA_CONFIG.planList), ix-sales /revenue and /obligations/place (TA_CONFIG.salesUrl), ix-content /allocations and /nl-blocks/batch (TA_CONFIG.contentUrl) · ipp-revenue v1.10.7 asks before an accepted send is removed · ix-sales v1.3.55 records Mark on a sent edition as Fulfilled' };
+      scenarios: [], companions: 'ta-month-plan-v1.0.7.css · ix-header v1.1.0 · pathways: ix-issue-data /plans and /plan-board (TA_CONFIG.planList), ix-sales /revenue and /obligations/place (TA_CONFIG.salesUrl), ix-content /allocations and /nl-blocks/batch (TA_CONFIG.contentUrl) · ipp-revenue v1.10.7 asks before an accepted send is removed · ix-sales v1.3.55 records Mark on a sent edition as Fulfilled' };
   }
   function draw() {
     var m = mount(); if (!m) return;
@@ -505,7 +516,7 @@
         bannerGrid(P) +
         sectionGrid('Splash', 'each edition\u2019s splash', splashCell) +                  // v1.0.6
         sectionGrid('Sponsors', 'only the sponsors each edition carries', sponsorCell) +
-        sectionGrid('Lists', 'planned in each edition', function (p) { return p.placeholder ? '' : '<div class="ta-mp-lists">' + listsOf(p) + '</div>'; }) +
+        sectionGrid('Other content', 'Real Estate, Events and The Find in each edition', otherCell) +   // v1.0.7
         '<div class="ta-mp-sec"><h2 class="ix-sec-h">' + esc(W.salesHead) + '</h2><span class="n">' + S.obligations.length + ' sends due in ' + esc(monthName(S.month)) + '</span></div>' +
         salesTable(P) +
         '<div class="ta-mp-sec"><h2 class="ix-sec-h">' + esc(W.printHead) + '</h2><span class="n">' + esc(printLine()) + '</span></div>' +
@@ -590,12 +601,19 @@
         '<div class="cap">' + markHtml(o) + '<span class="who">' + esc(o.customer || '') + (o.franchise ? ' \u00b7 ' + esc(o.franchise) : '') + '</span>' + stateTag(o) + '</div></div>';
     }).join('');
   }
-  // v1.0.1 — Real Estate, Events, The Find: planned (with the count) or not, per edition
-  function listsOf(p) {
+  // v1.0.7 — Real Estate, Events, The Find: a row each, a banner-sized box per edition (HC-P-MP1-21)
+  var OTHER = [['re', 'Real Estate', 'listing', 'listings'], ['event', 'Events', 'event', 'events'], ['text-ad', 'The Find', 'entry', 'entries']];
+  function otherCell(p) {
     var b = boardOf(p), sl = (b && b.slots) || [];
-    return [['re', 'Real Estate'], ['event', 'Events'], ['text-ad', 'The Find']].map(function (x) {
+    return OTHER.map(function (x) {
       var rows = sl.filter(function (s) { return s.assetType === x[0]; }), n = rows.reduce(function (t, s) { return t + (Number(s.listCount) || 0); }, 0);
-      return rows.length && n ? '<span class="y">' + x[1] + ' · ' + n + '</span>' : '<span class="n">' + x[1] + '</span>';
+      var bt = rows.map(function (s) { return s.blockType || ''; }).filter(Boolean)[0] || x[1];
+      var box = !rows.length ? '<div class="ta-mp-ocbox is-no">Not in this edition</div>'
+        : n ? '<div class="ta-mp-ocbox is-y"><b>' + n + '</b><span>' + (n === 1 ? x[2] : x[3]) + '</span></div>'
+        : '<div class="ta-mp-ocbox is-empty">In the plan \u00b7 nothing in it yet</div>';
+      var tag = !rows.length ? '' : n ? '<span class="tag is-acc">Planned</span>' : '<span class="tag is-wt">Empty</span>';
+      return '<div class="ta-mp-oc"><div class="ta-mp-pos">' + esc(x[1]) + '</div>' + box +
+        '<div class="cap"><span class="who">' + (rows.length ? esc(bt) : '') + '</span>' + tag + '</div></div>';
     }).join('');
   }
   function bannerGrid(P) {
