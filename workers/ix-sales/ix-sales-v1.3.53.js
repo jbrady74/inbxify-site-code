@@ -1,4 +1,18 @@
-// ix-sales-v1.3.52.js
+// ix-sales-v1.3.53.js
+// v1.3.53 (11 Dec 2026, Ad Maker Build S14b) — THE TASK LIST FINDS EVERY GAP AGAIN. Found by Jeff on Wyckoff Living NOW
+//   (11 Dec): "several banner ads need sidebars, but the task list is empty". GET /tasks read only open OBLIGATIONS with
+//   no creative and requests. Audit Decision 2 (ruled 7 Dec) counts two more things as sold, which the old Task list
+//   showed and v1.3.52 dropped:
+//   · SOLD, NOTHING RUNNING: the client bought the shape (the Advertisers board's sold, from the sales records), has no
+//     current ad of it, nothing of that shape in play (out, answered, sent back, with the advertiser, saved not sent),
+//     no open request and no open job → a waiting row, why "Sold".
+//   · HAS A BANNER, NO SIDEBAR: a title's TITLES-ADMIN shape-bundles pairs the shapes (default banner>sidebar), the client
+//     has a current banner and no current sidebar, nothing of the sidebar in play, no request and no open job → a waiting
+//     row, why "Has a banner, no sidebar" (pair: 'banner'). Starting it starts the sidebar job (reason sold).
+//   Both read the same answer as the Advertisers tab (GET /ads/board's own reader, adsTab), so the two never disagree.
+//   A row already made from OBLIGATIONS is not repeated. Work saved before the job record (saved ads with a number,
+//   In Canva designs) still needs the back-fill to become job rows.
+//   HARDCODING: none new (shape-bundles is per title in TITLES-ADMIN).
 // v1.3.52 (8 Dec 2026, Ad Maker Build S14b · PR 3) — A JOB'S STATUS FOLLOWS ITS ADS. Ruled (Audit D9 and F4): "out for
 //   approval" and "sent back" are plain facts on the job record, not worked out from the saved ad's fields. Every route
 //   that moves an ad now moves the open job whose proofs hold that ad (ad_jobs.proofs[].ad_id), best effort (a failed job
@@ -829,7 +843,7 @@
 //           month falls back to the calendar month end.
 // ============================================================
 
-const VERSION = '1.3.52';
+const VERSION = '1.3.53';
 // v1.3.16 the obligations table sections, in order (HC-P-PP14-1)
 const SECTIONS = [{ key: 'needs', label: 'Needs you' }, { key: 'running', label: 'Running now' }, { key: 'later', label: 'Starting later' }, { key: 'ended', label: 'Ended' }];
 // v1.3.7 · CUSTOMERS slugs that make up a customer's brand record (HC-P-AMB1-1)
@@ -2186,6 +2200,23 @@ async function tasksList(run, url) {
   });
   const reqs = (rqs.requests || []).filter(r => !covered.request.has(r.id) && !JOB.allocatorNote.test(r.note || ''))
     .map(r => ({ type: 'request', key: 'request|' + r.id, requestId: r.id, customerId: r.customerId, customer: custName.get(r.customerId) || r.customer || '', shape: r.shape, note: r.note, askedAt: r.askedAt, wantedBy: r.wantedBy, files: r.files }));
+  // v1.3.53 · sold with nothing running, and a bundle's missing partner (Audit Decision 2), from the Advertisers board's own answer
+  const openJob = new Set(jobs.map(j => j.customer_id + '|' + j.shape)), reqKey = new Set((rqs.requests || []).map(r => r.customerId + '|' + r.shape));
+  const inPlay = ['needs', 'answered', 'back', 'adv', 'unsent'];
+  let board = null; try { const bu = new URL('https://x/ads/board'); bu.searchParams.set('publisher', sc.publisherId); board = await adsTab(run, bu); } catch (e) { run.warn('Task list: the Advertisers board could not be read, so sold gaps are left out: ' + ((e && e.message) || e)); }
+  if (board) {
+    const pairs = []; Object.keys(board.bundles || {}).forEach(t => (board.bundles[t] || []).forEach(pr => { if (!pairs.some(x => x[0] === pr[0] && x[1] === pr[1])) pairs.push(pr); }));
+    (board.customers || []).forEach(c => {
+      const free = sh => { const x = c.shapes[sh] || {}; const k = c.id + '|' + sh;
+        return !x.current && !openJob.has(k) && !reqKey.has(k) && !sold.has(k) && !(x.versions || []).some(v => inPlay.includes(v.state)); };
+      Object.keys(c.shapes || {}).forEach(sh => { const k = c.id + '|' + sh;
+        if (!SHAPE_KEYS.includes(sh) || !(c.shapes[sh] || {}).sold || !free(sh)) return;
+        sold.set(k, { type: 'sold', key: 'sold|' + k, customerId: c.id, customer: custName.get(c.id) || c.name, shape: sh, due: '', count: 0, obligationIds: [] }); });
+      pairs.forEach(([from, to]) => { const k = c.id + '|' + to;
+        if (!SHAPE_KEYS.includes(to) || !(c.shapes[from] || {}).current || !free(to)) return;
+        sold.set(k, { type: 'sold', key: 'sold|' + k, customerId: c.id, customer: custName.get(c.id) || c.name, shape: to, due: '', count: 0, obligationIds: [], pair: from, pairAd: c.shapes[from].current }); });
+    });
+  }
   const waiting = [...sold.values(), ...reqs];
   const jobRows = jobs.map(j => Object.assign(jobOut(j, links.get(j.id)), { customer: custName.get(j.customer_id) || '' }));
   return { ok: true, publisher: sc.publisherId, waiting, jobs: jobRows };

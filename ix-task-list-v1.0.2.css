@@ -1,4 +1,5 @@
-/* ix-task-list-v1.0.1.css
+/* ix-task-list-v1.0.2.css
+   v1.0.2 (11 Dec 2026) — no style change; the number follows the JS (ix-task-list-v1.0.2.js).
    v1.0.1 (8 Dec 2026) — every class starts with ix-tl- (Ad Maker's .am and other short names on T-A clashed with the rows);
    each cell drops any height another stylesheet gives it. Nothing else changes.
    v1.0.0 (8 Dec 2026, Ad Maker Build S14b · PR 3) — the Task list on the job record (canvas "Ad Maker S14", artboards

@@ -1,4 +1,7 @@
-// ix-task-list-v1.0.1.js
+// ix-task-list-v1.0.2.js
+// v1.0.2 (11 Dec 2026) — CSS v1.0.2 (header only). Needs ix-sales v1.3.53. Waiting rows the server now finds again (Audit
+//   Decision 2): a client with a current banner and no sidebar reads "Sidebar · to go with the current banner", why "Has a
+//   banner, no sidebar"; a shape sold with nothing running reads why "Sold" (no sends counted, no due month).
 // v1.0.1 (8 Dec 2026, Ad Maker Build S14b) — CSS v1.0.1. FIX (Jeff's screenshot on Test Living Now: "NOT A GOOD LOOK"):
 //   short class names on the rows clashed with the page's own styles. Ad Maker's ".am" (its whole panel: a fixed height
 //   of the window, a frame and a cream fill) took over the Actions cell, so each row grew to the height of the screen,
@@ -37,7 +40,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.1', CSS_VERSION = '1.0.1';
+  var VERSION = '1.0.2', CSS_VERSION = '1.0.2';
   var SH_ORDER = { banner: 0, sidebar: 1, splash: 2, text: 3 };
   var SHN = { banner: 'Banner', sidebar: 'Sidebar', splash: 'Splash', text: 'Text ad' };
   var W = {                                                                // HC-P-AMS14b-1
@@ -51,9 +54,9 @@
            close: 'Close this {shape} request? It leaves the publisher’s Portal. No email goes out.', yes: { off: 'Take it off', discard: 'Discard it', close: 'Close it' }, cancel: 'Cancel',
            manyOff: 'Take {n} jobs off the Task list? The work is kept.', manyDiscard: 'Discard {n} jobs? Saved ads and Canva designs are not deleted.', manyClose: 'Close {n} requests? No email goes out.', manyYes: 'Yes, apply' },
     bar: { n: '{n} selected', none: 'Tick the rows to act on.', fits: 'Only actions that fit every selected row are offered.', noFit: 'No one action fits all of these rows. Untick some.', cancel: 'Cancel', apply: 'Apply' },
-    what: { sold: '{Shape}', soldN: '{Shape} · {n} sends', fromBrief: '{Shape} · from {no}’s brief', req: '{Shape}', reqNote: '{Shape} · “{note}”',
+    what: { pair: '{Shape} \u00b7 to go with the current {from}', sold: '{Shape}', soldN: '{Shape} · {n} sends', fromBrief: '{Shape} · from {no}’s brief', req: '{Shape}', reqNote: '{Shape} · “{note}”',
             proofset: 'Proof set · {n} proofs', proofsetHold: 'Proof set · {n} proofs (+{h} on hold)', one: 'New {shape}', rebuild: 'Rebuild of a {shape}', finished: 'Finished {shape}', text: 'Text ad' },
-    why: { sold: 'Sold', soldDue: 'Sold · due {due}', request: 'Publisher request', requestBy: 'Publisher request · by {on}', hand: 'Started by you', none: 'Reason not recorded' },
+    why: { pair: 'Has a {from}, no {to}', sold: 'Sold', soldDue: 'Sold · due {due}', request: 'Publisher request', requestBy: 'Publisher request · by {on}', hand: 'Started by you', none: 'Reason not recorded' },
     brief: { done: 'Brief done', none: 'No brief yet' },
     empty: 'Nothing waiting and no open jobs. Space sold with no ad, publisher requests and jobs you start show here.', emptyQ: 'No client matches that search.',
     loading: 'Reading the Task list…', fail: 'The Task list could not be read: {msg}', retry: 'Read again',
@@ -101,6 +104,7 @@
     function byKey(k) { return rowsAll().filter(function (r) { return r.key === k; })[0] || null; }
     function whatOf(r) {
       var sh = SHN[r.shape] || r.shape, low = sh.toLowerCase();
+      if (r.type === 'sold' && r.pair && !r.briefFrom) return fill(W.what.pair, { Shape: sh, from: (SHN[r.pair] || r.pair).toLowerCase() });
       if (r.type === 'sold') return r.briefFrom ? fill(W.what.fromBrief, { Shape: sh, no: r.briefFrom.job_no }) : r.count > 1 ? fill(W.what.soldN, { Shape: sh, n: r.count }) : fill(W.what.sold, { Shape: sh });
       if (r.type === 'request') return r.note ? fill(W.what.reqNote, { Shape: sh, note: String(r.note).slice(0, 60) }) : fill(W.what.req, { Shape: sh });
       var j = r.job, ps = (j.proofs || []).filter(function (p) { return p && (p.state === 'sent' || p.state === 'hold'); }), held = ps.filter(function (p) { return p && p.state === 'hold'; }).length, sent = ps.length - held;
@@ -111,6 +115,7 @@
       return fill(W.what.one, { shape: low });
     }
     function whyOf(r) {
+      if (r.type === 'sold' && r.pair) return fill(W.why.pair, { from: (SHN[r.pair] || r.pair).toLowerCase(), to: (SHN[r.shape] || r.shape).toLowerCase() });
       if (r.type === 'sold') return r.due ? fill(W.why.soldDue, { due: month(r.due) }) : W.why.sold;
       if (r.type === 'request') return r.wantedBy ? fill(W.why.requestBy, { on: day(r.wantedBy) }) : W.why.request;
       var why = r.job.reason; return why === 'sold' ? W.why.sold : why === 'request' ? W.why.request : why === 'hand' ? W.why.hand : W.why.none;
