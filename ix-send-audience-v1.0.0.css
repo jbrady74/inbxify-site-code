@@ -1,0 +1,37 @@
+/* ix-send-audience-v1.0.0.css */
+/* v1.0.0 (11 Dec 2026, Month Plan S2): the Send area form (ix-send-audience-v1.0.0.js), as a window (T-A Pub Plans) or drawn in a panel (Quill Onboarding). Tokens only; the font sizes name the Portal-look tokens with a fallback, since Quill does not load that token file. */
+.ixsa-backdrop { position: fixed; inset: 0; z-index: 100001; display: flex; align-items: flex-start; justify-content: center; padding: 6vh 16px; background: color-mix(in srgb, var(--ix-text-dark) 45%, transparent); overflow: auto; }
+.ixsa-modal { width: min(760px, 100%); background: var(--ix-white); border-radius: var(--ix-radius-sm); box-shadow: var(--ix-shadow-lg); }
+.ixsa { font-family: var(--ix-font-body); color: var(--ix-text-dark); padding: 24px; }
+.ixsa-hd { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.ixsa-t { font-family: var(--ix-font-display); font-size: var(--ix-fs-section, 24px); line-height: 1.15; }
+.ixsa-lede { margin: 6px 0 0; font-size: var(--ix-fs-cell, 13px); line-height: 1.5; color: var(--ix-text-mid); max-width: 560px; }
+.ixsa-close { border: 0; background: none; font-size: var(--ix-fs-section, 24px); line-height: 1; color: var(--ix-text-light); cursor: pointer; padding: 0 4px; }
+.ixsa-close:hover { color: var(--ix-text-dark); }
+.ixsa-legacy { margin-top: 16px; padding: 10px 12px; border-left: 3px solid var(--ix-warn); background: color-mix(in srgb, var(--ix-warn) 10%, var(--ix-white)); font-size: var(--ix-fs-cell, 13px); }
+.ixsa-dim { margin-top: 12px; font-size: var(--ix-fs-cell, 13px); color: var(--ix-text-light); }
+.ixsa-wait { font-size: var(--ix-fs-row, 14px); color: var(--ix-text-mid); }
+.ixsa-rows { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
+.ixsa-row { display: grid; grid-template-columns: 180px 1fr; gap: 16px; padding: 12px 14px; border: 1px solid var(--ix-border); border-radius: var(--ix-radius-sm); background: var(--ix-white); }
+.ixsa-row--changed { border-color: var(--ix-changed-border); box-shadow: 0 0 0 1px var(--ix-changed-border); }
+.ixsa-rl { font-weight: 600; font-size: var(--ix-fs-row, 14px); }
+.ixsa-rs { margin-top: 2px; font-size: var(--ix-fs-small, 12px); line-height: 1.4; color: var(--ix-text-light); }
+.ixsa-chips { display: flex; flex-wrap: wrap; gap: 6px; min-height: 26px; align-items: center; }
+.ixsa-chip { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 4px 0 10px; border: 1px solid var(--ix-border); border-radius: 13px; background: var(--ix-cream); font-family: ui-monospace, Menlo, monospace; font-size: var(--ix-fs-cell, 13px); }
+.ixsa-x { border: 0; background: none; width: 18px; height: 18px; border-radius: 50%; color: var(--ix-text-light); cursor: pointer; font-size: var(--ix-fs-row, 14px); line-height: 1; }
+.ixsa-x:hover { color: var(--ix-danger); background: color-mix(in srgb, var(--ix-danger) 10%, transparent); }
+.ixsa-none { font-size: var(--ix-fs-cell, 13px); color: var(--ix-text-light); }
+.ixsa-in { margin-top: 8px; width: 100%; max-width: 320px; height: 32px; padding: 0 10px; border: 1px solid var(--ix-border); border-radius: var(--ix-radius-sm); font-family: inherit; font-size: var(--ix-fs-cell, 13px); background: var(--ix-white); color: var(--ix-text-dark); }
+.ixsa-in:focus { outline: 2px solid var(--ix-blue); outline-offset: 0; }
+.ixsa-msg { margin-top: 6px; font-size: var(--ix-fs-small, 12px); color: var(--ix-danger); }
+.ixsa-note { margin-top: 14px; font-size: var(--ix-fs-cell, 13px); }
+.ixsa-note.is-bad { color: var(--ix-danger); }
+.ixsa-note.is-ok { color: var(--ix-ok); }
+.ixsa-note.is-warn { color: var(--ix-text-dark); border-left: 3px solid var(--ix-warn); padding-left: 10px; }
+.ixsa-ft { margin-top: 18px; display: flex; align-items: center; gap: 16px; }
+.ixsa-by { flex: 1; font-size: var(--ix-fs-small, 12px); color: var(--ix-text-light); }
+.ixsa-cancel { font-size: var(--ix-fs-cell, 13px); color: var(--ix-text-dark); text-decoration: underline; text-underline-offset: 3px; }
+.ixsa-save { height: 36px; padding: 0 20px; border: 1px solid var(--ix-teal); border-radius: var(--ix-radius-sm); background: var(--ix-teal); color: var(--ix-text-invert); font-family: inherit; font-weight: 600; font-size: var(--ix-fs-row, 14px); cursor: pointer; }
+.ixsa-save:hover:not(:disabled) { background: var(--ix-teal-deep); border-color: var(--ix-teal-deep); }
+.ixsa-save:disabled { background: var(--ix-cream-deep); border-color: var(--ix-border); color: var(--ix-text-light); cursor: not-allowed; }
+@media (max-width: 640px) { .ixsa-row { grid-template-columns: 1fr; } }

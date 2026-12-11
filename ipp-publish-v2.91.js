@@ -1,4 +1,10 @@
-/* ipp-publish-v2.90.js */
+/* ipp-publish-v2.91.js */
+/* v2.91 (11 Dec 2026, Month Plan S2; Jeff ruled option 1): THE SEND AREA COMES FROM THE FORM. When the title has a saved
+   Send area (TITLES-ADMIN send-audience-json, ix-issue-data v1.0.248 publish.title.audience, written only by the Send area
+   form through ix-content v1.7.6), this edition's list is read from it: its own letter's list, else the list for every
+   edition. The hand-typed send-zip-codes text (v2.90) is read only while no Send area is saved. The notes on Send Setup
+   now point to the Send area on Pub Plans instead of the Webflow field. Nothing else changes.
+   HARDCODING: HC-P-PUB91-1 the words naming the Send area on Pub Plans. */
 /* v2.90 (11 Dec 2026, Month Plan S2): THE EDITION LETTERS WORK ON ONE LINE TOO. Jeff typed send-zip-codes in Webflow's
    one-line box as "07069; 07059 C: 07940; 07928-C002". v2.89 read edition lines only at the start of a line, so that
    went to every edition. Now a letter followed by a colon ("C:" or "C:07940") starts that edition's list wherever it
@@ -1037,7 +1043,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '2.90';   // v2.42: FILE is derived from this
+  var VERSION = '2.91';   // v2.42: FILE is derived from this
   var DEFAULT_SEND_TIME = '08:00'; // HC-P-S7-17
   var FILE = 'ipp-publish-v' + VERSION + '.js';
   var MOUNTED = 'data-publish-mounted';
@@ -1226,9 +1232,11 @@
     return out;
   }
   function titleInfo() {
-    var t = titleRaw(), z = zipLines(t.zips), L = editionLetter(), own = !!(z.by[L] && z.by[L].length);
+    var t = titleRaw(), L = editionLetter();
+    var z = t.audience ? { all: t.audience.all || [], by: t.audience.editions || {} } : zipLines(t.zips);   // v2.91: the form's Send area first
+    var own = !!(z.by[L] && z.by[L].length);
     var list = own ? z.by[L] : z.all;
-    return Object.assign({}, t, { zips: list.length ? list.join('; ') : null, zipsOwn: own, zipsLetter: L, zipsAny: !!(t.zips && String(t.zips).trim()) });
+    return Object.assign({}, t, { zips: list.length ? list.join('; ') : null, zipsOwn: own, zipsLetter: L, zipsAny: !!(t.audience || (t.zips && String(t.zips).trim())), fromForm: !!t.audience });
   }
 
   // Defaults offered once, as gold changes waiting for Save.
@@ -1263,7 +1271,7 @@
     var miss = SETUP_KEYS.filter(fieldMissing);
     if (miss.length) return { ok: false, html: 'Create the NEWSLETTER field' + (miss.length > 1 ? 's ' : ' ') + miss.map(function (k) { return p.fields[k]; }).join(', ') + ' (Plain text) in Webflow.' };
     var t = titleInfo();
-    if (!t.has || !t.has.zips) return { ok: false, html: 'Create the TITLES-ADMIN field send-zip-codes (Plain text) in Webflow, and fill it for this title.' };
+    if (!t.has || (!t.has.zips && !t.has.audience)) return { ok: false, html: 'Create the TITLES-ADMIN field send-audience-json (Plain text) in Webflow, then save this title\u2019s Send area on Pub Plans.' };
     var ch = ignoreDraft ? 0 : pendingCount();                               // v2.67: a Keep waiting for Save counts
     if (ch) return { ok: false, html: 'Send Setup has ' + ch + ' unsaved change' + (ch === 1 ? '' : 's') + '. Save or cancel them first.' };
     var empty = SETUP_KEYS.filter(function (k) { return !SETUP_OPTIONAL[k] && !savedVal(k); }).map(function (k) { return LABEL[k].toLowerCase(); });
@@ -1298,8 +1306,8 @@
     var pre = rowHtml('preview', '<input type="text" class="' + cls('preview') + '" data-em-field="preview"' + (maxLen('preview') ? ' maxlength="' + maxLen('preview') + '"' : '') + ' value="' + esc(curVal('preview')) + '" placeholder="The grey line after the subject in the inbox"' + dis('preview') + '>');
     var zips = (t.zips || '').split(/[\s,;]+/).filter(Boolean);
     var zipHtml = '<div class="ipp-pub-em-row"><div class="ipp-pub-em-labelrow"><span class="ipp-pub-em-label">Zip codes</span><span class="ipp-pub-em-opt">from the title \u00b7 ' + (t.zipsOwn ? 'edition ' + esc(t.zipsLetter) + '\u2019s line' : 'same every issue') + '</span></div>' +   // v2.89, HC-P-PUB89-2
-      (zips.length ? '<div class="ipp-pub-chips">' + zips.map(function (z) { return '<span class="ipp-pub-chip">' + esc(z) + '</span>'; }).join('') + '</div><p class="ipp-pub-em-note is-dim">Set once on the title. Change them there, not per issue.</p>'
-        : '<p class="ipp-pub-em-note is-bad">' + (t.has && t.has.zips && t.zipsAny ? 'send-zip-codes has no line for edition ' + esc(t.zipsLetter) + ' and no line for every edition. Add one on this title\u2019s TITLES-ADMIN item.' : t.has && t.has.zips ? 'No zip codes on the title yet. Fill send-zip-codes on this title\u2019s TITLES-ADMIN item.' : 'Create the TITLES-ADMIN field send-zip-codes (Plain text), then fill it for this title.') + '</p>') + '</div>';
+      (zips.length ? '<div class="ipp-pub-chips">' + zips.map(function (z) { return '<span class="ipp-pub-chip">' + esc(z) + '</span>'; }).join('') + '</div><p class="ipp-pub-em-note is-dim">Set once on the title. Change them with Send area on Pub Plans, not per issue.</p>'   // HC-P-PUB91-1
+        : '<p class="ipp-pub-em-note is-bad">' + (t.zipsAny ? 'The Send area has no list for edition ' + esc(t.zipsLetter) + ' and none for every edition. Add one with Send area on Pub Plans.' : 'No zip codes on the title yet. Add them with Send area on Pub Plans.') + '</p>') + '</div>';
     var vol = rowHtml('volume', '<input type="text" inputmode="numeric" class="' + cls('volume') + '" data-em-field="volume" value="' + esc(commas(curVal('volume'))) + '" placeholder="e.g. 8,500"' + dis('volume') + '>');
     var sl = sectorList(curVal('sectors')), sd = dis('sectors');
     var sec = rowHtml('sectors', '<div class="ipp-pub-secs' + (isChanged('sectors') ? ' is-changed' : '') + dirtyCls('sectors') + '">' +

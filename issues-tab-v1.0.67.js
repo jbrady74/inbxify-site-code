@@ -1,4 +1,8 @@
-// issues-tab-v1.0.66.js
+// issues-tab-v1.0.67.js
+// v1.0.67 (11 Dec 2026, Month Plan S2; Jeff ruled option 1, T-A day to day): SEND AREA. A "Send area" button beside
+//   + Add PubPlan opens the Send area form (ix-send-audience v1.0.0, ix-content v1.7.6): the title's zips and zip+carrier
+//   routes, one list for every edition and a list per edition letter. Nothing else changes. CSS stays v1.0.30; the form
+//   brings its own (ix-send-audience-v1.0.0.css).
 // v1.0.66 (11 Dec 2026, Month Plan S2 follow-up, from Jeff's Test 4 on Test Living Now):
 //   1 · FRESH PLANS. The tiles were built only from the Webflow-rendered plan list, which lags a new plan by about two
 //       minutes, so a new edition (TAW-101B) did not show after Refresh. Now, when the Data Worker's /plans answers
@@ -1448,6 +1452,15 @@
   }
 
   // v1.0.63 — ix-content (TA_CONFIG.contentUrl), signed with the Memberstack login.
+  // v1.0.67 — Send area: the title's zips, in the shared form
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('[data-it-audience]')) return;
+    e.preventDefault();
+    var ta = String(cfg().taItemId || '').trim();
+    if (!window.IxSendAudience || !/^[0-9a-f]{24}$/.test(ta)) { window.alert('The Send area cannot open: ' + (!window.IxSendAudience ? 'ix-send-audience is not loaded on this page.' : 'TA_CONFIG.taItemId is not a TITLES-ADMIN id.')); return; }
+    if (!requireContent('open the Send area')) return;
+    IxSendAudience.open({ taId: ta, contentUrl: contentUrl(), token: memberToken });
+  });
   function contentUrl() { return String(cfg().contentUrl || '').replace(/\/+$/, ''); }
   function memberToken() {
     var ms = window.$memberstackDom;
@@ -2233,7 +2246,7 @@
     var nameEl = document.querySelector('.pubplan-slot-wrapper[data-titleadmin-name]');
     var titleName = nameEl ? nameEl.dataset.titleadminName || '' : '';
     var info = {                                                                 // the ⓘ (standing rule)
-      file: 'issues-tab-v1.0.66.js', version: '1.0.66', title: 'Pub Plans',
+      file: 'issues-tab-v1.0.67.js', version: '1.0.67', title: 'Pub Plans',
       blurb: 'Every PubPlan for this title. Next Newsletter on top, with On Deck beside it: the Next issue’s other editions. Then In Planning, every plan not yet Next, soonest first. Then the Archive: sent plans, newest first; a row opens its plan, view-only.\n\n' +
              'Editions are added from the first edition of an issue (+ Edition, or the ⋯ menu), once it is compiled and unchanged since. When Next goes out, the first On Deck edition becomes Next. ' +
              'A new plan takes the title’s Default Layout when it is made; plans that already exist keep their slots.\n\n' +
@@ -2253,7 +2266,8 @@
       return IxHeader.titleRow({
         title: 'Pub Plans',
         info: info,
-        actions: ['<button type="button" class="ix-btn ix-btn--primary" data-pp-add-btn data-pp-add-mode="slots">+ Add PubPlan</button>'],
+        actions: [(window.IxSendAudience ? '<button type="button" class="ix-btn ix-btn--secondary" data-it-audience>Send area</button>' : '') +   // v1.0.67
+                  '<button type="button" class="ix-btn ix-btn--primary" data-pp-add-btn data-pp-add-mode="slots">+ Add PubPlan</button>'],
         refresh: 'pub-plans'
       });
     }
