@@ -1,4 +1,11 @@
-/* ipp-words-v1.3.1.js */
+/* ipp-words-v1.3.2.js */
+/* v1.3.2 (11 Dec 2026, Month Plan S2): NO GREETING BLOCK NO LONGER BLOCKS THE WHOLE SAVE. Jeff, on TAW-101C (a plan
+   with no Greeting block): the tab let him type the three greeting parts and Keep the subject and preview, then every
+   Save answered "Can't save · This plan has no Greeting block" and nothing saved. Now, with no Greeting block:
+   the greeting title, short greeting and greeting paragraph are read-only and say where to add the block; the subject
+   line, preview text and closing save as usual (they live on the NEWSLETTER, not the block); Keep all as written keeps
+   and saves them. Nothing else changes. CSS stays ipp-words-v1.1.2.css.
+   HARDCODING: HC-P-WD132-1 the words "Needs a Greeting block. Add it on the Editorial Picker." */
 /* v1.3.1 (5 Dec 2026, IPP Words Redesign S1 follow-up): THE PUBLISHER'S DEFAULT VOICE. Ruling (5 Dec): the Words voice
    lives in one place, the studio's standing instruction per title, and the publisher's setting is its default. A part's
    instruction is now, in order: the title's own (ix-content /ai/standing, title id), else the publisher's (the same table
@@ -372,7 +379,7 @@
    ============================================================ */
 (function () {
   'use strict';
-  var VERSION = '1.3.1', FILE = 'ipp-words-v1.3.1.js', VIEW = 'words', MOUNTED = 'data-words-mounted';
+  var VERSION = '1.3.2', FILE = 'ipp-words-v1.3.2.js', VIEW = 'words', MOUNTED = 'data-words-mounted';
 
   // ── constants ───────────────────────────────────────────────
   var GR = 'GR';                                                            // the Greeting block type (HC-P-S16-1 class)
@@ -441,6 +448,9 @@
   function pinkKey(k) { return copied(k) && !W.keep[k] && !hasDraft(k); }
   function answered(k) { return copied(k) && (!!W.keep[k] || hasDraft(k)); }
   function pinkKeys() { return KEYS.filter(pinkKey); }
+  var NO_GR = 'Needs a Greeting block. Add it on the Editorial Picker.';   // HC-P-WD132-1
+  function noGr(k) { return GR_KEYS.indexOf(k) >= 0 && !grSlot(); }        // v1.3.2: a greeting part with nowhere to save
+  function dropNoGr() { GR_KEYS.forEach(function (k) { if (noGr(k)) { delete W.draft[k]; delete W.keep[k]; delete W.ai[k]; } }); }
   function cpSlug() { var p = pubBoard(); return (p && p.fields && p.fields.clonePending) || ''; }
   function approvalField() { var b = boardData(); return (b && b.adFields && b.adFields.approval) || ''; }
 
@@ -840,7 +850,7 @@
   }
 
   // ── the boxes ───────────────────────────────────────────────
-  function set(k, v) { v = fold(v); if (v === saved()[k]) delete W.draft[k]; else W.draft[k] = v; delete W.missing[k]; }
+  function set(k, v) { if (noGr(k)) return; v = fold(v); if (v === saved()[k]) delete W.draft[k]; else W.draft[k] = v; delete W.missing[k]; }
   function input(el) {
     var k = el.getAttribute('data-wd-field');
     if (/[\r\n]/.test(el.value)) { var at = el.selectionStart; el.value = el.value.replace(/\r\n|[\r\n]/g, ' '); try { el.setSelectionRange(at, at); } catch (e) {} }
@@ -862,7 +872,7 @@
     if (W.saving || W.aiBusy || W.doneBusy) return Promise.resolve(false);
     var f = facts();
     if (f.locked) { toast('This plan is locked', 'info', 'The words cannot change.'); return Promise.resolve(false); }
-    if (!f.gs) { toast('Can’t save', 'err', 'This plan has no Greeting block.'); return Promise.resolve(false); }
+    if (!f.gs) dropNoGr();   // v1.3.2: the greeting parts have nowhere to go; the rest still saves
     var d = dirty(), bad = d.filter(function (k) { return !inRange(k, val(k)); });
     W.missing = {};
     if (bad.length) {
@@ -1004,6 +1014,7 @@
   }
   function paint(values) {
     var c = canvas(), p = page(); if (!c || !p) return;
+    if (!grSlot()) dropNoGr();
     var f = facts(), at = when(f.gs ? f.gs.updatedAt : '');
     var busy = !!W.saving || W.aiBusy || W.doneBusy;
     var waiting = !f.done && !f.stale && !f.noField && !!f.gs;
@@ -1015,7 +1026,7 @@
     tk.disabled = !f.gs || f.locked || busy || f.noField || f.stale;
     tk.title = f.stale ? 'Keep the words or write them again; that marks the newsletter done again.' : f.noField ? 'The plan data has no done field yet.' : f.done ? 'Undo marks the newsletter not done' : 'Tick when editorial and revenue picks are final and the layout is set';
     var h = p.querySelector('[data-wd-done-h]'), dp = p.querySelector('[data-wd-done-p]'), m = p.querySelector('[data-wd-done-m]'), stamp = p.querySelector('[data-wd-done-stamp]'), diff = p.querySelector('[data-wd-diff]');
-    if (!f.gs) { h.textContent = 'This plan has no Greeting block.'; dp.textContent = 'Add the Greeting block on the Picker, then come back.'; put(stamp, ''); }
+    if (!f.gs) { h.textContent = 'This plan has no Greeting block.'; dp.textContent = 'The subject line, preview text and closing still save. Add the Greeting block on the Editorial Picker to write the greeting.'; put(stamp, ''); }
     else if (f.noField) { h.textContent = 'The plan data has no done field.'; dp.textContent = 'NL-BLOCKS needs a Switch field, greeting-done. Until then the words can be written without the tick.'; put(stamp, ''); }
     else if (f.stale) { h.textContent = at ? 'Changed since ' + at : 'Changed since the words were done'; dp.textContent = ''; put(stamp, ''); }
     else if (f.done) { h.textContent = 'Marked done'; dp.textContent = f.noBasis ? 'NL-BLOCKS has no greeting-basis field yet, so the stale check is off.' : ''; put(stamp, (at ? 'Done ' + esc(at) : 'Done') + (f.locked ? '' : ' <button type="button" class="ix-revert ipp-wd-undo-done" data-wd-untick>Undo</button>')); }
@@ -1047,15 +1058,17 @@
       var row = p.querySelector('[data-wd-row="' + k + '"]'), fe = field(k); if (!row || !fe) return;
       var lost = f.nlFail && nlKey(k);
       if (values) fe.value = lost ? '' : val(k);
-      if (lost) fe.placeholder = NL_FAIL_PART; else fe.placeholder = placeholder(k);
-      fe.readOnly = f.locked || !!W.saving || waiting || lost || W.aiBusy;
+      var off = noGr(k);
+      if (off && values) fe.value = '';
+      if (lost) fe.placeholder = NL_FAIL_PART; else fe.placeholder = off ? NO_GR : placeholder(k);
+      fe.readOnly = f.locked || !!W.saving || waiting || lost || W.aiBusy || off;
       if (RANGE) fe.maxLength = RANGE[k][1]; else fe.removeAttribute('maxlength');
       grow(fe);
       var v = fold(fe.value), pl = pillOf(k), cl = clashOf(k);
       row.className = 'ipp-wd-row' + (hasDraft(k) || (W.keep[k] && copied(k)) ? ' is-dirty' : '') + (isAi(k) ? ' is-ai' : '') + (pinkKey(k) && !f.locked ? ' is-pink' : '') + (pl && pl.tone === 'bad' ? ' is-bad' : '') + (W.missing[k] ? ' is-missing' : '') + (waiting && !copied(k) ? ' is-waiting' : '') + (W.ring.top && GR_KEYS.indexOf(k) >= 0 ? ' is-ring' : '');
       put(p.querySelector('[data-wd-meter="' + k + '"]'), lost ? '' : meterHtml(k, v));
       put(p.querySelector('[data-wd-pill="' + k + '"]'), pl ? '<span class="ipp-wd-pill is-' + pl.tone + (pl.key === 'changed' && isAi(k) ? ' is-ai' : '') + '">' + esc(pl.label) + '</span>' : '');
-      put(p.querySelector('[data-wd-tools="' + k + '"]'), toolsHtml(k, f, g, busy));
+      put(p.querySelector('[data-wd-tools="' + k + '"]'), off ? '' : toolsHtml(k, f, g, busy));
       var mk = p.querySelector('[data-wd-aimk="' + k + '"]'); if (mk) mk.hidden = !markedAi(k);
       var rm = p.querySelector('[data-wd-rmsg="' + k + '"]');
       if (rm) { var msg = cl ? 'Names the same item as the ' + LABEL[cl.other].toLowerCase() + ': ' + cl.names.join(', ') + '.' : ''; rm.hidden = !msg; rm.textContent = msg; }
