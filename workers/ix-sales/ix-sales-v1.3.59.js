@@ -1,4 +1,11 @@
-// ix-sales-v1.3.58.js
+// ix-sales-v1.3.59.js
+// v1.3.59 (12 Dec 2026, Ad Maker Build S15 · Ad Job Model rule 10, Jeff: "confirmed") — IN A PROOF SET, APPROVING ONE PROOF
+//   ADJUDICATES THE REST OF THAT ROUND. When a proof is approved (any path: Ads board, review page, Ad Maker, POST
+//   /jobs/<id>/verdict) and the job holds other sent proofs of the same round with no verdict and no changes asked, each
+//   is recorded disapproved with not_picked: true (Not picked · kept as an idea), by the same person, and its ADS row is
+//   set Not approved through Scenario G (best effort; a failure is warned, the verdict stands). The job then ends as
+//   usual. Before, BA-046's Proof A was approved on 10 Dec and B, C, D stayed "waiting", so BA-046 stayed on the Task
+//   list as Sent. HARDCODING: none new.
 // v1.3.58 (12 Dec 2026, Ad Maker Build S15 · Ad Job Model v1.0, claude/Ad-Job-Model-v1_0.md) — A JOB ENDS WHEN EVERY PROOF
 //   SENT IN IT IS ADJUDICATED. Before, any approval set the whole job "approved" (jobSyncAds), so BA-046 read approved,
 //   then out, then Pending in different places. Now each proof carries its own verdict and the job follows its proofs.
@@ -914,7 +921,7 @@
 //           month falls back to the calendar month end.
 // ============================================================
 
-const VERSION = '1.3.58';
+const VERSION = '1.3.59';
 // v1.3.16 the obligations table sections, in order (HC-P-PP14-1)
 const SECTIONS = [{ key: 'needs', label: 'Needs you' }, { key: 'running', label: 'Running now' }, { key: 'later', label: 'Starting later' }, { key: 'ended', label: 'Ended' }];
 // v1.3.7 · CUSTOMERS slugs that make up a customer's brand record (HC-P-AMB1-1)
@@ -2150,7 +2157,7 @@ function jobSummary(ps) {
     else if (p.state === 'making') out.making.push(k);
     else if (p.state === 'earlier') { if (p.changes_at && !p.next_round) out.changes.push(k); }
     else if (p.verdict === 'approved') out.approved.push(k);
-    else if (p.verdict === 'disapproved') out.disapproved.push(k);
+    else if (p.verdict === 'disapproved') out.disapproved.push(k + (p.not_picked ? ' (not picked)' : ''));
     else if (p.changes_at) out.changes.push(k);
     else out.waiting.push(k); });
   return out;
@@ -2170,10 +2177,17 @@ async function jobVerdict(run, adIds, v) {   // v: { verdict?, changes?, note?, 
           if (v.verdict) Object.assign(p, { verdict: v.verdict, verdict_by: by, verdict_role: v.role || 'inbxify', on_behalf: (v.role || 'inbxify') !== 'client', verdict_at: now });
           if (v.changes) Object.assign(p, { changes_at: now, changes_note: String(v.note || '').slice(0, 500), verdict: null }); });
         if (!hit) continue;
+        const notPicked = [];   // v1.3.59 · rule 10: one pick per round of a proof set
+        if (v.verdict === 'approved') {
+          const rounds = new Set(ps.filter(p => p && ids.includes(p.ad_id) && p.state === 'sent').map(p => +p.round || 1));
+          ps.forEach(p => { if (!p || p.state !== 'sent' || !p.ad_id || ids.includes(p.ad_id) || p.verdict || p.changes_at || !rounds.has(+p.round || 1)) return;
+            Object.assign(p, { verdict: 'disapproved', not_picked: true, verdict_by: by, verdict_role: v.role || 'inbxify', on_behalf: (v.role || 'inbxify') !== 'client', verdict_at: now }); notPicked.push(p.ad_id); });
+        }
         seen.add(j.id);
         const st = jobSettle(ps, j.status);
         await db.prepare('UPDATE ad_jobs SET proofs = ?, status = ?, closed_reason = ?, updated_by = ?, updated_at = ?, version = version + 1 WHERE id = ?')
           .bind(JSON.stringify(ps), st.status, st.closedReason || j.closed_reason || null, by, now, j.id).run();
+        for (const adId of notPicked) await notApprove(run, adId, { publisher: j.publisher_id, shape: j.shape }).catch(e => run.warn('Not picked is recorded on ' + j.job_no + ', but its ad ' + adId + ' was not set Not approved: ' + ((e && e.message) || e)));   // v1.3.59
         n++;
       }
     }
