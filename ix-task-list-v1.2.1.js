@@ -1,4 +1,11 @@
-// ix-task-list-v1.2.0.js
+// ix-task-list-v1.2.1.js
+// ============================================================
+// v1.2.1 (12 Dec 2026, Ad Maker Build S15) — CSS v1.2.1. THE GROUPS ARE CARDS, AS ON THE MOCK. Jeff on v1.2.0 live:
+//   "Absolutely awful implementation of the section separators" (ix-table's section rows read as ordinary rows). Each
+//   group is now its own card, as drawn on the canvas mock: a tinted head with the number, the name in the display
+//   face, the count, the one-line meaning and a fold chevron; under it the group's own table (same columns, A to Z by
+//   client, every header sorts). Empty groups show with a quiet line, so the four are always there in the same order.
+//   The per-column filter row and the "N rows" line are gone (one table per group; the head gives the count).
 // ============================================================
 // INBXIFY · the Task list on the job record (T-A Ads tab)
 //
@@ -33,7 +40,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.2.0', CSS_VERSION = '1.1.0';
+  var VERSION = '1.2.1', CSS_VERSION = '1.2.1';
   var SHN = { banner: 'Banner', sidebar: 'Sidebar', splash: 'Splash', text: 'Text ad' };
   var W = {                                                                // HC-P-AMS14b-1
     select: 'Select', doneSelecting: 'Done selecting', noun: ['task', 'tasks'],
@@ -62,10 +69,13 @@
     waiting: ['Not started', 'draft'], started: ['Started', 'active'], in_canva: ['In Canva', 'active'], saved: ['Saved', 'active'],
     out: ['Sent', 'sent'], answered: ['Answered', 'warn'], authorized: ['Authorized', 'warn'], approved: ['Approved', 'comp'], closed: ['Closed', 'ended']
   };
-  var GROUPS = [   // v1.2.0 · HC-P-AMS15-4 · your moves first
-    { key: 'changes', label: '01 · Changes asked' }, { key: 'out', label: '02 · Out with the client' },
-    { key: 'progress', label: '03 · In progress' }, { key: 'waiting', label: '04 · Not started' }
+  var GROUPS = [   // v1.2.0 · HC-P-AMS15-4 · your moves first (v1.2.1: number, name, meaning, empty line)
+    { key: 'changes', no: '01', label: 'Changes asked', line: 'The client answered “change this”. Your move: the next round.', empty: 'Nothing waiting on a new round.' },
+    { key: 'out', no: '02', label: 'Out with the client', line: 'Proofs sent. Waiting on answers.', empty: 'Nothing out with clients.' },
+    { key: 'progress', no: '03', label: 'In progress', line: 'A job is open: in Ad Maker, in Canva, or saved and not sent.', empty: 'No open jobs.' },
+    { key: 'waiting', no: '04', label: 'Not started', line: 'Sold or asked for. No job yet.', empty: 'Nothing waiting to start.' }
   ];
+  var FOLD = '<svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1 7l5-5 5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
   function sumOf(j) { return j.summary || { waiting: [], changes: [], round: 1 }; }
   function groupOf(r) {
     if (r.type !== 'job') return 'waiting';
@@ -153,23 +163,36 @@
       if (S.sel) cs.push({ key: '__sel', label: '', w: 44, fixed: true, type: 'html', html: function (r) {
         return '<input type="checkbox" class="ix-tl-cb" data-tl="pick" data-k="' + esc(r.key) + '"' + (S.picked[r.key] ? ' checked' : '') + ' aria-label="' + esc(fill(W.selRow, { ad: SHN[r.shape] || r.shape, name: r.customer })) + '">'; } });
       cs.push(
-        { key: 'client', label: W.cols.client, w: 300, type: 'strong', filter: true, sortable: true, text: function (r) { return r.customer || '(no client name)'; } },
-        { key: 'ad', label: W.cols.ad, w: 110, filter: true, sortable: true, text: function (r) { return SHN[r.shape] || r.shape; } },
+        { key: 'client', label: W.cols.client, w: 300, type: 'strong', sortable: true, text: function (r) { return r.customer || '(no client name)'; } },
+        { key: 'ad', label: W.cols.ad, w: 110, sortable: true, text: function (r) { return SHN[r.shape] || r.shape; } },
         { key: 'job', label: W.cols.job, w: 100, type: 'id', sortable: true, text: function (r) { return r.job ? r.job.job_no : '—'; }, sortValue: function (r) { return r.job ? r.job.job_no : ''; } },
         { key: 'needed', label: W.cols.needed, w: 420, sortable: true, text: neededOf },
-        { key: 'status', label: W.cols.status, w: 120, type: 'pill', filter: true, sortable: true, pill: function (r) { var s = stOf(r); return { name: s[1], text: s[0] }; } },
+        { key: 'status', label: W.cols.status, w: 120, type: 'pill', sortable: true, pill: function (r) { var s = stOf(r); return { name: s[1], text: s[0] }; } },
         { key: '__act', label: '', w: 140, fixed: true, type: 'action', html: function (r) {
           return '<button type="button" class="ix-tl-act' + (S.menu === r.key ? ' ix-tl-on' : '') + '" data-tl="menu" data-k="' + esc(r.key) + '" aria-haspopup="menu" aria-expanded="' + (S.menu === r.key) + '" aria-label="' + esc(fill(W.actionsFor, { ad: SHN[r.shape] || r.shape, name: r.customer })) + '"' + (S.busy ? ' disabled' : '') + '><span>' + esc(W.actions) + '</span>' + CHEV + '</button>'; } });
       return cs;
     }
+    var Ts = {}, tStates = {}, shut = {};
+    try { shut = JSON.parse(localStorage.getItem('ix-tl-shut') || '{}') || {}; } catch (e) { shut = {}; }
     function draw() {
       if (!window.IxTable) { host.innerHTML = '<div class="ix-tl-note ix-tl-err">ix-table is not on the page.</div>'; return; }
-      if (T) { try { tState = T.state(); } catch (e) {} T.destroy(); }
-      T = window.IxTable.create(host, { id: 'ix-task-list', columns: columns(), rows: S.loading || S.err ? [] : rowsAll(), rowId: function (r) { return r.key; },
-        sort: tState && tState.sort ? tState.sort : { key: 'client', dir: 'asc' }, state: tState || undefined, pageSize: 0,
-        sections: GROUPS, section: groupOf,   // v1.2.0 noun: W.noun, expand: detail, minWidth: 1080,
-        words: { empty: S.err ? fill(W.fail, { msg: S.err }) : W.empty, noMatch: W.noMatch } });
-      if (S.loading) T.loading(true);
+      Object.keys(Ts).forEach(function (k) { try { tStates[k] = Ts[k].state(); } catch (e) {} Ts[k].destroy(); }); Ts = {};
+      var all = S.loading || S.err ? [] : rowsAll();
+      host.innerHTML = GROUPS.map(function (g) {
+        var n = all.filter(function (r) { return groupOf(r) === g.key; }).length, off = !!shut[g.key];
+        return '<section class="ix-tl-grp' + (off ? ' ix-tl-shut' : '') + '" data-g="' + g.key + '"><div class="ix-tl-gh"><span class="ix-tl-gno">' + g.no + '</span><h3 class="ix-tl-gname">' + esc(g.label) + '</h3>' +
+          '<span class="ix-tl-gn">' + (S.loading ? '…' : n) + '</span><span class="ix-tl-gline">' + esc(g.line) + '</span><span class="ix-tl-sp"></span>' +
+          '<button type="button" class="ix-tl-fold" data-tl="fold" data-g="' + g.key + '" aria-expanded="' + !off + '" aria-label="' + esc((off ? 'Open ' : 'Fold ') + g.label) + '">' + FOLD + '</button></div>' +
+          '<div class="ix-tl-gb">' + (!n && !S.loading ? '<p class="ix-tl-gempty">' + esc(S.err ? fill(W.fail, { msg: S.err }) : g.empty) + '</p>' : '<div class="ix-tl-gt"></div>') + '</div></section>';
+      }).join('');
+      GROUPS.forEach(function (g) {
+        var box = host.querySelector('.ix-tl-grp[data-g="' + g.key + '"] .ix-tl-gt'); if (!box) return;
+        var rows = all.filter(function (r) { return groupOf(r) === g.key; }), st = tStates[g.key];
+        Ts[g.key] = window.IxTable.create(box, { id: 'ix-task-list-' + g.key, columns: columns(), rows: rows, rowId: function (r) { return r.key; },
+          sort: st && st.sort ? st.sort : { key: 'client', dir: 'asc' }, state: st || undefined, pageSize: 0, noun: W.noun, expand: detail, minWidth: 1080,
+          words: { empty: g.empty, noMatch: W.noMatch } });
+        if (S.loading) Ts[g.key].loading(true);
+      });
       drawTools(); drawFoot();
     }
     function drawTools() { var b = root.querySelector('[data-tl="sel"]'); b.classList.toggle('ix-tl-on', S.sel); b.setAttribute('aria-pressed', String(S.sel)); b.querySelector('span').textContent = S.sel ? W.doneSelecting : W.select; }
@@ -269,6 +292,7 @@
       var t = e.target.closest('[data-tl]');
       if (!t || !root.contains(t)) { if (S.menu && !e.target.closest('.ix-tl-menu')) setMenu(''); return; }
       var k = t.getAttribute('data-tl'), key = t.getAttribute('data-k'), r = key ? byKey(key) : null;
+      if (k === 'fold') { var gk = t.getAttribute('data-g'); if (shut[gk]) delete shut[gk]; else shut[gk] = 1; try { localStorage.setItem('ix-tl-shut', JSON.stringify(shut)); } catch (e2) {} draw(); return; }   // v1.2.1
       if (k === 'sel') { S.sel = !S.sel; S.picked = {}; S.bar = { act: '', asking: false }; setMenu(''); draw(); return; }
       if (k === 'menu') { e.stopPropagation(); setMenu(S.menu === key ? '' : key); return; }
       if (k === 'do' && r) { doAct(t.getAttribute('data-a'), r); return; }
@@ -313,7 +337,7 @@
       refresh: load,
       rows: function () { return rowsAll(); },
       jobs: function () { return S.jobs.slice(); },
-      destroy: function () { document.removeEventListener('click', onDoc, true); window.removeEventListener('scroll', onScroll, true); if (T) T.destroy(); node.innerHTML = ''; }
+      destroy: function () { document.removeEventListener('click', onDoc, true); window.removeEventListener('scroll', onScroll, true); Object.keys(Ts).forEach(function (k) { Ts[k].destroy(); }); node.innerHTML = ''; }
     };
   }
   window.IxTaskList = { VERSION: VERSION, CSS_VERSION: CSS_VERSION, mount: mount, words: W };
