@@ -1,4 +1,6 @@
-/* ix-task-list-v1.1.0.css
+/* ix-task-list-v1.2.1.css
+   v1.2.1 (12 Dec 2026, Ad Maker Build S15) — the four groups as cards (.ix-tl-grp): tinted head with number, name, count,
+     meaning and fold; the group's table under it with no count line. ix tokens only.
    v1.1.0 (11 Dec 2026, Ad Maker Build S14b) — the Task list on the one table: ix-table v1.1.0 draws the rows, header,
    sorting, filters and the opened row; this file styles only what the Task list adds around it (Select, the Actions
    menu, the gold Select bar, Use an existing ad). Tokens: ix-tokens only (--ix-*), which T-A loads. Every class starts
@@ -51,3 +53,20 @@
 .ix-tl-nm{font-size:var(--ix-fs-12-5);font-weight:700;color:var(--ix-text-dark);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ix-tl-st{font-size:var(--ix-fs-11-5);color:var(--ix-text-light)}
 .ix-tl-ft{display:flex;justify-content:flex-end;align-items:center;gap:14px;margin-top:16px}
+
+/* v1.2.1 · the groups */
+.ix-tl-host{display:flex;flex-direction:column;gap:var(--ix-sp-24,24px)}
+.ix-tl-grp{background:var(--ix-white);border:1px solid var(--ix-border);border-radius:var(--ix-radius);overflow:clip}
+.ix-tl-gh{display:flex;align-items:baseline;flex-wrap:wrap;gap:12px;padding:16px 20px;background:var(--ix-cream-warm);border-bottom:1px solid var(--ix-border)}
+.ix-tl-shut .ix-tl-gh{border-bottom:0}
+.ix-tl-gno{font-size:var(--ix-fs-12);font-weight:700;letter-spacing:.14em;color:var(--ix-gold-ink)}
+.ix-tl-gname{margin:0;font:600 var(--ix-fs-22)/1.15 var(--ix-font-display);color:var(--ix-text-dark)}
+.ix-tl-gn{font-size:var(--ix-fs-13);font-weight:700;color:var(--ix-text-mid);background:var(--ix-white);border:1px solid var(--ix-border);border-radius:var(--ix-radius-pill);padding:1px 10px}
+.ix-tl-gline{font-size:var(--ix-fs-13-5);color:var(--ix-text-mid)}
+.ix-tl-sp{flex:1}
+.ix-tl-fold{align-self:center;display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border:0;background:transparent;color:var(--ix-text-mid);cursor:pointer;border-radius:var(--ix-radius-sm)}
+.ix-tl-fold:hover{background:var(--ix-white)}
+.ix-tl-shut .ix-tl-fold svg{transform:rotate(180deg)}
+.ix-tl-shut .ix-tl-gb{display:none}
+.ix-tl-gempty{margin:0;padding:18px 20px;font-size:var(--ix-fs-13-5);color:var(--ix-text-light)}
+.ix-tl-grp .ixtb-tbar{display:none}
