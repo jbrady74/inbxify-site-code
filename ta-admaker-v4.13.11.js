@@ -1,4 +1,6 @@
-/* ta-admaker-v4.13.10.js
+/* ta-admaker-v4.13.11.js
+   v4.13.11 (12 Dec 2026, Ad Maker Build S15) — CSS stays v4.12.25. NEEDS ix-task-list v1.2.0. The Task list is told who the
+     publisher's contact is (opts.who, e.g. Doug Drohan), so an out job reads "waiting on Doug Drohan about A, B, C, D".
    v4.13.10 (12 Dec 2026, Ad Maker Build S15 · Ad Job Model v1.0, build step 2a) — CSS stays v4.12.25. NEEDS ix-sales v1.3.58
      and ix-ads-board v1.0.39. Jeff: a job is a temporary workspace that ends; an approved ad never changes.
      · NEW JOB FROM THIS (rule 6): the Ads board's New job from this (kind 'seed', on a current, ready, earlier or idea
@@ -1763,7 +1765,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.13.10', CSS_FILE = 'ta-admaker-v4.12.25.css';
+  var VERSION = '4.13.11', CSS_FILE = 'ta-admaker-v4.12.25.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.52 or later · ix-task-list v1.0.0 · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.3 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -7524,7 +7526,7 @@
     if (A.tasks && A.tlHost.childNodes.length) return;
     if (!window.IxTaskList) { A.tlHost.innerHTML = '<div class="am-err">ix-task-list is not on the page. Add ix-task-list v1.0.0 (JS and CSS) to the TITLES-ADMIN loader lists.</div>'; return; }
     var pub = adsPublisher(); if (!pub.id) { A.tlHost.innerHTML = '<div class="am-err">This page names no publisher (TA_CONFIG.publisherId or #title-admin-id data-pub), so the Task list cannot be read.</div>'; return; }
-    A.tasks = IxTaskList.mount(A.tlHost, { api: adsApi, publisher: pub.id, onStart: tlStart, onFinish: tlFinish, adsFor: tlAdsFor,
+    A.tasks = IxTaskList.mount(A.tlHost, { api: adsApi, publisher: pub.id, who: function () { return (A.contact && A.contact.person) || ''; }, onStart: tlStart, onFinish: tlFinish, adsFor: tlAdsFor,
       onChanged: function () { boardReread(); if (A.draftCusts) adsDraftsLoad(A.draftCusts); }, toast: function (m, k) { toast(m, k === 'err' ? 'err' : 'ok'); } });
   }
   function boardVersions(cid, sh) {   // the Ads board's versions of one client and shape (id, name, picture, state)
