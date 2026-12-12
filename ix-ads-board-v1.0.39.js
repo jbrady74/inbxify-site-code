@@ -1,4 +1,7 @@
-// ix-ads-board-v1.0.38.js
+// ix-ads-board-v1.0.39.js
+// v1.0.39 (12 Dec 2026, Ad Maker Build S15 · Ad Job Model v1.0 rule 6) — CSS stays v1.0.31. AN APPROVED AD IS NEVER EDITED.
+//   Its card's Edit in Ad Maker (current, ready to run, ran before) and a Not approved idea's become New job from this
+//   (onAction kind 'seed'): Ad Maker starts a new job, with a new number, from a copy; the ad and its job stay as they are.
 // v1.0.38 (11 Dec 2026, Ad Maker Build S14c · save rail rollout) — CSS v1.0.31. THE STAGED-CHANGES CARD BECOMES THE ONE
 //   SAVE RAIL. Jeff: the save bar "must be fixed to the bottom, period. always … fix them everywhere"; the small lower-right
 //   card (.ps-ad-savebar) is the look he ruled out on 28 Nov. While anything is staged, the board now ends with
@@ -340,7 +343,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.38', CSS_VERSION = '1.0.31', FILE = 'ix-ads-board-v' + VERSION + '.js';
+  var VERSION = '1.0.39', CSS_VERSION = '1.0.31', FILE = 'ix-ads-board-v' + VERSION + '.js';
   var SH = ['banner', 'sidebar', 'splash', 'text'];                        // HC-P-PP8-8
   var MAKES = { banner: 1, sidebar: 1, splash: 1, text: 1 };   // v1.0.17 · HC-P-AMS7-2: the shapes Ad Maker makes
   var SHN = { banner: 'Banner', sidebar: 'Sidebar', splash: 'Splash', text: 'Text ad' };
@@ -430,7 +433,7 @@
                stage: { 'new': 'Not started', wip: 'In progress', wait: 'With the publisher, waiting', todo: 'From the publisher, to do' },   // v1.0.11 (v1.0.13: no Resolved)
                advs: 'Advertisers', advsNote: 'Clients of this publisher with an ad, ad space sold or an ad request. Every client is on the Clients tab.',
                none: { 'new': 'Nothing waiting to be started.', wip: 'Nothing in progress.', wait: 'Nothing is out with the publisher or an advertiser.', todo: 'Nothing has come back from the publisher.' } },
-      act: { edit: 'Edit in Ad Maker', open: 'Open in Ad Maker', make: 'Make {shape}', approve: 'Approve & make current', makeCurrent: 'Make current', coming: 'Tool coming', send: 'Send for approval', sendAgain: 'Send again', hold: 'Approve for future use', sendRow: 'Send for approval', finish: 'Finish this ad', remind: 'Send a reminder', takeBack: 'Take back this email' },   // v1.0.31: remind, takeBack   // v1.0.27: finish
+      act: { seed: 'New job from this', edit: 'Edit in Ad Maker', open: 'Open in Ad Maker', make: 'Make {shape}', approve: 'Approve & make current', makeCurrent: 'Make current', coming: 'Tool coming', send: 'Send for approval', sendAgain: 'Send again', hold: 'Approve for future use', sendRow: 'Send for approval', finish: 'Finish this ad', remind: 'Send a reminder', takeBack: 'Take back this email' },   // v1.0.31: remind, takeBack   // v1.0.27: finish
         vac: { link: 'Remove as current', ask: 'Remove this {shape} as current?', what: 'Nothing runs as {name}’s {shape} until you make another version current. Issues already built keep it.',   // v1.0.36 · HC-P-AMS14b-5
           keep: 'Remove', del: 'Remove and delete', never: 'Delete cannot be undone.', going: 'Removing…', cancel: 'cancel', label: 'Removing the ad as current',
           done: '{name}’s {shape} is removed as current. Nothing runs in its place.', kept: 'Removed as current, but not deleted: {why}', fail: 'Not removed: {msg}' },
@@ -670,7 +673,7 @@
       var h = '';
       if (IX) {
         var tool = !!MAKES[sh];   // v1.0.17
-        if (v.state === 'current') h += actBtn({ kind: 'edit', label: W.ix.act.edit, sh: sh, v: v, coming: !tool }, c);
+        if (v.state === 'current') h += actBtn({ kind: 'seed', label: W.ix.act.seed, sh: sh, v: v, coming: !tool }, c);   // v1.0.39
         else if (v.state === 'needs' || v.state === 'unsent' || v.state === 'answered' || v.state === 'adv') {   // v1.0.4: both approvals and Send for approval live on the card (v1.0.10: unsent too)
           if (v.sent) {   // v1.0.31: out for approval: no edits until the answer comes back or the email is taken back
             h += '<button type="button" class="ix-btn ix-btn--primary" data-act="current|' + esc(v.id) + '">' + esc(W.ix.act.approve) + '</button><button type="button" class="ix-btn ix-btn--primary" data-act="hold|' + esc(v.id) + '">' + esc(W.ix.act.hold) + '</button>' +
@@ -682,9 +685,9 @@
           return '<div class="ps-ad-acts three">' + h + '</div><p class="ps-ad-lockline">' + esc(W.ix.unsentLine) + '</p>';   // v1.0.34
         }
         else if (v.state === 'back') h += actBtn({ kind: 'open', label: W.ix.act.open, sh: sh, v: v, coming: !tool }, c, 'ix-btn--primary');
-        else if (v.state === 'ready') h += '<button type="button" class="ix-btn ix-btn--primary" data-act="make|' + esc(v.id) + '">' + esc(W.ix.act.makeCurrent) + '</button>' + actBtn({ kind: 'edit', label: W.ix.act.edit, sh: sh, v: v, coming: !tool }, c);
-        else if (v.state === 'earlier') h += '<button type="button" class="ix-btn ix-btn--secondary" data-act="make|' + esc(v.id) + '">' + esc(W.act.makeAgain) + '</button>' + actBtn({ kind: 'edit', label: W.ix.act.edit, sh: sh, v: v, coming: !tool }, c);
-        else if (v.state === 'idea') h += actBtn({ kind: 'edit', label: W.ix.act.edit, sh: sh, v: v, coming: !tool }, c, 'ix-btn--primary');   // v1.0.19: open it again in Ad Maker
+        else if (v.state === 'ready') h += '<button type="button" class="ix-btn ix-btn--primary" data-act="make|' + esc(v.id) + '">' + esc(W.ix.act.makeCurrent) + '</button>' + actBtn({ kind: 'seed', label: W.ix.act.seed, sh: sh, v: v, coming: !tool }, c);
+        else if (v.state === 'earlier') h += '<button type="button" class="ix-btn ix-btn--secondary" data-act="make|' + esc(v.id) + '">' + esc(W.act.makeAgain) + '</button>' + actBtn({ kind: 'seed', label: W.ix.act.seed, sh: sh, v: v, coming: !tool }, c);
+        else if (v.state === 'idea') h += actBtn({ kind: 'seed', label: W.ix.act.seed, sh: sh, v: v, coming: !tool }, c, 'ix-btn--primary');   // v1.0.39: an idea seeds a new job   // v1.0.19: open it again in Ad Maker
         return h ? '<div class="ps-ad-acts">' + h + '</div>' : '';
       }
       if (v.state === 'needs' || v.state === 'answered' || v.state === 'adv') {

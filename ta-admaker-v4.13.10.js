@@ -1,4 +1,15 @@
-/* ta-admaker-v4.13.9.js
+/* ta-admaker-v4.13.10.js
+   v4.13.10 (12 Dec 2026, Ad Maker Build S15 · Ad Job Model v1.0, build step 2a) — CSS stays v4.12.25. NEEDS ix-sales v1.3.58
+     and ix-ads-board v1.0.39. Jeff: a job is a temporary workspace that ends; an approved ad never changes.
+     · NEW JOB FROM THIS (rule 6): the Ads board's New job from this (kind 'seed', on a current, ready, earlier or idea
+       ad) starts a NEW job: its own tab (never an open job of that client and shape), a new number from ix-sales (the
+       job is started with newAnyway, linked to the source ad), and a fresh Canva copy of the ad's design (never an
+       older copy). The Canva step says "New job from BA-046 · A. BA-046 stays as it is." Canva keeps the old title on a
+       copy, so the step also says which number this design now carries.
+     · OUT AND ENDED JOBS DO NOT OPEN FOR WORK (rules 1 and 6): a job tab whose record is out (proofs with the client) or
+       ended shows what the job holds (approved and which is current, waiting, changes asked, disapproved, held) and
+       Close, nothing else. Before, Edit on BA-046's live banner reopened BA-046 at its Canva step, and Save tried to
+       approve Proof A again. Changes asked will open the next round here (build step 2b).
    v4.13.9 (12 Dec 2026, Ad Maker Build S15) — CSS stays v4.12.25. A LIVE AD IS NEVER ASKED FOR AGAIN. Jeff, on BA-046:
      "I approved this ad two days ago and im still getting feedback that it is not live … there are contradictions".
      Proof A had been approved and live since 10 Dec, but the job's Save screen still read Pending with Approve buttons,
@@ -1752,7 +1763,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.13.9', CSS_FILE = 'ta-admaker-v4.12.25.css';
+  var VERSION = '4.13.10', CSS_FILE = 'ta-admaker-v4.12.25.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.52 or later · ix-task-list v1.0.0 · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.3 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -2481,6 +2492,7 @@
     var body = { publisher: pub, customer: s.custId, shape: sh, reason: w.reason || 'hand', links: w.links || [], source: w.source || 'ad maker' };
     if (w.briefFrom) body.briefFrom = w.briefFrom;
     if (jobNo) { body.jobNo = jobNo; body.newAnyway = true; }
+    if (s.seedFrom && !jobNo) { body.newAnyway = true; body.links = (body.links || []).concat([{ kind: 'ad', ref: s.seedFrom.id }]); body.source = 'new job from ' + (s.seedFrom.no || s.seedFrom.name || 'an ad'); }   // v4.13.10: New job from this
     var rep = s.replaceAd && s.replaceAd.id && s.replaceAd.shape === sh ? s.replaceAd : null;
     if (rep) { body.kind = 'rebuild'; body.replacesAdId = rep.id; }
     else if (sh === 'text') body.kind = 'text';
@@ -5874,6 +5886,58 @@
       });
   }
 
+
+  // ── v4.13.10 · Ad Job Model: New job from this, and jobs that are out or ended do not open for work ──
+  var LOCK_WORDS = {   // HC-P-AMS15-3 · the words
+    outHead: '{no} is out', endHead: '{no} has ended', sub: 'Round {round}',
+    outNote: 'This job’s proofs are with the client, so it does not open for work. Their answers are recorded on the client’s Proofs tab; changes asked will open the next round here.',
+    endNote: 'An ended job is never changed. To make something new from one of its ads, use New job from this on the Ads board.',
+    rows: { approved: 'Approved', waiting: 'Waiting for an answer', changes: 'Changes asked', disapproved: 'Disapproved · kept as an idea', held: 'Held · not sent', ideas: 'Held · kept as an idea' },
+    current: ' (current)', close: 'Close this job tab',
+    seedNote: 'New job from {from}. {fromNo} stays as it is. This design is {no}; Canva keeps the old title on a copy.'
+  };
+  function seedJob(c, sh, v) {
+    var no = jobNoOfName(adNameNow(v.id, v.name)) || '', pm = / · Proof ([A-D])$/.exec(String(adNameNow(v.id, v.name) || '')), label = no ? no + (pm ? ' · ' + pm[1] : '') : (v.name || 'this ad');
+    A.tab = 'maker'; adsShowTab();
+    var it = { kind: 'needed', id: 'seed-' + v.id + '-' + Date.now(), custId: c.id, shape: sh, title: c.name, what: shapeLabel(sh), m: 'New job from ' + label, q: '', coming: false };
+    openJob(it, function () {
+      S.shape = sh; S.mode = 'canva'; S.srcChip = 'saved'; S.srcs = []; S.jobNos = {};
+      S.seedFrom = { id: v.id, name: v.name || '', no: no, label: label };
+      var vs = versionsOf(c.id), vv = vs.filter(function (x) { return x.id === v.id; })[0] || v, rec0 = srcRecFor('version', v.id); if (rec0) S.srcs.push(rec0);
+      S.startNote = 'New job from ' + label + '. ' + (no || 'The ad') + ' stays as it is.';
+      var dz = canvaDesignOf(vv.recipe);
+      if (dz) { canvaEditAgain(Object.assign({}, vv, { state: v.state, approval: v.approval }), { designId: dz, shape: sh, page: canvaPageOf(vv.recipe) }, { seed: true }); return; }
+      render();
+    });
+  }
+  function jobLock(s) {   // the record says out or ended: show what it holds, not the work steps
+    if (!s || !s.shape || (s.saving && s.saving.done)) return null;
+    var job = s.jobRecs && s.jobRecs[s.shape];
+    if (!job) { if ((s.jobNos || {})[s.shape] && !(s.jrLockAsked || {})[s.shape]) { s.jrLockAsked = s.jrLockAsked || {}; s.jrLockAsked[s.shape] = true; jrEnsure(s, s.shape).then(function () { if (s === S) render(); }, function () {}); } return null; }
+    var ph = job.phase || ({ out: 'out', answered: 'out', authorized: 'out', approved: 'ended', closed: 'ended' })[job.status] || 'open';
+    return ph === 'out' || ph === 'ended' ? { job: job, phase: ph } : null;
+  }
+  function vLocked(lk) {
+    var job = lk.job, sh = S.shape, ps = (job.proofs || []).filter(Boolean), rows = { approved: [], waiting: [], changes: [], disapproved: [], held: [], ideas: [] }, round = 1;
+    ps.forEach(function (p, i) {
+      round = Math.max(round, +p.round || 1);
+      var L = (p.letter || String(i + 1)) + (p.round > 1 ? p.round : ''), bv = p.ad_id ? boardVersions(S.custId, sh).filter(function (x) { return x.id === p.ad_id; })[0] : null;
+      var live = bv && bv.state === 'current', ok = p.verdict === 'approved' || (bv && (bv.state === 'current' || bv.state === 'ready'));   // the board's approval counts until every job carries verdicts
+      if (p.state === 'hold') rows.held.push(String(p.page || '?'));
+      else if (p.state === 'idea') rows.ideas.push(String(p.page || '?'));
+      else if (p.state === 'earlier' || p.state === 'making') return;
+      else if (ok) rows.approved.push(L + (live ? LOCK_WORDS.current : ''));
+      else if (p.verdict === 'disapproved' || (bv && bv.state === 'idea')) rows.disapproved.push(L);
+      else if (p.changes_at) rows.changes.push(L);
+      else rows.waiting.push(L);
+    });
+    var out = lk.phase === 'out', h = colh(fillW(out ? LOCK_WORDS.outHead : LOCK_WORDS.endHead, { no: job.job_no || '' }), fillW(LOCK_WORDS.sub, { round: round }));
+    h += '<div class="am-card am-sum">';
+    Object.keys(rows).forEach(function (k) { if (rows[k].length) h += '<div class="am-sumrow"><b style="min-width:220px;display:inline-block">' + esc(LOCK_WORDS.rows[k]) + '</b> ' + esc((k === 'held' || k === 'ideas' ? (rows[k].length > 1 ? 'pages ' : 'page ') : '') + rows[k].join(', ')) + '</div>'; });
+    h += '<div class="am-note" style="margin-top:10px">' + esc(out ? LOCK_WORDS.outNote : LOCK_WORDS.endNote) + '</div></div>';
+    shell(h, barHTML(esc(fillW(out ? LOCK_WORDS.outHead : LOCK_WORDS.endHead, { no: job.job_no || '' })), btn('again', LOCK_WORDS.close, 'primary')), { right: '' });
+  }
+
   // ── v4.13.9 · is a saved proof live? (the Ads board's last read) ──
   var LIVE_WORDS = { already: 'Already live · nothing to change', badge: 'Live now · the customer’s current {shape}', since: 'Live now · the customer’s current {shape} since {on}',
     checkNote: 'This proof is already approved and running. There is nothing to save. To change it, start a new version from it on the Task list.',
@@ -7138,10 +7202,10 @@
     var tab = o.noTab ? null : (o.tab || canvaBlankTab());   // v4.11.2 · v4.12.87: a tab opened on the click
     cv.busy = true; cv.err = ''; cv.existing = null; cv.what = null; cv.fromVersion = null; cv.copyNote = ''; cv.backNote = o.note || ''; cv.quiet = !!o.noTab; cv.resumed = !!o.noTab;   // v4.12.71 · v4.12.87: resumed shows the reminder on Check: Finish this ad is no trip to Canva
     var me = S; S.mode = 'canva'; S.shape = rec.shape || S.shape || 'banner'; S.screen = 'canva'; render();
-    var cpy = ((A.drafts && A.drafts.list) || []).filter(function (x) { return x.copiedFrom && x.copiedFrom === rec.designId; })[0];   // v4.12.101: a copy of this approved ad is already in Canva: open it again, make no other
+    var cpy = o.seed ? null : ((A.drafts && A.drafts.list) || []).filter(function (x) { return x.copiedFrom && x.copiedFrom === rec.designId; })[0];   // v4.13.10: New job from this always makes a fresh copy   // v4.12.101: a copy of this approved ad is already in Canva: open it again, make no other
     if (cpy) rec = Object.assign({}, rec, { designId: cpy.designId, jobNo: cpy.jobNo || rec.jobNo });
     var dr = ((A.drafts && A.drafts.list) || []).filter(function (x) { return x.designId === rec.designId; })[0] || {};   // v4.12.70: the In Canva record knows the design's number
-    var frozen = versionApproved(v, S.shape), had = frozen ? '' : (rec.jobNo || jobNoOfName(v && adNameNow(v.id, v.name)) || jobNoOfName(rec.title) || dr.jobNo || jobNoOfName(dr.title));   // v4.12.63: a fix keeps its number; an approved ad's copy is a new job
+    var frozen = o.seed || versionApproved(v, S.shape), had = frozen ? '' : (rec.jobNo || jobNoOfName(v && adNameNow(v.id, v.name)) || jobNoOfName(rec.title) || dr.jobNo || jobNoOfName(dr.title));   // v4.12.63: a fix keeps its number; an approved ad's copy is a new job
     S.jobNos = S.jobNos || {}; if (had) S.jobNos[S.shape] = had;
     (had ? Promise.resolve(had) : jobNoGet(S.shape)).then(function (no) {
       return canvaApi('/job/from-design', { method: 'POST', body: { designId: rec.designId, shape: S.shape, customer: { id: c.id, name: c.name }, taUrl: location.origin + location.pathname + '#ads', copy: frozen, jobNo: no } }); })
@@ -7149,7 +7213,8 @@
         cv.busy = false; cv.job = j.job; cv.editUrl = j.editUrl; cv.img = null; cv.blob = null; cv.pages = null; cv.seenExport = null; cv.copied = !!j.copied;
         cv.fromVersion = (v && v.id && (!j.copied || !frozen)) ? { id: v.id, name: v.name || '', shape: S.shape } : null;   // v4.12.60: a copy made for a sister page's approval still fixes this one
         cv.fixPage = cv.fromVersion ? (+rec.page || 1) : 0;   // v4.12.56: a fix uses the proof's own page
-        cv.copyNote = j.copied ? (frozen || !cv.fromVersion ? SAVE_WORDS.copy : fillW(SAVE_WORDS.copySister, { name: cv.fromVersion.name })) : '';   // v4.12.61: a line on Canva and Check, not a toast
+        cv.copyNote = j.copied ? (frozen || !cv.fromVersion ? SAVE_WORDS.copy : fillW(SAVE_WORDS.copySister, { name: cv.fromVersion.name })) : '';
+        if (o.seed && me.seedFrom) cv.copyNote = fillW(LOCK_WORDS.seedNote, { from: me.seedFrom.label, fromNo: me.seedFrom.no || 'the ad', no: (me.jobNos || {})[me.shape] || 'a new number' });   // v4.13.10   // v4.12.61: a line on Canva and Check, not a toast
         render();
         if (o.noTab) { canvaFetch(); return; }   // Finish this ad: bring the picture back without opening Canva
         jrDesign(me, me.shape, j.job && j.job.designId);   // v4.13.0: opened again for work: in Canva on the job record
@@ -7338,6 +7403,7 @@
     var c = a.customer, sh = a.shape, v = a.version, rq = a.request || null;   // v4.12.0: a request row passes its request
     if (!(sh === 'banner' || sh === 'sidebar' || sh === 'splash' || sh === 'text')) { toast(shapeLabel(sh) + ' ads are made in a tool that is coming.', 'err'); return; }
     if (a.kind === 'finish' && v) { adsFinishSaved(c, sh, v, a.set); return; }   // v4.12.74: S11 step 1
+    if (a.kind === 'seed' && v) { seedJob(c, sh, v); return; }   // v4.13.10: New job from this
     if (reuseJob(c.id, sh, v ? 'board-' + c.id + '-' + sh + '-' + v.id : '', rq)) return;   // v4.12.53: one job per customer and shape
     A.tab = 'maker'; adsShowTab();
     if (sh === 'text') { adsTextJob(c, v, rq, a.kind); return; }   // v4.12.51
@@ -7922,7 +7988,7 @@
     var keep = {}; ['am-left', 'am-main', 'am-right'].forEach(function (k) { var el = document.querySelector('#' + MOUNT_ID + ' .am-col.' + k); keep[k] = el ? el.scrollTop : 0; });
     var v = { start: vStart, read: vRead, clean: vClean, improvewait: vImproveWait, drafts: vPick, make: vPick, pick: vPick, finetune: vMake, tune: vMake, fix: vTune, save: vSave, setup: vSetup, canva: vCanva, check: vCheck, txa: vTxa, picture: vPicture }[S.screen] || vStart;   // v4.12.80: picture   // v4.11.0: the Canva screens   // v3.0.0 · v4.2.0: clean
     if (S.screen === 'fix' && S.reading) { shell(colh(W.fixing) + '<div class="am-prog"><b>Rebuilding the version from its recipe</b><div class="bar"><i></i></div></div>', barHTML('', ghost('startCancel', W.cancel))); return; }   // v4.13.8: the one save rail
-    v();
+    var lk = jobLock(S); if (lk) vLocked(lk); else v();   // v4.13.10: out and ended jobs show what they hold
     if (S.sel) asSchedule();   // v4.12.23: autosave
     Object.keys(keep).forEach(function (k) { var el = document.querySelector('#' + MOUNT_ID + ' .am-col.' + k); if (el && keep[k]) el.scrollTop = keep[k]; });
     if (S.screen === 'start' && (S.src === 'drop' || S.src === 'paste' || S.srcChip === 'upload') && !S.drop) wireDrop();
