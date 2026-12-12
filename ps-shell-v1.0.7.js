@@ -1,4 +1,8 @@
-// ps-shell-v1.0.6.js
+// ps-shell-v1.0.7.js
+// v1.0.7 (11 Dec 2026, Month Plan S3 · Share with Publishers) — THE MONTH PLAN TAB. Ruled 11 Dec (R7): "Month Plan" is
+//   the second tab, after Home (key plan, ps-month-plan-v1.0.0.js). Obligations stays the tab that opens first. Seven
+//   tabs now; ps-shell CSS v1.0.3 already lays the tabs out as a row, so no CSS change. HARDCODING: HC-P-MP3-1 the key
+//   and name (with HC-P-PP4-1).
 // v1.0.6 (24 Nov 2026, Publisher Portal S14) — THE WAY BACK TO TA STUDIO. Ruling (Jeff, 24 Nov, S14 answer 2a): TA Studio's
 //   Obligations tab and the client page's sale link open the Portal in the same browser tab, with a small
 //   "← Back to TA Studio" link above the title on every Portal tab. Clicking it returns to the TA Studio page they came from.
@@ -104,11 +108,12 @@
 (function () {
   'use strict';
   if (window.PsShell) return;
-  var VERSION = '1.0.6';
+  var VERSION = '1.0.7';
   var LOGIN_PATH = '/portal-login';                                    // HC-P-PP4-3
   var CALL_TIMEOUT_MS = 30000, BAR_DELAY_MS = 200;                     // HC-P-PP4-10
   var TABS = [                                                         // HC-P-PP4-1
     { key: 'home', name: 'Home' },
+    { key: 'plan', name: 'Month Plan' },                                 // v1.0.7 HC-P-MP3-1
     { key: 'tasks', name: 'Open tasks' },
     { key: 'upload', name: 'Upload' },
     { key: 'ads', name: 'Ads' },
