@@ -227,8 +227,8 @@ table.qed-t{border-collapse:collapse;table-layout:fixed;width:100%;background:va
 
 /* v1.2.1: FALLBACK ONLY. The real save bar is the gold ix-save-rail. This plain bar is drawn only if ix-save-rail is
    missing from the page, so Save is never lost: full width along the bottom, buttons at the right. */
-.qed-save{position:fixed;left:0;right:0;bottom:0;z-index:1000;background:var(--ps-paper);border-top:1px solid var(--ps-rule);box-shadow:0 -4px 18px rgba(0,0,0,.12);padding:12px 32px;display:flex;align-items:center;justify-content:flex-end;gap:14px}
-.qed-save span{font-size:12px;color:var(--ps-muted);white-space:nowrap;margin-right:auto}
+.qed-save{position:fixed;left:0;right:0;bottom:0;z-index:1000;background:var(--ps-paper);border-top:1px solid var(--ps-rule);box-shadow:var(--ix-shadow-lg);padding:12px 32px;display:flex;align-items:center;justify-content:flex-end;gap:14px}
+.qed-save span{font-size:var(--ix-fs-small);color:var(--ps-muted);white-space:nowrap;margin-right:auto}
 .qed-save button{width:96px;height:30px;background:var(--ps-ink);color:var(--ps-ground);border:0;font:600 12px var(--ps-caps);letter-spacing:1.4px;text-transform:uppercase;cursor:pointer}
 .qed-save button.qed-cx{width:auto;padding:0 14px;background:transparent;color:var(--ps-ink);border:1px solid var(--ps-ink)}
 .qed-save button[disabled]{opacity:.45;cursor:default}
