@@ -1,4 +1,22 @@
-// ix-sales-v1.3.57.js
+// ix-sales-v1.3.58.js
+// v1.3.58 (12 Dec 2026, Ad Maker Build S15 · Ad Job Model v1.0, claude/Ad-Job-Model-v1_0.md) — A JOB ENDS WHEN EVERY PROOF
+//   SENT IN IT IS ADJUDICATED. Before, any approval set the whole job "approved" (jobSyncAds), so BA-046 read approved,
+//   then out, then Pending in different places. Now each proof carries its own verdict and the job follows its proofs.
+//   · Proofs (ad_jobs.proofs JSON, no schema change) gain: round (1, 2…), verdict ('approved' | 'disapproved'), verdict_by,
+//     verdict_role ('inbxify' | 'publisher' | 'client'), on_behalf (true unless the client answered), verdict_at,
+//     changes_at / changes_note (changes asked: not a verdict), next_round, from_ad (a new round's source proof).
+//   · decide (Ads board, review page, Ad Maker) and Not approved now record the verdict on the proof (jobVerdict), and
+//     send-back records changes asked. The job ENDS when every proof with state 'sent' has a verdict: status 'approved'
+//     when one or more are approved, else 'closed' ("Ended · none approved"); held pages become state 'idea'. Until then
+//     the job stays out ('answered' once anything is answered). An approved proof can be made current at once (rule 8).
+//   · NEW POST /jobs/<id>/verdict { proof: adId, verdict: approved|disapproved, makeCurrent?, publisher } (staff):
+//     adjudicates one proof, on the client's behalf, through decide / Not approved so the ADS row follows.
+//   · NEW POST /jobs/<id>/round { proofs: [adId…], version } (staff): changes asked → the next round in the same job. Each
+//     named proof becomes state 'earlier' (kept, read-only) with next_round; a new proof (same letter and page, round n+1,
+//     state 'making', from_ad) waits for Ad Maker's save. The job goes back to in_canva (open).
+//   · GET answers carry phase ('open' | 'out' | 'ended') and summary { round, waiting, approved, disapproved, changes, held }.
+//   · PATCH /jobs/<id> refuses an ended job (409): an ended job is never changed; start a new job from it.
+//   HARDCODING: HC-P-AMS15-2 the phase map and the "Ended · none approved" words (JOB.phase, JOB.closedWords.ended).
 // v1.3.57 (11 Dec 2026, Month Plan S3, Jeff on Test 1) — THE EMAIL TO THE PUBLISHER IS ASSEMBLED AND COPIED, AS THE IPP'S
 //   VENDOR EMAIL IS. TA Studio's Share band builds one email from what the publisher has not been told yet: a version not
 //   yet emailed, and Jeff's replies to their notes in note order. Jeff copies it into his own email and presses Mark as
@@ -896,7 +914,7 @@
 //           month falls back to the calendar month end.
 // ============================================================
 
-const VERSION = '1.3.57';
+const VERSION = '1.3.58';
 // v1.3.16 the obligations table sections, in order (HC-P-PP14-1)
 const SECTIONS = [{ key: 'needs', label: 'Needs you' }, { key: 'running', label: 'Running now' }, { key: 'later', label: 'Starting later' }, { key: 'ended', label: 'Ended' }];
 // v1.3.7 · CUSTOMERS slugs that make up a customer's brand record (HC-P-AMB1-1)
@@ -1024,7 +1042,9 @@ export default {
       if (p === '/jobs/find' && m === 'POST') return run.out(await jobFind(run, await run.body()), 200);
       if (p === '/jobs/backfill' && m === 'POST') return run.out(await jobsBackfill(run, await run.body()), 200);
       if (p === '/jobs' && m === 'GET') return run.out(await jobsList(run, url), 200);   // v1.3.52
-      const jb = p.match(/^\/(jobs|sheets|answers|ideas)\/([0-9a-f]{24})(?:\/(link|authorize))?$/);
+      const jb = p.match(/^\/(jobs|sheets|answers|ideas)\/([0-9a-f]{24})(?:\/(link|authorize|verdict|round))?$/);
+      if (jb && jb[1] === 'jobs' && jb[3] === 'verdict' && m === 'POST') return run.out(await jobVerdictPost(run, jb[2], await run.body()), 200);   // v1.3.58
+      if (jb && jb[1] === 'jobs' && jb[3] === 'round' && m === 'POST') return run.out(await jobRoundPost(run, jb[2], await run.body()), 200);       // v1.3.58
       if (jb && jb[1] === 'jobs' && !jb[3] && m === 'GET') return run.out(await jobGet(run, jb[2]), 200);
       if (jb && jb[1] === 'jobs' && !jb[3] && m === 'PATCH') return run.out(await jobPatch(run, jb[2], await run.body()), 200);
       if (jb && jb[1] === 'jobs' && jb[3] === 'link' && m === 'POST') return run.out(await jobLink(run, jb[2], await run.body()), 200);
@@ -2105,7 +2125,8 @@ const JOB = {                                                           // HC-P-
   json: ['designs', 'proofs', 'brief', 'cta', 'parts'],
   patchable: ['status', 'closed_reason', 'kind', 'designs', 'proofs', 'brief', 'cta', 'parts', 'layout_template', 'replaces_ad_id', 'source', 'source_ref', 'source_at'],
   allocatorNote: /Made on the Allocator/i,                              // HC-P-AMS14-2 · the note ix-print-ads put on its requests (ix-print-ads taskNote)
-  closedWords: { takeOff: 'Taken off the Task list', discard: 'Discarded', notForUs: 'Advertiser said not for us', withdrawn: 'Request withdrawn' },
+  closedWords: { takeOff: 'Taken off the Task list', discard: 'Discarded', notForUs: 'Advertiser said not for us', withdrawn: 'Request withdrawn', ended: 'Ended · none approved' },   // v1.3.58: ended · HC-P-AMS15-2
+  phase: { started: 'open', in_canva: 'open', saved: 'open', out: 'out', answered: 'out', authorized: 'out', approved: 'ended', closed: 'ended' },   // v1.3.58 · HC-P-AMS15-2
   obShape: { banner: 'banner', sidebar: 'sidebar', splash: 'splash', 'sponsor band': 'banner', 'list block': 'text' },
   codeShape: { BA: 'banner', SB: 'sidebar', SPL: 'splash', TXA: 'text' },
 };
@@ -2117,7 +2138,56 @@ function jobOut(r, links) {
   const o = Object.assign({}, r);
   JOB.json.forEach(k => { o[k] = jparse(r[k], k === 'designs' || k === 'proofs' ? [] : null); });
   if (links) o.links = links;
+  o.phase = JOB.phase[r.status] || 'open'; o.summary = jobSummary(o.proofs);   // v1.3.58
   return o;
+}
+// v1.3.58 · what a job's proofs say, by letter (Ad Job Model §2)
+function proofKey(p, i) { return (p.letter || String(i + 1)) + (p.round > 1 ? p.round : ''); }
+function jobSummary(ps) {
+  const out = { round: 1, waiting: [], approved: [], disapproved: [], changes: [], held: [], making: [] };
+  (ps || []).forEach((p, i) => { if (!p) return; out.round = Math.max(out.round, +p.round || 1); const k = proofKey(p, i);
+    if (p.state === 'hold' || p.state === 'idea') out.held.push(p.page ? 'page ' + p.page : k);
+    else if (p.state === 'making') out.making.push(k);
+    else if (p.state === 'earlier') { if (p.changes_at && !p.next_round) out.changes.push(k); }
+    else if (p.verdict === 'approved') out.approved.push(k);
+    else if (p.verdict === 'disapproved') out.disapproved.push(k);
+    else if (p.changes_at) out.changes.push(k);
+    else out.waiting.push(k); });
+  return out;
+}
+// v1.3.58 · one or more ads were adjudicated (or changes asked): every job holding them follows. Best effort.
+async function jobVerdict(run, adIds, v) {   // v: { verdict?, changes?, note?, by, role }
+  try {
+    const ids = [...new Set((adIds || []).filter(x => /^[0-9a-f]{24}$/.test(x || '')))];
+    if (!ids.length || !run.env.IX_DB) return 0;
+    const db = jobDb(run), seen = new Set(), now = iso(), by = String(v.by || run.actor() || 'ix-sales').slice(0, 120); let n = 0;
+    for (const id of ids) {
+      const rs = await db.prepare('SELECT * FROM ad_jobs WHERE status NOT IN (\'approved\', \'closed\') AND proofs LIKE ?').bind('%' + id + '%').all();
+      for (const j of (rs.results || [])) {
+        if (seen.has(j.id)) continue;   // every named ad of this job is done in one write
+        const ps = jparse(j.proofs, []); let hit = false;
+        ps.forEach(p => { if (!p || !ids.includes(p.ad_id) || p.state === 'earlier' || p.state === 'idea') return; hit = true;
+          if (v.verdict) Object.assign(p, { verdict: v.verdict, verdict_by: by, verdict_role: v.role || 'inbxify', on_behalf: (v.role || 'inbxify') !== 'client', verdict_at: now });
+          if (v.changes) Object.assign(p, { changes_at: now, changes_note: String(v.note || '').slice(0, 500), verdict: null }); });
+        if (!hit) continue;
+        seen.add(j.id);
+        const st = jobSettle(ps, j.status);
+        await db.prepare('UPDATE ad_jobs SET proofs = ?, status = ?, closed_reason = ?, updated_by = ?, updated_at = ?, version = version + 1 WHERE id = ?')
+          .bind(JSON.stringify(ps), st.status, st.closedReason || j.closed_reason || null, by, now, j.id).run();
+        n++;
+      }
+    }
+    return n;
+  } catch (e) { run.warn('The ad changed, but its job record did not follow: ' + ((e && e.message) || e)); return 0; }
+}
+function jobSettle(ps, status) {   // ended when every sent proof has a verdict; held pages are kept as ideas then
+  const sent = ps.filter(p => p && p.state === 'sent'), making = ps.some(p => p && p.state === 'making');
+  if (sent.length && !making && sent.every(p => p.verdict)) {
+    ps.forEach(p => { if (p && p.state === 'hold') p.state = 'idea'; });
+    return sent.some(p => p.verdict === 'approved') ? { status: 'approved' } : { status: 'closed', closedReason: JOB.closedWords.ended };
+  }
+  const answered = sent.some(p => p.verdict || p.changes_at);
+  return { status: (status === 'out' || status === 'saved' || status === 'answered') && answered ? 'answered' : status };
 }
 async function jobRow(run, id) {
   if (!/^[0-9a-f]{24}$/.test(id || '')) throw httpErr(400, 'Malformed job id.');
@@ -2199,6 +2269,7 @@ async function jobGet(run, id) { jobStaff(run); const r = await jobRow(run, id);
 async function jobPatch(run, id, b) {
   jobStaff(run); b = b || {};
   const r = await jobRow(run, id), sets = [], vals = [];
+  if (JOB.phase[r.status] === 'ended') throw httpErr(409, r.job_no + ' has ended, so it is never changed. Start a new job from it.');   // v1.3.58
   if (!Number.isInteger(b.version)) throw httpErr(400, 'version is required (the version you read), so two saves never overwrite each other.');
   for (const k of JOB.patchable) {
     if (!(k in b)) continue;
@@ -2225,6 +2296,43 @@ async function jobLink(run, id, b) {
   return jobGet(run, id);
 }
 
+// ── v1.3.58 · adjudicate one proof (staff, on the client's behalf); the ADS row follows through decide / Not approved ──
+async function jobVerdictPost(run, id, b) {
+  jobStaff(run); b = b || {};
+  const r = await jobRow(run, id), adId = String(b.proof || ''), verdict = String(b.verdict || '');
+  if (JOB.phase[r.status] === 'ended') throw httpErr(409, r.job_no + ' has ended.');
+  if (verdict !== 'approved' && verdict !== 'disapproved') throw httpErr(400, 'verdict must be approved or disapproved.');
+  const p = jparse(r.proofs, []).filter(x => x && x.ad_id === adId && x.state === 'sent')[0];
+  if (!p) throw httpErr(400, 'That ad is not a sent proof of ' + r.job_no + ' (an earlier round or a held page has no verdict).');
+  const pub = { publisher: r.publisher_id, shape: r.shape }, who = { by: run.actor(), role: 'inbxify' };
+  if (verdict === 'disapproved') { await notApprove(run, adId, pub); await jobVerdict(run, [adId], Object.assign({ verdict }, who)); }
+  else {
+    const X = await adContext(run, adId, r.publisher_id), S = ADS_TAB.shapes[r.shape];
+    const approved = keyOf((await run.optMap(run.cfg.collections.ads, S.approval)).get(fd(X.ad)[S.approval]) || '') === keyOf(ADS_TAB.approval.approved);
+    const live = refId(fd(X.custRow)[S.pointer]) === adId;
+    if (!approved) await decide(run, adId, Object.assign({ action: b.makeCurrent ? 'approve-current' : 'approve-hold', as: 'inbxify' }, pub));
+    else { if (b.makeCurrent && !live) await decide(run, adId, Object.assign({ action: 'make-current', as: 'inbxify' }, pub)); await jobVerdict(run, [adId], Object.assign({ verdict }, who)); }
+  }
+  return jobGet(run, id);
+}
+// ── v1.3.58 · changes asked → the next round in the same job; earlier rounds are kept, read-only ──
+async function jobRoundPost(run, id, b) {
+  jobStaff(run); b = b || {};
+  const r = await jobRow(run, id);
+  if (JOB.phase[r.status] === 'ended') throw httpErr(409, r.job_no + ' has ended. Start a new job from it.');
+  if (!Number.isInteger(b.version)) throw httpErr(400, 'version is required (the version you read).');
+  const want = new Set((Array.isArray(b.proofs) ? b.proofs : []).map(String)), ps = jparse(r.proofs, []);
+  const pick = ps.filter(p => p && p.state === 'sent' && want.has(p.ad_id) && p.verdict !== 'approved');
+  if (!pick.length) throw httpErr(400, 'Name the sent proofs that need changes (an approved proof never changes).');
+  const round = Math.max(1, ...ps.map(p => +((p && p.round) || 1))) + 1, now = iso();
+  pick.forEach(p => { p.round = +p.round || 1; p.state = 'earlier'; p.next_round = round; if (!p.changes_at) p.changes_at = now;
+    ps.push({ letter: p.letter || '', ad_id: null, state: 'making', page: p.page || 0, round, from_ad: p.ad_id }); });
+  const w = await jobDb(run).prepare('UPDATE ad_jobs SET proofs = ?, status = \'in_canva\', updated_by = ?, updated_at = ?, version = version + 1 WHERE id = ? AND version = ?')
+    .bind(JSON.stringify(ps), run.actor(), now, id, b.version).run();
+  if (!w.meta || !w.meta.changes) throw httpErr(409, 'Someone saved ' + r.job_no + ' since you read it. Read it again, then save.');
+  return jobGet(run, id);
+}
+
 // ── v1.3.52 · a client's jobs (the client page's Proofs tab) ──
 async function jobsList(run, url) {
   jobStaff(run);
@@ -2243,11 +2351,11 @@ async function jobSyncAds(run, adIds, status) {
     if (!ids.length || !run.env.IX_DB) return 0;
     const db = jobDb(run), seen = new Set(); let n = 0;
     for (const id of ids) {
-      const rs = await db.prepare('SELECT id, proofs FROM ad_jobs WHERE status <> \'closed\' AND proofs LIKE ?').bind('%' + id + '%').all();
+      const rs = await db.prepare('SELECT id, proofs FROM ad_jobs WHERE status NOT IN (\'approved\', \'closed\') AND proofs LIKE ?').bind('%' + id + '%').all();   // v1.3.58: an ended job never moves
       for (const j of (rs.results || [])) {
         if (seen.has(j.id) || !jparse(j.proofs, []).some(p => p && p.ad_id === id)) continue;
         seen.add(j.id);
-        await db.prepare('UPDATE ad_jobs SET status = ?, updated_by = ?, updated_at = ?, version = version + 1 WHERE id = ? AND status <> \'closed\'').bind(status, run.actor() || 'ix-sales', iso(), j.id).run();
+        await db.prepare('UPDATE ad_jobs SET status = ?, updated_by = ?, updated_at = ?, version = version + 1 WHERE id = ? AND status NOT IN (\'approved\', \'closed\')').bind(status, run.actor() || 'ix-sales', iso(), j.id).run();
         n++;
       }
     }
@@ -3132,8 +3240,10 @@ async function decide(run, adId, b, o) {                           // o (v1.3.9)
   let linksClosed = [];
   if (action === 'approve-current' || action === 'approve-hold' || action === 'send-back')
     linksClosed = await closeOtherLinks(run, adId, shape, action, note, (o && o.data && o.data.linkId) || '').catch(e => { run.warn('The decision stands, but other approval links for it could not be closed: ' + e.message); return []; });
-  const jobTo = { 'approve-current': 'approved', 'approve-hold': 'approved', 'make-current': 'approved', 'send-back': 'answered' }[action];   // v1.3.52
-  if (jobTo) await jobSyncAds(run, [adId], jobTo);
+  // v1.3.58: the proof takes the verdict; the job ends only when every sent proof has one (Ad Job Model rule 1)
+  const vWho = { by: (o && o.sentBy) || run.actor(), role: o ? 'publisher' : (run.who && run.who.staff ? 'inbxify' : 'publisher') };
+  if (action === 'approve-current' || action === 'approve-hold' || action === 'make-current') await jobVerdict(run, [adId], Object.assign({ verdict: 'approved' }, vWho));
+  else if (action === 'send-back') await jobVerdict(run, [adId], Object.assign({ changes: true, note }, vWho));
   return { ok: true, ad: adId, shape, action, logged: log.id, by: asInbxify ? 'inbxify' : '', linksClosed, unconfirmed: unconfirmed.concat(log.unconfirmed.map(k => 'log:' + k)) };
 }
 async function closeOtherLinks(run, adId, shape, action, note, exceptId) {
@@ -3812,6 +3922,7 @@ async function notApprove(run, adId, b, linkId) {
     run.writes++;
   }
   const linksClosed = await closeOtherLinks(run, adId, b.shape, 'not-approved', '', linkId || '').catch(e => { run.warn('Not approved stands, but other links for it could not be closed: ' + e.message); return []; });
+  if (linkId) await jobVerdict(run, [adId], { verdict: 'disapproved', by: run.actor() || 'the approval link', role: 'publisher' });   // v1.3.58 (jobVerdictPost records its own)
   return { ok: true, ad: adId, shape: b.shape, action: 'not-approved', logged: null, linksClosed, unconfirmed };
 }
 // v1.3.28 · the client links made from one approval link (Review Data parent): close the open ones
