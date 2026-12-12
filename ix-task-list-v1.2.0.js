@@ -1,7 +1,19 @@
-// ix-task-list-v1.1.0.js
+// ix-task-list-v1.2.0.js
 // ============================================================
 // INBXIFY · the Task list on the job record (T-A Ads tab)
 //
+// v1.2.0 (12 Dec 2026, Ad Maker Build S15 · Ad Job Model v1.1) — CSS stays v1.1.0. GROUPED BY TASK TYPE. Ruled (Jeff, 12 Dec,
+//   on the canvas mock "Task list grouped by task type"): four groups, always in this order, your moves first:
+//   01 Changes asked (an out job whose client asked for changes: the next round is yours) · 02 Out with the client
+//   (proofs sent, waiting on answers) · 03 In progress (a job open in Ad Maker, in Canva, or saved and not sent) ·
+//   04 Not started (sold or asked for, no job yet). Drawn with ix-table's own sections (header row, count, chevron to
+//   fold; an empty group is not drawn), A to Z by client inside each; columns unchanged.
+//   · Status pills keep ix-table's one width: Changes · Sent · Started · In Canva · Saved · Not started; the round and the
+//     proofs go in Needed ("Round 1 · 4 proofs · waiting on …", "Round 1 · changes asked on B · next round is yours").
+//   · Needed for an out job names who it waits on and which proofs: "4 proofs · waiting on Doug Drohan about A, B, C, D"
+//     (opts.who, the publisher's contact; else "the publisher"). Changes asked: "Changes asked on B · next round".
+//   · Ended jobs never come (ix-sales leaves them out).
+//   HARDCODING: HC-P-AMS15-4 the group names and order (GROUPS).
 // v1.1.0 (11 Dec 2026, Ad Maker Build S14b) — CSS v1.1.0. ON THE ONE TABLE (ix-table v1.1.0). Ruled (Jeff, voice, 11 Dec,
 //   on v1.0.2 live: "it's just awful … we have an ix-table series that governs everything, we should use it"):
 //   · One line per row. Columns, in order: Client · Ad · Job no. · Needed · Status · Actions ▾. No client header rows:
@@ -21,7 +33,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.1.0', CSS_VERSION = '1.1.0';
+  var VERSION = '1.2.0', CSS_VERSION = '1.1.0';
   var SHN = { banner: 'Banner', sidebar: 'Sidebar', splash: 'Splash', text: 'Text ad' };
   var W = {                                                                // HC-P-AMS14b-1
     select: 'Select', doneSelecting: 'Done selecting', noun: ['task', 'tasks'],
@@ -50,6 +62,18 @@
     waiting: ['Not started', 'draft'], started: ['Started', 'active'], in_canva: ['In Canva', 'active'], saved: ['Saved', 'active'],
     out: ['Sent', 'sent'], answered: ['Answered', 'warn'], authorized: ['Authorized', 'warn'], approved: ['Approved', 'comp'], closed: ['Closed', 'ended']
   };
+  var GROUPS = [   // v1.2.0 · HC-P-AMS15-4 · your moves first
+    { key: 'changes', label: '01 · Changes asked' }, { key: 'out', label: '02 · Out with the client' },
+    { key: 'progress', label: '03 · In progress' }, { key: 'waiting', label: '04 · Not started' }
+  ];
+  function sumOf(j) { return j.summary || { waiting: [], changes: [], round: 1 }; }
+  function groupOf(r) {
+    if (r.type !== 'job') return 'waiting';
+    var j = r.job, ph = j.phase || ({ out: 'out', answered: 'out', authorized: 'out' })[j.status] || 'open';
+    if (ph !== 'out') return 'progress';
+    return (sumOf(j).changes || []).length ? 'changes' : 'out';
+  }
+  function andList(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
   var CHEV = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   var TICK = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 12.5l3 3 5-6"/></svg>';
 
@@ -87,6 +111,10 @@
         return r.due ? fill(W.need.soldDue, { Shape: sh, due: month(r.due) }) : fill(W.need.sold, { Shape: sh });
       }
       if (r.type === 'request') return r.note ? fill(W.need.reqNote, { note: String(r.note).slice(0, 80) }) : fill(W.need.req, { shape: low(r.shape) });
+      var gq = groupOf(r), sq = sumOf(r.job);
+      if (gq === 'changes') return 'Round ' + (sq.round || 1) + ' · changes asked on ' + andList(sq.changes) + ' · next round is yours';
+      if (gq === 'out') { var sentN = (r.job.proofs || []).filter(function (p) { return p && p.state === 'sent'; }).length;
+        return 'Round ' + (sq.round || 1) + ' · ' + (sentN > 1 ? sentN + ' proofs · ' : '') + 'waiting on ' + ((typeof opts.who === 'function' ? opts.who() : opts.who) || 'the publisher') + (sentN > 1 && (sq.waiting || []).length ? ' about ' + sq.waiting.join(', ') : ''); }
       var j = r.job, ps = (j.proofs || []).filter(function (p) { return p && (p.state === 'sent' || p.state === 'hold'); }), held = ps.filter(function (p) { return p.state === 'hold'; }).length;
       if (ps.length > 1) return held ? fill(W.need.proofsetHold, { n: ps.length - held, h: held }) : fill(W.need.proofset, { n: ps.length });
       if (j.kind === 'rebuild') return fill(W.need.rebuild, { shape: low(j.shape) });
@@ -99,7 +127,11 @@
       if (r.type === 'request') return W.why.request;
       var w = r.job.reason; return w === 'sold' ? W.why.soldJob : w === 'request' ? W.why.reqJob : w === 'hand' ? W.why.hand : W.why.none;
     }
-    function stOf(r) { return r.type === 'job' ? (ST[r.job.status] || [r.job.status, 'draft']) : ST.waiting; }
+    function stOf(r) {   // v1.2.0: the model's words
+      if (r.type !== 'job') return ST.waiting;
+      var g = groupOf(r); if (g === 'changes') return ['Changes', 'warn']; if (g === 'out') return ['Sent', 'sent'];   // ix-table's one pill width: the group header says the rest
+      return ST[r.job.status] || [r.job.status, 'draft'];
+    }
     function actsOf(r) { return r.type === 'job' ? ['finish', 'off', 'discard'] : r.type === 'request' ? ['start', 'use', 'close'] : ['start', 'use']; }
     function manyActsOf(r) { return r.type === 'job' ? ['off', 'discard'] : r.type === 'request' ? ['start', 'close'] : ['start']; }
 
@@ -134,7 +166,8 @@
       if (!window.IxTable) { host.innerHTML = '<div class="ix-tl-note ix-tl-err">ix-table is not on the page.</div>'; return; }
       if (T) { try { tState = T.state(); } catch (e) {} T.destroy(); }
       T = window.IxTable.create(host, { id: 'ix-task-list', columns: columns(), rows: S.loading || S.err ? [] : rowsAll(), rowId: function (r) { return r.key; },
-        sort: tState && tState.sort ? tState.sort : { key: 'client', dir: 'asc' }, state: tState || undefined, pageSize: 0, noun: W.noun, expand: detail, minWidth: 1080,
+        sort: tState && tState.sort ? tState.sort : { key: 'client', dir: 'asc' }, state: tState || undefined, pageSize: 0,
+        sections: GROUPS, section: groupOf,   // v1.2.0 noun: W.noun, expand: detail, minWidth: 1080,
         words: { empty: S.err ? fill(W.fail, { msg: S.err }) : W.empty, noMatch: W.noMatch } });
       if (S.loading) T.loading(true);
       drawTools(); drawFoot();
