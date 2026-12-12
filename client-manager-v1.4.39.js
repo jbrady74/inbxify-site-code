@@ -1,5 +1,12 @@
-/* client-manager-v1.4.38.js
+/* client-manager-v1.4.39.js
    ============================================================
+   v1.4.39 (12 Dec 2026, Ad Maker Build S15) — PAGE 1 USES THE PUBLISHER'S UPLOADCARE ADDRESS; NO "CLIENTS · CLIENT".
+     · Jeff: "Still no thumbnail". v1.4.38 drew page 1 and uploaded it, but stored it as https://ucarecdn.com/<id>/, which
+       this Uploadcare project does not serve (it serves on its own address, TA_CONFIG.uploadcareBase, as ix-people
+       does). Page 1 is now stored on that address, shown at the thumb size (IxUc), and a picture already stored on
+       ucarecdn.com is shown on the right address and corrected on the sheet the next time History opens.
+     · Jeff: "Why 'Clients - Client' above Customer name?" It said nothing the "← All clients" link above it does not.
+       The record page drops it; Add Client keeps "Clients · New client".
    v1.4.38 (12 Dec 2026, Ad Maker Build S15 · Test 3) — HISTORY: SENT TO IS A PICK LIST, PAGE 1 IS DRAWN, HELD PROOFS
      WERE NOT SENT. Test 3 (Kitchen Wise, BA-046 v3.0) passed; Jeff asked for three changes.
      · Sent to (Jeff: "a drop-down allowing multi-select and combining Publisher + Customer email addresses"): a
@@ -853,7 +860,8 @@ document.addEventListener('DOMContentLoaded', function () {
     get salesUrl() { return String(window.TA_CONFIG?.salesUrl || '').replace(/\/+$/, ''); },   // v1.4.0: ix-sales
     get membersUrl() { return String(window.TA_CONFIG?.membersUrl || 'https://ix-members.jeff-2cd.workers.dev').replace(/\/+$/, ''); },   // v1.4.38 · HC-P-AMS15-1 (Quill's default)
     get assetListUrl() { return String(window.TA_CONFIG?.assetListUrl || '').replace(/\/+$/, ''); },   // v1.4.38: People's emails
-    get ucKey() { return window.TA_CONFIG?.uploadcarePublicKey || ''; }   // v1.4.38: page 1 pictures
+    get ucKey() { return window.TA_CONFIG?.uploadcarePublicKey || ''; },   // v1.4.38: page 1 pictures
+    get ucBase() { return String(window.TA_CONFIG?.uploadcareBase || '').replace(/\/+$/, ''); }   // v1.4.39: the project's own CDN address
   };
 
   var mount = document.getElementById(CFG.mountId);
@@ -1030,7 +1038,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var PUBLISHER_NAME = firstCustEl?.dataset?.publisherName || '';
   var PUBLISHER_ID = firstCustEl?.dataset?.publisherId || '';
 
-  var CM_VERSION = '1.4.38';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
+  var CM_VERSION = '1.4.39';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
 
   var CUSTOMERS = [];
   document.querySelectorAll('.customers-wrapper').forEach(function (el) {
@@ -1601,7 +1609,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     var h = '<div class="cm-rec cm-pl ix-own">';
     h += '<button type="button" class="cm-back" onclick="cmCloseModal()">\u2190 All clients</button>';
-    h += '<div class="cm-hdr"><div style="min-width:0"><div class="cm-eyebrow">Clients \u00b7 Client</div>';
+    h += '<div class="cm-hdr"><div style="min-width:0">';   // v1.4.39: no eyebrow
     h += '<h1 class="cm-h1">' + esc(M.edit.name || 'Unnamed') + '</h1><div class="cm-facts">';
     if (status) h += '<span class="cm-chip ' + sCls + '">\u25cf ' + esc(status) + '</span>';
     if (M.edit['customer-type']) h += '<span>' + esc(M.edit['customer-type']) + '</span>';
@@ -1950,7 +1958,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!M.sheets.rows.length) h += '<div class="cm-hs-row">' + emptyLine('Nothing sent yet, or nothing recorded. Add a sheet you already sent above.') + '</div>';
     M.sheets.rows.forEach(function (s) {
       var no = jobNo(s.job_id), old = !!s.replaced_by, rb = old ? byId[s.replaced_by] : null;
-      h += '<div class="cm-hs-row' + (old ? ' old' : '') + '"><div class="cm-hs-pic">' + (s.thumb_url ? '<img src="' + esc(s.thumb_url) + '" alt="">' : (M.thumbBusy === s.id ? 'drawing page 1\u2026' : 'page 1')) + '</div>' +
+      h += '<div class="cm-hs-row' + (old ? ' old' : '') + '"><div class="cm-hs-pic">' + (s.thumb_url ? '<img src="' + esc(thumbShow(s.thumb_url)) + '" alt="">' : (M.thumbBusy === s.id ? 'drawing page 1\u2026' : 'page 1')) + '</div>' +
         '<span class="cm-hs-name"><b>' + esc(SHEET_WORDS[s.kind] || s.kind) + (no ? ' · ' + esc(no) : '') + '</b>' + (s.period ? '<span class="cm-quiet">' + esc(s.period) + '</span>' : '') + '</span>' +
         '<span class="cm-hs-ver"><b>' + esc(s.version || '') + '</b>' + (old ? '<span class="cm-quiet">Replaced by ' + esc((rb && rb.version) || 'a later version') + '</span>' : '<span class="cm-chip ok">Current</span>') + '</span>' +
         '<span class="cm-hs-sent"><span>' + esc(dayOf(s.sent_at) || 'date not recorded') + '</span>' + (s.sent_to ? '<span class="cm-quiet">to ' + esc(sentNames(s.sent_to)) + '</span>' : '') + '</span>' +
@@ -2059,9 +2067,18 @@ document.addEventListener('DOMContentLoaded', function () {
   };
 
   // ── v1.4.38 · page 1 of each sheet, drawn once and stored on the sheet ──
+  function ucOwn(u) {   // v1.4.39: an Uploadcare link on the project's own address
+    var m = /^https:\/\/[^\/]+\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\//i.exec(String(u || ''));
+    return m && CFG.ucBase ? CFG.ucBase + '/' + m[1] + '/' : String(u || '');
+  }
+  function thumbShow(u) { var o = ucOwn(u); return window.IxUc && window.IxUc.sized ? window.IxUc.sized(o, 'thumb') : o; }
   function drawThumbs(M) {
     if (M.thumbRun || !M.sheets || M.sheets.state !== 'ok' || !window.IxPdfPager || !CFG.ucKey) return;
     M.thumbTried = M.thumbTried || {};
+    (M.sheets.rows || []).forEach(function (s) {   // v1.4.39: a picture stored on ucarecdn.com goes onto the project's address
+      if (s.thumb_url && /\/\/ucarecdn\.com\//i.test(s.thumb_url) && CFG.ucBase && !M.thumbTried['fix' + s.id]) { M.thumbTried['fix' + s.id] = true; var u2 = ucOwn(s.thumb_url);
+        if (u2 !== s.thumb_url) salesApi('/sheets/' + s.id, { method: 'PATCH', body: { thumbUrl: u2 } }).then(function () { s.thumb_url = u2; }, function (e) { console.warn('[client-manager] sheet ' + s.id + ' picture address not corrected: ' + e.message); }); }
+    });
     var todo = M.sheets.rows.filter(function (s) { return !s.thumb_url && s.pdf_url && !M.thumbTried[s.id]; });
     if (!todo.length) return;
     M.thumbRun = true;
@@ -2076,7 +2093,7 @@ document.addEventListener('DOMContentLoaded', function () {
           return fetch('https://upload.uploadcare.com/base/', { method: 'POST', body: fd }).then(function (r) { return r.json(); });
         }).then(function (j) {
           if (!j || !j.file) throw new Error('the picture did not land on Uploadcare');
-          var url = 'https://ucarecdn.com/' + j.file + '/';
+          var url = ucOwn('https://ucarecdn.com/' + j.file + '/');   // v1.4.39: the project's address
           return salesApi('/sheets/' + s.id, { method: 'PATCH', body: { thumbUrl: url } }).then(function () { s.thumb_url = url; });
         }).catch(function (e) { console.warn('[client-manager] page 1 of sheet ' + s.id + ' was not drawn: ' + e.message); });
       });
