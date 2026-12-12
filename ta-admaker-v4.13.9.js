@@ -1,4 +1,14 @@
-/* ta-admaker-v4.13.8.js
+/* ta-admaker-v4.13.9.js
+   v4.13.9 (12 Dec 2026, Ad Maker Build S15) — CSS stays v4.12.25. A LIVE AD IS NEVER ASKED FOR AGAIN. Jeff, on BA-046:
+     "I approved this ad two days ago and im still getting feedback that it is not live … there are contradictions".
+     Proof A had been approved and live since 10 Dec, but the job's Save screen still read Pending with Approve buttons,
+     and Save asked ix-sales to approve it again, which ix-sales rightly refused in red ("That version is live now").
+     · Ad Maker now asks the Ads board's last read whether a saved proof is live before showing it. A live proof opened
+       on Check shows "Live now · the customer's current {shape}" and Done, with no Save choices.
+     · Save skips a proof that is already live (its step reads "Already live · nothing to change", in green), and if
+       ix-sales answers "live now" anyway it is taken as done, never as an error.
+     · The result rows and the Save screen say Live now for such a proof, with no Approve buttons.
+     · A job that is still out says why: "BA-046 · Proof A is live · waiting on Doug Drohan about B, C and D".
    v4.13.8 (11 Dec 2026, Ad Maker Build S14c · save rail rollout) — EVERY SCREEN ENDS WITH THE ONE SAVE RAIL. Jeff: the
      save bar "must be fixed to the bottom, period. always … fix them everywhere". Every step already drew ix-save-rail
      through barHTML except "Rebuilding the version from its recipe", which drew the old white bar; it now uses barHTML
@@ -1742,7 +1752,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.13.8', CSS_FILE = 'ta-admaker-v4.12.25.css';
+  var VERSION = '4.13.9', CSS_FILE = 'ta-admaker-v4.12.25.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.52 or later · ix-task-list v1.0.0 · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.3 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -5863,6 +5873,26 @@
         if (fd.onlineBookingLink) { c.booking = fd.onlineBookingLink; S.clickToBooking = false; }   // v4.13.1
       });
   }
+
+  // ── v4.13.9 · is a saved proof live? (the Ads board's last read) ──
+  var LIVE_WORDS = { already: 'Already live · nothing to change', badge: 'Live now · the customer’s current {shape}', since: 'Live now · the customer’s current {shape} since {on}',
+    checkNote: 'This proof is already approved and running. There is nothing to save. To change it, start a new version from it on the Task list.',
+    job: '{no} · {live} is live · waiting on {who} about {rest}', jobDone: '{no} · {live} is live' };
+  function liveVer(cid, sh, adId) { return adId ? (boardVersions(cid, sh).filter(function (v) { return v.id === adId && v.state === 'current'; })[0] || null) : null; }
+  function isLiveErr(e) { return /live now/i.test(String((e && e.message) || e || '')); }
+  function liveDay(v) { var d = new Date((v && v.ranFrom) || ''); return isNaN(d) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
+  function liveBadge(cid, sh, adId) { var v = liveVer(cid, sh, adId), on = liveDay(v); return v ? fillW(on ? LIVE_WORDS.since : LIVE_WORDS.badge, { shape: shapeLabel(sh).toLowerCase(), on: on }) : ''; }
+  function andList(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
+  function jobLiveLine(s, sh) {   // "BA-046 · Proof A is live · waiting on Doug about B, C and D"
+    s = s || S; sh = sh || s.shape; if (!s || !sh) return '';
+    var job = s.jobRecs && s.jobRecs[sh];
+    if (!job) { if ((s.jobNos || {})[sh] && !(s.jrLiveAsked || {})[sh]) { s.jrLiveAsked = s.jrLiveAsked || {}; s.jrLiveAsked[sh] = true; jrEnsure(s, sh).then(function () { render(); }, function () {}); } return ''; }
+    var ps = (job.proofs || []).filter(function (p) { return p && p.ad_id && p.state !== 'earlier'; }), live = [], rest = [];
+    ps.forEach(function (p, i) { var L = p.letter || PROOF_LETTERS[i] || String(i + 1); if (liveVer(s.custId, sh, p.ad_id)) live.push('Proof ' + L); else rest.push(L); });
+    if (!live.length) return '';
+    var who = (A.contact && A.contact.person) || 'the publisher';
+    return '<div class="am-card am-cvback">' + esc(fillW(job.status === 'out' && rest.length ? LIVE_WORDS.job : LIVE_WORDS.jobDone, { no: job.job_no || '', live: andList(live), who: who, rest: andList(rest) })) + '</div>';
+  }
   function step(label, who) { var st = { label: label, who: who, state: 'wait' }; S.saving.steps.push(st); return st; }
   function run(st, p) { st.state = 'run'; render(); return p.then(function (v) { st.state = 'done'; render(); return v; }, function (e) { st.state = 'bad'; st.err = (e && e.message) || String(e); render(); throw e; }); }
   function doSave() {   // v4.12.63: the job's numbers first, for the names
@@ -5936,6 +5966,7 @@
   // PUBLISHER REVIEWS log row), the same path as the board's card and the publisher's Portal. It used to call Scenario G itself and logged nothing.
   function approveRow(i, hold) {
     var r = S.saving.rows[i], pub = pagePublisher(); if (!r || r.busy) return;
+    if (liveVer(S.custId, r.shape, r.id)) { r.outcome = 'current'; r.current = true; render(); return; }   // v4.13.9: already live
     if (!pub) { toast('This page names no publisher (TA_CONFIG.publisherId or #title-admin-id data-pub), so ix-sales cannot be asked.', 'err'); return; }
     var sh = r.shape;
     r.busy = hold ? 'Approving it for future use…' : 'Approving and making it current…'; r.approveErr = ''; render();
@@ -5944,7 +5975,7 @@
         r.busy = ''; r.outcome = hold ? 'hold' : 'current'; r.current = !hold; render(); toast(esc(r.name) + (hold ? ' approved for future use.' : ' approved and set as the current ' + sh + '.'), 'ok');
         if (r.designId) canvaMark(r.designId, 'approved', r.id, true);
         if (window.IxAdsTab) IxAdsTab.refresh(); return loadAds(); })
-      .catch(function (e) { r.busy = ''; r.approveErr = (e && e.message) || String(e); render(); });
+      .catch(function (e) { r.busy = ''; if (isLiveErr(e)) { r.outcome = 'current'; r.current = true; render(); toast(esc(r.name) + ': ' + LIVE_WORDS.already + '.', 'ok'); return; } r.approveErr = (e && e.message) || String(e); render(); });   // v4.13.9
   }
   function vSave() {
     var sv = S.saving;
@@ -5972,6 +6003,8 @@
     var h = colh(sv.done ? W.saved : W.saving, sv.head || '') + '<div class="am-card">' + sv.steps.map(function (st) {
       return '<div class="am-ps ' + st.state + '"><i>' + (st.state === 'done' ? '\u2713' : st.state === 'bad' ? '!' : '') + '</i>' + esc(st.label) + (st.err ? '<span class="am-err inline">' + esc(st.err) + '</span>' : '') + '<span class="who">' + esc(st.who) + '</span></div>'; }).join('');
     if (sv.err) h += '<div class="am-err" style="margin-top:10px">' + esc(sv.err) + '</div>';
+    (sv.rows || []).forEach(function (r) { if (!r.current && r.outcome !== 'sent' && liveVer(S.custId, r.shape, r.id)) { r.outcome = 'current'; r.current = true; } });   // v4.13.9: live is live
+    h += jobLiveLine(S, S.shape);
     var SW2 = SAVE_WORDS, apW = function (r) { return r.outcome === 'current' || r.outcome === 'hold' || r.current ? APPROVAL_WORDS.approved : APPROVAL_WORDS.pending; };
     if (sv.note && sv.done) h += '<div class="am-note am-savenote">' + esc(sv.note) + '</div>';
     if (sv.rows.length) h += '<div class="am-result"><h4>' + (sv.was ? esc(SW2.head2Saved[sv.outcome] || '') : sv.rows.length + ' version' + (sv.rows.length > 1 ? 's' : '') + ' saved') + '</h4>' + sv.rows.map(function (r, i) { return '<div class="am-rr">' + (r.banner ? '<img src="' + esc(r.banner) + '" alt="" style="width:260px">' : '') + (r.sidebar ? '<img src="' + esc(r.sidebar) + '" alt="" style="width:120px">' : '') + (r.splash ? '<img src="' + esc(r.splash) + '" alt="" style="width:120px">' : '') + '<div class="lines"><b>' + esc(r.name) + '</b><br>' + (r.banner ? 'Banner <span class="am-pend">' + apW(r) + '</span> ' : '') + (r.sidebar ? 'Sidebar <span class="am-pend">' + apW(r) + '</span>' : '') + (r.splash ? 'Splash <span class="am-pend">' + apW(r) + '</span>' : '') + (r.shape === 'text' ? 'Text ad <span class="am-pend">' + apW(r) + '</span> \u00b7 ' + esc((r.text && r.text.title) || '') : '') + '<br>' +   // v4.12.29
@@ -6445,6 +6478,8 @@
       (fc.issues && fc.issues.length ? '<div class="am-fclist">' + fc.issues.map(function (q) { return '<div class="am-fc"><span class="am-flag warn" style="background:#FBF3DF !important">Second look</span><span class="tx">' + esc(q) + '</span></div>'; }).join('') + '</div>' : '');
     if (cv.resumed && S.screen === 'check') fcHead += '<div class="am-card am-cvback">' + esc(fillW(WP_WORDS.resumed, { no: (S.jobNos && S.jobNos[S.shape]) || 'This ad' })) + '</div>';   // v4.12.87: Finish this ad, the reminder
     if (cv.job && cv.job.wordsPage) fcHead += '<div class="am-srcl">' + esc(WP_WORDS.checkNote) + '</div>';   // v4.12.78
+    fcHead += jobLiveLine(S, S.shape);   // v4.13.9
+    if (cv.existing && !cv.existing.set && liveVer(S.custId, S.shape, cv.existing.adId)) { vCheckLive(cv); return; }   // v4.13.9: nothing to ask of a live ad
     if (cvMulti()) { vCheckProofs(fcHead); return; }   // v4.12.56: two or more Canva pages
     var fin = finMode() && !cv.existing;   // v4.12.80: the finished-ad path
     var mid = colh(cv.existing ? SAVED_WORDS.head : fin ? fillW(FIN_WORDS.head, { shape: shapeLabel(S.shape).toLowerCase() }) : CANVA_WORDS.checkHead, (img && img.naturalWidth ? img.naturalWidth + ' × ' + img.naturalHeight + ' px · ' : '') + (fin ? FIN_WORDS.checkSub : CANVA_WORDS.checkSub2)) +   // v4.12.76
@@ -6469,6 +6504,15 @@
   function cvSend() { var p = cvPages(); return p.length ? p.filter(function (q) { return q.send; }) : []; }
   function cvLetter(q) { var i = cvSend().indexOf(q); return i < 0 ? '' : PROOF_LETTERS[i]; }
   function cvRunPage() { var cv = S.canva || {}, sp = cvSend(); return sp.some(function (q) { return q.n === cv.runPage; }) ? cv.runPage : (sp[0] ? sp[0].n : 0); }
+  function vCheckLive(cv) {   // v4.13.9: a live proof, opened on Check: what it is, and Done
+    var img = cv.img, low = shapeLabel(S.shape).toLowerCase();
+    var mid = colh('Live now', cv.existing.name) + jobLiveLine(S, S.shape) +
+      '<div class="am-card am-sum"><div class="am-sumrow big"><div class="pic" id="am-cvbig"></div><div class="am-sumr"><b>' + esc(shapeLabel(S.shape)) + '</b> · ' + esc(cv.existing.name) +
+      '<div style="margin-top:6px"><span class="am-flag ok" style="background:#E6F2EC !important">' + esc(liveBadge(S.custId, S.shape, cv.existing.adId)) + '</span></div>' +
+      '<div class="am-note" style="margin-top:8px">' + esc(LIVE_WORDS.checkNote) + '</div></div></div></div>';
+    later(function () { var b = document.getElementById('am-cvbig'); if (b && img) { var i1 = new Image(); i1.src = img.src; i1.style.width = (low === 'banner' ? 700 : 300) + 'px'; i1.style.maxWidth = '100%'; i1.style.display = 'block'; b.innerHTML = ''; b.appendChild(i1); } });
+    shell(mid, barHTML(esc(liveBadge(S.custId, S.shape, cv.existing.adId)), btn('again', W.done, 'primary')), { right: '' });
+  }
   function vCheckProofs(fcHead) {
     var cv = S.canva || {}, c = cust(), low = shapeLabel(S.shape).toLowerCase(), pages = cvPages(), fix = !!cv.fromVersion, ex = cv.existing, sp = cvSend(), base = fix ? adNameNow(cv.fromVersion.id, cv.fromVersion.name) : ex ? ex.name.replace(/ · Proof [A-D]$/, '') : adName(c, S.shape);   // v4.12.74: ex
     var showRun = !fix && cv.what === 'current' && sp.length > 1, run0 = cvRunPage();
@@ -6706,8 +6750,11 @@
     if (what === 'current' || what === 'hold') chain = chain.then(function () {
       var runRow = what === 'current' ? (rows.filter(function (r) { return r.page && r.page === cvRunPage(); })[0] || rows[0]) : null, p = Promise.resolve();
       rows.forEach(function (row) { var cur = row === runRow, act = cur ? 'approve-current' : 'approve-hold';
-        p = p.then(function () { return run(step(fillW(SAVE_WORDS.step[cur ? 'current' : 'hold'], { shape: low }) + (rows.length > 1 ? ' · ' + row.name : ''), 'ix-sales · Scenario G' + (cur ? ' · 114' : '')), salesCall('/ads/' + encodeURIComponent(row.id) + '/decide', { publisher: pub, shape: sh, action: act, as: 'inbxify' }, 'Approving ' + row.name))
-          .then(function (j) { if ((j.unconfirmed || []).length) throw new Error('ix-sales answered, but Webflow did not confirm ' + j.unconfirmed.join(', ') + '. Open the customer on the Task list and check the ' + low + '.'); row.outcome = cur ? 'current' : 'hold'; row.current = cur; }); }); });
+        p = p.then(function () {
+          if (liveVer(c.id, sh, row.id)) { run(step(LIVE_WORDS.already + (rows.length > 1 ? ' · ' + row.name : ''), 'Ads board'), Promise.resolve()); row.outcome = 'current'; row.current = true; return; }   // v4.13.9
+          return run(step(fillW(SAVE_WORDS.step[cur ? 'current' : 'hold'], { shape: low }) + (rows.length > 1 ? ' · ' + row.name : ''), 'ix-sales · Scenario G' + (cur ? ' · 114' : '')), salesCall('/ads/' + encodeURIComponent(row.id) + '/decide', { publisher: pub, shape: sh, action: act, as: 'inbxify' }, 'Approving ' + row.name)
+            .catch(function (e) { if (isLiveErr(e)) return { already: true }; throw e; }))   // v4.13.9: already live is done
+          .then(function (j) { if (j && j.already) { var st0 = S.saving.steps[S.saving.steps.length - 1]; if (st0) st0.label = LIVE_WORDS.already + (rows.length > 1 ? ' · ' + row.name : ''); row.outcome = 'current'; row.current = true; return; } if ((j.unconfirmed || []).length) throw new Error('ix-sales answered, but Webflow did not confirm ' + j.unconfirmed.join(', ') + '. Open the customer on the Task list and check the ' + low + '.'); row.outcome = cur ? 'current' : 'hold'; row.current = cur; }); }); });
       return p.then(function () { if (designId) return run(step(SAVE_WORDS.step.approved, 'ix-canva'), canvaMark(designId, 'approved', (runRow || rows[0]).id, true)); });
     });
     if (!fromV) chain = chain.then(function () {   // v4.12.0: the saved ad answers the publisher's open requests for this shape
