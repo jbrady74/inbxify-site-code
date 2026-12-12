@@ -1,19 +1,11 @@
 // ix-sales-v1.3.59.js
-// v1.3.59 (12 Dec 2026, Newsletter Manager S1) = v1.3.58 (Ad Job Model) plus: DELETE AN AD WITH NO CUSTOMER, AND TAKE IT OFF NEWSLETTER BLOCKS FIRST.
-//   Found by Jeff (12 Dec): ADS 693b17f74e831b03b77387b0 has no customer, so it never showed on the Ads board, and Webflow
-//   refused to delete it while NL-BLOCKS WLN-910B-b1.7 pointed at it. Ruled (Jeff, 12 Dec): the trash lives on the Ads
-//   board, which gains a "No customer" group; delete clears the ad from every newsletter block, sent issue or not; an ad
-//   the Run Log shows ran is still kept.
-//   · GET /ads gains orphans[] for inbxify staff: ADS rows with no customer whose titles include one of this publisher's
-//     titles, or that name no title at all. Each { id, name, picture, createdOn, noTitle }.
-//   · POST /ads/delete takes an ad with no customer (staff only; its titles, when it has any, must be this publisher's).
-//     Its Run Log is read from the ADS row itself. The other refusals are unchanged.
-//   · POST /ads/delete { …, dry:true } runs the refusals only and answers { ok, dry, name }; nothing changes.
-//   · Before the ADS row goes, POST /ads/delete asks ix-content POST /nl-blocks/unhook-ad { adId } through the new
-//     CONTENT service binding, with the person's own login. If any block still names the ad, nothing more is deleted and
-//     the answer says which blocks (409). Only for staff: a publisher's "Not approved, delete it" skips it. Without the binding the delete goes on as before and "kept" says blocks were
-//     not checked. The answer's deleted gains blocks (a count).
-//   BINDINGS: CONTENT → ix-content (new). HARDCODING: none new.
+// v1.3.59 (12 Dec 2026, Ad Maker Build S15 · Ad Job Model rule 10, Jeff: "confirmed") — IN A PROOF SET, APPROVING ONE PROOF
+//   ADJUDICATES THE REST OF THAT ROUND. When a proof is approved (any path: Ads board, review page, Ad Maker, POST
+//   /jobs/<id>/verdict) and the job holds other sent proofs of the same round with no verdict and no changes asked, each
+//   is recorded disapproved with not_picked: true (Not picked · kept as an idea), by the same person, and its ADS row is
+//   set Not approved through Scenario G (best effort; a failure is warned, the verdict stands). The job then ends as
+//   usual. Before, BA-046's Proof A was approved on 10 Dec and B, C, D stayed "waiting", so BA-046 stayed on the Task
+//   list as Sent. HARDCODING: none new.
 // v1.3.58 (12 Dec 2026, Ad Maker Build S15 · Ad Job Model v1.0, claude/Ad-Job-Model-v1_0.md) — A JOB ENDS WHEN EVERY PROOF
 //   SENT IN IT IS ADJUDICATED. Before, any approval set the whole job "approved" (jobSyncAds), so BA-046 read approved,
 //   then out, then Pending in different places. Now each proof carries its own verdict and the job follows its proofs.
@@ -2165,7 +2157,7 @@ function jobSummary(ps) {
     else if (p.state === 'making') out.making.push(k);
     else if (p.state === 'earlier') { if (p.changes_at && !p.next_round) out.changes.push(k); }
     else if (p.verdict === 'approved') out.approved.push(k);
-    else if (p.verdict === 'disapproved') out.disapproved.push(k);
+    else if (p.verdict === 'disapproved') out.disapproved.push(k + (p.not_picked ? ' (not picked)' : ''));
     else if (p.changes_at) out.changes.push(k);
     else out.waiting.push(k); });
   return out;
@@ -2185,10 +2177,17 @@ async function jobVerdict(run, adIds, v) {   // v: { verdict?, changes?, note?, 
           if (v.verdict) Object.assign(p, { verdict: v.verdict, verdict_by: by, verdict_role: v.role || 'inbxify', on_behalf: (v.role || 'inbxify') !== 'client', verdict_at: now });
           if (v.changes) Object.assign(p, { changes_at: now, changes_note: String(v.note || '').slice(0, 500), verdict: null }); });
         if (!hit) continue;
+        const notPicked = [];   // v1.3.59 · rule 10: one pick per round of a proof set
+        if (v.verdict === 'approved') {
+          const rounds = new Set(ps.filter(p => p && ids.includes(p.ad_id) && p.state === 'sent').map(p => +p.round || 1));
+          ps.forEach(p => { if (!p || p.state !== 'sent' || !p.ad_id || ids.includes(p.ad_id) || p.verdict || p.changes_at || !rounds.has(+p.round || 1)) return;
+            Object.assign(p, { verdict: 'disapproved', not_picked: true, verdict_by: by, verdict_role: v.role || 'inbxify', on_behalf: (v.role || 'inbxify') !== 'client', verdict_at: now }); notPicked.push(p.ad_id); });
+        }
         seen.add(j.id);
         const st = jobSettle(ps, j.status);
         await db.prepare('UPDATE ad_jobs SET proofs = ?, status = ?, closed_reason = ?, updated_by = ?, updated_at = ?, version = version + 1 WHERE id = ?')
           .bind(JSON.stringify(ps), st.status, st.closedReason || j.closed_reason || null, by, now, j.id).run();
+        for (const adId of notPicked) await notApprove(run, adId, { publisher: j.publisher_id, shape: j.shape }).catch(e => run.warn('Not picked is recorded on ' + j.job_no + ', but its ad ' + adId + ' was not set Not approved: ' + ((e && e.message) || e)));   // v1.3.59
         n++;
       }
     }
@@ -3181,13 +3180,8 @@ async function adsTab(run, url) {
   const pc = await publisherCard(run, sc.publisherId).catch(() => null);   // v1.3.9: who an approval email goes to, and who is asking
   const bundles = {};   // v1.3.34: SR-15 shape bundles per title
   sc.tas.forEach(t => { bundles[t.id] = bundlePairs(fd(t)[JOIN.ta.bundles], run.cfg.shapeBundleDefault); });
-  let orphans = [];                                                    // v1.3.58: ads with no customer, for inbxify staff
-  if (run.who && run.who.staff) orphans = (await run.listAll(C.ads)).filter(a => !a.isArchived && !refId(fd(a)[JOIN.ad.customer])).map(a => {
-    const t = refIds(fd(a)[JOIN.ad.titles]); if (t.length && !t.some(x => sc.taIds.has(x))) return null;
-    return { id: a.id, name: String(fd(a).name || a.id), picture: adPicture(a, 'banner') || adPicture(a, 'sidebar') || adPicture(a, 'splash'), createdOn: a.createdOn || null, noTitle: !t.length };
-  }).filter(Boolean).sort((a, b) => String(b.createdOn).localeCompare(String(a.createdOn)));
   return { ok: true, publisher: sc.publisherId, shapes: SHAPE_KEYS.map(k => ({ key: k, label: ADS_TAB.shapes[k].label })),
-    staleMonths: cfg.staleMonths, linkDays: cfg.linkDays, customers, bundles, orphans,
+    staleMonths: cfg.staleMonths, linkDays: cfg.linkDays, customers, bundles,
     contact: pc ? { person: pc.person, email: pc.email } : { person: '', email: '' }, you: run.who ? { email: run.who.email || '', staff: !!run.who.staff } : null };
 }
 
@@ -3199,17 +3193,10 @@ async function hook(run, url, bodyObj) {
   if (!res.ok || !j || j.ok === false) throw httpErr(502, 'Make answered ' + (res ? res.status : '?') + (j && j.error ? ': ' + j.error : txt ? ': ' + txt.slice(0, 200) : '.'));
   return j;
 }
-async function adContext(run, adId, publisherId, opts) {             // v1.3.58: opts.orphanOk (delete, staff) takes an ad with no customer
+async function adContext(run, adId, publisherId) {
   const C = run.cfg.collections, A = JOIN.ad;
   const ad = await run.getItem(C.ads, adId); if (!ad) throw httpErr(404, 'Ad not found.');
-  const cust = refId(fd(ad)[A.customer]);
-  if (!cust && opts && opts.orphanOk && run.who && run.who.staff) {
-    const sc = await scope(run, publisherId), titles = refIds(fd(ad)[A.titles]);
-    if (titles.length && !titles.some(t => sc.taIds.has(t))) throw httpErr(403, 'That ad\'s titles are not this publisher\'s.');
-    const ta = sc.taById.get(titles.find(t => sc.taIds.has(t))) || sc.tas[0];
-    return { ad, cust: null, custRow: null, sc, titleSlug: String(fd(ta).slug || ''), titleName: String(fd(ta).name || '') };
-  }
-  if (!cust) throw httpErr(400, 'That ad has no customer.');
+  const cust = refId(fd(ad)[A.customer]); if (!cust) throw httpErr(400, 'That ad has no customer.');
   const sc = await scope(run, publisherId);
   const ids = await customerIds(run, sc); if (!ids.has(cust)) throw httpErr(403, 'That ad\'s customer is not this publisher\'s.');
   const custRow = await run.getItem(C.customers, cust); if (!custRow) throw httpErr(404, 'The ad\'s customer was not found.');
@@ -3682,21 +3669,15 @@ async function deleteAd(run, b) {                                     // v1.3.12
 }
 async function deleteAdCore(run, b) {                                 // v1.3.29: also a publisher's confirmed "Not approved, delete it"
   if (!/^[0-9a-f]{24}$/.test(b.adId || '')) throw httpErr(400, 'Name the ad.');
-  const C = run.cfg.collections, A = JOIN.ad, ctx = await adContext(run, b.adId, b.publisher, { orphanOk: true }), f = fd(ctx.ad), adId = ctx.ad.id;
+  const C = run.cfg.collections, A = JOIN.ad, ctx = await adContext(run, b.adId, b.publisher), f = fd(ctx.ad), adId = ctx.ad.id;
   // 0 · the three refusals
   const cf = fd(ctx.custRow), live = Object.keys(ADS_TAB.shapes).filter(k => refId(cf[ADS_TAB.shapes[k].pointer]) === adId);
   if (live.length) throw httpErr(409, 'This is the customer\'s current ' + live.map(k => ADS_TAB.shapes[k].label.toLowerCase()).join(' and ') + '. Make another version current first.');
   const obs = (await run.listAll(C.obligations)).filter(o => !o.isArchived && refId(fd(o)[JOIN.ob.ad]) === adId);
   if (obs.length) throw httpErr(409, obs.length + ' obligation' + (obs.length === 1 ? ' points' : 's point') + ' at this ad (' + obs.slice(0, 3).map(o => String(fd(o).name || o.id)).join('; ') + '). An ad that was scheduled or ran is kept.');
-  let ran;
-  if (ctx.cust) {
-    const v = (await versionsFor(run, new Set([ctx.cust])))[ctx.cust] || {};
-    ran = Object.keys(v.versions || {}).some(k => (v.versions[k] || []).some(x => x.id === adId && x.runLog && (x.runLog.from || x.runLog.to)));
-  } else {                                                             // v1.3.58: no customer, so the ADS row's own Run Log
-    const rl = parseData(f[ADS_TAB.runLog]); ran = Object.keys(rl || {}).some(k => rl[k] && (rl[k].from || rl[k].to));
-  }
+  const v = (await versionsFor(run, new Set([ctx.cust])))[ctx.cust] || {};
+  const ran = Object.keys(v.versions || {}).some(k => (v.versions[k] || []).some(x => x.id === adId && x.runLog && (x.runLog.from || x.runLog.to)));
   if (ran) throw httpErr(409, 'The Run Log shows this ad has run. An ad that ran is kept.');
-  if (b.dry === true) return { ok: true, dry: true, name: String(f.name || '') };   // v1.3.58: the refusals only
   const pictures = [A.img, A.banner, A.sidebar, A.splash].map(k => { const x = f[k]; return String((x && x.url) || x || ''); }).filter(u => /^https?:/.test(u));
   const kept = [];
   // 1 · stop every link that is only about this ad
@@ -3733,23 +3714,6 @@ async function deleteAdCore(run, b) {                                 // v1.3.29
       doomed.push(m);
     }
   }
-  // 2b · newsletter blocks that name the ad come off it first, through ix-content (v1.3.58)
-  let blocks = 0;
-  if (!(run.who && run.who.staff)) { /* a publisher's "Not approved, delete it": a proof never sits in a block; Webflow's 409 says so if one does */ }
-  else if (!run.env.CONTENT || typeof run.env.CONTENT.fetch !== 'function') kept.push('Newsletter blocks were not checked: the CONTENT service binding (to ix-content) is not set on ix-sales.');
-  else {
-    let res, j = null;
-    try { res = await run.env.CONTENT.fetch(new Request('https://ix-content/nl-blocks/unhook-ad', { method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: run.request.headers.get('Authorization') || '' }, body: JSON.stringify({ adId }) }));
-      j = await res.json().catch(() => null); }
-    catch (e) { throw httpErr(502, 'Not deleted: ix-content did not answer about newsletter blocks (' + ((e && e.message) || e) + ').'); }
-    if (!res.ok || !j || !j.ok) {
-      const bad = ((j && j.blocks) || []).filter(x => !x.ok).map(x => x.name + (x.error ? ' (' + x.error + ')' : ''));
-      throw httpErr(409, 'Not deleted: ' + (bad.length ? 'these newsletter blocks still name this ad: ' + bad.join('; ') : ((j && j.error) || ('ix-content answered ' + (res ? res.status : '?')))) + '.');
-    }
-    blocks = (j.blocks || []).filter(x => x.ok).length;
-    (j.archived || []).forEach(x => kept.push('Archived newsletter block ' + x.name + ' still names this ad.'));
-  }
   // 3 · unhook, delete the ADS row, then its MEDIA rows
   for (const m of pointing) await run.patch(C.media, m.id, { [JOIN.media.ad]: null });
   try { await run.remove(C.ads, adId); }
@@ -3782,7 +3746,7 @@ async function deleteAdCore(run, b) {                                 // v1.3.29
       } catch (e) { kept.push('Picture file ' + id + ' is still on Uploadcare (' + ((e && e.message) || e) + ').'); }
     }
   }
-  return { ok: true, name: String(f.name || ''), deleted: { ad: true, media, links, files, blocks }, kept, pictures };
+  return { ok: true, name: String(f.name || ''), deleted: { ad: true, media, links, files }, kept, pictures };
 }
 async function sendApproval(run, b) {
   if (!run.who || !run.who.staff) throw httpErr(403, 'Only inbxify staff send an ad for approval.');
