@@ -1,5 +1,7 @@
-/* quill-performance-v1.2.1.css
-   INBXIFY — Quill · Performance tab (Raw counts, Editions, Site, Sources). Companion to quill-performance-v1.2.1.js.
+/* quill-performance-v1.2.2.css
+   INBXIFY — Quill · Performance tab (Raw counts, Editions, Site, Sources). Companion to quill-performance-v1.2.2.js.
+   v1.2.2 (12 Dec 2026, Quill Controller C1): v1.2.1 (branch only, never merged) with the fallback bar's shadow and text
+   size taken from tokens (--ix-shadow-lg, --ix-fs-small), as the CSS scan asked.
    v1.2.1 (12 Dec 2026, Quill Controller C1): Editions saves on the shared gold rail (ix-save-rail v1.0.3 .css). The
    64 px bottom room under Editions is gone: the rail gives the page its own room (body:has(.ix-save-rail)). The old
    .qed-save card stays only as the plain fallback bar, drawn if ix-save-rail is missing from the page; it is now a

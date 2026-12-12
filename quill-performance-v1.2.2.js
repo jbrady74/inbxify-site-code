@@ -1,9 +1,13 @@
-// quill-performance-v1.2.1.js
+// quill-performance-v1.2.2.js
 // ============================================================
-// quill-performance-v1.2.1.js
+// quill-performance-v1.2.2.js
 // INBXIFY — Quill · Performance tab (Raw counts, Editions, Site, Sources)
 //
-// v1.2.1 (12 Dec 2026, Quill Controller C1) — EDITIONS SAVES ON THE ONE GOLD SAVE RAIL.
+// v1.2.2 (12 Dec 2026, Quill Controller C1) — THE SAME CHANGE AS v1.2.1, UNDER A NEW NUMBER. v1.2.1 was only ever on the
+//   agent-quill-c1-shared-parts branch (PR #447) and was never merged; its CSS was then corrected (the fallback bar's
+//   shadow and text size now come from tokens), and a versioned file is never changed in place. Companion CSS:
+//   quill-performance-v1.2.2.css. Everything in the v1.2.1 note below holds.
+// v1.2.1 (12 Dec 2026, Quill Controller C1, branch only) — EDITIONS SAVES ON THE ONE GOLD SAVE RAIL.
 //   Jeff (28 Nov): one save rail on every form, gold, full width, fixed to the bottom of the window. The Editions
 //   screen's own small white save card (.qed-save, bottom right) is replaced by the shared rail, ix-save-rail v1.0.3
 //   (IxSaveRail.html). Jeff (12 Dec) cleared this chat to make the change: no Performance Report chat holds the file.
@@ -119,7 +123,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.2.1', FILE = 'quill-performance-v1.2.1.js';
+  var VERSION = '1.2.2', FILE = 'quill-performance-v1.2.2.js';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     perfUrl: String(QC.perfUrl || 'https://ix-perf.jeff-2cd.workers.dev').replace(/\/+$/, ''),   // HC-P-PR3-6
@@ -249,7 +253,7 @@
         { name: 'ix-perf GET /sources', note: 'each source\u2019s last delivery and health' },
         { name: 'ix-members /whoami', note: 'ix-perf checks the login is staff' } ],
       heading: 'Pathways',
-      companions: 'quill-performance-v1.2.1.css · quill-home v2.0.5 · ps-shell-v1.0.3.css · ix-save-rail v1.0.3 · ix-tokens v1.0.7 · ix-info v1.0.2'
+      companions: 'quill-performance-v1.2.2.css · quill-home v2.0.5 · ps-shell-v1.0.3.css · ix-save-rail v1.0.3 · ix-tokens v1.0.7 · ix-info v1.0.2'
     });
   }
 
