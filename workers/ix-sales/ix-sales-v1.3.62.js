@@ -1,4 +1,18 @@
-// ix-sales-v1.3.60.js
+// ix-sales-v1.3.62.js
+// v1.3.62 (12 Dec 2026, Ad Maker Build S15) = v1.3.61 plus: SEVERAL PROOFS OF ONE ROUND CAN BE APPROVED TOGETHER. Jeff on
+//   BA-047 (Senior Care): all four proofs are approved (A running, B, C, D kept as Ads available). Rule 10 marks the rest
+//   of a round Not picked when ONE proof is approved, so approving them one at a time would undo B, C, D.
+//   · POST /jobs/<id>/verdict takes proofs: [adId…] as well as proof: adId. With verdict approved, every named proof is
+//     recorded approved in one step first (so none of them is "the rest of the round"), then each ad not yet Approved on
+//     its ADS row is approved for future use (approve-hold) through decide; makeCurrent applies to the first named.
+//     Disapproved takes a list the same way. One proof works as before.
+//   Repo: the older ix-sales files (v1.3.59, v1.3.60, v1.3.61) are removed; only the live version stays.
+// v1.3.61 (12 Dec 2026, Newsletter Manager S1) — HOUSE ADS ARE NOT ORPHANS. Found by Jeff on the live board (12 Dec): the
+//   "No customer" box listed WLN House · Splash, Splash 2, Bookmark, Advertise and Subscribe, each with a trash. A house ad
+//   has no customer on purpose and does run. orphans[] and the no-customer delete now leave out house ads and default ads:
+//   house = ADS house-kind set, or Ad Type ("add-type") whose label starts "House" (the same test as ta-admaker's
+//   isHouseAd); default = default-for-shape set. Deleting one through POST /ads/delete with no customer is refused (400).
+//   HARDCODING: none new (the "House" label test is ta-admaker's, read from the option, not an id).
 // v1.3.60 (12 Dec 2026, Newsletter Manager S1) = v1.3.59 (Ad Job Model rule 10) plus: DELETE AN AD WITH NO CUSTOMER, AND TAKE IT OFF NEWSLETTER BLOCKS FIRST.
 //   Found by Jeff (12 Dec): ADS 693b17f74e831b03b77387b0 has no customer, so it never showed on the Ads board, and Webflow
 //   refused to delete it while NL-BLOCKS WLN-910B-b1.7 pointed at it. Ruled (Jeff, 12 Dec): the trash lives on the Ads
@@ -936,7 +950,7 @@
 //           month falls back to the calendar month end.
 // ============================================================
 
-const VERSION = '1.3.60';
+const VERSION = '1.3.62';
 // v1.3.16 the obligations table sections, in order (HC-P-PP14-1)
 const SECTIONS = [{ key: 'needs', label: 'Needs you' }, { key: 'running', label: 'Running now' }, { key: 'later', label: 'Starting later' }, { key: 'ended', label: 'Ended' }];
 // v1.3.7 · CUSTOMERS slugs that make up a customer's brand record (HC-P-AMB1-1)
@@ -2328,19 +2342,24 @@ async function jobLink(run, id, b) {
 // ── v1.3.58 · adjudicate one proof (staff, on the client's behalf); the ADS row follows through decide / Not approved ──
 async function jobVerdictPost(run, id, b) {
   jobStaff(run); b = b || {};
-  const r = await jobRow(run, id), adId = String(b.proof || ''), verdict = String(b.verdict || '');
+  const r = await jobRow(run, id), verdict = String(b.verdict || '');
+  const ids = [...new Set((Array.isArray(b.proofs) ? b.proofs : [b.proof]).map(x => String(x || '')).filter(Boolean))];   // v1.3.62: one or several
   if (JOB.phase[r.status] === 'ended') throw httpErr(409, r.job_no + ' has ended.');
   if (verdict !== 'approved' && verdict !== 'disapproved') throw httpErr(400, 'verdict must be approved or disapproved.');
-  const p = jparse(r.proofs, []).filter(x => x && x.ad_id === adId && x.state === 'sent')[0];
-  if (!p) throw httpErr(400, 'That ad is not a sent proof of ' + r.job_no + ' (an earlier round or a held page has no verdict).');
+  if (!ids.length) throw httpErr(400, 'Name the proof (proof: adId) or proofs (proofs: [adId…]).');
+  const sent = jparse(r.proofs, []).filter(x => x && x.state === 'sent').map(x => x.ad_id);
+  const bad = ids.filter(x => !sent.includes(x));
+  if (bad.length) throw httpErr(400, (bad.length === 1 ? 'That ad is' : bad.length + ' ads are') + ' not a sent proof of ' + r.job_no + ' (an earlier round or a held page has no verdict).');
   const pub = { publisher: r.publisher_id, shape: r.shape }, who = { by: run.actor(), role: 'inbxify' };
-  if (verdict === 'disapproved') { await notApprove(run, adId, pub); await jobVerdict(run, [adId], Object.assign({ verdict }, who)); }
-  else {
-    const X = await adContext(run, adId, r.publisher_id), S = ADS_TAB.shapes[r.shape];
-    const approved = keyOf((await run.optMap(run.cfg.collections.ads, S.approval)).get(fd(X.ad)[S.approval]) || '') === keyOf(ADS_TAB.approval.approved);
-    const live = refId(fd(X.custRow)[S.pointer]) === adId;
-    if (!approved) await decide(run, adId, Object.assign({ action: b.makeCurrent ? 'approve-current' : 'approve-hold', as: 'inbxify' }, pub));
-    else { if (b.makeCurrent && !live) await decide(run, adId, Object.assign({ action: 'make-current', as: 'inbxify' }, pub)); await jobVerdict(run, [adId], Object.assign({ verdict }, who)); }
+  await jobVerdict(run, ids, Object.assign({ verdict }, who));   // all named at once: none is "the rest of the round"
+  if (verdict === 'disapproved') { for (const adId of ids) await notApprove(run, adId, pub); return jobGet(run, id); }
+  const S = ADS_TAB.shapes[r.shape], apMap = await run.optMap(run.cfg.collections.ads, S.approval);
+  for (let i = 0; i < ids.length; i++) {
+    const adId = ids[i], X = await adContext(run, adId, r.publisher_id);
+    const approved = keyOf(apMap.get(fd(X.ad)[S.approval]) || '') === keyOf(ADS_TAB.approval.approved), live = refId(fd(X.custRow)[S.pointer]) === adId;
+    const cur = !!b.makeCurrent && i === 0;
+    if (!approved) await decide(run, adId, Object.assign({ action: cur ? 'approve-current' : 'approve-hold', as: 'inbxify' }, pub));
+    else if (cur && !live) await decide(run, adId, Object.assign({ action: 'make-current', as: 'inbxify' }, pub));
   }
   return jobGet(run, id);
 }
@@ -3196,7 +3215,9 @@ async function adsTab(run, url) {
   const bundles = {};   // v1.3.34: SR-15 shape bundles per title
   sc.tas.forEach(t => { bundles[t.id] = bundlePairs(fd(t)[JOIN.ta.bundles], run.cfg.shapeBundleDefault); });
   let orphans = [];                                                    // v1.3.58: ads with no customer, for inbxify staff
-  if (run.who && run.who.staff) orphans = (await run.listAll(C.ads)).filter(a => !a.isArchived && !refId(fd(a)[JOIN.ad.customer])).map(a => {
+  const noCust = run.who && run.who.staff ? (await run.listAll(C.ads)).filter(a => !a.isArchived && !refId(fd(a)[JOIN.ad.customer])) : [];
+  const keepOrph = []; for (const a of noCust) if (!(await isHouseOrDefault(run, a))) keepOrph.push(a);   // v1.3.61
+  if (run.who && run.who.staff) orphans = keepOrph.map(a => {
     const t = refIds(fd(a)[JOIN.ad.titles]); if (t.length && !t.some(x => sc.taIds.has(x))) return null;
     return { id: a.id, name: String(fd(a).name || a.id), picture: adPicture(a, 'banner') || adPicture(a, 'sidebar') || adPicture(a, 'splash'), createdOn: a.createdOn || null, noTitle: !t.length };
   }).filter(Boolean).sort((a, b) => String(b.createdOn).localeCompare(String(a.createdOn)));
@@ -3213,10 +3234,17 @@ async function hook(run, url, bodyObj) {
   if (!res.ok || !j || j.ok === false) throw httpErr(502, 'Make answered ' + (res ? res.status : '?') + (j && j.error ? ': ' + j.error : txt ? ': ' + txt.slice(0, 200) : '.'));
   return j;
 }
+async function isHouseOrDefault(run, ad) {                             // v1.3.61: house and default ads have no customer on purpose
+  const f = fd(ad), A = JOIN.ad;
+  if (f['house-kind'] || f[A.isDefault]) return true;
+  const t = f[A.type] ? await run.optLabel(run.cfg.collections.ads, A.type, f[A.type]).catch(() => '') : '';
+  return /^house/i.test(String(t || ''));
+}
 async function adContext(run, adId, publisherId, opts) {             // v1.3.58: opts.orphanOk (delete, staff) takes an ad with no customer
   const C = run.cfg.collections, A = JOIN.ad;
   const ad = await run.getItem(C.ads, adId); if (!ad) throw httpErr(404, 'Ad not found.');
   const cust = refId(fd(ad)[A.customer]);
+  if (!cust && opts && opts.orphanOk && run.who && run.who.staff && await isHouseOrDefault(run, ad)) throw httpErr(400, 'That is a house or default ad. It has no customer on purpose and is not deleted here.');   // v1.3.61
   if (!cust && opts && opts.orphanOk && run.who && run.who.staff) {
     const sc = await scope(run, publisherId), titles = refIds(fd(ad)[A.titles]);
     if (titles.length && !titles.some(t => sc.taIds.has(t))) throw httpErr(403, 'That ad\'s titles are not this publisher\'s.');
