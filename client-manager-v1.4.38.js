@@ -1,5 +1,16 @@
-/* client-manager-v1.4.37.js
+/* client-manager-v1.4.38.js
    ============================================================
+   v1.4.38 (12 Dec 2026, Ad Maker Build S15 · Test 3) — HISTORY: SENT TO IS A PICK LIST, PAGE 1 IS DRAWN, HELD PROOFS
+     WERE NOT SENT. Test 3 (Kitchen Wise, BA-046 v3.0) passed; Jeff asked for three changes.
+     · Sent to (Jeff: "a drop-down allowing multi-select and combining Publisher + Customer email addresses"): a
+       dropdown of ticks, grouped Publisher (the title's Portal members, ix-members GET /members) then Customer (People
+       with an email, then the Business Email). Each shows name and email; a typed line adds anyone else. Stored in
+       sent_to as "Name <email>, Name <email>"; History and Proofs show the names only. A list that cannot be read says so
+       in the dropdown and the typed line still works. HARDCODING HC-P-AMS15-1: the ix-members address default.
+     · Page 1 (Jeff: "will we see the thumbnail?"): a sheet with no picture has page 1 drawn in the browser (ix-pdf-pager),
+       uploaded to Uploadcare and stored on the sheet (ix-sales PATCH /sheets/<id> thumbUrl), so it is drawn once. New
+       sheets get it right after Save; older ones the first time History opens. A PDF that cannot be read keeps "page 1".
+     · Ruled (Jeff, 12 Dec, option a): a proof on hold was held back, so its Went out on reads "Not sent · held".
    v1.4.37 (11 Dec 2026, Ad Maker Build S14c) — THE CLIENT PAGE ENDS WITH THE ONE SAVE RAIL. Jeff: "that save bar - it is
      a real problem - it must be fixed to the bottom, period. always. We have a gold standard for these bars". The client
      page and Add Client drew the old .asm-save-bar, which sat in the flow and could land mid-screen over the content.
@@ -839,7 +850,10 @@ document.addEventListener('DOMContentLoaded', function () {
       return String(c.planBoard || c.planList || '').replace(/\/(plan-board|plans)(\?.*)?$/, '');
     },
     get studioUrl() { return window.TA_CONFIG?.makeStudio || ''; },
-    get salesUrl() { return String(window.TA_CONFIG?.salesUrl || '').replace(/\/+$/, ''); }   // v1.4.0: ix-sales
+    get salesUrl() { return String(window.TA_CONFIG?.salesUrl || '').replace(/\/+$/, ''); },   // v1.4.0: ix-sales
+    get membersUrl() { return String(window.TA_CONFIG?.membersUrl || 'https://ix-members.jeff-2cd.workers.dev').replace(/\/+$/, ''); },   // v1.4.38 · HC-P-AMS15-1 (Quill's default)
+    get assetListUrl() { return String(window.TA_CONFIG?.assetListUrl || '').replace(/\/+$/, ''); },   // v1.4.38: People's emails
+    get ucKey() { return window.TA_CONFIG?.uploadcarePublicKey || ''; }   // v1.4.38: page 1 pictures
   };
 
   var mount = document.getElementById(CFG.mountId);
@@ -1016,7 +1030,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var PUBLISHER_NAME = firstCustEl?.dataset?.publisherName || '';
   var PUBLISHER_ID = firstCustEl?.dataset?.publisherId || '';
 
-  var CM_VERSION = '1.4.37';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
+  var CM_VERSION = '1.4.38';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
 
   var CUSTOMERS = [];
   document.querySelectorAll('.customers-wrapper').forEach(function (el) {
@@ -1692,7 +1706,7 @@ document.addEventListener('DOMContentLoaded', function () {
     M.sheets = { state: 'loading' };
     salesApi('/sheets?' + q({ publisher: PUBLISHER_ID, customer: M.custId }))
       .then(function (j) { M.sheets = { state: 'ok', rows: j.sheets || [] }; }, function (e) { M.sheets = { state: 'error', error: e.message }; })
-      .then(function () { paneRepaint(M); });
+      .then(function () { paneRepaint(M); drawThumbs(M); });   // v1.4.38
   }
   window.cmRefreshWork = function () { if (!MODAL) return; loadJobs(MODAL, true); loadSheets(MODAL, true); };
 
@@ -1730,7 +1744,7 @@ document.addEventListener('DOMContentLoaded', function () {
   function sheetLine(s) {
     if (!s) return '<span class="cm-quiet">No sheet recorded · add it on History</span>';
     return '<span class="cm-pf-sheet"><span>Ad proofs · ' + esc(s.version || 'v1.0') + '</span><span class="cm-quiet">' +
-      esc(dayOf(s.sent_at) || 'date not recorded') + (s.sent_to ? ' · to ' + esc(s.sent_to) : '') + '</span></span>';
+      esc(dayOf(s.sent_at) || 'date not recorded') + (s.sent_to ? ' · to ' + esc(sentNames(s.sent_to)) : '') + '</span></span>';
   }
   function proofRow(x, job, sheet) {
     var p = x.p, v = p.ad_id ? adById(job.shape, p.ad_id) : null, old = x.st === 'earlier';
@@ -1740,7 +1754,7 @@ document.addEventListener('DOMContentLoaded', function () {
     return '<div class="cm-pf-row' + (old ? ' old' : '') + '"><span class="cm-pf-letter">' + esc(p.letter || '–') + '</span>' +
       '<div class="cm-pf-pic">' + thumb + '</div>' +
       '<span><span class="cm-chip ' + PROOF_PILL[x.st] + '">' + esc(PROOF_WORDS[x.st]) + '</span></span>' +
-      sheetLine(sheet) + '<span class="cm-pf-open">' + open + '</span></div>';
+      (x.st === 'hold' ? '<span class="cm-quiet">Not sent · held</span>' : sheetLine(sheet)) + '<span class="cm-pf-open">' + open + '</span></div>';
   }
   function recProofs() {
     var M = MODAL;
@@ -1936,10 +1950,10 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!M.sheets.rows.length) h += '<div class="cm-hs-row">' + emptyLine('Nothing sent yet, or nothing recorded. Add a sheet you already sent above.') + '</div>';
     M.sheets.rows.forEach(function (s) {
       var no = jobNo(s.job_id), old = !!s.replaced_by, rb = old ? byId[s.replaced_by] : null;
-      h += '<div class="cm-hs-row' + (old ? ' old' : '') + '"><div class="cm-hs-pic">' + (s.thumb_url ? '<img src="' + esc(s.thumb_url) + '" alt="">' : 'page 1') + '</div>' +
+      h += '<div class="cm-hs-row' + (old ? ' old' : '') + '"><div class="cm-hs-pic">' + (s.thumb_url ? '<img src="' + esc(s.thumb_url) + '" alt="">' : (M.thumbBusy === s.id ? 'drawing page 1\u2026' : 'page 1')) + '</div>' +
         '<span class="cm-hs-name"><b>' + esc(SHEET_WORDS[s.kind] || s.kind) + (no ? ' · ' + esc(no) : '') + '</b>' + (s.period ? '<span class="cm-quiet">' + esc(s.period) + '</span>' : '') + '</span>' +
         '<span class="cm-hs-ver"><b>' + esc(s.version || '') + '</b>' + (old ? '<span class="cm-quiet">Replaced by ' + esc((rb && rb.version) || 'a later version') + '</span>' : '<span class="cm-chip ok">Current</span>') + '</span>' +
-        '<span class="cm-hs-sent"><span>' + esc(dayOf(s.sent_at) || 'date not recorded') + '</span>' + (s.sent_to ? '<span class="cm-quiet">to ' + esc(s.sent_to) + '</span>' : '') + '</span>' +
+        '<span class="cm-hs-sent"><span>' + esc(dayOf(s.sent_at) || 'date not recorded') + '</span>' + (s.sent_to ? '<span class="cm-quiet">to ' + esc(sentNames(s.sent_to)) + '</span>' : '') + '</span>' +
         '<span>' + (s.kind === 'report' ? '<span class="cm-quiet">—</span>' : '<span class="cm-chip ' + (s.answers === 'authorized' ? 'ok' : old ? 'plain' : 'wait') + '">' + esc(old && s.answers === 'waiting' ? 'Replaced, not answered' : (ANSWER_WORDS[s.answers] || 'Waiting for answers')) + '</span>') + '</span>' +
         '<span class="cm-hs-act"><a class="cm-pbtn ghost" href="' + esc(s.pdf_url) + '" target="_blank" rel="noopener">Open PDF</a>' +
         (histJobAd(jobs, s.job_id) ? '<button type="button" class="cm-lk" onclick="cmOpenProofJob(\'' + esc(histJobAd(jobs, s.job_id)) + '\')">Open job ' + esc(no) + '</button>' : '') + '</span></div>';
@@ -1956,19 +1970,118 @@ document.addEventListener('DOMContentLoaded', function () {
     h += box(2, 'Job', !!a.job, '<select class="cm-esel" onchange="cmHistSet(\'job\',this.value)">' + opt('', 'No job', a.job) + jobs.map(function (j) { return opt(j.id, j.job_no + ' \u00b7 ' + (SHAPE_LABEL[j.shape] || j.shape), a.job); }).join('') + '</select>');
     h += box(2, 'Version', !!a.version, '<input class="cm-ei" type="text" value="' + esc(a.version) + '" placeholder="v1.0" oninput="cmHistSet(\'version\',this.value,1)">');
     h += box(2, 'Date sent', !!a.sentAt, '<input class="cm-ei" type="date" value="' + esc(a.sentAt) + '" onchange="cmHistSet(\'sentAt\',this.value)">');
-    h += box(4, 'Sent to', !!a.sentTo, '<input class="cm-ei" type="text" value="' + esc(a.sentTo) + '" placeholder="e.g. Doug Drohan, to pass on" oninput="cmHistSet(\'sentTo\',this.value,1)">');
+    h += box(4, 'Sent to', !!(a.to.length || a.other.trim()), sendToBox(M, a));
     h += box(6, 'Link to the PDF (https)', histReady(a), '<input class="cm-ei" type="text" inputmode="url" value="' + esc(a.pdfUrl) + '" placeholder="https://ucarecdn.com/\u2026/2026-12-08 Client BA-046 Ad proofs v1.0.pdf" oninput="cmHistSet(\'pdfUrl\',this.value,1)">');
     if (a.pdfUrl && !/^https:\/\//.test(a.pdfUrl)) h += '<div class="cm-w6 cm-err">The link must start with https:// to be saved.</div>';
     return h + '</div><p class="cm-quiet" style="margin:8px 0 0">Added when you press Save.</p></div>';
   }
   window.cmHistAdd = function (off) {
     if (!MODAL) return;
-    MODAL.histAdd = off === null ? null : { kind: 'proofs', job: '', version: 'v1.0', sentAt: '', sentTo: '', pdfUrl: '' };
+    MODAL.histAdd = off === null ? null : { kind: 'proofs', job: '', version: 'v1.0', sentAt: '', to: [], other: '', open: false, pdfUrl: '' };   // v1.4.38: to = picked "Name <email>"
+    if (MODAL.histAdd) loadRecipients(MODAL);
     if (MODAL.histAdd && (!MODAL.jobs || MODAL.jobs.state === 'error')) loadJobs(MODAL, true);
     repaintKeepScroll();
   };
   window.cmHistSet = function (k, v, quiet) { if (!MODAL || !MODAL.histAdd) return; MODAL.histAdd[k] = v; if (quiet) updateSaveBar(); else repaintKeepScroll(); };
   function histReady(a) { return !!(a && /^https:\/\//.test(a.pdfUrl || '')); }
+
+
+  // ── v1.4.38 · Sent to: the title's Portal members and the client's people, ticked in a dropdown ──
+  function sentNames(t) { return String(t || '').replace(/\s*<[^>]*>/g, ''); }
+  function sentToText(a) {
+    var list = (a.to || []).slice(), o = String(a.other || '').trim();
+    if (o) list.push(o);
+    return list.join(', ').slice(0, 500);
+  }
+  function recipLine(name, email) { name = String(name || '').trim(); email = String(email || '').trim(); return name ? name + (email ? ' <' + email + '>' : '') : email; }
+  function loadRecipients(M) {
+    if (M.recips && M.recips.state !== 'error') return;
+    M.recips = { state: 'loading', pub: [], cust: [], notes: [] };
+    var R = M.recips;
+    var pub = memberToken().then(function (tok) {
+      if (!tok) throw new Error('no Memberstack login on this page');
+      if (!PUBLISHER_ID) throw new Error('the page names no publisher');
+      return fetch(CFG.membersUrl + '/members?publisher=' + encodeURIComponent(PUBLISHER_ID), { headers: { Authorization: 'Bearer ' + tok }, cache: 'no-store', credentials: 'omit' });
+    }).then(function (r) { return r.json().catch(function () { return null; }).then(function (j) { if (!r.ok || !j || j.ok !== true) throw new Error((j && j.error) || ('ix-members answered HTTP ' + r.status)); return j; }); })
+      .then(function (j) {
+        R.pub = (j.members || []).filter(function (m) { return m && m.email; })
+          .map(function (m) { return { name: (String(m.firstName || '') + ' ' + String(m.lastName || '')).trim(), email: m.email }; });
+      }, function (e) { R.notes.push('Publisher people could not be read (' + e.message + ').'); });
+    var cust = salesApi('/people/fields?' + q({ publisher: PUBLISHER_ID })).then(function (j) {
+      var F = j.people || {};
+      if (!F.email) throw new Error('PEOPLE has no Email field');
+      if (!CFG.assetListUrl || !CFG.taItemId) throw new Error('TA_CONFIG.assetListUrl or taItemId is missing');
+      return fetch(CFG.assetListUrl + '/list?type=person&title=' + encodeURIComponent(CFG.taItemId) + '&fresh=1', { cache: 'no-store', credentials: 'omit' })
+        .then(function (r) { return r.json().then(function (k) { if (!r.ok || !k || k.error) throw new Error((k && k.error) || 'HTTP ' + r.status); return k; }); })
+        .then(function (k) {
+          var ids = function (v) { return (Array.isArray(v) ? v : v ? [v] : []).map(function (x) { return x && x.id ? x.id : x; }); };
+          (k.items || []).forEach(function (it) {
+            var f = it.fieldData || {}; if (it.isArchived || ids(f[F.customer || 'customer']).indexOf(M.custId) < 0) return;
+            var em = String(f[F.email] || '').trim(); if (em) R.cust.push({ name: String(f[F.name || 'name'] || '').trim(), email: em });
+          });
+        });
+    }).catch(function (e) { R.notes.push('The client’s people could not be read (' + e.message + ').'); });
+    Promise.all([pub, cust]).then(function () {
+      var biz = String((M.orig && M.orig['business-email']) || '').trim();
+      if (biz && !R.cust.some(function (p) { return p.email.toLowerCase() === biz.toLowerCase(); })) R.cust.push({ name: 'Business email', email: biz, biz: true });
+      R.state = 'ok'; if (MODAL === M && M.histAdd) repaintKeepScroll();
+    });
+  }
+  function sendToBox(M, a) {
+    var R = M.recips || { state: 'loading', pub: [], cust: [], notes: [] };
+    var picked = (a.to || []).map(sentNames), o = String(a.other || '').trim(); if (o) picked.push(o);
+    var h = '<div class="cm-st' + (a.open ? ' open' : '') + '"><button type="button" class="cm-st-btn' + (picked.length ? ' has' : '') + '" onclick="cmSendToOpen()">' +
+      (picked.length ? esc(picked.join(', ')) : '<span class="cm-quiet">Choose who it went to</span>') + '</button>';
+    if (!a.open) return h + '</div>';
+    h += '<div class="cm-st-list">';
+    if (R.state === 'loading') h += '<div class="cm-st-note">Reading the publisher’s and the client’s people…</div>';
+    var group = function (label, list) {
+      h += '<div class="cm-st-gh">' + label + '</div>';
+      if (!list.length && R.state !== 'loading') h += '<div class="cm-st-note">No one with an email.</div>';
+      list.forEach(function (p) {
+        var line = recipLine(p.name, p.email), on = (a.to || []).indexOf(line) > -1;
+        h += '<label class="cm-st-opt' + (on ? ' on' : '') + '"><input type="checkbox"' + (on ? ' checked' : '') + ' onchange="cmSendToPick(\'' + esc(encodeURIComponent(line)) + '\')">' +
+          '<span><b>' + esc(p.name || p.email) + '</b><span class="cm-quiet">' + esc(p.email) + '</span></span></label>';
+      });
+    };
+    group('Publisher', R.pub || []); group('Customer', R.cust || []);
+    (R.notes || []).forEach(function (n) { h += '<div class="cm-st-note cm-err">' + esc(n) + '</div>'; });
+    h += '<div class="cm-st-gh">Someone else</div><input class="cm-ei" type="text" value="' + esc(a.other) + '" placeholder="Name, and email if you have it" oninput="cmHistSet(\'other\',this.value,1)">';
+    h += '<div class="cm-st-foot"><button type="button" class="cm-lk" onclick="cmSendToOpen(false)">Done</button></div>';
+    return h + '</div></div>';
+  }
+  window.cmSendToOpen = function (v) { if (!MODAL || !MODAL.histAdd) return; MODAL.histAdd.open = v === false ? false : !MODAL.histAdd.open; repaintKeepScroll(); };
+  window.cmSendToPick = function (enc) {
+    if (!MODAL || !MODAL.histAdd) return;
+    var line = decodeURIComponent(enc), to = MODAL.histAdd.to, i = to.indexOf(line);
+    if (i > -1) to.splice(i, 1); else to.push(line);
+    repaintKeepScroll();
+  };
+
+  // ── v1.4.38 · page 1 of each sheet, drawn once and stored on the sheet ──
+  function drawThumbs(M) {
+    if (M.thumbRun || !M.sheets || M.sheets.state !== 'ok' || !window.IxPdfPager || !CFG.ucKey) return;
+    M.thumbTried = M.thumbTried || {};
+    var todo = M.sheets.rows.filter(function (s) { return !s.thumb_url && s.pdf_url && !M.thumbTried[s.id]; });
+    if (!todo.length) return;
+    M.thumbRun = true;
+    todo.reduce(function (pr, s) {
+      return pr.then(function () {
+        M.thumbTried[s.id] = true; M.thumbBusy = s.id; paneRepaint(M);
+        return window.IxPdfPager.render(s.pdf_url, 1, 360).then(function (dataUrl) {
+          return fetch(dataUrl).then(function (r) { return r.blob(); });
+        }).then(function (blob) {
+          var fd = new FormData(); fd.append('UPLOADCARE_PUB_KEY', CFG.ucKey); fd.append('UPLOADCARE_STORE', 'auto');
+          fd.append('file', blob, 'sheet-' + s.id + '-page-1.jpg');
+          return fetch('https://upload.uploadcare.com/base/', { method: 'POST', body: fd }).then(function (r) { return r.json(); });
+        }).then(function (j) {
+          if (!j || !j.file) throw new Error('the picture did not land on Uploadcare');
+          var url = 'https://ucarecdn.com/' + j.file + '/';
+          return salesApi('/sheets/' + s.id, { method: 'PATCH', body: { thumbUrl: url } }).then(function () { s.thumb_url = url; });
+        }).catch(function (e) { console.warn('[client-manager] page 1 of sheet ' + s.id + ' was not drawn: ' + e.message); });
+      });
+    }, Promise.resolve()).then(function () { M.thumbBusy = ''; M.thumbRun = false; paneRepaint(M); });
+  }
 
   // ── PERFORMANCE (the slot; the Performance Report chat fills it) ──
   function recPerformance() {
@@ -2008,8 +2121,8 @@ document.addEventListener('DOMContentLoaded', function () {
       var a = M.histAdd;
       if (!histReady(a)) bad.push('the sheet (its PDF link must start with https://)');
       else jobs.push(salesApi('/sheets', { method: 'POST', body: { publisher: PUBLISHER_ID, customer: M.custId, kind: a.kind, job: a.job || undefined, version: a.version || 'v1.0',
-          sentAt: a.sentAt ? new Date(a.sentAt + 'T12:00:00Z').toISOString() : undefined, sentTo: a.sentTo || undefined, pdfUrl: a.pdfUrl, answers: a.kind === 'report' ? undefined : 'waiting' } })
-        .then(function () { M.histAdd = null; said.push('the sheet'); loadSheets(M, true); }, function (err) { bad.push('the sheet (' + err.message + ')'); }));
+          sentAt: a.sentAt ? new Date(a.sentAt + 'T12:00:00Z').toISOString() : undefined, sentTo: sentToText(a) || undefined, pdfUrl: a.pdfUrl, answers: a.kind === 'report' ? undefined : 'waiting' } })
+        .then(function (j) { M.histAdd = null; said.push('the sheet'); loadSheets(M, true); }, function (err) { bad.push('the sheet (' + err.message + ')'); }));
     }
     if (!inChain) cmSaveBusy(true, publish);
     return Promise.all(jobs).then(function () {
@@ -4399,6 +4512,18 @@ document.addEventListener('DOMContentLoaded', function () {
       '.cm-pl .cm-hs-pic img{width:100%;height:100%;object-fit:cover;object-position:top}',
       '.cm-pl .cm-hs-act{display:flex;flex-direction:column;gap:6px;align-items:flex-start}',
       '.cm-pl .cm-hist-add{margin:0 0 14px}',
+      '.cm-pl .cm-hist-add .cm-gi{overflow:visible}',   // v1.4.38: the Sent to dropdown
+      '.cm-pl .cm-st{position:relative}',
+      '.cm-pl .cm-st-btn{width:100%;text-align:left;font:inherit;font-size:13px;padding:6px 26px 6px 8px;border:1px solid var(--pl-rule-soft);border-radius:3px;background:#fff;color:var(--pl-ink);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background-image:url("data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' width=\'8\' height=\'5\'%3E%3Cpath d=\'M1 1l3 3 3-3\' fill=\'none\' stroke=\'%238a8a7a\' stroke-width=\'1.2\' stroke-linecap=\'round\'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 9px center}',
+      '.cm-pl .cm-st-btn.has{border:1.5px solid #c4a35a}',
+      '.cm-pl .cm-st-list{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 4px);min-width:320px;max-height:360px;overflow:auto;background:#fff;border:1px solid var(--pl-rule-soft);border-radius:4px;box-shadow:0 8px 24px rgba(0,0,0,.12);padding:6px 10px 8px}',
+      '.cm-pl .cm-st-gh{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--pl-muted);margin:8px 0 4px}',
+      '.cm-pl .cm-st-opt{display:flex;gap:8px;align-items:flex-start;padding:5px 4px;border-radius:3px;cursor:pointer;font-size:13px}',
+      '.cm-pl .cm-st-opt.on{background:var(--pl-ground-2)}',
+      '.cm-pl .cm-st-opt input{margin-top:3px;width:auto}',
+      '.cm-pl .cm-st-opt span{display:flex;flex-direction:column;gap:1px}',
+      '.cm-pl .cm-st-note{font-size:12px;color:var(--pl-muted);padding:4px}',
+      '.cm-pl .cm-st-foot{display:flex;justify-content:flex-end;margin-top:8px}',
 
       // v1.3.0: the record surface
       '.cm-rec{max-width:1100px}',
