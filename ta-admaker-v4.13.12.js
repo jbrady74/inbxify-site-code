@@ -1,4 +1,9 @@
-/* ta-admaker-v4.13.11.js
+/* ta-admaker-v4.13.12.js
+   v4.13.12 (12 Dec 2026, Ad Maker Build S15) — CSS stays v4.12.25. THE ⓘ TELLS THE TRUTH. Jeff's screenshot: the Ads ⓘ said
+     "ix-task-list v1.0.0" (live: v1.2.1) and described the Task list as it was before the job record. The ⓘ now reads the
+     Task list's version from the page (IxTaskList.VERSION), NEEDS names today's least versions (ix-sales v1.3.62,
+     ix-task-list v1.2.1), and the blurb describes the four groups and the Ad Job Model. Repo: the old ix-ads-board v1.0.39
+     file is removed (v1.0.40 is live).
    v4.13.11 (12 Dec 2026, Ad Maker Build S15) — CSS stays v4.12.25. NEEDS ix-task-list v1.2.0. The Task list is told who the
      publisher's contact is (opts.who, e.g. Doug Drohan), so an out job reads "waiting on Doug Drohan about A, B, C, D".
    v4.13.10 (12 Dec 2026, Ad Maker Build S15 · Ad Job Model v1.0, build step 2a) — CSS stays v4.12.25. NEEDS ix-sales v1.3.58
@@ -1765,8 +1770,8 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.13.11', CSS_FILE = 'ta-admaker-v4.12.25.css';
-  var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.52 or later · ix-task-list v1.0.0 · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.3 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
+  var VERSION = '4.13.12', CSS_FILE = 'ta-admaker-v4.12.25.css';
+  var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.62 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.3 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
   var ADVICE_BIGGER = 1.25;   // HC-P-SSB8-25
@@ -7267,7 +7272,7 @@
   }
   function adsInfo() {   // v4.11.8: the ⓘ payload, shared by the old head and the title row
     return ({ file: FILE, version: VERSION, title: ADS_W.title,
-      blurb: 'The Ads rail tab. Task list: every ad job of the publisher in four stages (Not started; In progress, with designs still in Canva; With the publisher, waiting; From the publisher, to do); a row opens that customer’s cards under it. Advertisers: the clients with an ad, ad space sold or an ad request, with what runs for each shape. Then Ad Maker (Design in Canva or concepts), the ad form, and four idea tabs. Make sidebar / Make banner opens an Ad Maker job on that customer’s own ads.',
+      blurb: 'The Ads rail tab. Task list: every ad job and waiting request of the publisher in four groups, your moves first: Changes asked (the next round is yours), Out with the client (proofs sent, waiting on answers), In progress (a job open in Ad Maker, in Canva, or saved and not sent), Not started (sold or asked for, no job yet). A job ends when every proof sent in it is judged, and then leaves the list (Ad Job Model v1.1). Advertisers: the clients with an ad, ad space sold or an ad request, with what runs for each shape; an approved ad offers New job from this, never Edit. Ad Maker: one tab per job; a job that is out or ended shows what it holds and Close.',
       scenarios: [
         { name: 'Worker — ix-sales', note: 'GET /ads?publisher= (every customer, versions, states, brand, contact); POST /ads/<id>/decide as inbxify (Approve and make current / hold: Scenario G, then 114, logged); POST /ads/send-approval (the review link by email, through ix-members and Resend); POST /ads/delete (a true delete: the ADS row, its MEDIA row, its Uploadcare file, its open links)' },
         { name: 'Worker — ix-canva', note: 'TA_CONFIG.canvaUrl: POST /job, GET /job/<id>, GET /job/<id>/png, POST /job/<id>/export, POST /job/from-design (copies an approved design), GET /drafts, GET /draft/png (the row picture), POST /design/state, POST /draft/remove' },
@@ -7278,7 +7283,7 @@
         { name: 'Scenario 114', note: 'customer writes; current-<shape>-ad pointer' },
         { name: 'Scenario G', note: 'approveAd / updateAd' }
       ],
-      companions: CSS_FILE + ' · ix-ads-board v' + (window.IxAdsBoard ? IxAdsBoard.VERSION : '?') + ' · ix-ad-layouts v' + (window.IxAdLayouts ? IxAdLayouts.VERSION : '?') + ' · ' + NEEDS });
+      companions: CSS_FILE + ' · ix-ads-board v' + (window.IxAdsBoard ? IxAdsBoard.VERSION : '?') + ' · ix-ad-layouts v' + (window.IxAdLayouts ? IxAdLayouts.VERSION : '?') + ' · ix-task-list v' + (window.IxTaskList ? IxTaskList.VERSION : '? (needs v1.2.1)') + ' · ' + NEEDS });   // v4.13.12: read from the page
   }
   function adsPublisher() {
     var id = pagePublisher(), nm = '';
@@ -7524,7 +7529,7 @@
     if (!A.tlHost) { A.tlHost = document.createElement('div'); A.tlHost.id = 'ta-ads-tasks'; }
     if (A.tlHost.parentNode !== slot) slot.appendChild(A.tlHost);
     if (A.tasks && A.tlHost.childNodes.length) return;
-    if (!window.IxTaskList) { A.tlHost.innerHTML = '<div class="am-err">ix-task-list is not on the page. Add ix-task-list v1.0.0 (JS and CSS) to the TITLES-ADMIN loader lists.</div>'; return; }
+    if (!window.IxTaskList) { A.tlHost.innerHTML = '<div class="am-err">ix-task-list is not on the page. Add ix-task-list v1.2.1 (JS and CSS) to the TITLES-ADMIN loader lists.</div>'; return; }
     var pub = adsPublisher(); if (!pub.id) { A.tlHost.innerHTML = '<div class="am-err">This page names no publisher (TA_CONFIG.publisherId or #title-admin-id data-pub), so the Task list cannot be read.</div>'; return; }
     A.tasks = IxTaskList.mount(A.tlHost, { api: adsApi, publisher: pub.id, who: function () { return (A.contact && A.contact.person) || ''; }, onStart: tlStart, onFinish: tlFinish, adsFor: tlAdsFor,
       onChanged: function () { boardReread(); if (A.draftCusts) adsDraftsLoad(A.draftCusts); }, toast: function (m, k) { toast(m, k === 'err' ? 'err' : 'ok'); } });
