@@ -1,4 +1,35 @@
-// ix-sales-v1.3.55.js
+// ix-sales-v1.3.57.js
+// v1.3.57 (11 Dec 2026, Month Plan S3, Jeff on Test 1) — THE EMAIL TO THE PUBLISHER IS ASSEMBLED AND COPIED, AS THE IPP'S
+//   VENDOR EMAIL IS. TA Studio's Share band builds one email from what the publisher has not been told yet: a version not
+//   yet emailed, and Jeff's replies to their notes in note order. Jeff copies it into his own email and presses Mark as
+//   sent, so nothing is told twice. inbxify sends nothing to the publisher.
+//   · GET /month-plan (staff) also answers contact { person, email, company } and portalUrl, and each version and each
+//     message carries emailedAt.
+//   · NEW POST /month-plan/emailed { title, month, n?, msgIds? } (staff): marks version n (and any earlier version of the
+//     month not marked) and those staff messages as emailed now; read back.
+//   NEEDS: schema v1.14.1 (two columns: mp_versions.emailed_at, mp_msgs.emailed_at). HARDCODING: none new.
+// v1.3.56 (11 Dec 2026, Month Plan S3 · Share with Publishers; rulings in claude/Month-Plan-S3-Share-Scoping-v0_2.md) — A MONTH
+//   PLAN THE PUBLISHER CAN SEE, AGREE TO AND NOTE. TA Studio's Month Plan sends a frozen picture of a month (Share); the
+//   Portal's new Month Plan tab reads only those pictures. Stored in D1 (the ix-content database, IX_DB): schema v1.14.0.
+//   NEW ROUTES (origin + login, as every browser route):
+//   · POST /month-plan/share { title, month, snapshot, taPath?, name? }  inbxify staff only. Stores version n (n+1 of the
+//       last) for that title and month, reads it back, and answers the publisher's contact { person, email, company } and
+//       portalUrl (origin + IX_CONFIG.portalPath or "/publisher/" + the PUBLISHERS slug + "#plan") for Jeff's own email.
+//   · GET  /month-plan/index?publisher=   every shared month of each of the publisher's titles: latest n, when, what this
+//       login last opened (seen), open notes. Titles with nothing shared are left out (ruled: only shared months show).
+//   · GET  /month-plan?title=&month=[&name=]   the latest version, plus `compare`: for a publisher member, the version they
+//       had opened before it (so the Portal marks what changed since). A member's read records the view; a staff read
+//       never does (HC-P-MP3-5). Also views (who opened which version when), agreed (who agreed to which version), notes.
+//   · POST /month-plan/notes { title, month, target, label, body, name? }   a new note, numbered 1, 2, 3… per title and
+//       month (the number never changes). target names the item (HC-P-MP3-3); "m" is the whole month.
+//   · POST /month-plan/notes/<id>/reply { body, name? }    · POST /month-plan/notes/<id>/done { done }  (staff)
+//   · POST /month-plan/agree { title, month, n, name? }   a publisher member agrees to version n (only the latest).
+//   A publisher's note, reply or agreement emails the staff login that shared the latest version (ix-members /send, as the
+//   approval notices). A failed email never undoes the note; it is reported in notify.
+//   NEEDS: schema v1.14.0 run on the ix-content database (one line in the D1 Console, in the schema file's header).
+//   HARDCODING: HC-P-MP3-2 one version = one title and one month; HC-P-MP3-3 the target keys; HC-P-MP3-4 the words;
+//   HC-P-MP3-5 a staff read never records a view; HC-P-MP3-6 the size limits; HC-P-MP3-7 the "/publisher/" fallback;
+//   HC-P-MP3-8 the writer's name is the one the page sends (display only). Nothing else changes.
 // v1.3.55 (11 Dec 2026, Month Plan S1e) — MARKING A SEND IN AN EDITION THAT HAS ALREADY GONE OUT RECORDS IT FULFILLED.
 //   Jeff is entering sales after the fact (e.g. a sale that started in November); its sends in editions already sent
 //   must count as delivered, not as Assigned, because Scenario 108 (POST /fulfil) only runs when an issue publishes and
@@ -865,7 +896,7 @@
 //           month falls back to the calendar month end.
 // ============================================================
 
-const VERSION = '1.3.55';
+const VERSION = '1.3.57';
 // v1.3.16 the obligations table sections, in order (HC-P-PP14-1)
 const SECTIONS = [{ key: 'needs', label: 'Needs you' }, { key: 'running', label: 'Running now' }, { key: 'later', label: 'Starting later' }, { key: 'ended', label: 'Ended' }];
 // v1.3.7 · CUSTOMERS slugs that make up a customer's brand record (HC-P-AMB1-1)
@@ -1032,6 +1063,15 @@ export default {
       if (p === '/customers' && m === 'GET') return run.out(await customers(run, url), 200);
       if (p === '/franchises' && m === 'GET') return run.out(await franchises(run, url), 200);
       if (p === '/options' && m === 'GET') return run.out(await options(run), 200);
+      // ── v1.3.56 · the shared month plan (Month Plan S3) ──
+      if (p === '/month-plan/share' && m === 'POST') return run.out(await mpShare(run, await run.body()), 200);
+      if (p === '/month-plan/index' && m === 'GET') return run.out(await mpIndex(run, url), 200);
+      if (p === '/month-plan' && m === 'GET') return run.out(await mpGet(run, url), 200);
+      if (p === '/month-plan/notes' && m === 'POST') return run.out(await mpNoteAdd(run, await run.body()), 200);
+      if (p === '/month-plan/agree' && m === 'POST') return run.out(await mpAgree(run, await run.body()), 200);
+      if (p === '/month-plan/emailed' && m === 'POST') return run.out(await mpEmailed(run, await run.body()), 200);   // v1.3.57
+      const mpn = p.match(/^\/month-plan\/notes\/([0-9a-f]{24})\/(reply|done)$/);
+      if (mpn && m === 'POST') return run.out(mpn[2] === 'reply' ? await mpNoteReply(run, mpn[1], await run.body()) : await mpNoteDone(run, mpn[1], await run.body()), 200);
       return run.out({ ok: false, error: 'Unknown route. See the header of this file.' }, 404);
     } catch (e) {
       const status = (e && e.status) || 502;
@@ -4332,4 +4372,227 @@ async function findsOffer(run, b) {
   }
   await db.prepare('UPDATE site_finds SET offer_status = ? WHERE id = ?').bind(b.use === true ? 'used' : 'declined', row.id).run();
   return { ok: true, id: row.id, offerStatus: b.use === true ? 'used' : 'declined' };
+}
+
+// ══ v1.3.56 · MONTH PLAN SHARE (Month Plan S3, rulings of 11 Dec 2026, claude/Month-Plan-S3-Share-Scoping-v0_2.md) ══
+// A shared month plan is a frozen picture (version n of one title and one month, HC-P-MP3-2) that TA Studio's Month Plan
+// sends with Share. The Portal shows only those versions. Notes are numbered per title and month and keep their number
+// for the month (HC-P-MP3-3 target keys). Tables: schema v1.14.0 (mp_versions, mp_views, mp_notes, mp_msgs, mp_agree).
+const MP = {
+  maxSnapshot: 400000,                         // HC-P-MP3-6 · a picture larger than this is refused (one month is ~20 KB)
+  maxBody: 4000,                               // HC-P-MP3-6 · one message
+  portalPath: '/publisher/',                   // HC-P-MP3-7 · as ix-members IX_CONFIG.portalPath; IX_CONFIG.portalPath wins
+  tab: 'plan',                                 // HC-P-MP1/MP3-1 · the Portal tab key
+  month: /^\d{4}-(0[1-9]|1[0-2])$/,
+  target: /^(m|e:[0-9a-zA-Z-]{1,40}|b:[0-9a-zA-Z-]{1,40}:\d{1,2}|s:[0-9a-zA-Z-]{1,40}|sp:[0-9a-zA-Z-]{1,40}:[0-9a-f]{24}|a:\d{1,6}:[0-9a-zA-Z-]{1,40}|c:[0-9a-f]{24}:[a-z -]{1,30})$/,
+};
+const MP_WORDS = {                                                     // HC-P-MP3-4
+  monthName: k => { const m = /^(\d{4})-(\d{2})$/.exec(k || ''); return m ? ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+m[2] - 1] + ' ' + m[1] : k; },
+  noteSubject: o => o.who + ' left note ' + o.num + ' on the ' + o.month + ' plan for ' + o.title,
+  replySubject: o => o.who + ' replied on note ' + o.num + ' · ' + o.month + ' plan for ' + o.title,
+};
+function mpDb(run) {
+  const db = run.env.IX_DB;
+  if (!db || typeof db.prepare !== 'function') throw httpErr(500, 'The IX_DB binding (the ix-content D1 database) is not set on this Worker, so month plans cannot be shared.');
+  return db;
+}
+// the title, its publisher (login checked) and its name
+async function mpTitle(run, titleId) {
+  if (!/^[0-9a-f]{24}$/.test(titleId || '')) throw httpErr(400, 'Missing or malformed title (the TITLES-ADMIN item id).');
+  const ta = await run.getItem(run.cfg.collections.titles, titleId); if (!ta || ta.isArchived) throw httpErr(404, 'TITLES-ADMIN row not found.');
+  const publisherId = refId(fd(ta)[JOIN.ta.publisher]);
+  run.allow(publisherId);
+  return { id: ta.id, name: String(fd(ta).name || ''), slug: String(fd(ta).slug || ''), publisherId };
+}
+function mpMonth(k) { if (!MP.month.test(k || '')) throw httpErr(400, 'month must look like 2027-01.'); return k; }
+// who is writing, as a person. ix-members /whoami gives no name, so the page sends the login's own first and last name
+// (Memberstack custom fields) as `name`; it is display only, the login itself is what the check proves (HC-P-MP3-8).
+function mpName(run, b) {
+  const w = run.who || {}, given = String((b && b.name) || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 80);
+  return given || String(w.email || w.memberId || 'Someone').slice(0, 120);
+}
+async function mpLatest(db, titleId, month) {
+  return db.prepare('SELECT * FROM mp_versions WHERE title_admin_id = ? AND month = ? ORDER BY n DESC LIMIT 1').bind(titleId, month).first();
+}
+function mpVersionOut(r) { return r ? { n: r.n, sharedAt: r.shared_at, sharedBy: r.shared_by_name || r.shared_by_email || '', emailedAt: r.emailed_at || null, snapshot: jparse(r.snapshot, null) } : null; }
+
+// POST /month-plan/share { title, month, snapshot, taPath? }  (staff) → { ok, version:{n, sharedAt}, contact, portalUrl }
+async function mpShare(run, b) {
+  if (!run.who || !run.who.staff) throw httpErr(403, 'Only inbxify staff share a month plan.');
+  b = b || {};
+  const t = await mpTitle(run, String(b.title || '')), month = mpMonth(String(b.month || '')), db = mpDb(run);
+  const snap = b.snapshot;
+  if (!snap || typeof snap !== 'object' || !Array.isArray(snap.editions) || !snap.editions.length) throw httpErr(400, 'snapshot must hold the month\u2019s editions.');
+  if (snap.month !== month) throw httpErr(400, 'The picture is of ' + snap.month + ', not ' + month + '.');
+  const text = JSON.stringify(snap);
+  if (text.length > MP.maxSnapshot) throw httpErr(413, 'The month plan picture is too large to share (' + text.length + ' characters).');
+  const last = await mpLatest(db, t.id, month), n = (last ? last.n : 0) + 1, now = iso();
+  const taPath = /^\/(?!\/)[^\s<>"]{0,300}$/.test(String(b.taPath || '')) ? String(b.taPath) : null;
+  await db.prepare('INSERT INTO mp_versions (title_admin_id, month, n, publisher_id, snapshot, shared_by_member, shared_by_email, shared_by_name, shared_at, ta_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(t.id, month, n, t.publisherId, text, run.who.memberId || null, run.who.email || null, mpName(run, b), now, taPath).run();
+  const back = await mpLatest(db, t.id, month);                         // TOAST-TRUTH: shared only when it reads back
+  if (!back || back.n !== n) throw httpErr(502, 'The version was not stored. Nothing was shared.');
+  const c = await mpContact(run, t.publisherId);
+  return { ok: true, version: { n, sharedAt: now }, title: { id: t.id, name: t.name }, contact: c.contact, portalUrl: c.portalUrl };
+}
+// v1.3.57 · the publisher's contact and Portal address, for the email Jeff copies
+async function mpContact(run, publisherId) {
+  const pub = await publisherCard(run, publisherId), C = run.cfg.collections;
+  const pi = await run.getItem(C.publishers, publisherId), slug = String(fd(pi || {}).slug || '');
+  const base = String(run.cfg.portalPath || MP.portalPath).replace(/\/?$/, '/');
+  return { contact: { person: pub.person, email: pub.email, company: pub.company }, portalUrl: slug && run.origin ? run.origin + base + slug + '#' + MP.tab : null };
+}
+// POST /month-plan/emailed { title, month, n?, msgIds? } (staff) · what Jeff's copied email told the publisher
+async function mpEmailed(run, b) {
+  if (!run.who || !run.who.staff) throw httpErr(403, 'Only inbxify staff mark the publisher email as sent.');
+  b = b || {};
+  const t = await mpTitle(run, String(b.title || '')), month = mpMonth(String(b.month || '')), db = mpDb(run), now = iso();
+  const n = Number(b.n) || 0, ids = (Array.isArray(b.msgIds) ? b.msgIds : []).map(String).filter(x => /^[0-9a-f]{24}$/.test(x)).slice(0, 200);
+  if (!n && !ids.length) throw httpErr(400, 'Name the version (n) or the replies (msgIds) that were emailed.');
+  if (n) await db.prepare('UPDATE mp_versions SET emailed_at = ? WHERE title_admin_id = ? AND month = ? AND n <= ? AND emailed_at IS NULL').bind(now, t.id, month, n).run();
+  for (const id of ids) await db.prepare('UPDATE mp_msgs SET emailed_at = ? WHERE id = ? AND emailed_at IS NULL AND note_id IN (SELECT id FROM mp_notes WHERE title_admin_id = ? AND month = ?)').bind(now, id, t.id, month).run();
+  const v = n ? await db.prepare('SELECT emailed_at FROM mp_versions WHERE title_admin_id = ? AND month = ? AND n = ?').bind(t.id, month, n).first() : null;   // TOAST-TRUTH
+  if (n && !(v && v.emailed_at)) throw httpErr(502, 'Version ' + n + ' was not marked as emailed.');
+  const notes = await mpNotes(db, t.id, month), left = ids.filter(id => !notes.some(x => x.msgs.some(m => m.id === id && m.emailedAt)));
+  if (left.length) throw httpErr(502, left.length + ' repl' + (left.length === 1 ? 'y was' : 'ies were') + ' not marked as emailed.');
+  return { ok: true, at: now, notes };
+}
+
+// GET /month-plan/index?publisher=   → every shared month of every title of the publisher, with what this login last opened
+async function mpIndex(run, url) {
+  const sc = await scope(run, url.searchParams.get('publisher')), db = mpDb(run);
+  const rows = (await db.prepare('SELECT title_admin_id, month, MAX(n) AS n, MAX(shared_at) AS shared_at FROM mp_versions WHERE publisher_id = ? GROUP BY title_admin_id, month').bind(sc.publisherId).all()).results || [];
+  const seen = run.who && run.who.memberId ? ((await db.prepare('SELECT title_admin_id, month, n FROM mp_views WHERE member_id = ?').bind(run.who.memberId).all()).results || []) : [];
+  const open = (await db.prepare('SELECT title_admin_id, month, COUNT(*) AS c FROM mp_notes WHERE publisher_id = ? AND done_at IS NULL GROUP BY title_admin_id, month').bind(sc.publisherId).all()).results || [];
+  const key = r => r.title_admin_id + '|' + r.month, seenBy = new Map(seen.map(r => [key(r), r.n])), openBy = new Map(open.map(r => [key(r), r.c]));
+  const titles = sc.tas.map(t => ({ id: t.id, name: String(fd(t).name || ''),
+    months: rows.filter(r => r.title_admin_id === t.id).sort((a, b) => a.month.localeCompare(b.month))
+      .map(r => ({ month: r.month, n: r.n, sharedAt: r.shared_at, seen: seenBy.get(key(r)) || 0, openNotes: openBy.get(key(r)) || 0 })) }))
+    .filter(t => t.months.length)
+    .sort((a, b) => a.name.localeCompare(b.name));
+  return { ok: true, publisher: sc.publisherId, titles };
+}
+
+// GET /month-plan?title=&month=   → the latest version, the one to compare with, the notes, who opened and agreed.
+// A publisher member's read records the view (HC-P-MP3-5: a staff read never does).
+async function mpGet(run, url) {
+  const nameQ = { name: url.searchParams.get('name') }, t = await mpTitle(run, url.searchParams.get('title')), month = mpMonth(url.searchParams.get('month')), db = mpDb(run);
+  const last = await mpLatest(db, t.id, month);
+  const notes = await mpNotes(db, t.id, month);
+  const staff = !!(run.who && run.who.staff);
+  if (!last) return { ok: true, title: t, month, version: null, compare: null, notes, staff };
+  let compareN = 0, firstOpen = false;
+  if (!staff && run.who && run.who.memberId) {
+    const v = await db.prepare('SELECT * FROM mp_views WHERE member_id = ? AND title_admin_id = ? AND month = ?').bind(run.who.memberId, t.id, month).first();
+    const now = iso();
+    if (!v) { firstOpen = true; await db.prepare('INSERT INTO mp_views (member_id, title_admin_id, month, n, prev_n, name, opened_at) VALUES (?, ?, ?, ?, NULL, ?, ?)').bind(run.who.memberId, t.id, month, last.n, mpName(run, nameQ), now).run(); }
+    else if (v.n < last.n) { compareN = v.n; await db.prepare('UPDATE mp_views SET prev_n = ?, n = ?, name = ?, opened_at = ? WHERE member_id = ? AND title_admin_id = ? AND month = ?').bind(v.n, last.n, mpName(run, nameQ), now, run.who.memberId, t.id, month).run(); }
+    else compareN = v.prev_n || 0;                                    // the same version again: keep showing what changed since the one before
+  } else if (staff) compareN = 0;
+  const cmp = compareN ? await db.prepare('SELECT * FROM mp_versions WHERE title_admin_id = ? AND month = ? AND n = ?').bind(t.id, month, compareN).first() : null;
+  const views = (await db.prepare('SELECT member_id, n, prev_n, name, opened_at FROM mp_views WHERE title_admin_id = ? AND month = ? ORDER BY opened_at DESC').bind(t.id, month).all()).results || [];
+  const agrees = (await db.prepare('SELECT n, member_id, name, at FROM mp_agree WHERE title_admin_id = ? AND month = ? ORDER BY at DESC').bind(t.id, month).all()).results || [];
+  const mail = staff ? await mpContact(run, t.publisherId) : {};           // v1.3.57 the email Jeff copies
+  return { ok: true, title: t, month, staff, firstOpen, version: mpVersionOut(last), compare: mpVersionOut(cmp), contact: mail.contact || null, portalUrl: mail.portalUrl || null,
+    views: views.map(v => ({ memberId: v.member_id, n: v.n, name: v.name, openedAt: v.opened_at })),
+    agreed: agrees.map(a => ({ n: a.n, memberId: a.member_id, name: a.name, at: a.at })), notes };
+}
+async function mpNotes(db, titleId, month) {
+  const ns = (await db.prepare('SELECT * FROM mp_notes WHERE title_admin_id = ? AND month = ? ORDER BY num').bind(titleId, month).all()).results || [];
+  if (!ns.length) return [];
+  const ms = (await db.prepare('SELECT m.* FROM mp_msgs m JOIN mp_notes n ON n.id = m.note_id WHERE n.title_admin_id = ? AND n.month = ? ORDER BY m.at').bind(titleId, month).all()).results || [];
+  return ns.map(n => ({ id: n.id, num: n.num, target: n.target, label: n.label, versionSeen: n.version_seen, createdAt: n.created_at,
+    doneAt: n.done_at, doneBy: n.done_by,
+    msgs: ms.filter(m => m.note_id === n.id).map(m => ({ id: m.id, kind: m.author_kind, name: m.author_name, body: m.body, at: m.at, emailedAt: m.emailed_at || null })) }));
+}
+
+// POST /month-plan/notes { title, month, target, label, body }  → a new numbered note with its first message
+async function mpNoteAdd(run, b) {
+  b = b || {};
+  const t = await mpTitle(run, String(b.title || '')), month = mpMonth(String(b.month || '')), db = mpDb(run);
+  const target = String(b.target || ''), label = String(b.label || '').trim().slice(0, 160), text = String(b.body || '').trim();
+  if (!MP.target.test(target)) throw httpErr(400, 'target is not one the Month Plan knows.');
+  if (!text) throw httpErr(400, 'Write the note first.');
+  if (text.length > MP.maxBody) throw httpErr(400, 'A note is at most ' + MP.maxBody + ' characters.');
+  const last = await mpLatest(db, t.id, month);
+  if (!last) throw httpErr(409, 'This month has not been shared yet, so it takes no notes.');
+  const staff = !!run.who.staff, now = iso(), id = jid(), mid = jid();
+  let num = 0;
+  for (let attempt = 0; attempt < 3 && !num; attempt++) {              // two notes at the same moment: the second takes the next number
+    const top = await db.prepare('SELECT MAX(num) AS m FROM mp_notes WHERE title_admin_id = ? AND month = ?').bind(t.id, month).first();
+    const want = ((top && top.m) || 0) + 1;
+    try {
+      await db.prepare('INSERT INTO mp_notes (id, publisher_id, title_admin_id, month, num, target, label, version_seen, created_by_member, created_by_kind, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(id, t.publisherId, t.id, month, want, target, label || (target === 'm' ? 'All of ' + MP_WORDS.monthName(month) : target), last.n, run.who.memberId || null, staff ? 'staff' : 'publisher', now).run();
+      num = want;
+    } catch (e) { if (!/UNIQUE/i.test(String(e && e.message))) throw e; }
+  }
+  if (!num) throw httpErr(409, 'Another note was being numbered at the same moment. Send it again.');
+  await db.prepare('INSERT INTO mp_msgs (id, note_id, author_kind, author_member, author_email, author_name, body, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(mid, id, staff ? 'staff' : 'publisher', run.who.memberId || null, run.who.email || null, mpName(run, b), text, now).run();
+  const back = (await mpNotes(db, t.id, month)).find(n => n.id === id);   // TOAST-TRUTH
+  if (!back || !back.msgs.length) throw httpErr(502, 'The note was not stored.');
+  const notify = staff ? null : await mpNotify(run, b, last, t, month, back, text, true);
+  return { ok: true, note: back, notify };
+}
+// POST /month-plan/notes/<id>/reply { body }
+async function mpNoteReply(run, noteId, b) {
+  const db = mpDb(run), n = await db.prepare('SELECT * FROM mp_notes WHERE id = ?').bind(noteId).first();
+  if (!n) throw httpErr(404, 'No such note.');
+  const t = await mpTitle(run, n.title_admin_id), text = String((b && b.body) || '').trim();
+  if (!text) throw httpErr(400, 'Write the reply first.');
+  if (text.length > MP.maxBody) throw httpErr(400, 'A reply is at most ' + MP.maxBody + ' characters.');
+  const staff = !!run.who.staff, now = iso(), mid = jid();
+  await db.prepare('INSERT INTO mp_msgs (id, note_id, author_kind, author_member, author_email, author_name, body, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(mid, n.id, staff ? 'staff' : 'publisher', run.who.memberId || null, run.who.email || null, mpName(run, b), text, now).run();
+  if (!staff && n.done_at) await db.prepare('UPDATE mp_notes SET done_at = NULL, done_by = NULL WHERE id = ?').bind(n.id).run();   // a publisher's reply opens a done note again
+  const back = (await mpNotes(db, n.title_admin_id, n.month)).find(x => x.id === n.id);
+  if (!back || !back.msgs.some(m => m.id === mid)) throw httpErr(502, 'The reply was not stored.');
+  const last = await mpLatest(db, n.title_admin_id, n.month);
+  const notify = staff ? null : await mpNotify(run, b, last, t, n.month, back, text, false);
+  return { ok: true, note: back, notify };
+}
+// POST /month-plan/notes/<id>/done { done: true|false }  (staff)
+async function mpNoteDone(run, noteId, b) {
+  if (!run.who || !run.who.staff) throw httpErr(403, 'Only inbxify staff close a note.');
+  const db = mpDb(run), n = await db.prepare('SELECT * FROM mp_notes WHERE id = ?').bind(noteId).first();
+  if (!n) throw httpErr(404, 'No such note.');
+  await mpTitle(run, n.title_admin_id);
+  const done = !(b && b.done === false);
+  await db.prepare('UPDATE mp_notes SET done_at = ?, done_by = ? WHERE id = ?').bind(done ? iso() : null, done ? mpName(run, b) : null, n.id).run();
+  const back = (await mpNotes(db, n.title_admin_id, n.month)).find(x => x.id === n.id);
+  if (!back || !!back.doneAt !== done) throw httpErr(502, 'The note did not change.');
+  return { ok: true, note: back };
+}
+// POST /month-plan/agree { title, month, n }  (a publisher member; staff never agree for a publisher)
+async function mpAgree(run, b) {
+  b = b || {};
+  if (run.who && run.who.staff) throw httpErr(403, 'Only the publisher agrees to a month plan. Use "see it as: the publisher" to view it; agreeing stays theirs.');
+  const t = await mpTitle(run, String(b.title || '')), month = mpMonth(String(b.month || '')), db = mpDb(run);
+  const last = await mpLatest(db, t.id, month);
+  if (!last || Number(b.n) !== last.n) throw httpErr(409, 'A newer version of this month has been shared. Open it before agreeing.');
+  const now = iso();
+  await db.prepare('INSERT OR REPLACE INTO mp_agree (title_admin_id, month, n, member_id, name, at) VALUES (?, ?, ?, ?, ?, ?)').bind(t.id, month, last.n, run.who.memberId, mpName(run, b), now).run();
+  const back = await db.prepare('SELECT * FROM mp_agree WHERE title_admin_id = ? AND month = ? AND n = ? AND member_id = ?').bind(t.id, month, last.n, run.who.memberId).first();
+  if (!back) throw httpErr(502, 'The agreement was not stored.');
+  const notify = await mpMail(run, last, t, month, mpName(run, b) + ' agreed to version ' + last.n + ' of the ' + MP_WORDS.monthName(month) + ' plan for ' + t.name, null, null).catch(e => ({ sent: false, error: (e && e.message) || String(e) }));
+  return { ok: true, agreed: { n: back.n, name: back.name, at: back.at }, notify };
+}
+// the email to the staff login that shared the latest version (ruled 11 Dec: notes alert Jeff by email)
+async function mpNotify(run, b, last, t, month, note, text, isNew) {
+  const subject = (isNew ? MP_WORDS.noteSubject : MP_WORDS.replySubject)({ who: mpName(run, b), num: note.num, month: MP_WORDS.monthName(month), title: t.name });
+  return mpMail(run, last, t, month, subject, note, text).catch(e => { run.warn('The note is saved, but inbxify was not emailed: ' + ((e && e.message) || e)); return { sent: false, error: (e && e.message) || String(e) }; });
+}
+async function mpMail(run, last, t, month, subject, note, text) {
+  const to = last && last.shared_by_email;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to || '')) return { sent: false, error: 'The version has no staff email to tell.' };
+  const link = run.origin && last.ta_path ? run.origin + last.ta_path : '';
+  const lines = [subject + '.'];
+  if (note) lines.push('Note ' + note.num + ' · ' + note.label, text);
+  if (link) lines.push('Open the Month Plan: ' + link);
+  const html = mailShell('<p style="' + MAIL_P + '"><b>' + escH(subject) + '.</b></p>' +
+    (note ? '<p style="' + MAIL_P + '"><b>Note ' + note.num + ' \u00b7 ' + escH(note.label) + '</b></p><p style="' + MAIL_P + 'white-space:pre-line;">' + escH(text) + '</p>' : '') +
+    (link ? '<p style="' + MAIL_P + '"><a href="' + escH(link) + '">Open the Month Plan</a></p>' : ''));
+  const m = await sendMail(run, { to, subject: subject.slice(0, 180), html, text: lines.join('\n\n') }, false);
+  return { sent: true, id: m.id, to };
 }

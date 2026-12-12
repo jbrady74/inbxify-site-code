@@ -1,4 +1,12 @@
-/* ta-month-plan-v1.0.9.css */
+/* ta-month-plan-v1.0.12.css */
+/* v1.0.12 (11 Dec 2026, Month Plan S3): the right column (Proposed and Waiting stacked above the Notes pad, the column
+   sticky while it fits the window) and the Mark as sent row under the assembled email. Everything else is v1.0.11. */
+/* v1.0.11 (11 Dec 2026, Month Plan S3): the share message and the email to copy sit inside the Share band (rows r0 and r4);
+   the Proposed and Waiting boxes hide when they hold nothing. Everything else is v1.0.10. */
+/* v1.0.10 (11 Dec 2026, Month Plan S3): the Share band under the month row (what the publisher has, what changed since,
+   Share version n), and the two-column page once a month is shared: the Month Plan on the left, the note pad (ix-month-
+   share-v1.0.0.css) on the right. Note circles sit inside the card corners here, because the edition grid scrolls
+   sideways and would cut off a circle that stood outside the card. Everything else is v1.0.9. */
 /* v1.0.9 (11 Dec 2026, Month Plan S2): the Make box in a "Not made yet" column (date, Make button, one line) and the Shell status tag. Everything else is v1.0.8. */
 /* v1.0.6 (11 Dec 2026, Month Plan S1g): Splash, Sponsors and Lists as sections of their own under the banners, each a
    grid with the same edition columns; a small edition code heads every cell; the splash is a phone-shaped picture
@@ -209,3 +217,57 @@ body.ta-mp-dragging, body.ta-mp-dragging * { cursor: grabbing !important; user-s
 .ta-mp-mk-d:focus { outline: none; border-color: var(--ix-blue); box-shadow: 0 0 0 3px var(--ix-blue-ghost); }
 .ta-mp-mk-b { width: 100%; }
 .ta-mp-mk-p { margin: 0; font-size: var(--ix-fs-small); line-height: 1.45; color: var(--ix-text-light); }
+
+/* ── v1.0.10 · Share band and note pad ───────────────────────── */
+.ta-mp-share { background: var(--ix-white); border: 1px solid var(--ix-border); padding: 14px 16px; margin: 12px 0 18px; font-size: var(--ix-fs-body); }
+.ta-mp-share .r1 { display: flex; align-items: center; gap: 16px; min-height: 34px; }
+.ta-mp-share .k { flex: 0 0 130px; font: 600 var(--ix-fs-label) var(--ix-font-caps); letter-spacing: 1.6px; text-transform: uppercase; color: var(--ix-text-mid); }
+.ta-mp-share .v { flex: 1; min-width: 0; }
+.ta-mp-share .v b { font-weight: 600; }
+.ta-mp-share .v b.ok { color: var(--ix-ok); }
+.ta-mp-share .v.is-err { color: var(--ix-danger); }
+.ta-mp-share .ta-mp-shareb { flex: none; width: 240px; }
+.ta-mp-share .r2 { display: flex; gap: 16px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--ix-border-soft); }
+.ta-mp-share .r2 .ls { flex: 1; min-width: 0; }
+.ta-mp-share .li { display: flex; align-items: center; gap: 8px; height: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ta-mp-share .li .ms-tag { width: 76px; justify-content: center; }
+.ta-mp-share .r3 { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--ix-border-soft); color: var(--ix-warn); padding-left: 146px; }
+.ta-mp-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+.ta-mp-padslot { align-self: stretch; }
+.ta-mp-padslot .ms-pad { position: relative; }
+.ta-mp-padslot .ms-pad.is-sticky { position: sticky; }
+.ta-mp .ms-pin.is-corner { top: 4px; right: 4px; }
+.ta-mp .ms-pin.is-corner + .ms-pin.is-corner { right: 30px; }
+.ta-mp .ms-pin.is-corner + .ms-pin.is-corner + .ms-pin.is-corner { right: 56px; }
+.ta-mp .ms-add.is-corner { top: 4px; left: 4px; }
+.ta-mp-art .pins, .ta-mp-tbl td .pins { display: inline-flex; align-items: center; flex: none; }
+
+/* ── v1.0.11 · inside the Share band ─────────────────────────── */
+.ta-mp-asks[hidden] { display: none; }
+.ta-mp-share .r0 { margin-top: 10px; padding: 8px 12px; padding-left: 146px; }
+.ta-mp-share .r0.is-ok { background: var(--ix-ok-pale); color: var(--ix-ok-deep); }
+.ta-mp-share .r0.is-err { background: var(--ix-danger-pale); color: var(--ix-danger-deep); }
+.ta-mp-share .r4 { display: flex; gap: 16px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--ix-border-soft); }
+.ta-mp-share .mail { flex: 1; min-width: 0; }
+.ta-mp-share .mail .hint { color: var(--ix-text-mid); margin-bottom: 6px; }
+.ta-mp-mrow { display: grid; grid-template-columns: 70px minmax(0, 1fr) 90px; gap: 12px; align-items: start; padding: 6px 0; border-top: 1px solid var(--ix-border-soft); }
+.ta-mp-mrow:first-of-type { border-top: 0; }
+.ta-mp-mrow .mk { font-weight: 600; color: var(--ix-text-mid); padding-top: 6px; }
+.ta-mp-mrow .mv { padding-top: 6px; overflow-wrap: anywhere; }
+.ta-mp-mrow .mv.is-pre { white-space: pre-line; background: var(--ix-cream); border: 1px solid var(--ix-border-soft); padding: 8px 10px; }
+.ta-mp-copy { width: 90px; }
+.ta-mp-copy.is-done { color: var(--ix-ok); border-color: var(--ix-ok); }
+
+/* ── v1.0.12 · the right column and Mark as sent ─────────────── */
+.ta-mp-wrap { grid-template-columns: minmax(0, 1fr) 340px; }
+.ta-mp-rail { display: flex; flex-direction: column; gap: 12px; align-self: start; min-width: 0; }
+.ta-mp-rail.is-sticky { position: sticky; top: 16px; }
+.ta-mp-rail .ms-pad.is-sticky { position: relative; top: auto; }
+.ta-mp-asks.is-rail { display: flex; flex-direction: column; gap: 12px; margin-top: 0; }
+.ta-mp-asks.is-rail .ta-mp-ask { flex-wrap: wrap; align-items: center; }
+.ta-mp-asks.is-rail .ta-mp-ask .v { flex-basis: 100%; white-space: normal; }
+.ta-mp-asks.is-rail .ta-mp-ask .ix-btn { flex: 1; }
+.ta-mp-asks.is-rail .ta-mp-chips { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+.ta-mp-mfoot { display: flex; align-items: center; gap: 12px; padding-top: 10px; border-top: 1px solid var(--ix-border-soft); justify-content: flex-end; }
+.ta-mp-mfoot .ta-mp-msent { width: 160px; }
+.ta-mp-mfoot .err { color: var(--ix-danger); }
