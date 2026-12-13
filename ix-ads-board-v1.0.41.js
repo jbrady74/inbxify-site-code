@@ -1,4 +1,10 @@
-// ix-ads-board-v1.0.40.js
+// ix-ads-board-v1.0.41.js
+// v1.0.41 (13 Dec 2026, Ad Maker Build S15 · Ad Job Model rule 7) = v1.0.40 plus, CSS stays v1.0.32: ADS AVAILABLE. A shape
+//   with approved ads and none running no longer reads "Nothing running yet": its Current versions card shows the newest
+//   approved ad with Make current (the button Other versions already had), headed by a band "Ads available · {n}
+//   approved, none running" and, when there are more than one, "See all {n}" (opens Other versions, where each has Make
+//   current). First real case: Senior Care Authority's BA-047 B, C and D. The band reuses the request band's markup
+//   (.ps-ad-req), so no CSS changes. Words: HC-P-PP8-7 (W.avail).
 // v1.0.40 (12 Dec 2026, Newsletter Manager S1) = v1.0.39 (Ad Job Model) plus, with CSS v1.0.32: A "NO CUSTOMER" GROUP WITH A TRASH ON EACH AD. Ruled (Jeff,
 //   12 Dec): an ad with no customer (ADS 693b17f7…, the Carbon artwork) could not be seen or deleted; it gets a trash on the
 //   Ads board. On the inbxify side, under the advertiser list, a box lists ix-sales v1.3.58's orphans (name, picture, the
@@ -350,7 +356,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.40', CSS_VERSION = '1.0.32', FILE = 'ix-ads-board-v' + VERSION + '.js';
+  var VERSION = '1.0.41', CSS_VERSION = '1.0.32', FILE = 'ix-ads-board-v' + VERSION + '.js';
   var SH = ['banner', 'sidebar', 'splash', 'text'];                        // HC-P-PP8-8
   var MAKES = { banner: 1, sidebar: 1, splash: 1, text: 1 };   // v1.0.17 · HC-P-AMS7-2: the shapes Ad Maker makes
   var SHN = { banner: 'Banner', sidebar: 'Sidebar', splash: 'Splash', text: 'Text ad' };
@@ -387,6 +393,7 @@
     noteNeed: 'Add a note before you save.',
     rail: { current: 'Current versions', process: 'Pending versions', ready: 'Approved, in inventory', idea: 'Not approved, kept for ideas', other: 'Other versions', archived: 'Archived', list: 'List' },
     notSoldShort: 'Not sold', noRunShort: 'Nothing running yet',
+    avail: { head: 'Ads available', one: '1 approved, none running', many: '{n} approved, none running', all: 'See all {n}' },   // v1.0.41 · rule 7
     task: { openClient: 'Open {name} on Advertisers' },   // v1.0.27
     where: { todo: 'Not started', canva: 'In Canva', maker: 'In Ad Maker', idle: 'In Ad Maker, idle', saved: 'Saved, not sent', pub: 'With {who}', client: 'With the client', back: 'Sent back' },   // v1.0.25
     noNo: 'No number',
@@ -410,9 +417,9 @@
       action: 'Needs action', waiting: 'Waiting', list: 'Client list', since: 'since {on}', more: ' · +{n} more',
       noneAction: 'Nothing needs you.', noneWaiting: 'Nothing is waiting.', ix: 'inbxify:', adv: 'Advertiser:',
       needs: 'Approve the new {shape}', needsSet: 'Choose from {n} {shape} proofs', answered: 'Advertiser answered on the {shape}', back: 'New {shape} · you sent it back',
-      advIn: 'Reviewing the new {shape}', req: 'New {shape} · you asked for it', gap: '{Shape} · sold, none yet', unsent: 'New {shape} · being prepared',
+      advIn: 'Reviewing the new {shape}', req: 'New {shape} · you asked for it', gap: '{Shape} · sold, none yet', avail: '{Shape} · ads available, none running', unsent: 'New {shape} · being prepared',
       cols: { customer: 'Customer', next: 'Next step', since: 'Since' },
-      cov: { live: 'Running', gap: 'Sold, nothing running', no: 'Not sold' }
+      cov: { live: 'Running', gap: 'Sold, nothing running', avail: 'Ads available, none running', no: 'Not sold' }
     },
     req: {
       button: 'Request new ads', head: 'Request new ads', sub: '{name}',
@@ -435,7 +442,7 @@
       unsentLine: 'Not sent yet. Use Finish this ad to send it or change it.',   // v1.0.34: the same row under the buttons
       board: { action: 'To make', waiting: 'With the publisher or advertiser', noneAction: 'Nothing to make.', noneWaiting: 'Nothing is out with the publisher or an advertiser.',
                pub: 'Publisher:', adv: 'Advertiser:',
-               back: 'New {shape} · sent back by the publisher', req: 'New {shape} · the publisher asked for it', gap: '{Shape} · sold, nothing running',
+               back: 'New {shape} · sent back by the publisher', req: 'New {shape} · the publisher asked for it', gap: '{Shape} · sold, nothing running', avail: '{Shape} · ads available, none running',
                needs: 'Approving the new {shape}', needsSet: 'Choosing from {n} {shape} proofs', answered: 'Advertiser answered on the {shape}', advIn: 'Reviewing the new {shape}', unsent: 'New {shape} · not sent for approval',
                stage: { 'new': 'Not started', wip: 'In progress', wait: 'With the publisher, waiting', todo: 'From the publisher, to do' },   // v1.0.11 (v1.0.13: no Resolved)
                advs: 'Advertisers', advsNote: 'Clients of this publisher with an ad, ad space sold or an ad request. Every client is on the Clients tab.',
@@ -560,8 +567,8 @@
         scenarios: ['G', '114'], companions: 'ix-ads-board-v' + CSS_VERSION + '.css · ix-sales v1.3.10 · ix-issue-data /customer-ads' });
     }
     function covMark(c, sh) {
-      var live = !!curOf(c, sh), sold = !!c.shapes[sh].sold, k = live ? 'live' : sold ? 'gap' : 'no';
-      return '<span class="ps-ad-cv ' + k + '" title="' + esc(SHN[sh] + ': ' + W.board.cov[k]) + '"><i></i></span>';
+      var live = !!curOf(c, sh), sold = !!c.shapes[sh].sold, k = live ? 'live' : sold ? 'gap' : 'no', av = !live && vOf(c, sh).some(function (v) { return v.state === 'ready'; });   // v1.0.41
+      return '<span class="ps-ad-cv ' + k + '" title="' + esc(SHN[sh] + ': ' + (av ? W.board.cov.avail : W.board.cov[k])) + '"><i></i></span>';
     }
     function covRow(c) { return '<span class="ps-ad-cov">' + SH.map(function (sh) { return covMark(c, sh); }).join('') + '</span>'; }
     function covHead() { return '<span class="ps-ad-covh">' + SH.map(function (sh) { return '<span title="' + esc(SHN[sh]) + '">' + esc({ banner: 'B', sidebar: 'S', splash: 'Sp', text: 'T' }[sh] || SHN[sh].charAt(0)) + '</span>'; }).join('') + '</span>'; }
@@ -580,7 +587,8 @@
         });
         reqsOf(c, sh).forEach(function (r) { out.push({ who: 'ix', words: fill(Bd.req, { shape: low }), at: r.askedAt, tab: 'current', sh: sh, kind: 'req', req: r }); });
         var inPlay = vOf(c, sh).some(function (v) { return ['needs', 'answered', 'back', 'adv', 'unsent'].indexOf(v.state) > -1; });
-        if (c.shapes[sh].sold && !curOf(c, sh) && !inPlay && !reqsOf(c, sh).length) out.push({ who: 'ix', words: fill(Bd.gap, { Shape: cap }), at: null, tab: 'current', sh: sh, kind: 'gap' });
+        var hasRdy = vOf(c, sh).some(function (v) { return v.state === 'ready'; });   // v1.0.41: approved ads, none running: a pick, not a gap (kept off the Task list)
+        if (c.shapes[sh].sold && !curOf(c, sh) && !inPlay && !reqsOf(c, sh).length) out.push(hasRdy ? { who: 'ix', words: fill(Bd.avail || Bd.gap, { Shape: cap }), at: null, tab: 'current', sh: sh, kind: 'avail' } : { who: 'ix', words: fill(Bd.gap, { Shape: cap }), at: null, tab: 'current', sh: sh, kind: 'gap' });
       });
       var rank = IX ? { ix: 0, you: 1, adv: 1 } : { you: 0, adv: 1, ix: 1 };
       return out.sort(function (a, b) { return (rank[a.who] - rank[b.who]) || String(a.at || '9').localeCompare(String(b.at || '9')); });
@@ -885,6 +893,11 @@
       var tool = !!MAKES[sh];   // v1.0.17
       var empty = function (line, actHtml) { return '<div class="ps-ad-shp four noad' + (S.flash[c.id + '|' + sh] ? ' flash' : '') + '" id="shp-' + esc(c.id) + '-' + sh + '"><div class="shead"><span class="sl">' + esc(shp) + '</span><span class="sp"></span></div><div class="vt">&nbsp;</div><div class="ps-ad-stage"><span class="ps-ad-holder">' + esc(line) + '</span></div><div class="ps-ad-meta">' + (actHtml || '&nbsp;') + '</div>' + (!IX && anyReq(c) ? reqBand(c, sh) : '') + '</div>'; };
       if (!sold && !vs.length) return empty(W.notSoldShort);
+      var rdy = vs.filter(function (v) { return v.state === 'ready'; }).sort(function (a, b) { return String(b.createdOn || '').localeCompare(String(a.createdOn || '')); });
+      if (!cur && rdy.length) {   // v1.0.41 · rule 7: approved ads, none running
+        var AV = W.avail, band = '<div class="ps-ad-req"><b>' + esc(AV.head) + '</b><span class="ln">' + esc(rdy.length > 1 ? fill(AV.many, { n: rdy.length }) : AV.one) + (rdy.length > 1 ? ' · <button type="button" class="ps-ad-link" data-tab="' + esc(c.id) + '|other">' + esc(fill(AV.all, { n: rdy.length })) + '</button>' : '') + '</span></div>';
+        return vCard(c, sh, rdy[0], { four: true }).replace('<div class="ps-ad-meta">', band + '<div class="ps-ad-meta">');
+      }
       if (!cur) {   // sold, nothing running: on inbxify's side the card carries Make <shape> (seed ruling 8)
         var mk = IX ? '<div class="ps-ad-acts" style="margin-top:0">' + actBtn({ kind: 'make', label: tool ? fill(W.ix.act.make, { shape: shp.toLowerCase() }) : W.ix.act.coming, sh: sh, v: null, coming: !tool }, c, 'ix-btn--primary') + '</div>' : '';
         return empty(W.noRunShort, mk);
