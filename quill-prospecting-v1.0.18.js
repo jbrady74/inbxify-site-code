@@ -1,4 +1,14 @@
-// quill-prospecting-v1.0.17.js
+// quill-prospecting-v1.0.18.js
+// v1.0.18 (13 Dec 2026, Quill Prospecting S2) — POST-HYGIENE IS THE PLANNING NUMBER.
+//   Jeff, 13 Dec: "We need the Email Avails to be the adjusted - post-hygiene - numbers! We need to show BOTH! but do
+//   the count on the post-hygiene! We use Post-Hygiene to Plan! We need to make this CLEAR!"
+//   · Everywhere in Prospecting the main number is "Post-hygiene (plan)", bold, first; "Pre-hygiene" sits beside it in
+//     grey. A list delivered post-hygiene has no pre-hygiene figure, so that cell shows "—".
+//   · Every total, tile, "Not placed", footprint line, group and scenario picker, note and Copy as text counts
+//     post-hygiene. Vendor lists show both columns too.
+//   · A key line under the tabs: post-hygiene = what we plan on; pre-hygiene = the vendor's count before the N% cut.
+//   ("Actual available" is the old name for post-hygiene and is gone.)
+//
 // v1.0.17 (13 Dec 2026, Quill Prospecting S2) — USE A SCENARIO FOR THE TITLES.
 //   Step 3 on a prospect's page: "Make titles from" a saved scenario of this footprint (select, gold when chosen),
 //   "Make N titles" and Cancel; the names to be made are listed. One title per newsletter, named after it. Needs
@@ -205,7 +215,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.17.js', VERSION = '1.0.17';
+  var FILE = 'quill-prospecting-v1.0.18.js', VERSION = '1.0.18';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -238,6 +248,8 @@
   function colg(ws) { return '<colgroup>' + ws.map(function (w) { return '<col' + (w ? ' style="width:' + w + 'px"' : '') + '>'; }).join('') + '</colgroup>'; }
   function msg(n, t) { return '<tr class="qpf-msg"><td colspan="' + n + '">' + esc(t) + '</td></tr>'; }
   function actualOf(a, pre) { return pre ? Math.round(a * (1 - S.meta.preCut)) : a; }
+  function preV(a, pre) { return pre ? fmt(a) : '—'; }                                            // v1.0.18: no pre figure for a post list
+  var POST = 'Post-hygiene (plan)', PRE = 'Pre-hygiene';
   function stateOf(z) {                                                                                     // HC-P-QPR1-5
     var p = +String(z).slice(0, 3);
     if (p >= 70 && p <= 89) return 'NJ'; if (p >= 150 && p <= 196) return 'PA'; if (p >= 100 && p <= 149) return 'NY';
@@ -319,7 +331,7 @@
       file: FILE, version: VERSION, title: 'Quill · Prospecting',
       blurb: 'Vendor lists: each list vendor’s zip file (CSV or Excel) with its vendor, audience, list date and hygiene, shared by ' +
         'every publisher. Find zips searches one list; tick zips and carrier routes and save them as a named group with its ' +
-        'totals. A row with no town gets the town for its zip on import. Pre-hygiene counts are cut by ix-prospect’s preCut (25% unless set) for actual available. Vendors and ' +
+        'totals. A row with no town gets the town for its zip on import. Pre-hygiene counts are cut by ix-prospect’s preCut (25% unless set) for post-hygiene (the planning number). Vendors and ' +
         'audiences live in ix-prospect’s tables; an audience typed on upload is kept for next time. Prospects holds the publishers you are pursuing, their titles, and each title’s avails from a linked group.',
       scenarios: [
         { name: 'ix-prospect /vl/meta, /vl/lists, /vl/groups', note: 'vendors, audiences, lists, groups (staff login)' },
@@ -338,9 +350,10 @@
     if (S.note) { el.innerHTML = '<span class="' + (S.noteBad ? 'qpr-err' : '') + '"><span class="qpf-dot ' + (S.noteBad ? 'bad' : 'ok') + '"></span>' + S.note + '</span><a data-act="clearnote">Dismiss</a>'; return; }
     if (S.loading) { el.innerHTML = '<span><span class="qpf-dot off"></span>' + esc(W.reading) + '</span>'; return; }
     if (S.error) { el.innerHTML = '<span class="qpr-err"><span class="qpf-dot bad"></span>' + esc(S.error) + '</span><a data-act="refresh">Refresh</a>'; return; }
-    var tot = S.lists.reduce(function (a, L) { return a + (L.complete ? L.total : 0); }, 0);
+    var tot = S.lists.reduce(function (a, L) { return a + (L.complete ? actualOf(L.total, L.pre) : 0); }, 0);
     el.innerHTML = '<span><span class="qpf-dot ok"></span><b>' + S.lists.length + '</b> vendor ' + (S.lists.length === 1 ? 'list' : 'lists') +
-      ' · <b>' + S.groups.length + '</b> ' + (S.groups.length === 1 ? 'group' : 'groups') + '</span><span>' + fmt(tot) + ' email avails across lists</span><a data-act="refresh">Refresh</a>';
+      ' · <b>' + S.groups.length + '</b> ' + (S.groups.length === 1 ? 'group' : 'groups') + '</span><span>' + fmt(tot) + ' post-hygiene across lists</span><a data-act="refresh">Refresh</a>' +
+      '<span class="qpr-key"><b>Post-hygiene (plan)</b> is what we plan on. <i>Pre-hygiene</i> is the vendor’s count before the ' + Math.round(S.meta.preCut * 100) + '% hygiene cut.</span>';
   }
 
   function paintView() {
@@ -356,21 +369,21 @@
       var op = S.openList === L.id;
       return '<tr class="qpf-r' + (op ? ' op' : '') + '" data-list="' + esc(L.id) + '"><td class="b">' + esc(L.vendor) + (L.complete ? '' : ' <span class="qpr-bad">· unfinished</span>') + '</td>' +
         '<td>' + esc(L.audience) + '</td><td>' + day(L.date) + '</td><td><span class="qpr-pill ' + (L.pre ? 'pre' : 'post') + '">' + (L.pre ? 'Pre' : 'Post') + '</span></td>' +
-        '<td>' + esc(L.states.join(', ')) + '</td><td class="n b">' + fmt(L.zips) + '</td><td class="n">' + fmt(L.rows) + '</td><td class="n b">' + fmt(L.total) + '</td>' +
+        '<td>' + esc(L.states.join(', ')) + '</td><td class="n b">' + fmt(L.zips) + '</td><td class="n">' + fmt(L.rows) + '</td><td class="n b">' + fmt(actualOf(L.total, L.pre)) + '</td><td class="n m">' + preV(L.total, L.pre) + '</td>' +
         '<td class="m">' + esc(L.file) + '</td><td>' + day(L.uploaded) + '</td>' +
         '<td class="qpr-mcell"><button type="button" class="qpr-mbtn" data-menu="' + esc(L.id) + '" aria-label="More for this list">⋯</button>' +   // v1.0.9
           (S.menu === L.id ? '<div class="qpr-menu"><button type="button" data-use="' + esc(L.id) + '">Find zips in this list</button><button type="button" class="red" data-del-list="' + esc(L.id) + '">Delete list</button></div>' : '') +
         '</td><td class="chev"><i></i></td></tr>' +
-        (op ? '<tr class="qpr-open"><td colspan="12"><div class="qpr-sub">' +
+        (op ? '<tr class="qpr-open"><td colspan="13"><div class="qpr-sub">' +
           '<div><h4>Columns matched on upload</h4>' + (L.map ? L.map.split(' · ').map(function (m) { return '<div>' + esc(m) + '</div>'; }).join('') : '<div class="m">Not recorded</div>') + '</div>' +
           '<div><h4>Use it</h4><div><a class="qpr-lk" data-use="' + esc(L.id) + '">Find zips in this list</a></div><div class="m">Uploaded by ' + esc(L.uploadedBy || 'staff') + '</div></div>' +
           '</div></td></tr>' : '');
     }).join('');
     return '<div class="qpf-tool"><span class="qpf-lab">One row per uploaded vendor file. Shared by every publisher.</span><span class="sp"></span>' +
       '<button type="button" class="qpf-btn" data-act="upload" ' + (S.error ? 'disabled' : '') + '>Upload vendor list</button></div>' +
-      '<div class="qpf-tbl"><table class="qpf-t">' + colg([120, 150, 110, 90, 80, 72, 72, 110, 0, 110, 44, 36]) +
-      '<thead><tr class="qpf-h"><th>Vendor</th><th>Audience</th><th>List date</th><th>Counts</th><th>States</th><th class="n">Zips</th><th class="n">Rows</th><th class="n">Email avails</th><th>File</th><th>Uploaded</th><th></th><th class="chev"></th></tr></thead>' +
-      '<tbody>' + (body || msg(12, S.loading ? W.reading : W.noLists)) + '</tbody></table></div>';
+      '<div class="qpf-tbl"><table class="qpf-t">' + colg([110, 130, 100, 70, 70, 60, 60, 200, 110, 0, 100, 44, 36]) +
+      '<thead><tr class="qpf-h"><th>Vendor</th><th>Audience</th><th>List date</th><th>Counts</th><th>States</th><th class="n">Zips</th><th class="n">Rows</th><th class="n">' + POST + '</th><th class="n">' + PRE + '</th><th>File</th><th>Uploaded</th><th></th><th class="chev"></th></tr></thead>' +
+      '<tbody>' + (body || msg(13, S.loading ? W.reading : W.noLists)) + '</tbody></table></div>';
   }
 
   function vGroups() {                                                                               // v1.0.8
@@ -381,25 +394,25 @@
       var rm = function (p) { return '<button type="button" class="qpr-rm" data-grm="' + esc(G.id) + '" data-z="' + esc(p.z) + '" data-r="' + esc(p.r || '') + '" title="Remove this row from the group">×</button>'; };
       return '<tr class="qpf-r' + (op ? ' op' : '') + '" data-group="' + esc(G.id) + '"><td class="b qpr-gname">' + esc(G.name) + '</td>' +
         '<td>' + esc(G.vendor + ' · ' + G.audience + ' · ' + day(G.listDate)) + '</td><td class="n">' + Object.keys(zips).length + '</td>' +
-        '<td class="n">' + picks.filter(function (p) { return p.r; }).length + '</td><td class="n b">' + fmt(G.avails) + '</td><td class="n qpr-good">' + fmt(G.actual) + '</td>' +
+        '<td class="n">' + picks.filter(function (p) { return p.r; }).length + '</td><td class="n b">' + fmt(G.actual) + '</td><td class="n m">' + preV(G.avails, G.pre) + '</td>' +
         '<td>' + day(G.saved) + '</td><td class="qpr-mcell"><button type="button" class="qpr-mbtn" data-menu="' + esc(G.id) + '" aria-label="More for this group">⋯</button>' +
           (S.menu === G.id ? '<div class="qpr-menu"><button type="button" data-rename="' + esc(G.id) + '">Rename group</button><button type="button" data-copy="' + esc(G.id) + '">Copy as text</button><button type="button" class="red" data-del-group="' + esc(G.id) + '">Delete group</button></div>' : '') +
         '</td><td class="chev"><i></i></td></tr>' +
         (op ? '<tr class="qpr-open"><td colspan="9"><div class="qpr-gadd"><input data-gadd="' + esc(G.id) + '" value="' + esc(S.gq[G.id] || '') + '" placeholder="Add to this group: type a zip or town (07624, Demarest)" autocomplete="off"><span class="qpf-lab">Click a row below to add it.</span></div>' +
           '<div class="qpr-sugg" id="qpr-sugg"></div></td></tr>' +
-          '<tr class="qpf-subh"><td>Town</td><td>Zip · carrier route</td><td></td><td></td><td class="n">Email avails</td><td class="n">Actual available</td><td></td><td></td><td></td></tr>' +
+          '<tr class="qpf-subh"><td>Town</td><td>Zip · carrier route</td><td></td><td></td><td class="n">' + POST + '</td><td class="n">' + PRE + '</td><td></td><td></td><td></td></tr>' +
           byTown(picks, G.pre).map(function (x) {
             var mine = picks.filter(function (p) { return (p.t || '') === x.t && p.z === x.zip; }), one = mine.length === 1, k = G.id + '|' + x.zip + '|' + x.t, tOpen = !one && !!S.openTowns[k];
             var lit = mine.some(function (p) { return S.flash[fk(p)]; });
             var zr = esc(x.zip) + ' · ' + (one ? esc(mine[0].r || 'Whole zip') : (x.r ? x.r + (x.r === 1 ? ' route' : ' routes') : x.n + ' rows'));
             return '<tr class="qpf-sub qpr-bytown' + (one ? '' : ' qpr-tgo') + (tOpen ? ' op' : '') + (lit ? ' qpr-new' : '') + '"' + (one ? '' : ' data-town="' + esc(k) + '"') + '><td class="qpr-gtown" data-gid="' + esc(G.id) + '" data-gt="' + esc(x.t) + '" data-gtz="' + esc(x.zip) + '" title="Click to change this town">' + esc(x.t || 'No town') + '<span class="qpr-pen">✎</span></td><td>' + zr +
-              '</td><td></td><td></td><td class="n">' + fmt(x.a) + '</td><td class="n">' + fmt(x.act) + '</td><td></td><td>' + (one ? rm(mine[0]) : '') + '</td><td class="chev">' + (one ? '' : '<i></i>') + '</td></tr>' +
-              (tOpen ? mine.map(function (p) { return '<tr class="qpf-sub qpr-pk' + (S.flash[fk(p)] ? ' qpr-new' : '') + '"><td class="qpr-gtown" data-gid="' + esc(G.id) + '" data-gz="' + esc(p.z) + '" data-gr="' + esc(p.r || '') + '" data-gt0="' + esc(p.t) + '" title="Click to change the town for this row">' + esc(p.t) + '<span class="qpr-pen">✎</span></td><td>' + esc(p.z) + ' · ' + esc(p.r || 'Whole zip') + '</td><td></td><td></td><td class="n">' + fmt(p.a) + '</td><td class="n">' + fmt(actualOf(p.a, G.pre)) + '</td><td></td><td>' + rm(p) + '</td><td></td></tr>'; }).join('') : '');
+              '</td><td></td><td></td><td class="n b">' + fmt(x.act) + '</td><td class="n m">' + preV(x.a, G.pre) + '</td><td></td><td>' + (one ? rm(mine[0]) : '') + '</td><td class="chev">' + (one ? '' : '<i></i>') + '</td></tr>' +
+              (tOpen ? mine.map(function (p) { return '<tr class="qpf-sub qpr-pk' + (S.flash[fk(p)] ? ' qpr-new' : '') + '"><td class="qpr-gtown" data-gid="' + esc(G.id) + '" data-gz="' + esc(p.z) + '" data-gr="' + esc(p.r || '') + '" data-gt0="' + esc(p.t) + '" title="Click to change the town for this row">' + esc(p.t) + '<span class="qpr-pen">✎</span></td><td>' + esc(p.z) + ' · ' + esc(p.r || 'Whole zip') + '</td><td></td><td></td><td class="n b">' + fmt(actualOf(p.a, G.pre)) + '</td><td class="n m">' + preV(p.a, G.pre) + '</td><td></td><td>' + rm(p) + '</td><td></td></tr>'; }).join('') : '');
           }).join('') + (picks.length ? '' : '<tr class="qpf-msg"><td colspan="9">No rows yet. Use the Add box above.</td></tr>') : '');
     }).join('');
     return '<div class="qpf-tool"><span class="qpf-lab">Zips you ticked and saved under a name, such as a prospect title. Open a group to add or remove rows.</span></div>' +
-      '<div class="qpf-tbl"><table class="qpf-t">' + colg([0, 300, 70, 70, 120, 130, 110, 44, 36]) +
-      '<thead><tr class="qpf-h"><th>Group</th><th>From list</th><th class="n">Zips</th><th class="n">Routes</th><th class="n">Email avails</th><th class="n">Actual available</th><th>Saved</th><th></th><th class="chev"></th></tr></thead>' +
+      '<div class="qpf-tbl"><table class="qpf-t">' + colg([0, 240, 70, 90, 200, 120, 110, 44, 36]) +
+      '<thead><tr class="qpf-h"><th>Group</th><th>From list</th><th class="n">Zips</th><th class="n">Routes</th><th class="n">' + POST + '</th><th class="n">' + PRE + '</th><th>Saved</th><th></th><th class="chev"></th></tr></thead>' +
       '<tbody>' + (body || msg(9, S.loading ? W.reading : W.noGroups)) + '</tbody></table></div>';
   }
 
@@ -413,11 +426,11 @@
       '<div class="qpr-step1"><b>1</b><span class="qpr-step1t">Vendor list</span><select class="qpr-sel' + (F.list ? ' set' : '') + '" id="qpr-flist">' + (F.list ? '' : '<option value="">Choose a list</option>') + opts + '</select>' +
       '<span class="qpf-lab">Changing the list keeps each list’s ticks.</span></div>' +
       '<div class="qpr-srch"><input class="qpr-search" id="qpr-fq" placeholder="Search zips or towns, separated by commas: 07624, Demarest, Haworth" value="' + esc(F.q) + '"><span class="qpf-lab" id="qpr-fnote"></span></div>' +
-      '<div class="qpf-tbl"><table class="qpf-t">' + colg([44, 0, 110, 140, 150, 160]) +
-      '<thead><tr class="qpf-h"><th class="qpr-mid"><input type="checkbox" id="qpr-fall" aria-label="Tick all shown"></th><th>Town</th><th>Zip code</th><th>Carrier route</th><th class="n">Email avails</th><th class="n">Actual available</th></tr></thead>' +
+      '<div class="qpf-tbl"><table class="qpf-t">' + colg([44, 0, 110, 140, 200, 130]) +
+      '<thead><tr class="qpf-h"><th class="qpr-mid"><input type="checkbox" id="qpr-fall" aria-label="Tick all shown"></th><th>Town</th><th>Zip code</th><th>Carrier route</th><th class="n">' + POST + '</th><th class="n">' + PRE + '</th></tr></thead>' +
       '<tbody id="qpr-frows"></tbody></table></div>' +
       '<div class="qpr-pager" id="qpr-pager"></div>' +
-      '<div class="qpr-pick" id="qpr-pick" hidden><span><b id="qpr-pn"></b><i id="qpr-pl"></i></span><span><b id="qpr-pa"></b><i>email avails</i></span><span><b id="qpr-pact"></b><i>actual available</i></span><span class="sp"></span>' +
+      '<div class="qpr-pick" id="qpr-pick" hidden><span><b id="qpr-pn"></b><i id="qpr-pl"></i></span><span><b id="qpr-pact"></b><i>post-hygiene (plan)</i></span><span class="qpr-pre"><b id="qpr-pa"></b><i>pre-hygiene</i></span><span class="sp"></span>' +
       '<input id="qpr-pname" placeholder="Group name, e.g. BNM · Northern Valley"><button type="button" class="qpf-btn qpr-light" data-act="savegroup">Save as group</button><span class="qpr-or" id="qpr-por">or</span><select class="qpr-sel qpr-addsel" id="qpr-padd"></select><button type="button" class="qpf-btn qpr-light" data-act="addgroup" id="qpr-paddgo" disabled>Add to group</button><a class="qpr-lk light" data-act="clearpick">Clear all ticks</a>' +
       '<div class="qpr-row2"><span>Ticked:</span><span class="qpr-tw" id="qpr-ptowns"></span><button type="button" data-act="only" aria-pressed="' + (F.only ? 'true' : 'false') + '">' + (F.only ? 'Show all rows' : 'Show ticked only') + '</button></div></div>';
     drawFindRows();
@@ -445,7 +458,7 @@
     var shown = hit.slice(F.page * CFG.page, F.page * CFG.page + CFG.page);
     tb.innerHTML = shown.map(function (r) { var k = keyOf(r), on = !!F.picked[k];
       return '<tr class="qpf-r flat qpr-row' + (on ? ' qpr-picked' : '') + '" data-k="' + esc(k) + '"><td class="qpr-mid"><input type="checkbox" data-pick="' + esc(k) + '"' + (on ? ' checked' : '') + '></td>' +
-        '<td class="qpr-town' + (S.rt[rtKey(r)] ? ' set' : '') + '" data-tk="' + esc(k) + '" title="Click to change the town">' + esc(townShown(r)) + '<span class="qpr-pen">✎</span></td><td class="b">' + esc(r[0]) + '</td><td>' + esc(r[2] || 'Whole zip') + '</td><td class="n">' + fmt(r[3]) + '</td><td class="n' + (L.pre ? ' qpr-warn' : '') + '">' + fmt(actualOf(r[3], L.pre)) + '</td></tr>';
+        '<td class="qpr-town' + (S.rt[rtKey(r)] ? ' set' : '') + '" data-tk="' + esc(k) + '" title="Click to change the town">' + esc(townShown(r)) + '<span class="qpr-pen">✎</span></td><td class="b">' + esc(r[0]) + '</td><td>' + esc(r[2] || 'Whole zip') + '</td><td class="n b">' + fmt(actualOf(r[3], L.pre)) + '</td><td class="n m">' + preV(r[3], L.pre) + '</td></tr>';
     }).join('') || msg(6, 'Nothing in this list matches.');
     $('qpr-fnote').textContent = fmt(hit.length) + ' of ' + fmt(all.length) + ' rows';
     $('qpr-fall').checked = shown.length > 0 && shown.every(function (r) { return !!F.picked[keyOf(r)]; });
@@ -459,7 +472,7 @@
     var L = listById(S.F.list), rs = Object.keys(S.F.picked).map(function (k) { return S.F.picked[k]; });
     p.hidden = !rs.length; if (!rs.length) return;
     var same = S.groups.filter(function (G) { return G.listId === S.F.list; }), sel = $('qpr-padd'), keep = sel.value;   // v1.0.4
-    sel.innerHTML = '<option value="">Add to a saved group…</option>' + same.map(function (G) { return '<option value="' + esc(G.id) + '">' + esc(G.name) + ' · ' + fmt(G.avails) + '</option>'; }).join('');
+    sel.innerHTML = '<option value="">Add to a saved group…</option>' + same.map(function (G) { return '<option value="' + esc(G.id) + '">' + esc(G.name) + ' · ' + fmt(G.actual) + ' post-hygiene</option>'; }).join('');
     sel.value = same.some(function (G) { return G.id === keep; }) ? keep : '';
     [sel, $('qpr-paddgo'), $('qpr-por')].forEach(function (x) { x.hidden = !same.length; });
     sel.classList.toggle('set', !!sel.value); $('qpr-paddgo').disabled = !sel.value;
@@ -468,7 +481,7 @@
     var zips = {}; rs.forEach(function (r) { zips[r[0]] = 1; });
     var nz = Object.keys(zips).length, nr = rs.filter(function (r) { return r[2]; }).length;
     $('qpr-pn').textContent = nz; $('qpr-pl').textContent = (nz === 1 ? 'zip' : 'zips') + (nr ? ' · ' + nr + ' routes' : '');
-    $('qpr-pa').textContent = fmt(rs.reduce(function (a, r) { return a + r[3]; }, 0));
+    $('qpr-pa').textContent = L && L.pre ? fmt(rs.reduce(function (a, r) { return a + r[3]; }, 0)) : '—';
     $('qpr-pact').textContent = fmt(rs.reduce(function (a, r) { return a + actualOf(r[3], L && L.pre); }, 0));
   }
 
@@ -574,7 +587,7 @@
       S.groups = S.groups.map(function (g) { return g.id === j.group.id ? j.group : g; });
       S.flash = {}; S.flash[p.z + '|' + p.r] = true; S.openTowns[G.id + '|' + p.z + '|' + p.t] = true;
       clearTimeout(flashTimer); flashTimer = setTimeout(function () { S.flash = {}; if (S.sub === 'groups') paintView(); }, 8000);
-      note('Added ' + esc(p.t + ' ' + p.z + (p.r ? ' ' + p.r : '')) + ' to <b>' + esc(j.group.name) + '</b>: now ' + fmt(j.group.avails) + ' email avails.');
+      note('Added ' + esc(p.t + ' ' + p.z + (p.r ? ' ' + p.r : '')) + ' to <b>' + esc(j.group.name) + '</b>: now ' + fmt(j.group.actual) + ' post-hygiene.');
       paintView();
       var inp = S.el.querySelector('[data-gadd="' + G.id + '"]'); if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
     }, function (e) { note('Nothing was added: ' + esc((e && e.message) || e), true); });
@@ -583,7 +596,7 @@
     if (!btn.classList.contains('sure')) { btn.classList.add('sure'); btn.textContent = 'Remove'; return; }
     var gid = btn.getAttribute('data-grm'), z = btn.getAttribute('data-z'), r = btn.getAttribute('data-r');
     btn.textContent = '…';
-    updateGroup(gid, { remove: [{ z: z, r: r }] }, function (g) { return 'Removed ' + esc(z + (r ? ' ' + r : '')) + ' from <b>' + esc(g.name) + '</b>: now ' + fmt(g.avails) + ' email avails.'; });
+    updateGroup(gid, { remove: [{ z: z, r: r }] }, function (g) { return 'Removed ' + esc(z + (r ? ' ' + r : '')) + ' from <b>' + esc(g.name) + '</b>: now ' + fmt(g.actual) + ' post-hygiene.'; });
   }
 
   function addToGroup(btn) {                                                                       // v1.0.4
@@ -593,7 +606,7 @@
     call('/vl/groups/' + gid + '/add', { picks: rs }).then(function (j) {
       S.groups = S.groups.map(function (G) { return G.id === j.group.id ? j.group : G; });
       var keys = rs.map(function (p) { return p.z + '|' + p.r; }); clearTicks();
-      note(j.added ? 'Added ' + j.added + (j.added === 1 ? ' row' : ' rows') + ' to <b>' + esc(j.group.name) + '</b>: now ' + fmt(j.group.avails) + ' email avails.' +
+      note(j.added ? 'Added ' + j.added + (j.added === 1 ? ' row' : ' rows') + ' to <b>' + esc(j.group.name) + '</b>: now ' + fmt(j.group.actual) + ' post-hygiene.' +
         (j.skipped ? ' ' + j.skipped + ' already in it, not added twice.' : '') + ' The new rows are lit below.'
         : 'Every ticked row is already in <b>' + esc(j.group.name) + '</b>.');
       btn.textContent = 'Add to group'; showGroup(j.group.id, keys);
@@ -607,7 +620,7 @@
     btn.disabled = true; btn.textContent = 'Saving…';
     call('/vl/groups', { name: name, listId: S.F.list, picks: rs }).then(function (j) {
       S.groups.unshift(j.group); clearTicks();
-      note('Saved group <b>' + esc(j.group.name) + '</b>: ' + fmt(j.group.avails) + ' email avails, ' + fmt(j.group.actual) + ' actual available.');
+      note('Saved group <b>' + esc(j.group.name) + '</b>: ' + fmt(j.group.actual) + ' post-hygiene (plan), ' + (j.group.pre ? fmt(j.group.avails) : '—') + ' pre-hygiene.');
       btn.disabled = false; btn.textContent = 'Save as group';
       showGroup(j.group.id, rs.map(function (p) { return p.z + '|' + p.r; }));
     }, function (e) { note('The group was not saved: ' + esc((e && e.message) || e), true); btn.disabled = false; btn.textContent = 'Save as group'; });
@@ -616,12 +629,12 @@
   // ── events ───────────────────────────────────────────────
   // ── Prospects (v1.0.11) ──────────────────────────────────
   // Publishers Jeff is pursuing, their titles, and each title's avails from a linked saved group (Jeff, 8 Dec).
-  function groupTotals(gid) { var G = gid ? groupById(gid) : null; return G ? { a: G.avails, act: G.actual, z: uniqZips(G.picks) } : null; }
+  function groupTotals(gid) { var G = gid ? groupById(gid) : null; return G ? { a: G.avails, act: G.actual, pre: G.pre, z: uniqZips(G.picks) } : null; }
   function uniqZips(picks) { var z = {}; (picks || []).forEach(function (p) { z[p.z] = 1; }); return Object.keys(z).length; }
   function pubById(id) { for (var i = 0; i < S.pubs.length; i++) if (S.pubs[i].id === id) return S.pubs[i]; return null; }
   function titleById(id) { for (var i = 0; i < S.pubs.length; i++) for (var j = 0; j < S.pubs[i].titles.length; j++) if (S.pubs[i].titles[j].id === id) return S.pubs[i].titles[j]; return null; }
   function groupOpts(sel) {
-    return '<option value="">No group linked</option>' + S.groups.map(function (G) { return '<option value="' + esc(G.id) + '"' + (G.id === sel ? ' selected' : '') + '>' + esc(G.name) + ' · ' + fmt(G.avails) + '</option>'; }).join('');
+    return '<option value="">No group linked</option>' + S.groups.map(function (G) { return '<option value="' + esc(G.id) + '"' + (G.id === sel ? ' selected' : '') + '>' + esc(G.name) + ' · ' + fmt(G.actual) + ' post-hygiene</option>'; }).join('');
   }
   function fin(id, orig, ph) {                                                                      // a field that keeps what was typed
     var v = S.fv.hasOwnProperty(id) ? S.fv[id] : orig;
@@ -632,24 +645,24 @@
   function vProspects() {
     var OP = S.openPub && pubById(S.openPub); if (OP) return vProspect(OP);                          // v1.0.16
     var addRow = S.pAdd ? '<tr class="qpf-r qpr-form"><td>' + fin('qpr-npname', '', 'Publisher name') + '</td><td>' + fin('qpr-npweb', '', 'Website (optional)') + '</td>' +
-      '<td colspan="5" class="qpr-formacts"><button type="button" class="qpf-btn" data-p-save>Save</button><a class="qpr-lk" data-p-cx>Cancel</a></td></tr>' : '';
+      '<td colspan="6" class="qpr-formacts"><button type="button" class="qpf-btn" data-p-save>Save</button><a class="qpr-lk" data-p-cx>Cancel</a></td></tr>' : '';
     var body = S.pubs.map(function (P) {
       var G = fpGroup(P), nsc = P.footprintId ? S.scens.filter(function (x) { return x.groupId === P.footprintId; }).length : 0;
       var editing = S.pEdit === P.id;
       return '<tr class="qpf-r" data-pub="' + esc(P.id) + '">' +
         (editing ? '<td>' + fin('qpr-pename', P.name, 'Publisher name') + '</td><td>' + fin('qpr-peweb', P.website, 'Website') + '</td>' +
-            '<td colspan="3" class="qpr-formacts"><button type="button" class="qpf-btn" data-pe-save="' + esc(P.id) + '">Save</button><a class="qpr-lk" data-pe-cx>Cancel</a></td>'
+            '<td colspan="4" class="qpr-formacts"><button type="button" class="qpf-btn" data-pe-save="' + esc(P.id) + '">Save</button><a class="qpr-lk" data-pe-cx>Cancel</a></td>'
           : '<td class="qpr-b">' + esc(P.name) + '</td><td>' + (G ? esc(G.name) : (P.footprintId ? '<span class="qpr-bad">group deleted</span>' : '<span class="m">Not chosen</span>')) + '</td>' +
-            '<td class="n qpr-b">' + (G ? fmt(G.avails) : '') + '</td><td class="n">' + (nsc || '') + '</td><td class="n">' + (P.titles.length || '') + '</td>') +
+            '<td class="n qpr-b">' + (G ? fmt(G.actual) : '') + '</td><td class="n m">' + (G ? preV(G.avails, G.pre) : '') + '</td><td class="n">' + (nsc || '') + '</td><td class="n">' + (P.titles.length || '') + '</td>') +
         '<td class="qpr-mcell"><button type="button" class="qpr-mbtn" data-menu="' + esc(P.id) + '" aria-label="More for this publisher">⋯</button>' +
           (S.menu === P.id ? '<div class="qpr-menu"><button type="button" data-pedit="' + esc(P.id) + '">Edit name and website</button><button type="button" class="red" data-del-pub="' + esc(P.id) + '">Delete publisher</button></div>' : '') +
         '</td><td class="chev"><i></i></td></tr>';
     }).join('');
     return '<div class="qpf-tool"><span class="qpf-lab">Publishers you are pursuing. Open one to set its footprint, build scenarios and settle its titles.</span><span class="sp"></span>' +
       '<button type="button" class="qpf-btn" data-p-add ' + (S.error ? 'disabled' : '') + '>Add publisher</button></div>' +
-      '<div class="qpf-tbl"><table class="qpf-t">' + colg([0, 280, 130, 100, 90, 44, 36]) +
-      '<thead><tr class="qpf-h"><th>Publisher</th><th>Footprint</th><th class="n">Email avails</th><th class="n">Scenarios</th><th class="n">Titles</th><th></th><th class="chev"></th></tr></thead>' +
-      '<tbody>' + addRow + (body || (S.pAdd ? '' : msg(7, S.loading ? W.reading : 'No prospects yet. Use Add publisher.'))) + '</tbody></table></div>';
+      '<div class="qpf-tbl"><table class="qpf-t">' + colg([0, 220, 200, 120, 110, 80, 44, 36]) +
+      '<thead><tr class="qpf-h"><th>Publisher</th><th>Footprint</th><th class="n">' + POST + '</th><th class="n">' + PRE + '</th><th class="n">Scenarios</th><th class="n">Titles</th><th></th><th class="chev"></th></tr></thead>' +
+      '<tbody>' + addRow + (body || (S.pAdd ? '' : msg(8, S.loading ? W.reading : 'No prospects yet. Use Add publisher.'))) + '</tbody></table></div>';
   }
   function scSource(T) {                                                                            // v1.0.17
     var sc = scenById(T.scenarioId); if (!sc) return { gone: 'scenario deleted' };
@@ -658,7 +671,7 @@
     var lines = scenLines(G).filter(function (L) { return (sc.data.assign || {})[L.key] === nl.id; }), z = {}, a = 0, act = 0;
     lines.forEach(function (L) { z[L.zip] = 1; a += L.a; act += L.act; });
     var same = S.scens.filter(function (x) { return x.groupId === sc.groupId; }), idx = same.indexOf(sc);
-    return { sc: sc, nl: nl, lines: lines, z: Object.keys(z).length, a: a, act: act, letter: scLetter(idx < 0 ? 0 : idx) };
+    return { sc: sc, nl: nl, lines: lines, z: Object.keys(z).length, a: a, act: act, pre: G.pre, letter: scLetter(idx < 0 ? 0 : idx) };
   }
   function scTitleRow(T) {
     var src = scSource(T), ok = !src.gone, tOp = S.openTitle === T.id && ok, ren = S.tEdit === T.id;
@@ -666,12 +679,12 @@
       (ren ? '<td class="qpr-formacts">' + fin('qpr-tename', T.name, 'Title name') + '<button type="button" class="qpf-btn" data-te-save="' + esc(T.id) + '">Save</button><a class="qpr-lk" data-te-cx>Cancel</a></td>'
            : '<td class="qpr-b">' + esc(T.name) + '</td>') +
       '<td class="qpr-gcell">' + (src.sc ? '<span class="qpr-from">From Scenario ' + (src.letter || '') + ' · ' + esc(src.sc.name) + '</span>' : '') + (src.gone ? ' <span class="qpr-bad">' + src.gone + '</span>' : '') + '</td>' +
-      '<td class="n">' + (ok ? src.z : '') + '</td><td class="n qpr-b">' + (ok ? fmt(src.a) : '') + '</td><td class="n qpr-good">' + (ok ? fmt(src.act) : '') + '</td>' +
+      '<td class="n">' + (ok ? src.z : '') + '</td><td class="n qpr-b">' + (ok ? fmt(src.act) : '') + '</td><td class="n m">' + (ok ? preV(src.a, src.pre) : '') + '</td>' +
       '<td class="qpr-mcell"><button type="button" class="qpr-mbtn" data-menu="' + esc(T.id) + '" aria-label="More for this title">⋯</button>' +
         (S.menu === T.id ? '<div class="qpr-menu"><button type="button" data-tren="' + esc(T.id) + '">Rename title</button><button type="button" class="red" data-del-title="' + esc(T.id) + '">Remove title</button></div>' : '') +
       '</td><td class="chev">' + (ok ? '<i></i>' : '') + '</td></tr>';
     if (tOp) r += src.lines.map(function (L) {
-      return '<tr class="qpf-sub qpr-pk"><td>' + esc(L.t || 'No town') + '</td><td>' + esc(L.zip) + (L.r ? ' · ' + L.r + (L.r === 1 ? ' route' : ' routes') : '') + '</td><td></td><td class="n">' + fmt(L.a) + '</td><td class="n">' + fmt(L.act) + '</td><td></td><td></td></tr>';
+      return '<tr class="qpf-sub qpr-pk"><td>' + esc(L.t || 'No town') + '</td><td>' + esc(L.zip) + (L.r ? ' · ' + L.r + (L.r === 1 ? ' route' : ' routes') : '') + '</td><td></td><td class="n b">' + fmt(L.act) + '</td><td class="n m">' + preV(L.a, src.pre) + '</td><td></td><td></td></tr>';
     }).join('') + (src.lines.length ? '' : '<tr class="qpf-sub qpr-pk"><td colspan="7" class="m">No lines are ticked into this newsletter yet.</td></tr>');
     return r;
   }
@@ -685,7 +698,7 @@
                : '<td class="qpr-b">' + esc(T.name) + '</td>') +
           '<td class="qpr-gcell"><select class="qpr-sel qpr-tgsel' + (staged ? ' set' : '') + '" data-tg="' + esc(T.id) + '">' + groupOpts(gsel) + '</select>' +
             (staged ? '<a class="qpr-lk" data-tg-save="' + esc(T.id) + '">Save</a><a class="qpr-lk" data-tg-cx="' + esc(T.id) + '">Cancel</a>' : (gone ? '<span class="qpr-bad">group deleted</span>' : '')) + '</td>' +
-          '<td class="n">' + (g ? g.z : '') + '</td><td class="n qpr-b">' + (g ? fmt(g.a) : '') + '</td><td class="n qpr-good">' + (g ? fmt(g.act) : '') + '</td>' +
+          '<td class="n">' + (g ? g.z : '') + '</td><td class="n qpr-b">' + (g ? fmt(g.act) : '') + '</td><td class="n m">' + (g ? preV(g.a, g.pre) : '') + '</td>' +
           '<td class="qpr-mcell"><button type="button" class="qpr-mbtn" data-menu="' + esc(T.id) + '" aria-label="More for this title">⋯</button>' +
             (S.menu === T.id ? '<div class="qpr-menu"><button type="button" data-tren="' + esc(T.id) + '">Rename title</button>' + (g ? '<button type="button" data-gotogroup="' + esc(T.groupId) + '">Open its group</button>' : '') + '<button type="button" class="red" data-del-title="' + esc(T.id) + '">Remove title</button></div>' : '') +
           '</td><td class="chev">' + (g ? '<i></i>' : '') + '</td></tr>';
@@ -694,7 +707,7 @@
           r += byTown(G.picks || [], G.pre).map(function (x) {
             var mine = (G.picks || []).filter(function (p) { return (p.t || '') === x.t && p.z === x.zip; });
             var zr = esc(x.zip) + ' · ' + (mine.length === 1 ? esc(mine[0].r || 'Whole zip') : (x.r ? x.r + ' routes' : x.n + ' rows'));
-            return '<tr class="qpf-sub qpr-pk"><td>' + esc(x.t || 'No town') + '</td><td>' + zr + '</td><td></td><td class="n">' + fmt(x.a) + '</td><td class="n">' + fmt(x.act) + '</td><td></td><td></td></tr>';
+            return '<tr class="qpf-sub qpr-pk"><td>' + esc(x.t || 'No town') + '</td><td>' + zr + '</td><td></td><td class="n b">' + fmt(x.act) + '</td><td class="n m">' + preV(x.a, G.pre) + '</td><td></td><td></td></tr>';
           }).join('') + '<tr class="qpf-sub qpr-pk"><td colspan="7"><a class="qpr-lk" data-gotogroup="' + esc(T.groupId) + '">Change these zips in Groups</a></td></tr>';
         }
         return r;
@@ -707,11 +720,11 @@
   }
   function vProspect(P) {                                                                             // v1.0.16
     var G = fpGroup(P), staged = S.fpStage !== null, sel = staged ? S.fpStage : (P.footprintId || '');
-    var gopts = '<option value="">' + (sel ? 'No footprint' : 'Choose a group') + '</option>' + S.groups.map(function (g) { return '<option value="' + esc(g.id) + '"' + (g.id === sel ? ' selected' : '') + '>' + esc(g.name) + ' · ' + fmt(g.avails) + '</option>'; }).join('');
+    var gopts = '<option value="">' + (sel ? 'No footprint' : 'Choose a group') + '</option>' + S.groups.map(function (g) { return '<option value="' + esc(g.id) + '"' + (g.id === sel ? ' selected' : '') + '>' + esc(g.name) + ' · ' + fmt(g.actual) + ' post-hygiene</option>'; }).join('');
     var html = '<div class="qpr-phd"><a class="qpr-lk" data-pback>← All prospects</a><h2>' + esc(P.name) + '</h2>' + (P.website ? '<span class="qpf-lab">' + esc(P.website) + '</span>' : '') + '</div>';
     html += '<div class="qpr-step1"><b>1</b><span class="qpr-step1t">Footprint</span><select class="qpr-sel' + (staged ? ' set' : '') + '" id="qpr-fp">' + gopts + '</select>' +
       (staged ? '<button type="button" class="qpf-btn" data-fp-save>Save</button><a class="qpr-lk" data-fp-cx>Cancel</a>'
-              : '<span class="qpf-lab">' + (G ? 'The publisher’s zips: ' + fmt(G.avails) + ' email avails. Change them in <a class="qpr-lk" data-gotogroup="' + esc(G.id) + '">Groups</a>.' : (S.groups.length ? 'Pick the group that holds this publisher’s zips, then Save.' : 'No groups yet: build one in <a class="qpr-lk" data-sub="find">Find zips</a>.')) + '</span>') + '</div>';
+              : '<span class="qpf-lab">' + (G ? 'The publisher’s zips: <b>' + fmt(G.actual) + ' post-hygiene</b> (' + preV(G.avails, G.pre) + ' pre-hygiene). Change them in <a class="qpr-lk" data-gotogroup="' + esc(G.id) + '">Groups</a>.' : (S.groups.length ? 'Pick the group that holds this publisher’s zips, then Save.' : 'No groups yet: build one in <a class="qpr-lk" data-sub="find">Find zips</a>.')) + '</span>') + '</div>';
     html += G && !staged ? scenSection(G) : '<div class="qpr-schd off"><b>2</b><span class="qpr-step1t">Scenarios</span><span class="qpf-lab">' + (staged ? 'Save the footprint first.' : 'Choose a footprint first.') + '</span></div>';
     var mine = G ? S.scens.filter(function (x) { return x.groupId === G.id; }) : [], mk = S.mkSc && scenById(S.mkSc);
     var mkNames = mk ? (mk.data.newsletters || []).map(function (n) { return n.name; }) : [];
@@ -721,8 +734,8 @@
           (mk ? '<button type="button" class="qpf-btn" data-mk-go' + (mkNames.length ? '' : ' disabled') + '>Make ' + mkNames.length + (mkNames.length === 1 ? ' title' : ' titles') + '</button><a class="qpr-lk" data-mk-cx>Cancel</a>' : '')
         : '<span class="qpf-lab">The titles you will propose. Save a scenario to make titles from it.</span>') + '</div>' +
       (mk ? '<div class="qpr-mknote">Makes ' + (mkNames.length ? mkNames.map(esc).join(', ') : 'nothing: the scenario has no newsletters') + '. Their zips and numbers come from the scenario and follow it if it changes. Newsletters that already have a title from this scenario are skipped.</div>' : '') +
-      '<div class="qpf-tbl qpr-ttbl"><table class="qpf-t">' + colg([0, 300, 90, 130, 160, 44, 36]) +
-      '<thead><tr class="qpf-h"><th>Title</th><th>Zips from</th><th class="n">Zips</th><th class="n">Email avails</th><th class="n">Actual available</th><th></th><th class="chev"></th></tr></thead><tbody>' + titleRows(P) + '</tbody></table></div>';
+      '<div class="qpf-tbl qpr-ttbl"><table class="qpf-t">' + colg([0, 280, 70, 200, 120, 44, 36]) +
+      '<thead><tr class="qpf-h"><th>Title</th><th>Zips from</th><th class="n">Zips</th><th class="n">' + POST + '</th><th class="n">' + PRE + '</th><th></th><th class="chev"></th></tr></thead><tbody>' + titleRows(P) + '</tbody></table></div>';
     return html;
   }
   function pcall(path, body, done) {
@@ -751,7 +764,7 @@
       var fpid = S.openPub; fps.disabled = true; fps.textContent = 'Saving…';
       pcall('/vl/prospects/publishers/' + fpid + '/footprint', { groupId: S.fpStage }, function (j) {
         var P = pubById(fpid); P.footprintId = j.publisher.footprintId; S.fpStage = null; S.scOpen = {};
-        var G = fpGroup(P); note(G ? 'Footprint for <b>' + esc(P.name) + '</b>: ' + esc(G.name) + ', ' + fmt(G.avails) + ' email avails.' : 'Footprint cleared.'); paintView();
+        var G = fpGroup(P); note(G ? 'Footprint for <b>' + esc(P.name) + '</b>: ' + esc(G.name) + ', ' + fmt(G.actual) + ' post-hygiene.' : 'Footprint cleared.'); paintView();
       }).then(function () { fps.disabled = false; });
       return true;
     }
@@ -795,7 +808,7 @@
       var gtid = tgs.getAttribute('data-tg-save'), val = S.tg[gtid];
       pcall('/vl/prospects/titles/' + gtid + '/update', { groupId: val }, function (j) {
         titleById(gtid).groupId = j.title.groupId; delete S.tg[gtid];
-        var G = groupById(j.title.groupId); note(G ? 'Linked <b>' + esc(j.title.name) + '</b> to ' + esc(G.name) + ': ' + fmt(G.avails) + ' email avails.' : 'Unlinked the group from <b>' + esc(j.title.name) + '</b>.'); paintView();
+        var G = groupById(j.title.groupId); note(G ? 'Linked <b>' + esc(j.title.name) + '</b> to ' + esc(G.name) + ': ' + fmt(G.actual) + ' post-hygiene.' : 'Unlinked the group from <b>' + esc(j.title.name) + '</b>.'); paintView();
       });
       return true;
     }
@@ -864,8 +877,8 @@
     var open = !!S.scOpen[k], dirty = scDirty(k), isNew = !s, ren = S.scRen === k || isNew, mk = 'sc:' + k;
     var nameCh = !s || w.name !== s.name;
     var tiles = D.newsletters.map(function (n) { var o = T.by[n.id], z = Object.keys(o.zips).length;
-        return '<div class="qpr-tile"><div class="l" title="' + esc(n.name) + '">' + esc(n.name || 'Unnamed') + '</div><div class="v">' + fmt(o.a) + '</div><div class="s">' + z + (z === 1 ? ' zip' : ' zips') + ' · ' + fmt(o.act) + ' actual</div></div>'; }).join('') +
-      '<div class="qpr-tile none' + (T.none.lines ? '' : ' zero') + '"><div class="l">Not placed</div><div class="v">' + (T.none.lines ? fmt(T.none.a) : '0') + '</div><div class="s">' + (T.none.lines ? T.none.lines + (T.none.lines === 1 ? ' line' : ' lines') : 'every line placed') + '</div></div>';
+        return '<div class="qpr-tile"><div class="l" title="' + esc(n.name) + '">' + esc(n.name || 'Unnamed') + '</div><div class="v">' + fmt(o.act) + '</div><div class="s">' + z + (z === 1 ? ' zip' : ' zips') + ' · ' + preV(o.a, G.pre) + ' pre</div></div>'; }).join('') +
+      '<div class="qpr-tile none' + (T.none.lines ? '' : ' zero') + '"><div class="l">Not placed</div><div class="v">' + (T.none.lines ? fmt(T.none.act) : '0') + '</div><div class="s">' + (T.none.lines ? T.none.lines + (T.none.lines === 1 ? ' line' : ' lines') : 'every line placed') + '</div></div>';
     var head = '<div class="qpr-scch" data-sc-tog="' + esc(k) + '"><div class="qpr-scn"><span class="qpr-scbrow">Scenario ' + scLetter(idx) + '</span>' +
       (ren ? '<input class="qpr-in qpr-fin qpr-scname' + (nameCh ? ' set' : '') + '" id="qpr-scn-' + esc(k) + '" data-scname="' + esc(k) + '" value="' + esc(w.name) + '" placeholder="Scenario name">'
            : '<span class="qpr-scnm" title="' + esc(w.name) + '">' + esc(w.name) + '</span>') +
@@ -879,22 +892,22 @@
       '<span class="qpr-scchev' + (open ? ' op' : '') + '"><i></i></span></div>';
     if (!open) return '<div class="qpr-scc' + (dirty ? ' dirty' : '') + '" id="qpr-scc-' + esc(k) + '">' + head + '</div>';
     var nls = D.newsletters;
-    var th = '<tr><th class="qpr-sct-town">Town</th><th class="qpr-sct-zip">Zip · routes</th><th class="n qpr-sct-av">Email avails</th>' +
+    var th = '<tr><th class="qpr-sct-town">Town</th><th class="qpr-sct-zip">Zip · routes</th><th class="n qpr-sct-av">Post-hygiene</th>' +
       nls.map(function (n) { var sn = saved.newsletters.filter(function (x) { return x.id === n.id; })[0], ch = !sn || sn.name !== n.name;
         return '<th class="qpr-sct-nl"><input class="qpr-nlname' + (ch ? ' set' : '') + '" data-sc="' + esc(k) + '" data-nl="' + esc(n.id) + '" value="' + esc(n.name) + '" aria-label="Newsletter name"><button type="button" class="qpr-nlx" data-sc="' + esc(k) + '" data-nl-x="' + esc(n.id) + '" title="Remove this newsletter">×</button></th>'; }).join('') +
       '<th class="qpr-sct-add"><button type="button" class="qpf-btn ghost" data-nl-add="' + esc(k) + '">+ Newsletter</button></th></tr>';
     var body = lines.map(function (L) {
       var cur = D.assign[L.key] || '', was = saved.assign[L.key] || '';
-      return '<tr><td class="b">' + esc(L.t || 'No town') + '</td><td>' + esc(L.zip) + (L.r ? ' · ' + L.r + (L.r === 1 ? ' route' : ' routes') : '') + '</td><td class="n">' + fmt(L.a) + '</td>' +
+      return '<tr><td class="b">' + esc(L.t || 'No town') + '</td><td>' + esc(L.zip) + (L.r ? ' · ' + L.r + (L.r === 1 ? ' route' : ' routes') : '') + '</td><td class="n b">' + fmt(L.act) + '</td>' +
         nls.map(function (n) { var on = cur === n.id, ch = (on && was !== n.id) || (!on && was === n.id);
           return '<td class="qpr-cell' + (ch ? ' ch' : '') + '"><button type="button" class="qpr-tick' + (on ? ' on' : '') + '" data-sc="' + esc(k) + '" data-cell="' + esc(L.key) + '" data-to="' + esc(n.id) + '" aria-pressed="' + on + '" aria-label="' + esc(L.t + ' in ' + n.name) + '"></button></td>'; }).join('') + '<td></td></tr>';
     }).join('');
-    var foot = [['Zips', function (o) { return Object.keys(o.zips).length; }], ['Email avails', function (o) { return fmt(o.a); }], ['Actual available', function (o) { return fmt(o.act); }]].map(function (r, i) {
+    var foot = [['Zips', function (o) { return Object.keys(o.zips).length; }], [POST, function (o) { return fmt(o.act); }], [PRE, function (o) { return preV(o.a, G.pre); }]].map(function (r, i) {
       return '<tr class="qpr-sctot' + (i === 1 ? ' big' : '') + '"><td colspan="3">' + r[0] + '</td>' + nls.map(function (n) { return '<td class="n">' + r[1](T.by[n.id]) + '</td>'; }).join('') + '<td></td></tr>';
     }).join('');
     return '<div class="qpr-scc op' + (dirty ? ' dirty' : '') + '" id="qpr-scc-' + esc(k) + '">' + head +
       '<div class="qpr-scwrap"><table class="qpr-sct"><thead>' + th + '</thead><tbody>' + body + '</tbody><tfoot>' + foot + '</tfoot></table></div>' +
-      '<div class="qpr-scnone">' + (T.none.lines ? '<b>' + T.none.lines + '</b> ' + (T.none.lines === 1 ? 'line is' : 'lines are') + ' in no newsletter: ' + fmt(T.none.a) + ' email avails.' : 'Every line is in a newsletter.') + ' Footprint total ' + fmt(G.avails) + ' email avails.</div></div>';
+      '<div class="qpr-scnone">' + (T.none.lines ? '<b>' + T.none.lines + '</b> ' + (T.none.lines === 1 ? 'line is' : 'lines are') + ' in no newsletter: ' + fmt(T.none.act) + ' post-hygiene.' : 'Every line is in a newsletter.') + ' Footprint total ' + fmt(G.actual) + ' post-hygiene.</div></div>';
   }
 
   function scenSection(G) {                                                // v1.0.16: step 2 on a prospect's page
@@ -1103,9 +1116,9 @@
   }
   function copyGroup(a) {
     var G = null; S.groups.forEach(function (g) { if (g.id === a.getAttribute('data-copy')) G = g; }); if (!G) return;
-    var txt = G.name + '\n' + G.vendor + ' · ' + G.audience + ' · ' + day(G.listDate) + '\nTown\tZip\tRoute\tEmail avails\n' +
-      G.picks.map(function (p) { return [p.t, p.z, p.r || 'Whole zip', p.a].join('\t'); }).join('\n') +
-      '\nTotal\t\t\t' + G.avails + '\nActual available\t\t\t' + G.actual;
+    var txt = G.name + '\n' + G.vendor + ' · ' + G.audience + ' · ' + day(G.listDate) + '\nTown\tZip\tRoute\tPost-hygiene (plan)\tPre-hygiene\n' +
+      G.picks.map(function (p) { return [p.t, p.z, p.r || 'Whole zip', actualOf(p.a, G.pre), G.pre ? p.a : ''].join('\t'); }).join('\n') +
+      '\nTotal\t\t\t' + G.actual + '\t' + (G.pre ? G.avails : '');
     navigator.clipboard.writeText(txt).then(function () { a.textContent = 'Copied'; }, function () { a.textContent = 'Copy blocked by the browser'; });
   }
 
@@ -1122,7 +1135,7 @@
         '</div></div>' +
         '<div class="qpr-step"><b>2</b><label class="qpr-drop" id="qpr-idrop"><input type="file" id="qpr-ifile" accept=".csv,.txt,.xlsx,.xls" hidden><span id="qpr-idropt"></span></label></div>' +
         '<div class="qpr-step" id="qpr-is3" hidden><b>3</b><div class="qpr-s3"><div class="qpr-stepti">Match the file’s columns</div><div class="qpr-map" id="qpr-imap"></div>' +
-          '<div class="qpf-tbl"><table class="qpf-t">' + colg([110, 0, 130, 140]) + '<thead><tr class="qpf-h"><th>Zip code</th><th id="qpr-ithtown">Town</th><th>Carrier route</th><th class="n">Email avails</th></tr></thead><tbody id="qpr-iprev"></tbody></table></div>' +
+          '<div class="qpf-tbl"><table class="qpf-t">' + colg([110, 0, 130, 140]) + '<thead><tr class="qpf-h"><th>Zip code</th><th id="qpr-ithtown">Town</th><th>Carrier route</th><th class="n">Email count</th></tr></thead><tbody id="qpr-iprev"></tbody></table></div>' +
           '<div class="qpr-sum" id="qpr-isum"></div></div></div>' +
       '</div>' +
       '<div class="qpr-mft"><a class="qpr-lk" data-close>Cancel</a><button type="button" class="qpf-btn" id="qpr-igo" disabled>Save list</button></div>' +
@@ -1207,9 +1220,9 @@
           '</td><td class="n ' + (a == null ? 'qpr-bad' : 'b') + '">' + (a == null ? 'missing' : fmt(a)) + '</td></tr>'; }).join('');
       var zips = {}, st = {}; b.ok.forEach(function (x) { zips[x[0]] = 1; st[stateOf(x[0])] = 1; });
       $('qpr-isum').innerHTML = '<b>' + fmt(b.ok.length) + '</b> rows ready, ' + fmt(Object.keys(zips).length) + ' zips in ' + esc(Object.keys(st).sort().join(', ')) + ', ' +
-        fmt(b.ok.reduce(function (s, x) { return s + x[3]; }, 0)) + ' email avails.' +
+        fmt(b.ok.reduce(function (s, x) { return s + x[3]; }, 0)) + ' emails.' +
         (b.ok.some(function (x) { return x[2]; }) ? ' ' + fmt(b.ok.filter(function (x) { return x[2]; }).length) + ' rows carry a carrier route.' : '') + (b.bad ? ' ' + fmt(b.bad) + ' row' + (b.bad === 1 ? '' : 's') + ' skipped for a missing zip or count.' : '');
-    } else if (IMP && IMP.grid) { $('qpr-iprev').innerHTML = ''; $('qpr-isum').innerHTML = 'Match Zip code and Email avails to continue.'; }
+    } else if (IMP && IMP.grid) { $('qpr-iprev').innerHTML = ''; $('qpr-isum').innerHTML = 'Match Zip code and Email count to continue.'; }
     $('qpr-igo').disabled = !($('qpr-ivendor').value && $('qpr-idate').value && audVal() && ready);
   }
   function takeGrid(grid, name) {
@@ -1220,7 +1233,7 @@
     IMP.map = { zip: f(/zip|postal/i), avails: f(/avail|count|email|records|qty|total|quantity/i), town: f2(/town|city|place|muni/i, /^alt|alternat/i), route: f(/route|crrt|carrier/i), alt: f(/^alt|alternat/i) };   // v1.0.3: alt   // HC-P-QPR1-5
     $('qpr-idrop').classList.add('has');
     $('qpr-idropt').innerHTML = '<b>' + esc(name) + '</b> · ' + fmt(grid.length) + ' rows, ' + IMP.head.length + ' columns · click to choose another';
-    $('qpr-imap').innerHTML = [['zip', 'Zip code', 1], ['avails', 'Email avails', 1], ['town', 'Town', 0], ['route', 'Carrier route', 0], ['alt', 'Alternative town', 0]].map(function (x) {
+    $('qpr-imap').innerHTML = [['zip', 'Zip code', 1], ['avails', 'Email count', 1], ['town', 'Town', 0], ['route', 'Carrier route', 0], ['alt', 'Alternative town', 0]].map(function (x) {
       var k = x[0];
       return '<label>' + x[1] + (x[2] ? ' *' : '') + '<select class="qpr-sel' + (IMP.map[k] >= 0 ? ' set' : '') + '" data-k="' + k + '"><option value="-1">' + (x[2] ? 'Choose column' : 'Not in file') + '</option>' +
         IMP.head.map(function (h, i) { return '<option value="' + i + '"' + (IMP.map[k] === i ? ' selected' : '') + '>' + esc(h || 'Column ' + (i + 1)) + '</option>'; }).join('') + '</select></label>';
@@ -1244,7 +1257,7 @@
 
   function saveList() {
     var btn = $('qpr-igo'); btn.disabled = true;
-    var rows = buildRows().ok, names = { zip: 'Zip code', avails: 'Email avails', town: 'Town', route: 'Carrier route', alt: 'Alternative town' };
+    var rows = buildRows().ok, names = { zip: 'Zip code', avails: 'Email count', town: 'Town', route: 'Carrier route', alt: 'Alternative town' };
     var st = {}; rows.forEach(function (r) { st[stateOf(r[0])] = 1; });
     var meta = { vendor: $('qpr-ivendor').value, audience: audVal(), date: $('qpr-idate').value, pre: IMP.hyg === 'pre', file: IMP.file,
       map: Object.keys(names).filter(function (k) { return IMP.map[k] >= 0; }).map(function (k) { return IMP.head[IMP.map[k]] + ' → ' + names[k]; }).join(' · '),
@@ -1267,7 +1280,7 @@
       S.lists.sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); });
       delete S.rows[L.id];                                                     // v1.0.1: read back, towns filled by ix-prospect
       S.openList = L.id;
-      note('Saved: ' + esc(L.vendor + ' · ' + L.audience) + ', ' + fmt(L.zips) + ' zips, ' + fmt(L.total) + ' email avails.' +
+      note('Saved: ' + esc(L.vendor + ' · ' + L.audience) + ', ' + fmt(L.zips) + ' zips, ' + fmt(actualOf(L.total, L.pre)) + ' post-hygiene' + (L.pre ? ' (' + fmt(L.total) + ' pre-hygiene)' : '') + '.' +
         (j.townsFilled ? ' Town filled from the zip on ' + fmt(j.townsFilled) + ' rows.' : '') +
         (j.townsMissing ? ' <span class="qpr-bad">' + fmt(j.townsMissing) + ' rows have a zip with no known town.</span>' : ''));
       showSub('lists');

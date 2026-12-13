@@ -13,7 +13,7 @@
     "quill-performance-v1.2.0.css",
     "ix-send-audience-v1.0.1.css",
     "quill-onboarding-v1.0.0.css",
-    "quill-prospecting-v1.0.19.css"
+    "quill-prospecting-v1.0.20.css"
   ],
   "body": [
     "ix-info-v1.0.2.js",
@@ -21,6 +21,6 @@
     "quill-performance-v1.2.0.js",
     "ix-send-audience-v1.0.2.js",
     "quill-onboarding-v1.0.1.js",
-    "quill-prospecting-v1.0.17.js"
+    "quill-prospecting-v1.0.18.js"
   ]
 }

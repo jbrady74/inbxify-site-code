@@ -1,4 +1,5 @@
-/* quill-prospecting-v1.0.19.css
+/* quill-prospecting-v1.0.20.css
+   v1.0.20 (13 Dec 2026): post-hygiene first and bold, pre-hygiene grey; the key line in the status row.
    v1.0.19 (13 Dec 2026): step 3's Make titles from a scenario (select 300 px, button 130 px, note line); the
    "From Scenario A" label on a title row.
    v1.0.18 (12 Dec 2026): the prospect page — back link and heading, step 2 band greyed until a footprint is saved,
@@ -8,7 +9,7 @@
    zips and actual), a muted Not placed tile, ⋯ and chevron; the summary table is gone. qpr-b for bold cells.
    v1.0.15 (8 Dec 2026): Scenarios as stacked blocks (header with name, summary, Save/Discard, ⋯, chevron at the far
    right; gold border on a block with changes); the fixed save bar removed; Prospects rows paint hover/open on the row.
-   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups, Scenarios, Prospects). Companion to quill-prospecting-v1.0.17.js.
+   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups, Scenarios, Prospects). Companion to quill-prospecting-v1.0.18.js.
    v1.0.14 (8 Dec 2026): Scenarios — step bands, the tick table (town 200 px, zip 150 px, avails 120 px, each newsletter
    170 px, + Newsletter 140 px; scrolls sideways past the page width), 18 px round ticks, gold changed cells and names,
    totals rows, the fixed save bar (bottom right), the comparison table.
@@ -326,3 +327,10 @@
 .qpr .qpr-mkband .qpf-lab{flex:0 0 auto}
 .qpr .qpr-mknote{margin:-8px 0 16px;padding:0 16px;font-size:12px;color:var(--ps-ink-2)}
 .qpr .qpr-from{font-size:12px;color:var(--ps-ink-2)}
+
+/* v1.0.20: post-hygiene is the plan number */
+.qpr .qpr-key{flex-basis:100%;font-size:12px;color:var(--ps-ink-2)}
+.qpr .qpr-key b{color:var(--ps-ink)}
+.qpr .qpr-key i{font-style:normal;color:var(--ps-muted)}
+.qpr .qpf-t td.n.m,.qpr .qpr-pk td.n.m{color:var(--ps-muted)}
+.qpr .qpr-pick .qpr-pre b{opacity:.65}
