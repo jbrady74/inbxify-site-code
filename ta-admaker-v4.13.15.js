@@ -1,4 +1,7 @@
-/* ta-admaker-v4.13.14.js
+/* ta-admaker-v4.13.15.js
+   v4.13.15 (13 Dec 2026, Ad Maker Build S15) — CSS stays v4.12.25. NEEDS ix-task-list v1.2.3. In a round, Check names the
+     round's page by its round name: the card reads "Proof B2" and the line under the cards names "<number> · … · Proof B2",
+     the name Save gives it (v4.13.13 lettered round cards in page order, so page 3 read "Proof A").
    v4.13.14 (13 Dec 2026, Ad Maker Build S15) — CSS stays v4.12.25. A CONTACT FIX NO LONGER STOPS A SAVE. The step that
      writes the client's contact fixes (Scenario 114: phone, website, online booking link…) still runs and still shows
      red with Webflow's reason when a field is not kept, but the save goes on: the proofs are sent, the choice is made and
@@ -1789,8 +1792,8 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.13.14', CSS_FILE = 'ta-admaker-v4.12.25.css';
-  var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.62 or later · ix-task-list v1.2.2 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.3 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
+  var VERSION = '4.13.15', CSS_FILE = 'ta-admaker-v4.12.25.css';
+  var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.62 or later · ix-task-list v1.2.3 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.3 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
   var ADVICE_BIGGER = 1.25;   // HC-P-SSB8-25
@@ -6655,7 +6658,7 @@
   function cvPages() { return ((S.canva || {}).pages) || []; }
   function cvMulti() { return cvPages().length > 1; }
   function cvSend() { var p = cvPages(); return p.length ? p.filter(function (q) { return q.send; }) : []; }
-  function cvLetter(q) { var i = cvSend().indexOf(q); return i < 0 ? '' : PROOF_LETTERS[i]; }
+  function cvLetter(q) { var i = cvSend().indexOf(q); if (i < 0) return ''; var rp = cv.round && cv.round.pages.filter(function (x) { return +x.page === q.n; })[0]; return rp ? rp.letter + cv.round.n : PROOF_LETTERS[i]; }   // v4.13.15: a round page by its round name
   function cvRunPage() { var cv = S.canva || {}, sp = cvSend(); return sp.some(function (q) { return q.n === cv.runPage; }) ? cv.runPage : (sp[0] ? sp[0].n : 0); }
   function vCheckLive(cv) {   // v4.13.9: a live proof, opened on Check: what it is, and Done
     var img = cv.img, low = shapeLabel(S.shape).toLowerCase();
@@ -6677,7 +6680,7 @@
         '<div class="am-pfpic" id="am-pf-' + q.n + '"></div><div class="am-phoneh">On a phone <span>' + PHONE_W + ' px</span></div><div class="am-pfphone" id="am-pfph-' + q.n + '"></div>' +
         '<div class="am-pfacts">' + acts + '</div>' + (showRun && on && !runs ? '<button type="button" class="am-up am-pfmk" data-act="pfRun" data-n="' + q.n + '">' + esc(PF_WORDS.makeRun) + '</button>' : '') + '</div>';
     }).join('');
-    var list = sp.map(function (q) { return '<b>' + esc(ex ? q.name : base + ' · ' + fillW(PF_WORDS.proof, { L: cvLetter(q) })) + '</b>'; }).join(', ');
+    var list = sp.map(function (q) { return '<b>' + esc(ex ? q.name : (cv.round ? cv.round.base : base) + ' · ' + fillW(PF_WORDS.proof, { L: cvLetter(q) })) + '</b>'; }).join(', ');
     var mid = colh(fix ? PF_WORDS.fixHead : fillW(ex ? PF_WORDS.exHead : PF_WORDS.head, { Shape: shapeLabel(S.shape) }), fix ? fillW(PF_WORDS.fixSub, { shape: low, name: base }) : fillW(ex ? PF_WORDS.exSub : PF_WORDS.sub, { n: pages.length })) +
       (cv.copyNote ? '<div class="am-note" style="margin-bottom:10px">' + esc(cv.copyNote) + '</div>' : '') + '<div class="am-card am-sum">' + fcHead + '<div class="am-pfs s-' + esc(S.shape) + '">' + cards + '</div>' +
       (fix || ex ? '' : '<div class="am-pfmore"><span>' + esc(fillW(PF_WORDS.more, { max: PROOF_MAX })) + '</span>' + (cv.editUrl ? '<button type="button" class="am-up" data-act="cvAgain">' + esc(CANVA_WORDS.again) + '</button>' : '') + '</div>') +
@@ -7620,7 +7623,7 @@
     if (!A.tlHost) { A.tlHost = document.createElement('div'); A.tlHost.id = 'ta-ads-tasks'; }
     if (A.tlHost.parentNode !== slot) slot.appendChild(A.tlHost);
     if (A.tasks && A.tlHost.childNodes.length) return;
-    if (!window.IxTaskList) { A.tlHost.innerHTML = '<div class="am-err">ix-task-list is not on the page. Add ix-task-list v1.2.2 (JS and CSS) to the TITLES-ADMIN loader lists.</div>'; return; }
+    if (!window.IxTaskList) { A.tlHost.innerHTML = '<div class="am-err">ix-task-list is not on the page. Add ix-task-list v1.2.3 (JS and CSS) to the TITLES-ADMIN loader lists.</div>'; return; }
     var pub = adsPublisher(); if (!pub.id) { A.tlHost.innerHTML = '<div class="am-err">This page names no publisher (TA_CONFIG.publisherId or #title-admin-id data-pub), so the Task list cannot be read.</div>'; return; }
     A.tasks = IxTaskList.mount(A.tlHost, { api: adsApi, publisher: pub.id, who: function () { return (A.contact && A.contact.person) || ''; }, onStart: tlStart, onFinish: tlFinish, onRound: tlRound, adsFor: tlAdsFor,
       onChanged: function () { boardReread(); if (A.draftCusts) adsDraftsLoad(A.draftCusts); }, toast: function (m, k) { toast(m, k === 'err' ? 'err' : 'ok'); } });
