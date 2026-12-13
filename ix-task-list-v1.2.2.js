@@ -1,4 +1,10 @@
-// ix-task-list-v1.2.1.js
+// ix-task-list-v1.2.2.js
+// ============================================================
+// v1.2.2 (12 Dec 2026, Ad Maker Build S15 · rounds, Ad Job Model rule 3b) — CSS v1.2.2 (version only). A job under
+//   01 Changes asked offers Start round {n} first on its Actions menu (in place of Finish this ad, which an out job
+//   never allowed): opts.onRound(job) — Ad Maker opens the next round on the proof's own Canva page. The Not started
+//   pill reads "New": "Not started" did not fit ix-table's one pill width ("Not start…"); the group head says the rest.
+//   HARDCODING: none new (W.act.round sits in HC-P-AMS14b-1).
 // ============================================================
 // v1.2.1 (12 Dec 2026, Ad Maker Build S15) — CSS v1.2.1. THE GROUPS ARE CARDS, AS ON THE MOCK. Jeff on v1.2.0 live:
 //   "Absolutely awful implementation of the section separators" (ix-table's section rows read as ordinary rows). Each
@@ -40,14 +46,14 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.2.1', CSS_VERSION = '1.2.1';
+  var VERSION = '1.2.2', CSS_VERSION = '1.2.2';
   var SHN = { banner: 'Banner', sidebar: 'Sidebar', splash: 'Splash', text: 'Text ad' };
   var W = {                                                                // HC-P-AMS14b-1
     select: 'Select', doneSelecting: 'Done selecting', noun: ['task', 'tasks'],
     cols: { client: 'Client', ad: 'Ad', job: 'Job no.', needed: 'Needed', status: 'Status' },
     selAll: 'Select every row shown', selRow: 'Select {ad} for {name}',
     actions: 'Actions', actionsFor: 'Actions for {ad}, {name}',
-    act: { start: 'Start this ad', use: 'Use an existing ad', close: 'Close the request', finish: 'Finish this ad', off: 'Take off the Task list (keep the work)', discard: 'Discard this job' },
+    act: { round: 'Start round {n}', start: 'Start this ad', use: 'Use an existing ad', close: 'Close the request', finish: 'Finish this ad', off: 'Take off the Task list (keep the work)', discard: 'Discard this job' },
     many: { start: 'Start these ads', off: 'Take these off the Task list', discard: 'Discard these jobs', close: 'Close these requests', pick: 'Choose an action' },
     ask: { off: 'Take {no} off the Task list? The work is kept: saved ads and the Canva design stay.', discard: 'Discard {no}? The job closes as discarded. Saved ads and the Canva design are not deleted.',
            close: 'Close this {shape} request? It leaves the publisher’s Portal. No email goes out.', yes: { off: 'Take it off', discard: 'Discard it', close: 'Close it' }, cancel: 'Cancel',
@@ -66,7 +72,7 @@
     use: { head: 'Use an existing ad', sub: '{name} · {shape}', none: '{name} has no approved {shape} to use. Start a new one instead.', cur: 'Running now', ready: 'Approved for future use', go: 'Use this ad', cancel: 'Cancel', note: 'The ad you pick covers this {why} and becomes the current {shape}.' }
   };
   var ST = {                                                               // HC-P-AMS14b-2 · status → [words, ix-table pill]
-    waiting: ['Not started', 'draft'], started: ['Started', 'active'], in_canva: ['In Canva', 'active'], saved: ['Saved', 'active'],
+    waiting: ['New', 'draft'], started: ['Started', 'active'], in_canva: ['In Canva', 'active'], saved: ['Saved', 'active'],
     out: ['Sent', 'sent'], answered: ['Answered', 'warn'], authorized: ['Authorized', 'warn'], approved: ['Approved', 'comp'], closed: ['Closed', 'ended']
   };
   var GROUPS = [   // v1.2.0 · HC-P-AMS15-4 · your moves first (v1.2.1: number, name, meaning, empty line)
@@ -142,7 +148,7 @@
       var g = groupOf(r); if (g === 'changes') return ['Changes', 'warn']; if (g === 'out') return ['Sent', 'sent'];   // ix-table's one pill width: the group header says the rest
       return ST[r.job.status] || [r.job.status, 'draft'];
     }
-    function actsOf(r) { return r.type === 'job' ? ['finish', 'off', 'discard'] : r.type === 'request' ? ['start', 'use', 'close'] : ['start', 'use']; }
+    function actsOf(r) { if (r.type === 'job' && groupOf(r) === 'changes') return ['round', 'off', 'discard']; return r.type === 'job' ? ['finish', 'off', 'discard'] : r.type === 'request' ? ['start', 'use', 'close'] : ['start', 'use']; }
     function manyActsOf(r) { return r.type === 'job' ? ['off', 'discard'] : r.type === 'request' ? ['start', 'close'] : ['start']; }
 
     // ── the table (ix-table) ──
@@ -212,7 +218,7 @@
       if (S.ask) {
         var q = S.ask === 'close' ? fill(W.ask.close, { shape: low(r.shape) }) : fill(W.ask[S.ask], { no: r.job ? r.job.job_no : '' });
         h = '<div class="ix-tl-menu ix-tl-ask" role="dialog" aria-label="' + esc(q) + '"><span class="ix-tl-q">' + esc(q) + '</span><span class="ix-tl-yn"><button type="button" class="ix-tl-yes" data-tl="yes" data-k="' + esc(r.key) + '">' + esc(W.ask.yes[S.ask]) + '</button><button type="button" class="ix-tl-link" data-tl="no">' + esc(W.ask.cancel) + '</button></span></div>';
-      } else h = '<div class="ix-tl-menu" role="menu">' + actsOf(r).map(function (a, i) { return '<button type="button" role="menuitem" class="ix-tl-mi' + (i === 0 ? ' ix-tl-first' : '') + (a === 'discard' ? ' ix-tl-danger' : '') + '" data-tl="do" data-a="' + a + '" data-k="' + esc(r.key) + '">' + esc(W.act[a]) + '</button>'; }).join('') + '</div>';
+      } else h = '<div class="ix-tl-menu" role="menu">' + actsOf(r).map(function (a, i) { return '<button type="button" role="menuitem" class="ix-tl-mi' + (i === 0 ? ' ix-tl-first' : '') + (a === 'discard' ? ' ix-tl-danger' : '') + '" data-tl="do" data-a="' + a + '" data-k="' + esc(r.key) + '">' + esc(fill(W.act[a], { n: (sumOf(r.job || {}).round || 1) + 1 })) + '</button>'; }).join('') + '</div>';
       pop.innerHTML = h;
       var m = pop.firstChild, br = btn.getBoundingClientRect(), rr = root.getBoundingClientRect();
       m.style.top = (br.bottom - rr.top + 6) + 'px'; m.style.left = Math.max(0, br.right - rr.left - m.offsetWidth) + 'px';
@@ -282,6 +288,7 @@
     function doAct(a, r) {
       if (a === 'start') { S.menu = ''; drawMenu(); if (opts.onStart) opts.onStart(r); return; }
       if (a === 'finish') { S.menu = ''; drawMenu(); if (opts.onFinish) opts.onFinish(r.job); return; }
+      if (a === 'round') { S.menu = ''; drawMenu(); if (opts.onRound) opts.onRound(r.job); return; }   // v1.2.2
       if (a === 'use') { useOpen(r); return; }
       S.ask = a; drawMenu();
     }
