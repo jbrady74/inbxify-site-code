@@ -1,5 +1,8 @@
-// ix-task-list-v1.2.2.js
+// ix-task-list-v1.2.3.js
 // ============================================================
+// v1.2.3 (13 Dec 2026, Ad Maker Build S15) — CSS v1.2.3 (version only). Needed for an out job counts the proofs still
+//   waiting, not every proof marked sent: round 2 of BA-019 (B2 out, A answered) read "Round 2 · 2 proofs". One waiting
+//   proof is named too: "Round 2 · waiting on … about B2".
 // v1.2.2 (12 Dec 2026, Ad Maker Build S15 · rounds, Ad Job Model rule 3b) — CSS v1.2.2 (version only). A job under
 //   01 Changes asked offers Start round {n} first on its Actions menu (in place of Finish this ad, which an out job
 //   never allowed): opts.onRound(job) — Ad Maker opens the next round on the proof's own Canva page. The Not started
@@ -46,7 +49,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.2.2', CSS_VERSION = '1.2.2';
+  var VERSION = '1.2.3', CSS_VERSION = '1.2.3';
   var SHN = { banner: 'Banner', sidebar: 'Sidebar', splash: 'Splash', text: 'Text ad' };
   var W = {                                                                // HC-P-AMS14b-1
     select: 'Select', doneSelecting: 'Done selecting', noun: ['task', 'tasks'],
@@ -129,8 +132,8 @@
       if (r.type === 'request') return r.note ? fill(W.need.reqNote, { note: String(r.note).slice(0, 80) }) : fill(W.need.req, { shape: low(r.shape) });
       var gq = groupOf(r), sq = sumOf(r.job);
       if (gq === 'changes') return 'Round ' + (sq.round || 1) + ' · changes asked on ' + andList(sq.changes) + ' · next round is yours';
-      if (gq === 'out') { var sentN = (r.job.proofs || []).filter(function (p) { return p && p.state === 'sent'; }).length;
-        return 'Round ' + (sq.round || 1) + ' · ' + (sentN > 1 ? sentN + ' proofs · ' : '') + 'waiting on ' + ((typeof opts.who === 'function' ? opts.who() : opts.who) || 'the publisher') + (sentN > 1 && (sq.waiting || []).length ? ' about ' + sq.waiting.join(', ') : ''); }
+      if (gq === 'out') { var wt = sq.waiting || [], sentN = wt.length;   // v1.2.3: the proofs still waiting
+        return 'Round ' + (sq.round || 1) + ' · ' + (sentN > 1 ? sentN + ' proofs · ' : '') + 'waiting on ' + ((typeof opts.who === 'function' ? opts.who() : opts.who) || 'the publisher') + (sentN ? ' about ' + wt.join(', ') : ''); }
       var j = r.job, ps = (j.proofs || []).filter(function (p) { return p && (p.state === 'sent' || p.state === 'hold'); }), held = ps.filter(function (p) { return p.state === 'hold'; }).length;
       if (ps.length > 1) return held ? fill(W.need.proofsetHold, { n: ps.length - held, h: held }) : fill(W.need.proofset, { n: ps.length });
       if (j.kind === 'rebuild') return fill(W.need.rebuild, { shape: low(j.shape) });
