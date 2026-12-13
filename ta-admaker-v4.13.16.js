@@ -1,4 +1,9 @@
-/* ta-admaker-v4.13.15.js
+/* ta-admaker-v4.13.16.js
+   v4.13.16 (13 Dec 2026, Ad Maker Build S15) — CSS stays v4.12.25. FINISH THIS AD REUSES ROWS THE JOB ALREADY MADE.
+     Finish this ad on a job row looks for the job's saved proofs on its record first, as before; when the record names
+     none (a save that stopped before the job record was written, BA-019 13 Dec), it now looks on the board for unsent
+     ADS rows whose name begins with the job number, and opens those on Check as saved. Before, it reopened the design,
+     and Save wrote a second Proof A and Proof B.
    v4.13.15 (13 Dec 2026, Ad Maker Build S15) — CSS stays v4.12.25. NEEDS ix-task-list v1.2.3. In a round, Check names the
      round's page by its round name: the card reads "Proof B2" and the line under the cards names "<number> · … · Proof B2",
      the name Save gives it (v4.13.13 lettered round cards in page order, so page 3 read "Proof A").
@@ -1792,7 +1797,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.13.15', CSS_FILE = 'ta-admaker-v4.12.25.css';
+  var VERSION = '4.13.16', CSS_FILE = 'ta-admaker-v4.12.25.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.62 or later · ix-task-list v1.2.3 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.3 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -7651,6 +7656,7 @@
     if (open) { jrKeep(open, sh, job); A.tab = 'maker'; adsShowTab(); setTimeout(function () { if (!mount()) return; railOpen = false; switchTo(open); }, 0); return; }
     var ids = (job.proofs || []).filter(function (p) { return p && p.ad_id; }).map(function (p) { return p.ad_id; });
     var vs = boardVersions(c.id, sh), set = ids.map(function (id) { return vs.filter(function (v) { return v.id === id; })[0]; }).filter(Boolean);
+    if (!set.length && job.job_no) set = vs.filter(function (v) { var nm = adNameNow(v.id, v.name); return nm.indexOf(job.job_no + ' \u00b7 ') === 0 && !versionApproved(v, sh) && !adOut(c.id, v.id) && v.state !== 'back'; });   // v4.13.16: rows saved before the record knew them
     if (set.length) { adsAction({ kind: 'finish', customer: c, shape: sh, version: set[0], set: set.length > 1 ? set : null }); return; }
     var ds = job.designs || [], d = ds[ds.length - 1];
     if (d) {
