@@ -1,4 +1,5 @@
-/* ix-ads-board-v1.0.32.css (12 Dec 2026, Newsletter Manager S1): v1.0.31 plus the block at the end: the "No customer" box with a trash on each ad (Jeff, 12 Dec). */
+/* ix-ads-board-v1.0.33.css (13 Dec 2026, Ad Maker Build S15): v1.0.32 plus the block at the end: the Ads available note inside a card, within its margins (Jeff, 13 Dec). */
+/* was: ix-ads-board-v1.0.32.css (12 Dec 2026, Newsletter Manager S1): v1.0.31 plus the block at the end: the "No customer" box with a trash on each ad (Jeff, 12 Dec). */
 /* was: ix-ads-board-v1.0.31.css (11 Dec 2026, Ad Maker Build S14b): v1.0.30 plus the block at the end: Remove as current's box keeps its buttons inside the tile, one under the other, full width (Jeff, 11 Dec). */
 /* was: ix-ads-board-v1.0.30.css (5 Dec 2026, Ad Maker Build S13): v1.0.29 plus the block at the end: a button that darkens on hover turns its words white, so Finish this ad stays readable (Jeff, 5 Dec). */
 /* was: ix-ads-board-v1.0.29.css (5 Dec 2026, Ad Maker Build S13 · Test T3): v1.0.28 plus the block at the end: the line under a pending card's buttons keeps a two-line height, so button rows line up across cards. */
@@ -542,3 +543,8 @@ section.publisher-wrapper .side-inbxify .ps-ad-acts button.ix-btn.ix-btn--second
 .ps-ad-otrash:hover{color:var(--ps-ink);background:var(--ps-paper)}
 .ps-ad-otrash:disabled{opacity:.4;cursor:default}
 .ps-ad-box.b-orph .ps-ad-tbbox{margin:0 16px 12px}
+
+/* v1.0.33 · Ads available (rule 7): a boxed note between the picture and the words, inside the card margins */
+.ps-ad-avail{margin:12px 0 0;padding:8px 12px;border:1px solid var(--ps-blue-line);border-radius:4px;background:var(--ps-blue-pale);font-size:var(--ix-fs-12-5);color:var(--ps-ink-2);line-height:1.45}
+.ps-ad-avail b{display:block;color:var(--ps-ink);font-size:var(--ix-fs-12-5)}
+.ps-ad-avail .ln{display:block;color:var(--ps-muted);font-size:var(--ix-fs-12)}

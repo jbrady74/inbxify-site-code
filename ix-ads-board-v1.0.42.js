@@ -1,4 +1,9 @@
-// ix-ads-board-v1.0.41.js
+// ix-ads-board-v1.0.42.js
+// v1.0.42 (13 Dec 2026, Ad Maker Build S15) = v1.0.41 plus, with CSS v1.0.33: the Ads available box sits inside the card's
+//   own margins (its own class, .ps-ad-avail: a boxed note, not the request band's edge-to-edge strip, which ran past the
+//   card's padding and left a tall empty foot; Jeff, 13 Dec). And the card shows the most recently APPROVED ad (by the
+//   decision's date, then the day it was made): v1.0.41 sorted on a field the board rows lack, so ZZZ Delete Me showed
+//   BA-013 (approved 5 Dec) over B2 (approved 13 Dec).
 // v1.0.41 (13 Dec 2026, Ad Maker Build S15 · Ad Job Model rule 7) = v1.0.40 plus, CSS stays v1.0.32: ADS AVAILABLE. A shape
 //   with approved ads and none running no longer reads "Nothing running yet": its Current versions card shows the newest
 //   approved ad with Make current (the button Other versions already had), headed by a band "Ads available · {n}
@@ -356,7 +361,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.41', CSS_VERSION = '1.0.32', FILE = 'ix-ads-board-v' + VERSION + '.js';
+  var VERSION = '1.0.42', CSS_VERSION = '1.0.33', FILE = 'ix-ads-board-v' + VERSION + '.js';
   var SH = ['banner', 'sidebar', 'splash', 'text'];                        // HC-P-PP8-8
   var MAKES = { banner: 1, sidebar: 1, splash: 1, text: 1 };   // v1.0.17 · HC-P-AMS7-2: the shapes Ad Maker makes
   var SHN = { banner: 'Banner', sidebar: 'Sidebar', splash: 'Splash', text: 'Text ad' };
@@ -893,9 +898,9 @@
       var tool = !!MAKES[sh];   // v1.0.17
       var empty = function (line, actHtml) { return '<div class="ps-ad-shp four noad' + (S.flash[c.id + '|' + sh] ? ' flash' : '') + '" id="shp-' + esc(c.id) + '-' + sh + '"><div class="shead"><span class="sl">' + esc(shp) + '</span><span class="sp"></span></div><div class="vt">&nbsp;</div><div class="ps-ad-stage"><span class="ps-ad-holder">' + esc(line) + '</span></div><div class="ps-ad-meta">' + (actHtml || '&nbsp;') + '</div>' + (!IX && anyReq(c) ? reqBand(c, sh) : '') + '</div>'; };
       if (!sold && !vs.length) return empty(W.notSoldShort);
-      var rdy = vs.filter(function (v) { return v.state === 'ready'; }).sort(function (a, b) { return String(b.createdOn || '').localeCompare(String(a.createdOn || '')); });
+      var rdy = vs.filter(function (v) { return v.state === 'ready'; }).sort(function (a, b) { var ka = ((a.decided || {}).at || a.createdOn || ''), kb = ((b.decided || {}).at || b.createdOn || ''); return String(kb).localeCompare(String(ka)); /* v1.0.42: most recently approved first */ });
       if (!cur && rdy.length) {   // v1.0.41 · rule 7: approved ads, none running
-        var AV = W.avail, band = '<div class="ps-ad-req"><b>' + esc(AV.head) + '</b><span class="ln">' + esc(rdy.length > 1 ? fill(AV.many, { n: rdy.length }) : AV.one) + (rdy.length > 1 ? ' · <button type="button" class="ps-ad-link" data-tab="' + esc(c.id) + '|other">' + esc(fill(AV.all, { n: rdy.length })) + '</button>' : '') + '</span></div>';
+        var AV = W.avail, band = '<div class="ps-ad-avail"><b>' + esc(AV.head) + '</b><span class="ln">' + esc(rdy.length > 1 ? fill(AV.many, { n: rdy.length }) : AV.one) + (rdy.length > 1 ? ' · <button type="button" class="ps-ad-link" data-tab="' + esc(c.id) + '|other">' + esc(fill(AV.all, { n: rdy.length })) + '</button>' : '') + '</span></div>';
         return vCard(c, sh, rdy[0], { four: true }).replace('<div class="ps-ad-meta">', band + '<div class="ps-ad-meta">');
       }
       if (!cur) {   // sold, nothing running: on inbxify's side the card carries Make <shape> (seed ruling 8)
