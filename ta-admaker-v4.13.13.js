@@ -1,4 +1,18 @@
-/* ta-admaker-v4.13.12.js
+/* ta-admaker-v4.13.13.js
+   v4.13.13 (12 Dec 2026, Ad Maker Build S15 · Ad Job Model v1.1 rule 3b, build step 2b) — CSS stays v4.12.25. NEEDS
+     ix-task-list v1.2.2 and ix-sales v1.3.58 or later (POST /jobs/<id>/round). CHANGES ASKED OPEN THE NEXT ROUND.
+     · Start round {n} (the Task list's 01 Changes asked, and the out-job summary in Ad Maker) asks ix-sales for the next
+       round: each proof with changes asked is kept read-only as an earlier round, and a new proof of the same letter and
+       page waits ("making"). Ad Maker opens the job's own Canva design on that page (edited in place, no copy).
+     · Save in a round writes a NEW ADS row for each round page, named "<number> · <client> · Proof A2" (letter plus
+       round), never the round-1 row: A1 is never overwritten. Only the round's pages are marked Send. The job record
+       gets each new ad on its waiting proof; nothing else on the record changes. Approve now or Approve for later in a
+       round records the verdict on the job (POST /jobs/<id>/verdict), so rule 10 and the job's end follow.
+     · Any save: proofs already on the record keep their state. Before, a save turned every proof it did not write into
+       "earlier", an approved one included, so an approved ad could read as an old round.
+     · The fix path (Replaces the {shape} on …) stays only for an ad that was saved and never sent: nothing of it has
+       gone to a client. A sent proof never opens that way (its job is out, so Ad Maker shows the summary and Start round).
+     HARDCODING: HC-P-AMS15-5 the round words (ROUND_WORDS) and the proof name "Proof {letter}{round}".
    v4.13.12 (12 Dec 2026, Ad Maker Build S15) — CSS stays v4.12.25. THE ⓘ TELLS THE TRUTH. Jeff's screenshot: the Ads ⓘ said
      "ix-task-list v1.0.0" (live: v1.2.1) and described the Task list as it was before the job record. The ⓘ now reads the
      Task list's version from the page (IxTaskList.VERSION), NEEDS names today's least versions (ix-sales v1.3.62,
@@ -1770,8 +1784,8 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.13.12', CSS_FILE = 'ta-admaker-v4.12.25.css';
-  var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.62 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.3 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
+  var VERSION = '4.13.13', CSS_FILE = 'ta-admaker-v4.12.25.css';
+  var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.62 or later · ix-task-list v1.2.2 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.3 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
   var ADVICE_BIGGER = 1.25;   // HC-P-SSB8-25
@@ -2544,6 +2558,17 @@
       if (o.designId) { var ds = (j.designs || []).slice(); if (ds.indexOf(o.designId) < 0) { ds.push(o.designId); f.designs = ds; } }
       if (o.what === 'draft' || o.ex) return f;
       var ps;
+      if (o.round) {   // v4.13.13: a round fills its waiting proofs; nothing else on the record changes
+        ps = (j.proofs || []).map(function (p) { return Object.assign({}, p); });
+        (o.rows || []).forEach(function (rw) {
+          var w = ps.filter(function (p) { return p && p.state === 'making' && !p.ad_id && +p.round === +o.round.n && (+p.page === +rw.page || (rw.letter && p.letter === rw.letter)); })[0]
+            || ps.filter(function (p) { return p && p.state === 'making' && !p.ad_id && +p.round === +o.round.n; })[0];
+          if (w) Object.assign(w, { ad_id: rw.id, state: 'sent', page: rw.page || w.page || 0 });
+          else ps.push({ letter: rw.letter || '', ad_id: rw.id, state: 'sent', page: rw.page || 0, round: o.round.n });
+        });
+        f.proofs = ps; if (st === 'approved') f.status = 'out';   // the verdict call ends it, if it ends
+        return f;
+      }
       if (o.fromV) {
         ps = (j.proofs || []).slice(); if (!ps.some(function (p) { return p && p.ad_id === o.fromV.id; })) ps.push({ letter: '', ad_id: o.fromV.id, state: 'sent' });
         f.replaces_ad_id = o.fromV.id; f.kind = 'rebuild';
@@ -2551,12 +2576,22 @@
         var now = (o.rows || []).map(function (rw) { return rw.id; });
         ps = (o.rows || []).map(function (rw, i) { return { letter: o.multi ? PROOF_LETTERS[i] : '', ad_id: rw.id, state: 'sent', page: rw.page || 0 }; })
           .concat((o.held || []).map(function (q) { return { letter: '', ad_id: null, state: 'hold', page: q.n }; }))
-          .concat((j.proofs || []).filter(function (p) { return p && p.ad_id && now.indexOf(p.ad_id) < 0; }).map(function (p) { return Object.assign({}, p, { state: 'earlier' }); }));   // an earlier round's saved proofs stay on the record
+          .concat((j.proofs || []).filter(function (p) { return p && p.ad_id && now.indexOf(p.ad_id) < 0; }).map(function (p) { return p.state !== 'sent' || p.verdict ? p : Object.assign({}, p, { state: 'earlier' }); }));   // an earlier round's saved proofs stay on the record; v4.13.13: an answered proof keeps its state
         if (o.multi) f.kind = 'proofset'; else if (o.fin) f.kind = 'finished';
       }
       f.proofs = ps;
       if (!j.source) f.source = o.fin ? 'finished upload' : sh === 'text' ? 'text ad tool' : 'made in canva';
       return f;
+    });
+  }
+  function jrRoundVerdict(s, sh, o) {   // v4.13.13: Approve now / for later in a round records the verdict on the job
+    return jrAfterSave(s, sh, o).then(function (job) {
+      if (!job || !o.round || (o.what !== 'current' && o.what !== 'hold')) return job;
+      var ids = (o.rows || []).map(function (r) { return r.id; }).filter(Boolean); if (!ids.length) return job;
+      var cur = o.what === 'current' ? ((o.rows.filter(function (r) { return r.current; })[0] || o.rows[0]).id) : '';
+      if (cur) ids = [cur].concat(ids.filter(function (x) { return x !== cur; }));
+      return jrCall('/jobs/' + encodeURIComponent(job.id) + '/verdict', { method: 'POST', body: { publisher: pagePublisher(), proofs: ids, verdict: 'approved', makeCurrent: !!cur }, label: 'Recording the verdict on ' + job.job_no })
+        .then(function (j) { jrTasks(); return jrKeep(s, sh, j.job); }, function (e) { toast(fillW(JR_WORDS.fail, { why: (e && e.message) || String(e) }), 'err'); return job; });
     });
   }
   function jrBackfillOnce() {   // once per browser and publisher: this browser's held jobs and the In Canva list go to the job record
@@ -5917,6 +5952,45 @@
       render();
     });
   }
+  var ROUND_WORDS = {   // v4.13.13 · HC-P-AMS15-5
+    go: 'Start round {n}', busy: 'Opening round {n} of {no}…', none: '{no} has no proof with changes asked.',
+    noDesign: '{no} has no Canva design on its record, so round {n} cannot open on the proof’s page.',
+    note: '{no} · round {n}. Change {pages} in place. Save makes new proofs; round {prev} stays as it was.'
+  };
+  function tlRound(job) {   // Start round n: ix-sales opens the round, Ad Maker opens the design on the proof's page
+    var c = custById(job.customer_id) || { id: job.customer_id, name: job.customer || '' }, sh = job.shape;
+    var ask = (job.proofs || []).filter(function (p) { return p && p.state === 'sent' && p.changes_at && !p.verdict && p.ad_id; }).map(function (p) { return p.ad_id; });
+    var already = (job.proofs || []).filter(function (p) { return p && p.state === 'making' && !p.ad_id; });
+    if (!ask.length && !already.length) { toast(fillW(ROUND_WORDS.none, { no: job.job_no }), 'err'); return; }
+    var n0 = Math.max.apply(null, [1].concat((job.proofs || []).map(function (p) { return +(p && p.round) || 1; }))) + (already.length ? 0 : 1);
+    toast(fillW(ROUND_WORDS.busy, { n: n0, no: job.job_no }), 'ok');
+    var tab = canvaBlankTab();   // opened on the click, or the browser blocks it
+    var go = function (j0, again) {
+      if (!ask.length) return Promise.resolve(j0);
+      return adsApi('/jobs/' + encodeURIComponent(j0.id) + '/round', { method: 'POST', body: { publisher: pagePublisher(), proofs: ask, version: j0.version }, label: 'Opening round ' + n0 + ' of ' + j0.job_no }).then(function (r) {
+        if (r.status === 409 && !again) return jrCall('/jobs/' + encodeURIComponent(j0.id), { label: 'Reading ' + j0.job_no }).then(function (g) { return go(g.job, true); });
+        if (!r.ok || !r.json || !r.json.job) throw new Error((r.json && r.json.error) || ('ix-sales answered HTTP ' + r.status));
+        return r.json.job;
+      });
+    };
+    go(job, false).then(function (jb) {
+      jrTasks();
+      var n = Math.max.apply(null, [1].concat((jb.proofs || []).map(function (p) { return +(p && p.round) || 1; })));
+      var mk = (jb.proofs || []).filter(function (p) { return p && p.state === 'making' && !p.ad_id && +p.round === n; });
+      var src = (jb.proofs || []).filter(function (p) { return p && mk.some(function (m) { return m.from_ad === p.ad_id; }); })[0] || {};
+      var vs = boardVersions(c.id, sh), v = vs.filter(function (x) { return x.id === src.ad_id; })[0] || { id: src.ad_id, name: '' };
+      var row0 = (S.ads || []).filter(function (it) { return it.id === src.ad_id; })[0], ds = jb.designs || [], design = canvaDesignOf(v.recipe || (row0 && row0.fieldData && row0.fieldData['reformat-recipe'])) || ds[ds.length - 1] || '';
+      if (!design) { try { tab.close(); } catch (e) {} toast(fillW(ROUND_WORDS.noDesign, { no: jb.job_no, n: n }), 'err'); return; }
+      var base = String(adNameNow(v.id, v.name) || '').replace(/ · Proof [A-D]\d*$/, '') || adName(c, sh);
+      var round = { jobId: jb.id, no: jb.job_no, n: n, prev: n - 1, base: base, pages: mk.map(function (m) { return { page: +m.page || 1, letter: m.letter || '', from: m.from_ad }; }) };
+      A.tab = 'maker'; adsShowTab();
+      var it = { kind: 'needed', id: 'round-' + jb.id + '-' + n, custId: c.id, shape: sh, title: c.name, what: shapeLabel(sh), m: jb.job_no + ' · round ' + n, q: '', coming: false };
+      setTimeout(function () { if (!mount()) { try { tab.close(); } catch (e) {} return; } openJob(it, function () {
+        S.shape = sh; S.mode = 'canva'; S.jobNos = {}; S.jobNos[sh] = jb.job_no; jrKeep(S, sh, jb);
+        canvaEditAgain(v, { designId: design, shape: sh, page: round.pages[0].page, jobNo: jb.job_no }, { round: round, tab: tab });
+      }); }, 0);
+    }).catch(function (e) { try { tab.close(); } catch (x) {} toast(fillW(JR_WORDS.fail, { why: (e && e.message) || String(e) }), 'err'); });
+  }
   function jobLock(s) {   // the record says out or ended: show what it holds, not the work steps
     if (!s || !s.shape || (s.saving && s.saving.done)) return null;
     var job = s.jobRecs && s.jobRecs[s.shape];
@@ -5942,7 +6016,8 @@
     h += '<div class="am-card am-sum">';
     Object.keys(rows).forEach(function (k) { if (rows[k].length) h += '<div class="am-sumrow"><b style="min-width:220px;display:inline-block">' + esc(LOCK_WORDS.rows[k]) + '</b> ' + esc((k === 'held' || k === 'ideas' ? (rows[k].length > 1 ? 'pages ' : 'page ') : '') + rows[k].join(', ')) + '</div>'; });
     h += '<div class="am-note" style="margin-top:10px">' + esc(out ? LOCK_WORDS.outNote : LOCK_WORDS.endNote) + '</div></div>';
-    shell(h, barHTML(esc(fillW(out ? LOCK_WORDS.outHead : LOCK_WORDS.endHead, { no: job.job_no || '' })), btn('again', LOCK_WORDS.close, 'primary')), { right: '' });
+    var rbtn = out && rows.changes.length ? btn('roundGo', fillW(ROUND_WORDS.go, { n: round + 1 }), 'primary') : '';   // v4.13.13
+    shell(h, barHTML(esc(fillW(out ? LOCK_WORDS.outHead : LOCK_WORDS.endHead, { no: job.job_no || '' })), rbtn + btn('again', LOCK_WORDS.close, rbtn ? '' : 'primary')), { right: '' });
   }
 
   // ── v4.13.9 · is a saved proof live? (the Ads board's last read) ──
@@ -6514,7 +6589,8 @@
       .then(function (pages) {
         var old = {}, again = (cv.pages || []).length === pages.length; (cv.pages || []).forEach(function (q) { old[q.n] = q.send; });   // v4.13.0: a different page count starts Send and Hold again
         var fix = !!cv.fromVersion, want = fix ? (pages.some(function (q) { return q.n === cv.fixPage; }) ? cv.fixPage : pages[0].n) : 0;   // v4.12.78: the first ad page
-        pages.forEach(function (q, i) { q.send = fix ? q.n === want : (again && old[q.n] != null ? old[q.n] : i < PROOF_MAX); });
+        var rnd = cv.round ? cv.round.pages.map(function (x) { return +x.page; }) : null;   // v4.13.13: a round sends its own pages
+        pages.forEach(function (q, i) { q.send = rnd ? (again && old[q.n] != null ? old[q.n] : rnd.indexOf(q.n) >= 0) : fix ? q.n === want : (again && old[q.n] != null ? old[q.n] : i < PROOF_MAX); });
         var was = cv.pages && !again && S.screen === 'check';
         cv.pages = pages; cv.pagesInDesign = Math.max(pages.length, (+cv.job.pages || pages.length) - (+(cv.job.wordsPage || 0)));
         if (cv.runPage && !pages.some(function (q) { return q.n === cv.runPage && q.send; })) cv.runPage = 0;
@@ -6743,6 +6819,7 @@
     if (cv.what !== 'draft' && !cv.existing && !cv.fromVersion && !jobNoOf(S, sh)) { jobNoGet(sh).then(canvaSave, function (e) { toast(fillW(JOB_WORDS.fail, { why: (e && e.message) || String(e) }), 'err'); }); return; }   // v4.12.63: the name needs the number
     var what = cv.what, ex = cv.existing || null, fromV = cv.fromVersion || null, low = shapeLabel(sh).toLowerCase(), pub = pagePublisher();
     if (what === 'draft') { canvaKeepDraft(); return; }
+    var rnd = !ex && cv.round ? cv.round : null;   // v4.13.13
     var sendPages = ex ? (ex.set ? cvSend() : []) : cvSend(), multi = !fromV && sendPages.length > 1;   // v4.12.74: a saved proof set sends its proofs marked Send
     if (!ex && fromV && sendPages.length) cv.blob = sendPages[0].blob;   // a fix: the page picked to replace it
     if (!ex && !cv.blob && !sendPages.length && !(finMode() && cv.img && cv.fin && cv.fin.link)) return;   // v4.12.80: a linked picture has no blob; Uploadcare fetches it
@@ -6787,6 +6864,13 @@
         });
     }
     if (ex) { if (ex.set) sendPages.forEach(function (q) { rowOf(q.name, q.adId, q.picture || '', q.n); }); else rowOf(ex.name, ex.adId, ex.picture || ''); }   // v4.12.74: a set
+    else if (rnd) {   // v4.13.13: each round page is a NEW ADS row, "… · Proof A2"; the earlier round's row is never touched
+      var used = {}; rnd.pages.forEach(function (x) { used[x.letter] = 1; });
+      sendPages.forEach(function (pg, i) {
+        var rp = rnd.pages.filter(function (x) { return +x.page === pg.n; })[0], L = rp ? rp.letter : (PROOF_LETTERS.filter(function (x) { return !used[x]; })[0] || String(i + 1)); used[L] = 1;
+        chain = chain.then(function () { return writeNew(rnd.base + ' · Proof ' + L + rnd.n, pg.blob, i + 1, pg.n).then(function (row) { row.letter = L; return row; }); });
+      });
+    }
     else if (fromV) {   // a fix goes into the same ADS row: the picture is replaced, the approval goes back to Pending (ruled 5 Nov)
       var page0 = sendPages.length ? sendPages[0].n : 0, recipe0 = canvaRecipe(cv, page0), up0 = null, media0 = null, fname0 = fileName(c, sh, 1), label0 = shapeLabel(sh) + ' · ' + base;
       chain = run(step(label0 + ': uploading the PNG from Canva', 'Uploadcare'), upload(cv.blob, fname0)).then(function (u) { up0 = u; })
@@ -6836,7 +6920,7 @@
       return p.then(function () { if (list.length) S.req = null; });
     });
     var me = S, held = ex ? [] : cvPages().filter(function (q) { return !q.send; });   // v4.13.0: the job record follows the Save
-    chain.then(function () { S.saving.done = true; linkMedia(S.saving.rows); render(); jrAfterSave(me, sh, { rows: rows, what: what, ex: !!ex, fromV: fromV, multi: multi, held: fromV ? [] : held, fin: finMode(), designId: designId }); return loadAds(); }).then(function () { render(); if (window.IxAdsTab) IxAdsTab.refresh(); })
+    chain.then(function () { S.saving.done = true; linkMedia(S.saving.rows); render(); (rnd ? jrRoundVerdict : jrAfterSave)(me, sh, { rows: rows, what: what, ex: !!ex, fromV: fromV, multi: multi, held: fromV || rnd ? [] : held, fin: finMode(), designId: designId, round: rnd }); return loadAds(); }).then(function () { render(); if (window.IxAdsTab) IxAdsTab.refresh(); })
       .catch(function (e) { S.saving.err = (e && e.message) || String(e); render(); if (S.saving.rows.length) { loadAds().then(render); if (window.IxAdsTab) IxAdsTab.refresh(); } });
   }
   // ══════════════════════════════════════════════════════════════
@@ -7207,20 +7291,21 @@
     var c = cust(), cv = S.canva || (S.canva = {}); if (cv.busy) return;
     o = o || {};
     var tab = o.noTab ? null : (o.tab || canvaBlankTab());   // v4.11.2 · v4.12.87: a tab opened on the click
-    cv.busy = true; cv.err = ''; cv.existing = null; cv.what = null; cv.fromVersion = null; cv.copyNote = ''; cv.backNote = o.note || ''; cv.quiet = !!o.noTab; cv.resumed = !!o.noTab;   // v4.12.71 · v4.12.87: resumed shows the reminder on Check: Finish this ad is no trip to Canva
+    cv.busy = true; cv.err = ''; cv.existing = null; cv.what = null; cv.fromVersion = null; cv.round = o.round || null; cv.copyNote = ''; cv.backNote = o.note || ''; cv.quiet = !!o.noTab; cv.resumed = !!o.noTab;   // v4.12.71 · v4.12.87: resumed shows the reminder on Check: Finish this ad is no trip to Canva
     var me = S; S.mode = 'canva'; S.shape = rec.shape || S.shape || 'banner'; S.screen = 'canva'; render();
-    var cpy = o.seed ? null : ((A.drafts && A.drafts.list) || []).filter(function (x) { return x.copiedFrom && x.copiedFrom === rec.designId; })[0];   // v4.13.10: New job from this always makes a fresh copy   // v4.12.101: a copy of this approved ad is already in Canva: open it again, make no other
+    var cpy = o.seed || o.round ? null : ((A.drafts && A.drafts.list) || []).filter(function (x) { return x.copiedFrom && x.copiedFrom === rec.designId; })[0];   // v4.13.10: New job from this always makes a fresh copy   // v4.12.101: a copy of this approved ad is already in Canva: open it again, make no other
     if (cpy) rec = Object.assign({}, rec, { designId: cpy.designId, jobNo: cpy.jobNo || rec.jobNo });
     var dr = ((A.drafts && A.drafts.list) || []).filter(function (x) { return x.designId === rec.designId; })[0] || {};   // v4.12.70: the In Canva record knows the design's number
-    var frozen = o.seed || versionApproved(v, S.shape), had = frozen ? '' : (rec.jobNo || jobNoOfName(v && adNameNow(v.id, v.name)) || jobNoOfName(rec.title) || dr.jobNo || jobNoOfName(dr.title));   // v4.12.63: a fix keeps its number; an approved ad's copy is a new job
+    var frozen = o.round ? false : (o.seed || versionApproved(v, S.shape)), had = frozen ? '' : (rec.jobNo || jobNoOfName(v && adNameNow(v.id, v.name)) || jobNoOfName(rec.title) || dr.jobNo || jobNoOfName(dr.title));   // v4.12.63: a fix keeps its number; an approved ad's copy is a new job
     S.jobNos = S.jobNos || {}; if (had) S.jobNos[S.shape] = had;
     (had ? Promise.resolve(had) : jobNoGet(S.shape)).then(function (no) {
       return canvaApi('/job/from-design', { method: 'POST', body: { designId: rec.designId, shape: S.shape, customer: { id: c.id, name: c.name }, taUrl: location.origin + location.pathname + '#ads', copy: frozen, jobNo: no } }); })
       .then(function (j) { if (j.job && JOB_RE.test(j.job.jobNo || '')) { me.jobNos = me.jobNos || {}; me.jobNos[me.shape] = j.job.jobNo; }   // v4.12.70: ix-canva answers the number the design carries
         cv.busy = false; cv.job = j.job; cv.editUrl = j.editUrl; cv.img = null; cv.blob = null; cv.pages = null; cv.seenExport = null; cv.copied = !!j.copied;
-        cv.fromVersion = (v && v.id && (!j.copied || !frozen)) ? { id: v.id, name: v.name || '', shape: S.shape } : null;   // v4.12.60: a copy made for a sister page's approval still fixes this one
+        cv.fromVersion = (!o.round && v && v.id && (!j.copied || !frozen)) ? { id: v.id, name: v.name || '', shape: S.shape } : null;   // v4.12.60: a copy made for a sister page's approval still fixes this one
         cv.fixPage = cv.fromVersion ? (+rec.page || 1) : 0;   // v4.12.56: a fix uses the proof's own page
         cv.copyNote = j.copied ? (frozen || !cv.fromVersion ? SAVE_WORDS.copy : fillW(SAVE_WORDS.copySister, { name: cv.fromVersion.name })) : '';
+        if (o.round) cv.copyNote = fillW(ROUND_WORDS.note, { no: o.round.no, n: o.round.n, prev: o.round.prev, pages: andList(o.round.pages.map(function (x) { return 'page ' + x.page + ' (Proof ' + x.letter + ')'; })) });   // v4.13.13
         if (o.seed && me.seedFrom) cv.copyNote = fillW(LOCK_WORDS.seedNote, { from: me.seedFrom.label, fromNo: me.seedFrom.no || 'the ad', no: (me.jobNos || {})[me.shape] || 'a new number' });   // v4.13.10   // v4.12.61: a line on Canva and Check, not a toast
         render();
         if (o.noTab) { canvaFetch(); return; }   // Finish this ad: bring the picture back without opening Canva
@@ -7529,9 +7614,9 @@
     if (!A.tlHost) { A.tlHost = document.createElement('div'); A.tlHost.id = 'ta-ads-tasks'; }
     if (A.tlHost.parentNode !== slot) slot.appendChild(A.tlHost);
     if (A.tasks && A.tlHost.childNodes.length) return;
-    if (!window.IxTaskList) { A.tlHost.innerHTML = '<div class="am-err">ix-task-list is not on the page. Add ix-task-list v1.2.1 (JS and CSS) to the TITLES-ADMIN loader lists.</div>'; return; }
+    if (!window.IxTaskList) { A.tlHost.innerHTML = '<div class="am-err">ix-task-list is not on the page. Add ix-task-list v1.2.2 (JS and CSS) to the TITLES-ADMIN loader lists.</div>'; return; }
     var pub = adsPublisher(); if (!pub.id) { A.tlHost.innerHTML = '<div class="am-err">This page names no publisher (TA_CONFIG.publisherId or #title-admin-id data-pub), so the Task list cannot be read.</div>'; return; }
-    A.tasks = IxTaskList.mount(A.tlHost, { api: adsApi, publisher: pub.id, who: function () { return (A.contact && A.contact.person) || ''; }, onStart: tlStart, onFinish: tlFinish, adsFor: tlAdsFor,
+    A.tasks = IxTaskList.mount(A.tlHost, { api: adsApi, publisher: pub.id, who: function () { return (A.contact && A.contact.person) || ''; }, onStart: tlStart, onFinish: tlFinish, onRound: tlRound, adsFor: tlAdsFor,
       onChanged: function () { boardReread(); if (A.draftCusts) adsDraftsLoad(A.draftCusts); }, toast: function (m, k) { toast(m, k === 'err' ? 'err' : 'ok'); } });
   }
   function boardVersions(cid, sh) {   // the Ads board's versions of one client and shape (id, name, picture, state)
@@ -8344,6 +8429,7 @@
       case 'txaPic': txaAddPic(); break;
       case 'txaUnpaste': S.txa.pasted.splice(+t.getAttribute('data-v'), 1); render(); break;
       case 'doFix': doFix(); break;
+      case 'roundGo': { var lk0 = jobLock(S); if (lk0) { var jr0 = lk0.job, me0 = S; doClose(me0, true); tlRound(jr0); } } break;   // v4.13.13
       case 'again': doClose(S, true); canvaPollStop(); loadNeeds().then(render); loadAds().then(render); loadMedia().then(render); loadPeople().then(render); if (window.IxAdsTab) IxAdsTab.refresh(); A.tab = 'all'; A.page = 'tabs'; adsRender(); break;   // v4.12.1: back to the All ads tab   // v2.8.0: the saved job closes; the lists reload
     }
   }
