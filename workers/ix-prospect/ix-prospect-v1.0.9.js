@@ -1,4 +1,11 @@
-// ix-prospect-v1.0.8.js
+// ix-prospect-v1.0.9.js
+// v1.0.9 (12 Dec 2026, Quill Prospecting S2): A PROSPECT'S FOOTPRINT.
+//   Jeff, 12 Dec: Prospects is the starting point — open Bergen Neighbors Media and work inside it: its footprint, its
+//   scenarios, its titles. Each publisher now remembers one footprint group. New table prospect_footprints
+//   (ix-prospect-schema-v1.0.5.sql); the publisher list carries footprintId.
+//   · POST /vl/prospects/publishers/<id>/footprint   { groupId }  ('' clears) -> { publisher }
+//   Deleting a publisher also drops its footprint row. Its group and scenarios stay.
+//
 // ============================================================
 // INBXIFY — ix-prospect: Quill Prospecting's store (Vendor lists, Zip groups, Scenarios, Prospects).
 //
@@ -118,7 +125,7 @@
 //   HARDCODING (provisional): HC-P-QPR1-1 the allowed origin default; HC-P-QPR1-2 the 25% pre-hygiene cut default;
 //   HC-P-QPR1-3 the 2,000-rows-per-call and 20-rows-per-statement limits (D1's 100 bound values per statement).
 
-const VERSION = '1.0.8';
+const VERSION = '1.0.9';
 const MAX_ROWS_PER_CALL = 2000;   // HC-P-QPR1-3
 const ROWS_PER_STMT = 20;         // HC-P-QPR1-3 (4 values a row; D1 allows 100 per statement)
 
@@ -402,13 +409,13 @@ async function deleteGroup(db, id) {
 // ---- prospects (v1.0.7) ------------------------------------------------------------------------------------------
 
 function newId(prefix) { return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
-function pubOut(r) { return { id: r.id, name: r.name, website: r.website || '', notes: r.notes || '', created: r.created_at, titles: [] }; }
+function pubOut(r) { return { id: r.id, name: r.name, website: r.website || '', notes: r.notes || '', footprintId: r.footprint_id || '', created: r.created_at, titles: [] }; }
 function titleOut(r) { return { id: r.id, publisherId: r.publisher_id, name: r.name, groupId: r.group_id || '', notes: r.notes || '', created: r.created_at }; }
 
 async function prospects(db, M, p, request, who) {
   const kind = p[2], id = p[3], verb = p[4];
   if (!kind && M === 'GET') {
-    const pubs = (await db.prepare('SELECT * FROM prospect_publishers ORDER BY name COLLATE NOCASE').all()).results || [];
+    const pubs = (await db.prepare('SELECT p.*, f.group_id AS footprint_id FROM prospect_publishers p LEFT JOIN prospect_footprints f ON f.publisher_id = p.id ORDER BY p.name COLLATE NOCASE').all()).results || [];
     const titles = (await db.prepare('SELECT * FROM prospect_titles ORDER BY name COLLATE NOCASE').all()).results || [];
     const by = {}; const list = pubs.map(r => (by[r.id] = pubOut(r)));
     titles.forEach(t => { if (by[t.publisher_id]) by[t.publisher_id].titles.push(titleOut(t)); });
@@ -433,10 +440,20 @@ async function prospects(db, M, p, request, who) {
       const name = b.name == null ? cur.name : str(b.name, 120); if (!name) throw httpErr(400, 'Name the publisher.');
       await db.prepare('UPDATE prospect_publishers SET name = ?, website = ?, notes = ? WHERE id = ?')
         .bind(name, b.website == null ? cur.website : str(b.website, 300), b.notes == null ? cur.notes : str(b.notes, 2000), id).run();
-      return { ok: true, publisher: pubOut(await db.prepare('SELECT * FROM prospect_publishers WHERE id = ?').bind(id).first()) };
+      return { ok: true, publisher: pubOut(await db.prepare('SELECT p.*, f.group_id AS footprint_id FROM prospect_publishers p LEFT JOIN prospect_footprints f ON f.publisher_id = p.id WHERE p.id = ?').bind(id).first()) };
+    }
+    if (verb === 'footprint') {                                                                        // v1.0.9
+      const g = str(b.groupId, 60);
+      if (g) {
+        if (!(await db.prepare('SELECT id FROM zip_groups WHERE id = ?').bind(g).first())) throw httpErr(400, 'That group is not there.');
+        await db.prepare('INSERT INTO prospect_footprints (publisher_id, group_id, updated_at) VALUES (?, ?, ?) ON CONFLICT(publisher_id) DO UPDATE SET group_id = excluded.group_id, updated_at = excluded.updated_at').bind(id, g, now).run();
+      } else await db.prepare('DELETE FROM prospect_footprints WHERE publisher_id = ?').bind(id).run();
+      const r = await db.prepare('SELECT p.*, f.group_id AS footprint_id FROM prospect_publishers p LEFT JOIN prospect_footprints f ON f.publisher_id = p.id WHERE p.id = ?').bind(id).first();
+      if ((r.footprint_id || '') !== g) throw httpErr(500, 'The footprint was not saved.');
+      return { ok: true, publisher: pubOut(r) };
     }
     if (verb === 'delete') {
-      await db.batch([db.prepare('DELETE FROM prospect_titles WHERE publisher_id = ?').bind(id), db.prepare('DELETE FROM prospect_publishers WHERE id = ?').bind(id)]);
+      await db.batch([db.prepare('DELETE FROM prospect_titles WHERE publisher_id = ?').bind(id), db.prepare('DELETE FROM prospect_footprints WHERE publisher_id = ?').bind(id), db.prepare('DELETE FROM prospect_publishers WHERE id = ?').bind(id)]);
       return { ok: true, deleted: id };
     }
   }

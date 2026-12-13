@@ -1,4 +1,18 @@
-// quill-prospecting-v1.0.15.js
+// quill-prospecting-v1.0.16.js
+// v1.0.16 (12 Dec 2026, Quill Prospecting S2) — PROSPECTS FIRST; WORK INSIDE A PROSPECT.
+//   Jeff, 12 Dec (voice): "let's bring prospects to be the tab number 1 … that's the starting point … I'm going after
+//   Bergen Neighbors Media, and now I want to work inside that prospect to create scenarios." Needs ix-prospect v1.0.9.
+//   · Tabs: Prospects, Vendor lists, Find zips, Groups. The Scenarios tab is gone; Prospects opens first.
+//   · The Prospects list: Publisher, Footprint, Email avails (the footprint's), Scenarios, Titles, ⋯, chevron.
+//     Clicking a publisher opens its page.
+//   · A prospect's page: ← All prospects, the name and website, then three steps —
+//     1 Footprint: the group holding the publisher's zips (select, gold when changed, Save / Cancel; stored on the
+//       publisher). No group yet → a link to Find zips.
+//     2 Scenarios: the scenario rows for that footprint, as before (tiles, tick table, Save / Discard per scenario).
+//     3 Titles: the titles and their linked groups, as before.
+//   · Leaving the page, or changing the footprint, waits while a scenario has unsaved changes.
+//   Next (not built): "Use this scenario" makes the titles from a scenario's newsletters.
+//
 // v1.0.15 (8 Dec 2026, Quill Prospecting S1) — SCENARIO LETTERS.
 //   Jeff, 8 Dec: "we need eyebrows SCENARIO A, SCENARIO B for order since we allow custom names". Each scenario row
 //   has a small caps label above its name: Scenario A, B, C … in list order (oldest first, new ones last), then AA,
@@ -183,7 +197,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.15.js', VERSION = '1.0.15';
+  var FILE = 'quill-prospecting-v1.0.16.js', VERSION = '1.0.16';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -199,7 +213,7 @@
     noGroups: 'No groups yet. Tick zips in Find zips and save them as a group.'
   };
 
-  var S = { el: null, api: null, sub: 'lists', meta: { vendors: [], audiences: [], preCut: 0.25 }, lists: [], groups: [], rows: {}, scens: [], scGroup: '', scW: {}, scOpen: {}, scNewKeys: [], scSeq: 0, scRen: '', pubs: [], openPub: '', openTitle: '', pAdd: false, pEdit: '', tAdd: '', tEdit: '', tg: {}, fv: {},
+  var S = { el: null, api: null, sub: 'prospects', fpStage: null, meta: { vendors: [], audiences: [], preCut: 0.25 }, lists: [], groups: [], rows: {}, scens: [], scGroup: '', scW: {}, scOpen: {}, scNewKeys: [], scSeq: 0, scRen: '', pubs: [], openPub: '', openTitle: '', pAdd: false, pEdit: '', tAdd: '', tEdit: '', tg: {}, fv: {},
     openList: '', openGroup: '', openTowns: {}, rt: {}, flash: {}, gq: {}, menu: '', sugg: [], loading: false, error: '', note: '', noteBad: false,
     F: { list: '', q: '', page: 0, picked: {}, shown: [], byList: {}, restored: {}, only: false } };
   var IMP = null;
@@ -269,11 +283,10 @@
     panel.innerHTML =
       '<div class="ps-titlerow"><h1>' + esc(W.title) + '</h1>' + infoBadge() + '<span class="sp"></span></div>' +
       '<div class="qpf-tabs" role="tablist">' +
+        '<button type="button" class="qpf-tab" data-sub="prospects">Prospects</button>' +
         '<button type="button" class="qpf-tab" data-sub="lists">Vendor lists</button>' +
         '<button type="button" class="qpf-tab" data-sub="find">Find zips</button>' +
         '<button type="button" class="qpf-tab" data-sub="groups">Groups</button>' +
-        '<button type="button" class="qpf-tab" data-sub="scenarios">Scenarios</button>' +
-        '<button type="button" class="qpf-tab" data-sub="prospects">Prospects</button>' +
       '</div>' +
       '<div class="qpf-status" id="qpr-status"></div>' +
       '<div id="qpr-view"></div>' +
@@ -282,7 +295,7 @@
     panel.addEventListener('change', onChange);
     panel.addEventListener('input', onInput);
     wireImp();
-    showSub('lists');
+    showSub('prospects');
     load();
   }
 
@@ -305,7 +318,7 @@
         { name: 'ix-prospect POST /vl/lists …/rows …/done', note: 'upload: the list, its rows 2,000 at a time, then the totals' },
         { name: 'ix-members /whoami', note: 'ix-prospect checks the login is staff' } ],
       heading: 'Pathways',
-      companions: 'quill-prospecting-v1.0.11.css · ix-prospect v1.0.8 · quill-home v2.0.5 · quill-performance-v1.2.0.css (tabs, table) · ps-shell-v1.0.3.css · ix-info v1.0.2'
+      companions: 'quill-prospecting-v1.0.11.css · ix-prospect v1.0.9 · quill-home v2.0.5 · quill-performance-v1.2.0.css (tabs, table) · ps-shell-v1.0.3.css · ix-info v1.0.2'
     });
   }
 
@@ -325,7 +338,6 @@
   function paintView() {
     var v = $('qpr-view'); if (!v) return;
     if (S.sub === 'prospects') { v.innerHTML = vProspects(); return; }
-    if (S.sub === 'scenarios') { v.innerHTML = vScenarios(); return; }                               // v1.0.12                               // v1.0.11
     if (S.sub === 'groups') { v.innerHTML = vGroups(); if (S.openGroup) drawSugg(); return; }   // v1.0.8
     if (S.sub === 'find') { drawFind(); return; }
     v.innerHTML = vLists();
@@ -608,23 +620,31 @@
     return '<input class="qpr-in qpr-fin' + (v !== orig ? ' set' : '') + '" id="' + id + '" value="' + esc(v) + '" placeholder="' + esc(ph) + '">';
   }
   function clearFv(ids) { ids.forEach(function (k) { delete S.fv[k]; }); }
+  function fpGroup(P) { return P && P.footprintId ? groupById(P.footprintId) : null; }
   function vProspects() {
+    var OP = S.openPub && pubById(S.openPub); if (OP) return vProspect(OP);                          // v1.0.16
     var addRow = S.pAdd ? '<tr class="qpf-r qpr-form"><td>' + fin('qpr-npname', '', 'Publisher name') + '</td><td>' + fin('qpr-npweb', '', 'Website (optional)') + '</td>' +
       '<td colspan="5" class="qpr-formacts"><button type="button" class="qpf-btn" data-p-save>Save</button><a class="qpr-lk" data-p-cx>Cancel</a></td></tr>' : '';
     var body = S.pubs.map(function (P) {
-      var op = S.openPub === P.id, ta = 0, tact = 0;
-      P.titles.forEach(function (T) { var g = groupTotals(T.groupId); if (g) { ta += g.a; tact += g.act; } });
+      var G = fpGroup(P), nsc = P.footprintId ? S.scens.filter(function (x) { return x.groupId === P.footprintId; }).length : 0;
       var editing = S.pEdit === P.id;
-      var row = '<tr class="qpf-r' + (op ? ' op' : '') + '" data-pub="' + esc(P.id) + '">' +
+      return '<tr class="qpf-r" data-pub="' + esc(P.id) + '">' +
         (editing ? '<td>' + fin('qpr-pename', P.name, 'Publisher name') + '</td><td>' + fin('qpr-peweb', P.website, 'Website') + '</td>' +
             '<td colspan="3" class="qpr-formacts"><button type="button" class="qpf-btn" data-pe-save="' + esc(P.id) + '">Save</button><a class="qpr-lk" data-pe-cx>Cancel</a></td>'
-          : '<td class="qpr-b">' + esc(P.name) + '</td><td class="m">' + esc(P.website) + '</td><td class="n">' + P.titles.length + '</td><td class="n qpr-b">' + (P.titles.length ? fmt(ta) : '') + '</td><td class="n qpr-good">' + (P.titles.length ? fmt(tact) : '') + '</td>') +
+          : '<td class="qpr-b">' + esc(P.name) + '</td><td>' + (G ? esc(G.name) : (P.footprintId ? '<span class="qpr-bad">group deleted</span>' : '<span class="m">Not chosen</span>')) + '</td>' +
+            '<td class="n qpr-b">' + (G ? fmt(G.avails) : '') + '</td><td class="n">' + (nsc || '') + '</td><td class="n">' + (P.titles.length || '') + '</td>') +
         '<td class="qpr-mcell"><button type="button" class="qpr-mbtn" data-menu="' + esc(P.id) + '" aria-label="More for this publisher">⋯</button>' +
-          (S.menu === P.id ? '<div class="qpr-menu"><button type="button" data-pedit="' + esc(P.id) + '">Edit name and website</button><button type="button" data-t-add="' + esc(P.id) + '">Add title</button><button type="button" class="red" data-del-pub="' + esc(P.id) + '">Delete publisher</button></div>' : '') +
+          (S.menu === P.id ? '<div class="qpr-menu"><button type="button" data-pedit="' + esc(P.id) + '">Edit name and website</button><button type="button" class="red" data-del-pub="' + esc(P.id) + '">Delete publisher</button></div>' : '') +
         '</td><td class="chev"><i></i></td></tr>';
-      if (!op) return row;
-      var sub = '<tr class="qpf-subh"><td>Title</td><td>Linked group</td><td class="n">Zips</td><td class="n">Email avails</td><td class="n">Actual available</td><td></td><td></td></tr>';
-      sub += P.titles.map(function (T) {
+    }).join('');
+    return '<div class="qpf-tool"><span class="qpf-lab">Publishers you are pursuing. Open one to set its footprint, build scenarios and settle its titles.</span><span class="sp"></span>' +
+      '<button type="button" class="qpf-btn" data-p-add ' + (S.error ? 'disabled' : '') + '>Add publisher</button></div>' +
+      '<div class="qpf-tbl"><table class="qpf-t">' + colg([0, 280, 130, 100, 90, 44, 36]) +
+      '<thead><tr class="qpf-h"><th>Publisher</th><th>Footprint</th><th class="n">Email avails</th><th class="n">Scenarios</th><th class="n">Titles</th><th></th><th class="chev"></th></tr></thead>' +
+      '<tbody>' + addRow + (body || (S.pAdd ? '' : msg(7, S.loading ? W.reading : 'No prospects yet. Use Add publisher.'))) + '</tbody></table></div>';
+  }
+  function titleRows(P) {
+      var sub = P.titles.map(function (T) {
         var staged = S.tg.hasOwnProperty(T.id), gsel = staged ? S.tg[T.id] : T.groupId, g = groupTotals(T.groupId), gone = T.groupId && !g;
         var tOp = S.openTitle === T.id && g, ren = S.tEdit === T.id;
         var r = '<tr class="qpf-sub qpr-trow' + (g ? ' qpr-tgo' : '') + (tOp ? ' op' : '') + '" data-title="' + esc(T.id) + '">' +
@@ -650,26 +670,47 @@
         ? '<tr class="qpf-sub qpr-form"><td>' + fin('qpr-tname', '', 'Title name') + '</td><td class="qpr-gcell"><select class="qpr-sel qpr-tgsel' + (S.fv['qpr-tgroup'] ? ' set' : '') + '" id="qpr-tgroup">' + groupOpts(S.fv['qpr-tgroup'] || '') + '</select></td>' +
           '<td colspan="5" class="qpr-formacts"><button type="button" class="qpf-btn" data-t-save="' + esc(P.id) + '">Save</button><a class="qpr-lk" data-t-cx>Cancel</a></td></tr>'
         : '<tr class="qpf-sub"><td colspan="7"><a class="qpr-lk" data-t-add="' + esc(P.id) + '">+ Add title</a></td></tr>';
-      return row + sub;
-    }).join('');
-    return '<div class="qpf-tool"><span class="qpf-lab">Publishers you are pursuing, their titles, and each title’s avails from a linked group.</span><span class="sp"></span>' +
-      '<button type="button" class="qpf-btn" data-p-add ' + (S.error ? 'disabled' : '') + '>Add publisher</button></div>' +
-      '<div class="qpf-tbl"><table class="qpf-t">' + colg([0, 300, 90, 130, 160, 44, 36]) +
-      '<thead><tr class="qpf-h"><th>Publisher</th><th>Website</th><th class="n">Titles</th><th class="n">Email avails</th><th class="n">Actual available</th><th></th><th class="chev"></th></tr></thead>' +
-      '<tbody>' + addRow + (body || (S.pAdd ? '' : msg(7, S.loading ? W.reading : 'No prospects yet. Use Add publisher.'))) + '</tbody></table></div>';
+      return sub;
+  }
+  function vProspect(P) {                                                                             // v1.0.16
+    var G = fpGroup(P), staged = S.fpStage !== null, sel = staged ? S.fpStage : (P.footprintId || '');
+    var gopts = '<option value="">' + (sel ? 'No footprint' : 'Choose a group') + '</option>' + S.groups.map(function (g) { return '<option value="' + esc(g.id) + '"' + (g.id === sel ? ' selected' : '') + '>' + esc(g.name) + ' · ' + fmt(g.avails) + '</option>'; }).join('');
+    var html = '<div class="qpr-phd"><a class="qpr-lk" data-pback>← All prospects</a><h2>' + esc(P.name) + '</h2>' + (P.website ? '<span class="qpf-lab">' + esc(P.website) + '</span>' : '') + '</div>';
+    html += '<div class="qpr-step1"><b>1</b><span class="qpr-step1t">Footprint</span><select class="qpr-sel' + (staged ? ' set' : '') + '" id="qpr-fp">' + gopts + '</select>' +
+      (staged ? '<button type="button" class="qpf-btn" data-fp-save>Save</button><a class="qpr-lk" data-fp-cx>Cancel</a>'
+              : '<span class="qpf-lab">' + (G ? 'The publisher’s zips: ' + fmt(G.avails) + ' email avails. Change them in <a class="qpr-lk" data-gotogroup="' + esc(G.id) + '">Groups</a>.' : (S.groups.length ? 'Pick the group that holds this publisher’s zips, then Save.' : 'No groups yet: build one in <a class="qpr-lk" data-sub="find">Find zips</a>.')) + '</span>') + '</div>';
+    html += G && !staged ? scenSection(G) : '<div class="qpr-schd off"><b>2</b><span class="qpr-step1t">Scenarios</span><span class="qpf-lab">' + (staged ? 'Save the footprint first.' : 'Choose a footprint first.') + '</span></div>';
+    html += '<div class="qpr-schd"><b>3</b><span class="qpr-step1t">Titles</span><span class="qpf-lab">The titles you will propose, each with the group holding its zips.</span></div>' +
+      '<div class="qpf-tbl qpr-ttbl"><table class="qpf-t">' + colg([0, 300, 90, 130, 160, 44, 36]) +
+      '<thead><tr class="qpf-h"><th>Title</th><th>Linked group</th><th class="n">Zips</th><th class="n">Email avails</th><th class="n">Actual available</th><th></th><th class="chev"></th></tr></thead><tbody>' + titleRows(P) + '</tbody></table></div>';
+    return html;
   }
   function pcall(path, body, done) {
     return call(path, body).then(done, function (e) { note('Nothing was saved: ' + esc((e && e.message) || e), true); });
   }
   function focusSoon(id) { setTimeout(function () { var i = $(id); if (i) i.focus(); }, 0); }
   function prospectsClick(t) {
+    if (t.closest('[data-pback]')) {                                                                  // v1.0.16
+      if (scAnyDirty()) { note('Save or discard the changes in this prospect’s scenarios first.', true); return true; }
+      S.openPub = ''; S.fpStage = null; S.tAdd = ''; paintView(); return true;
+    }
+    if (t.closest('[data-fp-cx]')) { S.fpStage = null; paintView(); return true; }
+    var fps = t.closest('[data-fp-save]'); if (fps) {
+      if (scAnyDirty()) { note('Save or discard the changes in this prospect’s scenarios first.', true); return true; }
+      var fpid = S.openPub; fps.disabled = true; fps.textContent = 'Saving…';
+      pcall('/vl/prospects/publishers/' + fpid + '/footprint', { groupId: S.fpStage }, function (j) {
+        var P = pubById(fpid); P.footprintId = j.publisher.footprintId; S.fpStage = null; S.scOpen = {};
+        var G = fpGroup(P); note(G ? 'Footprint for <b>' + esc(P.name) + '</b>: ' + esc(G.name) + ', ' + fmt(G.avails) + ' email avails.' : 'Footprint cleared.'); paintView();
+      }).then(function () { fps.disabled = false; });
+      return true;
+    }
     if (t.closest('[data-p-add]')) { S.pAdd = true; paintView(); focusSoon('qpr-npname'); return true; }
     if (t.closest('[data-p-cx]')) { clearFv(['qpr-npname', 'qpr-npweb']); S.pAdd = false; paintView(); return true; }
     if (t.closest('[data-p-save]')) {
       var n = $('qpr-npname').value.trim(); if (!n) { $('qpr-npname').focus(); return true; }
       pcall('/vl/prospects/publishers', { name: n, website: $('qpr-npweb').value.trim() }, function (j) {
         j.publisher.titles = []; S.pubs.push(j.publisher); S.pubs.sort(function (a, b) { return a.name.localeCompare(b.name); });
-        clearFv(['qpr-npname', 'qpr-npweb']); S.pAdd = false; S.openPub = j.publisher.id; S.tAdd = j.publisher.id; note('Added <b>' + esc(j.publisher.name) + '</b>. Add its first title below.'); paintView(); focusSoon('qpr-tname');
+        clearFv(['qpr-npname', 'qpr-npweb']); S.pAdd = false; S.openPub = j.publisher.id; S.fpStage = null; note('Added <b>' + esc(j.publisher.name) + '</b>. Choose its footprint.'); paintView(); focusSoon('qpr-fp');
       });
       return true;
     }
@@ -723,7 +764,7 @@
     var dt = t.closest('[data-del-title]'); if (dt) { confirmIn(dt, 'Remove this title? Its group stays.', 'data-del-title-go', dt.getAttribute('data-del-title')); return true; }
     if (t.closest('.qpr-form,select,input')) return true;
     var trw = t.closest('tr[data-title]'); if (trw) { var otid = trw.getAttribute('data-title'); S.openTitle = S.openTitle === otid ? '' : otid; paintView(); return true; }
-    var pr = t.closest('tr[data-pub]'); if (pr) { var opid = pr.getAttribute('data-pub'); S.openPub = S.openPub === opid ? '' : opid; paintView(); return true; }
+    var pr = t.closest('tr[data-pub]'); if (pr && !S.pEdit) { S.openPub = pr.getAttribute('data-pub'); S.fpStage = null; S.scOpen = {}; paintView(); window.scrollTo && window.scrollTo(0, 0); return true; }
     return false;
   }
 
@@ -805,14 +846,10 @@
       '<div class="qpr-scnone">' + (T.none.lines ? '<b>' + T.none.lines + '</b> ' + (T.none.lines === 1 ? 'line is' : 'lines are') + ' in no newsletter: ' + fmt(T.none.a) + ' email avails.' : 'Every line is in a newsletter.') + ' Footprint total ' + fmt(G.avails) + ' email avails.</div></div>';
   }
 
-  function vScenarios() {
-    var G = S.scGroup ? groupById(S.scGroup) : null;
-    var gopts = S.groups.map(function (g) { return '<option value="' + esc(g.id) + '"' + (g.id === S.scGroup ? ' selected' : '') + '>' + esc(g.name) + ' · ' + fmt(g.avails) + '</option>'; }).join('');
-    var html = '<div class="qpr-step1"><b>1</b><span class="qpr-step1t">Footprint</span><select class="qpr-sel' + (S.scGroup ? ' set' : '') + '" id="qpr-scg">' + (S.scGroup ? '' : '<option value="">Choose a group</option>') + gopts + '</select>' +
-      '<span class="qpf-lab">The group whose zips you are splitting into newsletters.</span></div>';
-    if (!G) return html + '<div class="qpr-scmsg">' + (S.groups.length ? 'Choose a footprint group to start.' : 'Save a group first, on Find zips.') + '</div>';
+  function scenSection(G) {                                                // v1.0.16: step 2 on a prospect's page
+    S.scGroup = G.id;
     var lines = scenLines(G), keys = scKeys();
-    html += '<div class="qpr-schd"><b>2</b><span class="qpr-step1t">Scenarios</span><span class="qpf-lab">' + (keys.length ? 'One row per way of splitting the footprint. The tiles are its newsletters; open a row to tick lines in or out.' : 'None yet for this footprint.') + '</span><span class="sp"></span>' +
+    var html = '<div class="qpr-schd"><b>2</b><span class="qpr-step1t">Scenarios</span><span class="qpf-lab">' + (keys.length ? 'Ways of splitting the footprint into newsletters. Open a row to tick lines in or out.' : 'None yet. Add one to split the footprint into newsletters.') + '</span><span class="sp"></span>' +
       (keys.length > 1 ? '<a class="qpr-lk" data-sc-all="1">Open all</a><a class="qpr-lk" data-sc-all="0">Close all</a>' : '') + '</div>';
     html += keys.map(function (k, i) { return scCard(k, G, lines, i); }).join('');
     html += '<div class="qpr-scnew"><button type="button" class="qpf-btn ghost" data-sc-new>+ New scenario</button><span class="qpf-lab">Adds a new scenario below. The ones above stay as they are.</span></div>';
@@ -911,8 +948,8 @@
     var sg = t.closest('[data-sg]'); if (sg) { addFromSugg(+sg.getAttribute('data-sg')); return; }
     var gm = t.closest('[data-grm]'); if (gm) { removePick(gm); return; }
     if (S.menu && !t.closest('.qpr-menu')) { S.menu = ''; paintView(); return; }
+    if (S.sub === 'prospects' && S.openPub && scenariosClick(t)) return;                              // v1.0.16
     if (S.sub === 'prospects' && prospectsClick(t)) return;
-    if (S.sub === 'scenarios' && scenariosClick(t)) return;                                           // v1.0.12                                           // v1.0.11
     var dg = t.closest('[data-del-group]'); if (dg) { delGroup(dg); return; }
     var cp = t.closest('[data-copy]'); if (cp) { copyGroup(cp); return; }
     var pg = t.closest('[data-pg]'); if (pg) { S.F.page += +pg.getAttribute('data-pg'); drawFindRows(); return; }
@@ -940,9 +977,8 @@
     var tgs = t.getAttribute && t.getAttribute('data-tg');                                             // v1.0.11: stage a title's group
     if (tgs) { var T0 = titleById(tgs); if (T0 && t.value !== (T0.groupId || '')) S.tg[tgs] = t.value; else delete S.tg[tgs]; paintView(); return; }
     if (t.id === 'qpr-tgroup') { t.classList.toggle('set', !!t.value); S.fv['qpr-tgroup'] = t.value; return; }
-    if (t.id === 'qpr-scg') {                                                                       // v1.0.13
-      if (S.scGroup && scAnyDirty()) { note('Save or discard the changes in this footprint’s scenarios first.', true); t.value = S.scGroup; return; }
-      S.scGroup = t.value; S.scOpen = {}; S.scRen = ''; var f = scKeys()[0]; if (f) S.scOpen[f] = true; paintView(); return;
+    if (t.id === 'qpr-fp') {                                                                        // v1.0.16: stage the footprint
+      var P0 = pubById(S.openPub); S.fpStage = (P0 && t.value === (P0.footprintId || '')) ? null : t.value; paintView(); return;
     }
     if (t.id === 'qpr-fall') { (S.F.shown || []).forEach(function (r) { togglePick(keyOf(r), t.checked); }); drawFindRows(); }   // togglePick saves
   }
