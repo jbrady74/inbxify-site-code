@@ -1,4 +1,9 @@
-/* ta-admaker-v4.13.13.js
+/* ta-admaker-v4.13.14.js
+   v4.13.14 (13 Dec 2026, Ad Maker Build S15) — CSS stays v4.12.25. A CONTACT FIX NO LONGER STOPS A SAVE. The step that
+     writes the client's contact fixes (Scenario 114: phone, website, online booking link…) still runs and still shows
+     red with Webflow's reason when a field is not kept, but the save goes on: the proofs are sent, the choice is made and
+     the job record is written. Before, one unmapped field (online-booking-link, 13 Dec, BA-019) stopped the save before
+     the email, and the job stayed In Canva with its proofs saved and unsent. Only the Canva and photo saves change.
    v4.13.13 (12 Dec 2026, Ad Maker Build S15 · Ad Job Model v1.1 rule 3b, build step 2b) — CSS stays v4.12.25. NEEDS
      ix-task-list v1.2.2 and ix-sales v1.3.58 or later (POST /jobs/<id>/round). CHANGES ASKED OPEN THE NEXT ROUND.
      · Start round {n} (the Task list's 01 Changes asked, and the out-job summary in Ad Maker) asks ix-sales for the next
@@ -1784,7 +1789,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.13.13', CSS_FILE = 'ta-admaker-v4.12.25.css';
+  var VERSION = '4.13.14', CSS_FILE = 'ta-admaker-v4.12.25.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.62 or later · ix-task-list v1.2.2 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.3 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -6040,6 +6045,7 @@
     return '<div class="am-card am-cvback">' + esc(fillW(job.status === 'out' && rest.length ? LIVE_WORDS.job : LIVE_WORDS.jobDone, { no: job.job_no || '', live: andList(live), who: who, rest: andList(rest) })) + '</div>';
   }
   function step(label, who) { var st = { label: label, who: who, state: 'wait' }; S.saving.steps.push(st); return st; }
+  function runSoft(st, p) { return run(st, p).catch(function (e) { st.label += ' \u00b7 not kept; the save went on'; render(); return null; }); }   // v4.13.14
   function run(st, p) { st.state = 'run'; render(); return p.then(function (v) { st.state = 'done'; render(); return v; }, function (e) { st.state = 'bad'; st.err = (e && e.message) || String(e); render(); throw e; }); }
   function doSave() {   // v4.12.63: the job's numbers first, for the names
     var rs = rowsToSave(); if (!rs.length) return doSaveNow();
@@ -6104,7 +6110,7 @@
       });
     });
     var cw = custWrites();
-    if (cw.what.length) chain = chain.then(function () { return run(step('Saving the ' + cw.what.join(', ') + ' to the customer', 'Scenario 114'), write114(cw.fd, 'save')); });
+    if (cw.what.length) chain = chain.then(function () { return runSoft(step('Saving the ' + cw.what.join(', ') + ' to the customer', 'Scenario 114'), write114(cw.fd, 'save')); });
     chain.then(function () { S.saving.done = true; linkMedia(S.saving.rows); (S.tiles || []).forEach(function (q) { q.role0 = q.role; q.bump = null; }); render(); return loadAds(); }).then(function () { render(); })   // v4.2.0: the tiles' memory lasts until Save
       .catch(function (e) { S.saving.err = (e && e.message) || String(e); render(); });
   }
@@ -6894,7 +6900,7 @@
       sendPages.forEach(function (pg, i) { chain = chain.then(function () { return writeNew(base + ' · Proof ' + PROOF_LETTERS[i], pg.blob, i + 1, pg.n); }); });
     } else chain = writeNew(base, sendPages.length ? sendPages[0].blob : cv.blob, 1, sendPages.length ? sendPages[0].n : 0);
     if (!ex) {
-      chain = chain.then(function () { var cw = custWrites(); if (cw.what.length) return run(step('Saving the ' + cw.what.join(', ') + ' to the customer', 'Scenario 114'), write114(cw.fd, 'save')); });
+      chain = chain.then(function () { var cw = custWrites(); if (cw.what.length) return runSoft(step('Saving the ' + cw.what.join(', ') + ' to the customer', 'Scenario 114'), write114(cw.fd, 'save')); });
       if (designId) chain = chain.then(function () { return run(step(SAVE_WORDS.step.sent, 'ix-canva'), canvaMark(designId, 'sent', rows[0].id, true)); });
     }
     // the choice: all three go through ix-sales, the same path as a publisher's decision in the Portal (Scenario G, then 114, then the log row)
