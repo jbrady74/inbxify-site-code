@@ -1,3 +1,12 @@
+/* ix-site-ads-v1_0_18.js
+   v1.0.18 (13 Dec 2026, Asset Previews S2 · Build) NO ADS IN THE ASSET PREVIEW.
+          Jeff, 13 Dec: the Asset Preview shows the real ARTICLES page without ads, masthead or sidebars. In a frame
+          named "ix-preview" (ix-shell v1.0.38 sets IXShell.preview) this file draws nothing and asks the Data
+          Worker for nothing: no rail, no inline or list ads, no top banner, no past-issue refill, no seen memory.
+          IXSiteAds still exists (anchors does nothing), so ix-article never falls back to drawing the buyer's or
+          sponsor's banner itself. Readers never meet this. Pairs with ix-site-ads-v1_0_8.css (unchanged).
+          Nothing else changed.
+   ============================================================ */
 /* ix-site-ads-v1_0_17.js
    v1.0.17 (12 Dec 2026, Newsletter Manager S1) A PAST ISSUE'S NEW BANNER LABELS AND SPONSOR ROWS FOLLOW THE REFILL.
           Jeff, 12 Dec, on WLN-910A: Paton Law's banner sat under "From Ed Kalpagian Insurance Agency" and Carbon
@@ -321,8 +330,14 @@
 (function () {
   'use strict';
   if (window.IXSiteAds) return;
+  var PREVIEW = (function () { try { return window.name === 'ix-preview'; } catch (e) { return false; } })();   // v1.0.18
+  if (PREVIEW) {                                                               // v1.0.18: the Asset Preview's frame shows no ads
+    window.IXSiteAds = { version: '1.0.18', preview: true, anchors: function () {} };
+    window.IXSiteAdsPending = null;
+    return;
+  }
 
-  var VERSION = '1.0.17';
+  var VERSION = '1.0.18';
   var AD_FROM = 'From';   // v1.0.17 · HC-P-NM1-6: fallback lead-in for a refilled banner label (token label-ad-from)
   var BY_WORDS = { withFranchise: ' is presented by', plain: 'Presented by' };   // HC-P-PP10-6
   var TOP_KINDS = ['article', 'franchise'];   // HC-P-CBS9c-3: pages that can have a holder (buyer or sponsor)

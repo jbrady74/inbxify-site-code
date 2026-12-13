@@ -1,4 +1,9 @@
-// content-library-v1.0.99.js
+// content-library-v1.0.100.js
+// v1.0.100 (13 Dec 2026, Asset Previews S2 · Build): A DRAFT IN WEBFLOW HAS NO VIEW. Jeff, 13 Dec: "Anything in DRAFT in
+//   Webflow should not be offered a button to see a Preview. Draft in Webflow means it's not done." On Articles, Events and
+//   Real Estate a row whose Webflow item is a Draft gets no View button (an empty slot of the same width keeps Edit
+//   and the bin where they are) and its name is plain text, not a link to View. openView() refuses a Draft too, with
+//   a toast. View opens the Asset Preview (ta-asset-workbench v0.9.0). Nothing else changes. HARDCODING: none new.
 // v1.0.99 (4 Dec 2026, Ad Maker Build S12 · build C): AN AD GOES THROUGH AD MAKER (ruled S11 step 3, 4 Dec; needs ta-admaker v4.12.84).
 //   + New on the Ads tab opens Ad Maker with a new job (TaAdMaker.newAd); Edit on an ad opens it in Ad Maker on Check
 //   (TaAdMaker.openAd), house ads on the asset form as before. Articles, Events and Real Estate are unchanged.
@@ -2831,6 +2836,10 @@ document.addEventListener('DOMContentLoaded', function () {
     // Workbench assetType. Falls back to the legacy modal if the Workbench
     // script isn't loaded.
     var item = ALL_ITEMS.find(function (i) { return i.id === id; });
+    if (item && item.isDraft) {   // v1.0.100: a Draft in Webflow is not done, so it has no preview
+      if (typeof studioToast === 'function') studioToast('This is a Draft in Webflow, so it has no preview.', true);
+      return;
+    }
     var coll = item ? item.collection : 'articles';
     var typeMap = {
       articles:    'article',
@@ -2879,7 +2888,7 @@ document.addEventListener('DOMContentLoaded', function () {
   // object literal would freeze the values at mount and every reader
   // would see 'articles' forever. Consumers: ta-asf v1.5.50+ (return
   // surface on close).
-  var CL_VERSION = '1.0.99';
+  var CL_VERSION = '1.0.100';
   window.InbxContentLibrary = {
     get mainTab()   { return S.mainTab || ''; },
     get subTab()    { return S.subTab || ''; },
@@ -3361,10 +3370,11 @@ document.addEventListener('DOMContentLoaded', function () {
       var dotClass = item.status === 'live' ? 'cl-dot-live' : 'cl-dot-draft';
       return '<div class="cl-title-cell">' + thumbHtml(item) +
              '<span class="cl-dot ' + dotClass + '"></span>' +
+             (item.isDraft ? '<span class="cl-title">' + esc(item.name) + '</span>' :   // v1.0.100: a Draft has no View
              '<span class="cl-title cl-title--open" role="button" tabindex="0" title="View"' +   // v1.0.91: the name opens View
              ' onclick="event.stopPropagation();_clOpenView(\'' + item.id + '\')"' +
              ' onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();event.stopPropagation();_clOpenView(\'' + item.id + '\')}">' +
-             esc(item.name) + '</span>' +
+             esc(item.name) + '</span>') +
              (item.archived ? '<span class="cl-tag cl-tag--arch">Archived</span>' : '') +
              '</div>';
     }
@@ -3434,7 +3444,9 @@ document.addEventListener('DOMContentLoaded', function () {
         c += '<button class="ix-btn ix-btn--sm' + (armedHere ? ' is-armed' : '') + '" onclick="event.stopPropagation();_clStartEdit(\'' + item.id + '\')">' +
              (armedHere ? 'Edit' : 'Assign') + '</button>';
       }
-      c += '<button class="ix-btn ix-btn--sm" onclick="event.stopPropagation();_clOpenView(\'' + item.id + '\')">View</button>';
+      c += item.isDraft   // v1.0.100: a Draft in Webflow is not done, so it has no View; the slot keeps Edit in place
+        ? '<span class="ix-btn ix-btn--sm" aria-hidden="true" style="visibility:hidden">View</span>'
+        : '<button class="ix-btn ix-btn--sm" onclick="event.stopPropagation();_clOpenView(\'' + item.id + '\')">View</button>';
       c += '<button class="ix-btn ix-btn--sm" onclick="event.stopPropagation();_clOpenEdit(\'' + item.id + '\')">Edit</button>';
       c += '<button class="cl-trash" title="Delete asset (coming soon)" aria-label="Delete asset" onclick="event.stopPropagation();_clDeleteAsset(\'' + item.id + '\')">' +
            '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg></button>';
