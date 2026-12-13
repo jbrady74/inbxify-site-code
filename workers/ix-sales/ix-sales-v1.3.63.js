@@ -1,4 +1,10 @@
-// ix-sales-v1.3.62.js
+// ix-sales-v1.3.63.js
+// v1.3.63 (13 Dec 2026, Ad Maker Build S15 · Ad Job Model rule 3a as ruled 13 Dec) = v1.3.62 plus: AN EARLIER ROUND'S
+//   PROOF LEAVES THE ADS BOARD. Jeff, 13 Dec (BA-019): round 1's Proof B, sent back with "larger logo", sat under Pending
+//   versions with Open in Ad Maker after round 2 was out: "old news and only confuses". GET /ads now leaves out every ad
+//   that a job record holds as an earlier round (proof state 'earlier'); the ADS row is kept, with its picture and note,
+//   for the client page's History and Proofs. Nothing else on the board changes. If the job table cannot be read, the
+//   board is drawn as before (nothing hidden) rather than failing.
 // v1.3.62 (12 Dec 2026, Ad Maker Build S15) = v1.3.61 plus: SEVERAL PROOFS OF ONE ROUND CAN BE APPROVED TOGETHER. Jeff on
 //   BA-047 (Senior Care): all four proofs are approved (A running, B, C, D kept as Ads available). Rule 10 marks the rest
 //   of a round Not picked when ONE proof is approved, so approving them one at a time would undo B, C, D.
@@ -3161,6 +3167,9 @@ async function adsTab(run, url) {
   const sc = await scope(run, url.searchParams.get('publisher'));
   const ids = await customerIds(run, sc);
   const [custRows, versions, sold, reviews] = await Promise.all([run.listAll(C.customers), versionsFor(run, ids), soldShapes(run, sc), reviewRows(run)]);
+  const earlierIds = new Set();   // v1.3.63: ads a job record holds as an earlier round
+  try { const rs = await jobDb(run).prepare('SELECT proofs FROM ad_jobs WHERE publisher_id = ? AND proofs LIKE ?').bind(sc.publisherId, '%"earlier"%').all();
+    ((rs && rs.results) || []).forEach(r => { let ps = []; try { ps = JSON.parse(r.proofs || '[]'); } catch (e) {} ps.forEach(p => { if (p && p.state === 'earlier' && p.ad_id) earlierIds.add(p.ad_id); }); }); } catch (e) {}
   const mine = reviews.filter(r => r.publisher === sc.publisherId);
   // per ad+shape: the open or answered link item, the last decision, the last send-back note
   const link = {}, decided = {}, backNote = {}, reqs = {}, sent = {}, advAns = {}, openSent = {};   // v1.3.24: openSent   // v1.3.18: advAns, the advertiser's last answer per ad
@@ -3189,7 +3198,7 @@ async function adsTab(run, url) {
     const v = versions[c.id] || { current: {}, versions: {}, problems: ['ix-issue-data had no answer for this customer.'] };
     const shapes = {};
     SHAPE_KEYS.forEach(shape => {
-      const cur = (v.current || {})[shape] || null, list = ((v.versions || {})[shape] || []).map(x => {
+      const cur = (v.current || {})[shape] || null, list = ((v.versions || {})[shape] || []).filter(x => x.id === cur || !earlierIds.has(x.id)).map(x => {   // v1.3.63
         const k = x.id + '|' + shape, ap = keyOf(x.approval || ''), rl = x.runLog || {}, ranTo = rl.to || null, ranFrom = rl.from || null;
         let state;
         if (x.id === cur) state = 'current';
