@@ -1,4 +1,16 @@
-/* ix-shell-v1_0_37.js
+/* ix-shell-v1_0_38.js
+   v1.0.38 (13 Dec 2026, Asset Previews S2 · Build) THE ASSET PREVIEW SEES THE ARTICLE ALONE.
+          Jeff, 13 Dec: the Asset Preview frames the real ARTICLES page, "but I'd prefer not to see it with the
+          masthead and sidebars". When this page sits in a frame named "ix-preview" (the name the Asset Preview and
+          the Article form's preview give their frames; ix-perf-site already counts nothing there), the shell draws
+          the page as always and then shows only the paper column: the title switcher strip, the nav (masthead), the
+          plate, the band ("Back to the issue" and the date), the Lead and full-width slots, the rail and the footer
+          stay hidden, the column sits at the top of the frame, and no window (Subscribe, Contact, Sign in) opens.
+          <html> gets class ixs-preview and IXShell.preview is true, so ix-site-ads draws nothing either. Readers
+          never meet this: a page opened any other way, "Open the live page" included, is unchanged.
+          Pairs with ix-shell-v1_0_26.css (unchanged; the few preview rules are inline). Nothing else changed.
+
+   ix-shell-v1_0_37.js
    v1.0.37 (2 Dec 2026, Local Domains S3, from PERFORMANCE REPORT S5) CLICKS TO OUR OWN TITLE DOMAINS ARE NOT TAGGED.
           /site now hands out ownHosts[] (ix-issue-data v1.0.241): every title domain we serve. A link to one of them
           (www. or bare) is left untagged, like inbxify.com and its subdomains, so a switcher click from one title's
@@ -499,7 +511,7 @@
   'use strict';
   if (window.IXShell) return;
 
-  var VERSION = '1.0.35';
+  var VERSION = '1.0.38';
   var REVEAL_MS = 20000;   // HC-P-CBS7-1 · v1.0.13: longest the article words stay hidden while /site is still answering (was 6000)
   var WORKER = 'https://ix-issue-data.jeff-2cd.workers.dev';                    // HC-P-CB-2
   var PHONE = 991;                                                               // HC-P-CB-3
@@ -583,6 +595,7 @@
   var hosted = '';   // v1.0.1 issue: 'web' | 'legacy' | 'none'; v1.0.2 article: 'article' | 'none'
   var siteFailed = false;
   var articleReady = false;   // v1.0.14: the article is laid out from the fresh /site answer (or after /site fails), never the kept copy
+  var PREVIEW = (function () { try { return window.name === 'ix-preview'; } catch (e) { return false; } })();   // v1.0.38: the Asset Preview's frame
   var PROXY_PARAM = 'url';    // HC-P-IF1-4 · v1.0.14: inbxify-preview-proxy serves a page at <proxy>/?url=<real address>
   function pageUrl() {        // v1.0.14: the page's real address, also inside the Workbench preview
     try {
@@ -889,6 +902,7 @@
     else if (action === 'bookmark') openHowto(findHowto(null));                 // v1.0.18
   }
   function runAsk() {   // v1.0.18: the window a ?<word>=true link asked for, once /site has answered
+    if (PREVIEW) return;                                                       // v1.0.38: no window in the preview frame
     if (!asked || !site) return;
     var a = asked; asked = null;
     if (a !== 'bookmark') { act(a); return; }
@@ -1636,6 +1650,18 @@
      .catch(function (e) { warn('The ' + kind + ' page did not load (' + (e && e.message) + ').'); message(WORDS.failed); });
   }
 
+  /* v1.0.38 · in the Asset Preview's frame: only the paper column shows */
+  function previewOnly() {
+    doc.documentElement.classList.add('ixs-preview');
+    [nodes.strip, nodes.nav, nodes.plate, nodes.lead, nodes.span, nodes.bandRow, nodes.rail, nodes.foot].forEach(function (n) {
+      if (n) n.style.setProperty('display', 'none', 'important');
+    });
+    var st = el('style');
+    st.textContent = 'html.ixs-preview #ix-root .ixs-col{margin-top:0 !important;margin-bottom:0 !important}' +
+      'html.ixs-preview #ix-root .ixs-main{padding-top:0 !important}';
+    (doc.head || doc.documentElement).appendChild(st);
+  }
+
   function start() {
     doc.documentElement.classList.add('ixs-on');   // v1.0.12: the CSS stops hiding Webflow's markup
     root = doc.getElementById('ix-root');
@@ -1663,6 +1689,7 @@
     col.appendChild(nodes.plate); col.appendChild(nodes.lead); col.appendChild(nodes.bandRow); col.appendChild(nodes.span); col.appendChild(nodes.paper); col.appendChild(nodes.rail); main.appendChild(col);
     nodes.foot = el('footer', 'ixs-foot'); nodes.foot.hidden = true;
     root.appendChild(nodes.strip); root.appendChild(nodes.nav); root.appendChild(main); root.appendChild(nodes.foot);
+    if (PREVIEW) previewOnly();                                                // v1.0.38
     wireStrip();                                                               // v1.0.36
     wireNav();
     wireGoing();                                                               // v1.0.5
@@ -1693,6 +1720,7 @@
   window.IXShell = {
     version: VERSION,
     worker: WORKER,
+    preview: PREVIEW,                                                // v1.0.38: the Asset Preview's frame
     drawn: null,                                                     // v1.0.15: set when the page is drawn
     get rail() { return nodes.rail || null; },                       // v1.0.15
     get lead() { return nodes.lead || null; },                       // v1.0.19

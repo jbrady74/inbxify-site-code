@@ -1,7 +1,16 @@
-/* ta-asf-article-v1.0.57.js */
+/* ta-asf-article-v1.0.58.js */
 /* ============================================================
-   ta-asf-article-v1.0.57.js
+   ta-asf-article-v1.0.58.js
    INBXIFY TA Studio — the Article form of the ASF (create and edit)
+
+   v1.0.58 (13 Dec 2026, Asset Previews S2 · Build; scoping v0.2 build need 2) — ONE PREVIEW ENGINE, SHARED.
+     The tile engine the Live preview, the byline bench and Compare with print use now lives in the ix module
+     ix-nl-preview v1.0.0 (window.IxNlPreview), so the Asset Preview (ta-asset-workbench v0.9.0) draws its email and
+     web issue tiles with the same code. This form asks the Data Worker through IxNlPreview.ask and cuts tiles with
+     IxNlPreview.isolate, .hide, .height and .crop; its panel, its words and its behaviour are unchanged. Load
+     ix-nl-preview-v1.0.0.js before this file (manifests/ta.json). Without it the preview says so and draws nothing.
+     The page head preview frame is named "ix-preview" as before; ix-shell v1.0.38 now shows only the article in it.
+     CSS unchanged: ta-asf-article-v1.0.33.css. Nothing else changed.
 
    v1.0.57 (4 Dec 2026, ASF Rethink B2; canvas board 4, Jeff "build"; ruled 4 Dec: Ad Maker's clean-up tools, finding
      marks by contrast in a box, and upscaling; no brightness or colour) — CLEAN UP ON THE PHOTO SCREEN.
@@ -844,7 +853,7 @@
       var m = /ta-asf-article-v(\d+\.\d+\.\d+)\.js/.exec(src);
       if (m) return m[1];
     } catch (e) {}
-    return '1.0.57';
+    return '1.0.58';
   })();
 
   /* ── HC · provisional hardcoding entries (doc-maintenance chat
@@ -4641,6 +4650,7 @@
   }
   function pvOn() { return !!(M && M.pv && M.pv.open); }
   function pvWanted() { return pvOn() || benchOn(); }   // v1.0.26: the byline bench reads the same answer
+  function NLP() { return window.IxNlPreview || null; }   // v1.0.58: the shared engine (ix-nl-preview)
   function pvUrl() {
     var c = (B.cfg.tenant && B.cfg.tenant.cfg) ? (B.cfg.tenant.cfg() || {}) : {};
     return c.planList ? String(c.planList).replace(/\/plans(\?.*)?$/, '/article-preview') : '';
@@ -4677,16 +4687,17 @@
     if (!pvWanted()) return;
     var url = pvUrl();
     if (!url) { M.pv.err = 'TA_CONFIG.planList is not set, so the preview has no Data Worker to ask.'; pvPaint(); renderByline(); return; }
+    if (!NLP()) { M.pv.err = 'The preview engine (ix-nl-preview v1.0.0) is not on this page, so no tile can be drawn.'; pvPaint(); renderByline(); return; }   // v1.0.58
     var mine = M, seq = ++M.pv.seq, body = pvPayload();
     M.pv.busy = true; M.pv.asked = JSON.stringify(body); pvPaintHead();
-    fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(body), credentials: 'omit' })
-      .then(function (r) { return r.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) {} return { r: r, j: j }; }); })
+    NLP().ask(url, body)   // v1.0.58: the shared engine asks
       .then(function (x) {
         if (M !== mine || seq !== M.pv.seq) return;
         M.pv.busy = false;
-        if (!x.j || x.j.ok !== true) {
-          M.pv.err = (x.j && x.j.error) || ('The Data Worker answered ' + x.r.status + (x.r.status === 404 ? ' (it needs ix-issue-data v1.0.228)' : ''));
+        if (!x.ok) {
+          M.pv.err = x.error;
         } else {
+          x.j = x.json;
           M.pv.err = ''; M.pv.res = x.j;
           if (x.j.designId) M.pv.designId = x.j.designId;   // the Worker's choice stands (a new Section brings new versions)
           M.pv.sig = JSON.stringify(pvPayload());   // designId may have been filled in
@@ -4818,35 +4829,9 @@
     clip.appendChild(fr);
     fr.srcdoc = html;
   }
-  // Keep only what sits between <!--INBXIFY block:…--> and <!--INBXIFY /block-->, with its wrappers (widths, grounds).
-  // v1.0.24 — hides what comes before the start and after the end at every level up to their common parent (the browser
-  // wraps table rows in a tbody and leaves the start marker outside it), then every sibling above. Returns the markers.
-  function isolateTile(doc) {
-    if (!doc || !doc.body) return null;
-    var w = doc.createTreeWalker(doc.body, 128), n, a = null, z = null;   // 128 = NodeFilter.SHOW_COMMENT
-    while ((n = w.nextNode())) {
-      var v = n.nodeValue || '';
-      if (!a && /^INBXIFY block:/.test(v)) a = n;
-      else if (a && /^INBXIFY \/block/.test(v)) { z = n; break; }
-    }
-    if (!a || !z) return null;
-    var r = doc.createRange(); r.setStartAfter(a); r.setEndBefore(z);
-    var common = r.commonAncestorContainer;
-    if (common.nodeType !== 1) common = common.parentNode;
-    var x, p;
-    for (x = a; x && x !== common; x = x.parentNode) for (p = x.previousSibling; p; p = p.previousSibling) if (p.nodeType === 1) hideEl(p);
-    for (x = z; x && x !== common; x = x.parentNode) for (p = x.nextSibling; p; p = p.nextSibling) if (p.nodeType === 1) hideEl(p);
-    for (var el = common; el && el !== doc.body && el !== doc.documentElement; el = el.parentElement) {
-      var up = el.parentElement;
-      if (!up) break;
-      Array.prototype.forEach.call(up.children, function (c) { if (c !== el) hideEl(c); });
-    }
-    return { a: a, z: z };
-  }
-  function hideEl(c) {
-    if (!c || !c.style || /^(STYLE|SCRIPT|LINK|META|TITLE|HEAD)$/.test(c.tagName)) return;
-    c.style.setProperty('display', 'none', 'important');
-  }
+  // v1.0.58 — the shared engine cuts the tile (ix-nl-preview: isolate, hide). Same rule as before.
+  function isolateTile(doc) { return NLP() ? NLP().isolate(doc) : null; }
+  function hideEl(c) { if (NLP()) NLP().hide(c); else if (c && c.style && !/^(STYLE|SCRIPT|LINK|META|TITLE|HEAD)$/.test(c.tagName)) c.style.setProperty('display', 'none', 'important'); }
   // The article page head: the real page, cut to the part above the share row, words swapped in. Web only.
   function pvPage(stage) {
     var pv = M.pv, res = pv.res || {};
@@ -4933,17 +4918,7 @@
   }
   // Each frame at the screen's real width, its height read from its own content, then all of it scaled to fit.
   // v1.0.22 — only the frames on show; each read with the frame set to 1 px, so a tall frame never reads tall again.
-  function contentH(fr) {
-    try {
-      var d = fr.contentDocument;
-      if (!d || !d.documentElement) return 0;
-      var keep = fr.style.height;
-      fr.style.height = '1px';
-      var h = Math.max(d.documentElement.scrollHeight, d.body ? d.body.scrollHeight : 0);
-      fr.style.height = keep;
-      return h;
-    } catch (e) { return 0; }
-  }
+  function contentH(fr) { return NLP() ? NLP().height(fr) : 0; }   // v1.0.58: the shared engine measures
   // v1.0.25 — measure again as late photos and ads arrive, so the bottom is never cut
   function pvRefits(fr) {
     pvFit();
@@ -4971,11 +4946,9 @@
       var top = Math.min(hr.top, cr.top);   // v1.0.25: from the article area's top (band, sponsor line) to the column's end
       rc = { x: cr.left, y: top, w: cr.width, h: cr.bottom - top };
     } else {
-      var m = fr.__pvMarks;
-      if (!m || !m.a || !m.z || !m.a.parentNode) return null;
-      var r = doc.createRange(); r.setStartAfter(m.a); r.setEndBefore(m.z);
-      var br = r.getBoundingClientRect();
-      rc = { x: br.left, y: br.top, w: br.width, h: br.height };
+      fr.__nlpMarks = fr.__pvMarks;   // v1.0.58: the shared engine's crop reads the same markers
+      rc = NLP() ? NLP().crop(fr) : null;
+      if (!rc) return null;
     }
     if (!rc || !(rc.w > 20) || !(rc.h > 20)) return null;
     return rc;
@@ -5593,14 +5566,13 @@
     var url = pvUrl();
     if (!url) return (cmpAsk = Promise.resolve({ err: 'TA_CONFIG.planList is not set, so the preview has no Data Worker to ask.' }));
     if (!M.pv) M.pv = freshPv();
-    cmpAsk = fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' }, body: JSON.stringify(pvPayload()), credentials: 'omit' })
-      .then(function (r) { return r.text().then(function (t) { var j = null; try { j = JSON.parse(t); } catch (e) {} return { r: r, j: j }; }); })
+    if (!NLP()) return (cmpAsk = Promise.resolve({ err: 'The preview engine (ix-nl-preview v1.0.0) is not on this page.' }));   // v1.0.58
+    cmpAsk = NLP().ask(url, pvPayload())   // v1.0.58: the shared engine asks
       .then(function (x) {
-        if (!x.j || x.j.ok !== true) return { err: (x.j && x.j.error) || ('The Data Worker answered ' + x.r.status) };
-        if (x.j.designId) M.pv.designId = x.j.designId;
-        return { j: x.j };
-      })
-      .catch(function (e) { return { err: 'The Data Worker could not be reached (' + ((e && e.message) || e) + ').' }; });
+        if (!x.ok) return { err: x.error };
+        if (x.json.designId) M.pv.designId = x.json.designId;
+        return { j: x.json };
+      });
     return cmpAsk;
   }
   function comparePreview() {
