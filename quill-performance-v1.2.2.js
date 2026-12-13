@@ -1,7 +1,28 @@
-// quill-performance-v1.2.0.js
+// quill-performance-v1.2.2.js
 // ============================================================
-// quill-performance-v1.2.0.js
+// quill-performance-v1.2.2.js
 // INBXIFY — Quill · Performance tab (Raw counts, Editions, Site, Sources)
+//
+// v1.2.2 (12 Dec 2026, Quill Controller C1) — THE SAME CHANGE AS v1.2.1, UNDER A NEW NUMBER. v1.2.1 was only ever on the
+//   agent-quill-c1-shared-parts branch (PR #447) and was never merged; its CSS was then corrected (the fallback bar's
+//   shadow and text size now come from tokens), and a versioned file is never changed in place. Companion CSS:
+//   quill-performance-v1.2.2.css. Everything in the v1.2.1 note below holds.
+// v1.2.1 (12 Dec 2026, Quill Controller C1, branch only) — EDITIONS SAVES ON THE ONE GOLD SAVE RAIL.
+//   Jeff (28 Nov): one save rail on every form, gold, full width, fixed to the bottom of the window. The Editions
+//   screen's own small white save card (.qed-save, bottom right) is replaced by the shared rail, ix-save-rail v1.0.3
+//   (IxSaveRail.html). Jeff (12 Dec) cleared this chat to make the change: no Performance Report chat holds the file.
+//   · The rail shows only while something is unsaved on Editions, as the card did. Middle: "3 changes not saved",
+//     then what Save does. Right: Cancel changes, then Save ("Saving…" while it runs).
+//   · A new source with numbers but no name: the ring shows "1 missing" and Show what's left lists "Name the source";
+//     clicking it opens the name chooser. Save stays off until it is named, as before.
+//   · The rail's buttons carry data-qed-act; one listener on the tab calls the same cancelEd and saveEd as before.
+//     Each column's own small cancel, Enter moving down a column, and the leave warning are unchanged.
+//   · If ix-save-rail is missing from the page, a plain bar with the same two buttons is drawn instead, so Save is
+//     never lost, and the console says so.
+//   · The ⓘ companions line now names the live files.
+//   Nothing else changes. Companion CSS: quill-performance-v1.2.1.css (the 64 px bottom room is gone: the rail adds
+//   its own). Needs ix-save-rail v1.0.3 (.js and .css) on the page, through manifests/quill.json.
+//   HARDCODING: HC-P-PR5-8 (the words, W5) gains the rail's note and item words.
 //
 // v1.2.0 (24 Nov 2026, Performance Report S5) — EDITIONS: A SOURCE'S REPORT AND OUR COUNT SIDE BY SIDE, ALWAYS BOTH.
 //   Jeff, 24 Nov: "have our counts side by side and persist alongside anything else. That's the whole point."
@@ -102,7 +123,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.2.0', FILE = 'quill-performance-v1.2.0.js';
+  var VERSION = '1.2.2', FILE = 'quill-performance-v1.2.2.js';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     perfUrl: String(QC.perfUrl || 'https://ix-perf.jeff-2cd.workers.dev').replace(/\/+$/, ''),   // HC-P-PR3-6
@@ -141,6 +162,8 @@
     pick: 'Choose an edition', roll: 'Series roll-up', addSrc: 'Add a source', nameSrc: 'Name the source', typedIn: 'Typed in', edit: 'Edit',
     upload: 'Upload report', cancelLc: 'cancel', noData: 'No data', link: 'Link', addUp: 'Link rows add up to',
     noLinks: 'No links are known for this edition yet.', nameFirst: 'Name the source to save', notSaved: 'Not saved: ',
+    changes1: '1 change not saved', changesN: '{n} changes not saved', saveDoes: 'Save writes the typed numbers to ix-perf; they then count everywhere.',
+    nameItem: 'Name the source', cancelAll: 'Cancel changes', save: 'Save', saving: 'Saving…',               // v1.2.1, the rail
     leave: 'You have changes that are not saved. Leave them?', noNumbers: 'no numbers yet', searchOrType: 'Search, or type a new name\u2026',
     viTip: 'How views are worked out',
     foot: 'Total counts each source once: its own report where it has a number, our count where it does not. Website views are counted on the site. Email views come from one curve applied to that side\u2019s opens: click the {i}.',
@@ -230,7 +253,7 @@
         { name: 'ix-perf GET /sources', note: 'each source\u2019s last delivery and health' },
         { name: 'ix-members /whoami', note: 'ix-perf checks the login is staff' } ],
       heading: 'Pathways',
-      companions: 'quill-performance-v1.2.0.css · quill-home v2.0.2 · ps-shell-v1.0.2.css · ix-info v1.0.2'
+      companions: 'quill-performance-v1.2.2.css · quill-home v2.0.5 · ps-shell-v1.0.3.css · ix-save-rail v1.0.3 · ix-tokens v1.0.7 · ix-info v1.0.2'
     });
   }
 
@@ -764,8 +787,7 @@
         '<div class="qpf-load qed-load" id="qed-load" hidden><span class="qpf-bar"></span>' + esc(W.reading) + '</div></div>' +
       '<div class="qed-foot" id="qed-foot"></div>' +
       '<input type="file" id="qed-file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>' +
-      '<div class="qed-save" id="qed-save" hidden><span id="qed-savemsg"></span><a href="#" id="qed-cancel">' + esc(W.cancel) + '</a>' +
-        '<button type="button" id="qed-savebtn">Save</button></div>' +
+      '<div id="qed-rail"></div>' +                                           // v1.2.1: the gold save rail is drawn here
       '<div class="qed-modal" id="qed-modal" hidden><div class="qed-modalb"><a href="#" class="qed-x" id="qed-x">Close</a><div id="qed-modalc"></div></div></div>';
   }
   function wireEd() {
@@ -802,8 +824,14 @@
       i.blur(); var nx = $('qed-t').querySelectorAll('input[data-src="' + cssq(i.getAttribute('data-src')) + '"]')[n + 1]; if (nx) { nx.focus(); nx.select(); }
     });
     $('qed-file').addEventListener('change', function () { var f = this.files && this.files[0]; if (f) readReport(f); });
-    $('qed-cancel').addEventListener('click', function (e) { e.preventDefault(); cancelEd(); });
-    $('qed-savebtn').addEventListener('click', saveEd);
+    $('qed-rail').addEventListener('click', function (e) {                // v1.2.1: the rail's buttons (and the plain fallback bar)
+      var b = e.target.closest('[data-qed-act]'); if (!b || b.disabled) return;
+      e.preventDefault();
+      var a = b.getAttribute('data-qed-act');
+      if (a === 'cancel') cancelEd();
+      else if (a === 'save') saveEd();
+      else if (a === 'name') { e.stopPropagation(); var nb = $('qed-t').querySelector('[data-name]'); if (nb) { nb.scrollIntoView({ block: 'nearest', inline: 'nearest' }); nameSource(nb); } }
+    });
     $('qed-x').addEventListener('click', function (e) { e.preventDefault(); $('qed-modal').hidden = true; });
     $('qed-modal').addEventListener('click', function (e) { if (e.target === this) this.hidden = true; });
     window.addEventListener('beforeunload', function (e) { if (pendCount()) { e.preventDefault(); e.returnValue = ''; } });
@@ -1051,13 +1079,28 @@
     return '<input type="text" inputmode="numeric" class="qed-n' + (size ? ' ' + size : '') + (ch ? ' ch' : '') + '" data-src="' + esc(k) + '"' +
       (top ? ' data-top="' + top + '"' : ' data-line="' + esc(line) + '"') + ' value="' + (v == null ? '' : v) + '" aria-label="' + esc((top || 'clicks') + ', ' + k) + '">';
   }
+  // v1.2.1: the one gold save rail (ix-save-rail). Shown only while something on Editions is unsaved.
   function paintSave() {
-    var n = pendCount(), bar = $('qed-save'); if (!bar) return;
-    bar.hidden = !n || S.sub !== 'ed';
+    var host = $('qed-rail'); if (!host) return;
+    var n = pendCount();
+    if (!n || S.sub !== 'ed') { host.innerHTML = ''; return; }
     var unnamed = !!E.pend[ADD];
-    $('qed-savemsg').textContent = unnamed ? W5.nameFirst : n + (n === 1 ? ' change' : ' changes') + ' not saved';
-    $('qed-savebtn').disabled = unnamed || E.saving;
-    $('qed-savebtn').textContent = E.saving ? 'Saving…' : 'Save';
+    var msg = (n === 1 ? W5.changes1 : W5.changesN.replace('{n}', n)) + ' · ' + W5.saveDoes;
+    var label = E.saving ? W5.saving : W5.save, off = unnamed || E.saving;
+    if (window.IxSaveRail && window.IxSaveRail.html) {
+      host.innerHTML = window.IxSaveRail.html({
+        key: 'qed', attr: 'data-qed-act',
+        ready: unnamed ? { items: [{ label: W5.nameItem, ok: false, act: 'name' }] } : null,
+        note: esc(msg),
+        cancel: { label: W5.cancelAll, act: 'cancel', disabled: E.saving },
+        save: { label: label, act: 'save', disabled: off }
+      });
+      return;
+    }
+    if (!paintSave.warned) { paintSave.warned = true; console.error('[Quill Performance] ix-save-rail is not on the page; drawing a plain save bar. Check manifests/quill.json.'); }
+    host.innerHTML = '<div class="qed-save"><span>' + esc(unnamed ? W5.nameFirst : msg) + '</span>' +
+      '<button type="button" class="qed-cx" data-qed-act="cancel"' + (E.saving ? ' disabled' : '') + '>' + esc(W5.cancelAll) + '</button>' +
+      '<button type="button" data-qed-act="save"' + (off ? ' disabled' : '') + '>' + esc(label) + '</button></div>';
   }
 
   // ── choosing: an edition, a source's name ─────────────────

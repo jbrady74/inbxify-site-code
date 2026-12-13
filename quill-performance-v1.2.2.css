@@ -1,5 +1,11 @@
-/* quill-performance-v1.2.0.css
-   INBXIFY — Quill · Performance tab (Raw counts, Editions, Site, Sources). Companion to quill-performance-v1.2.0.js.
+/* quill-performance-v1.2.2.css
+   INBXIFY — Quill · Performance tab (Raw counts, Editions, Site, Sources). Companion to quill-performance-v1.2.2.js.
+   v1.2.2 (12 Dec 2026, Quill Controller C1): v1.2.1 (branch only, never merged) with the fallback bar's shadow and text
+   size taken from tokens (--ix-shadow-lg, --ix-fs-small), as the CSS scan asked.
+   v1.2.1 (12 Dec 2026, Quill Controller C1): Editions saves on the shared gold rail (ix-save-rail v1.0.3 .css). The
+   64 px bottom room under Editions is gone: the rail gives the page its own room (body:has(.ix-save-rail)). The old
+   .qed-save card stays only as the plain fallback bar, drawn if ix-save-rail is missing from the page; it is now a
+   full-width bar at the bottom like the rail, with Cancel changes as an outline button. Nothing else changes.
    v1.2.0 (24 Nov 2026, Performance Report S5): a source's report and our count side by side on Editions. The header is
    two rows: the source's name once over both of its blocks (tr.g0), then each block's side, where it came from and its
    links (tr.g1). "Our count" blocks carry a pale blue tint (.ours) so the two sides read apart at a glance; the typed
@@ -151,7 +157,6 @@
 /* ── v1.1.0 — Editions and Site ───────────────────────────── */
 .qpf-ev.eo{background:#EEF1F8;color:#2B3A78}
 .qpf-view[data-view="ed"],.qpf-view[data-view="site"]{position:relative}
-.qpf-view[data-view="ed"]{padding-bottom:64px}   /* room for the save bar under the last row */
 .qed-head{display:flex;align-items:baseline;gap:14px;height:34px;margin:4px 0 6px;white-space:nowrap}
 .qed-h2,.qst-h2{margin:0;padding:0;border:0;background:none;font:600 26px/1.1 var(--ps-serif)!important;color:var(--ps-ink);letter-spacing:0}
 .qed-h2{cursor:pointer;padding-right:22px;position:relative;text-align:left}
@@ -222,12 +227,12 @@ table.qed-t{border-collapse:collapse;table-layout:fixed;width:100%;background:va
 .qed-vi.st{cursor:default;margin:0 2px}
 .qed-foot{font-size:12px;color:var(--ps-muted);margin:10px 0 18px;max-width:900px;white-space:normal}
 
-/* the save bar, bottom right (Save and Cancel live here on every surface) */
-.qed-save{position:fixed;right:32px;bottom:18px;z-index:60;background:var(--ps-paper);border:1px solid var(--ps-rule);box-shadow:0 4px 18px rgba(0,0,0,.18);padding:10px 14px;display:flex;align-items:center;gap:14px}
-.qed-save[hidden]{display:none}
-.qed-save span{font-size:12px;color:var(--ps-muted);white-space:nowrap}
-.qed-save a,.qed-save a:visited{font:400 12px var(--ps-sans)!important;color:var(--ps-blue-text)!important;text-decoration:none!important;cursor:pointer}
+/* v1.2.1: FALLBACK ONLY. The real save bar is the gold ix-save-rail. This plain bar is drawn only if ix-save-rail is
+   missing from the page, so Save is never lost: full width along the bottom, buttons at the right. */
+.qed-save{position:fixed;left:0;right:0;bottom:0;z-index:1000;background:var(--ps-paper);border-top:1px solid var(--ps-rule);box-shadow:var(--ix-shadow-lg);padding:12px 32px;display:flex;align-items:center;justify-content:flex-end;gap:14px}
+.qed-save span{font-size:var(--ix-fs-small);color:var(--ps-muted);white-space:nowrap;margin-right:auto}
 .qed-save button{width:96px;height:30px;background:var(--ps-ink);color:var(--ps-ground);border:0;font:600 12px var(--ps-caps);letter-spacing:1.4px;text-transform:uppercase;cursor:pointer}
+.qed-save button.qed-cx{width:auto;padding:0 14px;background:transparent;color:var(--ps-ink);border:1px solid var(--ps-ink)}
 .qed-save button[disabled]{opacity:.45;cursor:default}
 
 /* the curve window */
