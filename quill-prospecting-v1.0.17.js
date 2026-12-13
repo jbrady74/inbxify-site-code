@@ -1,4 +1,12 @@
-// quill-prospecting-v1.0.16.js
+// quill-prospecting-v1.0.17.js
+// v1.0.17 (13 Dec 2026, Quill Prospecting S2) — USE A SCENARIO FOR THE TITLES.
+//   Step 3 on a prospect's page: "Make titles from" a saved scenario of this footprint (select, gold when chosen),
+//   "Make N titles" and Cancel; the names to be made are listed. One title per newsletter, named after it. Needs
+//   ix-prospect v1.0.10. A title made this way shows "From Scenario A · <name>" in place of a group, and its zips,
+//   email avails and actual come from that scenario's saved ticks, so it follows the scenario; its chevron lists the
+//   towns and zips. Newsletters that already have a title from the same scenario are skipped. A deleted scenario or
+//   a removed newsletter is named on the title row. Titles linked to a group work as before.
+//
 // v1.0.16 (12 Dec 2026, Quill Prospecting S2) — PROSPECTS FIRST; WORK INSIDE A PROSPECT.
 //   Jeff, 12 Dec (voice): "let's bring prospects to be the tab number 1 … that's the starting point … I'm going after
 //   Bergen Neighbors Media, and now I want to work inside that prospect to create scenarios." Needs ix-prospect v1.0.9.
@@ -197,7 +205,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.16.js', VERSION = '1.0.16';
+  var FILE = 'quill-prospecting-v1.0.17.js', VERSION = '1.0.17';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -213,7 +221,7 @@
     noGroups: 'No groups yet. Tick zips in Find zips and save them as a group.'
   };
 
-  var S = { el: null, api: null, sub: 'prospects', fpStage: null, meta: { vendors: [], audiences: [], preCut: 0.25 }, lists: [], groups: [], rows: {}, scens: [], scGroup: '', scW: {}, scOpen: {}, scNewKeys: [], scSeq: 0, scRen: '', pubs: [], openPub: '', openTitle: '', pAdd: false, pEdit: '', tAdd: '', tEdit: '', tg: {}, fv: {},
+  var S = { el: null, api: null, sub: 'prospects', fpStage: null, mkSc: '', meta: { vendors: [], audiences: [], preCut: 0.25 }, lists: [], groups: [], rows: {}, scens: [], scGroup: '', scW: {}, scOpen: {}, scNewKeys: [], scSeq: 0, scRen: '', pubs: [], openPub: '', openTitle: '', pAdd: false, pEdit: '', tAdd: '', tEdit: '', tg: {}, fv: {},
     openList: '', openGroup: '', openTowns: {}, rt: {}, flash: {}, gq: {}, menu: '', sugg: [], loading: false, error: '', note: '', noteBad: false,
     F: { list: '', q: '', page: 0, picked: {}, shown: [], byList: {}, restored: {}, only: false } };
   var IMP = null;
@@ -318,7 +326,7 @@
         { name: 'ix-prospect POST /vl/lists …/rows …/done', note: 'upload: the list, its rows 2,000 at a time, then the totals' },
         { name: 'ix-members /whoami', note: 'ix-prospect checks the login is staff' } ],
       heading: 'Pathways',
-      companions: 'quill-prospecting-v1.0.11.css · ix-prospect v1.0.9 · quill-home v2.0.5 · quill-performance-v1.2.0.css (tabs, table) · ps-shell-v1.0.3.css · ix-info v1.0.2'
+      companions: 'quill-prospecting-v1.0.11.css · ix-prospect v1.0.10 · quill-home v2.0.5 · quill-performance-v1.2.0.css (tabs, table) · ps-shell-v1.0.3.css · ix-info v1.0.2'
     });
   }
 
@@ -643,8 +651,33 @@
       '<thead><tr class="qpf-h"><th>Publisher</th><th>Footprint</th><th class="n">Email avails</th><th class="n">Scenarios</th><th class="n">Titles</th><th></th><th class="chev"></th></tr></thead>' +
       '<tbody>' + addRow + (body || (S.pAdd ? '' : msg(7, S.loading ? W.reading : 'No prospects yet. Use Add publisher.'))) + '</tbody></table></div>';
   }
+  function scSource(T) {                                                                            // v1.0.17
+    var sc = scenById(T.scenarioId); if (!sc) return { gone: 'scenario deleted' };
+    var nl = (sc.data.newsletters || []).filter(function (n) { return n.id === T.newsletterId; })[0];
+    var G = groupById(sc.groupId); if (!nl) return { sc: sc, gone: 'newsletter removed' }; if (!G) return { sc: sc, gone: 'footprint group deleted' };
+    var lines = scenLines(G).filter(function (L) { return (sc.data.assign || {})[L.key] === nl.id; }), z = {}, a = 0, act = 0;
+    lines.forEach(function (L) { z[L.zip] = 1; a += L.a; act += L.act; });
+    var same = S.scens.filter(function (x) { return x.groupId === sc.groupId; }), idx = same.indexOf(sc);
+    return { sc: sc, nl: nl, lines: lines, z: Object.keys(z).length, a: a, act: act, letter: scLetter(idx < 0 ? 0 : idx) };
+  }
+  function scTitleRow(T) {
+    var src = scSource(T), ok = !src.gone, tOp = S.openTitle === T.id && ok, ren = S.tEdit === T.id;
+    var r = '<tr class="qpf-sub qpr-trow' + (ok ? ' qpr-tgo' : '') + (tOp ? ' op' : '') + '" data-title="' + esc(T.id) + '">' +
+      (ren ? '<td class="qpr-formacts">' + fin('qpr-tename', T.name, 'Title name') + '<button type="button" class="qpf-btn" data-te-save="' + esc(T.id) + '">Save</button><a class="qpr-lk" data-te-cx>Cancel</a></td>'
+           : '<td class="qpr-b">' + esc(T.name) + '</td>') +
+      '<td class="qpr-gcell">' + (src.sc ? '<span class="qpr-from">From Scenario ' + (src.letter || '') + ' · ' + esc(src.sc.name) + '</span>' : '') + (src.gone ? ' <span class="qpr-bad">' + src.gone + '</span>' : '') + '</td>' +
+      '<td class="n">' + (ok ? src.z : '') + '</td><td class="n qpr-b">' + (ok ? fmt(src.a) : '') + '</td><td class="n qpr-good">' + (ok ? fmt(src.act) : '') + '</td>' +
+      '<td class="qpr-mcell"><button type="button" class="qpr-mbtn" data-menu="' + esc(T.id) + '" aria-label="More for this title">⋯</button>' +
+        (S.menu === T.id ? '<div class="qpr-menu"><button type="button" data-tren="' + esc(T.id) + '">Rename title</button><button type="button" class="red" data-del-title="' + esc(T.id) + '">Remove title</button></div>' : '') +
+      '</td><td class="chev">' + (ok ? '<i></i>' : '') + '</td></tr>';
+    if (tOp) r += src.lines.map(function (L) {
+      return '<tr class="qpf-sub qpr-pk"><td>' + esc(L.t || 'No town') + '</td><td>' + esc(L.zip) + (L.r ? ' · ' + L.r + (L.r === 1 ? ' route' : ' routes') : '') + '</td><td></td><td class="n">' + fmt(L.a) + '</td><td class="n">' + fmt(L.act) + '</td><td></td><td></td></tr>';
+    }).join('') + (src.lines.length ? '' : '<tr class="qpf-sub qpr-pk"><td colspan="7" class="m">No lines are ticked into this newsletter yet.</td></tr>');
+    return r;
+  }
   function titleRows(P) {
       var sub = P.titles.map(function (T) {
+        if (T.scenarioId) return scTitleRow(T);                                                       // v1.0.17
         var staged = S.tg.hasOwnProperty(T.id), gsel = staged ? S.tg[T.id] : T.groupId, g = groupTotals(T.groupId), gone = T.groupId && !g;
         var tOp = S.openTitle === T.id && g, ren = S.tEdit === T.id;
         var r = '<tr class="qpf-sub qpr-trow' + (g ? ' qpr-tgo' : '') + (tOp ? ' op' : '') + '" data-title="' + esc(T.id) + '">' +
@@ -680,9 +713,16 @@
       (staged ? '<button type="button" class="qpf-btn" data-fp-save>Save</button><a class="qpr-lk" data-fp-cx>Cancel</a>'
               : '<span class="qpf-lab">' + (G ? 'The publisher’s zips: ' + fmt(G.avails) + ' email avails. Change them in <a class="qpr-lk" data-gotogroup="' + esc(G.id) + '">Groups</a>.' : (S.groups.length ? 'Pick the group that holds this publisher’s zips, then Save.' : 'No groups yet: build one in <a class="qpr-lk" data-sub="find">Find zips</a>.')) + '</span>') + '</div>';
     html += G && !staged ? scenSection(G) : '<div class="qpr-schd off"><b>2</b><span class="qpr-step1t">Scenarios</span><span class="qpf-lab">' + (staged ? 'Save the footprint first.' : 'Choose a footprint first.') + '</span></div>';
-    html += '<div class="qpr-schd"><b>3</b><span class="qpr-step1t">Titles</span><span class="qpf-lab">The titles you will propose, each with the group holding its zips.</span></div>' +
+    var mine = G ? S.scens.filter(function (x) { return x.groupId === G.id; }) : [], mk = S.mkSc && scenById(S.mkSc);
+    var mkNames = mk ? (mk.data.newsletters || []).map(function (n) { return n.name; }) : [];
+    html += '<div class="qpr-schd qpr-mkband"><b>3</b><span class="qpr-step1t">Titles</span>' +
+      (mine.length ? '<span class="qpf-lab">Make titles from</span><select class="qpr-sel' + (mk ? ' set' : '') + '" id="qpr-mksc"><option value="">Choose a saved scenario</option>' +
+          mine.map(function (x, i) { return '<option value="' + esc(x.id) + '"' + (mk && x.id === mk.id ? ' selected' : '') + '>Scenario ' + scLetter(i) + ' · ' + esc(x.name) + '</option>'; }).join('') + '</select>' +
+          (mk ? '<button type="button" class="qpf-btn" data-mk-go' + (mkNames.length ? '' : ' disabled') + '>Make ' + mkNames.length + (mkNames.length === 1 ? ' title' : ' titles') + '</button><a class="qpr-lk" data-mk-cx>Cancel</a>' : '')
+        : '<span class="qpf-lab">The titles you will propose. Save a scenario to make titles from it.</span>') + '</div>' +
+      (mk ? '<div class="qpr-mknote">Makes ' + (mkNames.length ? mkNames.map(esc).join(', ') : 'nothing: the scenario has no newsletters') + '. Their zips and numbers come from the scenario and follow it if it changes. Newsletters that already have a title from this scenario are skipped.</div>' : '') +
       '<div class="qpf-tbl qpr-ttbl"><table class="qpf-t">' + colg([0, 300, 90, 130, 160, 44, 36]) +
-      '<thead><tr class="qpf-h"><th>Title</th><th>Linked group</th><th class="n">Zips</th><th class="n">Email avails</th><th class="n">Actual available</th><th></th><th class="chev"></th></tr></thead><tbody>' + titleRows(P) + '</tbody></table></div>';
+      '<thead><tr class="qpf-h"><th>Title</th><th>Zips from</th><th class="n">Zips</th><th class="n">Email avails</th><th class="n">Actual available</th><th></th><th class="chev"></th></tr></thead><tbody>' + titleRows(P) + '</tbody></table></div>';
     return html;
   }
   function pcall(path, body, done) {
@@ -692,9 +732,20 @@
   function prospectsClick(t) {
     if (t.closest('[data-pback]')) {                                                                  // v1.0.16
       if (scAnyDirty()) { note('Save or discard the changes in this prospect’s scenarios first.', true); return true; }
-      S.openPub = ''; S.fpStage = null; S.tAdd = ''; paintView(); return true;
+      S.openPub = ''; S.fpStage = null; S.mkSc = ''; S.tAdd = ''; paintView(); return true;
     }
     if (t.closest('[data-fp-cx]')) { S.fpStage = null; paintView(); return true; }
+    if (t.closest('[data-mk-cx]')) { S.mkSc = ''; paintView(); return true; }                        // v1.0.17
+    var mkg = t.closest('[data-mk-go]'); if (mkg) {
+      var mpid = S.openPub, msc = scenById(S.mkSc); if (!msc) return true;
+      if (scDirty(msc.id)) { note('Save or discard the changes to that scenario first.', true); return true; }
+      mkg.disabled = true; mkg.textContent = 'Making…';
+      pcall('/vl/prospects/publishers/' + mpid + '/from-scenario', { scenarioId: msc.id }, function (j) {
+        var P = pubById(mpid); j.titles.forEach(function (T) { P.titles.push(T); }); P.titles.sort(function (a, b) { return a.name.localeCompare(b.name); });
+        S.mkSc = ''; note('Made ' + j.titles.length + (j.titles.length === 1 ? ' title' : ' titles') + ' from <b>' + esc(msc.name) + '</b>' + (j.skipped ? '; ' + j.skipped + ' already there.' : '.')); paintView();
+      }).then(function () { mkg.disabled = false; });
+      return true;
+    }
     var fps = t.closest('[data-fp-save]'); if (fps) {
       if (scAnyDirty()) { note('Save or discard the changes in this prospect’s scenarios first.', true); return true; }
       var fpid = S.openPub; fps.disabled = true; fps.textContent = 'Saving…';
@@ -977,6 +1028,7 @@
     var tgs = t.getAttribute && t.getAttribute('data-tg');                                             // v1.0.11: stage a title's group
     if (tgs) { var T0 = titleById(tgs); if (T0 && t.value !== (T0.groupId || '')) S.tg[tgs] = t.value; else delete S.tg[tgs]; paintView(); return; }
     if (t.id === 'qpr-tgroup') { t.classList.toggle('set', !!t.value); S.fv['qpr-tgroup'] = t.value; return; }
+    if (t.id === 'qpr-mksc') { S.mkSc = t.value; paintView(); return; }                              // v1.0.17
     if (t.id === 'qpr-fp') {                                                                        // v1.0.16: stage the footprint
       var P0 = pubById(S.openPub); S.fpStage = (P0 && t.value === (P0.footprintId || '')) ? null : t.value; paintView(); return;
     }

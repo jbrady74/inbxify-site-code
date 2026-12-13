@@ -1,4 +1,14 @@
-// ix-prospect-v1.0.9.js
+// ix-prospect-v1.0.10.js
+// v1.0.10 (13 Dec 2026, Quill Prospecting S2): TITLES FROM A SCENARIO.
+//   On a prospect's page, step 3 makes the titles from a saved scenario: one title per newsletter, named after it.
+//   Such a title takes its zips and numbers from the scenario (no new group is made), so it follows the scenario
+//   when the scenario changes. New table prospect_title_sources (ix-prospect-schema-v1.0.6.sql).
+//   · POST /vl/prospects/publishers/<id>/from-scenario   { scenarioId } -> { titles: [new], skipped }
+//     A newsletter that already has a title under this publisher from the same scenario is skipped.
+//   · Titles carry scenarioId and newsletterId ('' for a title linked to a group).
+//   Removing a title or a publisher removes their source rows. Deleting a scenario leaves its titles (Quill shows
+//   "scenario deleted").
+//
 // v1.0.9 (12 Dec 2026, Quill Prospecting S2): A PROSPECT'S FOOTPRINT.
 //   Jeff, 12 Dec: Prospects is the starting point — open Bergen Neighbors Media and work inside it: its footprint, its
 //   scenarios, its titles. Each publisher now remembers one footprint group. New table prospect_footprints
@@ -125,7 +135,7 @@
 //   HARDCODING (provisional): HC-P-QPR1-1 the allowed origin default; HC-P-QPR1-2 the 25% pre-hygiene cut default;
 //   HC-P-QPR1-3 the 2,000-rows-per-call and 20-rows-per-statement limits (D1's 100 bound values per statement).
 
-const VERSION = '1.0.9';
+const VERSION = '1.0.10';
 const MAX_ROWS_PER_CALL = 2000;   // HC-P-QPR1-3
 const ROWS_PER_STMT = 20;         // HC-P-QPR1-3 (4 values a row; D1 allows 100 per statement)
 
@@ -410,13 +420,14 @@ async function deleteGroup(db, id) {
 
 function newId(prefix) { return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 function pubOut(r) { return { id: r.id, name: r.name, website: r.website || '', notes: r.notes || '', footprintId: r.footprint_id || '', created: r.created_at, titles: [] }; }
-function titleOut(r) { return { id: r.id, publisherId: r.publisher_id, name: r.name, groupId: r.group_id || '', notes: r.notes || '', created: r.created_at }; }
+function titleOut(r) { return { id: r.id, publisherId: r.publisher_id, name: r.name, groupId: r.group_id || '', scenarioId: r.scenario_id || '', newsletterId: r.newsletter_id || '', notes: r.notes || '', created: r.created_at }; }
+const TITLE_SQL = 'SELECT t.*, s.scenario_id, s.newsletter_id FROM prospect_titles t LEFT JOIN prospect_title_sources s ON s.title_id = t.id';   // v1.0.10
 
 async function prospects(db, M, p, request, who) {
   const kind = p[2], id = p[3], verb = p[4];
   if (!kind && M === 'GET') {
     const pubs = (await db.prepare('SELECT p.*, f.group_id AS footprint_id FROM prospect_publishers p LEFT JOIN prospect_footprints f ON f.publisher_id = p.id ORDER BY p.name COLLATE NOCASE').all()).results || [];
-    const titles = (await db.prepare('SELECT * FROM prospect_titles ORDER BY name COLLATE NOCASE').all()).results || [];
+    const titles = (await db.prepare(TITLE_SQL + ' ORDER BY t.name COLLATE NOCASE').all()).results || [];
     const by = {}; const list = pubs.map(r => (by[r.id] = pubOut(r)));
     titles.forEach(t => { if (by[t.publisher_id]) by[t.publisher_id].titles.push(titleOut(t)); });
     return { ok: true, publishers: list };
@@ -442,6 +453,25 @@ async function prospects(db, M, p, request, who) {
         .bind(name, b.website == null ? cur.website : str(b.website, 300), b.notes == null ? cur.notes : str(b.notes, 2000), id).run();
       return { ok: true, publisher: pubOut(await db.prepare('SELECT p.*, f.group_id AS footprint_id FROM prospect_publishers p LEFT JOIN prospect_footprints f ON f.publisher_id = p.id WHERE p.id = ?').bind(id).first()) };
     }
+    if (verb === 'from-scenario') {                                                                    // v1.0.10
+      const sc = await db.prepare('SELECT * FROM scenarios WHERE id = ?').bind(str(b.scenarioId, 60)).first();
+      if (!sc) throw httpErr(400, 'That scenario is not there.');
+      let data = {}; try { data = JSON.parse(sc.data || '{}'); } catch (e) { data = {}; }
+      const nls = Array.isArray(data.newsletters) ? data.newsletters : [];
+      if (!nls.length) throw httpErr(400, 'That scenario has no newsletters.');
+      const have = new Set(((await db.prepare('SELECT s.newsletter_id FROM prospect_title_sources s JOIN prospect_titles t ON t.id = s.title_id WHERE t.publisher_id = ? AND s.scenario_id = ?').bind(id, sc.id).all()).results || []).map(r => r.newsletter_id));
+      const made = [], stmts = [];
+      nls.forEach(n => {
+        if (have.has(n.id)) return;
+        const tid = newId('T'); made.push(tid);
+        stmts.push(db.prepare('INSERT INTO prospect_titles (id, publisher_id, name, group_id, notes, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(tid, id, str(n.name, 120) || 'Untitled', '', '', now, who));
+        stmts.push(db.prepare('INSERT INTO prospect_title_sources (title_id, scenario_id, newsletter_id) VALUES (?, ?, ?)').bind(tid, sc.id, str(n.id, 20)));
+      });
+      if (stmts.length) await db.batch(stmts);
+      const rows = made.length ? ((await db.prepare(TITLE_SQL + ' WHERE t.id IN (' + made.map(() => '?').join(',') + ')').bind(...made).all()).results || []) : [];
+      if (rows.length !== made.length) throw httpErr(500, 'Some titles were not stored.');
+      return { ok: true, titles: rows.map(titleOut), skipped: nls.length - made.length };
+    }
     if (verb === 'footprint') {                                                                        // v1.0.9
       const g = str(b.groupId, 60);
       if (g) {
@@ -453,7 +483,7 @@ async function prospects(db, M, p, request, who) {
       return { ok: true, publisher: pubOut(r) };
     }
     if (verb === 'delete') {
-      await db.batch([db.prepare('DELETE FROM prospect_titles WHERE publisher_id = ?').bind(id), db.prepare('DELETE FROM prospect_footprints WHERE publisher_id = ?').bind(id), db.prepare('DELETE FROM prospect_publishers WHERE id = ?').bind(id)]);
+      await db.batch([db.prepare('DELETE FROM prospect_title_sources WHERE title_id IN (SELECT id FROM prospect_titles WHERE publisher_id = ?)').bind(id), db.prepare('DELETE FROM prospect_titles WHERE publisher_id = ?').bind(id), db.prepare('DELETE FROM prospect_footprints WHERE publisher_id = ?').bind(id), db.prepare('DELETE FROM prospect_publishers WHERE id = ?').bind(id)]);
       return { ok: true, deleted: id };
     }
   }
@@ -479,9 +509,9 @@ async function prospects(db, M, p, request, who) {
       const g = b.groupId == null ? (cur.group_id || '') : str(b.groupId, 60); await checkGroup(g);
       await db.prepare('UPDATE prospect_titles SET name = ?, group_id = ?, notes = ? WHERE id = ?')
         .bind(name, g, b.notes == null ? cur.notes : str(b.notes, 2000), id).run();
-      return { ok: true, title: titleOut(await db.prepare('SELECT * FROM prospect_titles WHERE id = ?').bind(id).first()) };
+      return { ok: true, title: titleOut(await db.prepare(TITLE_SQL + ' WHERE t.id = ?').bind(id).first()) };
     }
-    if (verb === 'delete') { await db.prepare('DELETE FROM prospect_titles WHERE id = ?').bind(id).run(); return { ok: true, deleted: id }; }
+    if (verb === 'delete') { await db.batch([db.prepare('DELETE FROM prospect_title_sources WHERE title_id = ?').bind(id), db.prepare('DELETE FROM prospect_titles WHERE id = ?').bind(id)]); return { ok: true, deleted: id }; }
   }
   throw httpErr(404, 'Unknown route.');
 }
