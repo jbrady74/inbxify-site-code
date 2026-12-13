@@ -1,5 +1,9 @@
-// ix-task-list-v1.2.3.js
+// ix-task-list-v1.2.4.js
 // ============================================================
+// v1.2.4 (13 Dec 2026, Ad Maker Build S15) — CSS v1.2.4 (version only). Every group opens open (Jeff, 13 Dec). A fold
+//   lasts until the Task list is drawn fresh (a reload, or coming back to the tab); nothing is remembered in the
+//   browser any more (v1.2.1 kept folds in localStorage 'ix-tl-shut', so 04 stayed shut a day later). The old key is
+//   cleared once.
 // v1.2.3 (13 Dec 2026, Ad Maker Build S15) — CSS v1.2.3 (version only). Needed for an out job counts the proofs still
 //   waiting, not every proof marked sent: round 2 of BA-019 (B2 out, A answered) read "Round 2 · 2 proofs". One waiting
 //   proof is named too: "Round 2 · waiting on … about B2".
@@ -49,7 +53,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.2.3', CSS_VERSION = '1.2.3';
+  var VERSION = '1.2.4', CSS_VERSION = '1.2.4';
   var SHN = { banner: 'Banner', sidebar: 'Sidebar', splash: 'Splash', text: 'Text ad' };
   var W = {                                                                // HC-P-AMS14b-1
     select: 'Select', doneSelecting: 'Done selecting', noun: ['task', 'tasks'],
@@ -182,7 +186,7 @@
       return cs;
     }
     var Ts = {}, tStates = {}, shut = {};
-    try { shut = JSON.parse(localStorage.getItem('ix-tl-shut') || '{}') || {}; } catch (e) { shut = {}; }
+    try { localStorage.removeItem('ix-tl-shut'); } catch (e) {}   // v1.2.4: folds are not remembered
     function draw() {
       if (!window.IxTable) { host.innerHTML = '<div class="ix-tl-note ix-tl-err">ix-table is not on the page.</div>'; return; }
       Object.keys(Ts).forEach(function (k) { try { tStates[k] = Ts[k].state(); } catch (e) {} Ts[k].destroy(); }); Ts = {};
@@ -302,7 +306,7 @@
       var t = e.target.closest('[data-tl]');
       if (!t || !root.contains(t)) { if (S.menu && !e.target.closest('.ix-tl-menu')) setMenu(''); return; }
       var k = t.getAttribute('data-tl'), key = t.getAttribute('data-k'), r = key ? byKey(key) : null;
-      if (k === 'fold') { var gk = t.getAttribute('data-g'); if (shut[gk]) delete shut[gk]; else shut[gk] = 1; try { localStorage.setItem('ix-tl-shut', JSON.stringify(shut)); } catch (e2) {} draw(); return; }   // v1.2.1
+      if (k === 'fold') { var gk = t.getAttribute('data-g'); if (shut[gk]) delete shut[gk]; else shut[gk] = 1; draw(); return; }   // v1.2.1 · v1.2.4: not remembered
       if (k === 'sel') { S.sel = !S.sel; S.picked = {}; S.bar = { act: '', asking: false }; setMenu(''); draw(); return; }
       if (k === 'menu') { e.stopPropagation(); setMenu(S.menu === key ? '' : key); return; }
       if (k === 'do' && r) { doAct(t.getAttribute('data-a'), r); return; }
