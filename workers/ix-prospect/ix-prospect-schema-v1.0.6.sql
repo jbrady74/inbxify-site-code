@@ -1,4 +1,6 @@
--- ix-prospect-schema-v1.0.4.sql
+-- ix-prospect-schema-v1.0.6.sql
+-- v1.0.6 (13 Dec 2026): adds prospect_title_sources (titles made from a scenario's newsletters).
+-- v1.0.5 (12 Dec 2026): adds prospect_footprints (each prospect publisher's footprint group).
 -- v1.0.4 (8 Dec 2026): adds scenarios (splitting a footprint group into newsletters).
 -- v1.0.3 (8 Dec 2026): adds prospect_publishers and prospect_titles (the Prospects tab). Safe to run again on a
 -- database that already has the v1.0.2 tables: every statement is IF NOT EXISTS / OR IGNORE.
@@ -7,7 +9,7 @@
 -- ix-prospect-zip-towns-v1.0.0-console.sql after this file.
 -- INBXIFY — ix-prospect D1 tables (Quill Prospecting · Vendor lists, Zip groups). 8 Dec 2026, Quill Prospecting S1.
 -- Run once on the D1 database ix-prospect. Safe to run again (IF NOT EXISTS, INSERT OR IGNORE).
--- The D1 console wants one statement per line: use ix-prospect-schema-v1.0.4-console.sql there.
+-- The D1 console wants one statement per line: use ix-prospect-schema-v1.0.6-console.sql there.
 
 -- The vendor names offered on upload. Jeff, 3 Dec: Stirista, Data Axle, Nexstar for now. A new vendor is a new row.
 CREATE TABLE IF NOT EXISTS vendors (name TEXT PRIMARY KEY, sort INTEGER NOT NULL DEFAULT 100);
@@ -40,3 +42,9 @@ CREATE INDEX IF NOT EXISTS prospect_titles_publisher ON prospect_titles (publish
 
 -- v1.0.4: scenarios. data is JSON { newsletters: [{id, name}], assign: { "<zip>|<town>": "<newsletter id>" } }.
 CREATE TABLE IF NOT EXISTS scenarios (id TEXT PRIMARY KEY, name TEXT NOT NULL, group_id TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, created_by TEXT);
+
+-- v1.0.5: one footprint group per prospect publisher.
+CREATE TABLE IF NOT EXISTS prospect_footprints (publisher_id TEXT PRIMARY KEY, group_id TEXT NOT NULL, updated_at TEXT NOT NULL);
+
+-- v1.0.6: a title made from a scenario points at the scenario and the newsletter in it.
+CREATE TABLE IF NOT EXISTS prospect_title_sources (title_id TEXT PRIMARY KEY, scenario_id TEXT NOT NULL, newsletter_id TEXT NOT NULL);
