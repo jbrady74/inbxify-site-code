@@ -1,4 +1,7 @@
-/* ta-admaker-v4.13.16.js
+/* ta-admaker-v4.13.17.js
+   v4.13.17 (14 Dec 2026, Ad Maker Build S15) — CSS stays v4.12.25. FETCH HUNG ON A TWO-PROOF DESIGN: cvLetter read cv without
+   declaring it (v4.13.15), so drawing Check threw and the Canva step stayed on "Fetching the finished picture…". cv is now read in
+   cvLetter, and a drawing error shows red on the Canva step instead of a stuck bar.
    v4.13.16 (13 Dec 2026, Ad Maker Build S15) — CSS stays v4.12.25. FINISH THIS AD REUSES ROWS THE JOB ALREADY MADE.
      Finish this ad on a job row looks for the job's saved proofs on its record first, as before; when the record names
      none (a save that stopped before the job record was written, BA-019 13 Dec), it now looks on the board for unsent
@@ -1797,7 +1800,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.13.16', CSS_FILE = 'ta-admaker-v4.12.25.css';
+  var VERSION = '4.13.17', CSS_FILE = 'ta-admaker-v4.12.25.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.62 or later · ix-task-list v1.2.3 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.3 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -6619,7 +6622,7 @@
         if (!no) jbmLog('none: the job has no number');
         if (no) jobBackMoment(no, (cB ? cB.name + ' \u00b7 ' : '') + shapeLabel(S.shape).toLowerCase() + ' \u00b7 ' + fillW(JOB_WORDS.pages, { n: pages.length, s: pages.length === 1 ? '' : 's' }));
         else toast(pages.length > 1 ? fillW(PF_WORDS.back, { n: pages.length }) : 'The ad is back from Canva.', 'ok'); })
-      .catch(function (e) { cv.fetching = false; cv.err = e.message; render(); });
+      .catch(function (e) { cv.fetching = false; cv.err = e.message; if (S.screen === 'check' && !(cv.pages || []).length) S.screen = 'canva'; try { render(); } catch (e2) { S.screen = 'canva'; cv.err = e.message + ' · ' + (e2.message || e2); render(); } });   // v4.13.17: a drawing error shows red on the Canva step, not a stuck Fetching bar
   }
   function vCanva() {
     var cv = S.canva || {}, c = cust();
@@ -6663,7 +6666,7 @@
   function cvPages() { return ((S.canva || {}).pages) || []; }
   function cvMulti() { return cvPages().length > 1; }
   function cvSend() { var p = cvPages(); return p.length ? p.filter(function (q) { return q.send; }) : []; }
-  function cvLetter(q) { var i = cvSend().indexOf(q); if (i < 0) return ''; var rp = cv.round && cv.round.pages.filter(function (x) { return +x.page === q.n; })[0]; return rp ? rp.letter + cv.round.n : PROOF_LETTERS[i]; }   // v4.13.15: a round page by its round name
+  function cvLetter(q) { var cv = S.canva || {}, i = cvSend().indexOf(q); if (i < 0) return ''; var rp = cv.round && cv.round.pages.filter(function (x) { return +x.page === q.n; })[0]; return rp ? rp.letter + cv.round.n : PROOF_LETTERS[i]; }   // v4.13.15: a round page by its round name · v4.13.17: cv is read here (it was undefined, so Check never drew and Fetch hung)
   function cvRunPage() { var cv = S.canva || {}, sp = cvSend(); return sp.some(function (q) { return q.n === cv.runPage; }) ? cv.runPage : (sp[0] ? sp[0].n : 0); }
   function vCheckLive(cv) {   // v4.13.9: a live proof, opened on Check: what it is, and Done
     var img = cv.img, low = shapeLabel(S.shape).toLowerCase();
