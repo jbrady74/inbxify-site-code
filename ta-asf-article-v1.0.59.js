@@ -1,7 +1,14 @@
-/* ta-asf-article-v1.0.58.js */
+/* ta-asf-article-v1.0.59.js */
 /* ============================================================
-   ta-asf-article-v1.0.58.js
+   ta-asf-article-v1.0.59.js
    INBXIFY TA Studio — the Article form of the ASF (create and edit)
+
+   v1.0.59 (14 Dec 2026, Asset Previews S2 · Test 1) — THE ARTICLE PAGE HEAD DRAWS AGAIN.
+     Webflow's published pages refuse to be framed, even by TA Studio on the same address (found in the Asset
+     Preview's Test 1: the frame was not readable). The page-head preview and the byline bench's article page now load
+     through IxNlPreview.page (ix-nl-preview v1.0.1): the page's HTML is fetched and written into the frame with its
+     own address, so the page's scripts run as on the site and the form can read it. The frame's first, blank load is
+     skipped. A page that answers 404 says the article has no page yet. Nothing else changed. CSS unchanged (v1.0.33).
 
    v1.0.58 (13 Dec 2026, Asset Previews S2 · Build; scoping v0.2 build need 2) — ONE PREVIEW ENGINE, SHARED.
      The tile engine the Live preview, the byline bench and Compare with print use now lives in the ix module
@@ -853,7 +860,7 @@
       var m = /ta-asf-article-v(\d+\.\d+\.\d+)\.js/.exec(src);
       if (m) return m[1];
     } catch (e) {}
-    return '1.0.58';
+    return '1.0.59';
   })();
 
   /* ── HC · provisional hardcoding entries (doc-maintenance chat
@@ -4651,6 +4658,14 @@
   function pvOn() { return !!(M && M.pv && M.pv.open); }
   function pvWanted() { return pvOn() || benchOn(); }   // v1.0.26: the byline bench reads the same answer
   function NLP() { return window.IxNlPreview || null; }   // v1.0.58: the shared engine (ix-nl-preview)
+  // v1.0.59 · the real article page into frame fr: fetched and written in (Webflow refuses to be framed). onFail(text).
+  function pvLoadPage(fr, url, onFail) {
+    if (!NLP() || !NLP().page) { onFail('The preview engine (ix-nl-preview v1.0.1) is not on this page.'); return; }
+    NLP().page(fr, url).then(function (r) {
+      if (r.ok) return;
+      onFail(r.status === 404 || r.status === 410 ? 'The article has no page on the site yet. Its head shows here once it is published.' : r.error);
+    });
+  }
   function pvUrl() {
     var c = (B.cfg.tenant && B.cfg.tenant.cfg) ? (B.cfg.tenant.cfg() || {}) : {};
     return c.planList ? String(c.planList).replace(/\/plans(\?.*)?$/, '/article-preview') : '';
@@ -4866,6 +4881,7 @@
         if (M !== mine || !pvOn() || pv.page.el !== fr) return;
         var doc = null;
         try { doc = fr.contentDocument; } catch (e) { doc = null; }
+        if (doc && doc.URL === 'about:blank') return;   // v1.0.59: the frame's first, blank load; the page is written in next
         if (!doc) { pv.page.state = 'blocked'; clip.innerHTML = '<p class="asf2-pv-msg is-bad">The article page is on another address, so it cannot be shown here.</p>'; pvFit(); return; }
         var art = doc.querySelector('.ixr-art');
         if (!art) { if (++tries < 40) { setTimeout(wait, 250); return; } pv.page.state = 'missing'; clip.innerHTML = '<p class="asf2-pv-msg is-bad">The article page did not draw its head (ix-article not found on it).</p>'; pvFit(); return; }
@@ -4876,7 +4892,10 @@
       })();
     });
     clip.appendChild(fr);
-    fr.src = res.articleUrl;
+    pvLoadPage(fr, res.articleUrl, function (t) {   // v1.0.59
+      if (pv.page.el !== fr) return;
+      pv.page.state = 'missing'; clip.innerHTML = '<p class="asf2-pv-msg is-bad">' + B.esc(t) + '</p>'; pvFit();
+    });
   }
   function isolateHead(doc, art) {
     var host = art.closest('.ixr') || art.parentNode;
@@ -5366,6 +5385,7 @@
         if (M !== mine || M.by.page.el !== fr) return;
         var doc = null;
         try { doc = fr.contentDocument; } catch (e) { doc = null; }
+        if (doc && doc.URL === 'about:blank') return;   // v1.0.59: the frame's first, blank load
         if (!doc) { M.by.page.state = 'blocked'; byMsg('web', 'The article page is on another address, so it cannot be shown here.', true); return; }
         var art = doc.querySelector('.ixr-art');
         if (!art) { if (++tries < 40) { setTimeout(wait, 250); return; } M.by.page.state = 'missing'; byMsg('web', 'The article page did not draw its head (ix-article not found on it).', true); return; }
@@ -5377,7 +5397,7 @@
       })();
     });
     wclip.appendChild(fr);
-    fr.src = url;
+    pvLoadPage(fr, url, function (t) { if (M.by.page.el !== fr) return; M.by.page.state = 'missing'; byMsg('web', t, true); });   // v1.0.59
   }
   // V7 · the page's own byline drawing (ix-article v1.0.21 window.IXArticle.byline), fed the form's unsaved byline.
   function applyBylineTo(doc, art) {
