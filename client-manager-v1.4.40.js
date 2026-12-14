@@ -1,5 +1,17 @@
-/* client-manager-v1.4.39.js
+/* client-manager-v1.4.40.js
    ============================================================
+   v1.4.40 (14 Dec 2026, Ad Maker Build S15 · Ad Job Model v1.2, mock "Client page Proofs tab" ruled by Jeff: "leave
+     it as it is and build it") — PROOFS IN THE MODEL'S WORDS, EVERY JOB, ANSWER FOR THE CLIENT. NEEDS ix-sales v1.3.62.
+     · Every job of the client (ix-sales GET /jobs), open and out jobs first, then ended ones, each newest first. The
+       band names the job, the shape and its phase (Open · in Ad Maker / Out · round N / Ended · approved or closed).
+     · Every proof in the model's words, read from the job record's verdicts: Waiting, Approved · current (the running
+       ad is shown in its job now), Approved · available, Disapproved · kept as an idea, Not picked · kept as an idea,
+       Held · kept as an idea, Being made · round N. An earlier round sits indented under the proof that replaced it,
+       "Earlier round · changes asked → B2", with the client's note. Who and when come from the verdict.
+     · ANSWER FOR THE CLIENT (rule 5): a waiting proof has Approve and Disapprove. A click stages it (gold edge, its own
+       cancel); nothing saves until the save rail's Save, which records the answer on the job (POST /jobs/<id>/verdict,
+       approved first, then disapproved for what is still waiting; rule 10 marks the rest of a round Not picked).
+     · HARDCODING: HC-P-AMS14c-2 (PROOF_WORDS, the model's words now); HC-P-AMS15-6 the job phase words (JOB_PHASE_WORDS).
    v1.4.39 (12 Dec 2026, Ad Maker Build S15) — PAGE 1 USES THE PUBLISHER'S UPLOADCARE ADDRESS; NO "CLIENTS · CLIENT".
      · Jeff: "Still no thumbnail". v1.4.38 drew page 1 and uploaded it, but stored it as https://ucarecdn.com/<id>/, which
        this Uploadcare project does not serve (it serves on its own address, TA_CONFIG.uploadcareBase, as ix-people
@@ -1038,7 +1050,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var PUBLISHER_NAME = firstCustEl?.dataset?.publisherName || '';
   var PUBLISHER_ID = firstCustEl?.dataset?.publisherId || '';
 
-  var CM_VERSION = '1.4.39';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
+  var CM_VERSION = '1.4.40';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
 
   var CUSTOMERS = [];
   document.querySelectorAll('.customers-wrapper').forEach(function (el) {
@@ -1718,79 +1730,118 @@ document.addEventListener('DOMContentLoaded', function () {
   }
   window.cmRefreshWork = function () { if (!MODAL) return; loadJobs(MODAL, true); loadSheets(MODAL, true); };
 
-  // ── PROOFS ──
-  var PROOF_WORDS = {                                                // HC-P-AMS14c-2 · ruled 11 Dec
-    waiting: 'Sent · waiting for answer', picked: 'Answered · picked', changes: 'Answered · changes asked',
-    hold: 'On hold · saved for later', notpicked: 'Not picked', earlier: 'Earlier round'
+  // ── PROOFS (v1.4.40 · Ad Job Model v1.2, mock ruled 14 Dec) ──
+  // Every job of the client, open and out ones first, then ended ones, each newest first. Each job is its own table:
+  // every proof in the model's words (the running ad too, as Approved · current), an earlier round indented under the
+  // proof that replaced it, kept ideas in place, and Approve / Disapprove on a waiting proof (staged gold until Save).
+  var PROOF_WORDS = {                                                // HC-P-AMS14c-2 · v1.4.40: the Ad Job Model's words (§2)
+    waiting: 'Waiting', current: 'Approved · current', available: 'Approved · available', disapproved: 'Disapproved · kept as an idea',
+    notpicked: 'Not picked · kept as an idea', earlier: 'Earlier round · changes asked', changes: 'Changes asked · next round is yours',
+    held: 'Held · kept as an idea', making: 'Being made · round {n}'
   };
-  var PROOF_PILL = { waiting: 'blue', picked: 'ok', changes: 'warn', hold: 'amber', notpicked: 'plain', earlier: 'plain' };
-  // Where one proof stands: its place on the job, then its ADS row's approval. A proof that is the current ad is left out.
+  var PROOF_PILL = { waiting: 'blue', current: 'ok', available: 'ok', disapproved: 'plain', notpicked: 'plain', earlier: 'plain', changes: 'warn', held: 'amber', making: 'blue' };
+  var JOB_PHASE_WORDS = { open: 'Open · in Ad Maker', out: 'Out · round {n}', ended: 'Ended · {how}' };   // HC-P-AMS15-6
   function proofState(p, job) {
     if (p.state === 'earlier') return 'earlier';
-    if (p.state === 'hold') return 'hold';
-    var cur = curField(job.shape), curId = cur ? MODAL.orig[cur.s] : '';
-    if (p.ad_id && p.ad_id === curId) return '';
-    if (['answered', 'authorized', 'approved', 'closed'].indexOf(String(job.status || '')) < 0) return 'waiting';   // v1.4.35: no answer yet
-    var v = p.ad_id ? adById(job.shape, p.ad_id) : null, ap = String((v && v.approval) || '').trim().toLowerCase();
-    if (ap === 'sent back') return 'changes';
-    if (ap === 'not approved') return 'notpicked';
-    if (ap === 'approved') return 'picked';
+    if (p.state === 'making') return 'making';
+    if (p.state === 'hold' || p.state === 'idea') return 'held';
+    if (p.verdict === 'approved') { var cur = curField(job.shape), curId = cur ? MODAL.orig[cur.s] : ''; return p.ad_id && p.ad_id === curId ? 'current' : 'available'; }
+    if (p.verdict === 'disapproved') return p.not_picked ? 'notpicked' : 'disapproved';
+    if (p.changes_at) return 'changes';
     return 'waiting';
   }
-  function proofsOf(job) {
-    return (job.proofs || []).filter(function (p) { return p && (p.ad_id || p.state === 'hold'); })
-      .map(function (p) { return { p: p, st: proofState(p, job) }; }).filter(function (x) { return !!x.st; });
+  function proofsOf(job) {                                           // in table order: newest round first, each earlier round under its replacement
+    var all = (job.proofs || []).filter(function (p) { return p && (p.ad_id || p.state === 'hold' || p.state === 'idea' || p.state === 'making'); })
+      .map(function (p) { return { p: p, st: proofState(p, job) }; });
+    var old = all.filter(function (x) { return x.st === 'earlier'; }), now = all.filter(function (x) { return x.st !== 'earlier'; });
+    now.sort(function (a, b) { return (+(b.p.round) || 1) - (+(a.p.round) || 1) || String(a.p.letter || '~').localeCompare(String(b.p.letter || '~')); });
+    var out = [], used = {};
+    function under(x, depth) { out.push({ p: x.p, st: x.st, depth: depth });
+      old.forEach(function (o) { if (!used[o.p.ad_id] && o.p.ad_id && x.p.from_ad === o.p.ad_id) { used[o.p.ad_id] = 1; under(o, depth + 1); } }); }
+    now.forEach(function (x) { under(x, 0); });
+    old.forEach(function (o) { if (!used[o.p.ad_id]) out.push({ p: o.p, st: o.st, depth: 0 }); });
+    return out;
   }
   function proofCount(M) {
     if (!M.jobs || M.jobs.state !== 'ok' || !M.ads || M.ads.state !== 'ok') return 0;
-    return M.jobs.rows.reduce(function (n, j) { return n + proofsOf(j).length; }, 0);
+    return M.jobs.rows.reduce(function (n, j) { return n + proofsOf(j).filter(function (x) { return x.st === 'waiting' || x.st === 'changes'; }).length; }, 0);   // v1.4.40: the count is what waits on an answer or a round
   }
   function proofSheets(job) {                                        // the proof sheets sent for this job, newest first
     var rows = (MODAL.sheets && MODAL.sheets.state === 'ok') ? MODAL.sheets.rows : [];
     return rows.filter(function (s) { return s.job_id === job.id && s.kind === 'proofs'; });
   }
-  function sheetLine(s) {
-    if (!s) return '<span class="cm-quiet">No sheet recorded · add it on History</span>';
-    return '<span class="cm-pf-sheet"><span>Ad proofs · ' + esc(s.version || 'v1.0') + '</span><span class="cm-quiet">' +
-      esc(dayOf(s.sent_at) || 'date not recorded') + (s.sent_to ? ' · to ' + esc(sentNames(s.sent_to)) : '') + '</span></span>';
+  function whoWhen(p, verb) {
+    var by = p.verdict_role === 'client' ? 'the client' : (p.verdict_by ? String(p.verdict_by) + (p.on_behalf ? ' for the client' : '') : '');
+    return verb + (by ? ' by ' + esc(by) : '') + (p.verdict_at ? ', ' + esc(dayOf(p.verdict_at)) : '');
+  }
+  function proofSub(x, job, sheet) {                                 // the line under the state, and the who-and-when column
+    var p = x.p, r = +p.round || 1;
+    switch (x.st) {
+      case 'waiting': return ['Round ' + r + (sheet && sheet.sent_at ? ' · sent ' + esc(dayOf(sheet.sent_at)) : ''), sheet && sheet.sent_to ? 'Sent to ' + esc(sentNames(sheet.sent_to)) : 'Out with the client'];
+      case 'current': return ['Round ' + r + ' · running now', whoWhen(p, 'Approved')];
+      case 'available': return ['Round ' + r + ' · not running · Make current on the Ads board', whoWhen(p, 'Approved')];
+      case 'disapproved': return ['Round ' + r + ' · offered in Ad Maker Start', whoWhen(p, p.on_behalf && p.verdict_role !== 'client' ? 'No answer · disapproved' : 'Not approved')];
+      case 'notpicked': return ['Round ' + r + ' · another proof was picked', whoWhen(p, 'Not picked when the pick was made')];
+      case 'earlier': return ['Round ' + r + ' · read-only', 'Sent back' + (p.changes_at ? ', ' + esc(dayOf(p.changes_at)) : '')];
+      case 'changes': return ['Round ' + r + ' · start the next round from the Task list', 'Sent back' + (p.changes_at ? ', ' + esc(dayOf(p.changes_at)) : '')];
+      case 'held': return ['Made in Canva' + (p.page ? ' · page ' + esc(p.page) : '') + ' · never sent', job.phase === 'ended' ? 'Kept when the job ended' : 'Held'];
+      case 'making': return ['In Canva now', ''];
+    }
+    return ['', ''];
   }
   function proofRow(x, job, sheet) {
-    var p = x.p, v = p.ad_id ? adById(job.shape, p.ad_id) : null, old = x.st === 'earlier';
+    var M = MODAL, p = x.p, v = p.ad_id ? adById(job.shape, p.ad_id) : null, old = x.st === 'earlier';
     var thumb = v ? (adThumb(v, job.shape) || '<div class="cm-emptybox">No picture</div>')
-      : '<div class="cm-emptybox">' + (p.state === 'hold' ? 'Held in Canva' + (p.page ? ' · page ' + esc(p.page) : '') : 'Not found') + '</div>';
-    var open = p.ad_id ? '<button type="button" class="cm-lk" onclick="cmOpenProofJob(\'' + esc(p.ad_id) + '\')">Open job</button>' : '<span></span>';
-    return '<div class="cm-pf-row' + (old ? ' old' : '') + '"><span class="cm-pf-letter">' + esc(p.letter || '–') + '</span>' +
+      : '<div class="cm-emptybox">' + (x.st === 'held' ? 'Held in Canva' + (p.page ? ' · page ' + esc(p.page) : '') : x.st === 'making' ? 'In Canva' : 'Not found') + '</div>';
+    var word = PROOF_WORDS[x.st].replace('{n}', +p.round || 1), sub = proofSub(x, job, sheet), staged = p.ad_id && M.adj && M.adj[p.ad_id];
+    if (old && p.next_round) { var nx = (job.proofs || []).filter(function (q) { return q && q.from_ad === p.ad_id; })[0]; word += ' → ' + esc((nx && nx.letter || p.letter || '') + p.next_round); }
+    if (staged) { word = staged.v === 'approved' ? 'Approved · staged' : 'Disapproved · staged'; sub[1] = 'Saves as ' + staged.v + ' by inbxify for the client'; }
+    var note = p.changes_note ? '<span class="cm-pf-note">“' + esc(p.changes_note) + '”</span>' : '';
+    var act = '<span></span>';
+    if (x.st === 'waiting' && p.ad_id && job.phase !== 'ended') {
+      var a = function (v2, l) { return '<button type="button" class="cm-pf-adj' + (staged && staged.v === v2 ? ' on' : '') + (v2 === 'approved' ? ' dark' : '') + '" onclick="cmAdj(\'' + esc(p.ad_id) + '\',\'' + esc(job.id) + '\',\'' + v2 + '\')">' + l + '</button>'; };
+      act = '<span class="cm-pf-acts">' + a('approved', 'Approve') + a('disapproved', 'Disapprove') + (staged ? '<button type="button" class="cm-lk cm-pf-cx" onclick="cmAdj(\'' + esc(p.ad_id) + '\',\'' + esc(job.id) + '\',\'\')">cancel</button>' : '') + '</span>';
+    } else if (job.phase !== 'ended' && p.ad_id) act = '<span class="cm-pf-open"><button type="button" class="cm-lk" onclick="cmOpenProofJob(\'' + esc(p.ad_id) + '\')">Open job</button></span>';
+    return '<div class="cm-pf-row' + (old ? ' old' : '') + (x.depth ? ' sub' : '') + (staged ? ' staged' : '') + '"><span class="cm-pf-letter">' + esc((p.letter || '–') + ((+p.round || 1) > 1 && !old ? (+p.round) : '')) + '</span>' +
       '<div class="cm-pf-pic">' + thumb + '</div>' +
-      '<span><span class="cm-chip ' + PROOF_PILL[x.st] + '">' + esc(PROOF_WORDS[x.st]) + '</span></span>' +
-      (x.st === 'hold' ? '<span class="cm-quiet">Not sent · held</span>' : sheetLine(sheet)) + '<span class="cm-pf-open">' + open + '</span></div>';
+      '<span class="cm-pf-st"><span class="cm-chip ' + (staged ? 'amber' : PROOF_PILL[x.st]) + '">' + esc(word) + '</span><span class="cm-quiet">' + sub[0] + '</span></span>' +
+      '<span class="cm-pf-who">' + note + '<span class="cm-quiet">' + sub[1] + '</span></span>' + act + '</div>';
   }
+  function jobPhaseWords(job) {
+    var ph = job.phase || 'open', sum = job.summary || {};
+    if (ph === 'out') return JOB_PHASE_WORDS.out.replace('{n}', sum.round || 1);
+    if (ph === 'ended') return JOB_PHASE_WORDS.ended.replace('{how}', job.status === 'approved' ? 'approved' : 'closed');
+    return JOB_PHASE_WORDS.open;
+  }
+  window.cmAdj = function (adId, jobId, v) {                        // stage an answer for the client; nothing saves until Save
+    var M = MODAL; if (!M) return; M.adj = M.adj || {};
+    if (!v || (M.adj[adId] && M.adj[adId].v === v)) delete M.adj[adId]; else M.adj[adId] = { job: jobId, v: v };
+    repaintKeepScroll();
+  };
   function recProofs() {
     var M = MODAL;
-    var head = '<div class="cm-pane-intro"><span>Every proof not running now: sent, on hold, answered and earlier rounds. Each job is its own table, newest job first. What runs now is on Current ads.</span>' +
+    var head = '<div class="cm-pane-intro"><span>Every ad job for this client: open and out jobs first, then ended ones, newest first. A job ends when every proof sent in it has an answer; ended jobs are read-only.</span>' +
       '<button type="button" class="cm-lk" onclick="cmRefreshWork()">Refresh</button></div>';
     if (!M.jobs || M.jobs.state === 'loading' || !M.ads || M.ads.state === 'loading') return head + '<div class="cm-card">' + emptyLine('Reading this client’s jobs…') + '</div>';
     if (M.jobs.state === 'error') return head + '<div class="cm-card"><div class="cm-err">' + esc(M.jobs.error) + '</div></div>';
     if (M.ads.state === 'error') return head + '<div class="cm-card"><div class="cm-err">' + esc(M.ads.error) + '</div></div>';
+    var rank = { open: 0, out: 0, ended: 1 }, rows = M.jobs.rows.slice().sort(function (a, b) {
+      return (rank[a.phase] || 0) - (rank[b.phase] || 0) || String(b.created_at || '').localeCompare(String(a.created_at || '')); });
     var h = head, any = false;
-    M.jobs.rows.forEach(function (job) {
+    rows.forEach(function (job) {
       var xs = proofsOf(job); if (!xs.length) return; any = true;
-      var now = xs.filter(function (x) { return x.st !== 'earlier'; }), before = xs.filter(function (x) { return x.st === 'earlier'; });
-      var sh = proofSheets(job), cur = sh.filter(function (s) { return !s.replaced_by; })[0] || null, prev = sh.filter(function (s) { return s !== cur; })[0] || null;
-      var rounds = (now.length ? 1 : 0) + (before.length ? 1 : 0);
-      h += '<div class="cm-pf-job"><div class="cm-pf-band"><h2>' + esc(job.job_no || 'Job') + '</h2><span>' +
-        esc(cap(SHAPE_LABEL[job.shape] || job.shape)) + ' · ' + rounds + ' round' + (rounds === 1 ? '' : 's') + ' · ' + xs.length + ' proof' + (xs.length === 1 ? '' : 's') + '</span></div>';
-      h += '<div class="cm-pf-row cm-pf-hd"><span class="cm-cap">Proof</span><span class="cm-cap">Picture</span><span class="cm-cap">State</span><span class="cm-cap">Went out on</span><span></span></div>';
-      if (now.length) {
-        h += '<div class="cm-pf-round">Latest round' + (cur && cur.sent_at ? ' · sent ' + esc(dayOf(cur.sent_at)) : '') + '</div>';
-        now.forEach(function (x) { h += proofRow(x, job, cur); });
-      }
-      if (before.length) {
-        h += '<div class="cm-pf-round">Earlier rounds' + (prev && prev.sent_at ? ' · last sent ' + esc(dayOf(prev.sent_at)) : '') + '</div>';
-        before.forEach(function (x) { h += proofRow(x, job, prev); });
-      }
+      var sh = proofSheets(job), cur = sh.filter(function (s) { return !s.replaced_by; })[0] || null;
+      var rounds = Math.max.apply(null, [1].concat((job.proofs || []).map(function (p) { return +(p && p.round) || 1; })));
+      var sum = job.summary || {}, line = job.phase === 'out' && (sum.waiting || []).length ? 'waiting on ' + esc((sum.waiting || []).join(', ')) + (cur && cur.sent_at ? ' · sent ' + esc(dayOf(cur.sent_at)) : '')
+        : rounds + ' round' + (rounds === 1 ? '' : 's') + (job.phase === 'ended' && job.updated_at ? ' · ended ' + esc(dayOf(job.updated_at)) : '');
+      h += '<div class="cm-pf-job' + (job.phase === 'ended' ? ' ended' : '') + '"><div class="cm-pf-band"><h2>' + esc(job.job_no || 'Job') + '</h2><span class="cm-pf-shp">' + esc(cap(SHAPE_LABEL[job.shape] || job.shape)) + '</span>' +
+        '<span class="cm-pf-ph ' + esc(job.phase || 'open') + '">' + esc(jobPhaseWords(job)) + '</span><span>' + line + '</span></div>';
+      h += '<div class="cm-pf-row cm-pf-hd"><span class="cm-cap">Proof</span><span class="cm-cap">Picture</span><span class="cm-cap">Where it stands</span><span class="cm-cap">Note · who and when</span><span class="cm-cap">' + (job.phase === 'ended' ? '' : 'Answer for the client') + '</span></div>';
+      xs.forEach(function (x) { h += proofRow(x, job, cur); });
+      if (job.phase === 'out' && xs.filter(function (x) { return x.st === 'waiting'; }).length > 1) h += '<div class="cm-pf-round">Approving one proof marks the others of its round Not picked · kept as an idea.</div>';
       h += '</div>';
     });
-    if (!any) h += '<div class="cm-card">' + emptyLine('No proofs waiting, on hold or from earlier rounds. Proofs appear here once Ad Maker saves them to a job.') + '</div>';
+    if (!any) h += '<div class="cm-card">' + emptyLine('No ad jobs yet. A job and its proofs appear here once Ad Maker saves them.') + '</div>';
     return h;
   }
   function cap(s) { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); }
@@ -2106,7 +2157,7 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   // ── the kit and History join the page's one Save ──
-  function extraCount() { var M = MODAL; if (!M || M.mode === 'add') return 0; return kitDirty(M) + (M.histAdd ? 1 : 0); }
+  function extraCount() { var M = MODAL; if (!M || M.mode === 'add') return 0; return kitDirty(M) + (M.histAdd ? 1 : 0) + Object.keys(M.adj || {}).length; }   // v1.4.40: answers for the client
   // v1.4.37 · the one save rail (ix-save-rail v1.0.3's bar and CSS): fixed to the bottom, gold, Cancel then the saves.
   function dcText(dc) { return dc > 0 ? dc + ' unsaved change' + (dc > 1 ? 's' : '') : 'No unsaved changes'; }
   function cmRail(dc, lead, buttons) {
@@ -2141,8 +2192,21 @@ document.addEventListener('DOMContentLoaded', function () {
           sentAt: a.sentAt ? new Date(a.sentAt + 'T12:00:00Z').toISOString() : undefined, sentTo: sentToText(a) || undefined, pdfUrl: a.pdfUrl, answers: a.kind === 'report' ? undefined : 'waiting' } })
         .then(function (j) { M.histAdd = null; said.push('the sheet'); loadSheets(M, true); }, function (err) { bad.push('the sheet (' + err.message + ')'); }));
     }
+    var adj = M.adj || {}, byJob = {};   // v1.4.40 · answers for the client, per job: approved first, then disapproved for what still waits
+    Object.keys(adj).forEach(function (id) { var a2 = adj[id]; (byJob[a2.job] = byJob[a2.job] || { approved: [], disapproved: [] })[a2.v].push(id); });
+    Object.keys(byJob).forEach(function (jid) {
+      var g = byJob[jid], post = function (v, ids) { return salesApi('/jobs/' + encodeURIComponent(jid) + '/verdict', { method: 'POST', body: { publisher: PUBLISHER_ID, proofs: ids, verdict: v } }); };
+      var go = (g.approved.length ? post('approved', g.approved) : Promise.resolve(null)).then(function (j) {
+        g.approved.forEach(function (id) { delete adj[id]; });
+        var job = j && j.job, still = g.disapproved.filter(function (id) { var p = job && (job.proofs || []).filter(function (q) { return q && q.ad_id === id; })[0]; return !job || (p && !p.verdict); });
+        g.disapproved.filter(function (id) { return still.indexOf(id) < 0; }).forEach(function (id) { delete adj[id]; });
+        return still.length && !(job && job.phase === 'ended') ? post('disapproved', still).then(function () { still.forEach(function (id) { delete adj[id]; }); }) : null;
+      });
+      jobs.push(go.then(function () { said.push('the answers for the client'); }, function (err) { bad.push('the answers for the client (' + err.message + ')'); }));
+    });
     if (!inChain) cmSaveBusy(true, publish);
     return Promise.all(jobs).then(function () {
+      if (Object.keys(byJob).length) { loadJobs(M, true); loadCustomerAds(M.custId); }   // v1.4.40: read the jobs and the ads again
       if (inChain && report) { report.notSaved = report.notSaved.concat(bad); report.saved = report.saved.concat(said); return; }
       cmSaveBusy(false, publish);
       if (!bad.length) { M.editing = {}; M.groupOpen = {}; }   // as the record's own Save closes its cards
@@ -3672,6 +3736,7 @@ document.addEventListener('DOMContentLoaded', function () {
     MODAL.approve = {};   // v1.2.4
     if (MODAL.kit) MODAL.kit.edit = null;   // v1.4.29
     MODAL.histAdd = null;                   // v1.4.29
+    MODAL.adj = {};                         // v1.4.40
     MODAL.editing = {};
     MODAL.groupOpen = {};   // v1.4.0
     renderModal();
@@ -4485,7 +4550,7 @@ document.addEventListener('DOMContentLoaded', function () {
       '.cm-pl .cm-pf-band{display:flex;align-items:baseline;gap:14px;padding:14px 16px;background:var(--pl-ink);color:#fff}',
       '.cm-pl .cm-pf-band h2{margin:0;font-family:var(--pl-serif) !important;font-weight:600;font-size:22px;line-height:1.1;color:#fff !important}',
       '.cm-pl .cm-pf-band span{font-size:13px;color:#D6D8DC}',
-      '.cm-pl .cm-pf-row{display:grid;grid-template-columns:56px 168px 230px 1fr 130px;align-items:center;gap:16px;padding:10px 16px;border-top:1px solid var(--pl-rule-soft);font-size:13px}',
+      '.cm-pl .cm-pf-row{display:grid;grid-template-columns:56px 168px 270px 1fr 250px;align-items:center;gap:16px;padding:10px 16px;border-top:1px solid var(--pl-rule-soft);font-size:13px}',   // v1.4.40
       '.cm-pl .cm-pf-hd{background:var(--pl-ground-2);border-top:0}',
       '.cm-pl .cm-pf-round{padding:8px 16px 6px;border-top:1px solid var(--pl-rule);font-size:12px;font-weight:600;color:var(--pl-muted);background:#FBF9F5}',
       '.cm-pl .cm-pf-letter{width:36px;height:36px;border-radius:50%;border:1.5px solid var(--pl-ink);display:flex;align-items:center;justify-content:center;font-family:var(--pl-serif) !important;font-size:16px;font-weight:600}',
@@ -4497,6 +4562,19 @@ document.addEventListener('DOMContentLoaded', function () {
       '.cm-pl .cm-pf-row.old{color:var(--pl-muted)}',
       '.cm-pl .cm-pf-row.old .cm-pf-letter{border-color:#9A9EA6;color:var(--pl-muted)}',
       '.cm-pl .cm-pf-row.old .cm-pf-pic{opacity:.7}',
+      // v1.4.40 · Proofs in the model's words
+      '.cm-pl .cm-pf-row.sub{background:#FBF9F5;padding-left:44px}',
+      '.cm-pl .cm-pf-row.staged{box-shadow:inset 0 0 0 2px var(--pl-gold, #C9A227)}',
+      '.cm-pl .cm-pf-st,.cm-pl .cm-pf-who{display:flex;flex-direction:column;gap:3px;align-items:flex-start}',
+      '.cm-pl .cm-pf-note{font-style:italic;color:var(--pl-ink)}',
+      '.cm-pl .cm-pf-acts{justify-self:end;display:flex;align-items:center;gap:8px}',
+      '.cm-pl .cm-pf-adj{font:600 13px var(--pl-sans, inherit);padding:7px 12px;border-radius:4px;border:1px solid var(--pl-gold, #C9A227);background:#fff;color:var(--pl-ink);cursor:pointer}',
+      '.cm-pl .cm-pf-adj.dark{background:var(--pl-ink);color:#fff;border-color:var(--pl-ink)}',
+      '.cm-pl .cm-pf-adj.on{outline:2px solid var(--pl-gold, #C9A227);outline-offset:2px}',
+      '.cm-pl .cm-pf-band .cm-pf-shp{font-family:var(--pl-serif) !important;font-size:18px;color:#fff}',
+      '.cm-pl .cm-pf-band .cm-pf-ph{font-size:12px;font-weight:700;border-radius:999px;padding:2px 10px;color:#fff;background:rgba(255,255,255,.16)}',
+      '.cm-pl .cm-pf-band .cm-pf-ph.out{background:#E8EDFB;color:#23379A}',
+      '.cm-pl .cm-pf-band .cm-pf-ph.ended{background:#E3F2EA;color:#1D6B46}',
       '.cm-pl .cm-kit{display:grid;grid-template-columns:1.1fr 1fr;gap:16px;align-items:start}',
       '.cm-pl .cm-kit-miss{margin:0 0 10px;font-size:13px;color:var(--pl-red-deep)}',
       '.cm-pl .cm-kf:not(.cm-dirty) .cm-kc{display:none}',   // v1.4.30: a field's cancel only while it differs
