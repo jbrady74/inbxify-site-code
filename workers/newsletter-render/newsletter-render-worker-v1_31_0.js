@@ -1,3 +1,76 @@
+// newsletter-render-worker-v1_31_0.js
+//
+// INBXIFY Newsletter Render Worker v1.31.0
+//
+// v1.31.0 (Newsletter Manager S2, 14 Dec 2026): PHONE READABILITY AND THE 300 x 250 AD.
+//   Jeff's rulings of 14 Dec ("1-9 yes"; ruling 10, C2: a 300 x 250 ad, stacked and centred, on every screen).
+//   Needs ix/email-tokens-v27.json; email also needs ix/email-shell-v2.html, web needs web-blocks-v83.css.
+//   1 · THE LEAD (ruling 7). The issue's first story is the lead. Email: its headline (class fa-title or split-h)
+//       gains the class ix-lead, which the shell sizes on a phone (t-lead-phone; other headlines t-headline-phone).
+//       Web: the story's tile gains the class nlw-lead (web-blocks-v83). Reported as "lead" under ?debug=1.
+//   2 · NO TEXT UNDER 12px ON A PHONE (ruling 6, email). After the shell is filled, every tag whose inline style sets
+//       a font-size from 6px up to below min-text-phone (smaller is a spacer trick, not text) gains the class ix-min, which the shell raises to that size on a phone.
+//       Desktop keeps the size written. Reported as "minText" (how many tags, which sizes).
+//   3 · THE AD'S OWN SHAPE (ruling 10, email). A banner picture is the <img> drawn at the platform's one banner
+//       width (width="<banner-w>" with class mobile-full: every banner and sponsor template since tokens v9).
+//       The Worker asks Uploadcare for each such picture's size (<photo>/-/json/, cached 30 days). A picture less
+//       than ad-wide-ratio (1.6) times as wide as it is tall is a 300 x 250 ad: it is drawn at ad-box-w, centred,
+//       with the class ad-box in place of mobile-full. An old wide banner, or a picture whose size cannot be read,
+//       stays as before (wide). Reported as "adShapes". HC-P-NM2-4. The web does the same with CSS alone.
+//   4 · THE FRAME'S SPACES (email) come from tokens: ad-frame-pad (22px 18px) and ad-gap (24px) between two ads.
+//   5 · GROUP PANELS (email): the opener row sits in its own cell, class grp-open, so on a phone the panel's stories
+//       reach the bar (ruling 4) while the opener's words keep grp-open-pad-phone (0 12px) from it.
+//   Nothing else changed.
+// ============================================================
+//
+// newsletter-render-worker-v1_30_0.js
+//
+// INBXIFY Newsletter Render Worker v1.30.0
+//
+// v1.30.0 (Newsletter Manager S1, 12 Dec 2026): A ROW OF BANNERS IS ONE FRAME, EVEN ACROSS AN EMPTY SLOT.
+//   Jeff, 12 Dec, on WLN-910A web: Carbon Health and Ridgewood Tree sat back to back, each in its own frame. Between
+//   them in the plan was a house ad block that renders nothing (no headline), and on web a house ad is not a banner,
+//   so it ended the row.
+//   1 · WEB (span): a block of any kind that renders nothing no longer ends a row of banners; it is passed over.
+//       A house ad that does render, an opener, a story, or a spacer/divider still ends the row, as before.
+//   2 · EMAIL (arrangeEmailInner): the same rule. planEmail runs before rendering, so an empty block between two
+//       spans of ads is joined into one span after rendering, and spanHtml passes over it. As a guard, a row is also
+//       split at any banner-kind block without email-ba-banner-v5's ix-body marker; the framed banners on either
+//       side each make one frame.
+//   Nothing else changed.
+// ============================================================
+//
+// newsletter-render-worker-v1_29_0.js
+//
+// INBXIFY Newsletter Render Worker v1.29.0
+//
+// v1.29.0 (Newsletter Manager S1, 12 Dec 2026): A ROW OF BANNERS IN ONE FRAME.
+//   Jeff's ruling of 12 Dec (Ad look review v0.3, option 3) replaces the ruled slot: a row of banners sits inside one
+//   thin Accent outline with rounded corners, each advertiser's name above its own banner; a banner on its own gets
+//   the same frame (drawn by its template).
+//   1 · WEB (adChunks): a whole row of two or more ads is one <div class="nlw-ba-group">. Rows are no longer split
+//       into groups of two and three, so the v1.28.0 shared-line style (nlw-ba-group--next) is gone. web-blocks-v81.
+//   2 · EMAIL (spanHtml): when every ad in a row carries email-ba-banner-v5's ix-body marker, the Worker takes each
+//       ad's ix-body and puts them all in one framed table, 24px apart. A lone ad prints as its template draws it
+//       (already framed). Rows of older templates keep the v1.27.0 / v1.26.0 behaviour.
+//   Nothing else changed.
+// ============================================================
+//
+// newsletter-render-worker-v1_28_0.js
+//
+// INBXIFY Newsletter Render Worker v1.28.0
+//
+// v1.28.0 (Newsletter Manager S1, 12 Dec 2026): ONE LINE BETWEEN TWO BANNER GROUPS.
+//   Jeff, 12 Dec, on WLN-910A: four banners in a row are split into two groups of two, and the first group's bottom
+//   rule sat right on the second group's top rule (two gold lines about 30px apart, email and web). Now a group that
+//   directly follows another group from the same run of ads shares the line between them:
+//   1 · EMAIL: the following group prints no top rule; its first name sits tile-gap below the shared line.
+//   2 · WEB: the following group is <div class="nlw-ba-group nlw-ba-group--next"> with an inline style that drops
+//       its top border and cancels the gap above it (border-top:0; margin-top:-30px), so no stylesheet bump is needed.
+//       HC-P-NM1-7: the 30px is web-blocks-v80's slot margin, paired with it.
+//   Nothing else changed.
+// ============================================================
+//
 // newsletter-render-worker-v1_27_0.js
 //
 // INBXIFY Newsletter Render Worker v1.27.0
@@ -631,6 +704,7 @@ const GRP_DEFAULTS = {
   'grp-accent-tint': '11', 'grp-main-tint': '6', 'grp-highlight-tint': '10',
   'grp-rule-mix': '35', 'grp-radius': '14px', 'grp-pad': '26px 20px 0 18px',
   'grp-gap': '26px', 'grp-edge-w': '5px',
+  'ad-frame-pad': '22px 18px', 'ad-gap': '24px',   // v1.31.0
 };
 const GRP_EDGE_FALLBACK = { accent: 'accent', main: 'ink', highlight: 'highlight' };
 
@@ -959,6 +1033,9 @@ export default {
       }
     });
 
+    // v1.31.0 — the lead: the issue's first story (ruling 7)
+    const leadReport = markLead(parts, kinds, names, surface);
+
     // v1.9.0 — on web, adjacent ads become one group and an opener holds
     // the run of blocks under it. v1.12.0 — email does the same from the plan.
     const groups = [];
@@ -987,12 +1064,18 @@ export default {
     // ---- email tidy (v1.8.0) ---------------------------------------------
     let emailBytes = null;
     let blockBytes = null;                  // v1.15.0
+    let minTextReport = null, adShapeReport = null;   // v1.31.0
     if (surface === 'email') {
       blockBytes = parts.map((p, i) => ({
         i,
         t: String(names[i] || '(none)').replace(/^.*\//, '').replace(/\.html$/i, ''),
         b: byteLength(tidyEmail(sizeArtForEmail(p, []))),
       }));
+      minTextReport = markMinText(html, ctx);             // v1.31.0
+      html = minTextReport.html; delete minTextReport.html;
+      adShapeReport = await shapeAds(html, ctx);          // v1.31.0
+      html = adShapeReport.html; delete adShapeReport.html;
+      if (adShapeReport.unread && adShapeReport.unread.length) diagnostics.push({ adShapes: 'size not read, drawn wide', ads: adShapeReport.unread });
       html = sizeArtForEmail(html, diagnostics);           // v1.14.0
       const tidied = tidyEmail(html);
       emailBytes = { raw: byteLength(html), tidied: byteLength(tidied) };
@@ -1014,6 +1097,7 @@ export default {
         groups,
         bands: bandReport,   // v1.23.0
         labels: labelReport,   // v1.25.0
+        lead: leadReport, minText: minTextReport, adShapes: adShapeReport,   // v1.31.0
         merges,
         templatesFetched: [...cache.keys()],
         templatesMissing: [...cache.entries()].filter(([, v]) => v == null).map(([k]) => k),
@@ -1274,7 +1358,7 @@ function arrangeWeb(parts, kinds, ends, labels, ctx, groups) {
     const res = [];
     // v1.11.0: ads are indexes into parts; a group's label is its first placement label
     if (ads.length < 2) { res.push(...ads.map((j) => parts[j])); if (ads.length) groups.push({ at, ads: 1 }); return res; }
-    const count = Math.ceil(ads.length / 3);
+    const count = 1;   // v1.29.0: one frame for the whole row (was Math.ceil(ads.length / 3))
     let k = 0;
     for (let g = 0; g < count; g++) {
       const size = Math.ceil((ads.length - k) / (count - g));
@@ -1282,8 +1366,10 @@ function arrangeWeb(parts, kinds, ends, labels, ctx, groups) {
       k += size;
       // v1.27.0: one ruled slot, no group label; each ad keeps its own name
       groups.push({ at, ads: chunk.length, label: 'names' });
+      // v1.28.0: a group right after another group shares the line between them (HC-P-NM1-7: 30px = web-blocks-v80 slot margin)
+      const next = '';   // v1.29.0: one group per row, nothing follows it
       res.push(chunk.length === 1 ? parts[chunk[0]]
-        : '<div class="nlw-ba-group">\n' + chunk.map((n) => parts[n]).join('\n') + '\n</div>');
+        : '<div class="nlw-ba-group' + next + '">\n' + chunk.map((n) => parts[n]).join('\n') + '\n</div>');
     }
     return res;
   };
@@ -1295,7 +1381,9 @@ function arrangeWeb(parts, kinds, ends, labels, ctx, groups) {
     const html = [];
     let ads = [], adStart = j, flagged = false;
     const flush = () => { if (ads.length) html.push(...adChunks(ads, adStart)); ads = []; };
-    while (j < n && (kinds[j] === 'ba' || kinds[j] === 'pass')) {
+    // v1.30.0: a block that renders nothing (an empty house ad, an unsold slot) does not end the row
+    while (j < n && (kinds[j] === 'ba' || kinds[j] === 'pass' || (!filled(j) && kinds[j] !== 'at' && kinds[j] !== 'story'))) {
+      if (kinds[j] !== 'ba' && kinds[j] !== 'pass') { html.push(parts[j]); j++; continue; }
       if (kinds[j] === 'ba') {
         if (!ads.length) adStart = j;
         if (filled(j)) ads.push(j);
@@ -1424,10 +1512,27 @@ function arrangeEmailInner(parts, plan, labels, ctx, groups) {
   const bare = (p) => String(p || '').replace(/<!--[\s\S]*?-->/g, '').trim();
   const filled = (j) => bare(parts[j]) !== '';
   const fallbackLabel = String(ctx.lblPartners || '').trim() || 'Featured local partners';
+  // v1.30.0: a block that renders nothing between two spans of ads joins them (planEmail runs before rendering, so
+  // it cannot know an empty house ad is empty)
+  {
+    const merged = [];
+    for (const seg of plan) {
+      const last = merged[merged.length - 1];
+      if (seg.type === 'one' && !filled(seg.at) && last && last.type === 'span') { last.items.push(seg.at); last.joinNext = true; continue; }
+      if (seg.type === 'span' && last && last.type === 'span' && last.joinNext) { last.items.push(...seg.items); last.joinNext = false; continue; }
+      if (last) last.joinNext = false;
+      merged.push(seg);
+    }
+    Object.keys(plan).forEach((k) => { if (!/^\d+$/.test(k)) merged[k] = plan[k]; });   // keep plan.kinds and the rest
+    plan = merged;
+  }
   const stripLabel = (html) => String(html).replace(/<!--\s*ix-label\s*-->[\s\S]*?<!--\s*\/ix-label\s*-->/g, '');
   // v1.27.0 — email-ba-banner-v4's three marked parts
   const cut = (html, mark) => String(html).replace(new RegExp('<!--\\s*' + mark + '\\s*-->[\\s\\S]*?<!--\\s*\\/' + mark + '\\s*-->', 'g'), '');
   const marked = (html) => /<!--\s*ix-top\s*-->/.test(String(html));
+  // v1.29.0 — email-ba-banner-v5's one marked part
+  const framed = (html) => /<!--\s*ix-body\s*-->/.test(String(html));
+  const bodyOf = (html) => { const m = /<!--\s*ix-body\s*-->([\s\S]*?)<!--\s*\/ix-body\s*-->/.exec(String(html)); return m ? m[1] : String(html); };
   const keepName = (html) => String(html).replace(/<!--\s*ix-name\s*-->/g, '<!-- ix-name-kept -->').replace(/<!--\s*\/ix-name\s*-->/g, '<!-- /ix-name-kept -->');
   const rule = (padTop, padBottom) =>
     '<tr><td style="padding:' + padTop + ' 0 ' + padBottom + ';">' +
@@ -1446,7 +1551,34 @@ function arrangeEmailInner(parts, plan, labels, ctx, groups) {
       const sold = ads.filter(filled);
       // unsold slots render nothing; keep their (empty) output in place
       ads.filter((j) => !filled(j)).forEach((j) => html.push(parts[j]));
-      if (sold.length === 1) { html.push(parts[sold[0]]); groups.push({ at, ads: 1, surface: 'email' }); }
+      // v1.30.0: rows of framed banners, split at any block without the ix-body marker (a house ad)
+      if (sold.some((x) => framed(parts[x]))) {
+        let row = [];
+        const frameRow = () => {
+          if (row.length === 1) { html.push(parts[row[0]]); groups.push({ at, ads: 1, surface: 'email' }); }
+          else if (row.length > 1) {
+            groups.push({ at, ads: row.length, label: 'frame', surface: 'email' });
+            html.push('<tr><td style="padding:8px 0 ' + tok(ctx, 'tile-gap') + ';">' +
+              '<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="border:1px solid ' +
+              (ctx.accent || '#A89E8C') + ';border-radius:12px;border-collapse:separate;"><tr><td class="ad-pad" style="padding:' + tok(ctx, 'ad-frame-pad') + ';">\n' +
+              row.map((x) => bodyOf(parts[x])).join('\n<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%"><tr><td height="' + parseInt(tok(ctx, 'ad-gap'), 10) + '" style="height:' + tok(ctx, 'ad-gap') + ';font-size:0;line-height:0;">&nbsp;</td></tr></table>\n') +
+              '\n</td></tr></table></td></tr>');
+          }
+          row = [];
+        };
+        sold.forEach((x) => { if (framed(parts[x])) row.push(x); else { frameRow(); html.push(parts[x]); groups.push({ at: x, ads: 1, label: 'house', surface: 'email' }); } });
+        frameRow();
+      }
+      else if (sold.length === 1) { html.push(parts[sold[0]]); groups.push({ at, ads: 1, surface: 'email' }); }
+      else if (sold.length > 1 && sold.every((x) => framed(parts[x]))) {
+        // v1.29.0: one frame round the whole row, each ad's name and banner 24px apart
+        groups.push({ at, ads: sold.length, label: 'frame', surface: 'email' });
+        html.push('<tr><td style="padding:8px 0 ' + tok(ctx, 'tile-gap') + ';">' +
+          '<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="border:1px solid ' +
+          (ctx.accent || '#A89E8C') + ';border-radius:12px;border-collapse:separate;"><tr><td class="ad-pad" style="padding:' + tok(ctx, 'ad-frame-pad') + ';">\n' +
+          sold.map((x) => bodyOf(parts[x])).join('\n<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%"><tr><td height="' + parseInt(tok(ctx, 'ad-gap'), 10) + '" style="height:' + tok(ctx, 'ad-gap') + ';font-size:0;line-height:0;">&nbsp;</td></tr></table>\n') +
+          '\n</td></tr></table></td></tr>');
+      }
       else if (sold.length > 1) {
         const count = Math.ceil(sold.length / 3); let k = 0;
         for (let g = 0; g < count; g++) {
@@ -1456,7 +1588,7 @@ function arrangeEmailInner(parts, plan, labels, ctx, groups) {
           if (chunk.every((x) => marked(parts[x]))) {
             // v1.27.0: one ruled slot round the group, each ad named on its own line
             groups.push({ at, ads: chunk.length, label: 'names', surface: 'email' });
-            html.push(rule('8px', '16px') + '\n' +
+            html.push((g > 0 ? '' : rule('8px', '16px') + '\n') +   // v1.28.0: a following group shares the line above it
               chunk.map((x) => keepName(cut(cut(parts[x], 'ix-top'), 'ix-bottom'))).join('\n') + '\n' +
               rule('6px', tok(ctx, 'tile-gap')));
             continue;
@@ -1471,6 +1603,7 @@ function arrangeEmailInner(parts, plan, labels, ctx, groups) {
     // spacers and dividers between ads break a group, as on web
     for (const j of items) {
       if (plan.kinds[j] === 'ba') { ads.push(j); continue; }
+      if (!filled(j)) { html.push(parts[j]); continue; }   // v1.30.0: an empty block passes over, the row goes on
       flush(); html.push(parts[j]);
     }
     flush();
@@ -1482,7 +1615,11 @@ function arrangeEmailInner(parts, plan, labels, ctx, groups) {
     if (seg.type === 'one') { out.push(parts[seg.at]); continue; }
     if (seg.type === 'span') { out.push(...spanHtml(seg.items, seg.items[0])); continue; }
     // run: opener row, then members (stories as they are, ads/spacers grouped)
-    const rows = [parts[seg.at]];
+    // v1.31.0: the opener sits in its own cell (class grp-open) so a phone can pad its words while the panel's
+    // stories run to the bar (grp-pad-phone has no side padding; the shell gives .grp-open grp-open-pad-phone)
+    // (an opener with its own coloured box, class sp-pad, keeps its box full width: no grp-open)
+    const rows = /\bsp-pad\b/.test(String(parts[seg.at])) ? [parts[seg.at]] : ['<tr><td class="grp-open" style="padding:0;"><table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">\n' +
+      parts[seg.at] + '\n</table></td></tr>'];
     let buf = [];
     const flushBuf = () => { if (buf.length) rows.push(...spanHtml(buf, buf[0])); buf = []; };
     for (const j of seg.members) {
@@ -1504,6 +1641,74 @@ function arrangeEmailInner(parts, plan, labels, ctx, groups) {
       toneFrom: seg.marker ? 'template marker' : 'default (accent)', edge: seg.edge, tint: seg.tint, surface: 'email' });
   }
   return out.join('\n');
+}
+
+// ---- v1.31.0 · Newsletter Manager S2 -------------------------------------------
+// The lead (ruling 7): the first story's headline (email) or tile (web) gets a class.
+function markLead(parts, kinds, names, surface) {
+  const i = kinds.findIndex((k, j) => k === 'story' && String(parts[j] || '').replace(/<!--[\s\S]*?-->/g, '').trim() !== '');
+  if (i < 0) return { index: null, marked: false, why: 'no story in the issue' };
+  const re = surface === 'web'
+    ? /class="((?:[^"]*\s)?nlw-(?:fa|ts|story)(?=[\s"])[^"]*)"/
+    : /class="((?:[^"]*\s)?(?:fa-title|split-h)(?=[\s"])[^"]*)"/;
+  const add = surface === 'web' ? 'nlw-lead' : 'ix-lead';
+  if (!re.test(parts[i])) return { index: i, template: names[i] || '', marked: false, why: 'no headline class found' };
+  parts[i] = String(parts[i]).replace(re, (m, cls) => 'class="' + cls + ' ' + add + '"');
+  return { index: i, template: names[i] || '', marked: true, cls: add };
+}
+
+// Ruling 6 (email): a tag whose inline font-size is under min-text-phone gets the class ix-min.
+function markMinText(html, ctx) {
+  const min = parseFloat(ctx['min-text-phone']);
+  if (!(min > 0)) return { html, marked: 0, skipped: 'no min-text-phone token' };
+  const sizes = {}; let marked = 0;
+  const out = String(html).replace(/<([a-zA-Z][a-zA-Z0-9]*)\b([^>]*)>/g, (tag, name, attrs) => {
+    const st = /\sstyle\s*=\s*"([^"]*)"/i.exec(attrs);
+    if (!st) return tag;
+    const fm = /(?:^|;)\s*font-size\s*:\s*([0-9.]+)px/i.exec(st[1]);
+    // under 6px is a spacer or hairline trick (font-size:0/1px on an empty cell), not text: left alone
+    if (!fm || !(parseFloat(fm[1]) >= 6 && parseFloat(fm[1]) < min)) return tag;
+    sizes[fm[1] + 'px'] = (sizes[fm[1] + 'px'] || 0) + 1; marked++;
+    if (/\sclass\s*=\s*"/i.test(attrs)) return tag.replace(/(\sclass\s*=\s*")/i, '$1ix-min ');
+    return '<' + name + ' class="ix-min"' + attrs + '>';
+  });
+  return { html: out, marked, sizes, min: min + 'px' };
+}
+
+// Ruling 10 (email): each banner picture is drawn by its own shape. See the v1.31.0 header, item 3.
+async function ucSize(base) {
+  try {
+    const res = await fetch(base + '-/json/', { cf: { cacheTtl: 2592000, cacheEverything: true } });
+    if (!res.ok) return { error: 'status ' + res.status };
+    const j = await res.json();
+    const w = Number(j && j.width), h = Number(j && j.height);
+    return (w > 0 && h > 0) ? { w, h } : { error: 'no width/height' };
+  } catch (err) { return { error: String(err) }; }
+}
+async function shapeAds(html, ctx) {
+  const bw = String(ctx['banner-w'] || '').trim(), boxW = String(ctx['ad-box-w'] || '').trim();
+  const ratio = parseFloat(ctx['ad-wide-ratio']) || 1.6;
+  if (!bw || !boxW) return { html, skipped: 'no banner-w or ad-box-w token', ads: [] };
+  const isBanner = (tag) => new RegExp('\\swidth\\s*=\\s*"' + bw + '"', 'i').test(tag) &&
+    /\sclass\s*=\s*"[^"]*\bmobile-full\b/i.test(tag);
+  const srcOf = (tag) => (/\ssrc\s*=\s*"([^"]*)"/i.exec(tag) || [])[1] || '';
+  const tags = String(html).match(/<img\b[^>]*>/gi) || [];
+  const bases = [...new Set(tags.filter(isBanner).map((t) => ucBaseOf(srcOf(t))).filter(Boolean))];
+  const sizes = new Map(await Promise.all(bases.map(async (b) => [b, await ucSize(b)])));
+  const ads = [], unread = [];
+  const out = String(html).replace(/<img\b[^>]*>/gi, (tag) => {
+    if (!isBanner(tag)) return tag;
+    const base = ucBaseOf(srcOf(tag)); const sz = base ? sizes.get(base) : { error: 'not an Uploadcare picture' };
+    if (!sz || sz.error) { unread.push({ src: base || srcOf(tag).slice(0, 80), why: sz ? sz.error : 'not read' }); return tag; }
+    const box = sz.w / sz.h < ratio;
+    ads.push({ photo: base.replace(/^.*\/([0-9a-f-]{36})\/$/i, '$1'), size: sz.w + 'x' + sz.h, shape: box ? 'box' : 'wide' });
+    if (!box) return tag;
+    return tag
+      .replace(new RegExp('(\\swidth\\s*=\\s*")' + bw + '"', 'i'), '$1' + boxW + '"')
+      .replace(new RegExp('max-width\\s*:\\s*' + bw + 'px', 'i'), 'max-width:' + boxW + 'px')
+      .replace(/(\sclass\s*=\s*"[^"]*)\bmobile-full\b/i, '$1ad-box');
+  });
+  return { html: out, ratio, boxW: boxW + 'px', ads, unread };
 }
 
 // a token, else its platform fallback
