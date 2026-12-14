@@ -1,5 +1,11 @@
-/* client-manager-v1.4.40.js
+/* client-manager-v1.4.41.js
    ============================================================
+   v1.4.41 (14 Dec 2026, Ad Maker Build S15) — PROOFS SAY WHO ANSWERED, IN PLAIN WORDS. Jeff's BA-019 screenshot read
+     "Approved by inbxify (test email) · jeff@… for the client" and, for an answer he gave on the approval link, "No
+     answer · disapproved by the approval link for the client". The job record keeps the answer's role: 'publisher'
+     (the approval link, or the Portal) or 'inbxify' (staff answering for the client, rule 5). Now: a link answer reads
+     "Approved on the approval link by Jeffrey J Brady, Dec 13" ("… by jeff@… (test email)" for a test email); only a
+     staff answer reads "for the client", and only a staff disapproval on a proof that had no answer says "No answer".
    v1.4.40 (14 Dec 2026, Ad Maker Build S15 · Ad Job Model v1.2, mock "Client page Proofs tab" ruled by Jeff: "leave
      it as it is and build it") — PROOFS IN THE MODEL'S WORDS, EVERY JOB, ANSWER FOR THE CLIENT. NEEDS ix-sales v1.3.62.
      · Every job of the client (ix-sales GET /jobs), open and out jobs first, then ended ones, each newest first. The
@@ -1050,7 +1056,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var PUBLISHER_NAME = firstCustEl?.dataset?.publisherName || '';
   var PUBLISHER_ID = firstCustEl?.dataset?.publisherId || '';
 
-  var CM_VERSION = '1.4.40';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
+  var CM_VERSION = '1.4.41';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
 
   var CUSTOMERS = [];
   document.querySelectorAll('.customers-wrapper').forEach(function (el) {
@@ -1770,9 +1776,12 @@ document.addEventListener('DOMContentLoaded', function () {
     var rows = (MODAL.sheets && MODAL.sheets.state === 'ok') ? MODAL.sheets.rows : [];
     return rows.filter(function (s) { return s.job_id === job.id && s.kind === 'proofs'; });
   }
-  function whoWhen(p, verb) {
-    var by = p.verdict_role === 'client' ? 'the client' : (p.verdict_by ? String(p.verdict_by) + (p.on_behalf ? ' for the client' : '') : '');
-    return verb + (by ? ' by ' + esc(by) : '') + (p.verdict_at ? ', ' + esc(dayOf(p.verdict_at)) : '');
+  function whoWhen(p, verb) {                                         // v1.4.41: the answer's role decides the words
+    var raw = String(p.verdict_by || '').trim(), staff = p.verdict_role === 'inbxify', t = /^inbxify \(test email\)\s*·?\s*/i;
+    var name = t.test(raw) ? raw.replace(t, '') + ' (test email)' : raw.replace(/\s*·\s*(by email link|from the approval link)$/i, '');
+    if (/^the approval link$/i.test(name)) name = '';
+    var how = staff ? (name ? ' by ' + esc(name) : ' by inbxify') + ' for the client' : ' on the approval link' + (name ? ' by ' + esc(name) : '');
+    return verb + how + (p.verdict_at ? ', ' + esc(dayOf(p.verdict_at)) : '');
   }
   function proofSub(x, job, sheet) {                                 // the line under the state, and the who-and-when column
     var p = x.p, r = +p.round || 1;
@@ -1780,7 +1789,7 @@ document.addEventListener('DOMContentLoaded', function () {
       case 'waiting': return ['Round ' + r + (sheet && sheet.sent_at ? ' · sent ' + esc(dayOf(sheet.sent_at)) : ''), sheet && sheet.sent_to ? 'Sent to ' + esc(sentNames(sheet.sent_to)) : 'Out with the client'];
       case 'current': return ['Round ' + r + ' · running now', whoWhen(p, 'Approved')];
       case 'available': return ['Round ' + r + ' · not running · Make current on the Ads board', whoWhen(p, 'Approved')];
-      case 'disapproved': return ['Round ' + r + ' · offered in Ad Maker Start', whoWhen(p, p.on_behalf && p.verdict_role !== 'client' ? 'No answer · disapproved' : 'Not approved')];
+      case 'disapproved': return ['Round ' + r + ' · offered in Ad Maker Start', whoWhen(p, p.verdict_role === 'inbxify' ? 'No answer · disapproved' : 'Not approved')];
       case 'notpicked': return ['Round ' + r + ' · another proof was picked', whoWhen(p, 'Not picked when the pick was made')];
       case 'earlier': return ['Round ' + r + ' · read-only', 'Sent back' + (p.changes_at ? ', ' + esc(dayOf(p.changes_at)) : '')];
       case 'changes': return ['Round ' + r + ' · start the next round from the Task list', 'Sent back' + (p.changes_at ? ', ' + esc(dayOf(p.changes_at)) : '')];
