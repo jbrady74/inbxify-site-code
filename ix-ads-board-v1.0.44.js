@@ -1,4 +1,8 @@
-// ix-ads-board-v1.0.43.js
+// ix-ads-board-v1.0.44.js
+// v1.0.44 (14 Dec 2026, Ad Maker Build S15) — FIXES TWO SLIPS IN v1.0.43. CSS stays v1.0.33. A comment in the words line swallowed
+//   runningSince and runningUnknown, so the live card read "undefined Approved …". A staff answer, logged as
+//   "inbxify for the publisher · <login>", read "by inbxify for the publisher · <login> for the client"; it now reads "by <login>
+//   for the client".
 // v1.0.43 (14 Dec 2026, Ad Maker Build S15) — WHO APPROVED, IN THE PROOFS TAB'S WORDS. CSS stays v1.0.33. The approval line
 //   named the publisher's contact for every answer ("Approved by inbxify for Jeffrey J Brady") even when the answer came
 //   from the approval link. It now reads the logged answerer: "Approved on the approval link by <who>" (" (test email)"
@@ -366,7 +370,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.43', CSS_VERSION = '1.0.33', FILE = 'ix-ads-board-v' + VERSION + '.js';
+  var VERSION = '1.0.44', CSS_VERSION = '1.0.33', FILE = 'ix-ads-board-v' + VERSION + '.js';
   var SH = ['banner', 'sidebar', 'splash', 'text'];                        // HC-P-PP8-8
   var MAKES = { banner: 1, sidebar: 1, splash: 1, text: 1 };   // v1.0.17 · HC-P-AMS7-2: the shapes Ad Maker makes
   var SHN = { banner: 'Banner', sidebar: 'Sidebar', splash: 'Splash', text: 'Text ad' };
@@ -380,7 +384,7 @@
     emptyQ: 'No customer matches that name.',
     badge: { you: 'Needs you', adv: 'With advertiser', ix: 'With inbxify', ok: 'This one is live', ready: 'Approved for future use', earlier: 'Earlier', idea: 'Not approved' },   // v1.0.19: idea
     meta: { unsent: 'inbxify is still preparing this one. Nothing is needed from you yet.',
-      currentBy: 'Approved {by}, {on}.', byLink: 'on the approval link by {by}', byLinkNone: 'on the approval link', byStaff: 'by {by} for the client', byPerson: 'by {by}', testMark: ' (test email)',   // v1.0.43: the Proofs tab's words runningSince: 'Running since {on}.', runningUnknown: 'Running since before the portal kept dates.',
+      currentBy: 'Approved {by}, {on}.', byLink: 'on the approval link by {by}', byLinkNone: 'on the approval link', byStaff: 'by {by} for the client', byPerson: 'by {by}', testMark: ' (test email)', runningSince: 'Running since {on}.', runningUnknown: 'Running since before the portal kept dates.',   // v1.0.43: the Proofs tab's words · v1.0.44: the comment no longer swallows runningSince
       needs: 'New version, waiting for your OK.', needsMade: 'Made {on}.',
       answered: '{who} answered on {on}: {answer}{more} It runs once you approve it.',
       ansOk: 'approved it.', ansChange: 'asked for changes.',
@@ -507,7 +511,7 @@
     function approver() { var p = ctx.publisher || {}; return p.contact || p.name || 'the publisher'; }
     function byWho(d) {   // v1.0.43: who answered, as the Proofs tab says it (was the publisher's contact for every answer)
       d = d || {}; var raw = String(d.by || '').trim(), t = /^inbxify \(test email\)\s*\u00b7?\s*/i, test = t.test(raw);
-      var name = test ? raw.replace(t, '') + W.meta.testMark : raw.replace(/\s*\u00b7\s*(by email link|from the approval link)$/i, '');
+      var name = test ? raw.replace(t, '') + W.meta.testMark : raw.replace(/^inbxify for the publisher\s*\u00b7?\s*/i, '').replace(/\s*\u00b7\s*(by email link|from the approval link)$/i, '');   // v1.0.44: a staff answer is logged "inbxify for the publisher · <login>"
       if (/^the approval link$/i.test(name) || name === W.meta.testMark) name = '';
       if (d.via === 'email') return name ? fill(W.meta.byLink, { by: esc(name) }) : W.meta.byLinkNone;
       if (d.inbxify) return fill(W.meta.byStaff, { by: esc(name && !/^inbxify$/i.test(name) ? name : 'inbxify') });
