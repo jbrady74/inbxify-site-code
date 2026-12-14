@@ -1,5 +1,8 @@
-/* client-manager-v1.4.41.js
+/* client-manager-v1.4.42.js
    ============================================================
+   v1.4.42 (14 Dec 2026, Ad Maker Build S15) — ANSWERED PROOFS STOP COUNTING AS WAITING. After SB-001 ended, the header said
+     "1 needs you" and Creative showed 2: BA-019 A (disapproved) and SB-001 B (not picked) still counted as waiting for approval.
+     isWaiting now leaves out any ad a job record has answered (a verdict, not picked, or an earlier round).
    v1.4.41 (14 Dec 2026, Ad Maker Build S15) — PROOFS SAY WHO ANSWERED, IN PLAIN WORDS. Jeff's BA-019 screenshot read
      "Approved by inbxify (test email) · jeff@… for the client" and, for an answer he gave on the approval link, "No
      answer · disapproved by the approval link for the client". The job record keeps the answer's role: 'publisher'
@@ -1056,7 +1059,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var PUBLISHER_NAME = firstCustEl?.dataset?.publisherName || '';
   var PUBLISHER_ID = firstCustEl?.dataset?.publisherId || '';
 
-  var CM_VERSION = '1.4.41';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
+  var CM_VERSION = '1.4.42';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
 
   var CUSTOMERS = [];
   document.querySelectorAll('.customers-wrapper').forEach(function (el) {
@@ -1314,7 +1317,12 @@ document.addEventListener('DOMContentLoaded', function () {
     return o ? o.id : '';
   }
   function curField(shape) { return ALL_FIELDS.find(function (f) { return isCurAd(f) && f.shape === shape; }); }
-  function isWaiting(v) { return !v.selectable && String(v.approval || '').trim().toLowerCase() !== 'sent back'; }
+  function jobAnswered() {                                           // v1.4.42: ads a job record has already answered (disapproved, not picked, earlier round)
+    var M = MODAL, out = {}; if (!M || !M.jobs || M.jobs.state !== 'ok') return out;
+    M.jobs.rows.forEach(function (j) { (j.proofs || []).forEach(function (p) { if (p && p.ad_id && (p.verdict || p.not_picked || p.state === 'earlier')) out[p.ad_id] = 1; }); });
+    return out;
+  }
+  function isWaiting(v) { return !v.selectable && String(v.approval || '').trim().toLowerCase() !== 'sent back' && !jobAnswered()[v.id]; }   // v1.4.42: an answered proof is not waiting
 
   // ix-sales: the customer's sales records (Commitments), with the page's Memberstack login.
   function memberToken() {
@@ -1662,7 +1670,8 @@ document.addEventListener('DOMContentLoaded', function () {
     mount.innerHTML = h;
     if (M.tab === 'commitments') drawCommitments(); else if (CM_TABLE) { try { CM_TSTATE = CM_TABLE.state(); } catch (e) {} CM_TABLE.destroy(); CM_TABLE = null; }   // v1.4.15
     if (paneKey === 'printads' && window.IxPrintAds) drawPrintAds(M);   // v1.4.16 · v1.4.29 paneKey
-    if ((M.tab === 'creative' || paneKey === 'history') && M.custId) { loadJobs(M); loadSheets(M); }   // v1.4.29: Proofs' count, History
+    if (M.custId) loadJobs(M);   // v1.4.42: every tab, since the header's "needs you" leaves out answered proofs
+    if ((M.tab === 'creative' || paneKey === 'history') && M.custId) loadSheets(M);   // v1.4.29: Proofs' count, History
     if (paneKey === 'kit' && M.custId) loadKit(M);                     // v1.4.29
     if (paneKey === 'people' && window.IxPeople) drawPeople(M);   // v1.4.27
     if (window.IxPeople && M.peopleN == null && M.custId) { M.peopleN = 0; window.IxPeople.tab.count(M.custId).then(function (n) { if (MODAL === M && n !== M.peopleN) { M.peopleN = n; renderModal(); } }); }   // v1.4.27: the tab's count
