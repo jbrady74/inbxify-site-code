@@ -1,6 +1,16 @@
-/* ix-nl-preview-v1.0.0.js
+/* ix-nl-preview-v1.0.1.js
    ============================================================
    INBXIFY · the newsletter preview engine, shared (ix-series)
+
+   v1.0.1 (14 Dec 2026, Asset Previews S2 · Build, Test 1) — THE REAL ARTICLE PAGE IN A FRAME, AGAIN.
+     Jeff's Test 1: the Asset Preview's article frame stayed empty ("readable": false). Webflow's published pages refuse
+     to be framed (Content-Security-Policy frame-ancestors / X-Frame-Options), even by a page on the same address;
+     that refusal is why the preview proxy existed. New: page(frame, url). It reads the page's HTML with fetch (same
+     address, which the refusal does not cover), opens the frame's own blank document, sets the frame's address to the
+     page's (history.replaceState, same origin), and writes the HTML in. The page's own scripts then run as on the
+     site (ix-shell, ix-article, ix-title-design), and the page stays readable to TA Studio (Type sizes, the fit).
+     If the address cannot be set, a <base href> makes the page's links and files resolve. Answers a Promise of
+     { ok, status, error }: status 404 or 410 means the article has no page yet. Nothing else changed.
 
    v1.0.0 (13 Dec 2026, Asset Previews S2 · Build) — FIRST BUILD.
      Ruled (Asset Previews scoping v0.2, build need 2): one preview engine shared by the Article form
@@ -17,6 +27,7 @@
        · crop(frame)        the tile's box in the frame's own pixels (the range between the markers), or null.
        · widths             the screen widths a tile is drawn at, per surface and screen: email 640 / 640 / 390, web
                             1280 / 768 / 390 (the Article form's HC-P-A2-1 values, which it keeps as its own copy).
+       · page(frame, url)   v1.0.1: the real site page written into frame (see v1.0.1 above).
        · tile(host, html, o) one tile in host: a frame at o.width px (the screen being shown), the tile cut out of it and
                             scaled to host's width (o.fit, default the host's width). Swaps frames without a flash; calls
                             o.onDraw(info) after each fit with { scale, width, height, missing }. Answers { refit, el }.
@@ -29,7 +40,7 @@
 (function () {
   'use strict';
   if (window.IxNlPreview) return;
-  var VERSION = '1.0.0';
+  var VERSION = '1.0.1';
   var WIDTHS = { email: { desktop: 640, tablet: 640, mobile: 390 }, web: { desktop: 1280, tablet: 768, mobile: 390 } };   // HC-P-AP2-2
 
   function cfg() { return window.TA_CONFIG || {}; }
@@ -105,6 +116,26 @@
     return { x: br.left, y: br.top, w: br.width, h: br.height };
   }
 
+  // v1.0.1 — the real page, written into frame fr (already in the document). See the header.
+  function page(fr, url) {
+    return fetch(url, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
+      if (!r.ok) return { ok: false, status: r.status, error: 'The page answered ' + r.status + '.' };
+      return r.text().then(function (html) {
+        var w = fr.contentWindow, d = null;
+        try { d = fr.contentDocument; } catch (e) { d = null; }
+        if (!w || !d) return { ok: false, status: r.status, error: 'The frame could not be written.' };
+        try { if (fr.name) w.name = fr.name; } catch (e) {}
+        d.open();
+        var moved = false;
+        try { w.history.replaceState(null, '', r.url || url); moved = true; } catch (e) {}
+        if (!moved) html = String(html).replace(/<head([^>]*)>/i, '<head$1><base href="' + String(r.url || url).replace(/"/g, '&quot;') + '">');
+        d.write(html);
+        d.close();
+        return { ok: true, status: r.status, error: '' };
+      });
+    }).catch(function (e) { return { ok: false, status: 0, error: 'The page could not be read (' + ((e && e.message) || e) + ').' }; });
+  }
+
   // One tile in host. host gets a clip box; the frame inside is the screen's width, cut and scaled to fit.
   function tile(host, html, o) {
     o = o || {};
@@ -167,5 +198,5 @@
     return { refit: fitNow, el: clip };
   }
 
-  window.IxNlPreview = { version: VERSION, widths: WIDTHS, url: url, ask: ask, isolate: isolate, hide: hide, height: height, crop: crop, tile: tile };
+  window.IxNlPreview = { version: VERSION, widths: WIDTHS, page: page, url: url, ask: ask, isolate: isolate, hide: hide, height: height, crop: crop, tile: tile };
 })();

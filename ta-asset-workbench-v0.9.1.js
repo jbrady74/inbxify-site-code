@@ -1,10 +1,17 @@
-/* ta-asset-workbench-v0.9.0.js
+/* ta-asset-workbench-v0.9.1.js
    ============================================================
    INBXIFY TA Studio — the Asset Preview (the screen View opens on the Content Library)
-   Companion stylesheet: ta-asset-workbench-v0.9.0.css (head link in manifests/ta.json; self-loaded as a backstop)
-   Needs: ix-nl-preview v1.0.0 (the shared tile engine), ix-info v1.0.2 (the ⓘ), ix-title-design v1.0.1 (the title's
+   Companion stylesheet: ta-asset-workbench-v0.9.0.css (unchanged; head link in manifests/ta.json)
+   Needs: ix-nl-preview v1.0.1 (the shared tile engine), ix-info v1.0.2 (the ⓘ), ix-title-design v1.0.1 (the title's
           look from /site), ix-tokens-portal-look v1.0.6, ix-issue-data v1.0.250 (Data Worker: /asset fields=1,
           /list-preview), ix-shell v1.0.38 and ix-site-ads v1.0.18 on the ARTICLES Template (the article alone).
+
+   v0.9.1 (14 Dec 2026, Asset Previews S2 · Test 1) — THE ARTICLE DRAWS. Jeff's Test 1: the article frame stayed on
+     "Loading the article page…", then "did not draw". The console check showed the frame was not readable: Webflow's
+     published pages refuse to be framed, even from the same address. The main area and the three Type sizes frames
+     now load the page through IxNlPreview.page (ix-nl-preview v1.0.1): the HTML is fetched and written into the
+     frame with the page's own address, so its scripts run as on the site and the page stays readable. A 404 says
+     the article has no page yet. Nothing else changed; the CSS stays v0.9.0.
 
    v0.9.0 (13 Dec 2026, Asset Previews S2 · Build) — THE ASSET AS READERS SEE IT, IN THE ASSET FORM'S LOOK.
      Built to the mockup "Asset Preview · all four types v0.4" and Asset-Previews-Scoping-v0_2 (all twelve rulings and
@@ -47,7 +54,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.9.0';
+  var VERSION = '0.9.1';
   var CSS_VERSION = '0.9.0';
   var SCRIPT_SRC = (document.currentScript && document.currentScript.src) || '';
 
@@ -318,12 +325,7 @@
     fr.style.width = devW() + 'px';
     S.page = { url: url, state: 'loading', frame: fr };
     var mine = S.page;
-    // An unpublished page answers 404: say so instead of framing Webflow's 404 page.
-    fetch(url, { method: 'HEAD', credentials: 'same-origin' }).then(function (r) {
-      if (S.page !== mine) return;
-      if (r.status === 404 || r.status === 410) { mine.state = 'none'; box.innerHTML = '<p class="ap-msg ap-msg--page">' + esc(WORDS.noPage) + '</p>'; setDim(1); }
-    }).catch(function () {});
-    fr.addEventListener('load', function () {
+    function begin() {
       var tries = 0;
       (function wait() {
         if (S.page !== mine || mine.state === 'none') return;
@@ -342,9 +344,19 @@
         [400, 1200, 3000, 6000].forEach(function (ms) { setTimeout(function () { if (S.page === mine) fitPage(); }, ms); });
         if (S.tsHover) hoverKind(S.tsHover);
       })();
-    });
+    }
     holder.appendChild(fr);
-    fr.src = url;
+    // v0.9.1: Webflow refuses to be framed, so the page is fetched and written into the frame (ix-nl-preview page()).
+    if (!NLP() || !NLP().page) { mine.state = 'failed'; box.innerHTML = '<p class="ap-msg ap-msg--page is-bad">The preview engine (ix-nl-preview v1.0.1) is not on this page.</p>'; return; }
+    NLP().page(fr, url).then(function (r) {
+      if (S.page !== mine) return;
+      if (!r.ok) {
+        mine.state = 'none';
+        box.innerHTML = '<p class="ap-msg ap-msg--page' + (r.status === 404 || r.status === 410 ? '' : ' is-bad') + '">' + esc(r.status === 404 || r.status === 410 ? WORDS.noPage : r.error) + '</p>';
+        setDim(1); return;
+      }
+      begin();
+    });
   }
   function fitPage() {
     var p = S.page, fr = p.frame; if (!fr || p.state !== 'ready') return;
@@ -425,7 +437,7 @@
     var body, route;
     if (S.type === 'article') { route = 'article-preview'; body = { titleAdminId: taId(), articleId: S.id, designId: c.designId || '', fields: {} }; }
     else { route = 'list-preview'; body = { titleAdminId: taId(), kind: S.type === 'event' ? 'event' : 're', itemId: S.id, as: c.as || 'lead', designId: c.designId || '' }; }
-    if (!NLP()) { S.answers[key] = { err: 'The preview engine (ix-nl-preview v1.0.0) is not on this page.' }; return; }
+    if (!NLP()) { S.answers[key] = { err: 'The preview engine (ix-nl-preview v1.0.1) is not on this page.' }; return; }
     var seq = S.seq;
     S.asks[key] = NLP().ask(route, body).then(function (x) {
       if (seq !== S.seq) return;
@@ -492,7 +504,7 @@
     };
     if (shape === 'text') {
       st.innerHTML = '<div class="ap-tile ap-tile--ad" data-ap-adtile><p class="ap-msg">' + esc(WORDS.drawing) + '</p></div>' + line('');
-      if (!NLP()) { st.querySelector('[data-ap-adtile]').innerHTML = '<p class="ap-msg is-bad">The preview engine (ix-nl-preview v1.0.0) is not on this page.</p>'; return; }
+      if (!NLP()) { st.querySelector('[data-ap-adtile]').innerHTML = '<p class="ap-msg is-bad">The preview engine (ix-nl-preview v1.0.1) is not on this page.</p>'; return; }
       var seq = S.seq;
       NLP().ask('list-preview', { titleAdminId: taId(), kind: 'txa', itemId: S.id, as: 'lead' }).then(function (x) {
         if (seq !== S.seq) return;
@@ -577,9 +589,9 @@
           out[d[0]] = row; done();
         });
       }
-      fr.addEventListener('load', function () { setTimeout(read, 300); });
       park.appendChild(fr);
-      fr.src = url;
+      if (!NLP() || !NLP().page) { finished = true; done(); return; }
+      NLP().page(fr, url).then(function (r) { if (r.ok) setTimeout(read, 300); else { finished = true; done(); } });   // v0.9.1
     });
   }
   function firstWithText(doc, sel) {
