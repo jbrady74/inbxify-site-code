@@ -1,4 +1,9 @@
-// ix-ads-board-v1.0.42.js
+// ix-ads-board-v1.0.43.js
+// v1.0.43 (14 Dec 2026, Ad Maker Build S15) — WHO APPROVED, IN THE PROOFS TAB'S WORDS. CSS stays v1.0.33. The approval line
+//   named the publisher's contact for every answer ("Approved by inbxify for Jeffrey J Brady") even when the answer came
+//   from the approval link. It now reads the logged answerer: "Approved on the approval link by <who>" (" (test email)"
+//   for a test link), "Approved by <staff> for the client" for an inbxify answer, "Approved by <who>" in the Portal.
+//   HARDCODING: HC-P-AMB1-2 gains W.meta.byLink, byLinkNone, byStaff, byPerson, testMark (byInbxify retired).
 // v1.0.42 (13 Dec 2026, Ad Maker Build S15) = v1.0.41 plus, with CSS v1.0.33: the Ads available box sits inside the card's
 //   own margins (its own class, .ps-ad-avail: a boxed note, not the request band's edge-to-edge strip, which ran past the
 //   card's padding and left a tall empty foot; Jeff, 13 Dec). And the card shows the most recently APPROVED ad (by the
@@ -361,7 +366,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.42', CSS_VERSION = '1.0.33', FILE = 'ix-ads-board-v' + VERSION + '.js';
+  var VERSION = '1.0.43', CSS_VERSION = '1.0.33', FILE = 'ix-ads-board-v' + VERSION + '.js';
   var SH = ['banner', 'sidebar', 'splash', 'text'];                        // HC-P-PP8-8
   var MAKES = { banner: 1, sidebar: 1, splash: 1, text: 1 };   // v1.0.17 · HC-P-AMS7-2: the shapes Ad Maker makes
   var SHN = { banner: 'Banner', sidebar: 'Sidebar', splash: 'Splash', text: 'Text ad' };
@@ -375,13 +380,13 @@
     emptyQ: 'No customer matches that name.',
     badge: { you: 'Needs you', adv: 'With advertiser', ix: 'With inbxify', ok: 'This one is live', ready: 'Approved for future use', earlier: 'Earlier', idea: 'Not approved' },   // v1.0.19: idea
     meta: { unsent: 'inbxify is still preparing this one. Nothing is needed from you yet.',
-      currentBy: 'Approved by {by}, {on}.', byInbxify: 'inbxify for {by}', runningSince: 'Running since {on}.', runningUnknown: 'Running since before the portal kept dates.',
+      currentBy: 'Approved {by}, {on}.', byLink: 'on the approval link by {by}', byLinkNone: 'on the approval link', byStaff: 'by {by} for the client', byPerson: 'by {by}', testMark: ' (test email)',   // v1.0.43: the Proofs tab's words runningSince: 'Running since {on}.', runningUnknown: 'Running since before the portal kept dates.',
       needs: 'New version, waiting for your OK.', needsMade: 'Made {on}.',
       answered: '{who} answered on {on}: {answer}{more} It runs once you approve it.',
       ansOk: 'approved it.', ansChange: 'asked for changes.',
       adv: 'With the advertiser. You can still decide now.',
       back: 'Sent back by {by}, {on}: {note} inbxify is making a new version.',
-      ready: 'Approved for future use{by}. Not running yet.', readyBy: ' by {by}, {on}',
+      ready: 'Approved for future use{by}. Not running yet.', readyBy: ' {by}, {on}',
       idea: 'Not approved{by}. Kept for ideas; it never runs.',   // v1.0.19
       earlier: 'Ran {from} to {to}.', earlierTo: 'Ran until {to}.', earlierUnknown: 'Ran before the portal kept dates.',
       archived: ' Archived.',
@@ -500,7 +505,14 @@
     var ctx = { api: O.api, publisher: O.publisher || {}, who: O.who || {}, info: O.info || null, placeholder: O.placeholder || null };
     var S;
     function approver() { var p = ctx.publisher || {}; return p.contact || p.name || 'the publisher'; }
-    function byWho(d) { return d && d.inbxify ? fill(W.meta.byInbxify, { by: esc(approver()) }) : esc(approver()); }   // v1.0.2
+    function byWho(d) {   // v1.0.43: who answered, as the Proofs tab says it (was the publisher's contact for every answer)
+      d = d || {}; var raw = String(d.by || '').trim(), t = /^inbxify \(test email\)\s*\u00b7?\s*/i, test = t.test(raw);
+      var name = test ? raw.replace(t, '') + W.meta.testMark : raw.replace(/\s*\u00b7\s*(by email link|from the approval link)$/i, '');
+      if (/^the approval link$/i.test(name) || name === W.meta.testMark) name = '';
+      if (d.via === 'email') return name ? fill(W.meta.byLink, { by: esc(name) }) : W.meta.byLinkNone;
+      if (d.inbxify) return fill(W.meta.byStaff, { by: esc(name && !/^inbxify$/i.test(name) ? name : 'inbxify') });
+      return fill(W.meta.byPerson, { by: esc(name || approver()) });
+    }
     function toast(msg, v, key) { if (window.IxToast) window.IxToast.show(msg, v, { key: 'ix-ab:' + key }); else console.log('[ix-ads-board]', msg); }
     function B() { return IX ? Object.assign({}, W.board, W.ix.board) : W.board; }
 
