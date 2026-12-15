@@ -1,4 +1,6 @@
-/* ipp-layout-v1.0.64.js */
+/* ipp-layout-v1.0.65.js */
+/* v1.0.65 (15 Dec 2026, From the Archives S2, after Tests 1 to 4): an archive tile's small picture in the block list is
+   black and white, as the issue will show it (.ipp-ly-artimg.is-arch). Nothing else. Pairs ipp-layout-v1.0.30.css. */
 /* v1.0.64 (15 Dec 2026, From the Archives S2 · Build, step 4): THE FROM THE ARCHIVES SWITCH ON AN FA OR TS TILE. Scoping
    v0.2 R2, R9. An open FA or TS tile holding an article has a box "From the Archives" (same look as Pin in place). Ticking
    or unticking it makes the tile pending (gold border, Cancel, counted in Save); Save writes the block's design-json with
@@ -902,7 +904,7 @@
    ============================================================ */
 (function () {
   'use strict';
-  var VERSION = '1.0.64', FILE = 'ipp-layout-v1.0.64.js';
+  var VERSION = '1.0.65', FILE = 'ipp-layout-v1.0.65.js';
   var GR = 'GR';                       // HC-P-S12-3
   var AD = 'ad';                       // HC-P-S12-3 / HC-P-S12-5
   var BATCH_URL_CEILING = 7000, BATCH_CHUNK = 20;
@@ -2022,7 +2024,7 @@
              'Around Town is a pair: its tile and its end tile, with the blocks between as the group. Drag the end to grow or shrink it; drag the opener and the group moves with it. Only articles, ads, dividers and spacers sit inside. The Add row under the stack adds the kinds neither the Picker nor Revenue offers (Around Town, Divider, Spacer); a new block is created on Save, this edition only.',
       heading: 'Writes through',   // v1.0.63 (ix-info v1.0.2)
       scenarios: [{ name: 'ix-content \u00b7 POST /nl-blocks/batch', note: 'one Save, one batch (v1.0.62): create (Add row), update (position, block type, group mark, design, Pin in place, clone Keep), delete (Remove), every row with its version; refused whole when a row changed since it was read, or when the issue is sent, released or held (PP_WEBHOOKS.content)' }],
-      companions: 'ipp-layout-v1.0.29.css \u00b7 ipp-shell v1.48 \u00b7 pathways: ix-issue-data v1.0.179 /plan-board (rows with versions, blockFields, catalog, designChoices, holds) and /preview (422 = held); ix-content v1.2.1 /nl-blocks/batch (writes, Webflow first, then D1) \u00b7 newsletter-render v1.20.0 (block markers, x_endGroup, section skin on email)'
+      companions: 'ipp-layout-v1.0.30.css \u00b7 ipp-shell v1.48 \u00b7 pathways: ix-issue-data v1.0.179 /plan-board (rows with versions, blockFields, catalog, designChoices, holds) and /preview (422 = held); ix-content v1.2.1 /nl-blocks/batch (writes, Webflow first, then D1) \u00b7 newsletter-render v1.20.0 (block markers, x_endGroup, section skin on email)'
     });
   }
   var GRIP = '<svg width="9" height="12" viewBox="0 0 14 18" fill="currentColor" aria-hidden="true"><circle cx="4" cy="3" r="1.7"/><circle cx="10" cy="3" r="1.7"/><circle cx="4" cy="9" r="1.7"/><circle cx="10" cy="9" r="1.7"/><circle cx="4" cy="15" r="1.7"/><circle cx="10" cy="15" r="1.7"/></svg>';
@@ -2166,7 +2168,7 @@
       '<span class="ipp-ly-pos" title="' + (nu ? 'Not saved yet' : 'Saved position ' + esc(posText(ORIG.pos[id]))) + '">' + (i + 1) + '</span>' +
       '<button type="button" class="ipp-ly-main" data-ly-sel="' + id + '" aria-expanded="' + open + '">' +
         (isBanner(s) && s.asset && s.asset.thumb ? '<img class="ipp-ly-thumb" src="' + esc(s.asset.thumb) + '" alt="" loading="lazy">' : '') +   // v1.0.36
-        (art ? (s.asset && s.asset.thumb ? '<img class="ipp-ly-artimg" src="' + esc(s.asset.thumb) + '" alt="" loading="lazy">' : '<span class="ipp-ly-artimg is-none" aria-hidden="true"></span>') +   // v1.0.62
+        (art ? (s.asset && s.asset.thumb ? '<img class="ipp-ly-artimg' + (archNow(s.id) ? ' is-arch' : '') + '" src="' + esc(s.asset.thumb) + '" alt="" loading="lazy">' : '<span class="ipp-ly-artimg is-none" aria-hidden="true"></span>') +   // v1.0.62
           '<span class="ipp-ly-artcol">' + (sub ? '<span class="ipp-ly-s' + (bad ? ' is-bad' : '') + '" title="' + esc(sub) + '">' + esc(sub) + '</span>' : '') +
           '<span class="ipp-ly-t' + kindCls(s) + (rowTitleEmpty(s) ? ' is-empty' : '') + '">' + esc(tileName(s)) + '</span></span>'
         : '<span class="ipp-ly-t' + kindCls(s) + (rowTitleEmpty(s) ? ' is-empty' : '') + '">' + esc(tileName(s)) + '</span>' +

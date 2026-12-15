@@ -1,4 +1,11 @@
-/* ipp-picker-v1.88.js */
+/* ipp-picker-v1.89.js */
+/* v1.89 (15 Dec 2026, From the Archives S2 · Build, step 4, after Tests 1 to 4): TWO LOOK FIXES, nothing else.
+   1 · The tile tag FROM THE ARCHIVES sits on the picture's top-left corner instead of above it, so an archive tile's
+       picture, title and facts start on the same lines as the tiles beside it (Jeff's rule: titles in repeated tiles
+       line up). The black and white comes from the picture link (Uploadcare -/grayscale/), so the tag keeps its colour;
+       a picture not in Uploadcare falls back to a CSS filter (archThumb).
+   2 · The shelf tabs show no browser focus box after a click; keyboard focus still shows an ink outline.
+   Pairs ipp-picker-v1.45.css and ipp-picker-markup-v1.21.js (unchanged). */
 /* v1.88 (15 Dec 2026, From the Archives S2 · Build, step 4): THE ARCHIVES TAB ON THE ARTICLE SHELF. Scoping v0.2 R19 to R23.
    Ruled (Jeff, 15 Dec): two tabs on the shelf, "Articles" (today's list, unchanged) and "From the Archives". From the
    Archives is not a section and not a Content Controller row (R1): an archive story is an ordinary FA or TS tile whose
@@ -1220,8 +1227,8 @@
   'use strict';
   if (!window.IPP) { console.error('[ipp-picker] shell not loaded'); return; }
   var IPP = window.IPP;
-  var VERSION = '1.88';
-  var FILE = 'ipp-picker-v1.88.js';
+  var VERSION = '1.89';
+  var FILE = 'ipp-picker-v1.89.js';
 
   /* ════════════════════════════════════════════════════════════
      IPP.editState — CANONICAL EDIT-STATE CONTROLLER
@@ -2601,7 +2608,7 @@
     if (f) {
       var same = !!a && a.id === f.asset.id;   // v1.88: the same story, turned into an archive story or back
       return '<div class="ipp-ctile filled ipp-slot ipp-dirty' + (f.archive ? ' ipp-ctile--archive' : '') + '" data-slot-key="' + esc(key) + '" data-ipp-open="1">' + head +
-        (f.archive ? archTag() : '') + thumbHtml(f.asset.thumb, 'ipp-art-thumb') +
+        (f.archive ? archThumb(f.asset.thumb, 'ipp-art-thumb') : thumbHtml(f.asset.thumb, 'ipp-art-thumb')) +
         '<div class="ipp-ttitle">' + esc(f.asset.name || 'Untitled article') + '</div>' + factsHtml(f.asset.id) +
         '<div class="ipp-tmeta ipp-tile-word">' + (same ? (f.archive ? ARCH_W.becomes : ARCH_W.unbecomes) : a ? 'Replaces \u201c' + esc(a.name || 'article') + '\u201d' : 'Fills on Save') + '</div>' +
         failLine(key) + '<div class="ipp-tile-actions">' + cancelLink(key, 'Cancel this fill') + '</div></div>';
@@ -2647,7 +2654,7 @@
     }
     if (a) {
       return '<div class="ipp-ctile filled ipp-slot ipp-slot--ok' + (s.archive ? ' ipp-ctile--archive' : '') + '" data-slot-key="' + esc(key) + '" data-ipp-open="1">' + head + check() +
-        (s.archive ? archTag() : '') + thumbHtml(a.thumb, 'ipp-art-thumb') +
+        (s.archive ? archThumb(a.thumb, 'ipp-art-thumb') : thumbHtml(a.thumb, 'ipp-art-thumb')) +
         '<div class="ipp-ttitle">' + esc(a.name || 'Untitled article') + '</div>' + factsHtml(a.id, key) + artFlags(a, key) + failLine(key) +
         (LOCKED ? '' : '<div class="ipp-tile-actions">' + editArtLink(a.id) + '<button type="button" class="ix-revert ipp-tile-remove" data-ipp-empty="' + esc(key) + '">Empty this slot</button></div>') + '</div>';   // v1.33; flags v1.72; Empty v1.78; Edit v1.85
     }
@@ -2695,7 +2702,7 @@
     var key = n.key, f = P.fills[key], h = P.holds[key];
     var head = '<span class="pos-tag">New</span>';
     var body = f
-      ? (f.archive ? archTag() : '') + thumbHtml(f.asset.thumb, 'ipp-art-thumb') + '<div class="ipp-ttitle">' + esc(f.asset.name || 'Untitled article') + '</div>' + factsHtml(f.asset.id) +
+      ? (f.archive ? archThumb(f.asset.thumb, 'ipp-art-thumb') : thumbHtml(f.asset.thumb, 'ipp-art-thumb')) + '<div class="ipp-ttitle">' + esc(f.asset.name || 'Untitled article') + '</div>' + factsHtml(f.asset.id) +
         '<div class="ipp-tmeta ipp-tile-word">New slot, filled on Save</div>'
       : h ? '<div class="ipp-ghost-img ipp-held-img"></div><div class="ipp-ttitle">' + esc(h.printTitle) + '</div>' +
         '<div class="ipp-tmeta ipp-tile-word">New slot, print item goes in on Save</div>'
@@ -3095,6 +3102,14 @@
 
   function archTab(){ return ARCH.tab === 'archives'; }
   function archTag(){ return '<span class="ipp-arch-tag">' + esc(ARCH_W.tag) + '</span>'; }
+  // v1.89 — an archive tile's picture: black and white by its Uploadcare link, the tag on its top-left corner
+  function archThumb(url, cls){
+    var u = ucThumb(url);
+    if (!u) return '<div class="' + cls + ' ipp-ghost-img ipp-arch-pic">' + archTag() + '</div>';
+    var uc = /(^|\.)(ucarecdn\.com|ucarecd\.net)\//.test(u) && /\/$/.test(u);
+    return '<div class="' + cls + ' ipp-slot-thumb ipp-arch-pic' + (uc ? '' : ' ipp-arch-pic--filter') + '" style="background-image:url(&quot;' +
+      esc(uc ? u + '-/grayscale/' : u) + '&quot;)">' + archTag() + '</div>';
+  }
   function archTabKey(){ return 'ix.ipp.shelfTab.' + ARCH.plan; }
   function archOnBoard(){
     var pid = String((BOARD && BOARD.plan && BOARD.plan.id) || ''), ta = titleAdminId();

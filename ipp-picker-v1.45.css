@@ -1,4 +1,8 @@
-/* ipp-picker-v1.44.css */
+/* ipp-picker-v1.45.css */
+/* v1.45 (15 Dec 2026, From the Archives S2): the tile tag sits on the picture's corner (.ipp-arch-pic), the picture's
+   black and white comes from its link (CSS filter only as a fallback, .ipp-arch-pic--filter), and the shelf tabs show no
+   focus box after a click. Pairs ipp-picker-v1.89.js. Includes v1.44 unchanged above the v1.45 block, except the v1.44
+   grayscale filter on .ipp-ctile--archive, removed. */
 /* v1.44 (15 Dec 2026, From the Archives S2 · Build, step 4): THE ARCHIVES TAB. The shelf's two tabs (.ipp-shelf-tab, the
    on tab underlined in ink, counts in DM Mono), hidden in a list block's shelf; the Archives rows' Take off (.ipp-arch-off),
    a just-taken-off row (.ipp-al-it--taken, dashed, with Undo), a recent re-run greyed (.ipp-al-it--recent), the lead line,
@@ -1771,4 +1775,10 @@ button.ipp-af-cell.is-paid.is-on:hover{background:#F8E2D9}
 [data-ipp-root] .ipp-arch-offhead .ix-revert{font-size:11px!important;letter-spacing:0;text-transform:none}
 [data-ipp-root] .ipp-arch-tag{display:inline-block;align-self:flex-start;margin:0 0 6px;font:700 10px 'DM Mono',ui-monospace,monospace;letter-spacing:.1em;
   text-transform:uppercase;color:#8a5d0c;border:1px solid #8a5d0c;border-radius:4px;padding:2px 6px;line-height:1.2}
-[data-ipp-root] .ipp-ctile--archive .ipp-art-thumb{filter:grayscale(1)}
+
+/* ── v1.45: From the Archives look fixes (ipp-picker v1.89) ── */
+[data-ipp-root] .ipp-arch-pic{position:relative}
+[data-ipp-root] .ipp-arch-pic--filter{filter:grayscale(1)}
+[data-ipp-root] .ipp-arch-pic .ipp-arch-tag{position:absolute;top:8px;left:8px;margin:0;background:#FBF6EC;box-shadow:0 1px 2px rgba(0,0,0,.18)}
+[data-ipp-root] .ipp-shelf-tab:focus{outline:none!important;box-shadow:none!important}
+[data-ipp-root] .ipp-shelf-tab:focus-visible{outline:2px solid var(--ipp-text-dark,#1e2a3a)!important;outline-offset:-2px}
