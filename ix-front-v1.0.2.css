@@ -1,4 +1,12 @@
-/* ix-front-v1.0.1.css
+/* ix-front-v1.0.2.css
+   v1.0.2 (15 Dec 2026, Title Front Page S2 · the issue card) Pairs with ix-front-v1.0.1.js.
+     1 · The issue card (.ixfp-iss), ruled 15 Dec ("Stripe is good"): white card, an airmail candy stripe along the top
+         and bottom in the title's Accent 2 and Main (--ix-t-accent2, --ix-t-main: TITLES Second Accent and Primary Color,
+         else the publisher brand), "№<no>" in large italic, the eyebrow in Accent 2, the Greeting title, the Short
+         Greeting, "Plus" and section names, "Read the issue" in Accent 2. On a phone it runs the full width of the screen.
+     2 · Bigger type: lead headline 42 (phone 30), story rows 19.5 (phone 18), compact rows 17.5, summaries 14.5,
+         eyebrows 11.5; row photos 112 (phone 96); section headings 28.
+   ix-front-v1.0.1.css
    v1.0.1 (15 Dec 2026, Title Front Page S2 · after the live look) WIDER, NO BAND, THE LEAD FRAMED AT THE HEAD OF THE RAIL.
      Jeff, 15 Dec. The home column (ix-shell v1.0.41 ixs-col--home) is 1320 wide instead of 1120; the rail stays 300,
      so the stories gain the 200. With no band (ix-shell v1.0.41) the card's own top corners are rounded and it sits
@@ -239,3 +247,67 @@
   border: 1px solid color-mix(in srgb, var(--ix-t-main) 22%, transparent); border-top: 4px solid var(--ix-t-accent); border-radius: 8px;
   box-shadow: 0 2px 10px color-mix(in srgb, var(--ix-t-main) 12%, transparent); }
 @media (max-width: 537px){ #ix-root .ixs-col.ixs-col--home{ width: auto; } }
+
+/* ── v1.0.2 · bigger type ── */
+#ix-root .ixfp-lead-h{ font-size: 42px !important; }
+#ix-root .ixfp-lead-d{ font-size: 18px; }
+#ix-root .ixfp-row{ grid-template-columns: 112px minmax(0, 1fr); }
+#ix-root .ixfp-row-pic{ width: 112px; height: 112px; }
+#ix-root .ixfp-row--ts .ixfp-row-pic{ height: 76px; }
+#ix-root .ixfp-row--tall.ixfp-row--ts .ixfp-row-pic{ height: 112px; }
+#ix-root .ixfp-row-h{ font-size: 19.5px; }
+#ix-root .ixfp-row--ts .ixfp-row-h{ font-size: 17.5px; }
+#ix-root .ixfp-row-d, #ix-root .ixfp-dek{ font-size: 14.5px; }
+#ix-root .ixfp-eb{ font-size: 11.5px; min-height: 14px; }
+#ix-root .ixfp-card-h{ font-size: 21px; }
+#ix-root .ixfp-ev-h, #ix-root .ixfp-box-a{ font-size: 17px; }
+#ix-root .ixfp-row--rec .ixfp-row-h{ font-size: 18.5px; }
+#ix-root .ixfp-row--rec.ixfp-row--first .ixfp-row-h{ font-size: 23px; }
+#ix-root .ixfp-h2{ font-size: 28px !important; }
+#ix-root .ixfp-box-h{ font-size: 20px !important; }
+
+/* ── v1.0.2 · the issue card ── */
+#ix-root .ixfp-iss{ --fp-stripe: repeating-linear-gradient(-45deg, var(--ix-t-accent2) 0 16px, #ffffff 16px 24px, var(--ix-t-main) 24px 40px, #ffffff 40px 48px);
+  position: relative; display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; align-items: center; gap: 26px;
+  padding: 36px 30px 34px; background: #ffffff; border-radius: 6px; box-shadow: 0 2px 12px color-mix(in srgb, var(--ix-t-main) 14%, transparent); }
+#ix-root .ixfp-iss::before, #ix-root .ixfp-iss::after{ content: ""; position: absolute; left: 0; right: 0; height: 10px; background: var(--fp-stripe); }
+#ix-root .ixfp-iss::before{ top: 0; border-radius: 6px 6px 0 0; }
+#ix-root .ixfp-iss::after{ bottom: 0; border-radius: 0 0 6px 6px; }
+#ix-root .ixfp-iss-no{ display: flex; flex-direction: column; align-items: center; color: var(--fp-main); }
+#ix-root .ixfp-iss-w{ font: 700 10px/1 var(--ixs-ui); letter-spacing: .2em; text-transform: uppercase; }
+#ix-root .ixfp-iss-n{ font: italic 700 54px/1.05 var(--ixs-display); white-space: nowrap; }
+#ix-root .ixfp-iss-t{ min-width: 0; display: flex; flex-direction: column; }
+#ix-root .ixfp-iss-eb{ font: 700 12px/1.25 var(--ixs-ui); letter-spacing: .2em; text-transform: uppercase; color: var(--fp-acc2); }
+#ix-root .ixfp-iss-h{ margin: 8px 0 6px !important; font: 600 30px/1.12 var(--ixs-display); color: var(--fp-main); }
+#ix-root .ixfp-iss-g{ font: 400 16.5px/1.45 var(--ixs-body); color: var(--fp-text); }
+#ix-root .ixfp-iss-plus{ margin-top: 12px !important; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
+  font: 700 11.5px/1 var(--ixs-ui); letter-spacing: .16em; text-transform: uppercase; color: var(--fp-main); }
+#ix-root .ixfp-iss-pw{ color: var(--fp-mute); letter-spacing: .2em; }
+#ix-root .ixfp-iss-ps{ white-space: nowrap; }
+#ix-root .ixfp-iss-ps::before{ content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--fp-acc); margin-right: 7px; vertical-align: 2px; }
+#ix-root a.ixfp-iss-go{ flex: none; background: var(--fp-acc2); color: #ffffff; padding: 18px 26px; border-radius: 5px; white-space: nowrap;
+  font: 700 14px/1 var(--ixs-ui); letter-spacing: .16em; text-transform: uppercase; }
+#ix-root a.ixfp-iss-go:hover{ filter: brightness(.94); }
+
+@media (max-width: 1079px){
+  #ix-root .ixfp-lead-h{ font-size: 30px !important; }
+  #ix-root .ixfp-lead-d{ font-size: 16px; }
+  #ix-root .ixfp-row, #ix-root .ixfp-card{ grid-template-columns: 96px minmax(0, 1fr); }
+  #ix-root .ixfp-row-pic, #ix-root .ixfp-card-pic{ width: 96px; height: 96px; }
+  #ix-root .ixfp-row--ts .ixfp-row-pic, #ix-root .ixfp-row--tall.ixfp-row--ts .ixfp-row-pic{ height: 76px; }
+  #ix-root .ixfp-row-h, #ix-root .ixfp-card-h{ font-size: 18px; }
+  #ix-root .ixfp-row--ts .ixfp-row-h{ font-size: 17px; }
+  #ix-root .ixfp-row--rec .ixfp-row-h, #ix-root .ixfp-row--rec.ixfp-row--first .ixfp-row-h{ font-size: 17.5px; }
+  #ix-root .ixfp-row--rec, #ix-root .ixfp-row--rec.ixfp-row--first{ grid-template-columns: 96px minmax(0, 1fr); }
+  #ix-root .ixfp-row--rec .ixfp-row-pic, #ix-root .ixfp-row--rec.ixfp-row--first .ixfp-row-pic{ width: 96px; height: 76px; }
+  #ix-root .ixfp-lead{ border-bottom: 0; }
+  /* the card runs the full width of the screen */
+  #ix-root .ixfp-iss.ixfp-narrow{ display: grid !important; width: 100vw; margin: 6px 0 8px calc(50% - 50vw); box-sizing: border-box;
+    grid-template-columns: 84px minmax(0, 1fr); gap: 14px; padding: 28px 18px 26px; border-radius: 0; box-shadow: none; }
+  #ix-root .ixfp-iss::before, #ix-root .ixfp-iss::after{ border-radius: 0; }
+  #ix-root .ixfp-iss-n{ font-size: 36px; }
+  #ix-root .ixfp-iss-eb{ font-size: 11px; }
+  #ix-root .ixfp-iss-h{ font-size: 23px; }
+  #ix-root .ixfp-iss-g{ font-size: 15.5px; }
+  #ix-root a.ixfp-iss-go{ grid-column: 1 / -1; text-align: center; padding: 17px 0; font-size: 15px; }
+}

@@ -4,7 +4,8 @@
           this is the page." On kind "home" the Accent band row is not drawn at all, so the masthead leads straight into
           the card. The column carries the class ixs-col--home, which ix-front-v1.0.1.css uses to widen the home page
           (1320) and round the card's top corners. Every other page is unchanged. Pairs with ix-shell-v1_0_26.css
-          (unchanged). HC-P-TFP2-3 now covers only the wait words (the band words are no longer shown).
+          (unchanged). The page's name (the phone bar's label) reads "Home", to match the nav's Home item.
+          HC-P-TFP2-3: the words "Home" and "Opening the front page".
 
    ix-shell-v1_0_40.js
    v1.0.40 (15 Dec 2026, Title Front Page S2 · Build) THE TITLE HOME IS THE FRONT PAGE.
@@ -615,7 +616,7 @@
   var PAGES = {                                                                  // HC-P-CB-9
     archives: { name: 'Archives', sub: 'Every issue of {name}', wait: 'Loading the archive' },
     directory: { name: 'Local Business Directory', sub: 'Local businesses \u00b7 {name}', wait: 'Loading the directory' },   // v1.0.4
-    home: { name: 'Front Page', sub: '', wait: 'Opening the front page' },   // v1.0.40, HC-P-TFP2-3
+    home: { name: 'Home', sub: '', wait: 'Opening the front page' },   // v1.0.40, HC-P-TFP2-3; v1.0.41 name Home (the phone bar's label)
     issue: { name: 'Current issue', date: '{date}', toCurrent: 'Current issue \u2192', wait: 'Opening the issue',   // v1.0.25: split band; v1.0.23: no sub
              none: 'This issue\u2019s web page is not ready yet.' },      // v1.0.1
     article: { name: '', date: '{date}', back: 'Back to the issue', toCurrent: 'Go to Current Issue', wait: 'Opening the article',   // toCurrent v1.0.29   // v1.0.12 wait   // v1.0.3: no issue number; arrow drawn

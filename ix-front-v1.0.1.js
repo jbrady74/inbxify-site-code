@@ -1,4 +1,17 @@
-/* ix-front-v1.0.0.js
+/* ix-front-v1.0.1.js
+   v1.0.1 (15 Dec 2026, Title Front Page S2 · after the live look) THE ISSUE CARD, AND THE PAGE LETS THE STORIES SPEAK.
+     Jeff, 15 Dec, with Airmail's front page as the model:
+       1 · The issue strip at the top is gone. In its place, under the first section (the lead block on desktop; the lead
+           story on a phone), one issue card: an airmail candy stripe along its top and bottom in the title's Accent 2
+           and Main, "№<no>" in large italic, "This week's issue · <date>", the issue's Greeting title as the headline
+           (else the week), its Short Greeting, "Plus" with up to 3 section names from the issue, and "Read the issue"
+           (Accent 2). On a phone the card runs the full width of the screen.
+       2 · No "Also in this issue" / "More in this issue" labels: the stories simply run (the front page does not need to
+           say they are this issue's).
+       3 · Bigger type and photos (ix-front-v1.0.2.css).
+     Needs ix-issue-data v1.0.253 (current.greeting, current.day); with an older Worker the card heads itself with the
+     week and has no greeting line. Pairs with ix-front-v1.0.2.css.
+   ix-front-v1.0.0.js
    v1.0.0 (15 Dec 2026, Title Front Page S2 · Build) THE TITLE'S FRONT PAGE (Layout A, "Newspaper front").
      The title's home address (e.g. wyckoffliving.com → /titles/<slug>) no longer forwards to the current issue
      (ruled 15 Dec, Title Front Page S1, rule 1: every title, no switch). This file draws the page from
@@ -36,10 +49,10 @@
 */
 (function () {
   'use strict';
-  var VERSION = '1.0.0';
+  var VERSION = '1.0.1';
   var CAP = { beside: 5, cardsAtMost: 2, subAfter: 3 };                       // HC-P-TFP2-6
   var W = {                                                                    // HC-P-TFP2-5
-    no: 'No.', thisWeek: 'This week’s issue', read: 'Read this week’s issue →',
+    no: 'No.', thisWeek: 'This week’s issue', read: 'Read the issue', issueNo: '№', issueWord: 'Issue', plus: 'Plus',   // v1.0.1
     also: 'Also in this issue', more: 'More in this issue',
     alsoBar: function (n) { return 'Also in this issue · ' + n; },
     comingUp: 'Coming up', allEvents: 'All events →',
@@ -124,19 +137,31 @@
       var root = el('div', 'ixfp');
       var cur = f.current;
 
-      /* 1 · the issue strip */
-      if (cur) {
-        var strip = el('section', 'ixfp-strip');
-        var ring = el('div', 'ixfp-ring');
-        ring.appendChild(el('span', 'ixfp-ring-a', W.no)); ring.appendChild(el('span', 'ixfp-ring-b', cur.no || ''));
-        strip.appendChild(ring);
-        var st = el('div', 'ixfp-strip-t');
-        st.appendChild(el('p', 'ixfp-eb', W.thisWeek));
-        st.appendChild(el('p', 'ixfp-date', cur.date || ''));
-        strip.appendChild(st);
-        if (safe(cur.url)) { var rb = el('a', 'ixfp-read', W.read); rb.href = safe(cur.url); strip.appendChild(rb); }
-        root.appendChild(strip);
-      } else root.appendChild(el('p', 'ixfp-none', W.none));
+      /* 1 · the issue card (v1.0.1): built here, placed under the first section below */
+      function issueCard(extra) {
+        var c = el('section', 'ixfp-iss' + (extra ? ' ' + extra : ''));
+        var no = el('div', 'ixfp-iss-no');
+        no.appendChild(el('span', 'ixfp-iss-w', W.issueWord));
+        no.appendChild(el('span', 'ixfp-iss-n', W.issueNo + (cur.no || '')));
+        c.appendChild(no);
+        var t = el('div', 'ixfp-iss-t');
+        t.appendChild(el('p', 'ixfp-iss-eb', W.thisWeek + ((cur.day || cur.date) ? ' · ' + (cur.day || cur.date) : '')));
+        var g = cur.greeting || {};
+        t.appendChild(el('p', 'ixfp-iss-h', g.title || cur.date || ''));
+        if (g.short) t.appendChild(el('p', 'ixfp-iss-g', g.short));
+        var secs = [];
+        (cur.stories || []).slice(1).forEach(function (s) { if (s.section && secs.indexOf(s.section) < 0 && secs.length < 3) secs.push(s.section); });
+        if (secs.length) {
+          var pl = el('p', 'ixfp-iss-plus');
+          pl.appendChild(el('span', 'ixfp-iss-pw', W.plus));
+          secs.forEach(function (n) { pl.appendChild(el('span', 'ixfp-iss-ps', n)); });
+          t.appendChild(pl);
+        }
+        c.appendChild(t);
+        if (safe(cur.url)) { var go = el('a', 'ixfp-iss-go', W.read); go.href = safe(cur.url); c.appendChild(go); }
+        return c;
+      }
+      if (!cur) root.appendChild(el('p', 'ixfp-none', W.none));
 
       /* 2 · the lead block, 3 · more in this issue */
       var stories = (cur && cur.stories) || [];
@@ -151,8 +176,6 @@
         lb.appendChild(la);
         if (others.length) {
           var also = el('div', 'ixfp-also' + (others.length <= CAP.cardsAtMost ? ' ixfp-also--cards' : ''));
-          also.appendChild(el('p', 'ixfp-lbl ixfp-wide', W.also));
-          also.appendChild(el('div', 'ixfp-bar ixfp-narrow', W.alsoBar(others.length)));
           var beside = others.slice(0, CAP.beside);
           beside.forEach(function (s) {
             var n = others.length <= CAP.cardsAtMost ? storyCard(s) : storyRow(s);
@@ -160,17 +183,20 @@
           });
           lb.appendChild(also);
         }
+        if (cur) lb.insertBefore(issueCard('ixfp-narrow'), la.nextSibling);   // v1.0.1: phone, under the lead story
         root.appendChild(lb);
+        if (cur) root.appendChild(issueCard('ixfp-wide'));                    // v1.0.1: desktop, under the lead block
         var rest = others.slice(CAP.beside);
         if (rest.length) {
           var more = el('section', 'ixfp-mis');
-          more.appendChild(el('p', 'ixfp-lbl ixfp-wide', W.more));
           var mg = el('div', 'ixfp-mis-g');
           rest.forEach(function (s) { var n = storyRow(s, 'ixfp-row--tall'); mg.appendChild(n); rows.push(n); });
           more.appendChild(mg);
           root.appendChild(more);
         }
       }
+
+      if (cur && !stories.length) root.appendChild(issueCard(''));             // v1.0.1: no stories: the card alone
 
       /* 4 · subscribe (not for readers who came from the email) */
       var subWide = null, subPhone = null;
