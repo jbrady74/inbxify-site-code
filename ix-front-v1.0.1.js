@@ -9,7 +9,7 @@
        2 · No "Also in this issue" / "More in this issue" labels: the stories simply run (the front page does not need to
            say they are this issue's).
        3 · Bigger type and photos (ix-front-v1.0.2.css).
-     Needs ix-issue-data v1.0.253 (current.greeting, current.day); with an older Worker the card heads itself with the
+     Needs ix-issue-data v1.0.254 (current.greeting, current.day); with an older Worker the card heads itself with the
      week and has no greeting line. Pairs with ix-front-v1.0.2.css.
    ix-front-v1.0.0.js
    v1.0.0 (15 Dec 2026, Title Front Page S2 · Build) THE TITLE'S FRONT PAGE (Layout A, "Newspaper front").
