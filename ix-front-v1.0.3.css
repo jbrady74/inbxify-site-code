@@ -1,4 +1,11 @@
-/* ix-front-v1.0.2.css
+/* ix-front-v1.0.3.css
+   v1.0.3 (15 Dec 2026, Title Front Page S2 · after the preview) Pairs with ix-front-v1.0.3.js.
+     1 · The stories under subscribe run two across and fill the width: an odd last story takes the whole row.
+     2 · The issue card no longer overflows between phone and desktop (Jeff, 15 Dec, tablet): the number column sizes to
+         "№<no>"; under 1280 the button moves under the words; on phones (991 and under) the card meets the screen edges
+         by the shell's own margins (10 + 12), not 100vw (which counted the scroll bar and spilled past the right edge);
+         between 992 and 1079 it stays inside the card with rounded corners.
+   ix-front-v1.0.2.css
    v1.0.2 (15 Dec 2026, Title Front Page S2 · the issue card) Pairs with ix-front-v1.0.1.js.
      1 · The issue card (.ixfp-iss), ruled 15 Dec ("Stripe is good"): white card, an airmail candy stripe along the top
          and bottom in the title's Accent 2 and Main (--ix-t-accent2, --ix-t-main: TITLES Second Accent and Primary Color,
@@ -246,7 +253,7 @@
 #ix-root .ixs-col--home .ixsa-spot--leadrail > .ixsa-a{ display: block; padding: 12px; background: #ffffff;
   border: 1px solid color-mix(in srgb, var(--ix-t-main) 22%, transparent); border-top: 4px solid var(--ix-t-accent); border-radius: 8px;
   box-shadow: 0 2px 10px color-mix(in srgb, var(--ix-t-main) 12%, transparent); }
-@media (max-width: 537px){ #ix-root .ixs-col.ixs-col--home{ width: auto; } }
+@media (max-width: 991px){ #ix-root .ixs-col.ixs-col--home{ width: auto; } }   /* v1.0.3: as the shell's own phone column (was 537) */
 
 /* ── v1.0.2 · bigger type ── */
 #ix-root .ixfp-lead-h{ font-size: 42px !important; }
@@ -311,3 +318,28 @@
   #ix-root .ixfp-iss-g{ font-size: 15.5px; }
   #ix-root a.ixfp-iss-go{ grid-column: 1 / -1; text-align: center; padding: 17px 0; font-size: 15px; }
 }
+
+/* ── v1.0.3 · the rest of the issue fills the width; the issue card at every width ── */
+#ix-root .ixfp-mis{ margin-top: 0; }
+#ix-root .ixfp-mis-g{ display: flex; flex-wrap: wrap; column-gap: 28px; }
+#ix-root .ixfp-mis-g > .ixfp-row{ flex: 1 1 calc(50% - 14px); min-width: 0; box-sizing: border-box; }
+#ix-root .ixfp-iss{ grid-template-columns: auto minmax(0, 1fr) auto; }
+#ix-root .ixfp-iss-no{ padding: 0 6px; }
+@media (max-width: 1279px){
+  #ix-root .ixfp-iss{ grid-template-columns: auto minmax(0, 1fr); row-gap: 18px; }
+  #ix-root a.ixfp-iss-go{ grid-column: 2; justify-self: start; }
+  #ix-root .ixfp-iss-n{ font-size: 46px; }
+}
+@media (max-width: 1079px){
+  #ix-root .ixfp-mis-g{ display: block; }
+  #ix-root .ixfp-iss.ixfp-narrow{ width: auto; margin: 6px 0 8px; grid-template-columns: auto minmax(0, 1fr); border-radius: 6px; padding: 30px 20px 28px; }
+  #ix-root .ixfp-iss.ixfp-narrow::before{ border-radius: 6px 6px 0 0; }
+  #ix-root .ixfp-iss.ixfp-narrow::after{ border-radius: 0 0 6px 6px; }
+  #ix-root .ixfp-iss-n{ font-size: 36px; }
+  #ix-root a.ixfp-iss-go{ grid-column: 1 / -1; justify-self: stretch; }
+}
+@media (max-width: 991px){
+  #ix-root .ixfp-iss.ixfp-narrow{ margin: 6px -22px 8px; border-radius: 0; padding: 28px 18px 26px; }
+  #ix-root .ixfp-iss.ixfp-narrow::before, #ix-root .ixfp-iss.ixfp-narrow::after{ border-radius: 0; }
+}
+@media (max-width: 420px){ #ix-root .ixfp-iss-n{ font-size: 30px; } #ix-root .ixfp-iss{ column-gap: 12px; } }

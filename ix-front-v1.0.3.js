@@ -1,4 +1,11 @@
-/* ix-front-v1.0.2.js
+/* ix-front-v1.0.3.js
+   v1.0.3 (15 Dec 2026, Title Front Page S2 · after the preview) THREE BESIDE THE LEAD; THE REST UNDER SUBSCRIBE.
+     Jeff, 15 Dec: "limit the right side to 3 articles, as 5 is looking small on desktop", and put the rest under the
+     subscribe box, filling the full width. So: 3 stories beside the lead (CAP.beside 5 → 3); the issue card; the
+     subscribe box; then every other story of the issue, two across, an odd last story running the full width
+     (ix-front-v1.0.3.css). The phone's single list is unchanged (the stories still run in the mixed order, the
+     subscribe box after row 3). Pairs with ix-front-v1.0.3.css.
+   ix-front-v1.0.2.js
    v1.0.2 (15 Dec 2026, Title Front Page S2) v1.0.1 renumbered: v1.0.1 was changed after it was pushed, so it ships under
      a new number. Content as v1.0.1 below. Pairs with ix-front-v1.0.2.css.
    ix-front-v1.0.1.js
@@ -52,8 +59,8 @@
 */
 (function () {
   'use strict';
-  var VERSION = '1.0.2';
-  var CAP = { beside: 5, cardsAtMost: 2, subAfter: 3 };                       // HC-P-TFP2-6
+  var VERSION = '1.0.3';
+  var CAP = { beside: 3, cardsAtMost: 2, subAfter: 3 };                       // HC-P-TFP2-6
   var W = {                                                                    // HC-P-TFP2-5
     no: 'No.', thisWeek: 'This week’s issue', read: 'Read the issue', issueNo: '№', issueWord: 'Issue', plus: 'Plus',   // v1.0.1
     also: 'Also in this issue', more: 'More in this issue',
@@ -139,6 +146,7 @@
 
       var root = el('div', 'ixfp');
       var cur = f.current;
+      var more = null;                                                          // v1.0.3: the stories after the first 3, shown under subscribe
 
       /* 1 · the issue card (v1.0.1): built here, placed under the first section below */
       function issueCard(extra) {
@@ -191,11 +199,10 @@
         if (cur) root.appendChild(issueCard('ixfp-wide'));                    // v1.0.1: desktop, under the lead block
         var rest = others.slice(CAP.beside);
         if (rest.length) {
-          var more = el('section', 'ixfp-mis');
+          more = el('section', 'ixfp-mis');
           var mg = el('div', 'ixfp-mis-g');
           rest.forEach(function (s) { var n = storyRow(s, 'ixfp-row--tall'); mg.appendChild(n); rows.push(n); });
-          more.appendChild(mg);
-          root.appendChild(more);
+          more.appendChild(mg);                                                // v1.0.3: placed after the subscribe box, below
         }
       }
 
@@ -227,6 +234,8 @@
         subWide = make('ixfp-wide'); subPhone = make('ixfp-narrow');
         root.appendChild(subWide);
       })();
+
+      if (more) root.appendChild(more);                                          // v1.0.3: the rest of the issue, under subscribe
 
       /* 5 · coming up */
       var ev = f.events || {};
