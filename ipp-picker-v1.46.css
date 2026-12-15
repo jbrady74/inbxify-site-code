@@ -1,4 +1,7 @@
-/* ipp-picker-v1.45.css */
+/* ipp-picker-v1.46.css */
+/* v1.46 (15 Dec 2026, From the Archives S2): the tile tag on the picture's corner is bold: white capitals on a solid orange
+   (--ix-salmon-deep), so it is seen at a glance (Jeff, 15 Dec: "a bolder color so I see it, maybe orange"). The shelf's
+   own words keep their colours. Pairs ipp-picker-v1.90.js. Includes v1.45 unchanged above, except that rule. */
 /* v1.45 (15 Dec 2026, From the Archives S2): the tile tag sits on the picture's corner (.ipp-arch-pic), the picture's
    black and white comes from its link (CSS filter only as a fallback, .ipp-arch-pic--filter), and the shelf tabs show no
    focus box after a click. Pairs ipp-picker-v1.89.js. Includes v1.44 unchanged above the v1.45 block, except the v1.44
@@ -1779,4 +1782,4 @@ button.ipp-af-cell.is-paid.is-on:hover{background:#F8E2D9}
   color:var(--ix-gold-ink);border:1px solid var(--ix-gold-ink);border-radius:4px;padding:2px 6px;line-height:1.2}
 [data-ipp-root] .ipp-arch-pic{position:relative}
 [data-ipp-root] .ipp-arch-pic--filter{filter:grayscale(1)}
-[data-ipp-root] .ipp-arch-pic .ipp-arch-tag{position:absolute;top:8px;left:8px;margin:0;background:var(--ps-amber-pale);box-shadow:var(--ix-shadow-sm)}
+[data-ipp-root] .ipp-arch-pic .ipp-arch-tag{position:absolute;top:8px;left:8px;margin:0;background:var(--ix-salmon-deep);border-color:var(--ix-salmon-deep);color:var(--ix-white);box-shadow:var(--ix-shadow-sm)}
