@@ -1,4 +1,10 @@
-/* ix-front-v1.0.3.css
+/* ix-front-v1.0.4.css
+   v1.0.4 (15 Dec 2026, Title Front Page S2) THE THREE STORIES FILL THE LEAD'S HEIGHT. Jeff, 15 Dec: "redesign so 3
+     articles FIT vertically and perfectly in the available space". From 1080 up, the column beside the lead stretches
+     to the lead's full height and its rows share that height equally; each photo fills its row (cropped to cover, a
+     wider frame), the headline centred beside it (up to 3 lines; the dek is left out there so every row fits). Cards (two or fewer beside the lead) and phones unchanged.
+     Pairs with ix-front-v1.0.3.js (no script change).
+   ix-front-v1.0.3.css
    v1.0.3 (15 Dec 2026, Title Front Page S2 · after the preview) Pairs with ix-front-v1.0.3.js.
      1 · The stories under subscribe run two across and fill the width: an odd last story takes the whole row.
      2 · The issue card no longer overflows between phone and desktop (Jeff, 15 Dec, tablet): the number column sizes to
@@ -343,3 +349,23 @@
   #ix-root .ixfp-iss.ixfp-narrow::before, #ix-root .ixfp-iss.ixfp-narrow::after{ border-radius: 0; }
 }
 @media (max-width: 420px){ #ix-root .ixfp-iss-n{ font-size: 30px; } #ix-root .ixfp-iss{ column-gap: 12px; } }
+
+/* ── v1.0.4 · three stories fill the lead's height (desktop) ── */
+@media (min-width: 1080px){
+  #ix-root .ixfp-lb:not(.ixfp-lb--solo){ align-items: stretch; }
+  #ix-root .ixfp-lb > .ixfp-also:not(.ixfp-also--cards){ height: 100%; }
+  #ix-root .ixfp-lb > .ixfp-also:not(.ixfp-also--cards) > .ixfp-row{
+    flex: 1 1 0; min-height: 0; overflow: hidden; grid-template-columns: minmax(0, 46%) minmax(0, 1fr); gap: 18px;
+    padding: 14px 0; align-items: stretch; }
+  #ix-root .ixfp-lb > .ixfp-also:not(.ixfp-also--cards) > .ixfp-row:first-of-type{ padding-top: 0; }
+  #ix-root .ixfp-lb > .ixfp-also:not(.ixfp-also--cards) > .ixfp-row:last-of-type{ padding-bottom: 0; border-bottom: 0; }
+  #ix-root .ixfp-lb > .ixfp-also:not(.ixfp-also--cards) > .ixfp-row .ixfp-row-pic{ width: 100%; height: auto; min-height: 0; align-self: stretch; }
+  #ix-root .ixfp-lb > .ixfp-also:not(.ixfp-also--cards) > .ixfp-row .ixfp-row-pic img{ width: 100%; height: 100%; object-fit: cover; display: block; }
+  #ix-root .ixfp-lb > .ixfp-also:not(.ixfp-also--cards) > .ixfp-row .ixfp-row-t{ justify-content: center; gap: 6px; }
+  #ix-root .ixfp-lb > .ixfp-also:not(.ixfp-also--cards) > .ixfp-row .ixfp-row-h{ font-size: 21px; line-height: 1.2; -webkit-line-clamp: 3; }
+  #ix-root .ixfp-lb > .ixfp-also:not(.ixfp-also--cards) > .ixfp-row .ixfp-row-d{ display: none; }
+}
+@media (min-width: 1080px) and (max-width: 1279px){
+  #ix-root .ixfp-lb > .ixfp-also:not(.ixfp-also--cards) > .ixfp-row{ grid-template-columns: minmax(0, 40%) minmax(0, 1fr); gap: 14px; }
+  #ix-root .ixfp-lb > .ixfp-also:not(.ixfp-also--cards) > .ixfp-row .ixfp-row-h{ font-size: 18.5px; }
+}
