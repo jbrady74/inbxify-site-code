@@ -353,5 +353,5 @@
 .ipp-ly-artcol .ipp-ly-s.is-bad,.ipp-ly-tile.is-failed .ipp-ly-artcol .ipp-ly-s{text-transform:none;letter-spacing:0;font:600 10.5px var(--ix-font-body,'DM Sans',system-ui,sans-serif)}
 
 /* ── v1.0.29: From the Archives (ipp-layout v1.0.64) ── */
-.ipp-ly-tag.is-arch{color:#8a5d0c;border-color:#d9c39a;background:#FBF6EC}
+.ipp-ly-tag.is-arch{color:var(--ix-gold-ink);border-color:var(--ix-gold);background:var(--ps-amber-pale)}
 .ipp-ly-artimg.is-arch{filter:grayscale(1)}
