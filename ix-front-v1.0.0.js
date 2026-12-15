@@ -1,0 +1,344 @@
+/* ix-front-v1.0.0.js
+   v1.0.0 (15 Dec 2026, Title Front Page S2 · Build) THE TITLE'S FRONT PAGE (Layout A, "Newspaper front").
+     The title's home address (e.g. wyckoffliving.com → /titles/<slug>) no longer forwards to the current issue
+     (ruled 15 Dec, Title Front Page S1, rule 1: every title, no switch). This file draws the page from
+     /site?title=<slug>&front=1 (ix-issue-data v1.0.252, site.front), inside the shell's paper (ix-shell v1.0.40,
+     kind "home"), top to bottom as ruled in Title-Front-Page-S1-Closure-v1_0 §3:
+       1 · Issue strip: the No. ring, "This week's issue", the week's date on one line, "Read this week's issue →"
+           (the title's Accent 2).
+       2 · Lead block: the lead (the current issue's first story) big with its photo; beside it "Also in this
+           issue", up to 5 rows in the mixed order (the issue's last story, then its 2nd, then 2nd from last, then
+           3rd, and so on). Two or fewer stories beside the lead show as photo cards instead of rows.
+       3 · More in this issue: the rest of the issue's stories, two across (only when there are more than 5).
+       4 · Subscribe box, only for visitors who did not arrive from the email (utm_medium=email); × hides it for
+           the visit.
+       5 · Coming up (only with upcoming events): up to 6 fixed-width cards, 3 to a row, then the count and
+           "All events".
+       6 · On the Market (only with listings): up to 3 cards, then the count.
+       7 · Recent issues: the 3 issues before this one as newspaper columns (one photo on top, then headlines).
+       8 · Sections: one box per franchise page with stories, its latest 3, its sponsor line, "See all".
+       9 · Find a local business (the Directory search, ?q= to ix-directory v1.1.8) and From the Archives (only
+           when the issue has a pick).
+     Story rows: one photo width on every row, so every headline starts on the same line; the eyebrow line is
+     always drawn (empty for a story with no section) so headlines line up. Feature Article and general rows are
+     taller with a one-line summary; Themed Spotlight rows are compact with the Accent dot. Every story, the lead
+     included, carries "<site.labels.sponsored> <name>" when its franchise is sponsored (the live sale) or it is
+     paid. A section with nothing in it never shows.
+     Under 1080px (the width where the rail goes, ix-site-ads WIDE) the page is one list in the same order: story,
+     event, listing and recent-issue rows. The subscribe box comes after row 3, and ix-site-ads puts a banner after
+     every homeListEvery-th row (anchors.list). Desktop: the rail carries every sidebar (ix-site-ads v1.0.19).
+     Every colour and font is the title's (ix-title-design variables through the shell). Nothing is typed per title.
+   Pairs with ix-front-v1.0.0.css, ix-shell-v1_0_40.js, ix-site-ads-v1_0_19.js, ix-issue-data v1.0.252.
+   HARDCODING (provisional, Title Front Page S2):
+     HC-P-TFP2-5  the words on the page (W), platform words.
+     HC-P-TFP2-6  page caps (CAP): 5 rows beside the lead; 2 or fewer become cards; subscribe after row 3.
+     HC-P-TFP2-7  sessionStorage keys ixfp-sub-hide:<title>, ixfp-email:<title> (the visit's memory, sent nowhere).
+*/
+(function () {
+  'use strict';
+  var VERSION = '1.0.0';
+  var CAP = { beside: 5, cardsAtMost: 2, subAfter: 3 };                       // HC-P-TFP2-6
+  var W = {                                                                    // HC-P-TFP2-5
+    no: 'No.', thisWeek: 'This week’s issue', read: 'Read this week’s issue →',
+    also: 'Also in this issue', more: 'More in this issue',
+    alsoBar: function (n) { return 'Also in this issue · ' + n; },
+    comingUp: 'Coming up', allEvents: 'All events →',
+    upcoming: function (n, k) { return n + ' upcoming' + (n > k ? ' · showing ' + k : ''); },
+    market: 'On the Market',
+    listings: function (n, k) { return n + (n === 1 ? ' listing' : ' listings') + (n > k ? ' · showing ' + k : ''); },
+    listedBy: 'Listed by ', bd: ' bd', ba: ' ba', sqft: ' sq ft',
+    recent: 'Recent issues', readIssue: 'Read issue →',
+    sections: 'Sections', seeAll: function (n) { return 'See all ' + n + ' →'; },
+    find: 'Find a local business', search: 'Search the Directory', searchPh: 'Plumber, vet, pizza…', go: 'Search',
+    browse: 'Browse the Directory →', archives: 'From the Archives',
+    subH: function (name) { return 'Get ' + name + ' in your inbox every week'; },
+    subP: 'Free. Local stories, people and events.', subGo: 'Subscribe', hide: 'Hide for this visit',
+    sponsoredFallback: 'Sponsored by',
+    none: 'This week’s issue is not online yet.'
+  };
+  var doc = document;
+  function warn(m) { try { console.warn('[ix-front] ' + m); } catch (e) {} }
+  function el(tag, cls, text) { var e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function safe(u) { u = String(u || '').trim(); return /^(https?:)?\/\//i.test(u) || /^\/[^\/]/.test(u) ? u : ''; }
+  function link(href, cls) { var h = safe(href), a = el(h ? 'a' : 'div', cls); if (h) a.href = h; return a; }
+  function pic(src, cls, alt) {
+    var box = el('div', 'ixfp-pic ' + (cls || ''));
+    var s = safe(src);
+    if (s) { var i = el('img'); i.src = s; i.alt = alt || ''; i.loading = 'lazy'; i.decoding = 'async'; box.appendChild(i); }
+    else box.classList.add('ixfp-pic--none');
+    return box;
+  }
+  function store(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch (e) { return null; } }
+
+  /* the mixed order (ruled 15 Dec): the issue's last story, then its 2nd, then 2nd from last, then 3rd, … */
+  function mixed(list) {
+    var out = [], lo = 0, hi = list.length - 1, fromEnd = true;
+    while (lo <= hi) { out.push(fromEnd ? list[hi--] : list[lo++]); fromEnd = !fromEnd; }
+    return out;
+  }
+
+  IXShellReady(function () {
+    window.IXShell.page('home', function (paper, site) {
+      var f = site && site.front;
+      if (!f) return Promise.reject(new Error('/site answered without front (needs ix-issue-data v1.0.252 and ?front=1).'));
+      var label = (site.labels && site.labels.sponsored) || '';
+      if (!label) warn('/site gave no sponsor label (labels.sponsored); using "' + W.sponsoredFallback + '".');
+      var by = label || W.sponsoredFallback;
+      var slug = (site.title && site.title.slug) || '';
+      var rows = [];                                     // the phone's rows, in reading order (ads and subscribe count these)
+
+      /* the eyebrow line: section (dot for a Themed Spotlight), then the sponsor */
+      function eyebrow(s, cls) {
+        var p = el('p', 'ixfp-eb' + (cls ? ' ' + cls : ''));
+        if (s.section) { var n = el('span', 'ixfp-eb-n' + (s.format === 'TS' ? ' ixfp-dot' : ''), s.section); p.appendChild(n); }
+        if (s.sponsor) p.appendChild(el('span', 'ixfp-eb-s', (s.section ? ' · ' : '') + by + ' ' + s.sponsor));
+        return p;
+      }
+      function storyRow(s, extra) {
+        var compact = s.format === 'TS';
+        var a = link(s.url, 'ixfp-row' + (compact ? ' ixfp-row--ts' : '') + (extra ? ' ' + extra : ''));
+        a.appendChild(pic(s.image, 'ixfp-row-pic', ''));
+        var t = el('div', 'ixfp-row-t');
+        t.appendChild(eyebrow(s));
+        t.appendChild(el('span', 'ixfp-h ixfp-row-h', s.name));
+        if (!compact && s.dek) t.appendChild(el('span', 'ixfp-dek ixfp-row-d', s.dek));
+        a.appendChild(t);
+        return a;
+      }
+      function storyCard(s) {
+        var a = link(s.url, 'ixfp-card');
+        a.appendChild(pic(s.image, 'ixfp-card-pic', ''));
+        a.appendChild(eyebrow(s));
+        a.appendChild(el('span', 'ixfp-h ixfp-card-h', s.name));
+        if (s.dek) a.appendChild(el('span', 'ixfp-dek', s.dek));
+        return a;
+      }
+      function head(title, countText, moreHref, moreText) {
+        var h = el('div', 'ixfp-head');
+        h.appendChild(el('h2', 'ixfp-h2', title));
+        h.appendChild(el('span', 'ixfp-count', countText || ''));
+        if (safe(moreHref) && moreText) { var m = el('a', 'ixfp-more', moreText); m.href = safe(moreHref); h.appendChild(m); }
+        return h;
+      }
+
+      var root = el('div', 'ixfp');
+      var cur = f.current;
+
+      /* 1 · the issue strip */
+      if (cur) {
+        var strip = el('section', 'ixfp-strip');
+        var ring = el('div', 'ixfp-ring');
+        ring.appendChild(el('span', 'ixfp-ring-a', W.no)); ring.appendChild(el('span', 'ixfp-ring-b', cur.no || ''));
+        strip.appendChild(ring);
+        var st = el('div', 'ixfp-strip-t');
+        st.appendChild(el('p', 'ixfp-eb', W.thisWeek));
+        st.appendChild(el('p', 'ixfp-date', cur.date || ''));
+        strip.appendChild(st);
+        if (safe(cur.url)) { var rb = el('a', 'ixfp-read', W.read); rb.href = safe(cur.url); strip.appendChild(rb); }
+        root.appendChild(strip);
+      } else root.appendChild(el('p', 'ixfp-none', W.none));
+
+      /* 2 · the lead block, 3 · more in this issue */
+      var stories = (cur && cur.stories) || [];
+      if (stories.length) {
+        var lead = stories[0], others = mixed(stories.slice(1));
+        var lb = el('section', 'ixfp-lb' + (others.length ? '' : ' ixfp-lb--solo'));
+        var la = link(lead.url, 'ixfp-lead');
+        la.appendChild(pic(lead.image, 'ixfp-lead-pic', ''));
+        la.appendChild(eyebrow(lead));
+        la.appendChild(el('h2', 'ixfp-h ixfp-lead-h', lead.name));
+        if (lead.dek) la.appendChild(el('p', 'ixfp-dek ixfp-lead-d', lead.dek));
+        lb.appendChild(la);
+        if (others.length) {
+          var also = el('div', 'ixfp-also' + (others.length <= CAP.cardsAtMost ? ' ixfp-also--cards' : ''));
+          also.appendChild(el('p', 'ixfp-lbl ixfp-wide', W.also));
+          also.appendChild(el('div', 'ixfp-bar ixfp-narrow', W.alsoBar(others.length)));
+          var beside = others.slice(0, CAP.beside);
+          beside.forEach(function (s) {
+            var n = others.length <= CAP.cardsAtMost ? storyCard(s) : storyRow(s);
+            also.appendChild(n); rows.push(n);
+          });
+          lb.appendChild(also);
+        }
+        root.appendChild(lb);
+        var rest = others.slice(CAP.beside);
+        if (rest.length) {
+          var more = el('section', 'ixfp-mis');
+          more.appendChild(el('p', 'ixfp-lbl ixfp-wide', W.more));
+          var mg = el('div', 'ixfp-mis-g');
+          rest.forEach(function (s) { var n = storyRow(s, 'ixfp-row--tall'); mg.appendChild(n); rows.push(n); });
+          more.appendChild(mg);
+          root.appendChild(more);
+        }
+      }
+
+      /* 4 · subscribe (not for readers who came from the email) */
+      var subWide = null, subPhone = null;
+      (function () {
+        var hideKey = 'ixfp-sub-hide:' + slug, mailKey = 'ixfp-email:' + slug;
+        var fromMail = false;
+        try { fromMail = new URLSearchParams(location.search).get('utm_medium') === 'email'; } catch (e) {}
+        if (fromMail) store(mailKey, '1');
+        if (fromMail || store(mailKey) === '1' || store(hideKey) === '1') return;
+        var name = (site.title && site.title.name) || '';
+        var make = function (cls) {
+          var b = el('section', 'ixfp-sub ' + cls);
+          var tx = el('div', 'ixfp-sub-t');
+          tx.appendChild(el('p', 'ixfp-sub-h', W.subH(name)));
+          tx.appendChild(el('p', 'ixfp-sub-p', W.subP));
+          b.appendChild(tx);
+          var go = el('button', 'ixfp-sub-go', W.subGo); go.type = 'button';
+          go.addEventListener('click', function () { if (window.IXShell && window.IXShell.open) window.IXShell.open('subscribe'); });
+          b.appendChild(go);
+          var x = el('button', 'ixfp-sub-x'); x.type = 'button'; x.setAttribute('aria-label', W.hide); x.textContent = '×';
+          x.addEventListener('click', function () { store(hideKey, '1'); [subWide, subPhone].forEach(function (n) { if (n && n.parentNode) n.parentNode.removeChild(n); }); });
+          b.appendChild(x);
+          return b;
+        };
+        subWide = make('ixfp-wide'); subPhone = make('ixfp-narrow');
+        root.appendChild(subWide);
+      })();
+
+      /* 5 · coming up */
+      var ev = f.events || {};
+      if (ev.items && ev.items.length) {
+        var es = el('section', 'ixfp-sec');
+        es.appendChild(head(W.comingUp, W.upcoming(ev.count || ev.items.length, ev.items.length), ev.url, W.allEvents));
+        var eg = el('div', 'ixfp-ev-g');
+        ev.items.forEach(function (e) {
+          var c = link(e.link || ev.url, 'ixfp-ev');
+          var d = el('div', 'ixfp-ev-d');
+          d.appendChild(el('span', 'ixfp-ev-m', e.mon || '')); d.appendChild(el('span', 'ixfp-ev-n', e.day || ''));
+          c.appendChild(d);
+          var t = el('div', 'ixfp-ev-t');
+          t.appendChild(el('span', 'ixfp-h ixfp-ev-h', e.name));
+          var where = [e.place, e.time].filter(Boolean).join(' · ');
+          if (where) t.appendChild(el('span', 'ixfp-ev-w', where));
+          c.appendChild(t);
+          eg.appendChild(c); rows.push(c);
+        });
+        es.appendChild(eg);
+        root.appendChild(es);
+      }
+
+      /* 6 · on the market */
+      var re = f.listings || {};
+      if (re.items && re.items.length) {
+        var rs = el('section', 'ixfp-sec');
+        rs.appendChild(head(W.market, W.listings(re.count || re.items.length, re.items.length), '', ''));
+        var rg = el('div', 'ixfp-re-g');
+        re.items.forEach(function (l) {
+          var c = link(l.link, 'ixfp-re');
+          var p = pic(l.photo, 'ixfp-re-pic', l.address);
+          if (l.phase) p.appendChild(el('span', 'ixfp-re-flag', l.phase));
+          c.appendChild(p);
+          var t = el('div', 'ixfp-re-t');
+          if (l.price) t.appendChild(el('span', 'ixfp-re-price', l.price));
+          t.appendChild(el('span', 'ixfp-re-a', l.address));
+          var specs = [l.beds && l.beds + W.bd, l.baths && l.baths + W.ba, l.sqft && l.sqft + W.sqft].filter(Boolean).join(' · ');
+          if (specs) t.appendChild(el('span', 'ixfp-re-s', specs));
+          if (l.agent) t.appendChild(el('span', 'ixfp-re-ag', W.listedBy + l.agent));
+          c.appendChild(t);
+          rg.appendChild(c); rows.push(c);
+        });
+        rs.appendChild(rg);
+        root.appendChild(rs);
+      }
+
+      /* 7 · recent issues */
+      var rec = (f.recent || []).filter(function (i) { return i.stories && i.stories.length; });
+      if (rec.length) {
+        var ri = el('section', 'ixfp-sec');
+        ri.appendChild(el('h2', 'ixfp-h2 ixfp-rule ixfp-wide', W.recent));
+        var cg = el('div', 'ixfp-rec-g');
+        rec.forEach(function (iss) {
+          var col = el('div', 'ixfp-rec');
+          var hd = el('div', 'ixfp-rec-hd');
+          var hl = el('div', 'ixfp-rec-l');                                      // the number, then the date on its own line (never cut)
+          if (iss.no) hl.appendChild(el('span', 'ixfp-rec-no', W.no + ' ' + iss.no));
+          if (iss.date) hl.appendChild(el('span', 'ixfp-rec-dt', iss.date));
+          hd.appendChild(hl);
+          if (safe(iss.url)) { var ra = el('a', 'ixfp-more', W.readIssue); ra.href = safe(iss.url); hd.appendChild(ra); }
+          col.appendChild(hd);
+          iss.stories.forEach(function (s, i) {
+            var n = storyRow(s, 'ixfp-row--rec' + (i === 0 ? ' ixfp-row--first' : ''));
+            if (i === 0 && s.dek && !n.querySelector('.ixfp-row-d')) n.querySelector('.ixfp-row-t').appendChild(el('span', 'ixfp-dek ixfp-row-d ixfp-wide', s.dek));
+            col.appendChild(n); rows.push(n);
+          });
+          cg.appendChild(col);
+        });
+        ri.appendChild(cg);
+        root.appendChild(ri);
+      }
+
+      /* 8 · sections */
+      var secs = (f.sections || []).filter(function (s) { return s.stories && s.stories.length; });
+      if (secs.length) {
+        var ss = el('section', 'ixfp-sec');
+        ss.appendChild(el('h2', 'ixfp-h2 ixfp-rule', W.sections));
+        var sg = el('div', 'ixfp-secs-g');
+        secs.forEach(function (s) {
+          var box = el('div', 'ixfp-box');
+          box.appendChild(el('h3', 'ixfp-h ixfp-box-h', s.name));
+          box.appendChild(el('p', 'ixfp-box-s', s.sponsor ? by + ' ' + s.sponsor : ''));
+          s.stories.forEach(function (st) { var a = link(st.url, 'ixfp-h ixfp-box-a'); a.textContent = st.name; box.appendChild(a); });
+          if (safe(s.url)) { var m = el('a', 'ixfp-more ixfp-box-more', W.seeAll(s.name)); m.href = safe(s.url); box.appendChild(m); }
+          sg.appendChild(box);
+        });
+        ss.appendChild(sg);
+        root.appendChild(ss);
+      }
+
+      /* 9 · find a local business, from the archives */
+      var dir = f.directory && safe(f.directory.url), arc = f.archives;
+      if (dir || arc) {
+        var fr = el('section', 'ixfp-foot' + (dir && arc ? '' : ' ixfp-foot--one'));
+        if (dir) {
+          var fm = el('form', 'ixfp-find'); fm.action = dir; fm.method = 'get'; fm.setAttribute('role', 'search');
+          fm.appendChild(el('p', 'ixfp-lbl', W.find));
+          var lab = el('label', 'ixfp-find-l'); lab.appendChild(el('span', null, W.search));
+          var line = el('span', 'ixfp-find-row');
+          var inp = el('input', 'ixfp-find-i'); inp.type = 'search'; inp.name = 'q'; inp.placeholder = W.searchPh; inp.autocomplete = 'off';
+          var sb = el('button', 'ixfp-find-go', W.go); sb.type = 'submit';
+          line.appendChild(inp); line.appendChild(sb); lab.appendChild(line); fm.appendChild(lab);
+          var br = el('a', 'ixfp-more', W.browse); br.href = dir; fm.appendChild(br);
+          fr.appendChild(fm);
+        }
+        if (arc) {
+          var ac = link(arc.url, 'ixfp-arc');
+          ac.appendChild(pic(arc.image, 'ixfp-arc-pic', ''));
+          var at = el('div', 'ixfp-arc-t');
+          at.appendChild(el('p', 'ixfp-lbl ixfp-arc-l', W.archives));
+          at.appendChild(el('span', 'ixfp-h ixfp-arc-h', arc.name));
+          ac.appendChild(at);
+          fr.appendChild(ac);
+        }
+        root.appendChild(fr);
+      }
+
+      /* the phone's subscribe box: after row 3 (or the last row when there are fewer) */
+      if (subPhone) {
+        var after = rows[Math.min(CAP.subAfter, rows.length) - 1];
+        if (after && after.parentNode) after.parentNode.insertBefore(subPhone, after.nextSibling);
+        else root.insertBefore(subPhone, root.firstChild ? root.firstChild.nextSibling : null);
+      }
+
+      paper.appendChild(root);
+      var anchors = { list: { host: root, items: rows } };
+      if (window.IXSiteAds && window.IXSiteAds.anchors) window.IXSiteAds.anchors(anchors);
+      else window.IXSiteAdsPending = anchors;
+      (site.problems || []).forEach(function (p) { if (/^Front page:/.test(p)) warn(p); });
+      try { console.info('[ix-front] v' + VERSION + ' · ' + stories.length + ' stories, ' + rows.length + ' rows'); } catch (e) {}
+      return Promise.resolve();
+    });
+  });
+
+  /* the shell loads first (manifest order); if it is late, wait for it */
+  function IXShellReady(fn) {
+    if (window.IXShell && window.IXShell.page) { fn(); return; }
+    var n = 0, t = setInterval(function () {
+      if (window.IXShell && window.IXShell.page) { clearInterval(t); fn(); }
+      else if (++n > 200) { clearInterval(t); warn('ix-shell never loaded, so the front page cannot draw.'); }
+    }, 25);
+  }
+})();

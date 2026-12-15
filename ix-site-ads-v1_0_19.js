@@ -1,3 +1,18 @@
+/* ix-site-ads-v1_0_19.js
+   v1.0.19 (15 Dec 2026, Title Front Page S2 · Build) THE FRONT PAGE CARRIES THE WEEK'S ADS.
+          The title home is now a front page (ix-shell v1.0.40, ix-front v1.0.0, kind "home"). Ruled 15 Dec (Title Front
+          Page S1, rule 3):
+          1 · Kind "home" is drawn like the list pages: the Lead's banner in the shell's lead slot under the masthead
+              (nobody holds the top on the front page), and on a phone one banner after every homeListEvery-th row
+              (PUBLISHERS settings-json siteAds, title override on TITLES-ADMIN; else listEvery), never after the last,
+              looping the order. The rows are the ones ix-front hands over in anchors.list: story, event and listing
+              rows in the phone's reading order.
+          2 · The desktop rail on the front page carries EVERY sidebar in the week's set, not the Lead plus railRotating.
+              The Lead's own sidebar is left out while the Lead holds the top, as on every page.
+          Every ad still carries data-ixp-ad, data-ixp-adv, data-ixp-slot and data-ixp-shape (unchanged), so ix-perf-site
+          counts the front page's ads with the title slug. Pairs with ix-site-ads-v1_0_8.css (unchanged).
+          HARDCODING (provisional): HC-P-TFP2-4 the front page's rail takes every sidebar (a page rule, ruled for every title).
+   ============================================================ */
 /* ix-site-ads-v1_0_18.js
    v1.0.18 (13 Dec 2026, Asset Previews S2 · Build) NO ADS IN THE ASSET PREVIEW.
           Jeff, 13 Dec: the Asset Preview shows the real ARTICLES page without ads, masthead or sidebars. In a frame
@@ -337,7 +352,7 @@
     return;
   }
 
-  var VERSION = '1.0.18';
+  var VERSION = '1.0.19';
   var AD_FROM = 'From';   // v1.0.17 · HC-P-NM1-6: fallback lead-in for a refilled banner label (token label-ad-from)
   var BY_WORDS = { withFranchise: ' is presented by', plain: 'Presented by' };   // HC-P-PP10-6
   var TOP_KINDS = ['article', 'franchise'];   // HC-P-CBS9c-3: pages that can have a holder (buyer or sponsor)
@@ -756,7 +771,7 @@
       var o = state.order[i];
       if (o.adId === d.lead && o.sidebar && !q.used[o.adId]) leadIn = true;
     }
-    var want = (leadIn ? 1 : 0) + p.railRotating;
+    var want = c.kind === 'home' ? state.order.length : (leadIn ? 1 : 0) + p.railRotating;   // v1.0.19: the front page's rail takes every sidebar
 
     /* the rail (1080 and wider) */
     if (wide && c.rail) {
@@ -817,7 +832,7 @@
   function start() {
     var c = state.ctx;
     if (!c || !c.title) { warn('No title on the page, so no site ads.'); draw(); return; }
-    if (['article', 'archives', 'directory', 'franchise', 'issue'].indexOf(c.kind) < 0) return;   // v1.0.8: the issue page too (the Lead only)
+    if (['article', 'archives', 'directory', 'franchise', 'issue', 'home'].indexOf(c.kind) < 0) return;   // v1.0.8: the issue page too (the Lead only); v1.0.19 home
     var watchWidth = function () { window.matchMedia('(min-width:' + WIDE + 'px)').addEventListener('change', function () { if (isWide() !== state.drawnWide) draw(); }); };
     draw();                                                    // S9c: the buyer's or sponsor's top banner needs no /site-ads
     var url = worker() + '/site-ads?title=' + encodeURIComponent(c.title);

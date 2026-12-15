@@ -1,13 +1,17 @@
 {
   "page": "site-title",
-  "webflowPage": "TITLES Template (title home: counted, then forwards to the current issue)",
+  "webflowPage": "TITLES Template (the title home: the front page, ix-front)",
   "confirmed": true,
   "head": [
-    "ix-shell-v1_0_26.css"
+    "ix-shell-v1_0_26.css",
+    "ix-site-ads-v1_0_8.css",
+    "ix-front-v1.0.0.css"
   ],
   "body": [
     "ix-title-design-v1.0.1.js",
-    "ix-shell-v1_0_39.js",
-    "ix-perf-site-v1.0.2.js"
+    "ix-shell-v1_0_40.js",
+    "ix-site-ads-v1_0_19.js",
+    "ix-perf-site-v1.0.2.js",
+    "ix-front-v1.0.0.js"
   ]
 }
