@@ -1,4 +1,15 @@
-/* ix-shell-v1_0_38.js
+/* ix-shell-v1_0_39.js
+   v1.0.39 (15 Dec 2026, Performance metrics chat) THE TITLE HOME IS COUNTED.
+          Jeff, 15 Dec: "we need to count it." The title home (TITLES Template, the address a reader types, e.g.
+          wyckoffliving.com) sends the reader straight on to the current issue, so the page counter (ix-perf-site)
+          never heard the page was drawn and counted nothing. Now, just before forwarding, the shell sends the usual
+          drawn signal ("ixs:drawn", IXShell.drawn) with kind "home". ix-perf-site counts one page view of kind
+          "home" (the Worker already knows the kind; Quill shows it as "Home" on the Site screen) and sends it with
+          keepalive, so it survives the forward. If the counter has not loaded yet, the shell waits for it, at most
+          HOME_WAIT_MS (800 ms), then forwards anyway. Pairs with manifests/site-title.json now loading
+          ix-perf-site-v1.0.1.js after this file. ix-shell-v1_0_26.css unchanged. Nothing else changed.
+
+   ix-shell-v1_0_38.js
    v1.0.38 (13 Dec 2026, Asset Previews S2 · Build) THE ASSET PREVIEW SEES THE ARTICLE ALONE.
           Jeff, 13 Dec: the Asset Preview frames the real ARTICLES page, "but I'd prefer not to see it with the
           masthead and sidebars". When this page sits in a frame named "ix-preview" (the name the Asset Preview and
@@ -511,7 +522,8 @@
   'use strict';
   if (window.IXShell) return;
 
-  var VERSION = '1.0.38';
+  var VERSION = '1.0.39';
+  var HOME_WAIT_MS = 800;   // HC-P-PM-1 · v1.0.39: longest the title home waits for the page counter before forwarding
   var REVEAL_MS = 20000;   // HC-P-CBS7-1 · v1.0.13: longest the article words stay hidden while /site is still answering (was 6000)
   var WORKER = 'https://ix-issue-data.jeff-2cd.workers.dev';                    // HC-P-CB-2
   var PHONE = 991;                                                               // HC-P-CB-3
@@ -1634,7 +1646,8 @@
       if (site.current && safeHref(site.current.url)) {                     // v1.0.31: a window asked for here goes along
         var to = site.current.url;
         if (asked) { to += (to.indexOf('?') > -1 ? '&' : '?') + asked + '=true'; asked = null; }
-        location.replace(to); return;
+        drawn();                                                             // v1.0.39: the counter counts the home
+        forwardHome(to); return;
       }
       var arch = (site.nav || []).filter(function (n) { return n.href && /archives/i.test(n.href); })[0];
       message(PAGES.home.none, arch && arch.href, arch && arch.label);
@@ -1648,6 +1661,16 @@
     try { p = Promise.resolve(fn(paper, site)); } catch (e) { p = Promise.reject(e); }
     p.then(function () { nodes.paper.textContent = ''; nodes.paper.appendChild(paper); drawn(); })
      .catch(function (e) { warn('The ' + kind + ' page did not load (' + (e && e.message) + ').'); message(WORDS.failed); });
+  }
+
+  /* v1.0.39 · forward the title home once the page counter has had its chance to count it */
+  function forwardHome(to) {
+    if (window.IXPerf || PREVIEW) { location.replace(to); return; }
+    var t0 = Date.now();
+    (function wait() {
+      if (window.IXPerf || Date.now() - t0 >= HOME_WAIT_MS) { location.replace(to); return; }
+      setTimeout(wait, 50);
+    })();
   }
 
   /* v1.0.38 · in the Asset Preview's frame: only the paper column shows */
