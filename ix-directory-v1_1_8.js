@@ -1,4 +1,9 @@
-/* ix-directory-v1_1_7.js
+/* ix-directory-v1_1_8.js
+   v1.1.8 (15 Dec 2026, Title Front Page S2 · Build) A SEARCH CAN ARRIVE ON THE ADDRESS.
+     The front page's "Find a local business" box (ix-front v1.0.0) sends the reader here with ?q=<words>. The page
+     opens with those words already in the search box and the list already narrowed, exactly as if they had been
+     typed. Up to 80 characters are taken. Nothing else changed. CSS unchanged (ix-directory-v1_1_6.css).
+   ix-directory-v1_1_7.js
    v1.1.7 (6 Nov 2026, SS-Fork A · Mechanics S5) NO TOP SLOT INSIDE THE CARD
      (Site-Ads-Placement-Rules-v0_5, rule 1). The Lead's banner now sits in the
      shell's lead slot above the card (ix-shell v1.0.19, ix-site-ads v1.0.6),
@@ -86,7 +91,7 @@
   'use strict';
   if (!window.IXShell) { try { console.warn('[ix-directory] ix-shell is not loaded; load it before this file.'); } catch (e) {} return; }
 
-  var VERSION = '1.1.7';
+  var VERSION = '1.1.8';
   var PAGE_SIZE = 60;                                                            // HC-P-CB-23
   var WORDS = {                                                                  // HC-P-CB-23
     search: 'Search the directory',
@@ -406,6 +411,10 @@
       wrap.classList.toggle('ixd-fopen', on); ftog.setAttribute('aria-expanded', on ? 'true' : 'false');
     });
 
+    try {                                                                      // v1.1.8: ?q= from the front page
+      var q0 = (new URLSearchParams(location.search).get('q') || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+      if (q0) { q.value = q0; state.q = q0; }
+    } catch (e) {}
     fillCats(); fillSubs(); draw();
 
     // A business's own link: #<slug> opens it.

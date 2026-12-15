@@ -1,4 +1,20 @@
-/* ix-shell-v1_0_39.js
+/* ix-shell-v1_0_40.js
+   v1.0.40 (15 Dec 2026, Title Front Page S2 · Build) THE TITLE HOME IS THE FRONT PAGE.
+          Ruled 15 Dec (Title Front Page S1, rule 1): the title's home address (e.g. wyckoffliving.com, which ix-domains
+          sends to /titles/<slug>) no longer forwards to the current issue. It is a page like the others:
+          1 · kind "home" asks /site?title=<slug>&front=1 (ix-issue-data v1.0.252), which adds front{} to the usual answer,
+              and runs the page script registered for "home" (ix-front v1.0.0) through IXShell.page, as Archives does.
+              No page script: the plain "could not load" message, as for any page.
+          2 · The forward and its wait are gone: forwardHome and HOME_WAIT_MS (HC-P-PM-1, retired). The page counter
+              still counts the home: the drawn signal ("ixs:drawn", IXShell.drawn) goes out once the front page has
+              drawn, with kind "home" and the title slug, as on every page. ix-perf-site is unchanged.
+          3 · A window asked for on the address (?subscribe=true and the others) now opens on the front page itself.
+          4 · The band reads "Front Page" (PAGES.home), with no second line. The home still never draws from the kept
+              copy of /site: the stories are always read fresh (a front page must never show last week for a moment).
+          Pairs with ix-shell-v1_0_26.css (unchanged). Load ix-title-design-v1.0.1.js before this file, as before.
+          HARDCODING (provisional): HC-P-TFP2-3 the band words "Front Page" and the wait words (PAGES.home).
+
+   ix-shell-v1_0_39.js
    v1.0.39 (15 Dec 2026, Performance metrics chat) THE TITLE HOME IS COUNTED.
           Jeff, 15 Dec: "we need to count it." The title home (TITLES Template, the address a reader types, e.g.
           wyckoffliving.com) sends the reader straight on to the current issue, so the page counter (ix-perf-site)
@@ -497,7 +513,7 @@
      <div id="ix-page" hidden data-kind="archives"></div>
      data-kind  archives | directory | home | issue | article
      data-title optional; the page's own last path part when absent.
-     Home (data-kind="home") sends the reader on to the current issue.
+     Home (data-kind="home") is the title's front page (v1.0.40, ix-front).
 
    PAGE SCRIPTS
      IXShell.page(kind, function (paper, site) { ...; return promise; })
@@ -522,8 +538,7 @@
   'use strict';
   if (window.IXShell) return;
 
-  var VERSION = '1.0.39';
-  var HOME_WAIT_MS = 800;   // HC-P-PM-1 · v1.0.39: longest the title home waits for the page counter before forwarding
+  var VERSION = '1.0.40';
   var REVEAL_MS = 20000;   // HC-P-CBS7-1 · v1.0.13: longest the article words stay hidden while /site is still answering (was 6000)
   var WORKER = 'https://ix-issue-data.jeff-2cd.workers.dev';                    // HC-P-CB-2
   var PHONE = 991;                                                               // HC-P-CB-3
@@ -592,8 +607,7 @@
   var PAGES = {                                                                  // HC-P-CB-9
     archives: { name: 'Archives', sub: 'Every issue of {name}', wait: 'Loading the archive' },
     directory: { name: 'Local Business Directory', sub: 'Local businesses \u00b7 {name}', wait: 'Loading the directory' },   // v1.0.4
-    home: { name: 'Current issue', sub: '{name}', wait: 'Opening the current issue',
-            none: 'The current issue is not online yet.' },
+    home: { name: 'Front Page', sub: '', wait: 'Opening the front page' },   // v1.0.40, HC-P-TFP2-3
     issue: { name: 'Current issue', date: '{date}', toCurrent: 'Current issue \u2192', wait: 'Opening the issue',   // v1.0.25: split band; v1.0.23: no sub
              none: 'This issue\u2019s web page is not ready yet.' },      // v1.0.1
     article: { name: '', date: '{date}', back: 'Back to the issue', toCurrent: 'Go to Current Issue', wait: 'Opening the article',   // toCurrent v1.0.29   // v1.0.12 wait   // v1.0.3: no issue number; arrow drawn
@@ -1580,6 +1594,7 @@
   function writeStore(v) { try { localStorage.setItem(storeKey(), JSON.stringify(v)); } catch (e) {} }
   function fetchSite() {
     var q = (kind === 'issue' ? 'issue=' : kind === 'article' ? 'article=' : kind === 'franchise' ? 'franchise=' : 'title=') + encodeURIComponent(slug);   // v1.0.1, v1.0.2, v1.0.9
+    if (kind === 'home') q += '&front=1';                                       // v1.0.40: the front page's stories, events and listings
     if (kind === 'franchise' && titleKey) q += '&title=' + encodeURIComponent(titleKey);   // v1.0.9
     return fetch(WORKER + '/site?' + q, { credentials: 'omit' })
       .then(function (r) { return r.json().then(function (j) { return { status: r.status, body: j }; }); })
@@ -1641,18 +1656,6 @@
       pa.then(function () { reveal(); drawn(); }, function (e) { warn('The article layout did not finish (' + (e && e.message) + '). The words stay as they are.'); reveal(); });   // v1.0.12
       return;
     }
-    if (kind === 'home') {
-      ran = true;
-      if (site.current && safeHref(site.current.url)) {                     // v1.0.31: a window asked for here goes along
-        var to = site.current.url;
-        if (asked) { to += (to.indexOf('?') > -1 ? '&' : '?') + asked + '=true'; asked = null; }
-        drawn();                                                             // v1.0.39: the counter counts the home
-        forwardHome(to); return;
-      }
-      var arch = (site.nav || []).filter(function (n) { return n.href && /archives/i.test(n.href); })[0];
-      message(PAGES.home.none, arch && arch.href, arch && arch.label);
-      return;
-    }
     var fn = pages[kind];
     if (!fn) return;
     ran = true;
@@ -1661,16 +1664,6 @@
     try { p = Promise.resolve(fn(paper, site)); } catch (e) { p = Promise.reject(e); }
     p.then(function () { nodes.paper.textContent = ''; nodes.paper.appendChild(paper); drawn(); })
      .catch(function (e) { warn('The ' + kind + ' page did not load (' + (e && e.message) + ').'); message(WORDS.failed); });
-  }
-
-  /* v1.0.39 · forward the title home once the page counter has had its chance to count it */
-  function forwardHome(to) {
-    if (window.IXPerf || PREVIEW) { location.replace(to); return; }
-    var t0 = Date.now();
-    (function wait() {
-      if (window.IXPerf || Date.now() - t0 >= HOME_WAIT_MS) { location.replace(to); return; }
-      setTimeout(wait, 50);
-    })();
   }
 
   /* v1.0.38 · in the Asset Preview's frame: only the paper column shows */
@@ -1736,7 +1729,7 @@
       if (!site) message(WORDS.failed);
     });
     window.addEventListener('load', function () {
-      if (site && !ran && kind !== 'home' && kind !== 'issue' && kind !== 'article' && !pages[kind]) { warn('No page script registered for "' + kind + '".'); message(WORDS.failed); }
+      if (site && !ran && kind !== 'issue' && kind !== 'article' && !pages[kind]) { warn('No page script registered for "' + kind + '".'); message(WORDS.failed); }
     });
   }
 

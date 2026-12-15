@@ -2,7 +2,7 @@
 /* v1.0.64 (15 Dec 2026, From the Archives S2 · Build, step 4): THE FROM THE ARCHIVES SWITCH ON AN FA OR TS TILE. Scoping
    v0.2 R2, R9. An open FA or TS tile holding an article has a box "From the Archives" (same look as Pin in place). Ticking
    or unticking it makes the tile pending (gold border, Cancel, counted in Save); Save writes the block's design-json with
-   "treatment": "archives" set or cleared, keeping every other key (ix-issue-data v1.0.252 slots[].archive and dj), and the
+   "treatment": "archives" set or cleared, keeping every other key (ix-issue-data v1.0.253 slots[].archive and dj), and the
    fresh read decides (TOAST-TRUTH). An archive tile shows the tag "From the Archives" in place of the sponsor tag, since an
    archive story carries no franchise, sponsor or paid parts (R3, R11). The Editorial Picker sets the same thing when a story
    is picked from its From the Archives tab (ipp-picker v1.88). Pairs ipp-layout-v1.0.29.css.
@@ -1214,7 +1214,7 @@
   function pinChanged(id) { return own(PIN, id) && PIN[id] !== savedPin(id); }
   function canPin(id) { var s = ROWS[id]; return !!(s && isBanner(s) && s.asset && !isHouseAd(s) && id !== leadId() && !isNew(id) && pinField()); }
   function setPin(id, on) { if (LOCKED || SAVING) return; if (on === savedPin(id)) delete PIN[id]; else PIN[id] = on; delete FAILS[id]; NOTE = ''; paint(); }
-  // v1.0.64 — From the Archives (block design-json treatment "archives", ix-issue-data v1.0.252 slots[].archive, dj)
+  // v1.0.64 — From the Archives (block design-json treatment "archives", ix-issue-data v1.0.253 slots[].archive, dj)
   function savedArch(id) { var s = ROWS[id]; return !!(s && s.archive === true); }
   function archNow(id) { return own(ARCHV, id) ? ARCHV[id] : savedArch(id); }
   function archChanged(id) { return own(ARCHV, id) && ARCHV[id] !== savedArch(id); }

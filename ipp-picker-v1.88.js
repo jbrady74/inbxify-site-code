@@ -14,14 +14,14 @@
        under the list opens the stories taken off, each with Put back. Neither touches the plan or waits for Save.
    4 · A PICK FROM THE ARCHIVES TAB fills the armed slot as an archive story: the tile shows FROM THE ARCHIVES and a black
        and white picture, and Save writes the slot's design-json with "treatment": "archives", keeping every other key
-       (ix-issue-data v1.0.252 slots[].dj). A pick from the Articles tab into a slot saved as an archive story clears the
+       (ix-issue-data v1.0.253 slots[].dj). A pick from the Articles tab into a slot saved as an archive story clears the
        treatment; emptying such a slot clears it too. Only FA and TS stories can be archive stories (R9).
    5 · THE STAMP (R15, R23). When /archive-facts says the title's stamp is not current, opening the Archives tab draws it
        in the browser in the title's own fonts and colour (the ring words, the 3 Digit T-A Abbreviation, the bottom word),
        stores the picture in Uploadcare with IX_CONFIG.uploadcare, and records it on TITLES-ADMIN (ix-content POST
        /titles-admin/archive-stamp) with the fingerprint the Data Worker handed out. Compile stops on an archive story
        until that is done (ix-issue-data v1.0.251). A missing abbreviation or colour is said on the tab.
-   Needs ix-issue-data v1.0.252 and ix-content v1.7.8. Pairs ipp-picker-v1.44.css and ipp-picker-markup-v1.21.js.
+   Needs ix-issue-data v1.0.253 and ix-content v1.7.8. Pairs ipp-picker-v1.44.css and ipp-picker-markup-v1.21.js.
    HARDCODING (provisional, From the Archives S2): HC-P-FTA-10 the shelf words (ARCH_W); HC-P-FTA-11 the FA and TS labels an
    archive pick accepts (ARCH_TYPES); HC-P-FTA-12 the stamp drawing (sizes and places, drawing "v1" in ix-issue-data);
    HC-P-FTA-13 the Google Fonts address the stamp's fonts are read from. */
@@ -3132,7 +3132,7 @@
         if (!j || j.ok === false) { ARCH.error = 'Could not read the archive facts: ' + ((j && j.error) || 'no answer') + '.'; renderShelf(); return; }
         ARCH.facts = j; renderShelf(); if (archTab()) ensureStamp();
       }, function(e){
-        ARCH.loading = false; ARCH.error = 'Could not read the archive facts: ' + ((e && e.message) || e) + '. Is ix-issue-data v1.0.252 deployed?';
+        ARCH.loading = false; ARCH.error = 'Could not read the archive facts: ' + ((e && e.message) || e) + '. Is ix-issue-data v1.0.253 deployed?';
         renderShelf();
       });
   }
@@ -3288,7 +3288,7 @@
   function archWrite(s, on){
     if (!s || s.assetType !== 'article') return {};
     if (!!s.archive === !!on) return {};
-    if (!s.dj) return { error: 'the plan data is older than ix-issue-data v1.0.252, so From the Archives cannot be set. Reload once it is deployed' };
+    if (!s.dj) return { error: 'the plan data is older than ix-issue-data v1.0.253, so From the Archives cannot be set. Reload once it is deployed' };
     if (!s.dj.ok) return { error: 'its design settings cannot be read, so From the Archives cannot be set' };
     var o = {}; try { o = String(s.dj.raw || '').trim() ? JSON.parse(s.dj.raw) : {}; } catch (e) { return { error: 'its design settings cannot be read' }; }
     if (on) o.treatment = ARCH_DJ_ON.treatment; else delete o.treatment;
@@ -3302,7 +3302,7 @@
     ARCH.stampWhy = '';
     if (!p.abbr) { ARCH.stampWhy = ARCH_W.noAbbr; renderShelf(); return; }
     if (!p.color) { ARCH.stampWhy = ARCH_W.noColor; renderShelf(); return; }
-    if (!up || !up.publicKey || !up.base) { ARCH.stampWhy = 'The stamp cannot be stored: ' + ((up && up.missing && up.missing.join(', ')) || 'the upload settings were not answered (ix-issue-data v1.0.252)') + '.'; renderShelf(); return; }
+    if (!up || !up.publicKey || !up.base) { ARCH.stampWhy = 'The stamp cannot be stored: ' + ((up && up.missing && up.missing.join(', ')) || 'the upload settings were not answered (ix-issue-data v1.0.253)') + '.'; renderShelf(); return; }
     if (!contentUrl()) { ARCH.stampWhy = 'The stamp cannot be recorded: this page has no PP_WEBHOOKS.content address (ix-content).'; renderShelf(); return; }
     var fp = f.stamp.fp, ta = titleAdminId();
     ARCH.stamp = 'busy'; renderShelf();
