@@ -1,4 +1,8 @@
-/* ix-shell-v1_0_41.js
+/* ix-shell-v1_0_42.js
+   v1.0.42 (15 Dec 2026, Title Front Page S2) v1.0.41 renumbered: v1.0.41 was changed after it was pushed (the "Home" label
+          below), so it ships under a new number. Content as v1.0.41 below. Pairs with ix-shell-v1_0_26.css.
+
+   ix-shell-v1_0_41.js
    v1.0.41 (15 Dec 2026, Title Front Page S2 · after the live look) THE HOME PAGE HAS NO BAND.
           Jeff, 15 Dec: "we don't need the gold thing that says front page … it should just basically be obvious that
           this is the page." On kind "home" the Accent band row is not drawn at all, so the masthead leads straight into
@@ -547,7 +551,7 @@
   'use strict';
   if (window.IXShell) return;
 
-  var VERSION = '1.0.41';
+  var VERSION = '1.0.42';
   var REVEAL_MS = 20000;   // HC-P-CBS7-1 · v1.0.13: longest the article words stay hidden while /site is still answering (was 6000)
   var WORKER = 'https://ix-issue-data.jeff-2cd.workers.dev';                    // HC-P-CB-2
   var PHONE = 991;                                                               // HC-P-CB-3

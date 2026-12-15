@@ -1,4 +1,7 @@
-/* ix-front-v1.0.1.js
+/* ix-front-v1.0.2.js
+   v1.0.2 (15 Dec 2026, Title Front Page S2) v1.0.1 renumbered: v1.0.1 was changed after it was pushed, so it ships under
+     a new number. Content as v1.0.1 below. Pairs with ix-front-v1.0.2.css.
+   ix-front-v1.0.1.js
    v1.0.1 (15 Dec 2026, Title Front Page S2 · after the live look) THE ISSUE CARD, AND THE PAGE LETS THE STORIES SPEAK.
      Jeff, 15 Dec, with Airmail's front page as the model:
        1 · The issue strip at the top is gone. In its place, under the first section (the lead block on desktop; the lead
@@ -49,7 +52,7 @@
 */
 (function () {
   'use strict';
-  var VERSION = '1.0.1';
+  var VERSION = '1.0.2';
   var CAP = { beside: 5, cardsAtMost: 2, subAfter: 3 };                       // HC-P-TFP2-6
   var W = {                                                                    // HC-P-TFP2-5
     no: 'No.', thisWeek: 'This week’s issue', read: 'Read the issue', issueNo: '№', issueWord: 'Issue', plus: 'Plus',   // v1.0.1
