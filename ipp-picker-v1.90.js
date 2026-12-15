@@ -1,4 +1,7 @@
-/* ipp-picker-v1.89.js */
+/* ipp-picker-v1.90.js */
+/* v1.90 (15 Dec 2026, From the Archives S2): archThumb recognised only Uploadcare addresses with a subdomain, so a
+   picture at the plain ucarecdn.com address fell back to the CSS filter and turned the tag grey too. Fixed; nothing else.
+   Pairs ipp-picker-v1.45.css (unchanged) and ipp-picker-markup-v1.21.js (unchanged). */
 /* v1.89 (15 Dec 2026, From the Archives S2 · Build, step 4, after Tests 1 to 4): TWO LOOK FIXES, nothing else.
    1 · The tile tag FROM THE ARCHIVES sits on the picture's top-left corner instead of above it, so an archive tile's
        picture, title and facts start on the same lines as the tiles beside it (Jeff's rule: titles in repeated tiles
@@ -1227,8 +1230,8 @@
   'use strict';
   if (!window.IPP) { console.error('[ipp-picker] shell not loaded'); return; }
   var IPP = window.IPP;
-  var VERSION = '1.89';
-  var FILE = 'ipp-picker-v1.89.js';
+  var VERSION = '1.90';
+  var FILE = 'ipp-picker-v1.90.js';
 
   /* ════════════════════════════════════════════════════════════
      IPP.editState — CANONICAL EDIT-STATE CONTROLLER
@@ -3106,7 +3109,7 @@
   function archThumb(url, cls){
     var u = ucThumb(url);
     if (!u) return '<div class="' + cls + ' ipp-ghost-img ipp-arch-pic">' + archTag() + '</div>';
-    var uc = /(^|\.)(ucarecdn\.com|ucarecd\.net)\//.test(u) && /\/$/.test(u);
+    var uc = /^https:\/\/([a-z0-9-]+\.)?(ucarecdn\.com|ucarecd\.net)\//.test(u) && /\/$/.test(u);   // v1.90: the plain ucarecdn.com address too
     return '<div class="' + cls + ' ipp-slot-thumb ipp-arch-pic' + (uc ? '' : ' ipp-arch-pic--filter') + '" style="background-image:url(&quot;' +
       esc(uc ? u + '-/grayscale/' : u) + '&quot;)">' + archTag() + '</div>';
   }
