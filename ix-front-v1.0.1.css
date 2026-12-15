@@ -1,4 +1,10 @@
-/* ix-front-v1.0.0.css
+/* ix-front-v1.0.1.css
+   v1.0.1 (15 Dec 2026, Title Front Page S2 · after the live look) WIDER, NO BAND, THE LEAD FRAMED AT THE HEAD OF THE RAIL.
+     Jeff, 15 Dec. The home column (ix-shell v1.0.41 ixs-col--home) is 1320 wide instead of 1120; the rail stays 300,
+     so the stories gain the 200. With no band (ix-shell v1.0.41) the card's own top corners are rounded and it sits
+     18px under the masthead. The Lead's framed sidebar at the head of the rail (ix-site-ads v1.0.20) sits on a white
+     tile with a Main-colour hairline and an Accent rule on top. Pairs with ix-front-v1.0.0.js (unchanged).
+   ix-front-v1.0.0.css
    v1.0.0 (15 Dec 2026, Title Front Page S2 · Build) THE TITLE'S FRONT PAGE, Layout A. Pairs with ix-front-v1.0.0.js.
    Every colour and font is the title's: --ix-t-main, --ix-t-accent, --ix-t-accent2, --ix-t-paper (ix-title-design),
    --ixs-display, --ixs-body, --ixs-ui, --ixs-text-c, --ixs-mute, --ixs-line (ix-shell). Sizes are platform values.
@@ -219,3 +225,17 @@
   #ix-root .ixfp-arc-h{ font-size: 15.5px; }
   #ix-root .ixfp .ixsa-spot--list{ margin: 14px auto; }
 }
+
+/* ── v1.0.1 · the home column: wider, no band, the Lead framed at the head of the rail ── */
+#ix-root .ixs-col.ixs-col--home{ width: min(1320px, calc(100% - 40px)); }   /* HC-P-TFP2-9 */
+#ix-root .ixs-col--home > .ixs-plate{ margin-bottom: 18px; }
+#ix-root .ixs-col--home > .ixs-paper{ border-radius: var(--ixs-r); }
+@media (min-width: 1080px){
+  #ix-root .ixs-col--home:has(> .ixs-rail:not([hidden])) > .ixs-paper{ border-radius: var(--ixs-r) 0 0 var(--ixs-r); }
+  #ix-root .ixs-col--home > .ixs-rail:not([hidden]){ border-radius: 0 var(--ixs-r) var(--ixs-r) 0; }
+}
+#ix-root .ixs-col--home .ixsa-spot--leadrail{ max-width: none; }
+#ix-root .ixs-col--home .ixsa-spot--leadrail > .ixsa-a{ display: block; padding: 12px; background: #ffffff;
+  border: 1px solid color-mix(in srgb, var(--ix-t-main) 22%, transparent); border-top: 4px solid var(--ix-t-accent); border-radius: 8px;
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--ix-t-main) 12%, transparent); }
+@media (max-width: 537px){ #ix-root .ixs-col.ixs-col--home{ width: auto; } }

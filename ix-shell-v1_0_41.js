@@ -1,4 +1,12 @@
-/* ix-shell-v1_0_40.js
+/* ix-shell-v1_0_41.js
+   v1.0.41 (15 Dec 2026, Title Front Page S2 · after the live look) THE HOME PAGE HAS NO BAND.
+          Jeff, 15 Dec: "we don't need the gold thing that says front page … it should just basically be obvious that
+          this is the page." On kind "home" the Accent band row is not drawn at all, so the masthead leads straight into
+          the card. The column carries the class ixs-col--home, which ix-front-v1.0.1.css uses to widen the home page
+          (1320) and round the card's top corners. Every other page is unchanged. Pairs with ix-shell-v1_0_26.css
+          (unchanged). HC-P-TFP2-3 now covers only the wait words (the band words are no longer shown).
+
+   ix-shell-v1_0_40.js
    v1.0.40 (15 Dec 2026, Title Front Page S2 · Build) THE TITLE HOME IS THE FRONT PAGE.
           Ruled 15 Dec (Title Front Page S1, rule 1): the title's home address (e.g. wyckoffliving.com, which ix-domains
           sends to /titles/<slug>) no longer forwards to the current issue. It is a page like the others:
@@ -538,7 +546,7 @@
   'use strict';
   if (window.IXShell) return;
 
-  var VERSION = '1.0.40';
+  var VERSION = '1.0.41';
   var REVEAL_MS = 20000;   // HC-P-CBS7-1 · v1.0.13: longest the article words stay hidden while /site is still answering (was 6000)
   var WORKER = 'https://ix-issue-data.jeff-2cd.workers.dev';                    // HC-P-CB-2
   var PHONE = 991;                                                               // HC-P-CB-3
@@ -963,6 +971,10 @@
     p.textContent = '';
     p.appendChild(logoNode('ixs-logo'));
     var r = el('div', 'ixs-rule'); r.setAttribute('aria-hidden', 'true'); p.appendChild(r);
+    if (kind === 'home') {                                                     // v1.0.41: no band on the front page
+      if (nodes.bandRow) { nodes.bandRow.textContent = ''; nodes.bandRow.style.display = 'none'; }
+      return;
+    }
     var band = el('div', 'ixs-band');   // v1.0.3: the Accent band (Idea C)
     placeBand(band);                    // v1.0.22
     if (kind === 'article') { drawArticleBand(band, def); return; }
@@ -1694,7 +1706,7 @@
     nodes.strip.setAttribute('data-ix-spot', 'switcher');
     nodes.nav = el('header', 'ixs-nav');
     var main = el('main', 'ixs-main');
-    var col = el('div', 'ixs-col');
+    var col = el('div', 'ixs-col' + (kind === 'home' ? ' ixs-col--home' : ''));   // v1.0.41
     nodes.plate = el('div', 'ixs-plate');
     nodes.paper = el('div', 'ixs-paper');
     nodes.rail = el('aside', 'ixs-rail'); nodes.rail.hidden = true;   // v1.0.15: ix-site-ads fills and shows it
