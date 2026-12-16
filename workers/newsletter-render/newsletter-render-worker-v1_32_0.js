@@ -1,3 +1,52 @@
+// newsletter-render-worker-v1_32_0.js
+//
+// INBXIFY Newsletter Render Worker v1.32.0
+//
+// v1.32.0 (Newsletter Manager S2, 15 Dec 2026): THE LEAD ON DESKTOP, AND A PALER AD FRAME.
+//   Jeff, 15 Dec, on Business box review v0.3 (full WLN-123B).
+//   Needs ix/email-tokens-v28.json (lead-headline-size, lead-headline-lh, ba-rule).
+//   1 · THE LEAD ON EVERY SCREEN. v1.31.0 sized the lead on a phone only. Email now also writes the lead headline's
+//       inline font-size and line-height from the tokens lead-headline-size and lead-headline-lh, so desktop clients (Outlook included)
+//       show it larger; the shell's .ix-lead rule still sets the phone size. Web: web-blocks-v84 sizes .nlw-lead on
+//       desktop from --nl-lead-headline-size. Reported under "lead" as desktopSize.
+//   2 · THE FRAME'S LINE (email) is the token ba-rule (a paler Accent: mix(@accent, @paper, 55) in tokens v28), not
+//       Accent itself. No ba-rule: Accent, as before.
+//   3 · THE SHORT WEEKDAY. Every card in a block's list that has dtDow gains dtDowShort, its first three letters
+//       ("Saturday" gives "Sat"), for the gold date line on event rows (email-ev-cards-v15, web-ev-cards-v12). A dtDowShort
+//       the Data Worker sends is kept. English weekday names only (HC-P-NM2-15).
+//   4 · THE AIRMAIL STRIPE (Jeff, 15 Dec, Masthead mockup v0.1, option B: "B, plus double ring"). Email cannot draw
+//       diagonal stripes, so GET /stripe.png?a=&b=&g= (six-digit hex) draws one: 1200 x 16, bands a, gap, b, gap, cached a year.
+//       On email renders, when the tokens stripe-a, stripe-b and stripe-gap resolve to colours (ix/email-tokens-v28:
+//       Accent 2, Main, Paper), ctx.stripe-img is set to this Worker's own /stripe.png address with those colours, and
+//       email-shell-v3 shows it at the top of the masthead and over the publisher footer. No colours: no stripe.
+//   Nothing else changed.
+// ============================================================
+//
+// newsletter-render-worker-v1_31_0.js
+//
+// INBXIFY Newsletter Render Worker v1.31.0
+//
+// v1.31.0 (Newsletter Manager S2, 14 Dec 2026): PHONE READABILITY AND THE 300 x 250 AD.
+//   Jeff's rulings of 14 Dec ("1-9 yes"; ruling 10, C2: a 300 x 250 ad, stacked and centred, on every screen).
+//   Needs ix/email-tokens-v27.json; email also needs ix/email-shell-v2.html, web needs web-blocks-v83.css.
+//   1 · THE LEAD (ruling 7). The issue's first story is the lead. Email: its headline (class fa-title or split-h)
+//       gains the class ix-lead, which the shell sizes on a phone (t-lead-phone; other headlines t-headline-phone).
+//       Web: the story's tile gains the class nlw-lead (web-blocks-v83). Reported as "lead" under ?debug=1.
+//   2 · NO TEXT UNDER 12px ON A PHONE (ruling 6, email). After the shell is filled, every tag whose inline style sets
+//       a font-size from 6px up to below min-text-phone (smaller is a spacer trick, not text) gains the class ix-min, which the shell raises to that size on a phone.
+//       Desktop keeps the size written. Reported as "minText" (how many tags, which sizes).
+//   3 · THE AD'S OWN SHAPE (ruling 10, email). A banner picture is the <img> drawn at the platform's one banner
+//       width (width="<banner-w>" with class mobile-full: every banner and sponsor template since tokens v9).
+//       The Worker asks Uploadcare for each such picture's size (<photo>/-/json/, cached 30 days). A picture less
+//       than ad-wide-ratio (1.6) times as wide as it is tall is a 300 x 250 ad: it is drawn at ad-box-w, centred,
+//       with the class ad-box in place of mobile-full. An old wide banner, or a picture whose size cannot be read,
+//       stays as before (wide). Reported as "adShapes". HC-P-NM2-4. The web does the same with CSS alone.
+//   4 · THE FRAME'S SPACES (email) come from tokens: ad-frame-pad (22px 18px) and ad-gap (24px) between two ads.
+//   5 · GROUP PANELS (email): the opener row sits in its own cell, class grp-open, so on a phone the panel's stories
+//       reach the bar (ruling 4) while the opener's words keep grp-open-pad-phone (0 12px) from it.
+//   Nothing else changed.
+// ============================================================
+//
 // newsletter-render-worker-v1_30_0.js
 //
 // INBXIFY Newsletter Render Worker v1.30.0
@@ -679,6 +728,7 @@ const GRP_DEFAULTS = {
   'grp-accent-tint': '11', 'grp-main-tint': '6', 'grp-highlight-tint': '10',
   'grp-rule-mix': '35', 'grp-radius': '14px', 'grp-pad': '26px 20px 0 18px',
   'grp-gap': '26px', 'grp-edge-w': '5px',
+  'ad-frame-pad': '22px 18px', 'ad-gap': '24px',   // v1.31.0
 };
 const GRP_EDGE_FALLBACK = { accent: 'accent', main: 'ink', highlight: 'highlight' };
 
@@ -725,6 +775,15 @@ export default {
 
     if (url.pathname === '/health') {
       return new Response('ok', { status: 200, headers: CORS });
+    }
+
+    // v1.32.0 — the airmail stripe as a picture for email (see the header, item 4)
+    if (url.pathname === '/stripe.png' && request.method === 'GET') {
+      const q = url.searchParams;
+      const png = await stripePng(q.get('a'), q.get('b'), q.get('g'));
+      if (!png) return new Response('a, b and g must be six-digit hex colours', { status: 400, headers: CORS });
+      return new Response(png, { status: 200, headers: { 'Content-Type': 'image/png',
+        'Cache-Control': 'public, max-age=31536000, immutable', ...CORS } });
     }
 
     // v1.13.0 — weather route (email now, web pages later)
@@ -834,6 +893,17 @@ export default {
       ctx['label-sponsored'] = words;
       labelReport = { sponsored: { words, from } };
       if (!words) diagnostics.push({ label: 'label-sponsored', error: 'no paid label: the Data Worker sent none and the token files have none (needs ix/email-tokens-v24)' });
+    }
+
+    // ---- the airmail stripe (v1.32.0) --------------------------------------
+    // Email cannot draw diagonal stripes, so it shows a picture this Worker draws from the title's colours
+    // (tokens stripe-a, stripe-b, stripe-gap). The web draws the same stripe in CSS. No colours, no picture.
+    {
+      const h = (v) => String(v || '').trim().replace(/^#/, '');
+      const a = h(ctx['stripe-a']), b = h(ctx['stripe-b']), g = h(ctx['stripe-gap']);
+      if (surface === 'email' && /^[0-9a-f]{6}$/i.test(a) && /^[0-9a-f]{6}$/i.test(b) && /^[0-9a-f]{6}$/i.test(g)) {
+        ctx['stripe-img'] = url.origin + '/stripe.png?a=' + a + '&b=' + b + '&g=' + g;
+      }
     }
 
     // ---- required context (v1.14.0) ---------------------------------------
@@ -1007,6 +1077,9 @@ export default {
       }
     });
 
+    // v1.31.0 — the lead: the issue's first story (ruling 7)
+    const leadReport = markLead(parts, kinds, names, surface, ctx);     // v1.32.0: ctx for the desktop size
+
     // v1.9.0 — on web, adjacent ads become one group and an opener holds
     // the run of blocks under it. v1.12.0 — email does the same from the plan.
     const groups = [];
@@ -1035,12 +1108,18 @@ export default {
     // ---- email tidy (v1.8.0) ---------------------------------------------
     let emailBytes = null;
     let blockBytes = null;                  // v1.15.0
+    let minTextReport = null, adShapeReport = null;   // v1.31.0
     if (surface === 'email') {
       blockBytes = parts.map((p, i) => ({
         i,
         t: String(names[i] || '(none)').replace(/^.*\//, '').replace(/\.html$/i, ''),
         b: byteLength(tidyEmail(sizeArtForEmail(p, []))),
       }));
+      minTextReport = markMinText(html, ctx);             // v1.31.0
+      html = minTextReport.html; delete minTextReport.html;
+      adShapeReport = await shapeAds(html, ctx);          // v1.31.0
+      html = adShapeReport.html; delete adShapeReport.html;
+      if (adShapeReport.unread && adShapeReport.unread.length) diagnostics.push({ adShapes: 'size not read, drawn wide', ads: adShapeReport.unread });
       html = sizeArtForEmail(html, diagnostics);           // v1.14.0
       const tidied = tidyEmail(html);
       emailBytes = { raw: byteLength(html), tidied: byteLength(tidied) };
@@ -1062,6 +1141,7 @@ export default {
         groups,
         bands: bandReport,   // v1.23.0
         labels: labelReport,   // v1.25.0
+        lead: leadReport, minText: minTextReport, adShapes: adShapeReport,   // v1.31.0
         merges,
         templatesFetched: [...cache.keys()],
         templatesMissing: [...cache.entries()].filter(([, v]) => v == null).map(([k]) => k),
@@ -1524,8 +1604,8 @@ function arrangeEmailInner(parts, plan, labels, ctx, groups) {
             groups.push({ at, ads: row.length, label: 'frame', surface: 'email' });
             html.push('<tr><td style="padding:8px 0 ' + tok(ctx, 'tile-gap') + ';">' +
               '<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="border:1px solid ' +
-              (ctx.accent || '#A89E8C') + ';border-radius:12px;border-collapse:separate;"><tr><td class="ad-pad" style="padding:22px 18px;">\n' +
-              row.map((x) => bodyOf(parts[x])).join('\n<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%"><tr><td height="24" style="height:24px;font-size:0;line-height:0;">&nbsp;</td></tr></table>\n') +
+              (ctx['ba-rule'] || ctx.accent || '#A89E8C') + ';border-radius:12px;border-collapse:separate;"><tr><td class="ad-pad" style="padding:' + tok(ctx, 'ad-frame-pad') + ';">\n' +
+              row.map((x) => bodyOf(parts[x])).join('\n<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%"><tr><td height="' + parseInt(tok(ctx, 'ad-gap'), 10) + '" style="height:' + tok(ctx, 'ad-gap') + ';font-size:0;line-height:0;">&nbsp;</td></tr></table>\n') +
               '\n</td></tr></table></td></tr>');
           }
           row = [];
@@ -1539,8 +1619,8 @@ function arrangeEmailInner(parts, plan, labels, ctx, groups) {
         groups.push({ at, ads: sold.length, label: 'frame', surface: 'email' });
         html.push('<tr><td style="padding:8px 0 ' + tok(ctx, 'tile-gap') + ';">' +
           '<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="border:1px solid ' +
-          (ctx.accent || '#A89E8C') + ';border-radius:12px;border-collapse:separate;"><tr><td class="ad-pad" style="padding:22px 18px;">\n' +
-          sold.map((x) => bodyOf(parts[x])).join('\n<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%"><tr><td height="24" style="height:24px;font-size:0;line-height:0;">&nbsp;</td></tr></table>\n') +
+          (ctx['ba-rule'] || ctx.accent || '#A89E8C') + ';border-radius:12px;border-collapse:separate;"><tr><td class="ad-pad" style="padding:' + tok(ctx, 'ad-frame-pad') + ';">\n' +
+          sold.map((x) => bodyOf(parts[x])).join('\n<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%"><tr><td height="' + parseInt(tok(ctx, 'ad-gap'), 10) + '" style="height:' + tok(ctx, 'ad-gap') + ';font-size:0;line-height:0;">&nbsp;</td></tr></table>\n') +
           '\n</td></tr></table></td></tr>');
       }
       else if (sold.length > 1) {
@@ -1579,7 +1659,11 @@ function arrangeEmailInner(parts, plan, labels, ctx, groups) {
     if (seg.type === 'one') { out.push(parts[seg.at]); continue; }
     if (seg.type === 'span') { out.push(...spanHtml(seg.items, seg.items[0])); continue; }
     // run: opener row, then members (stories as they are, ads/spacers grouped)
-    const rows = [parts[seg.at]];
+    // v1.31.0: the opener sits in its own cell (class grp-open) so a phone can pad its words while the panel's
+    // stories run to the bar (grp-pad-phone has no side padding; the shell gives .grp-open grp-open-pad-phone)
+    // (an opener with its own coloured box, class sp-pad, keeps its box full width: no grp-open)
+    const rows = /\bsp-pad\b/.test(String(parts[seg.at])) ? [parts[seg.at]] : ['<tr><td class="grp-open" style="padding:0;"><table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">\n' +
+      parts[seg.at] + '\n</table></td></tr>'];
     let buf = [];
     const flushBuf = () => { if (buf.length) rows.push(...spanHtml(buf, buf[0])); buf = []; };
     for (const j of seg.members) {
@@ -1601,6 +1685,85 @@ function arrangeEmailInner(parts, plan, labels, ctx, groups) {
       toneFrom: seg.marker ? 'template marker' : 'default (accent)', edge: seg.edge, tint: seg.tint, surface: 'email' });
   }
   return out.join('\n');
+}
+
+// ---- v1.31.0 · Newsletter Manager S2 -------------------------------------------
+// The lead (ruling 7): the first story's headline (email) or tile (web) gets a class.
+function markLead(parts, kinds, names, surface, ctx) {
+  const i = kinds.findIndex((k, j) => k === 'story' && String(parts[j] || '').replace(/<!--[\s\S]*?-->/g, '').trim() !== '');
+  if (i < 0) return { index: null, marked: false, why: 'no story in the issue' };
+  const re = surface === 'web'
+    ? /class="((?:[^"]*\s)?nlw-(?:fa|ts|story)(?=[\s"])[^"]*)"/
+    : /class="((?:[^"]*\s)?(?:fa-title|split-h)(?=[\s"])[^"]*)"/;
+  const add = surface === 'web' ? 'nlw-lead' : 'ix-lead';
+  if (!re.test(parts[i])) return { index: i, template: names[i] || '', marked: false, why: 'no headline class found' };
+  parts[i] = String(parts[i]).replace(re, (m, cls) => 'class="' + cls + ' ' + add + '"');
+  // v1.32.0 — email: the lead's own inline size, from t-lead and lead-lh, so desktop shows it larger too
+  let desktopSize = null;
+  const tl = ctx && String(ctx['lead-headline-size'] || '').trim(), lh = ctx && String(ctx['lead-headline-lh'] || '').trim();
+  if (surface !== 'web' && tl) {
+    parts[i] = String(parts[i]).replace(/<([a-zA-Z0-9]+)(\s[^>]*?\bclass="[^"]*\bix-lead\b[^"]*"[^>]*)>/, (tag, name, attrs) => {
+      const fixed = attrs.replace(/(\sstyle\s*=\s*"[^"]*?)font-size\s*:\s*[^;"]*/i, '$1font-size:' + tl)
+        .replace(/(\sstyle\s*=\s*"[^"]*?)line-height\s*:\s*[^;"]*/i, lh ? '$1line-height:' + lh : '$&');
+      desktopSize = tl;
+      return '<' + name + fixed + '>';
+    });
+  }
+  return { index: i, template: names[i] || '', marked: true, cls: add, desktopSize };
+}
+
+// Ruling 6 (email): a tag whose inline font-size is under min-text-phone gets the class ix-min.
+function markMinText(html, ctx) {
+  const min = parseFloat(ctx['min-text-phone']);
+  if (!(min > 0)) return { html, marked: 0, skipped: 'no min-text-phone token' };
+  const sizes = {}; let marked = 0;
+  const out = String(html).replace(/<([a-zA-Z][a-zA-Z0-9]*)\b([^>]*)>/g, (tag, name, attrs) => {
+    const st = /\sstyle\s*=\s*"([^"]*)"/i.exec(attrs);
+    if (!st) return tag;
+    const fm = /(?:^|;)\s*font-size\s*:\s*([0-9.]+)px/i.exec(st[1]);
+    // under 6px is a spacer or hairline trick (font-size:0/1px on an empty cell), not text: left alone
+    if (!fm || !(parseFloat(fm[1]) >= 6 && parseFloat(fm[1]) < min)) return tag;
+    sizes[fm[1] + 'px'] = (sizes[fm[1] + 'px'] || 0) + 1; marked++;
+    if (/\sclass\s*=\s*"/i.test(attrs)) return tag.replace(/(\sclass\s*=\s*")/i, '$1ix-min ');
+    return '<' + name + ' class="ix-min"' + attrs + '>';
+  });
+  return { html: out, marked, sizes, min: min + 'px' };
+}
+
+// Ruling 10 (email): each banner picture is drawn by its own shape. See the v1.31.0 header, item 3.
+async function ucSize(base) {
+  try {
+    const res = await fetch(base + '-/json/', { cf: { cacheTtl: 2592000, cacheEverything: true } });
+    if (!res.ok) return { error: 'status ' + res.status };
+    const j = await res.json();
+    const w = Number(j && j.width), h = Number(j && j.height);
+    return (w > 0 && h > 0) ? { w, h } : { error: 'no width/height' };
+  } catch (err) { return { error: String(err) }; }
+}
+async function shapeAds(html, ctx) {
+  const bw = String(ctx['banner-w'] || '').trim(), boxW = String(ctx['ad-box-w'] || '').trim();
+  const ratio = parseFloat(ctx['ad-wide-ratio']) || 1.6;
+  if (!bw || !boxW) return { html, skipped: 'no banner-w or ad-box-w token', ads: [] };
+  const isBanner = (tag) => new RegExp('\\swidth\\s*=\\s*"' + bw + '"', 'i').test(tag) &&
+    /\sclass\s*=\s*"[^"]*\bmobile-full\b/i.test(tag);
+  const srcOf = (tag) => (/\ssrc\s*=\s*"([^"]*)"/i.exec(tag) || [])[1] || '';
+  const tags = String(html).match(/<img\b[^>]*>/gi) || [];
+  const bases = [...new Set(tags.filter(isBanner).map((t) => ucBaseOf(srcOf(t))).filter(Boolean))];
+  const sizes = new Map(await Promise.all(bases.map(async (b) => [b, await ucSize(b)])));
+  const ads = [], unread = [];
+  const out = String(html).replace(/<img\b[^>]*>/gi, (tag) => {
+    if (!isBanner(tag)) return tag;
+    const base = ucBaseOf(srcOf(tag)); const sz = base ? sizes.get(base) : { error: 'not an Uploadcare picture' };
+    if (!sz || sz.error) { unread.push({ src: base || srcOf(tag).slice(0, 80), why: sz ? sz.error : 'not read' }); return tag; }
+    const box = sz.w / sz.h < ratio;
+    ads.push({ photo: base.replace(/^.*\/([0-9a-f-]{36})\/$/i, '$1'), size: sz.w + 'x' + sz.h, shape: box ? 'box' : 'wide' });
+    if (!box) return tag;
+    return tag
+      .replace(new RegExp('(\\swidth\\s*=\\s*")' + bw + '"', 'i'), '$1' + boxW + '"')
+      .replace(new RegExp('max-width\\s*:\\s*' + bw + 'px', 'i'), 'max-width:' + boxW + 'px')
+      .replace(/(\sclass\s*=\s*"[^"]*)\bmobile-full\b/i, '$1ad-box');
+  });
+  return { html: out, ratio, boxW: boxW + 'px', ads, unread };
 }
 
 // a token, else its platform fallback
@@ -1927,6 +2090,48 @@ function clampInt(v, dflt, lo, hi) {
   return isFinite(x) ? Math.max(lo, Math.min(hi, x)) : dflt;
 }
 
+// v1.32.0 — the airmail stripe picture: 1200 x 16 (shown at 600 x 8), diagonal bands a, gap, b, gap
+// (25, 14, 25, 14 px across at full size), the same look as the web CSS stripe (9 / 5 / 9 / 5 px along its slant). HC-P-NM2-17.
+const STRIPE = { w: 1200, h: 16, bands: [25, 14, 25, 14] };
+let CRC_T = null;
+function crc32(buf) {
+  if (!CRC_T) { CRC_T = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; CRC_T[n] = c >>> 0; } }
+  let c = 0xFFFFFFFF; for (let i = 0; i < buf.length; i++) c = CRC_T[(c ^ buf[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0;
+}
+function pngChunk(type, data) {
+  const out = new Uint8Array(12 + data.length), dv = new DataView(out.buffer);
+  dv.setUint32(0, data.length); for (let i = 0; i < 4; i++) out[4 + i] = type.charCodeAt(i);
+  out.set(data, 8); dv.setUint32(8 + data.length, crc32(out.subarray(4, 8 + data.length))); return out;
+}
+async function stripePng(a, b, g) {
+  const hex = (v) => /^[0-9a-f]{6}$/i.test(String(v || '')) ? [0, 2, 4].map((i) => parseInt(v.slice(i, i + 2), 16)) : null;
+  const A = hex(a), B = hex(b), G = hex(g);
+  if (!A || !B || !G) return null;
+  const { w, h, bands } = STRIPE, period = bands.reduce((x, y) => x + y, 0);
+  const cols = [A, G, B, G], raw = new Uint8Array(h * (1 + w * 3));
+  for (let y = 0; y < h; y++) {
+    const row = y * (1 + w * 3); raw[row] = 0;
+    for (let x = 0; x < w; x++) {
+      let p = (x + y) % period, k = 0; while (p >= bands[k]) { p -= bands[k]; k++; }
+      raw.set(cols[k], row + 1 + x * 3);
+    }
+  }
+  const z = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+  const ihdr = new Uint8Array(13), dv = new DataView(ihdr.buffer);
+  dv.setUint32(0, w); dv.setUint32(4, h); ihdr[8] = 8; ihdr[9] = 2;
+  const parts = [new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), pngChunk('IHDR', ihdr), pngChunk('IDAT', z), pngChunk('IEND', new Uint8Array(0))];
+  const out = new Uint8Array(parts.reduce((n, x) => n + x.length, 0)); let o = 0;
+  for (const x of parts) { out.set(x, o); o += x.length; }
+  return out;
+}
+
+// v1.32.0 — an event's short weekday for the gold date line on event rows (Jeff, 15 Dec, Events mockup v0.5):
+// "Saturday" gives "Sat". Kept when the Data Worker already sends dtDowShort.
+function dowShort(item) {
+  if (!item || typeof item !== 'object' || typeof item.dtDow !== 'string' || item.dtDowShort) return item;
+  return { ...item, dtDowShort: item.dtDow.slice(0, 3) };
+}
+
 function normalize(block) {
   if (block.fields || block.flags) {
     return { fields: block.fields || {}, flags: block.flags || {} };
@@ -1935,7 +2140,7 @@ function normalize(block) {
   for (const [k, v] of Object.entries(block)) {
     if (k.startsWith('f_')) fields[k.slice(2)] = v;
     else if (k.startsWith('x_')) flags[k.slice(2)] = v;
-    else if (Array.isArray(v)) fields[k] = v;
+    else if (Array.isArray(v)) fields[k] = v.map(dowShort);
   }
   fields.blockType = block.blockType;
   fields.position = block.position;
