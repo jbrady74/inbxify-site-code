@@ -1,0 +1,138 @@
+/* ps-login-v1.0.2.css */
+/* ============================================================
+   INBXIFY · Publisher Portal · the /portal-login page
+
+   v1.0.2 (16 Dec 2026, Month Plan S3) — THE PORTAL LOOK.
+   Jeff: the sign-in page must follow the Portal's design. The page
+   now wears the same tokens as the Portal (ix-tokens + ix-tokens-
+   portal-look): cream ground, Newsreader titles, Josefin Sans small
+   capitals, Sen body, the coral-topped paper card the Portal uses
+   for whole-page states, the Portal's blue. Header follows the
+   Portal's: brand centred, hairline, small capitals under it, an
+   ink rule across the page.
+   Same Embed markup, same JS (ps-login-v1.0.1.js); CSS only.
+   Load AFTER ix-tokens-v1.0.7.css and ix-tokens-portal-look-v1.0.6.css.
+   Replaces ps-login-v1.0.0.css and ix-brand-v1.0.0.css on this page.
+
+   Type carries !important where the site's Webflow rules reach
+   headings and paragraphs (the ps-shell v1.0.1 armor pattern).
+   Every rule is scoped under .ps-login.
+
+   v1.0.0 (2 Nov 2026, Publisher Portal S2) — first build, ix-brand look.
+   ============================================================ */
+
+.ps-login {
+  min-height: 100vh;
+  box-sizing: border-box;
+  background: var(--ix-cream);
+  color: var(--ix-text-dark);
+  font-family: var(--ix-font-body) !important;
+  font-size: var(--ix-fs-14);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+.ps-login *, .ps-login *::before, .ps-login *::after { box-sizing: border-box; }
+.ps-login [hidden] { display: none !important; }
+.ps-login p, .ps-login label, .ps-login li, .ps-login a, .ps-login button, .ps-login input, .ps-login strong {
+  font-family: var(--ix-font-body) !important; letter-spacing: 0;
+}
+.ps-login :focus-visible { outline: 2px solid var(--ix-blue); outline-offset: 2px; }
+
+.ps-login-wrap { max-width: none; margin: 0; padding: 0; }
+
+/* ── header: the Portal's — brand centred, hairline, small capitals, ink rule ── */
+.ps-login-top {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 26px 24px 16px;
+  border-bottom: 1px solid var(--ix-rule-ink);
+}
+.ps-login .ps-login-mark {
+  font-family: 'Unbounded', var(--ix-font-display) !important;
+  font-weight: 600 !important; font-size: var(--ix-fs-30) !important;
+  letter-spacing: .01em !important; line-height: 1 !important;
+  color: var(--ix-text-dark) !important; text-decoration: none !important;
+}
+.ps-login-mark::after {
+  content: ""; display: block; width: 168px; margin: 14px auto 0;
+  border-top: 1px solid var(--ix-hair);
+}
+.ps-login .ps-login-family {
+  font-family: var(--ix-font-caps) !important; font-size: var(--ix-fs-12) !important;
+  letter-spacing: 2px !important; text-transform: uppercase; color: var(--ix-text-light) !important;
+}
+
+/* ── the card: the Portal's whole-page state ── */
+.ps-login-main {
+  max-width: 460px; margin: 72px auto 48px; padding: 28px 32px 30px;
+  background: var(--ix-surface);
+  border: 1px solid var(--ix-border); border-top: 3px solid var(--ix-here);
+}
+/* the header already says Publisher Portal */
+.ps-login-eyebrow { display: none !important; }
+.ps-login .ps-login-title {
+  margin: 0 0 8px !important;
+  font-family: var(--ix-font-display) !important; font-weight: 400 !important;
+  font-size: var(--ix-fs-32) !important; line-height: 1.1 !important; letter-spacing: -.4px !important;
+  color: var(--ix-text-dark) !important;
+}
+.ps-login .ps-login-lede {
+  margin: 0 0 24px !important;
+  font-family: var(--ix-font-body) !important; font-size: var(--ix-fs-14) !important; line-height: 1.55 !important;
+  color: var(--ix-text-mid) !important; letter-spacing: 0 !important;
+}
+.ps-login-lede strong { font-weight: 600; color: var(--ix-text-dark); }
+
+.ps-login-form { display: flex; flex-direction: column; gap: 16px; margin: 0; }
+.ps-login-field { display: flex; flex-direction: column; gap: 6px; }
+.ps-login .ps-login-label {
+  font-family: var(--ix-font-caps) !important; font-size: var(--ix-fs-11) !important; font-weight: 600 !important;
+  letter-spacing: 1.6px !important; text-transform: uppercase; color: var(--ix-text-light) !important; margin: 0 !important;
+}
+.ps-login .ps-login-input {
+  display: block; width: 100%; height: 42px; padding: 0 12px; margin: 0;
+  font-family: var(--ix-font-body) !important; font-size: var(--ix-fs-15) !important; color: var(--ix-text-dark);
+  background: var(--ix-surface); border: 1px solid var(--ix-border-input); border-radius: var(--ix-radius-sm);
+  box-shadow: none;
+}
+.ps-login .ps-login-input:focus { outline: none; border-color: var(--ix-blue); box-shadow: var(--ix-shadow-blue); }
+.ps-login .ps-login-input--code { max-width: 200px; font-size: var(--ix-fs-22) !important; letter-spacing: .4em; }
+.ps-login .ps-login-input[aria-invalid="true"] { border: 2px solid var(--ix-danger); }
+.ps-login .ps-login-error { margin: 0 !important; font-size: var(--ix-fs-13) !important; line-height: 1.5; color: var(--ix-danger) !important; }
+.ps-login-error:empty { display: none; }
+.ps-login-error a { color: var(--ix-danger); font-weight: 600; }
+
+/* ── the button: the Portal's blue, with a moving bar while a request runs ── */
+.ps-login .ps-login-btn {
+  position: relative; overflow: hidden; align-self: flex-start;
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 160px; height: 40px; padding: 0 22px; margin: 4px 0 0;
+  font-family: var(--ix-font-body) !important; font-size: var(--ix-fs-14) !important; font-weight: 600 !important;
+  color: var(--ix-text-invert); background: var(--ix-blue-deep);
+  border: 0; border-radius: var(--ix-radius-sm); cursor: pointer;
+}
+.ps-login .ps-login-btn:hover { background: var(--ix-text-dark); }
+.ps-login-btn[aria-busy="true"] { cursor: progress; }
+.ps-login-btn[aria-busy="true"]::after {
+  content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: 40%;
+  background: var(--ix-here); animation: ps-login-run 1s ease-in-out infinite;
+}
+@keyframes ps-login-run { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
+@media (prefers-reduced-motion: reduce) { .ps-login-btn[aria-busy="true"]::after { animation: none; width: 100%; } }
+
+.ps-login .ps-login-help { margin: 20px 0 0 !important; font-size: var(--ix-fs-13) !important; line-height: 1.6; color: var(--ix-text-mid) !important; }
+.ps-login a, .ps-login .ps-login-linkbtn { color: var(--ix-blue-deep); }
+.ps-login a:hover, .ps-login .ps-login-linkbtn:hover { color: var(--ix-text-dark); }
+.ps-login .ps-login-linkbtn { padding: 0; font: inherit; background: none; border: 0; text-decoration: underline; cursor: pointer; }
+.ps-login .ps-login-note { margin: 10px 0 0 !important; font-size: var(--ix-fs-13) !important; color: var(--ix-ok) !important; }
+.ps-login-note:empty { display: none; }
+.ps-login .ps-login-foot {
+  max-width: 460px; margin: 0 auto !important; padding: 0 4px;
+  font-size: var(--ix-fs-12) !important; line-height: 1.5; color: var(--ix-text-light) !important; text-align: center;
+}
+/* the foot sits inside the card in the Embed: give it a rule there */
+.ps-login-main .ps-login-foot { margin: 24px 0 0 !important; padding: 14px 0 0; border-top: 1px solid var(--ix-border-soft); text-align: left; }
+
+@media (max-width: 600px) {
+  .ps-login-main { margin: 32px 16px; padding: 22px 20px 24px; }
+  .ps-login .ps-login-title { font-size: var(--ix-fs-24) !important; }
+}
