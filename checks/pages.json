@@ -8,6 +8,7 @@
     "ta":     { "path": "/title-admin/full-test-3-weekly", "login": true, "tabs": ".w-tab-link[data-w-tab]:not([data-w-tab=\"Obligations\" i])", "widths": [1440, 1280] },
     "ipp":    { "path": "/publication-plan/taw-101", "login": true, "tabs": ".ipp-switcher button[data-view]", "widths": [1440, 1280] },
     "review": { "path": "/review", "login": false, "tabs": null },
+    "portal-login": { "path": "/portal-login", "login": false, "tabs": null },
     "site-title":     { "path": "/titles/wyckoff", "login": false, "tabs": null, "moves": true },
     "site-issue":     { "path": "/nl/26-1129125a-wyckoff-living-now", "login": false, "tabs": null },
     "site-article":   { "path": "/articles-blog-posts/meet-the-bhatia-family", "login": false, "tabs": null },
