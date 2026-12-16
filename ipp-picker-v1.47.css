@@ -1,4 +1,18 @@
-/* ipp-picker-v1.43.css */
+/* ipp-picker-v1.47.css */
+/* v1.47: v1.46 used --ix-salmon-deep, which the IPP maps to the Portal red; the tag is now --ps-coral with --ps-ink capitals. */
+/* v1.46 (15 Dec 2026, From the Archives S2): the tile tag on the picture's corner is bold: dark capitals on a solid orange
+   (--ps-coral; on the IPP the salmon tokens are the Portal red), so it is seen at a glance (Jeff, 15 Dec: "a bolder color so I see it, maybe orange"). The shelf's
+   own words keep their colours. Pairs ipp-picker-v1.90.js. Includes v1.45 unchanged above, except that rule. */
+/* v1.45 (15 Dec 2026, From the Archives S2): the tile tag sits on the picture's corner (.ipp-arch-pic), the picture's
+   black and white comes from its link (CSS filter only as a fallback, .ipp-arch-pic--filter), and the shelf tabs show no
+   focus box after a click. Pairs ipp-picker-v1.89.js. Includes v1.44 unchanged above the v1.45 block, except the v1.44
+   grayscale filter on .ipp-ctile--archive, removed. */
+/* v1.44 (15 Dec 2026, From the Archives S2 · Build, step 4): THE ARCHIVES TAB. The shelf's two tabs (.ipp-shelf-tab, the
+   on tab underlined in ink, counts in DM Mono), hidden in a list block's shelf; the Archives rows' Take off (.ipp-arch-off),
+   a just-taken-off row (.ipp-al-it--taken, dashed, with Undo), a recent re-run greyed (.ipp-al-it--recent), the lead line,
+   the stamp note, "Taken off (n)" (.ipp-arch-offlink) and its list; the tile tag FROM THE ARCHIVES (.ipp-arch-tag) with a
+   black and white picture (.ipp-ctile--archive). Pairs ipp-picker-v1.88.js and markup v1.21. Includes v1.43 unchanged
+   above the v1.44 block. */
 /* v1.43 (15 Nov 2026, Content Home S12): THE WAITING CARD. "From the Asset Library, waiting to be placed" at the top of the
    canvas (.ipp-cat-waiting): a white card with a salmon left edge (needs action), the heading and a red count badge (the
    rail's needs-action badge), one line under it, then one row per waiting record: kind tag (fixed 64px), name and one line,
@@ -1735,3 +1749,38 @@ button.ipp-af-cell.is-paid.is-on:hover{background:#F8E2D9}
 [data-ipp-root] .ipp-wait-acts .ix-btn:disabled{opacity:.45;cursor:default}
 [data-ipp-root] .ipp-wait-word{flex:1 1 auto;min-width:0;text-align:right;font:600 11.5px var(--ipp-font-body);color:var(--ix-gold-ink,#8A6E2E);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 [data-ipp-root] .ipp-wait-cancel{flex:0 0 auto}
+
+/* ── v1.44/v1.45: From the Archives (ipp-picker v1.89). Tokens only. ── */
+[data-ipp-root] .ipp-shelf-tabs{display:flex;border-bottom:1px solid var(--ipp-border);margin:0 0 10px}
+[data-ipp-root] .ipp-shelf-listmode .ipp-shelf-tabs{display:none}
+[data-ipp-root] .ipp-shelf-tab{appearance:none;flex:1 1 0;height:34px;border:0;border-bottom:3px solid transparent;background:none;cursor:pointer;
+  font-family:var(--ipp-font-body);font-weight:600;font-size:var(--ix-fs-13);color:var(--ipp-text-light);display:flex;align-items:center;justify-content:center;gap:6px;padding:0 4px}
+[data-ipp-root] .ipp-shelf-tab:hover{color:var(--ipp-text-dark)}
+[data-ipp-root] .ipp-shelf-tab.is-on{border-bottom-color:var(--ipp-text-dark);color:var(--ipp-text-dark);font-weight:700}
+[data-ipp-root] .ipp-shelf-tab:focus{outline:none!important;box-shadow:none!important}
+[data-ipp-root] .ipp-shelf-tab:focus-visible{outline:2px solid var(--ipp-text-dark)!important;outline-offset:-2px}
+[data-ipp-root] .ipp-shelf-tabn{font-family:var(--ix-font-mono);font-weight:500;font-size:var(--ix-fs-11);color:var(--ipp-text-light)}
+[data-ipp-root] .ipp-arch-lead{font-family:var(--ipp-font-body);font-weight:500;font-size:var(--ix-fs-12);color:var(--ipp-text-light);padding:0 4px 2px;line-height:1.4}
+[data-ipp-root] .ipp-arch-note{font-family:var(--ipp-font-body);font-weight:500;font-size:var(--ix-fs-12);line-height:1.45;padding:7px 9px;border-radius:8px;
+  background:var(--ix-cream-deep);color:var(--ipp-text-mid)}
+[data-ipp-root] .ipp-arch-note--bad{background:var(--ix-salmon-ghost);color:var(--ix-salmon-ink)}
+[data-ipp-root] .ipp-arch-note--ok{background:var(--ps-green-pale);color:var(--ix-ok)}
+[data-ipp-root] button.ipp-arch-off{appearance:none;flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;border:0;background:none;padding:0;cursor:pointer;
+  font-family:var(--ipp-font-body);font-weight:600;font-size:var(--ix-fs-11);color:var(--ipp-text-light)}
+[data-ipp-root] button.ipp-arch-off:hover{color:var(--ix-salmon-ink)}
+[data-ipp-root] button.ipp-arch-off[disabled]{cursor:default;opacity:.7}
+[data-ipp-root] .ipp-al-it--taken{border:1px dashed var(--ix-border-input);background:var(--ix-cream-warm)}
+[data-ipp-root] .ipp-al-it--recent{background:var(--ix-cream-deep)}
+[data-ipp-root] .ipp-al-it--recent .ipp-al-t{color:var(--ipp-text-light)}
+[data-ipp-root] .ipp-al-it--off .ipp-al-t{color:var(--ipp-text-mid)}
+[data-ipp-root] button.ipp-arch-offlink{appearance:none;align-self:flex-start;border:0;background:none;padding:6px 4px 2px;cursor:pointer;
+  font-family:var(--ipp-font-body);font-weight:600;font-size:var(--ix-fs-12);color:var(--ipp-text-mid);text-decoration:underline;text-underline-offset:2px}
+[data-ipp-root] .ipp-arch-offhead{display:flex;align-items:center;gap:8px;padding:0 4px 7px;border-bottom:2px solid var(--ps-rule);
+  font-family:var(--ix-font-mono);font-weight:700;font-size:var(--ix-fs-11-5);letter-spacing:.14em;text-transform:uppercase;color:var(--ipp-text-dark)}
+[data-ipp-root] .ipp-arch-offhead > span{flex:1}
+[data-ipp-root] .ipp-arch-offhead .ix-revert{font-size:var(--ix-fs-11)!important;letter-spacing:0;text-transform:none}
+[data-ipp-root] .ipp-arch-tag{display:inline-block;font-family:var(--ix-font-mono);font-weight:700;font-size:var(--ix-fs-10-5);letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ix-gold-ink);border:1px solid var(--ix-gold-ink);border-radius:4px;padding:2px 6px;line-height:1.2}
+[data-ipp-root] .ipp-arch-pic{position:relative}
+[data-ipp-root] .ipp-arch-pic--filter{filter:grayscale(1)}
+[data-ipp-root] .ipp-arch-pic .ipp-arch-tag{position:absolute;top:8px;left:8px;margin:0;background:var(--ps-coral);border-color:var(--ps-coral);color:var(--ps-ink);box-shadow:var(--ix-shadow-sm)}

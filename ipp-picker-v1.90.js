@@ -1,4 +1,40 @@
-/* ipp-picker-v1.87.js */
+/* ipp-picker-v1.90.js */
+/* v1.90 (15 Dec 2026, From the Archives S2): archThumb recognised only Uploadcare addresses with a subdomain, so a
+   picture at the plain ucarecdn.com address fell back to the CSS filter and turned the tag grey too. Fixed; nothing else.
+   Pairs ipp-picker-v1.45.css (unchanged) and ipp-picker-markup-v1.21.js (unchanged). */
+/* v1.89 (15 Dec 2026, From the Archives S2 · Build, step 4, after Tests 1 to 4): TWO LOOK FIXES, nothing else.
+   1 · The tile tag FROM THE ARCHIVES sits on the picture's top-left corner instead of above it, so an archive tile's
+       picture, title and facts start on the same lines as the tiles beside it (Jeff's rule: titles in repeated tiles
+       line up). The black and white comes from the picture link (Uploadcare -/grayscale/), so the tag keeps its colour;
+       a picture not in Uploadcare falls back to a CSS filter (archThumb).
+   2 · The shelf tabs show no browser focus box after a click; keyboard focus still shows an ink outline.
+   Pairs ipp-picker-v1.45.css and ipp-picker-markup-v1.21.js (unchanged). */
+/* v1.88 (15 Dec 2026, From the Archives S2 · Build, step 4): THE ARCHIVES TAB ON THE ARTICLE SHELF. Scoping v0.2 R19 to R23.
+   Ruled (Jeff, 15 Dec): two tabs on the shelf, "Articles" (today's list, unchanged) and "From the Archives". From the
+   Archives is not a section and not a Content Controller row (R1): an archive story is an ordinary FA or TS tile whose
+   block design-json says "treatment": "archives".
+   1 · THE TABS. The shelf head gains two tabs with their counts. The tab last used is kept for this plan (this browser
+       only). In a list block's shelf (Events, Listings, The Find) the tabs are hidden, as before.
+   2 · FROM THE ARCHIVES lists this title's articles created more than rules.shelfDays ago (ix-issue-data /archive-facts,
+       28 days), newest first, not in this issue, and not marked Not for reuse (R19, R21). Each row says where the story
+       first ran ("First ran in No. 112 · March 2026", from its latest-newsletter), else when it was made. A story run as
+       an archive in the last rules.recentWeeks (8) is shown grey with "Ran as archive in No. ..." and can still be picked.
+   3 · TAKE OFF (R20). Each row has Take off: it saves at once (ix-content POST /articles/reuse, the ARTICLES Switch "Not for
+       reuse" on) and the row stays as "Taken off the Archives shelf · Undo" until the next thing you do. "Taken off (n)"
+       under the list opens the stories taken off, each with Put back. Neither touches the plan or waits for Save.
+   4 · A PICK FROM THE ARCHIVES TAB fills the armed slot as an archive story: the tile shows FROM THE ARCHIVES and a black
+       and white picture, and Save writes the slot's design-json with "treatment": "archives", keeping every other key
+       (ix-issue-data v1.0.253 slots[].dj). A pick from the Articles tab into a slot saved as an archive story clears the
+       treatment; emptying such a slot clears it too. Only FA and TS stories can be archive stories (R9).
+   5 · THE STAMP (R15, R23). When /archive-facts says the title's stamp is not current, opening the Archives tab draws it
+       in the browser in the title's own fonts and colour (the ring words, the 3 Digit T-A Abbreviation, the bottom word),
+       stores the picture in Uploadcare with IX_CONFIG.uploadcare, and records it on TITLES-ADMIN (ix-content POST
+       /titles-admin/archive-stamp) with the fingerprint the Data Worker handed out. Compile stops on an archive story
+       until that is done (ix-issue-data v1.0.251). A missing abbreviation or colour is said on the tab.
+   Needs ix-issue-data v1.0.253 and ix-content v1.7.8. Pairs ipp-picker-v1.44.css and ipp-picker-markup-v1.21.js.
+   HARDCODING (provisional, From the Archives S2): HC-P-FTA-10 the shelf words (ARCH_W); HC-P-FTA-11 the FA and TS labels an
+   archive pick accepts (ARCH_TYPES); HC-P-FTA-12 the stamp drawing (sizes and places, drawing "v1" in ix-issue-data);
+   HC-P-FTA-13 the Google Fonts address the stamp's fonts are read from. */
 /* v1.87 (11 Dec 2026, Month Plan S2): USE GREETING PER TITLE. Ruling (Jeff, 11 Dec): the Greeting is the title's choice,
    the TITLES-ADMIN Switch "Use Greeting" (ix-issue-data v1.0.246, /plan-board greeting.use). ON (or the field not made
    yet): the Greeting row is ticked when the plan has the block and cannot be unticked; when the block is missing, the row
@@ -1194,8 +1230,8 @@
   'use strict';
   if (!window.IPP) { console.error('[ipp-picker] shell not loaded'); return; }
   var IPP = window.IPP;
-  var VERSION = '1.87';
-  var FILE = 'ipp-picker-v1.87.js';
+  var VERSION = '1.90';
+  var FILE = 'ipp-picker-v1.90.js';
 
   /* ════════════════════════════════════════════════════════════
      IPP.editState — CANONICAL EDIT-STATE CONTROLLER
@@ -2104,7 +2140,7 @@
     src = src || {};
     var s = slotById(key);
     // the slot already holds this article: nothing to write
-    if (s && s.asset && s.asset.id === asset.id) { delete P.fills[key]; delete P.clears[key]; delete P.fails[key]; changed(); return; }
+    if (s && s.asset && s.asset.id === asset.id && !!s.archive === !!src.archive) { delete P.fills[key]; delete P.clears[key]; delete P.fails[key]; changed(); return; }
     // one article, one slot: drop any other waiting fill of it
     var other = pendingKeyFor(asset.id); if (other && other !== key) { delete P.fills[other]; delete P.fails[other]; }
     var saved = savedSlotOf(asset.id);
@@ -2113,6 +2149,10 @@
       say('\u201c' + (asset.name || 'That article') + '\u201d is already in this issue. ' +
           'Moving it between slots is done on the Layout tab.', 'info');
       return;
+    }
+    if (src.archive) {                                                     // v1.88: FA and TS only (R9)
+      var at9 = artTypeOf(asset.id).type || upLabel(s ? s.blockType : (addByKey(key) || {}).blockType);
+      if (at9 && ARCH_TYPES.indexOf(at9) < 0) { say('\u201c' + (asset.name || 'That article') + '\u201d is ' + aOrAn(at9) + ' story. ' + ARCH_W.typeOnly, 'info'); return; }
     }
     var why = misfit(asset.id, key);                                       // v1.32
     if (why) { say('\u201c' + (asset.name || 'That article') + '\u201d has ' + why.replace(' \u00b7 this is ', ', and this is ').replace(/^an? (\w+) article/, 'type $1') + '. ' +
@@ -2124,7 +2164,8 @@
     P.fills[key] = {
       asset: { kind:asset.kind || 'article', id:asset.id, name:asset.name || '', thumb:asset.thumb || '', customer:asset.customer || '' },
       srcLoose: src.srcLoose || '',
-      srcSlot: (saved && saved.slotId !== key) ? saved.slotId : ''
+      srcSlot: (saved && saved.slotId !== key) ? saved.slotId : '',
+      archive: !!src.archive                                               // v1.88
     };
     delete P.clears[key]; delete P.removes[key]; delete P.fails[key];
     changed();
@@ -2432,10 +2473,18 @@
   }
   function disarm(){ ARM.want = false; clearTarget(); }
   // v1.50 — a shelf row was clicked: it lands on the target, pending.
-  function pickForTarget(r){
+  function pickForTarget(r, opt){
+    opt = opt || {};
     var key = SHELF.target, allocId = SHELF.allocId; if (!key || !r) return;
     var asset = { kind:'article', id:r.id, name:r.name, thumb:r.thumb };
     if (P.fills[key]) dropPairedLink(P.fills[key].asset.id);   // replacing a waiting pick
+    if (opt.archive) {   // v1.88: an archive story is not a print item's article
+      SHELF.target = ''; SHELF.allocId = ''; SHELF.q = ''; ARM.want = true;
+      setFill(key, asset, { archive: true });
+      if (armNext()) redraw();
+      var la = byId('ipp_shelfList'); if (la) la.scrollTop = 0;
+      return;
+    }
     var hs = slotById(key), heldId = allocId || ((hs && !hs.asset && hs.allocation && !hs.allocation.missing) ? hs.allocation.id : '');
     if (heldId) {
       var ha = allocById(heldId);
@@ -2560,10 +2609,11 @@
         failLine(key) + '<div class="ipp-tile-actions">' + cancelLink(key, 'Keep this slot') + '</div></div>';
     }
     if (f) {
-      return '<div class="ipp-ctile filled ipp-slot ipp-dirty" data-slot-key="' + esc(key) + '" data-ipp-open="1">' + head +
-        thumbHtml(f.asset.thumb, 'ipp-art-thumb') +
+      var same = !!a && a.id === f.asset.id;   // v1.88: the same story, turned into an archive story or back
+      return '<div class="ipp-ctile filled ipp-slot ipp-dirty' + (f.archive ? ' ipp-ctile--archive' : '') + '" data-slot-key="' + esc(key) + '" data-ipp-open="1">' + head +
+        (f.archive ? archThumb(f.asset.thumb, 'ipp-art-thumb') : thumbHtml(f.asset.thumb, 'ipp-art-thumb')) +
         '<div class="ipp-ttitle">' + esc(f.asset.name || 'Untitled article') + '</div>' + factsHtml(f.asset.id) +
-        '<div class="ipp-tmeta ipp-tile-word">' + (a ? 'Replaces \u201c' + esc(a.name || 'article') + '\u201d' : 'Fills on Save') + '</div>' +
+        '<div class="ipp-tmeta ipp-tile-word">' + (same ? (f.archive ? ARCH_W.becomes : ARCH_W.unbecomes) : a ? 'Replaces \u201c' + esc(a.name || 'article') + '\u201d' : 'Fills on Save') + '</div>' +
         failLine(key) + '<div class="ipp-tile-actions">' + cancelLink(key, 'Cancel this fill') + '</div></div>';
     }
     var h = P.holds[key];
@@ -2606,8 +2656,8 @@
         (LOCKED ? '' : '<div class="ipp-tile-actions">' + (kp ? confirmBtns('', 'data-ipp-cdel', key) + cancelLink(key, 'Cancel') : confirmBtns('data-ipp-ckeep', 'data-ipp-cdel', key)) + '</div>') + '</div>';
     }
     if (a) {
-      return '<div class="ipp-ctile filled ipp-slot ipp-slot--ok" data-slot-key="' + esc(key) + '" data-ipp-open="1">' + head + check() +
-        thumbHtml(a.thumb, 'ipp-art-thumb') +
+      return '<div class="ipp-ctile filled ipp-slot ipp-slot--ok' + (s.archive ? ' ipp-ctile--archive' : '') + '" data-slot-key="' + esc(key) + '" data-ipp-open="1">' + head + check() +
+        (s.archive ? archThumb(a.thumb, 'ipp-art-thumb') : thumbHtml(a.thumb, 'ipp-art-thumb')) +
         '<div class="ipp-ttitle">' + esc(a.name || 'Untitled article') + '</div>' + factsHtml(a.id, key) + artFlags(a, key) + failLine(key) +
         (LOCKED ? '' : '<div class="ipp-tile-actions">' + editArtLink(a.id) + '<button type="button" class="ix-revert ipp-tile-remove" data-ipp-empty="' + esc(key) + '">Empty this slot</button></div>') + '</div>';   // v1.33; flags v1.72; Empty v1.78; Edit v1.85
     }
@@ -2655,13 +2705,13 @@
     var key = n.key, f = P.fills[key], h = P.holds[key];
     var head = '<span class="pos-tag">New</span>';
     var body = f
-      ? thumbHtml(f.asset.thumb, 'ipp-art-thumb') + '<div class="ipp-ttitle">' + esc(f.asset.name || 'Untitled article') + '</div>' + factsHtml(f.asset.id) +
+      ? (f.archive ? archThumb(f.asset.thumb, 'ipp-art-thumb') : thumbHtml(f.asset.thumb, 'ipp-art-thumb')) + '<div class="ipp-ttitle">' + esc(f.asset.name || 'Untitled article') + '</div>' + factsHtml(f.asset.id) +
         '<div class="ipp-tmeta ipp-tile-word">New slot, filled on Save</div>'
       : h ? '<div class="ipp-ghost-img ipp-held-img"></div><div class="ipp-ttitle">' + esc(h.printTitle) + '</div>' +
         '<div class="ipp-tmeta ipp-tile-word">New slot, print item goes in on Save</div>'
       : '<div class="ipp-ghost-img"></div><div class="ipp-ghost-line long"></div>' +
         '<div class="ipp-tmeta ipp-tile-word">' + slotNext(key, !!targetCls(null, key), 'New article slot') + '</div>';   // v1.48
-    return '<div class="ipp-ctile ' + (f || h ? 'filled' : 'ghost') + ' ipp-slot ipp-dirty ipp-slot--new' + (f || h ? '' : targetCls(null, key)) +
+    return '<div class="ipp-ctile ' + (f || h ? 'filled' : 'ghost') + ' ipp-slot ipp-dirty ipp-slot--new' + (f && f.archive ? ' ipp-ctile--archive' : '') + (f || h ? '' : targetCls(null, key)) +
       '" data-slot-key="' + esc(key) + '" data-ipp-open="1">' + head + body + failLine(key) +
       '<div class="ipp-tile-actions">' + (targetCls(null, key) ? '<button type="button" class="ix-revert ipp-tile-cancel" data-ipp-untarget="' + esc(key) + '">Cancel</button>' : '') + cancelLink(key, 'Cancel this new slot') + '</div></div>';
   }
@@ -2889,6 +2939,7 @@
       setTimeout(function(){ if (btn) btn.classList.remove('ipp-al-spin'); }, Math.max(0, SPIN_MS - (Date.now() - t0)));
     };
     loadAvail(true);   // v1.24: the articles too
+    if (ARCH.facts || ARCH.tab === 'archives') { ARCH.stamp = ''; loadArchFacts(true); }   // v1.88
     if (IPP.board && typeof IPP.board.load === 'function') IPP.board.load({ fresh:true }).then(stop, stop);
     else stop();
   }
@@ -2999,6 +3050,8 @@
     var v = view(); if (v) v.classList.toggle('ipp-shelf-armed', !!SHELF.target);
     if (!list) return;
     if (q && q.value !== SHELF.q) q.value = SHELF.q;
+    paintTabs();                                              // v1.88
+    if (archTab()) { renderArchShelf(list); return; }
     if (AVAIL.error) { list.innerHTML = '<div class="ipp-al-empty ipp-al-empty--bad">' + esc(AVAIL.error) + '</div>'; return; }
     if (AVAIL.loading || !AVAIL.items) { list.innerHTML = '<div class="ipp-al-empty">Reading this title\u2019s articles\u2026</div>'; return; }
     var rows = shelfRows(SHELF.q), total = rows.length;
@@ -3023,6 +3076,327 @@
     if (!total) html = '<div class="ipp-al-empty">' + (SHELF.q.trim() ? 'No article matches \u201c' + esc(SHELF.q) + '\u201d.' : 'Every article for this title is in this issue.') + '</div>';
     if (AVAIL.truncated) html = '<div class="ipp-al-empty ipp-al-empty--bad">This list is incomplete: the asset list stopped early. Refresh to try again.</div>' + html;
     keepScroll(function(){ list.innerHTML = html; });
+  }
+
+  // ── v1.88: FROM THE ARCHIVES (Scoping v0.2 R19 to R23) ────
+  var ARCH_W = {   // HC-P-FTA-10
+    hint: 'Click an empty slot, then pick an older story here. It runs as From the Archives.',
+    search: 'Search this title’s older stories',
+    lead: 'Stories created more than {n} weeks ago, newest first.',
+    takeOff: 'Take off', takeOffWhy: 'Take this story off the Archives shelf for good',
+    takenOff: 'Taken off the Archives shelf', undo: 'Undo',
+    offLink: 'Taken off', offHead: 'Taken off the Archives shelf', putBack: 'Put back', back: 'Back to the shelf',
+    offNone: 'Nothing has been taken off.', none: 'No older stories for this title yet.',
+    firstRan: 'First ran in No. ', ranAgain: 'Ran as archive in No. ', made: 'Made ',
+    tag: 'From the Archives', becomes: 'Becomes From the Archives on Save', unbecomes: 'Back to an ordinary story on Save',
+    typeOnly: 'Only FA and TS stories can run as From the Archives.',
+    reading: 'Reading the archive facts…',
+    stampBusy: 'Drawing this title’s From the Archives stamp…',
+    stampDone: 'This title’s From the Archives stamp is drawn and saved.',
+    noAbbr: 'This title has no 3 Digit T-A Abbreviation on TITLES-ADMIN, so its stamp cannot be drawn, and Compile stops on an archive story. Fill it in, then Refresh here.',
+    noColor: 'This title has no Second Accent or Primary colour, so its stamp cannot be drawn, and Compile stops on an archive story. Set one, then Refresh here.'
+  };
+  var ARCH_TYPES = ['FA', 'TS'];                                  // HC-P-FTA-11 (ix-issue-data FTA.codes)
+  var ARCH_DJ_ON = { treatment: 'archives' };                     // ix-issue-data FTA.treatment
+  var ARCH_FONTS = 'https://fonts.googleapis.com/css2?family=';   // HC-P-FTA-13
+  var ARCH = { tab: '', plan: '', ta: '', facts: null, loading: false, error: '', off: {}, on: {}, just: '', busy: {},
+               showOff: false, stamp: '', stampWhy: '' };
+  var ARCH_BY_ID = {};
+
+  function archTab(){ return ARCH.tab === 'archives'; }
+  function archTag(){ return '<span class="ipp-arch-tag">' + esc(ARCH_W.tag) + '</span>'; }
+  // v1.89 — an archive tile's picture: black and white by its Uploadcare link, the tag on its top-left corner
+  function archThumb(url, cls){
+    var u = ucThumb(url);
+    if (!u) return '<div class="' + cls + ' ipp-ghost-img ipp-arch-pic">' + archTag() + '</div>';
+    var uc = /^https:\/\/([a-z0-9-]+\.)?(ucarecdn\.com|ucarecd\.net)\//.test(u) && /\/$/.test(u);   // v1.90: the plain ucarecdn.com address too
+    return '<div class="' + cls + ' ipp-slot-thumb ipp-arch-pic' + (uc ? '' : ' ipp-arch-pic--filter') + '" style="background-image:url(&quot;' +
+      esc(uc ? u + '-/grayscale/' : u) + '&quot;)">' + archTag() + '</div>';
+  }
+  function archTabKey(){ return 'ix.ipp.shelfTab.' + ARCH.plan; }
+  function archOnBoard(){
+    var pid = String((BOARD && BOARD.plan && BOARD.plan.id) || ''), ta = titleAdminId();
+    if (pid !== ARCH.plan) {
+      ARCH.plan = pid; ARCH.just = ''; ARCH.showOff = false;
+      var t = ''; try { t = window.localStorage.getItem(archTabKey()) || ''; } catch (e) { t = ''; }
+      ARCH.tab = t === 'archives' ? 'archives' : 'articles';
+    }
+    if (ta !== ARCH.ta) { ARCH.ta = ta; ARCH.facts = null; ARCH.error = ''; ARCH.stamp = ''; ARCH.stampWhy = ''; ARCH.off = {}; ARCH.on = {}; }
+    if (archTab() && !ARCH.facts && !ARCH.loading) loadArchFacts(false);
+  }
+  function setArchTab(t){
+    t = t === 'archives' ? 'archives' : 'articles';
+    if (ARCH.tab === t) return;
+    ARCH.tab = t; ARCH.just = ''; ARCH.showOff = false; SHELF.q = '';
+    try { window.localStorage.setItem(archTabKey(), t); } catch (e) { /* this browser keeps no choice */ }
+    if (t === 'archives') { if (!ARCH.facts && !ARCH.loading) loadArchFacts(false); else ensureStamp(); }
+    renderShelf();
+    var l = byId('ipp_shelfList'); if (l) l.scrollTop = 0;
+  }
+  function archFactsUrl(){
+    var w = window.PP_WEBHOOKS || {};
+    if (w.archiveFacts) return String(w.archiveFacts);
+    var b = String(w.planBoard || '').split('?')[0];
+    return b.indexOf('/plan-board') >= 0 ? b.replace('/plan-board', '/archive-facts') : '';
+  }
+  function loadArchFacts(fresh){
+    var url = archFactsUrl(), ta = titleAdminId();
+    if (!url) { ARCH.error = 'This page has no PP_WEBHOOKS.planBoard address, so the archive facts cannot be read.'; renderShelf(); return; }
+    if (!ta) { ARCH.error = 'This plan has no title (TITLES-ADMIN) to read archive facts for.'; renderShelf(); return; }
+    ARCH.loading = true; ARCH.error = ''; renderShelf();
+    IPP.getJSON(url + (url.indexOf('?') < 0 ? '?' : '&') + 'title=' + encodeURIComponent(ta) + (fresh ? '&fresh=1' : ''))
+      .then(function(j){
+        ARCH.loading = false;
+        if (!j || j.ok === false) { ARCH.error = 'Could not read the archive facts: ' + ((j && j.error) || 'no answer') + '.'; renderShelf(); return; }
+        ARCH.facts = j; renderShelf(); if (archTab()) ensureStamp();
+      }, function(e){
+        ARCH.loading = false; ARCH.error = 'Could not read the archive facts: ' + ((e && e.message) || e) + '. Is ix-issue-data v1.0.253 deployed?';
+        renderShelf();
+      });
+  }
+  function archRules(){ var r = (ARCH.facts && ARCH.facts.rules) || {}; return { days: Number(r.shelfDays) > 0 ? Number(r.shelfDays) : 28, slug: r.notForReuse || 'not-for-reuse' }; }
+  function archOff(it){
+    if (ARCH.off[it.id]) return true;
+    if (ARCH.on[it.id]) return false;
+    return (it.fieldData || {})[archRules().slug] === true;
+  }
+  function archMade(it){ var t = Date.parse(String(it.createdOn || (it.fieldData || {})['created-on'] || '')); return isNaN(t) ? 0 : t; }
+  function archDay(ms){ return ms ? new Date(ms).toLocaleDateString(undefined, { day:'numeric', month:'short', year:'numeric' }) : ''; }
+  function archMonth(m){ var p = String(m || '').split(' '); return p.length === 2 ? p[0].slice(0, 3) + ' ' + p[1] : String(m || ''); }
+  // every older story of this title not in this issue; off: the ones taken off
+  function archRows(q, off){
+    var cut = Date.now() - archRules().days * 86400000;
+    var first = (ARCH.facts && ARCH.facts.firstRan) || {}, again = (ARCH.facts && ARCH.facts.ranAsArchive) || {};
+    var titleName = {}; (AVAIL.titles || []).forEach(function(t){ titleName[t.id] = t.name; });
+    var mine = titleAdminId();
+    q = String(q || '').trim().toLowerCase();
+    var rows = (AVAIL.items || []).filter(function(it){
+      var made = archMade(it);
+      if (!made || made > cut) return false;
+      if (savedSlotOf(it.id)) return false;                             // in the issue
+      if (!!off !== (archOff(it) && ARCH.just !== it.id)) return false; // a story just taken off stays put until the next thing you do
+      var n = String((it.fieldData || {}).name || '');
+      return !q || n.toLowerCase().indexOf(q) >= 0;
+    }).map(function(it){
+      var f = it.fieldData || {}, t = f['associated-title']; t = Array.isArray(t) ? t[0] : t;
+      return { id: it.id, name: String(f.name || ''), thumb: f['main-image-ulc-link---1-1-ratio'] || '', made: archMade(it),
+               first: first[it.id] || null, again: again[it.id] || null, title: (t && t !== mine) ? (titleName[t] || '') : '' };
+    });
+    rows.sort(function(a, b){ return b.made - a.made; });
+    return rows;
+  }
+  function paintTabs(){
+    var card = IPP.q('.ipp-shelf-card'); if (!card) return;
+    Array.prototype.forEach.call(card.querySelectorAll('[data-ipp-shelf-tab]'), function(b){
+      var on = b.getAttribute('data-ipp-shelf-tab') === (archTab() ? 'archives' : 'articles');
+      b.classList.toggle('is-on', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    var na = card.querySelector('[data-ipp-shelf-tabn="articles"]'), nr = card.querySelector('[data-ipp-shelf-tabn="archives"]');
+    var ready = !!AVAIL.items && !AVAIL.loading;
+    if (na) na.textContent = ready ? String(shelfRows('').length) : '';
+    if (nr) nr.textContent = ready ? String(archRows('', false).length) : '';
+  }
+  function archSub(r){
+    var sub = [];
+    if (r.again) sub.push('<span>' + esc(ARCH_W.ranAgain + (r.again.issueNo || '?') + (r.again.month ? ' · ' + archMonth(r.again.month) : '')) + '</span>');
+    if (r.first) sub.push('<span>' + esc(ARCH_W.firstRan + (r.first.issueNo || '?') + (r.first.month ? ' · ' + archMonth(r.first.month) : '')) + '</span>');
+    else sub.push('<span class="ipp-al-word">' + esc(ARCH_W.made + archDay(r.made)) + '</span>');
+    if (r.title) sub.push('<span class="ipp-al-cust">' + esc(r.title) + '</span>');
+    return '<div class="ipp-al-sub">' + sub.join('<span class="ipp-al-dot">·</span>') + '</div>';
+  }
+  function archOffBtn(r){
+    var busy = !!ARCH.busy[r.id];
+    return '<button type="button" class="ipp-arch-off" data-ipp-arch-off="' + esc(r.id) + '" aria-label="' + esc(ARCH_W.takeOffWhy) + '" title="' + esc(ARCH_W.takeOffWhy) + '"' + (busy ? ' disabled' : '') + '>' +
+      '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M5.6 5.6l12.8 12.8"></path></svg>' +
+      (busy ? 'Saving…' : esc(ARCH_W.takeOff)) + '</button>';
+  }
+  function renderArchShelf(list){
+    if (AVAIL.error) { list.innerHTML = '<div class="ipp-al-empty ipp-al-empty--bad">' + esc(AVAIL.error) + '</div>'; return; }
+    if (AVAIL.loading || !AVAIL.items) { list.innerHTML = '<div class="ipp-al-empty">Reading this title’s articles…</div>'; return; }
+    var html = '';
+    if (ARCH.error) html += '<div class="ipp-al-empty ipp-al-empty--bad">' + esc(ARCH.error) + '</div>';
+    else if (ARCH.loading && !ARCH.facts) html += '<div class="ipp-al-empty">' + esc(ARCH_W.reading) + '</div>';
+    if (ARCH.stamp === 'busy') html += '<div class="ipp-arch-note">' + esc(ARCH_W.stampBusy) + '</div>';
+    else if (ARCH.stampWhy) html += '<div class="ipp-arch-note ipp-arch-note--bad">' + esc(ARCH.stampWhy) + '</div>';
+    else if (ARCH.stamp === 'done') html += '<div class="ipp-arch-note ipp-arch-note--ok">' + esc(ARCH_W.stampDone) + '</div>';
+    ARCH_BY_ID = {};
+    if (ARCH.showOff) {
+      var offs = archRows(SHELF.q, true);
+      offs.forEach(function(r){ ARCH_BY_ID[r.id] = r; });
+      html += '<div class="ipp-arch-offhead"><span>' + esc(ARCH_W.offHead) + ' <span class="ipp-al-secn">' + offs.length + '</span></span>' +
+        '<button type="button" class="ix-revert" data-ipp-arch-back>' + esc(ARCH_W.back) + '</button></div>';
+      html += offs.length ? offs.map(function(r){
+        var busy = !!ARCH.busy[r.id];
+        return '<div class="ipp-al-it ipp-al-it--off"><div class="ipp-al-row"><div class="ipp-al-t">' + esc(r.name || 'Untitled') + '</div>' +
+          '<div class="ipp-al-act"><button type="button" class="ix-revert" data-ipp-arch-on="' + esc(r.id) + '"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Saving…' : esc(ARCH_W.putBack)) + '</button></div></div>' + archSub(r) + '</div>';
+      }).join('') : '<div class="ipp-al-empty">' + esc(ARCH_W.offNone) + '</div>';
+      keepScroll(function(){ list.innerHTML = html; });
+      return;
+    }
+    var rows = archRows(SHELF.q, false), offN = archRows('', true).length;
+    rows.forEach(function(r){ ARCH_BY_ID[r.id] = r; });
+    html += '<div class="ipp-arch-lead">' + esc(ARCH_W.lead.replace('{n}', String(Math.round(archRules().days / 7)))) + '</div>';
+    html += rows.map(function(r){
+      if (ARCH.just === r.id) {
+        return '<div class="ipp-al-it ipp-al-it--taken"><div class="ipp-al-row"><div class="ipp-al-t">' + esc(r.name || 'Untitled') + '</div>' +
+          '<div class="ipp-al-act"><button type="button" class="ix-revert" data-ipp-arch-undo="' + esc(r.id) + '"' + (ARCH.busy[r.id] ? ' disabled' : '') + '>' + esc(ARCH_W.undo) + '</button></div></div>' +
+          '<div class="ipp-al-sub"><span class="ipp-al-word ipp-al-word--gold">' + esc(ARCH_W.takenOff) + '</span></div></div>';
+      }
+      var wait = pendingKeyFor(r.id);
+      var pickable = !!SHELF.target && !wait && !LOCKED && !P.saving;
+      var cls = 'ipp-al-it' + (wait ? ' ipp-al-it--gold' : '') + (r.again && !wait ? ' ipp-al-it--recent' : '') + (pickable ? ' ipp-al-it--pick' : '');
+      var act = wait ? '<div class="ipp-al-act"><span class="ipp-al-word ipp-al-word--gold">Goes in on Save</span>' + cancelLink(wait, 'Cancel') + '</div>'
+                     : '<div class="ipp-al-act">' + archOffBtn(r) + '</div>';
+      return '<div class="' + cls + '"' + (pickable ? ' data-ipp-arch-pick="' + esc(r.id) + '" role="button" tabindex="0"' : '') + '>' +
+        '<div class="ipp-al-row"><div class="ipp-al-t">' + esc(r.name || 'Untitled') + '</div>' + act + '</div>' + archSub(r) + '</div>';
+    }).join('');
+    if (!rows.length) html += '<div class="ipp-al-empty">' + (SHELF.q.trim() ? 'No older story matches “' + esc(SHELF.q) + '”.' : esc(ARCH_W.none)) + '</div>';
+    html += '<button type="button" class="ipp-arch-offlink" data-ipp-arch-showoff>' + esc(ARCH_W.offLink) + ' (' + offN + ')</button>';
+    if (AVAIL.truncated) html = '<div class="ipp-al-empty ipp-al-empty--bad">This list is incomplete: the asset list stopped early. Refresh to try again.</div>' + html;
+    keepScroll(function(){ list.innerHTML = html; });
+  }
+  // Take off, Undo, Put back: the ARTICLES Switch "Not for reuse", saved at once (R20)
+  function archReuse(id, notForReuse, after){
+    if (!contentUrl()) { say('Can’t save: this page has no PP_WEBHOOKS.content address (ix-content). Nothing was sent.', 'err'); return; }
+    ARCH.busy[id] = 1; renderShelf();
+    memberToken().then(function(tok){
+      return fetch(contentUrl() + '/articles/reuse', { method:'POST', credentials:'omit', ixLabel:'Archives shelf',
+        headers:{ 'Authorization':'Bearer ' + tok, 'Content-Type':'application/json' },
+        body: JSON.stringify({ articleId: id, notForReuse: notForReuse }) })
+        .then(function(r){ return r.text().then(function(t){ var b = null; try { b = JSON.parse(t); } catch (e) { b = null; } return { status: r.status, body: b }; }); });
+    }).then(function(a){
+      delete ARCH.busy[id];
+      var b = a.body || {};
+      if (a.status !== 200 || !b.ok || b.notForReuse !== notForReuse) {
+        say('Not saved: ' + ((b && b.error) || ('ix-content answered HTTP ' + a.status)) + '. Nothing changed on the story.', 'err'); renderShelf(); return;
+      }
+      if (notForReuse) { ARCH.off[id] = 1; delete ARCH.on[id]; } else { ARCH.on[id] = 1; delete ARCH.off[id]; }
+      if (b.warning) say(b.warning, 'unverified');
+      after(); renderShelf();
+    }, function(e){
+      delete ARCH.busy[id];
+      say('Not saved: ' + ((e && e.message) || e), 'err'); renderShelf();
+    });
+  }
+  function archClick(e){
+    var tb = e.target.closest('[data-ipp-shelf-tab]');
+    if (tb) { setArchTab(tb.getAttribute('data-ipp-shelf-tab')); return true; }
+    if (!archTab() || listShelfSlot()) return false;
+    var un = e.target.closest('[data-ipp-arch-undo]');
+    if (un) { var uid = un.getAttribute('data-ipp-arch-undo'); archReuse(uid, false, function(){ ARCH.just = ''; }); return true; }
+    var was = ARCH.just; ARCH.just = '';                                      // any other act ends the Undo
+    var of = e.target.closest('[data-ipp-arch-off]');
+    if (of) { var oid = of.getAttribute('data-ipp-arch-off'); archReuse(oid, true, function(){ ARCH.just = oid; }); return true; }
+    var on = e.target.closest('[data-ipp-arch-on]');
+    if (on) { archReuse(on.getAttribute('data-ipp-arch-on'), false, function(){}); return true; }
+    if (e.target.closest('[data-ipp-arch-showoff]')) { ARCH.showOff = true; SHELF.q = ''; renderShelf(); return true; }
+    if (e.target.closest('[data-ipp-arch-back]')) { ARCH.showOff = false; SHELF.q = ''; renderShelf(); return true; }
+    var pk = e.target.closest('[data-ipp-arch-pick]');
+    if (pk) {
+      if (LOCKED || P.saving) return true;
+      if (e.target.closest('[data-ipp-cancel]')) return false;
+      pickForTarget(ARCH_BY_ID[pk.getAttribute('data-ipp-arch-pick')], { archive: true });
+      ensureStamp();
+      return true;
+    }
+    if (was) renderShelf();
+    return false;
+  }
+  // The design-json the slot gets on Save: the stored one with the treatment set or cleared. { set } or { error } or {}.
+  function archWrite(s, on){
+    if (!s || s.assetType !== 'article') return {};
+    if (!!s.archive === !!on) return {};
+    if (!s.dj) return { error: 'the plan data is older than ix-issue-data v1.0.253, so From the Archives cannot be set. Reload once it is deployed' };
+    if (!s.dj.ok) return { error: 'its design settings cannot be read, so From the Archives cannot be set' };
+    var o = {}; try { o = String(s.dj.raw || '').trim() ? JSON.parse(s.dj.raw) : {}; } catch (e) { return { error: 'its design settings cannot be read' }; }
+    if (on) o.treatment = ARCH_DJ_ON.treatment; else delete o.treatment;
+    return { set: ['archJson', Object.keys(o).length ? JSON.stringify(o) : ''] };
+  }
+
+  // ── the stamp (R15, R23): drawn here in the title's fonts, stored in Uploadcare, recorded on TITLES-ADMIN ──
+  function ensureStamp(){
+    var f = ARCH.facts; if (!f || !f.stamp || f.stamp.current || ARCH.stamp === 'busy' || ARCH.stamp === 'done' || ARCH.stamp === 'bad') return;
+    var p = f.stamp.parts || {}, up = f.upload || null;
+    ARCH.stampWhy = '';
+    if (!p.abbr) { ARCH.stampWhy = ARCH_W.noAbbr; renderShelf(); return; }
+    if (!p.color) { ARCH.stampWhy = ARCH_W.noColor; renderShelf(); return; }
+    if (!up || !up.publicKey || !up.base) { ARCH.stampWhy = 'The stamp cannot be stored: ' + ((up && up.missing && up.missing.join(', ')) || 'the upload settings were not answered (ix-issue-data v1.0.253)') + '.'; renderShelf(); return; }
+    if (!contentUrl()) { ARCH.stampWhy = 'The stamp cannot be recorded: this page has no PP_WEBHOOKS.content address (ix-content).'; renderShelf(); return; }
+    var fp = f.stamp.fp, ta = titleAdminId();
+    ARCH.stamp = 'busy'; renderShelf();
+    drawStamp(p).then(function(blob){
+      var fd = new FormData();
+      fd.append('UPLOADCARE_PUB_KEY', up.publicKey); fd.append('UPLOADCARE_STORE', '1');
+      fd.append('file', blob, 'archive-stamp-' + String(p.abbr).toLowerCase().replace(/[^a-z0-9]+/g, '') + '-' + fp + '.png');
+      return fetch('https://upload.uploadcare.com/base/', { method:'POST', body: fd, ixLabel:'Uploadcare' })
+        .then(function(r){ if (!r.ok) throw new Error('Uploadcare answered HTTP ' + r.status); return r.json(); });
+    }).then(function(j){
+      if (!j || !j.file) throw new Error('Uploadcare gave no file id');
+      var link = String(up.base).replace(/\/?$/, '/') + j.file + '/';
+      return memberToken().then(function(tok){
+        return fetch(contentUrl() + '/titles-admin/archive-stamp', { method:'POST', credentials:'omit', ixLabel:'Archives stamp',
+          headers:{ 'Authorization':'Bearer ' + tok, 'Content-Type':'application/json' },
+          body: JSON.stringify({ taId: ta, file: link, fp: fp }) });
+      }).then(function(r){ return r.json().catch(function(){ return null; }).then(function(b){ return { status: r.status, body: b }; }); });
+    }).then(function(a){
+      var b = a.body || {};
+      if (a.status !== 200 || !b.ok || !b.stamp || b.stamp.fp !== fp) throw new Error((b && b.error) || ('ix-content answered HTTP ' + a.status));
+      ARCH.stamp = 'done'; ARCH.stampWhy = '';
+      loadArchFacts(true);
+    }).catch(function(e){
+      ARCH.stamp = 'bad'; ARCH.stampWhy = 'The stamp was not saved: ' + ((e && e.message) || e) + '. Compile stops on an archive story until it is. Refresh to try again.';
+      renderShelf();
+    });
+  }
+  // the title's font from Google Fonts, at the first weight it has of the ones asked (HC-P-FTA-13)
+  function stampFont(family, weights){
+    var fam = String(family || '').replace(/['"]/g, '').trim();
+    if (!fam) return Promise.resolve({ family: 'sans-serif', weight: weights[0], ok: false });
+    var plus = encodeURIComponent(fam).replace(/%20/g, '+');
+    return weights.reduce(function(ch, w){
+      return ch.then(function(got){
+        if (got) return got;
+        return fetch(ARCH_FONTS + plus + ':wght@' + w + '&display=block').then(function(r){
+          if (!r.ok) return null;
+          return r.text().then(function(css){
+            var st = document.createElement('style'); st.setAttribute('data-ipp-stamp-font', fam + ' ' + w); st.textContent = css; document.head.appendChild(st);
+            return document.fonts.load(w + ' 40px "' + fam + '"').then(function(){ return document.fonts.check(w + ' 40px "' + fam + '"') ? { family: fam, weight: w, ok: true } : null; });
+          });
+        }, function(){ return null; });
+      });
+    }, Promise.resolve(null)).then(function(got){
+      if (!got) throw new Error('the font “' + fam + '” could not be read from Google Fonts, so the stamp would not be in the title’s own type');
+      return got;
+    });
+  }
+  // HC-P-FTA-12: the drawing "v1" (ix-issue-data FTA.stampDrawing), 128 units drawn at 512 px, the same shapes as the web stamp
+  function drawStamp(p){
+    return Promise.all([stampFont(p.fontDisplay, [700, 800, 600, 900, 400]), stampFont(p.fontUi, [800, 700, 900, 600, 400])]).then(function(ff){
+      var D = ff[0], U = ff[1], col = String(p.color);
+      var cv = document.createElement('canvas'); cv.width = 512; cv.height = 512;
+      var c = cv.getContext('2d'); if (!c) throw new Error('this browser cannot draw');
+      c.scale(4, 4); c.translate(64, 64); c.rotate(-11 * Math.PI / 180); c.translate(-64, -64);
+      c.fillStyle = '#fff'; c.beginPath(); c.arc(64, 64, 62, 0, Math.PI * 2); c.fill();
+      c.strokeStyle = col; c.lineWidth = 5; c.setLineDash([2.2, 2.6]); c.beginPath(); c.arc(64, 64, 60, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
+      c.lineWidth = 1.6; c.beginPath(); c.arc(64, 64, 55, 0, Math.PI * 2); c.stroke(); c.beginPath(); c.arc(64, 64, 33, 0, Math.PI * 2); c.stroke();
+      c.fillStyle = col;
+      // the ring words, round the 43-unit circle from nine o'clock over the top, spread to 266 units
+      c.font = U.weight + ' 8.6px "' + U.family + '"'; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+      var chars = Array.from(String(p.ring || '')), widths = chars.map(function(ch){ return c.measureText(ch).width; });
+      var total = widths.reduce(function(a, b){ return a + b; }, 0), gap = chars.length ? (266 - total) / chars.length : 0, at = 0;
+      chars.forEach(function(ch, i){
+        var mid = at + widths[i] / 2, phi = Math.PI + mid / 43;
+        c.save(); c.translate(64 + 43 * Math.cos(phi), 64 + 43 * Math.sin(phi)); c.rotate(phi + Math.PI / 2); c.fillText(ch, 0, 0); c.restore();
+        at += widths[i] + gap;
+      });
+      c.font = D.weight + ' 21px "' + D.family + '"'; c.fillText(String(p.abbr || ''), 64, 62);
+      c.lineWidth = 1.2; c.beginPath(); c.moveTo(44, 69); c.lineTo(84, 69); c.stroke();
+      c.font = U.weight + ' 7.5px "' + U.family + '"';
+      var bc = Array.from(String(p.bottom || '')), bw = bc.map(function(ch){ return c.measureText(ch).width; });
+      var bt = bw.reduce(function(a, b){ return a + b; }, 0) + 1.4 * Math.max(0, bc.length - 1), bx = 64 - bt / 2;
+      c.textAlign = 'left'; bc.forEach(function(ch, i){ c.fillText(ch, bx, 80); bx += bw[i] + 1.4; });
+      return new Promise(function(res, rej){ cv.toBlob(function(b){ if (b) res(b); else rej(new Error('the stamp picture could not be made')); }, 'image/png'); });
+    });
   }
 
   // ── the panel (R4) ───────────────────────────────────────
@@ -3167,7 +3541,7 @@
     var card = IPP.q('.ipp-shelf-card'); if (!card) return;
     var h = card.querySelector('.ipp-al-title'), hint = card.querySelector('.ipp-shelf-hint'), q = byId('ipp_shelfQ');
     if (!SHELF_ART) SHELF_ART = { title: h ? h.textContent : 'Articles', hint: hint ? hint.textContent : '', search: q ? q.getAttribute('placeholder') : '' };
-    var w = s ? (LIST_SHELF[s.assetType] || { title:'Items', hint:'', search:'Search' }) : SHELF_ART;
+    var w = s ? (LIST_SHELF[s.assetType] || { title:'Items', hint:'', search:'Search' }) : (archTab() ? { title: SHELF_ART.title, hint: ARCH_W.hint, search: ARCH_W.search } : SHELF_ART);   // v1.88
     if (h && h.textContent !== w.title) h.textContent = w.title;
     if (hint && hint.textContent !== w.hint) hint.textContent = w.hint;
     if (q && q.getAttribute('placeholder') !== w.search) { q.setAttribute('placeholder', w.search); q.setAttribute('aria-label', w.search); }
@@ -3417,7 +3791,8 @@
   // the value Webflow stored, compared with what was sent (TOAST-TRUTH)
   function normV(v){ if (v === false || v == null || v === '') return ''; if (Array.isArray(v)) return v.slice().sort().join(','); return String(v).trim(); }
   var CHECK_WORD = { article:'the article', allocation:'the print item', note:'the note', design:'the design', designJson:'the list',
-                     listDone:'the Done tick', approval:'the answer to the clone', type:'the type', slotKey:'the slot key', position:'the position' };   // HC-P-PK77-3
+                     listDone:'the Done tick', approval:'the answer to the clone', type:'the type', slotKey:'the slot key', position:'the position',
+                     archJson:'the From the Archives setting' };   // HC-P-PK77-3; archJson v1.88
 
   // v1.69 — answers to a clone are worked out against the plan as it is NOW: read it fresh first.
   function saveBoard(){
@@ -3448,7 +3823,8 @@
     var SL = { plan: bfSlug('plan'), name: bfSlug('name'), slotKey: bfSlug('slotKey'), position: bfSlug('position'), type: bfSlug('type'),
                assetType: bfSlug('assetType'), design: bfSlug('design'), designJson: bfSlug('designJson'), allocation: bfSlug('allocation'),
                note: bfSlug('note'), listDone: bfSlug('listDone'), approval: approvalField(),
-               article: (articleField && articleField !== 'list') ? articleField : '' };
+               article: (articleField && articleField !== 'list') ? articleField : '',
+               archJson: bfSlug('designJson') };   // v1.88: an article slot's design-json, for the archive treatment
     var hasType = function(label){ return !!(wi.blockType || {})[label]; };
 
     // v1.50 — notes: typed, deleted, cleared under a fill (RT-7a), moved (copied to other plans, then cleared here)
@@ -3521,6 +3897,7 @@
       if (bt) sets.push(['type', bt]);
       if (a.designId) sets.push(['design', a.designId]);   // v1.31
       if (f) sets.push(['article', f.asset.id]); else if (h) sets.push(['allocation', h.allocId]);   // v1.23
+      if (f && f.archive) sets.push(['archJson', JSON.stringify(ARCH_DJ_ON)]);                      // v1.88
       creates.push({ key:a.key, row:a.key, create:true, fill:f || null, hold:(!f && h) ? h : null, op:{ position:a.position, slotKey:sk, assetId: f ? f.asset.id : (h ? h.allocId : sk) }, sets:sets });
     });
     if (Object.keys(addFails).length) {
@@ -3528,9 +3905,13 @@
       redraw(); say('Can\u2019t save: ' + Object.keys(addFails).map(function(k){ return slotName(k) + ' (' + addFails[k] + ')'; }).join('; ') + '. Nothing was sent.', 'err'); return;
     }
     if (!SL.article && Object.keys(P.fills).some(function(k){ return !addByKey(k); })) { say('Can\u2019t save: the plan data does not say which field holds an article. Nothing was sent.', 'err'); return; }
+    var archErr = '';
     Object.keys(P.fills).forEach(function(k){
       if (addByKey(k)) return;
-      fills.push({ key:k, row:k, fill:P.fills[k], op:{ assetId:P.fills[k].asset.id }, sets:[['article', P.fills[k].asset.id]] });
+      var fsets = [['article', P.fills[k].asset.id]], aj = archWrite(slotById(k), !!P.fills[k].archive);   // v1.88
+      if (aj.error) { archErr = slotName(k) + ': ' + aj.error; return; }
+      if (aj.set) fsets.push(aj.set);
+      fills.push({ key:k, row:k, fill:P.fills[k], op:{ assetId:P.fills[k].asset.id }, sets:fsets });
     });
     Object.keys(P.holds).forEach(function(k){   // v1.23: a print item into a saved tile
       if (addByKey(k)) return;
@@ -3538,9 +3919,15 @@
     });
     Object.keys(P.clears).forEach(function(k){   // v1.23: emptying a tile clears its article, its print item, or both
       var s2 = slotById(k);
-      if (!s2 || s2.asset) clears.push({ key:k, slotKey:k, row:k, op:{}, sets:[['article', null]] });
+      if (!s2 || s2.asset) {
+        var csets = [['article', null]], cj = archWrite(s2, false);   // v1.88: an emptied archive slot loses the treatment
+        if (cj.error) { archErr = slotName(k) + ': ' + cj.error; return; }
+        if (cj.set) csets.push(cj.set);
+        clears.push({ key:k, slotKey:k, row:k, op:{}, sets:csets });
+      }
       if (s2 && s2.allocation) clears.push({ key:'hc:' + k, slotKey:k, row:k, held:true, op:{}, sets:[['allocation', '']] });
     });
+    if (archErr) { say('Can\u2019t save: ' + archErr + '. Nothing was sent.', 'err'); return; }
     // a move empties the old slot; sent after every other row of this plan, so a refused fill stops it
     fills.concat(creates).forEach(function(it){
       var f = it.fill; if (!f || !f.srcSlot) return;
@@ -4011,6 +4398,7 @@
     card.addEventListener('click', function(e){
       var rb = e.target.closest('[data-ipp-al-reload]');
       if (rb) { refreshAll(rb); return; }
+      if (archClick(e)) return;                                   // v1.88: tabs, Take off, Undo, Put back, archive picks
       var ut = e.target.closest('[data-ipp-untarget]');
       if (ut) { disarm(); return; }   // v1.79
       if (LOCKED || P.saving) return;   // v1.23: a locked plan shows, it does not change
@@ -4029,11 +4417,13 @@
       if (e.key !== 'Enter' && e.key !== ' ') return;
       var lk = e.target.closest && e.target.closest('[data-ipp-list-pick]');   // v1.59
       if (lk) { e.preventDefault(); lk.click(); return; }
+      var ak = e.target.closest && e.target.closest('[data-ipp-arch-pick]');   // v1.88
+      if (ak) { e.preventDefault(); ak.click(); return; }
       var pk = e.target.closest && e.target.closest('[data-ipp-shelf-pick]'); if (!pk) return;
       e.preventDefault(); pickForTarget(AVAIL_BY_ID[pk.getAttribute('data-ipp-shelf-pick')]);
     });
     card.addEventListener('input', function(e){
-      if (e.target.matches('#ipp_shelfQ')) { SHELF.q = e.target.value; renderShelf(); }
+      if (e.target.matches('#ipp_shelfQ')) { SHELF.q = e.target.value; ARCH.just = ''; renderShelf(); }
     });
   }
 
@@ -4190,6 +4580,7 @@
     var d = (e && e.detail) || {};
     if (d.ok) {
       BOARD = d.data;
+      archOnBoard();                                              // v1.88
       setTimeout(cfpResult, 0);   // v1.30
       loadSectionTypes();                                         // v1.32: Section types
       if (!AVAIL.items && !AVAIL.loading) loadAvail(false);       // v1.32: the articles' own types

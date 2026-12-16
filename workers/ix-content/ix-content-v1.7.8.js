@@ -1,3 +1,20 @@
+// ix-content-v1.7.8.js
+//
+// v1.7.8 (15 Dec 2026, From the Archives S2 · Build, step 4) — THE TWO WRITES THE ARCHIVES SHELF NEEDS. Scoping v0.2 R15,
+//   R20, R21. Both staff only (permission archives.write), both write Webflow, publish, and read back (TOAST-TRUTH).
+//     POST /titles-admin/archive-stamp { taId, file, fp }   { ok, taId, stamp: { file, fp, at, by }, published }
+//          The title's From the Archives stamp picture, drawn in the browser by the Editorial Picker in the title's own
+//          fonts, uploaded to Uploadcare, then recorded here in TITLES-ADMIN design-json under "archiveStamp" with the
+//          fingerprint ix-issue-data /archive-facts handed out. Every other design-json key is kept as it was.
+//          file must be an Uploadcare link (ucarecd.net or ucarecdn.com); fp is 8 hex characters.
+//     POST /articles/reuse { articleId, notForReuse: true | false }   { ok, articleId, notForReuse, published }
+//          The Archives shelf's take-off and put-back (R20): the ARTICLES Switch "Not for reuse". The story stays on the
+//          site and in the archives; only the newsletter's Archives shelf leaves it out.
+//          The ARTICLES collection is found among the site's collections by its slug (FTA_ARTICLES_SLUGS); exactly one
+//          must match, or nothing is written and the answer names what was found.
+//   HARDCODING (provisional, From the Archives S2): HC-P-FTA-7 the slugs not-for-reuse (ARTICLES) and design-json /
+//   archiveStamp (TITLES-ADMIN); HC-P-FTA-8 the ARTICLES collection slugs looked for; HC-P-FTA-9 permission archives.write.
+//
 // ix-content-v1.7.7.js
 //
 // v1.7.7 (12 Dec 2026, Newsletter Manager S1) — AN AD COMES OFF EVERY NEWSLETTER BLOCK BEFORE IT IS DELETED. Found by Jeff
@@ -499,7 +516,7 @@
 //   (HOME_TABLES, code: a table name is how code reaches D1); HC-P-CH3-2 batch size cap 50 ops (BATCH_MAX);
 //   HC-P-CH3-3 burst 429 wait cap 20 s (DEFAULTS.burst). Field slugs and create defaults live in KV, not code.
 
-const VERSION = '1.7.7';
+const VERSION = '1.7.8';
 const WF = 'https://api.webflow.com/v2';                         // HC-P-CH1-8
 const PAGE = 100;                                                // HC-P-CH1-8 · Webflow lists at most 100 a request
 const KV_KEYS = {                                                // HC-P-CH1-7
@@ -561,6 +578,8 @@ export default {
       if (p === '/titles-admin/send-audience' && m === 'GET') return json(await audienceGet(request, env, url), 200, cors);   // v1.7.6
       if (p === '/titles-admin/send-audience' && m === 'POST') return json(await audiencePost(request, env), 200, cors);      // v1.7.6
       if (p === '/titles-admin/print-plan/remove' && m === 'POST') return json(await printPlanRemove(request, env), 200, cors);   // v1.7.2
+      if (p === '/titles-admin/archive-stamp' && m === 'POST') return json(await archiveStampPost(request, env), 200, cors);   // v1.7.8
+      if (p === '/articles/reuse' && m === 'POST') return json(await articleReusePost(request, env), 200, cors);              // v1.7.8
       if (p === '/drafts' && m === 'GET') return json(await draftsGet(request, env, url), 200, cors);                  // v1.7.0
       if (p === '/drafts/one' && m === 'GET') return json(await draftOneGet(request, env, url), 200, cors);            // v1.7.0
       if (p === '/drafts/save' && m === 'POST') { const o = await draftsSave(request, env); return json(o, o.ok ? 200 : 207, cors); }   // v1.7.0
@@ -692,6 +711,7 @@ const RULES = {                                                  // HC-P-CH1-9 �
   'drafts.write': (who /*, row */) => who.staff,
   'sections.read': (who /*, row */) => who.staff,                // v1.7.3 how a section's page is read (HC-P-A6-2)
   'sections.write': (who /*, row */) => who.staff,
+  'archives.write': (who /*, row */) => who.staff,               // v1.7.8 From the Archives stamp and take-off (HC-P-FTA-9)
 };
 
 // Who is calling (one ix-members call), then each action is judged by allowed() without asking again.
@@ -3745,6 +3765,71 @@ async function audiencePost(request, env) {
   const same = got && JSON.stringify(got.all) === JSON.stringify(all) && JSON.stringify(got.editions) === JSON.stringify(editions);
   if (!same) throw httpErr(502, 'Webflow did not keep the send area (it reads back different). Check that TITLES-ADMIN has the Plain text field ' + AUD_FIELD + '.');
   return { ok: true, taId, audience: got, published, warnings, meta: { version: VERSION, webflow: pacer.meta() } };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────────────────
+// v1.7.8 · FROM THE ARCHIVES: the title's stamp picture and the shelf's take-off (scoping v0.2 R15, R20, R21)
+// ─────────────────────────────────────────────────────────────────────────────────────────
+const FTA_TA_DJ = 'design-json', FTA_STAMP_KEY = 'archiveStamp';          // HC-P-FTA-7
+const FTA_NOT_FOR_REUSE = 'not-for-reuse';                                  // HC-P-FTA-7
+const FTA_ARTICLES_SLUGS = ['articles', 'articles-blog-posts'];             // HC-P-FTA-8
+const FTA_UC = /^https:\/\/([a-z0-9-]+\.)?(ucarecd\.net|ucarecdn\.com)\/[0-9a-f-]{36}\/?$/i;
+function ftaDJ(raw) {
+  if (raw && typeof raw === 'object') return raw;
+  const s = String(raw == null ? '' : raw).trim(); if (!s) return {};
+  try { const o = JSON.parse(s); return o && typeof o === 'object' && !Array.isArray(o) ? o : null; } catch (_) { return null; }
+}
+async function archiveStampPost(request, env) {
+  const who = await aiGate(request, env, 'archives.write');
+  const b = await request.json().catch(() => null);
+  if (!b) throw httpErr(400, 'Send JSON: { taId, file, fp }.');
+  const taId = String(b.taId || ''), file = String(b.file || '').trim(), fp = String(b.fp || '').trim().toLowerCase();
+  if (!ID24.test(taId)) throw httpErr(400, 'taId (a TITLES-ADMIN id) is required.');
+  if (!FTA_UC.test(file)) throw httpErr(400, 'file must be the stamp picture\'s Uploadcare link (https://<host>.ucarecd.net/<uuid>/).');
+  if (!/^[0-9a-f]{8}$/.test(fp)) throw httpErr(400, 'fp must be the 8-character fingerprint from ix-issue-data /archive-facts.');
+  const cfg = await loadConfig(env), cid = cfg.s && cfg.s.tenancy && cfg.s.tenancy.titlesAdmin;
+  if (!ID24.test(cid || '')) throw httpErr(500, KV_KEYS.settings + '.tenancy.titlesAdmin is missing.');
+  const pacer = new Pacer(env, cfg.s, { burst: true, maxCalls: 8 });
+  const cur = await pacer.call('/collections/' + cid + '/items/' + taId);
+  if (!cur.data) throw httpErr(404, 'No TITLES-ADMIN item ' + taId + '.');
+  const dj = ftaDJ((cur.data.fieldData || {})[FTA_TA_DJ]);
+  if (!dj) throw httpErr(409, 'This title\'s design-json is not valid JSON, so nothing was written. Fix it on TITLES-ADMIN first.');
+  const stamp = { file: file.replace(/\/?$/, '/'), fp, at: new Date().toISOString(), by: (who && who.email) || null };
+  dj[FTA_STAMP_KEY] = stamp;
+  await pacer.call('/collections/' + cid + '/items/' + taId, { method: 'PATCH', body: { fieldData: { [FTA_TA_DJ]: JSON.stringify(dj) } } });
+  let published = true, warning;
+  try { await publishItems(pacer, cid, [taId]); } catch (e) { published = false; warning = 'Saved, but Webflow did not publish it yet (' + ((e && e.message) || e) + ').'; }
+  const back = await pacer.call('/collections/' + cid + '/items/' + taId);
+  const got = (ftaDJ(((back.data || {}).fieldData || {})[FTA_TA_DJ]) || {})[FTA_STAMP_KEY] || {};
+  if (got.file !== stamp.file || got.fp !== fp) throw httpErr(502, 'Webflow did not keep the archive stamp (it reads back different). Check TITLES-ADMIN ' + FTA_TA_DJ + '.');
+  return { ok: true, taId, stamp: got, published, warning, meta: { version: VERSION, webflow: pacer.meta() } };
+}
+async function articleReusePost(request, env) {
+  await aiGate(request, env, 'archives.write');
+  const b = await request.json().catch(() => null);
+  if (!b) throw httpErr(400, 'Send JSON: { articleId, notForReuse: true | false }.');
+  const articleId = String(b.articleId || '');
+  if (!ID24.test(articleId)) throw httpErr(400, 'articleId (an ARTICLES id) is required.');
+  if (typeof b.notForReuse !== 'boolean') throw httpErr(400, 'notForReuse must be true (take it off the Archives shelf) or false (put it back).');
+  const cfg = await loadConfig(env);
+  const pacer = new Pacer(env, cfg.s, { burst: true, maxCalls: 8 });
+  const cols = (await siteCollections(pacer, cfg.s.siteId)).filter(c => FTA_ARTICLES_SLUGS.includes(String(c.slug || '').toLowerCase()));
+  if (cols.length !== 1) throw httpErr(500, 'Could not tell which collection is ARTICLES: ' + (cols.length ? cols.map(c => c.slug).join(', ') + ' all match' : 'none of ' + FTA_ARTICLES_SLUGS.join(', ') + ' is a collection slug on this site') + '. Nothing was written.');
+  const cid = cols[0].id;
+  const cur = await pacer.call('/collections/' + cid + '/items/' + articleId);
+  if (!cur.data) throw httpErr(404, 'No ARTICLES item ' + articleId + '.');
+  if (!(FTA_NOT_FOR_REUSE in (cur.data.fieldData || {})) && b.notForReuse === false) {
+    return { ok: true, articleId, notForReuse: false, published: true, unchanged: true, meta: { version: VERSION, webflow: pacer.meta() } };
+  }
+  await pacer.call('/collections/' + cid + '/items/' + articleId, { method: 'PATCH', body: { fieldData: { [FTA_NOT_FOR_REUSE]: b.notForReuse } } });
+  let published = true, warning;
+  if (!cur.data.isDraft) {
+    try { await publishItems(pacer, cid, [articleId]); } catch (e) { published = false; warning = 'Saved, but Webflow did not publish it yet (' + ((e && e.message) || e) + ').'; }
+  }
+  const back = await pacer.call('/collections/' + cid + '/items/' + articleId);
+  const got = !!(((back.data || {}).fieldData || {})[FTA_NOT_FOR_REUSE]);
+  if (got !== b.notForReuse) throw httpErr(502, 'Webflow did not keep "Not for reuse" (it reads back ' + (got ? 'on' : 'off') + '). Check that ARTICLES has the Switch field ' + FTA_NOT_FOR_REUSE + '.');
+  return { ok: true, articleId, notForReuse: got, published, warning, meta: { version: VERSION, webflow: pacer.meta() } };
 }
 
 // v1.7.2 · take issues off the schedule (Print Issues offers it only on blank ones)

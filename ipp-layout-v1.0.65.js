@@ -1,4 +1,14 @@
-/* ipp-layout-v1.0.63.js */
+/* ipp-layout-v1.0.65.js */
+/* v1.0.65 (15 Dec 2026, From the Archives S2, after Tests 1 to 4): an archive tile's small picture in the block list is
+   black and white, as the issue will show it (.ipp-ly-artimg.is-arch). Nothing else. Pairs ipp-layout-v1.0.30.css. */
+/* v1.0.64 (15 Dec 2026, From the Archives S2 · Build, step 4): THE FROM THE ARCHIVES SWITCH ON AN FA OR TS TILE. Scoping
+   v0.2 R2, R9. An open FA or TS tile holding an article has a box "From the Archives" (same look as Pin in place). Ticking
+   or unticking it makes the tile pending (gold border, Cancel, counted in Save); Save writes the block's design-json with
+   "treatment": "archives" set or cleared, keeping every other key (ix-issue-data v1.0.253 slots[].archive and dj), and the
+   fresh read decides (TOAST-TRUTH). An archive tile shows the tag "From the Archives" in place of the sponsor tag, since an
+   archive story carries no franchise, sponsor or paid parts (R3, R11). The Editorial Picker sets the same thing when a story
+   is picked from its From the Archives tab (ipp-picker v1.88). Pairs ipp-layout-v1.0.29.css.
+   HARDCODING (provisional, From the Archives S2): HC-P-FTA-11 the FA and TS labels (LY_ARCH_TYPES); HC-P-FTA-10 the words. */
 /* v1.0.63 (13 Nov 2026, Content Home S6, after Test 3): PLAIN WORDS WHEN A SAVE MEETS ANOTHER CHANGE. Jeff's ruling: the
    stale-save message described the mechanism; the user only needs to know what happened and what to do. (1) The toast
    heading is now "Someone else changed this plan" and its text "We added their change and kept yours. Look over the
@@ -894,7 +904,7 @@
    ============================================================ */
 (function () {
   'use strict';
-  var VERSION = '1.0.63', FILE = 'ipp-layout-v1.0.63.js';
+  var VERSION = '1.0.65', FILE = 'ipp-layout-v1.0.65.js';
   var GR = 'GR';                       // HC-P-S12-3
   var AD = 'ad';                       // HC-P-S12-3 / HC-P-S12-5
   var BATCH_URL_CEILING = 7000, BATCH_CHUNK = 20;
@@ -916,6 +926,8 @@
   var NEW_N = 0;
   // ── v1.0.57 · clone confirm ─────────────────────────────────
   var PIN = {};            // v1.0.61: id -> true/false, a pin waiting for Save
+  var ARCHV = {};          // v1.0.64: id -> true/false, a From the Archives switch waiting for Save
+  var LY_ARCH_TYPES = ['FA', 'TS'];   // HC-P-FTA-11 (ix-issue-data FTA.codes)
   var LKEEP = {};          // id -> 1, a copied row kept on Save
   var LY_TOK = ['house', 'block'];                                                 // HC-P-L57-1
   var CF_TAB = { article:'Editorial Picker', ad:'Revenue Picker', sponsor:'Revenue Picker', 'gr-title':'Words', 'gr-short':'Words', 'gr-para':'Words' };
@@ -1204,6 +1216,19 @@
   function pinChanged(id) { return own(PIN, id) && PIN[id] !== savedPin(id); }
   function canPin(id) { var s = ROWS[id]; return !!(s && isBanner(s) && s.asset && !isHouseAd(s) && id !== leadId() && !isNew(id) && pinField()); }
   function setPin(id, on) { if (LOCKED || SAVING) return; if (on === savedPin(id)) delete PIN[id]; else PIN[id] = on; delete FAILS[id]; NOTE = ''; paint(); }
+  // v1.0.64 — From the Archives (block design-json treatment "archives", ix-issue-data v1.0.253 slots[].archive, dj)
+  function savedArch(id) { var s = ROWS[id]; return !!(s && s.archive === true); }
+  function archNow(id) { return own(ARCHV, id) ? ARCHV[id] : savedArch(id); }
+  function archChanged(id) { return own(ARCHV, id) && ARCHV[id] !== savedArch(id); }
+  function archType(id) { return String(CUR.type[id] || (ROWS[id] && ROWS[id].blockType) || '').toUpperCase(); }
+  function canArch(id) { var s = ROWS[id]; return !!(s && isArticle(s) && s.asset && !s.asset.missing && !isNew(id) && s.dj && bfSlug('designJson') && (savedArch(id) || LY_ARCH_TYPES.indexOf(archType(id)) >= 0)); }
+  function setArch(id, on) { if (LOCKED || SAVING) return; if (on === savedArch(id)) delete ARCHV[id]; else ARCHV[id] = on; delete FAILS[id]; NOTE = ''; paint(); }
+  function archJson(s, on) {
+    if (!s || !s.dj || !s.dj.ok) return null;
+    var o = {}; try { o = String(s.dj.raw || '').trim() ? JSON.parse(s.dj.raw) : {}; } catch (e) { return null; }
+    if (on) o.treatment = 'archives'; else delete o.treatment;
+    return Object.keys(o).length ? JSON.stringify(o) : '';
+  }
   // v1.0.61 — a paid story: the article's own Paid Article (slots[].inside kind 'paid')
   function paidOf(s) { var a = (s && s.inside) || []; for (var i = 0; i < a.length; i++) if (a[i] && a[i].kind === 'paid') return a[i]; return null; }
   function editArticle(id) {
@@ -1224,14 +1249,14 @@
   }
   function typeChanged(id) { return (CUR.type[id] || '') !== (ORIG.type[id] || ''); }
   function designChanged(id) { return (CUR.design[id] || '') !== (ORIG.design[id] || ''); }
-  function changed(id) { return pinChanged(id) || !!LKEEP[id] || !!REMOVE[id] || isNew(id) || typeChanged(id) || designChanged(id) || moved(id) || groupChanged(id); }   // v1.0.24: new, group
+  function changed(id) { return pinChanged(id) || archChanged(id) || !!LKEEP[id] || !!REMOVE[id] || isNew(id) || typeChanged(id) || designChanged(id) || moved(id) || groupChanged(id); }   // v1.0.24: new, group
   // v1.0.20 — an edit you made (not just the follow), so Cancel has something to undo
-  function ownEdit(id) { var b = base(id); return pinChanged(id) || !!LKEEP[id] || !!REMOVE[id] || isNew(id) || moved(id) || groupChanged(id) || (CUR.type[id] || '') !== (b.type || '') || (CUR.design[id] || '') !== (b.design || ''); }
+  function ownEdit(id) { var b = base(id); return pinChanged(id) || archChanged(id) || !!LKEEP[id] || !!REMOVE[id] || isNew(id) || moved(id) || groupChanged(id) || (CUR.type[id] || '') !== (b.type || '') || (CUR.design[id] || '') !== (b.design || ''); }
   function changedIds() { return CUR ? CUR.order.filter(changed) : []; }
   // v1.0.47 — changed only by the load-time adjustments (follow, group marks), not by you
   function userEdit(id) {
     if (!LOADED) return true;
-    return pinChanged(id) || !!LKEEP[id] || !!REMOVE[id] || isNew(id) || moved(id) ||
+    return pinChanged(id) || archChanged(id) || !!LKEEP[id] || !!REMOVE[id] || isNew(id) || moved(id) ||
       (CUR.type[id] || '') !== (LOADED.type[id] || '') || (CUR.design[id] || '') !== (LOADED.design[id] || '') ||
       !!wantMarks()[id] !== !!LOADED.marks[id];
   }
@@ -1290,6 +1315,7 @@
     follow();                                                                   // v1.0.20
     Object.keys(REMOVE).forEach(function (id) { if (!own(ROWS, id) || LOCKED) delete REMOVE[id]; });   // v1.0.5
     Object.keys(PIN).forEach(function (id) { if (!own(ROWS, id) || LOCKED || PIN[id] === savedPin(id)) delete PIN[id]; });   // v1.0.61
+    Object.keys(ARCHV).forEach(function (id) { if (!own(ROWS, id) || LOCKED || ARCHV[id] === savedArch(id)) delete ARCHV[id]; });   // v1.0.64
     Object.keys(LKEEP).forEach(function (id) { if (!own(ROWS, id) || LOCKED || !lyOwns(ROWS[id])) delete LKEEP[id]; });   // v1.0.57: answered (here or elsewhere)
     if (!pendCur || !LOADED) LOADED = { type: Object.assign({}, CUR.type), design: Object.assign({}, CUR.design), marks: pendCur ? origMarks() : wantMarks() };   // v1.0.47
     if (SEL && !own(ROWS, SEL)) SEL = '';
@@ -1437,7 +1463,7 @@
     fixGroups(); paint();
   }
   function cancelRow(id) {
-    delete REMOVE[id]; delete LKEEP[id]; delete PIN[id];                        // v1.0.57; PIN v1.0.61
+    delete REMOVE[id]; delete LKEEP[id]; delete PIN[id]; delete ARCHV[id];      // v1.0.57; PIN v1.0.61; ARCHV v1.0.64
     if (isNew(id)) {                                                            // v1.0.24: a pending new block just goes
       delete NEW[id]; delete ROWS[id]; delete CUR.size[id]; delete CUR.type[id]; delete CUR.design[id]; delete FAILS[id]; delete TOUCHED[id];
       CUR.order = CUR.order.filter(function (x) { return x !== id; });
@@ -1456,7 +1482,7 @@
     CUR = { order: ORIG.order.slice(), type: Object.assign({}, ORIG.type), design: Object.assign({}, ORIG.design), size: {} };
     groupsFromMarks(true);                                                      // v1.0.24
     follow();                                                                   // v1.0.20
-    FAILS = {}; TOUCHED = {}; REMOVE = {}; LKEEP = {}; PIN = {}; NOTE = ''; paint();     // LKEEP v1.0.57; PIN v1.0.61
+    FAILS = {}; TOUCHED = {}; REMOVE = {}; LKEEP = {}; PIN = {}; ARCHV = {}; NOTE = ''; paint();     // LKEEP v1.0.57; PIN v1.0.61; ARCHV v1.0.64
   }
 
   // ── v1.0.24 pairs ──────────────────────────────────────────
@@ -1748,7 +1774,8 @@
   // the value Webflow stored, compared with what was sent (TOAST-TRUTH)
   function normV(v) { if (v === false || v == null || v === '') return ''; if (Array.isArray(v)) return v.join(','); return String(v); }
   var WHY = { position: 'did not store the position', type: 'did not store the type', endGroup: 'did not store the group mark',
-              design: 'did not store the design', pin: 'did not store the pin', approval: 'did not store the answer' };   // HC-P-L62-5
+              design: 'did not store the design', pin: 'did not store the pin', approval: 'did not store the answer',
+              archJson: 'did not store From the Archives' };   // HC-P-L62-5; archJson v1.0.64
 
   // ── save ──────────────────────────────────────────────────
   function save() {
@@ -1774,7 +1801,8 @@
 
     // v1.0.62 — every field Layout writes, named by the plan data (ix-issue-data v1.0.179 blockFields, adFields.approval)
     var SL = { plan: bfSlug('plan'), name: bfSlug('name'), slotKey: bfSlug('slotKey'), position: bfSlug('position'), type: bfSlug('type'),
-               assetType: bfSlug('assetType'), endGroup: bfSlug('endGroup'), design: bfSlug('design'), pin: bfSlug('pin'), approval: lyApprovalField() };
+               assetType: bfSlug('assetType'), endGroup: bfSlug('endGroup'), design: bfSlug('design'), pin: bfSlug('pin'), approval: lyApprovalField(),
+               archJson: bfSlug('designJson') };   // v1.0.64
     var used = {};
     function put(f, key, v) { used[key] = 1; if (SL[key]) f[SL[key]] = v; }
 
@@ -1809,6 +1837,17 @@
       }
     });
     Object.keys(PIN).forEach(function (id) { if (own(ROWS, id) && !REMOVE[id] && pinChanged(id)) set(up(id, id), 'pin', !!PIN[id]); });   // v1.0.61
+    var archBad = [];
+    Object.keys(ARCHV).forEach(function (id) {                                                // v1.0.64
+      if (!own(ROWS, id) || REMOVE[id] || !archChanged(id)) return;
+      var j = archJson(ROWS[id], !!ARCHV[id]);
+      if (j == null) { archBad.push(id); return; }
+      set(up(id, id), 'archJson', j);
+    });
+    if (archBad.length) {
+      archBad.forEach(function (id) { FAILS[id] = 'its design settings cannot be read, so From the Archives cannot be set'; });
+      paint(); toast('Can\u2019t save', 'err', plural(archBad.length, ['block has', 'blocks have']) + ' design settings that cannot be read, so From the Archives cannot be set. Nothing was sent.'); return;
+    }
     Object.keys(LKEEP).forEach(function (id) {                                               // v1.0.57: the kept rows' marks
       if (REMOVE[id] || !own(ROWS, id)) return;
       var rest = lyToks(ROWS[id]).filter(function (t) { return LY_TOK.indexOf(t) < 0; });
@@ -1938,6 +1977,11 @@
           if (!own(ROWS, id)) { delete REMOVE[id]; delete FAILS[id]; }
           else FAILS[id] = FAILS[id] || 'the fresh read still shows the block';
         });
+        Object.keys(ARCHV).forEach(function (id) {                                                // v1.0.64: the fresh read decides
+          if (!own(ROWS, id)) { delete ARCHV[id]; return; }
+          if (ARCHV[id] === savedArch(id)) { delete ARCHV[id]; delete FAILS[id]; }
+          else FAILS[id] = FAILS[id] || 'the fresh read shows the old From the Archives setting';
+        });
         Object.keys(PIN).forEach(function (id) {                                                  // v1.0.61: the fresh read decides
           if (!own(ROWS, id)) { delete PIN[id]; return; }
           if (PIN[id] === savedPin(id)) { delete PIN[id]; delete FAILS[id]; }
@@ -1980,7 +2024,7 @@
              'Around Town is a pair: its tile and its end tile, with the blocks between as the group. Drag the end to grow or shrink it; drag the opener and the group moves with it. Only articles, ads, dividers and spacers sit inside. The Add row under the stack adds the kinds neither the Picker nor Revenue offers (Around Town, Divider, Spacer); a new block is created on Save, this edition only.',
       heading: 'Writes through',   // v1.0.63 (ix-info v1.0.2)
       scenarios: [{ name: 'ix-content \u00b7 POST /nl-blocks/batch', note: 'one Save, one batch (v1.0.62): create (Add row), update (position, block type, group mark, design, Pin in place, clone Keep), delete (Remove), every row with its version; refused whole when a row changed since it was read, or when the issue is sent, released or held (PP_WEBHOOKS.content)' }],
-      companions: 'ipp-layout-v1.0.28.css \u00b7 ipp-shell v1.48 \u00b7 pathways: ix-issue-data v1.0.179 /plan-board (rows with versions, blockFields, catalog, designChoices, holds) and /preview (422 = held); ix-content v1.2.1 /nl-blocks/batch (writes, Webflow first, then D1) \u00b7 newsletter-render v1.20.0 (block markers, x_endGroup, section skin on email)'
+      companions: 'ipp-layout-v1.0.30.css \u00b7 ipp-shell v1.48 \u00b7 pathways: ix-issue-data v1.0.179 /plan-board (rows with versions, blockFields, catalog, designChoices, holds) and /preview (422 = held); ix-content v1.2.1 /nl-blocks/batch (writes, Webflow first, then D1) \u00b7 newsletter-render v1.20.0 (block markers, x_endGroup, section skin on email)'
     });
   }
   var GRIP = '<svg width="9" height="12" viewBox="0 0 14 18" fill="currentColor" aria-hidden="true"><circle cx="4" cy="3" r="1.7"/><circle cx="10" cy="3" r="1.7"/><circle cx="4" cy="9" r="1.7"/><circle cx="10" cy="9" r="1.7"/><circle cx="4" cy="15" r="1.7"/><circle cx="10" cy="15" r="1.7"/></svg>';
@@ -2047,6 +2091,7 @@
   function tagHtml(s) {
     if (s && isBanner(s) && pinNow(s.id)) return '<span class="ipp-ly-tag is-pin" title="Stays in this spot on the web; the other banners rotate around it">Pinned</span>';   // v1.0.61
     if (!isArticle(s) || !s.asset) return '';
+    if (archNow(s.id)) return '<span class="ipp-ly-tag is-arch" title="Runs as From the Archives: no franchise, sponsor or paid parts">From the Archives</span>';   // v1.0.64
     var pd = paidOf(s);                                                                                                  // v1.0.61
     if (pd) return '<span class="ipp-ly-tag is-paid" title="Paid Article is on for this article. Change it on the article.">Paid story' + (pd.customer ? ' \u00b7 ' + esc(pd.customer) : '') + '</span>';
     return s.sponsor && s.sponsor.name ? '<span class="ipp-ly-tag is-sp" title="Section sponsor, set on Revenue">Sponsored \u00b7 ' + esc(s.sponsor.name) + '</span>'
@@ -2123,7 +2168,7 @@
       '<span class="ipp-ly-pos" title="' + (nu ? 'Not saved yet' : 'Saved position ' + esc(posText(ORIG.pos[id]))) + '">' + (i + 1) + '</span>' +
       '<button type="button" class="ipp-ly-main" data-ly-sel="' + id + '" aria-expanded="' + open + '">' +
         (isBanner(s) && s.asset && s.asset.thumb ? '<img class="ipp-ly-thumb" src="' + esc(s.asset.thumb) + '" alt="" loading="lazy">' : '') +   // v1.0.36
-        (art ? (s.asset && s.asset.thumb ? '<img class="ipp-ly-artimg" src="' + esc(s.asset.thumb) + '" alt="" loading="lazy">' : '<span class="ipp-ly-artimg is-none" aria-hidden="true"></span>') +   // v1.0.62
+        (art ? (s.asset && s.asset.thumb ? '<img class="ipp-ly-artimg' + (archNow(s.id) ? ' is-arch' : '') + '" src="' + esc(s.asset.thumb) + '" alt="" loading="lazy">' : '<span class="ipp-ly-artimg is-none" aria-hidden="true"></span>') +   // v1.0.62
           '<span class="ipp-ly-artcol">' + (sub ? '<span class="ipp-ly-s' + (bad ? ' is-bad' : '') + '" title="' + esc(sub) + '">' + esc(sub) + '</span>' : '') +
           '<span class="ipp-ly-t' + kindCls(s) + (rowTitleEmpty(s) ? ' is-empty' : '') + '">' + esc(tileName(s)) + '</span></span>'
         : '<span class="ipp-ly-t' + kindCls(s) + (rowTitleEmpty(s) ? ' is-empty' : '') + '">' + esc(tileName(s)) + '</span>' +
@@ -2217,7 +2262,9 @@
           (s.sponsor && s.sponsor.name ? line('Sponsor', esc(s.sponsor.name) + ' (set on Revenue)') : '') +
           (paidOf(s) ? line('Paid', paidLine(paidOf(s))) : '') +                                                        // v1.0.61
           (inside.filter(function (x) { return x.kind !== 'paid'; }).length ? line('Inside', esc(inside.filter(function (x) { return x.kind !== 'paid'; }).map(insideText).join('  \u00b7  '))) : '') +
-          '</dl>'
+          '</dl>' +
+          (canArch(id) ? '<label class="ipp-ly-pin ipp-ly-arch' + (archChanged(id) ? ' ipp-dirty' : '') + '"><input type="checkbox" data-ly-arch="' + id + '"' + (archNow(id) ? ' checked' : '') + off + '> <span>From the Archives</span>' +
+            '<span class="ipp-ly-pinh">An older story brought back: black and white picture, the title\u2019s stamp and where it first ran. No franchise, sponsor or paid parts.</span></label>' : '')   // v1.0.64
         : '<p class="ipp-ly-msg">No article is placed here yet. Place one on the Picker.</p>';
     } else if (isGreeting(s) && !grHas(s)) {
       h += '<p class="ipp-ly-msg">The greeting is written on the Words tab.</p>';   // v1.0.41: HC-P-L41-1; v1.0.42 wording; v1.0.43 Words
@@ -2595,6 +2642,7 @@
     c.addEventListener('change', function (e) {                                           // v1.0.10: type and design on the tile
       var t = e.target;
       if (t.hasAttribute('data-ly-pin')) { setPin(t.getAttribute('data-ly-pin'), !!t.checked); return; }   // v1.0.61
+      if (t.hasAttribute('data-ly-arch')) { setArch(t.getAttribute('data-ly-arch'), !!t.checked); return; }   // v1.0.64
       if (t.hasAttribute('data-ly-tsel')) setType(t.getAttribute('data-ly-tsel'), t.value);
       else if (t.hasAttribute('data-ly-dsel') && t.value) setDesign(t.getAttribute('data-ly-dsel'), t.value);
     });

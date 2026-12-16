@@ -1,4 +1,8 @@
-/* ipp-picker-markup-v1.20.js */
+/* ipp-picker-markup-v1.21.js */
+/* v1.21 (15 Dec 2026, From the Archives S2 · Build, step 4): THE SHELF'S TWO TABS. Pairs ipp-picker-v1.88.js and
+   ipp-picker-v1.44.css. IPP_PICKER_SHELF_MARKUP gains a tab row under the head: "Articles" and "From the Archives", each
+   with a count the picker fills ([data-ipp-shelf-tab], [data-ipp-shelf-tabn]). Nothing else changes.
+   HARDCODING: HC-P-FTA-10 the tab words. */
 /* ============================================================
    ipp-picker-markup-v1.20.js — Picker markup strings
    CHANGELOG
@@ -215,6 +219,10 @@ window.IPP_PICKER_SHELF_MARKUP = `
     </span>
   </div>
   <div class="ipp-al-subtitle"><span class="ipp-al-info" data-ipp-al-info></span></div>
+  <div class="ipp-shelf-tabs" role="tablist" aria-label="What the shelf shows">
+    <button type="button" class="ipp-shelf-tab is-on" role="tab" aria-selected="true" data-ipp-shelf-tab="articles">Articles <span class="ipp-shelf-tabn" data-ipp-shelf-tabn="articles"></span></button>
+    <button type="button" class="ipp-shelf-tab" role="tab" aria-selected="false" data-ipp-shelf-tab="archives">From the Archives <span class="ipp-shelf-tabn" data-ipp-shelf-tabn="archives"></span></button>
+  </div>
   <div class="ipp-shelf-target" id="ipp_shelfTarget" role="status" hidden></div>
   <div class="ipp-shelf-hint">Click an empty slot, then pick an article here.</div>
   <input type="search" class="ipp-al-search ipp-shelf-q" id="ipp_shelfQ" placeholder="Search this title’s articles" aria-label="Search articles" autocomplete="off">
