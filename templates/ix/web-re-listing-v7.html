@@ -1,0 +1,77 @@
+<!-- templates/ix/web-re-listing-v7.html (Newsletter Manager S2, 15 Dec 2026) = web-re-listing-v6.html with the business box marked for the site collector (ix-perf-site): data-ixp-ad (f_bizAdId, ix-issue-data v1.0.256), data-ixp-adv, data-ixp-slot, data-ixp-shape "business" on the box itself, so its views and every button click (Visit website, Call, Directions) are counted for the business. Nothing else changed. -->
+<!-- templates/ix/web-re-listing-v6.html (Newsletter Manager S2, 14 Dec 2026) = web-re-listing-v5.html with THE BUSINESS BOX in place of the sponsor row and banner.
+  ALSO (15 Dec, Jeff: "Buttons should be one line"): Visit website, Call and Directions sit on one row that never wraps (web-blocks-v84 block 10);
+  a phone icon replaces the word Call (kept as the aria-label), the number shows beside it on desktop and hides on a phone; Directions loses its pin icon.
+  Jeff's rulings (13 Dec, business box mockups v0.1; 14 Dec, questions 1 to 5): a paid story, a franchise sponsor, the real estate
+  sponsor and the events sponsor all show one box at the foot, no banner: logo (initials in a circle when there is none),
+  "Sponsored by", the name, one line (CUSTOMERS tagline, else the Directory category, else no line), then Visit website, Call,
+  and Directions only when the record has a street address and "City, ST Zip". The box is the sponsor's ad (retires 30 Oct).
+  Fields (Data Worker): hasBiz bizName bizLine bizLogo bizInitials bizWebsite bizPhone bizPhoneHref bizMap bizHasAction bizId bizSlot.
+  Words and sizes: ctx.label-sponsored, label-biz-website, label-biz-call, label-biz-directions, biz-name-size, biz-line-size.   ALSO: the header's "Sponsored by" goes; the business box at the foot names the sponsor. -->
+<!-- templates/ix/web-re-listing-v5.html -->
+<!-- web-re-listing-v5 (Newsletter Manager S1, 11 Dec 2026) = web-re-listing-v4.html with the SPONSOR ROW (Jeff, 11 Dec, Ad look review v0.2, option H): above a sponsor's or payer's banner, the sponsor's round logo (initials in a circle when the customer has no logo), "Sponsored by" and the name, and a Visit link (ctx.label-visit). Needs ix-issue-data v1.0.244 (sponsorLogo, sponsorInitials, paidByLogo, paidByInitials), ix/email-tokens-v26 and web-blocks-v80.css. The real estate sponsor's banner was labelled "Advertisement"; it is now named in the row. Nothing else changed. -->
+<!-- v4 (26 Oct 2026, November Build): A LEAD LISTING, THEN ROWS (proportions
+     v0.3, option B, approved with a 16:9 lead). The first listing (x_lead) is
+     a card: its 16:9 photo (photoLead) across the top with the phase tag laid
+     on it, then the address at title size, specs, agent and price. Every other
+     listing stays a row, with a larger 3:2 thumbnail (144x96, web-blocks-v69),
+     the same size as Events' rows. Needs ix-issue-data v1.0.82. -->
+<!-- v3 = web-re-listing-v2.html with two fixes (Design Pass 2 S3):
+     1 · A listing with no listing link shows its address and photo unlinked.
+         v2 wrapped both in href="", a dead link.
+     2 · When beds, baths and square feet are all empty, the specs line shows
+         the listing's description instead (RE LISTINGS property-description,
+         sent by 206 v1.33 as "description"). Most listings carry only that.
+     Section art now arrives through the title's types.RE.franchiseId (206
+     v1.33 reads the title level). Nothing else changed. -->
+<!--
+  RE · On the Market. Web.
+  Four listings is the cap, on both surfaces: a phone shows every listing
+  image-forward, and six of those is too long a scroll to hide the last two.
+  v2 replaces v1's single card with the editorial list the stylesheet has
+  drawn since web-blocks-v30: a heading with a rule and a count, then one
+  row per listing — thumbnail, address, flag, specs, agent, price.
+  v1 printed card markup into list CSS, which is why the specs ran together
+  and nothing lined up. Needs web-blocks-v38.css or later.
+
+  Block fields: rubric reTitle reCount franchiseArt franchiseName
+                sponsorName sponsorLogo sponsorLink sponsorAd exclusiveNotice
+  Flags:        hasFranchise hasSponsor isExclusive
+  Listing fields: address flag price beds baths sqft agent brokerage photo link
+  Loop flags:   first last only
+  Needs 206 v1.12, which sends the listings array.
+-->
+<div class="nlw-re-block{{#isExclusive}} nlw-re--exclusive{{/isExclusive}}">
+
+  {{#hasFranchise}}{{#franchiseArt}}
+  <div class="nlw-franchise"><img src="{{franchiseArt}}" alt="{{franchiseName}}" loading="lazy"></div>
+  {{/franchiseArt}}{{/hasFranchise}}
+
+  <div class="nlw-re-head">
+    <p class="nlw-re-title">{{#reTitle}}{{reTitle}}{{/reTitle}}{{^reTitle}}On the Market{{/reTitle}}</p>
+    {{#reCount}}<span class="nlw-re-count">{{reCount}}</span>{{/reCount}}
+  </div>
+
+  {{#each listings}}
+  <div class="nlw-re{{#x_lead}} is-lead{{/x_lead}}">
+    {{#photo}}<div class="nlw-re-photo">{{#link}}<a href="{{link}}" target="_blank" rel="noopener">{{/link}}<img src="{{#x_lead}}{{photoLead}}{{/x_lead}}{{^x_lead}}{{photo}}{{/x_lead}}" alt="{{address}}" loading="lazy">{{#link}}</a>{{/link}}</div>{{/photo}}
+    <div class="nlw-re-body">
+      {{#flag}}<span class="nlw-re-flag">{{flag}}</span>{{/flag}}
+      <p class="nlw-re-address">{{#link}}<a href="{{link}}" target="_blank" rel="noopener">{{address}}</a>{{/link}}{{^link}}{{address}}{{/link}}</p>
+      <p class="nlw-re-specs">{{#beds}}{{beds}} BD{{/beds}}{{#baths}} &middot; {{baths}} BA{{/baths}}{{#sqft}} &middot; {{sqft}} SQ FT{{/sqft}}{{^beds}}{{^baths}}{{^sqft}}{{description}}{{/sqft}}{{/baths}}{{/beds}}</p>
+      {{#agent}}<p class="nlw-re-agent">{{agent}}{{#brokerage}} &middot; {{brokerage}}{{/brokerage}}</p>{{/agent}}
+    </div>
+    {{#price}}<p class="nlw-re-price">{{price}}</p>{{/price}}
+  </div>
+  {{/each}}
+
+  {{#isExclusive}}{{#exclusiveNotice}}<p class="nlw-re-exclusive">{{exclusiveNotice}}</p>{{/exclusiveNotice}}{{/isExclusive}}
+
+{{#hasBiz}}
+  <div class="nlw-biz" data-ixp-ad="{{bizAdId}}" data-ixp-adv="{{bizId}}" data-ixp-slot="{{bizSlot}}" data-ixp-shape="business">
+    <div class="nlw-biz-top"><span class="nlw-biz-mark{{^bizLogo}} is-ini{{/bizLogo}}">{{#bizLogo}}<img src="{{bizLogo}}" alt="">{{/bizLogo}}{{^bizLogo}}{{bizInitials}}{{/bizLogo}}</span><span class="nlw-biz-who"><span class="nlw-biz-eyebrow">{{ctx.label-sponsored}}</span><b class="nlw-biz-name">{{bizName}}</b>{{#bizLine}}<span class="nlw-biz-line">{{bizLine}}</span>{{/bizLine}}</span></div>
+    {{#bizHasAction}}<div class="nlw-biz-acts">{{#bizWebsite}}<a class="nlw-biz-btn is-main" href="{{bizWebsite}}" target="_blank" rel="sponsored noopener" data-ixp-adv="{{bizId}}" data-ixp-slot="{{bizSlot}}" data-ixp-shape="business">{{ctx.label-biz-website}}</a>{{/bizWebsite}}{{#bizPhoneHref}}<a class="nlw-biz-btn is-call" href="{{bizPhoneHref}}" aria-label="{{ctx.label-biz-call}} {{bizPhone}}" data-ixp-adv="{{bizId}}" data-ixp-slot="{{bizSlot}}" data-ixp-shape="business"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg><span class="nlw-biz-num">{{bizPhone}}</span></a>{{/bizPhoneHref}}{{#bizMap}}<a class="nlw-biz-btn" href="{{bizMap}}" target="_blank" rel="noopener" data-ixp-adv="{{bizId}}" data-ixp-slot="{{bizSlot}}" data-ixp-shape="business">{{ctx.label-biz-directions}}</a>{{/bizMap}}</div>{{/bizHasAction}}
+  </div>
+{{/hasBiz}}
+
+</div>
