@@ -1,0 +1,113 @@
+<!-- templates/ix/web-fa-photoRIGHT-v19.html (From the Archives S3, 16 Dec 2026) = web-fa-photoRIGHT-v18.html with THE FROM THE ARCHIVES STAMP (From the Archives S3, 16 Dec 2026). Jeff, 16 Dec: an archive story is its own story with its normal tile, byline and all; the only differences are the black-and-white photo (already in photoSrc from ix-issue-data, R14) and the archive stamp on the photo (R16, board 4). When the flag archive is set, the title's stamp is drawn live over the photo's top-right corner: ring words stampRing, centre stampAbbr, bottom stampBottom, colour stampColor (ix-issue-data v1.0.251+). Franchise, sponsor, paid and business box parts are already empty for an archive story (R3, R11). Needs web-blocks-v86.css (web-shell-v14). Nothing else changed. -->
+<!-- templates/ix/web-fa-photoRIGHT-v18.html (Newsletter Manager S2, 15 Dec 2026) = web-fa-photoRIGHT-v17.html with the business box marked for the site collector (ix-perf-site): data-ixp-ad (f_bizAdId, ix-issue-data v1.0.256), data-ixp-adv, data-ixp-slot, data-ixp-shape "business" on the box itself, so its views and every button click (Visit website, Call, Directions) are counted for the business. Nothing else changed. -->
+<!-- templates/ix/web-fa-photoRIGHT-v17.html (Newsletter Manager S2, 15 Dec 2026) = web-fa-photoLEFT-v17.html with the photo on the right, exactly as web-fa-photoRIGHT-v16 mirrors its photoLEFT pair. Same business box, T2 tab, phone and type rulings. -->
+<!-- templates/ix/web-fa-photoRIGHT-v17.html (Newsletter Manager S2, 14 Dec 2026) = web-fa-photoRIGHT-v16.html with THE BUSINESS BOX in place of the sponsor row and banner.
+  ALSO (15 Dec, Jeff: "Buttons should be one line"): Visit website, Call and Directions sit on one row that never wraps (web-blocks-v84 block 10);
+  a phone icon replaces the word Call (kept as the aria-label), the number shows beside it on desktop and hides on a phone; Directions loses its pin icon.
+  Jeff's rulings (13 Dec, business box mockups v0.1; 14 Dec, questions 1 to 5): a paid story, a franchise sponsor, the real estate
+  sponsor and the events sponsor all show one box at the foot, no banner: logo (initials in a circle when there is none),
+  "Sponsored by", the name, one line (CUSTOMERS tagline, else the Directory category, else no line), then Visit website, Call,
+  and Directions only when the record has a street address and "City, ST Zip". The box is the sponsor's ad (retires 30 Oct).
+  Fields (Data Worker): hasBiz bizName bizLine bizLogo bizInitials bizWebsite bizPhone bizPhoneHref bizMap bizHasAction bizId bizSlot.
+  Words and sizes: ctx.label-sponsored, label-biz-website, label-biz-call, label-biz-directions, biz-name-size, biz-line-size. -->
+<!-- templates/ix/web-fa-photoRIGHT-v16.html -->
+<!-- web-fa-photoRIGHT-v16 (Newsletter Manager S1, 11 Dec 2026) = web-fa-photoRIGHT-v15.html with the SPONSOR ROW (Jeff, 11 Dec, Ad look review v0.2, option H): above a sponsor's or payer's banner, the sponsor's round logo (initials in a circle when the customer has no logo), "Sponsored by" and the name, and a Visit link (ctx.label-visit). Needs ix-issue-data v1.0.244 (sponsorLogo, sponsorInitials, paidByLogo, paidByInitials), ix/email-tokens-v26 and web-blocks-v80.css. Nothing else changed. -->
+<!-- web-fa-photoRIGHT-v15.html (Sponsored Label S1, 26 Nov 2026) = web-fa-photoRIGHT-v14.html with one sponsor phrase.
+  Jeff, 26 Nov (option A): a paid article and a franchise or block sponsor say the same thing, "Sponsored by <name>",
+  so "Presented by" and "<franchise> is presented by" go. Every sponsor line now prints the token ctx.label-sponsored
+  (the publisher's label, else the platform default "Sponsored by") before the name; the sponsor ad's label names the
+  sponsor, as the paid ad's does. Nothing else changed.
+-->
+<!-- web-fa-photoRIGHT-v14.html (Sponsored Label S1, 26 Nov 2026) = web-fa-photoRIGHT-v13.html without the "PAID POST · <buyer>" pill above the headline.
+  Jeff, 26 Nov: yes, remove it, so the web matches the email (which never had it) and the buyer is named once, by the
+  paid label over the buyer's banner ("Sponsored by <buyer>", ctx.label-sponsored). The paid label and banner are
+  unchanged; .nlw-paid in web-blocks CSS is now unused. The words "PAID POST" are no longer typed anywhere. Nothing else changed.
+-->
+<!-- web-fa-photoRIGHT-v13.html (Sponsored Label S1, 26 Nov 2026) = web-fa-photoRIGHT-v12.html with the paid label from the publisher or the platform.
+  Jeff, 25 Nov: a paid article reads "Sponsored by <customer>"; "Paid for by" goes; the words are set per publisher
+  (PUBLISHERS settings-json labels.sponsored), else the platform default (ix/email-tokens-v24 label-sponsored, "Sponsored by").
+  The typed words become the token ctx.label-sponsored, filled by newsletter-render v1.25.0 from what ix-issue-data v1.0.215 sends.
+  Closes provisional HC-P-PAE-1. A franchise or block sponsor's "Presented by" is unchanged. Nothing else changed.
+-->
+<!-- web-fa-photoRIGHT-v12 = web-fa-photoRIGHT-v11.html (Performance Report S2, 16 Nov 2026): the ad now says which ad, which advertiser and which spot it is, for the site collector (ix-perf-site v1.0.0): data-ixp-ad, data-ixp-adv, data-ixp-slot, data-ixp-shape. Needs ix-issue-data v1.0.187 for the values; with an older Worker the attributes print empty and nothing else changes. Nothing else changed. -->
+<!-- web-fa-photoRIGHT-v11.html (3 Nov 2026) = web-fa-photoRIGHT-v10.html with the writer byline as the NL email's stack (Writer Byline S1, 3 Nov 2026; writer byline review v0.1 accepted).
+  The byline is: the Expert Contributor badge (isEC), "By", each writer's name on its own line in the display face
+  with their title under it, then the business line. Left-aligned, no rule, as the email split story. The business line prints whenever
+  the Data Worker sends authorBusiness, which it does only when ARTICLES Show Business in Byline is on (R5); titles
+  are empty when Hide Writer Titles is on. Needs web-blocks-v76.css (.nlw-byline--stack). Nothing else changed.
+-->
+<!-- web-fa-photoRIGHT-v10.html (30 Oct 2026) = web-fa-photoRIGHT-v9.html with the Accent mark (Jeff, 30 Oct: "build").
+  A story with no band and no section art (General today) shows a short line in the
+  title's Accent, centred at the top of the tile (tokens accent-mark-w / accent-mark-h,
+  ix/email-tokens-v21). The same mark sits above the headline on the article page
+  (ix-article v1.0.13). Nothing else changed.
+-->
+<!-- web-fa-photoRIGHT-v9.html (30 Oct 2026, Franchise Bands S2) = web-fa-photoRIGHT-v8.html with the franchise band (Mockup 1, option A, accepted).
+  1 · When the franchise has a mascot, newsletter-render v1.23.0 sets {{#banded}}: the band sits on the
+      paper (or the group panel) above the story tile, as on the ARTICLES page: the mascot in a white round
+      badge, the wordmark (or the name), on the Band Colour, one link to the franchise page. Styles:
+      web-blocks-v74.css (.nlw-band*), sizes from the platform tokens through --nl-band-* variables.
+  2 · With the band, the small section art and the in-tile sponsor line are not drawn; "Presented by
+      <sponsor>" sits under the band. Without a band both stay as before.
+  3 · Words (Jeff, 30 Oct): "Presented by" replaces "Sponsored by:"; the sponsor ad's label reads
+      "<franchise> is presented by" (or "Presented by" when the story has no franchise).
+  New fields: franchiseMascot franchiseWordmark franchiseBand franchiseBandInk franchiseLink.
+  New flags: banded franchiseBandDark.  Nothing else changed.
+-->
+<!-- web-fa-photoRIGHT-v8.html (26 Oct 2026, November Build) = web-fa-photoRIGHT-v7.html with the square crop face-aware (smart_faces instead of smart), as the centred stories got: heads stay in frame. Email already crops these face-aware (photoTall). Nothing else changed. -->
+<!-- v7 = web-fa-photoRIGHT-v6.html printing the section sponsor itself (106 Gap Interview S3, 19 Oct 2026, D14 web half). Email has printed "Sponsored by: <name>" under the franchise art and the sponsor's banner at the foot since the sponsored flag; web only had the empty data-ix-ad-frame slot waiting for a hydration script that never resolves a Revenue sponsor, so web printed nothing. Now the same fields (sponsored, sponsorName, sponsorAd, sponsorLink) print as .nlw-sponsor-line and .nlw-sponsorad. The ad-frame div stays for the legacy script. Needs web-blocks-v67.css. Nothing else changed. -->
+<!-- v6 = web-fa-photoRIGHT-v5.html with the writer's business printed only when the writer has no title (106 Gap Interview S3, 18 Oct 2026; closure S2 D9, ruling 6). The credit already prints as written and the byline already reads "By". Nothing else changed. -->
+<!-- v5 = web-fa-photoRIGHT-v4.html without the trailing <hr class="nlw-divider">. The line between stories is now one rule for FA, TS and Compact, in web-blocks-v54.css (D171). Nothing else changed. -->
+<!-- v4 = web-fa-photoRIGHT-v3.html with the story changes of Design Pass 2 S3 (D162 to D164).
+     1 · The section's art shows when the section has art. The name-only band
+         (the dark bar that printed "General") is gone (D162).
+     2 · The flag: ARTICLES banner-statement (f_flag), a pill above the
+         headline when set (D163).
+     3 · The story link: a text link with an accent underline (D164). Words,
+         in order of who wins: the article's own button text (ARTICLES
+         cta-button-text), the title's labels (ctx.lblReadStory), the
+         platform default "Read the story". 206 v1.31 stops filling in
+         "Read On" when the article has none.
+     Needs web-blocks-v53.css. Earlier history in web-fa-photoRIGHT-v3.html. -->
+{{#banded}}<div class="nlw-band-wrap"><a class="nlw-band{{#franchiseBandDark}} nlw-band--dark{{/franchiseBandDark}}" href="{{franchiseLink}}" style="--nlw-band-bg:{{franchiseBand}};--nlw-band-ink:{{franchiseBandInk}}"><span class="nlw-band-badge"><img src="{{franchiseMascot}}" alt=""></span>{{#franchiseWordmark}}<img class="nlw-band-wm" src="{{franchiseWordmark}}" alt="{{franchiseName}}">{{/franchiseWordmark}}{{^franchiseWordmark}}<span class="nlw-band-name">{{franchiseName}}</span>{{/franchiseWordmark}}</a>{{#sponsored}}<div class="nlw-band-sponsor">{{ctx.label-sponsored}} <b>{{sponsorName}}</b></div>{{/sponsored}}</div>{{/banded}}
+<div class="nlw-fa nlw-fa--split nlw-fa--photoright" style="{{&ctx.skinStyle}}">
+  {{^banded}}{{#franchiseArt}}<div class="nlw-franchise"><img src="{{franchiseArt}}" alt="{{franchiseName}}" loading="lazy"></div>{{/franchiseArt}}{{^franchiseArt}}<div class="nlw-amark" aria-hidden="true"></div>{{/franchiseArt}}{{/banded}}
+  {{^banded}}{{#sponsored}}<div class="nlw-sponsor-line">{{ctx.label-sponsored}} <b>{{sponsorName}}</b></div>{{/sponsored}}{{/banded}}
+  {{#rubric}}<div class="nlw-rubric">{{rubric}}</div>{{/rubric}}
+  <div class="nlw-fa-cols">
+    <div class="nlw-fa-media">
+      {{#photoSrc}}
+      <div class="nlw-photo nlw-photo--sq{{#archive}} nlw-photo--arch{{/archive}}"><img src="{{photoSrc}}-/scale_crop/800x800/smart_faces/-/format/auto/-/quality/smart/" alt="{{headline}}" loading="lazy">{{#archive}}<svg class="nlw-arch-stamp nlw-arch-stamp--side" viewBox="0 0 128 128" role="img" aria-label="From the Archives" style="color:{{stampColor}}"><defs><path id="nlw-arch-ring-{{position}}" d="M64,64 m-43,0 a43,43 0 1,1 86,0 a43,43 0 1,1 -86,0"></path></defs><circle cx="64" cy="64" r="62" fill="#fff"></circle><circle cx="64" cy="64" r="60" fill="none" stroke="currentColor" stroke-width="5" stroke-dasharray="2.2 2.6"></circle><circle cx="64" cy="64" r="55" fill="none" stroke="currentColor" stroke-width="1.6"></circle><circle cx="64" cy="64" r="33" fill="none" stroke="currentColor" stroke-width="1.6"></circle><text class="nlw-arch-st-ring" fill="currentColor"><textPath href="#nlw-arch-ring-{{position}}" textLength="266" lengthAdjust="spacing">{{stampRing}}</textPath></text><text class="nlw-arch-st-abbr" x="64" y="62" text-anchor="middle" fill="currentColor">{{stampAbbr}}</text><line x1="44" y1="69" x2="84" y2="69" stroke="currentColor" stroke-width="1.2"></line><text class="nlw-arch-st-bottom" x="64" y="80" text-anchor="middle" fill="currentColor">{{stampBottom}}</text></svg>{{/archive}}</div>
+      {{#photoCredit}}<div class="nlw-photo-credit">{{photoCredit}}</div>{{/photoCredit}}
+      {{/photoSrc}}
+    </div>
+    <div class="nlw-fa-copy">
+      {{#flag}}<div class="nlw-flag-wrap"><span class="nlw-flag">{{flag}}</span></div>{{/flag}}
+      <h2 class="nlw-headline">{{headline}}</h2>
+      {{#subhead}}<p class="nlw-subhead">{{subhead}}</p>{{/subhead}}
+      {{#author}}
+      <div class="nlw-byline nlw-byline--stack">
+        {{#isEC}}<div class="nlw-by-ec"><span>Expert Contributor</span></div>{{/isEC}}
+        <div class="nlw-by-lead">By</div>
+        <div class="nlw-by-name">{{author}}</div>
+        {{#authorTitle}}<div class="nlw-by-title">{{authorTitle}}</div>{{/authorTitle}}
+        {{#coAuthor}}<div class="nlw-by-name">{{coAuthor}}</div>{{#coAuthorTitle}}<div class="nlw-by-title">{{coAuthorTitle}}</div>{{/coAuthorTitle}}{{/coAuthor}}
+        {{#authorBusiness}}<div class="nlw-by-biz">{{authorBusiness}}</div>{{/authorBusiness}}
+      </div>
+      {{/author}}
+    </div>
+  </div>
+  <div class="nlw-split-below">
+    <div class="nlw-teaser"><p>{{teaserFull}}</p></div>
+    {{#linkDirect}}
+    <div class="nlw-cta nlw-cta--story"><a href="{{linkDirect}}">{{#ctaText}}{{ctaText}}{{/ctaText}}{{^ctaText}}{{#ctx.lblReadStory}}{{ctx.lblReadStory}}{{/ctx.lblReadStory}}{{^ctx.lblReadStory}}Read the story{{/ctx.lblReadStory}}{{/ctaText}} &rarr;</a></div>
+    {{/linkDirect}}
+  </div>
+{{#hasBiz}}
+  <div class="nlw-biz" data-ixp-ad="{{bizAdId}}" data-ixp-adv="{{bizId}}" data-ixp-slot="{{bizSlot}}" data-ixp-shape="business">
+    <div class="nlw-biz-top"><span class="nlw-biz-mark{{^bizLogo}} is-ini{{/bizLogo}}">{{#bizLogo}}<img src="{{bizLogo}}" alt="">{{/bizLogo}}{{^bizLogo}}{{bizInitials}}{{/bizLogo}}</span><span class="nlw-biz-who"><span class="nlw-biz-eyebrow">{{ctx.label-sponsored}}</span><b class="nlw-biz-name">{{bizName}}</b>{{#bizLine}}<span class="nlw-biz-line">{{bizLine}}</span>{{/bizLine}}</span></div>
+    {{#bizHasAction}}<div class="nlw-biz-acts">{{#bizWebsite}}<a class="nlw-biz-btn is-main" href="{{bizWebsite}}" target="_blank" rel="sponsored noopener" data-ixp-adv="{{bizId}}" data-ixp-slot="{{bizSlot}}" data-ixp-shape="business">{{ctx.label-biz-website}}</a>{{/bizWebsite}}{{#bizPhoneHref}}<a class="nlw-biz-btn is-call" href="{{bizPhoneHref}}" aria-label="{{ctx.label-biz-call}} {{bizPhone}}" data-ixp-adv="{{bizId}}" data-ixp-slot="{{bizSlot}}" data-ixp-shape="business"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg><span class="nlw-biz-num">{{bizPhone}}</span></a>{{/bizPhoneHref}}{{#bizMap}}<a class="nlw-biz-btn" href="{{bizMap}}" target="_blank" rel="noopener" data-ixp-adv="{{bizId}}" data-ixp-slot="{{bizSlot}}" data-ixp-shape="business">{{ctx.label-biz-directions}}</a>{{/bizMap}}</div>{{/bizHasAction}}
+  </div>
+{{/hasBiz}}
+  <div data-ix-ad-frame="section-sponsor" data-ix-franchise="{{franchiseName}}"></div>
+</div>
