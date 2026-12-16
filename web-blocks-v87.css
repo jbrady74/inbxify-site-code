@@ -3835,10 +3835,19 @@
 .ix-nl .nlw-biz .nlw-biz-line{ display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 
 /* 14 · ONE MASTHEAD, NO STRIPE ON THE WEB (Jeff, 16 Dec, WLN-126B). The site header above the issue already shows the title's logo
-   and its gold dot rule, so web-shell-v14 drops both from the nameplate. Jeff: "I don't think the candy stripe adds anything. You
+   and its gold dot rule, so web-shell-v15 drops both from the nameplate. Jeff: "I don't think the candy stripe adds anything. You
    could take it off both the top and by the footer", so block 12's stripe is off on the web issue page: none on the nameplate,
    and the publisher footer goes back to its gold top line (as v84). Email is unchanged (its stripe picture stays). */
 .ix-nl .nlw-plate.nlw-plate--bare::before,
 .ix-nl .nlw-endfoot::before{ content: none; display: none; }
 .ix-nl .nlw-endfoot{ border-top: 3px solid var(--nl-accent); padding-top: 28px; }
 @media (max-width:560px){ .ix-nl .nlw-endfoot{ padding-top: 28px; } }
+
+/* 15 · THE SITE'S GOLD BAND KEEPS THE 4px PHONE EDGE (Jeff, 16 Dec: "the gold bar extending all the way to the right edges, whereas
+   now we have a 4 pixel padding on the rest of it. Please make them match"). On a phone the issue column sits 4px in from each
+   edge (block v84 · 3, --nl-outer-pad-phone), but the site shell's Accent band above it (week line, Current issue) ran edge to
+   edge. Only on an issue page showing the new web layout (.ixs-col--bare), since this stylesheet loads only there. The shell
+   cannot read the title's --nl-outer-pad-phone (it is set on .ix-nl, below the band), so 4px is typed here: HC-P-NM2-21. */
+@media (max-width:560px){
+  #ix-root .ixs-col--bare .ixs-bandrow{ width: auto; margin-left: 4px; margin-right: 4px; }
+}
