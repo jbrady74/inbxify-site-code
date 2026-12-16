@@ -1,4 +1,12 @@
-/* ix-front-v1.0.4.js
+/* ix-front-v1.0.5.js
+   v1.0.5 (16 Dec 2026, Title Front Page S2) EVERY STORY SHOWS ITS SUMMARY, WHOLE. Jeff, 16 Dec: "I want the full
+     summaries", then Option B "in all cases", "across every article, even the ones in the lower regions". The lead shows
+     its Article Teaser Summary (dek, the Web teaser); every other story on the page (beside the lead, under subscribe,
+     the cards, the recent issues, the section boxes, From the Archives) shows its Short Article Summary (short, the
+     Email teaser), or its Web teaser where it has none. Nothing is cut: ix-issue-data v1.0.259 sends both whole and
+     ix-front-v1.0.6.css drops every line limit. Themed Spotlight rows now show a summary too. Needs ix-issue-data
+     v1.0.259 (an older Worker sends dek cut at 30 words and no short). Pairs with ix-front-v1.0.6.css.
+   ix-front-v1.0.4.js
    v1.0.4 (15 Dec 2026, Title Front Page S2) NO SPONSOR LINES ON THE FRONT PAGE. Jeff, 15 Dec: "We don't need sponsor
      on these things... I just want the franchise name and the title in full, and nothing else." Asked whether that
      overrides the rule that every sponsored story carries "Sponsored by": "It does, but it doesn't have to be on the
@@ -66,7 +74,7 @@
 */
 (function () {
   'use strict';
-  var VERSION = '1.0.4';
+  var VERSION = '1.0.5';
   var CAP = { beside: 3, cardsAtMost: 2, subAfter: 3 };                       // HC-P-TFP2-6
   var W = {                                                                    // HC-P-TFP2-5
     no: 'No.', thisWeek: 'This week’s issue', read: 'Read the issue', issueNo: '№', issueWord: 'Issue', plus: 'Plus',   // v1.0.1
@@ -101,6 +109,8 @@
   function store(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch (e) { return null; } }
 
   /* the mixed order (ruled 15 Dec): the issue's last story, then its 2nd, then 2nd from last, then 3rd, … */
+  function summary(s) { return (s && (s.short || s.dek)) || ''; }     // v1.0.5: the Email teaser, else the Web teaser, whole
+
   function mixed(list) {
     var out = [], lo = 0, hi = list.length - 1, fromEnd = true;
     while (lo <= hi) { out.push(fromEnd ? list[hi--] : list[lo++]); fromEnd = !fromEnd; }
@@ -128,7 +138,7 @@
         var t = el('div', 'ixfp-row-t');
         t.appendChild(eyebrow(s));
         t.appendChild(el('span', 'ixfp-h ixfp-row-h', s.name));
-        if (!compact && s.dek) t.appendChild(el('span', 'ixfp-dek ixfp-row-d', s.dek));
+        if (summary(s)) t.appendChild(el('span', 'ixfp-dek ixfp-row-d', summary(s)));   // v1.0.5: every row, Themed Spotlights too
         a.appendChild(t);
         return a;
       }
@@ -137,7 +147,7 @@
         a.appendChild(pic(s.image, 'ixfp-card-pic', ''));
         a.appendChild(eyebrow(s));
         a.appendChild(el('span', 'ixfp-h ixfp-card-h', s.name));
-        if (s.dek) a.appendChild(el('span', 'ixfp-dek', s.dek));
+        if (summary(s)) a.appendChild(el('span', 'ixfp-dek', summary(s)));
         return a;
       }
       function head(title, countText, moreHref, moreText) {
@@ -187,7 +197,8 @@
         la.appendChild(pic(lead.image, 'ixfp-lead-pic', ''));
         la.appendChild(eyebrow(lead));
         la.appendChild(el('h2', 'ixfp-h ixfp-lead-h', lead.name));
-        if (lead.dek) la.appendChild(el('p', 'ixfp-dek ixfp-lead-d', lead.dek));
+        var ld = lead.dek || lead.short;                                     // v1.0.5: the lead shows the Web teaser, whole
+        if (ld) la.appendChild(el('p', 'ixfp-dek ixfp-lead-d', ld));
         lb.appendChild(la);
         if (others.length) {
           var also = el('div', 'ixfp-also' + (others.length <= CAP.cardsAtMost ? ' ixfp-also--cards' : ''));
@@ -304,7 +315,6 @@
           col.appendChild(hd);
           iss.stories.forEach(function (s, i) {
             var n = storyRow(s, 'ixfp-row--rec' + (i === 0 ? ' ixfp-row--first' : ''));
-            if (i === 0 && s.dek && !n.querySelector('.ixfp-row-d')) n.querySelector('.ixfp-row-t').appendChild(el('span', 'ixfp-dek ixfp-row-d ixfp-wide', s.dek));
             col.appendChild(n); rows.push(n);
           });
           cg.appendChild(col);
@@ -322,7 +332,12 @@
         secs.forEach(function (s) {
           var box = el('div', 'ixfp-box');
           box.appendChild(el('h3', 'ixfp-h ixfp-box-h', s.name));
-          s.stories.forEach(function (st) { var a = link(st.url, 'ixfp-h ixfp-box-a'); a.textContent = st.name; box.appendChild(a); });
+          s.stories.forEach(function (st) {
+            var a = link(st.url, 'ixfp-box-a');
+            a.appendChild(el('span', 'ixfp-h ixfp-box-t', st.name));
+            if (summary(st)) a.appendChild(el('span', 'ixfp-dek ixfp-box-d', summary(st)));   // v1.0.5
+            box.appendChild(a);
+          });
           if (safe(s.url)) { var m = el('a', 'ixfp-more ixfp-box-more', W.seeAll(s.name)); m.href = safe(s.url); box.appendChild(m); }
           sg.appendChild(box);
         });
@@ -351,6 +366,7 @@
           var at = el('div', 'ixfp-arc-t');
           at.appendChild(el('p', 'ixfp-lbl ixfp-arc-l', W.archives));
           at.appendChild(el('span', 'ixfp-h ixfp-arc-h', arc.name));
+          if (summary(arc)) at.appendChild(el('span', 'ixfp-dek ixfp-arc-d', summary(arc)));   // v1.0.5
           ac.appendChild(at);
           fr.appendChild(ac);
         }

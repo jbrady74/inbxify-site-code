@@ -1,4 +1,9 @@
-/* ix-front-v1.0.5.css
+/* ix-front-v1.0.6.css
+   v1.0.6 (16 Dec 2026, Title Front Page S2) SUMMARIES WHOLE, AT READING SIZE. Pairs with ix-front-v1.0.5.js.
+     Every summary loses its line limit. The lead's summary: 17 px desktop, 16 px under 1080 (it was 14.5 on desktop).
+     Story summaries: 16 px desktop, 15 px under 1080 (were 14.5); beside the lead 15 px and shown again. The section
+     boxes and From the Archives show the story's summary under its headline (15 px). Jeff, 16 Dec, Option B mockups.
+   ix-front-v1.0.5.css
    v1.0.5 (15 Dec 2026, Title Front Page S2) NO HEADLINE IS EVER CUT. Jeff, 15 Dec: "I don't want the title of articles
      to have ellipsis"; a headline is capped at 60 characters at entry (config/field-limit-overrides.json), so every
      headline is shown whole. Story rows and archive picks lose their line limit. Beside the lead, the three rows still
@@ -384,3 +389,19 @@
   #ix-root .ixfp-lb > .ixfp-also:not(.ixfp-also--cards) > .ixfp-row .ixfp-row-h{ display: block; -webkit-line-clamp: unset; overflow: visible; }
   #ix-root .ixfp-lb > .ixfp-also:not(.ixfp-also--cards) > .ixfp-row .ixfp-row-pic{ min-height: 110px; }
 }
+
+/* ── v1.0.6 · summaries whole, at reading size ── */
+#ix-root .ixfp-dek{ display: block; -webkit-line-clamp: unset; overflow: visible; text-overflow: clip; }
+#ix-root .ixfp-lead-d{ font-size: 17px; line-height: 1.5; }
+#ix-root .ixfp-row-d, #ix-root .ixfp-card .ixfp-dek{ font-size: 16px; line-height: 1.45; }
+#ix-root .ixfp-box-a .ixfp-box-t{ display: block; }
+#ix-root .ixfp-box-d, #ix-root .ixfp-arc-d{ display: block; margin-top: 4px; font-size: 15px; line-height: 1.45; font-weight: 400; color: inherit; opacity: .85; }
+@media (min-width: 1080px){
+  #ix-root .ixfp-lb > .ixfp-also:not(.ixfp-also--cards) > .ixfp-row .ixfp-row-d{ display: block; font-size: 15px; }
+  #ix-root .ixfp-lb > .ixfp-also:not(.ixfp-also--cards) > .ixfp-row .ixfp-row-pic{ min-height: 0; }
+}
+@media (max-width: 1079px){
+  #ix-root .ixfp-lead-d{ font-size: 16px; }
+  #ix-root .ixfp-row-d, #ix-root .ixfp-card .ixfp-dek{ font-size: 15px; }
+}
+#ix-root .ixfp-row--rec .ixfp-row-d, #ix-root .ixfp-row--rec.ixfp-row--first .ixfp-row-d{ display: block; margin: 3px 0 0; font-size: 15px; }   /* v1.0.6: every recent-issue story shows its summary */
