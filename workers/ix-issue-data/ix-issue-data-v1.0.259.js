@@ -1,3 +1,12 @@
+// ix-issue-data-v1.0.259.js
+// v1.0.259 (16 Dec 2026, Title Front Page S2): WHOLE SUMMARIES ON THE FRONT PAGE. Built on v1.0.258; nothing else changed.
+//   Jeff, 16 Dec: "I want the full summaries", Option B "in all cases", on every story. /site?front=1 stories now carry:
+//   1 · dek: the Article Teaser Summary (post-summary, the Web teaser), whole. It was cut at 30 words (FRONT.dekWords, removed).
+//   2 · short: the Short Article Summary (short-article-summary, the Email teaser), whole. New.
+//   3 · front.archives carries short as well. wholeText() strips tags and extra spaces; it never shortens.
+//   ix-front v1.0.5 shows dek on the lead and short (else dek) on every other story. HC-P-TFP2-1 amended, HC-P-TFP2-12 new.
+//   /health says 1.0.259.
+// ============================================================
 // ix-issue-data-v1.0.258.js
 // v1.0.258 (15 Dec 2026, Newsletter Manager S2): THE BOX'S LINE IS ONE LINE. Built on v1.0.257; nothing else changed.
 //   WLN-126B: some CUSTOMERS taglines are whole paragraphs (Explore Joy Travel, Wyckoff Veterinary Hospital), so the box grew
