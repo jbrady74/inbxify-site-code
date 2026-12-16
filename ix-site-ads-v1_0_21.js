@@ -1,3 +1,16 @@
+/* ix-site-ads-v1_0_21.js
+   v1.0.21 (16 Dec 2026, Title Front Page S2) THE FRONT PAGE'S RAIL IN PROPORTION. Jeff, 16 Dec: the rail took too much of
+          the page on desktop and tablet; option B chosen from the mockups. Kind "home" only:
+          1 · The rail shows from 1280 wide (HOME_RAIL_MIN), not 1080. At 1280 and wider it carries the first 5 sidebars
+              (HOME_RAIL_ADS: the Lead first, framed, then the order); the rest go into the page's "Local partners" rows
+              (anchors.strips from ix-front v1.0.6): afterStories, then beforeSections, shared as evenly as they go.
+          2 · 1080 to 1279 wide: no rail; every sidebar goes into the rows, afterLead, afterStories, beforeRecent and
+              beforeSections, the Lead first (framed), shared as evenly as they go (10 ads: 3, 3, 2, 2).
+          3 · Under 1080: unchanged (one banner after every homeListEvery-th row).
+          Every advertiser in the week's set still shows once at every width. Counting: a row spot is a sidebar spot with
+          data-ixp-slot strip-<n>. Every other page is unchanged (WIDE stays 1080). Row look: ix-front-v1.0.7.css.
+          HARDCODING (provisional): HC-P-TFP2-13 HOME_RAIL_MIN 1280, HOME_RAIL_ADS 5, the rows' order.
+   ============================================================
 /* ix-site-ads-v1_0_20.js
    v1.0.20 (15 Dec 2026, Title Front Page S2 · after the live look) ON THE FRONT PAGE THE LEAD HEADS THE RAIL, FRAMED.
           Jeff, 15 Dec: "no top banner, just the framed sidebar heading the rail" (more ceremony for the Lead).
@@ -365,11 +378,12 @@
     return;
   }
 
-  var VERSION = '1.0.20';
+  var VERSION = '1.0.21';
   var AD_FROM = 'From';   // v1.0.17 · HC-P-NM1-6: fallback lead-in for a refilled banner label (token label-ad-from)
   var BY_WORDS = { withFranchise: ' is presented by', plain: 'Presented by' };   // HC-P-PP10-6
   var TOP_KINDS = ['article', 'franchise'];   // HC-P-CBS9c-3: pages that can have a holder (buyer or sponsor)
   var WIDE = 1080;                    // HC-P-CBS9b-1
+  var HOME_RAIL_MIN = 1280, HOME_RAIL_ADS = 5;   // v1.0.21, HC-P-TFP2-13: the front page's rail
   var VIS_RATIO = 0.5, VIS_MS = 500;  // HC-P-CBS9b-3
   var SEEN = 'ixsa-seen:';            // HC-P-CBS9b-2
 
@@ -531,6 +545,7 @@
     var an = state.anchors || {};
     var lead = state.ctx && state.ctx.lead;                                 // v1.0.6: the shell's lead slot
     [an.top, lead].forEach(function (x) { if (x) { x.innerHTML = ''; x.hidden = true; } });
+    if (an.strips) Object.keys(an.strips).forEach(function (k) { var s = an.strips[k]; if (s) { s.innerHTML = ''; s.hidden = true; } });   // v1.0.21
   }
   function mark(n) { n.setAttribute('data-ixsa', ''); return n; }
 
@@ -733,7 +748,8 @@
     var d = state.data, c = state.ctx, an = state.anchors || {};
     if (!c) return;
     var wide = isWide();
-    state.drawnWide = wide;
+    var homeRail = c.kind === 'home' && window.matchMedia('(min-width:' + HOME_RAIL_MIN + 'px)').matches;   // v1.0.21
+    state.drawnWide = wide; state.drawnHomeRail = homeRail;
     clear();
 
     /* THE TOP (rules 1 and 2). A buyer or sponsor holds the page's own top
@@ -784,10 +800,10 @@
       var o = state.order[i];
       if (o.adId === d.lead && o.sidebar && !q.used[o.adId]) leadIn = true;
     }
-    var want = c.kind === 'home' ? state.order.length : (leadIn ? 1 : 0) + p.railRotating;   // v1.0.19: the front page's rail takes every sidebar
+    var want = c.kind === 'home' ? (homeRail ? HOME_RAIL_ADS : 0) : (leadIn ? 1 : 0) + p.railRotating;   // v1.0.21: the front page's rail takes 5 from 1280, none below
 
     /* the rail (1080 and wider) */
-    if (wide && c.rail) {
+    if (wide && c.rail && (c.kind !== 'home' || homeRail)) {   // v1.0.21: the front page's rail only from 1280
       var rail = c.rail, inner = el('div', 'ixsa-rail-in'), n = 0;
       if (p.label) rail.setAttribute('aria-label', p.label);
       var stack = el('div', 'ixsa-rail-stack');
@@ -802,6 +818,27 @@
       stick(inner, rail);
     }
     railState(!!(wide && c.rail && !c.rail.hidden));
+
+    /* v1.0.21 · the front page's "Local partners" rows (1080 and wider): every sidebar the rail did not take */
+    if (wide && c.kind === 'home' && an.strips) {
+      var names = homeRail ? ['afterStories', 'beforeSections'] : ['afterLead', 'afterStories', 'beforeRecent', 'beforeSections'];
+      var hosts = names.map(function (nm) { return an.strips[nm]; }).filter(function (h) { return h && h.parentNode; });
+      var restAds = [], ra;
+      while ((ra = take('sidebar'))) restAds.push(ra);
+      var sn = 0, from = 0;
+      hosts.forEach(function (h, hi) {
+        var count = Math.ceil((restAds.length - from) / (hosts.length - hi));   // as evenly as they go, the extra ones first
+        if (count <= 0) return;
+        var row = el('div', 'ixfp-adstrip-g');
+        restAds.slice(from, from + count).forEach(function (sa) {
+          sn++; row.appendChild(spot(sa, 'sidebar', 'strip-' + sn, 'ixsa-spot--strip' + (sa.adId === d.lead ? ' ixsa-spot--framed ixsa-spot--leadrail' : ''), false));
+        });
+        from += count;
+        h.innerHTML = '';
+        if (p.label) h.appendChild(el('p', 'ixfp-adstrip-l', p.label));
+        h.appendChild(row); h.hidden = false;
+      });
+    }
 
     /* phone inline, articles: the same ads in the same order as the rail
        would carry, after the paragraphs inlineAfter names, at most inlineCap */
@@ -846,7 +883,10 @@
     var c = state.ctx;
     if (!c || !c.title) { warn('No title on the page, so no site ads.'); draw(); return; }
     if (['article', 'archives', 'directory', 'franchise', 'issue', 'home'].indexOf(c.kind) < 0) return;   // v1.0.8: the issue page too (the Lead only); v1.0.19 home
-    var watchWidth = function () { window.matchMedia('(min-width:' + WIDE + 'px)').addEventListener('change', function () { if (isWide() !== state.drawnWide) draw(); }); };
+    var watchWidth = function () {
+      window.matchMedia('(min-width:' + WIDE + 'px)').addEventListener('change', function () { if (isWide() !== state.drawnWide) draw(); });
+      if (c.kind === 'home') window.matchMedia('(min-width:' + HOME_RAIL_MIN + 'px)').addEventListener('change', function () { draw(); });   // v1.0.21
+    };
     draw();                                                    // S9c: the buyer's or sponsor's top banner needs no /site-ads
     var url = worker() + '/site-ads?title=' + encodeURIComponent(c.title);
     fetch(url, { credentials: 'omit' }).then(function (r) { return r.json(); }).then(function (d) {

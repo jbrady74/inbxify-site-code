@@ -1,4 +1,10 @@
-/* ix-front-v1.0.6.css
+/* ix-front-v1.0.7.css
+   v1.0.7 (16 Dec 2026, Title Front Page S2) THE RAIL IN PROPORTION (option B). Pairs with ix-front-v1.0.6.js and
+     ix-site-ads v1.0.21. 1 · The home column is 1400 wide from 1480-wide screens (1320 below): the 328 px rail is then
+     about 23% of the page, inside the 22–25% news-site norm. 2 · The "Local partners" rows: a centred label between two
+     rules, then the sidebars side by side, 300 wide, 16 apart (three fit beside the rail at 1280+). Under 1080 the rows
+     never show (the phone keeps its list banners).
+   ix-front-v1.0.6.css
    v1.0.6 (16 Dec 2026, Title Front Page S2) SUMMARIES WHOLE, AT READING SIZE. Pairs with ix-front-v1.0.5.js.
      Every summary loses its line limit. The lead's summary: 17 px desktop, 16 px under 1080 (it was 14.5 on desktop).
      Story summaries: 16 px desktop, 15 px under 1080 (were 14.5); beside the lead 15 px and shown again. The section
@@ -405,3 +411,13 @@
   #ix-root .ixfp-row-d, #ix-root .ixfp-card .ixfp-dek{ font-size: 15px; }
 }
 #ix-root .ixfp-row--rec .ixfp-row-d, #ix-root .ixfp-row--rec.ixfp-row--first .ixfp-row-d{ display: block; margin: 3px 0 0; font-size: 15px; }   /* v1.0.6: every recent-issue story shows its summary */
+
+/* ── v1.0.7 · the rail in proportion; "Local partners" rows ── */
+@media (min-width: 1480px){ #ix-root .ixs-col.ixs-col--home{ width: min(1400px, calc(100% - 40px)); } }
+#ix-root .ixfp-adstrip{ margin: 6px 0 34px; }
+#ix-root .ixfp-adstrip[hidden]{ display: none; }
+#ix-root .ixfp-adstrip-l{ display: flex; align-items: center; gap: 14px; margin: 0 0 14px; font: 600 11px/1 var(--ixs-ui); letter-spacing: .22em; text-transform: uppercase; color: var(--fp-mute, #6b6b6b); }
+#ix-root .ixfp-adstrip-l::before, #ix-root .ixfp-adstrip-l::after{ content: ''; flex: 1; height: 1px; background: var(--fp-line, rgba(0,0,0,.15)); }
+#ix-root .ixfp-adstrip-g{ display: flex; justify-content: center; flex-wrap: wrap; gap: 16px; }
+#ix-root .ixfp-adstrip-g > .ixsa-spot{ flex: 0 0 300px; width: 300px; max-width: 100%; margin: 0; }
+@media (max-width: 1079px){ #ix-root .ixfp-adstrip{ display: none !important; } }

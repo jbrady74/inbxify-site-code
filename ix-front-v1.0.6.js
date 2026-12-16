@@ -1,4 +1,10 @@
-/* ix-front-v1.0.5.js
+/* ix-front-v1.0.6.js
+   v1.0.6 (16 Dec 2026, Title Front Page S2) "LOCAL PARTNERS" ROWS IN THE PAGE. Jeff, 16 Dec: the rail takes too much of
+     the page; option B chosen from the mockups. This file places four empty rows for ix-site-ads v1.0.21 to fill with
+     sidebars and hands them over as anchors.strips: after the lead block (afterLead), after the stories under the
+     subscribe box (afterStories), before Recent issues (beforeRecent) and before Sections (beforeSections). A row left
+     empty stays hidden. Which rows get ads, and how many, is ix-site-ads' rule. Pairs with ix-front-v1.0.7.css.
+   ix-front-v1.0.5.js
    v1.0.5 (16 Dec 2026, Title Front Page S2) EVERY STORY SHOWS ITS SUMMARY, WHOLE. Jeff, 16 Dec: "I want the full
      summaries", then Option B "in all cases", "across every article, even the ones in the lower regions". The lead shows
      its Article Teaser Summary (dek, the Web teaser); every other story on the page (beside the lead, under subscribe,
@@ -74,7 +80,7 @@
 */
 (function () {
   'use strict';
-  var VERSION = '1.0.5';
+  var VERSION = '1.0.6';
   var CAP = { beside: 3, cardsAtMost: 2, subAfter: 3 };                       // HC-P-TFP2-6
   var W = {                                                                    // HC-P-TFP2-5
     no: 'No.', thisWeek: 'This week’s issue', read: 'Read the issue', issueNo: '№', issueWord: 'Issue', plus: 'Plus',   // v1.0.1
@@ -123,6 +129,8 @@
       if (!f) return Promise.reject(new Error('/site answered without front (needs ix-issue-data v1.0.252 and ?front=1).'));
       var slug = (site.title && site.title.slug) || '';
       var rows = [];                                     // the phone's rows, in reading order (ads and subscribe count these)
+      var strips = {};                                   // v1.0.6: the "Local partners" rows ix-site-ads fills (desktop only)
+      function strip(name) { var s = el('section', 'ixfp-adstrip'); s.hidden = true; s.setAttribute('data-ixfp-strip', name); strips[name] = s; return s; }
 
       /* the eyebrow line: section (dot for a Themed Spotlight), then the sponsor */
       function eyebrow(s, cls) {
@@ -211,6 +219,7 @@
         }
         if (cur) lb.insertBefore(issueCard('ixfp-narrow'), la.nextSibling);   // v1.0.1: phone, under the lead story
         root.appendChild(lb);
+        root.appendChild(strip('afterLead'));                                   // v1.0.6
         if (cur) root.appendChild(issueCard('ixfp-wide'));                    // v1.0.1: desktop, under the lead block
         var rest = others.slice(CAP.beside);
         if (rest.length) {
@@ -251,6 +260,7 @@
       })();
 
       if (more) root.appendChild(more);                                          // v1.0.3: the rest of the issue, under subscribe
+      root.appendChild(strip('afterStories'));                                   // v1.0.6
 
       /* 5 · coming up */
       var ev = f.events || {};
@@ -299,6 +309,7 @@
       }
 
       /* 7 · recent issues */
+      root.appendChild(strip('beforeRecent'));                                   // v1.0.6
       var rec = (f.recent || []).filter(function (i) { return i.stories && i.stories.length; });
       if (rec.length) {
         var ri = el('section', 'ixfp-sec');
@@ -324,6 +335,7 @@
       }
 
       /* 8 · sections */
+      root.appendChild(strip('beforeSections'));                                 // v1.0.6
       var secs = (f.sections || []).filter(function (s) { return s.stories && s.stories.length; });
       if (secs.length) {
         var ss = el('section', 'ixfp-sec');
@@ -381,7 +393,7 @@
       }
 
       paper.appendChild(root);
-      var anchors = { list: { host: root, items: rows } };
+      var anchors = { list: { host: root, items: rows }, strips: strips };   // v1.0.6: strips
       if (window.IXSiteAds && window.IXSiteAds.anchors) window.IXSiteAds.anchors(anchors);
       else window.IXSiteAdsPending = anchors;
       (site.problems || []).forEach(function (p) { if (/^Front page:/.test(p)) warn(p); });
