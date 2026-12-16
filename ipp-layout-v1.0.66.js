@@ -1,4 +1,9 @@
-/* ipp-layout-v1.0.65.js */
+/* ipp-layout-v1.0.66.js */
+/* v1.0.66 (15 Dec 2026, Newsletter Manager S2): THE WEB PREVIEW FILLS ITS PANE, AS THE EMAIL DOES. Jeff: "the preview is not
+   rendering the full width in the preview window ... just like the email does". The web page is drawn 1100 wide, as before,
+   and once it loads the pane measures the newsletter's own column (.ix-nl, 760 for every title on tokens ix v29) and draws
+   the page again at that width, so the column fills the pane edge to edge. No width is typed: a title with another column
+   fits the same way. A page without .ix-nl keeps 1100. Nothing else changed. Pairs ipp-layout-v1.0.30.css (unchanged). */
 /* v1.0.65 (15 Dec 2026, From the Archives S2, after Tests 1 to 4): an archive tile's small picture in the block list is
    black and white, as the issue will show it (.ipp-ly-artimg.is-arch). Nothing else. Pairs ipp-layout-v1.0.30.css. */
 /* v1.0.64 (15 Dec 2026, From the Archives S2 · Build, step 4): THE FROM THE ARCHIVES SWITCH ON AN FA OR TS TILE. Scoping
@@ -904,7 +909,7 @@
    ============================================================ */
 (function () {
   'use strict';
-  var VERSION = '1.0.65', FILE = 'ipp-layout-v1.0.65.js';
+  var VERSION = '1.0.66', FILE = 'ipp-layout-v1.0.66.js';
   var GR = 'GR';                       // HC-P-S12-3
   var AD = 'ad';                       // HC-P-S12-3 / HC-P-S12-5
   var BATCH_URL_CEILING = 7000, BATCH_CHUNK = 20;
@@ -2470,11 +2475,20 @@
     f.className = 'ipp-ly-pvf'; f.setAttribute('sandbox', 'allow-same-origin'); f.setAttribute('title', k + ' preview');
     f.style.width = PV_W[k] + 'px';
     f.addEventListener('load', function () {
+      if (k === 'web') fitColumn(f);   // v1.0.66: draw the web page at its own column width
       fitPane(z); shadePanes();
       try { f.contentDocument.addEventListener('click', function () { closeOpen(); }); } catch (e) {}   // v1.0.13: a click in a page closes the tile
     });
     f.srcdoc = part.html;
     z.appendChild(f);
+  }
+  // v1.0.66 — the web page's newsletter column (.ix-nl). When it is narrower than the frame, the frame takes its width,
+  // so the column fills the pane after scaling. Measured once per draw; a page without the column keeps PV_W.web.
+  function fitColumn(f) {
+    var doc; try { doc = f.contentDocument; } catch (e) { doc = null; }
+    var col = doc && doc.querySelector('.ix-nl'); if (!col) return;
+    var w = Math.ceil(col.getBoundingClientRect().width);
+    if (w >= 320 && w < (parseInt(f.style.width, 10) || PV_W.web)) f.style.width = w + 'px';
   }
   function fitPane(z) {
     var f = z && z.querySelector('iframe'); if (!f) return;
