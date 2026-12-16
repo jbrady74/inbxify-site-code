@@ -1,0 +1,72 @@
+<!-- templates/ix/web-ev-cards-v12.html · ALSO (15 Dec, Jeff, Events mockup v0.2 to v0.5: "A", "3", "lighter"): THE NEW EVENTS BLOCK, as email-ev-cards-v15.
+  The art runs full width, rounded on top and square at the bottom, flush on a panel in Main (.nlw-ev2-panel, --nl-ev-panel-bg).
+  No rubric (the word EVENTS). Each event is a white card. The first keeps its full card (photo full width, gold date box);
+  every later event is a row: photoRow at left, then the gold date line (dtDowShort · dtMonth dtDay), title, time and place,
+  Details; no chevron. The sponsor box sits in the panel one shade lighter (--nl-ev-biz-bg). Styled by web-blocks-v84 block 11. -->
+<!-- templates/ix/web-ev-cards-v12.html (Newsletter Manager S2, 14 Dec 2026) = web-ev-cards-v11.html with THE BUSINESS BOX in place of the sponsor row and banner.
+  ALSO (15 Dec, Jeff: "Buttons should be one line"): Visit website, Call and Directions sit on one row that never wraps (web-blocks-v84 block 10);
+  a phone icon replaces the word Call (kept as the aria-label), the number shows beside it on desktop and hides on a phone; Directions loses its pin icon.
+  Jeff's rulings (13 Dec, business box mockups v0.1; 14 Dec, questions 1 to 5): a paid story, a franchise sponsor, the real estate
+  sponsor and the events sponsor all show one box at the foot, no banner: logo (initials in a circle when there is none),
+  "Sponsored by", the name, one line (CUSTOMERS tagline, else the Directory category, else no line), then Visit website, Call,
+  and Directions only when the record has a street address and "City, ST Zip". The box is the sponsor's ad (retires 30 Oct).
+  Fields (Data Worker): hasBiz bizName bizLine bizLogo bizInitials bizWebsite bizPhone bizPhoneHref bizMap bizHasAction bizId bizSlot.
+  Words and sizes: ctx.label-sponsored, label-biz-website, label-biz-call, label-biz-directions, biz-name-size, biz-line-size. -->
+<!-- templates/ix/web-ev-cards-v11.html -->
+<!-- web-ev-cards-v11 (Newsletter Manager S1, 11 Dec 2026) = web-ev-cards-v10.html with the SPONSOR ROW (Jeff, 11 Dec, Ad look review v0.2, option H): above a sponsor's or payer's banner, the sponsor's round logo (initials in a circle when the customer has no logo), "Sponsored by" and the name, and a Visit link (ctx.label-visit). Needs ix-issue-data v1.0.244 (sponsorLogo, sponsorInitials, paidByLogo, paidByInitials), ix/email-tokens-v26 and web-blocks-v80.css. The events sponsor's banner now links to the sponsor when a link is set (it had no link). Nothing else changed. -->
+<!-- web-ev-cards-v10.html (Sponsored Label S1, 26 Nov 2026) = web-ev-cards-v9.html with one sponsor phrase.
+  Jeff, 26 Nov (option A): a paid article and a franchise or block sponsor say the same thing, "Sponsored by <name>",
+  so "Presented by" and "<franchise> is presented by" go. Every sponsor line now prints the token ctx.label-sponsored
+  (the publisher's label, else the platform default "Sponsored by") before the name; the sponsor ad's label names the
+  sponsor, as the paid ad's does. Nothing else changed.
+-->
+<!-- v9 (26 Oct 2026, November Build): THE WEB COPIES THE EMAIL. Jeff: web
+     must look like email (email-ev-cards-v12); one chip size everywhere; rows
+     carry no picture. Built on its own class names (.nlw-evm-*), styled by
+     web-blocks-v72, so none of the older event rules reach it.
+     THE LEAD: the whole photo across the top, then the 72px date chip beside
+     the title, day, time and place, two lines of description and Details.
+     EVERY OTHER EVENT: the same chip, title, time and place, chevron.
+     Needs ix-issue-data v1.0.82+ (x_lead, photoLead, teaserShort).
+     Block tokens: rubric franchiseArt franchiseName sponsorName sponsorAd evCount -->
+<div class="nlw-ev nlw-evm nlw-ev2 nlw-ev--n{{evCount}}">
+  {{#franchiseArt}}<div class="nlw-ev2-art"><img src="{{franchiseArt}}" alt="{{franchiseName}}" loading="lazy"></div>{{/franchiseArt}}
+  <div class="nlw-ev2-panel{{#franchiseArt}} has-art{{/franchiseArt}}">
+    <div class="nlw-evm-list">
+      {{#each cards}}
+      {{#x_lead}}
+      <div class="nlw-evm-card is-lead">
+        {{#photoLead}}<a class="nlw-evm-photo" href="{{link}}" target="_blank" rel="noopener"><img src="{{photoLead}}" alt="{{title}}" loading="lazy"></a>{{/photoLead}}
+        <div class="nlw-evm-row">
+          <a class="nlw-evm-chip" href="{{link}}" target="_blank" rel="noopener"><span class="nlw-evm-mo">{{dtMonth}}</span><span class="nlw-evm-day">{{dtDay}}</span><span class="nlw-evm-dow">{{dtDow}}</span></a>
+          <div class="nlw-evm-body">
+            {{#eyebrow}}<p class="nlw-evm-eyebrow">{{eyebrow}}</p>{{/eyebrow}}
+            <h3 class="nlw-evm-title"><a href="{{link}}" target="_blank" rel="noopener">{{title}}</a></h3>
+            <p class="nlw-evm-meta"><b>{{dtDow}}</b><span class="nlw-evm-sep">&middot;</span>{{dtTime}}{{#venue}}<span class="nlw-evm-sep">&middot;</span>{{venue}}{{/venue}}</p>
+            {{#teaserShort}}<p class="nlw-evm-teaser">{{teaserShort}}</p>{{/teaserShort}}<a class="nlw-evm-more" href="{{link}}" target="_blank" rel="noopener">Details &rarr;</a>
+          </div>
+        </div>
+      </div>
+      {{/x_lead}}
+      {{^x_lead}}
+      <div class="nlw-evm-card nlw-ev2-row">
+        {{#photoRow}}<a class="nlw-ev2-rphoto" href="{{link}}" target="_blank" rel="noopener"><img src="{{photoRow}}" alt="{{title}}" loading="lazy"></a>{{/photoRow}}
+        <div class="nlw-evm-body">
+          <a class="nlw-ev2-line" href="{{link}}" target="_blank" rel="noopener">{{dtDowShort}}<span class="nlw-ev2-sep">&middot;</span>{{dtMonth}} <span class="nlw-ev2-d">{{dtDay}}</span></a>
+          <h3 class="nlw-evm-title nlw-ev2-rtitle"><a href="{{link}}" target="_blank" rel="noopener">{{title}}</a></h3>
+          <p class="nlw-evm-meta">{{dtTime}}{{#venue}}<span class="nlw-evm-sep">&middot;</span>{{venue}}{{/venue}}</p>
+          <a class="nlw-evm-more" href="{{link}}" target="_blank" rel="noopener">Details &rarr;</a>
+        </div>
+      </div>
+      {{/x_lead}}
+      {{/each}}
+    </div>
+
+{{#hasBiz}}
+  <div class="nlw-biz">
+    <div class="nlw-biz-top"><span class="nlw-biz-mark{{^bizLogo}} is-ini{{/bizLogo}}">{{#bizLogo}}<img src="{{bizLogo}}" alt="">{{/bizLogo}}{{^bizLogo}}{{bizInitials}}{{/bizLogo}}</span><span class="nlw-biz-who"><span class="nlw-biz-eyebrow">{{ctx.label-sponsored}}</span><b class="nlw-biz-name">{{bizName}}</b>{{#bizLine}}<span class="nlw-biz-line">{{bizLine}}</span>{{/bizLine}}</span></div>
+    {{#bizHasAction}}<div class="nlw-biz-acts">{{#bizWebsite}}<a class="nlw-biz-btn is-main" href="{{bizWebsite}}" target="_blank" rel="sponsored noopener" data-ixp-adv="{{bizId}}" data-ixp-slot="{{bizSlot}}" data-ixp-shape="business">{{ctx.label-biz-website}}</a>{{/bizWebsite}}{{#bizPhoneHref}}<a class="nlw-biz-btn is-call" href="{{bizPhoneHref}}" aria-label="{{ctx.label-biz-call}} {{bizPhone}}" data-ixp-adv="{{bizId}}" data-ixp-slot="{{bizSlot}}" data-ixp-shape="business"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg><span class="nlw-biz-num">{{bizPhone}}</span></a>{{/bizPhoneHref}}{{#bizMap}}<a class="nlw-biz-btn" href="{{bizMap}}" target="_blank" rel="noopener" data-ixp-adv="{{bizId}}" data-ixp-slot="{{bizSlot}}" data-ixp-shape="business">{{ctx.label-biz-directions}}</a>{{/bizMap}}</div>{{/bizHasAction}}
+  </div>
+{{/hasBiz}}
+  </div>
+</div>

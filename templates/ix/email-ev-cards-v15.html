@@ -1,0 +1,170 @@
+<!-- templates/ix/email-ev-cards-v15.html · ALSO (15 Dec, Jeff, Events mockup v0.2 to v0.5: "A", "3", "lighter"): THE NEW EVENTS BLOCK.
+  The franchise art (What's Happening) runs the full width, rounded on top and square at the bottom, and sits flush on a panel in
+  the title's Main (ctx.ev-panel-bg). The word EVENTS (rubric) is gone. Every event is a white card (ev-card-bg), radius 10, no border,
+  ev-gap apart, with the panel's padding inside (ev-panel-pad; ev-panel-pad-phone on a phone).
+  THE FIRST EVENT keeps its card: the photo across the full width of the card, then the gold date box beside the title, time and place,
+  teaser and Details. EVERY LATER EVENT is a row: its photoRow (ev-row-photo-w x -h, 96 x 64 on a phone) at left, then in the words
+  column a gold date line, "SAT · NOV 21" (dtDowShort from render Worker v1.32.0, dtMonth, dtDay), the title (ev-row-title-size),
+  time and place, and Details; no chevron. A row without a photo gives the words the full width.
+  The sponsor box sits inside the panel, one shade lighter than it (ev-biz-bg, Main with 14% white), no edge.
+  Needs ix/email-tokens-v28 (ev-* values) and ix/email-shell-v3 (the ev2-* phone rules). HC-P-NM2-15, HC-P-NM2-16. -->
+<!-- templates/ix/email-ev-cards-v15.html (Newsletter Manager S2, 14 Dec 2026) = email-ev-cards-v14.html with THE BUSINESS BOX in place of the sponsor row and banner.
+  Jeff's rulings (13 Dec, business box mockups v0.1; 14 Dec, questions 1 to 5): a paid story, a franchise sponsor, the real estate
+  sponsor and the events sponsor all show one box at the foot, no banner: logo (initials in a circle when there is none),
+  "Sponsored by", the name, one line (CUSTOMERS tagline, else the Directory category, else no line), then Visit website, Call,
+  and Directions only when the record has a street address and "City, ST Zip". The box is the sponsor's ad (retires 30 Oct).
+  Fields (Data Worker): hasBiz bizName bizLine bizLogo bizInitials bizWebsite bizPhone bizPhoneHref bizMap bizHasAction bizId bizSlot.
+  Words and sizes: ctx.label-sponsored, label-biz-website, label-biz-call, label-biz-directions, biz-name-size, biz-line-size.   ALSO (15 Dec): the Call button shows the number, as the web does (Jeff: "Show the number on both").   ALSO (15 Dec, Jeff, option A): the box is the title's Main colour (ctx.biz-bg) with cream words (biz-ink, biz-mid), a gold "Sponsored by" (biz-eyebrow) and outlined buttons (biz-btn-edge); Visit website stays gold. ALSO (15 Dec, Jeff: "Buttons should be one line"): the three buttons sit on one full-width row, never wrapping: Visit website 36%, Call and Directions 32% each; a phone icon (ctx.icon-biz-phone) replaces the word Call, which stays as the icon's alt text; on a phone the number hides (.biz-num in email-shell-v3) and the icon alone dials. -->
+<!-- templates/ix/email-ev-cards-v14.html -->
+<!-- email-ev-cards-v14 (Newsletter Manager S1, 11 Dec 2026) = email-ev-cards-v13.html with the SPONSOR ROW (Jeff, 11 Dec, Ad look review v0.2, option H): above a sponsor's or payer's banner, a hairline, then the sponsor's round logo (initials on a circle in ctx.ink when the customer has no logo), "Sponsored by" and the name, and a Visit link (ctx.label-visit). Outlook on Windows draws the circle square. Needs ix-issue-data v1.0.244 and ix/email-tokens-v26. The events sponsor's banner now takes the one banner width and border, and links to the sponsor when a link is set. Nothing else changed. -->
+<!-- email-ev-cards-v13.html (Sponsored Label S1, 26 Nov 2026) = email-ev-cards-v12.html with one sponsor phrase.
+  Jeff, 26 Nov (option A): a paid article and a franchise or block sponsor say the same thing, "Sponsored by <name>",
+  so "Presented by" and "<franchise> is presented by" go. Every sponsor line now prints the token ctx.label-sponsored
+  (the publisher's label, else the platform default "Sponsored by") before the name; the sponsor ad's label names the
+  sponsor, as the paid ad's does. Nothing else changed.
+-->
+<!-- v12 (26 Oct 2026, November Build). Jeff: one chip size everywhere; rows
+     carry no picture; web must look like email.
+     ONE DATE CHIP: 72px wide, month 12px, day 30px, weekday 9px (the n4 token
+     sizes), on the lead and on every row, in email and on web (web-ev-cards-v9
+     copies this design). THE LEAD: the whole photo across the top, then the
+     chip beside title, day, time and place, two lines of description and
+     Details. EVERY OTHER EVENT: chip, title, time and place, chevron; no
+     picture. HARDCODING: HC-W-EV12-1 the 72px chip. -->
+<!-- v11 (26 Oct 2026, November Build) = v10 with the row reordered and resized.
+     Jeff: the date should be left-most; larger date, slightly smaller picture.
+     A row now reads: date tile (84px, the lead card's numeral sizes), then the
+     photo (120x80, was 144x96), then title, time and place, chevron. The lead
+     event is unchanged. HARDCODING: HC-W-EV11-1 the 84px tile and 120x80 photo. -->
+<!-- v10 (26 Oct 2026, November Build): A LEAD EVENT, THEN ROWS (proportions
+     v0.3, option B, approved with a 16:9 lead). Replaces v9's picture cards
+     and v8's one-event card. The first event (x_lead) is a card: its 16:9
+     photo (photoLead) across the top, then the date tile beside the title,
+     day, time and place, the short description (teaserShort, plain text) and
+     Details. Email cannot lay the tile on the photo, so it sits beside the
+     title. Every other event is a row: a 144x96 photo (photoRow) when it has
+     one (x_rowpic), the date tile, title, time and place, and a chevron. The
+     same row photo size as email-re-listing-v5. Needs ix-issue-data v1.0.82. -->
+<!-- v8 = v7 with the eyebrow (8.5px) in ctx.highlight-ink, the darkened Highlight
+     (ix/email-tokens-v9). WLN's Highlight becomes salmon, too light for small
+     text on white. Nothing else changed. -->
+<!--
+  EV · Events. 600px shell. Design Port Session 3 · D28 on email.
+  One event is a card: the date chip runs across the top, then photo,
+  eyebrow, title, time and venue, teaser, and the Details button.
+  Two or more events stack as rows: a date tile at left, then eyebrow,
+  title, time and venue, and a chevron at right. Photo and teaser stand
+  down in rows, as on web (web-blocks-v30).
+  Every colour, face and size reads a token. Spacing is typed (D55).
+  EV email review v0.1: all 14 items accepted.
+  v7 = v6 + 2px above and below the day numeral, which was vertically
+  smushed, at every width. The line heights either side are unchanged, so
+  the stack stays even; the tile is 4px taller.
+  v6 = v5 + the phone treatment web got in web-blocks-v34: on a phone the
+  date tile becomes the row's left edge, full height and square, the meta
+  line parses onto two lines, and the title grows and tightens. Email has
+  no stylesheet, so the rules live in bnm-wln/email-shell-v8.html and this
+  template only carries the class names: ev-card, ev-chip-cell,
+  ev-chip-tile, ev-body, ev-title, ev-meta, ev-meta-time, ev-meta-sep,
+  ev-meta-venue. Without shell v8 they do nothing and v6 renders as v5.
+  Round 1 review: the meta line (time and venue) takes its own size token,
+  ev-meta-size (12px), instead of the 10px label role it shared with the
+  rubric. On the single card it leads with the date, e.g.
+  "Sep 10 - 9:00 AM - Indian Trail Club". The rows keep time and venue
+  only: the date tile at left already carries the date.
+  Needs ix/email-tokens-v3.json for ev-meta-size.
+  Date stack (EV-6): the day numeral takes ev-chip-day-font (platform: the
+  UI chain). Display faces place numerals too differently to stack evenly:
+  Playfair sits 11px low, Palatino 5.5px high. Line heights below are px,
+  tuned to the platform chip sizes: rows 12/30/9, card 13/38/11. Change a
+  chip size and these line heights must be re-tuned (HC-039).
+  Needs Worker v1.5.0 for the loop flag "only" (true when the list has
+  exactly one item). On Worker v1.4.0 every event renders as a row.
+  Masthead art: franchiseArt. 206 resolves it block, then issue, then title
+  (types.EV.franchiseId in design-json).
+
+  Block fields: rubric franchiseArt franchiseName sponsorName sponsorAd
+  Flags:        hasFranchise hasSponsor
+  Card fields:  title eyebrow dtDay dtDow dtMonth dtTime venue teaser photo link
+  Loop flags:   first last only
+-->
+<tr>
+<td style="padding:0 0 18px;">
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">
+
+  <!-- ART: the franchise's art, full width, rounded on top, flush on the panel -->
+  {{#hasFranchise}}{{#franchiseArt}}
+  <tr><td style="padding:0;line-height:0;font-size:0;"><img src="{{franchiseArt}}" alt="{{franchiseName}}" width="600" class="mobile-full" style="display:block;width:100%;max-width:600px;height:auto;border:0;border-radius:12px 12px 0 0;"></td></tr>
+  {{/franchiseArt}}{{/hasFranchise}}
+
+  <!-- THE PANEL: every event and the sponsor -->
+  <tr><td bgcolor="{{ctx.ev-panel-bg}}" class="ev2-panel" style="background-color:{{ctx.ev-panel-bg}};padding:{{ctx.ev-panel-pad}};border-radius:{{#hasFranchise}}{{#franchiseArt}}0 0 12px 12px{{/franchiseArt}}{{^franchiseArt}}12px{{/franchiseArt}}{{/hasFranchise}}{{^hasFranchise}}12px{{/hasFranchise}};">
+  <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">
+
+  {{#each cards}}
+  <tr><td class="{{^last}}ev2-gap{{/last}}" style="padding:0 0 {{^last}}{{ctx.ev-gap}}{{/last}}{{#last}}0{{/last}};">
+
+    {{#x_lead}}
+    <!-- the first event: photo across the card, then the gold date box beside the words -->
+    <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" bgcolor="{{ctx.ev-card-bg}}" style="background-color:{{ctx.ev-card-bg}};border-radius:10px;border-collapse:separate;">
+      {{#photoLead}}<tr><td style="padding:0;line-height:0;"><a href="{{link}}" target="_blank" style="display:block;"><img src="{{photoLead}}" alt="{{title}}" width="568" class="mobile-full" style="display:block;width:100%;max-width:568px;height:auto;border:0;border-radius:10px 10px 0 0;"></a></td></tr>{{/photoLead}}
+      <tr><td class="ev2-pad" style="padding:{{ctx.ev-panel-pad}};">
+        <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%"><tr>
+          <td width="72" valign="top" style="width:72px;padding:0 16px 0 0;"><a href="{{link}}" target="_blank" style="display:block;text-decoration:none;"><table role="presentation" cellspacing="0" cellpadding="0" border="0" width="72" style="width:72px;"><tr><td align="center" style="background-color:{{ctx.ev-chip-bg}};border-radius:6px;padding:7px 4px 8px;">
+                <div style="font-family:{{&ctx.font-ui}};font-size:{{ctx.ev-chip-mo-size-n4}};font-weight:700;letter-spacing:1.4px;text-transform:uppercase;line-height:14px;mso-line-height-rule:exactly;color:{{ctx.ev-chip-mo-color}};">{{dtMonth}}</div>
+                <div style="font-family:{{&ctx.ev-chip-day-font}};font-size:{{ctx.ev-chip-day-size-n4}};font-weight:700;line-height:27px;mso-line-height-rule:exactly;padding:2px 0;color:{{ctx.ev-chip-ink}};">{{dtDay}}</div>
+                <div style="font-family:{{&ctx.font-ui}};font-size:{{ctx.ev-chip-dow-size-n4}};letter-spacing:0.7px;text-transform:uppercase;line-height:9px;mso-line-height-rule:exactly;color:{{ctx.ev-chip-ink}};opacity:0.7;">{{dtDow}}</div>
+              </td></tr></table></a></td>
+          <td valign="top">
+            {{#eyebrow}}<p style="margin:0 0 6px;font-family:{{&ctx.font-ui}};font-size:{{ctx.t-micro}};font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:{{ctx.highlight-ink}};">{{eyebrow}}</p>{{/eyebrow}}
+            <p style="margin:0;font-family:{{&ctx.font-display}};font-size:{{ctx.t-title}};font-weight:600;line-height:1.2;"><a href="{{link}}" target="_blank" style="color:{{ctx.ink}};text-decoration:none;">{{title}}</a></p>
+            <p style="margin:6px 0 0;font-family:{{&ctx.font-ui}};font-size:{{ctx.ev-meta-size}};line-height:1.5;color:{{ctx.text-mid}};"><b style="color:{{ctx.ink}};">{{dtDow}}</b><span style="opacity:0.5;">&nbsp;&middot;&nbsp;</span>{{dtTime}}{{#venue}}<span style="opacity:0.5;">&nbsp;&middot;&nbsp;</span>{{venue}}{{/venue}}</p>
+            {{#teaserShort}}<p style="margin:8px 0 0;font-family:{{&ctx.font-body}};font-size:{{ctx.t-body}};line-height:1.45;color:{{ctx.text-mid}};">{{teaserShort}}</p>{{/teaserShort}}
+            <p style="margin:10px 0 0;"><a href="{{link}}" target="_blank" style="font-family:{{&ctx.font-ui}};font-size:{{ctx.t-button}};font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:{{ctx.accent}};text-decoration:none;">Details&nbsp;&rarr;</a></p>
+          </td>
+        </tr></table>
+      </td></tr>
+    </table>
+    {{/x_lead}}
+
+    {{^x_lead}}
+    <!-- every later event: a row, photo at left, gold date line over the title -->
+    <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" bgcolor="{{ctx.ev-card-bg}}" style="background-color:{{ctx.ev-card-bg}};border-radius:10px;border-collapse:separate;"><tr>
+      {{#photoRow}}<td width="{{ctx.ev-row-photo-w}}" valign="top" class="ev2-rphoto-cell" style="width:{{ctx.ev-row-photo-w}}px;padding:{{ctx.ev-panel-pad}} 0 {{ctx.ev-panel-pad}} {{ctx.ev-panel-pad}};"><a href="{{link}}" target="_blank" style="display:block;line-height:0;"><img src="{{photoRow}}" alt="{{title}}" width="{{ctx.ev-row-photo-w}}" height="{{ctx.ev-row-photo-h}}" class="ev2-rphoto" style="display:block;width:{{ctx.ev-row-photo-w}}px;height:{{ctx.ev-row-photo-h}}px;object-fit:cover;border:0;border-radius:6px;"></a></td>{{/photoRow}}
+      <td valign="top" class="ev2-rbody" style="padding:{{ctx.ev-panel-pad}} {{ctx.ev-panel-pad}} {{ctx.ev-panel-pad}} {{#photoRow}}14px{{/photoRow}}{{^photoRow}}{{ctx.ev-panel-pad}}{{/photoRow}};">
+        <table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td bgcolor="{{ctx.ev-chip-bg}}" style="background-color:{{ctx.ev-chip-bg}};border-radius:6px;padding:5px 10px;font-family:{{&ctx.font-ui}};font-size:{{ctx.ev-line-size}};font-weight:700;letter-spacing:1px;text-transform:uppercase;line-height:16px;mso-line-height-rule:exactly;color:{{ctx.ev-chip-ink}};white-space:nowrap;"><a href="{{link}}" target="_blank" style="color:{{ctx.ev-chip-ink}};text-decoration:none;">{{dtDowShort}}<span style="opacity:0.55;">&nbsp;&middot;&nbsp;</span>{{dtMonth}}&nbsp;<span style="font-size:{{ctx.ev-line-day-size}};">{{dtDay}}</span></a></td></tr></table>
+        <p class="ev2-rtitle" style="margin:8px 0 0;font-family:{{&ctx.font-display}};font-size:{{ctx.ev-row-title-size}};font-weight:600;line-height:1.2;"><a href="{{link}}" target="_blank" style="color:{{ctx.ink}};text-decoration:none;">{{title}}</a></p>
+        <p style="margin:5px 0 0;font-family:{{&ctx.font-ui}};font-size:{{ctx.ev-meta-size}};line-height:1.5;color:{{ctx.text-mid}};">{{dtTime}}{{#venue}}<span style="opacity:0.5;">&nbsp;&middot;&nbsp;</span>{{venue}}{{/venue}}</p>
+        <p style="margin:8px 0 0;"><a href="{{link}}" target="_blank" style="font-family:{{&ctx.font-ui}};font-size:{{ctx.t-button}};font-weight:700;letter-spacing:0.8px;text-transform:uppercase;color:{{ctx.accent}};text-decoration:none;">Details&nbsp;&rarr;</a></p>
+      </td>
+    </tr></table>
+    {{/x_lead}}
+
+  </td></tr>
+  {{/each}}
+
+  <!-- THE SPONSOR, in the panel, one shade lighter -->
+  {{#hasBiz}}<tr><td class="ev2-gap-top" style="padding:{{ctx.ev-gap}} 0 0;">
+<table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" bgcolor="{{ctx.ev-biz-bg}}" class="biz-box" style="background-color:{{ctx.ev-biz-bg}};border:1px solid {{ctx.ev-biz-bg}};border-radius:10px;border-collapse:separate;"><tr><td class="biz-pad" style="padding:16px 18px;">
+  <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%"><tr>
+    <td width="52" valign="middle" style="width:52px;">{{#bizLogo}}<table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td width="52" height="52" align="center" valign="middle" bgcolor="#ffffff" style="width:52px;height:52px;border:1px solid {{ctx.border}};border-radius:8px;background-color:#ffffff;"><img src="{{bizLogo}}" width="40" alt="" style="display:block;width:40px;max-width:40px;height:auto;max-height:40px;margin:0 auto;border:0;"></td></tr></table>{{/bizLogo}}{{^bizLogo}}<table role="presentation" cellspacing="0" cellpadding="0" border="0"><tr><td width="52" height="52" align="center" valign="middle" bgcolor="{{ctx.biz-mark-bg}}" style="width:52px;height:52px;border-radius:26px;background-color:{{ctx.biz-mark-bg}};font-family:{{&ctx.font-ui}};font-size:18px;font-weight:700;color:{{ctx.biz-mark-ink}};">{{bizInitials}}</td></tr></table>{{/bizLogo}}</td>
+    <td valign="middle" style="padding:0 0 0 14px;">
+      <div style="font-family:{{&ctx.font-ui}};font-size:{{ctx.t-label}};font-weight:600;letter-spacing:1.4px;text-transform:uppercase;color:{{ctx.biz-eyebrow}};">{{ctx.label-sponsored}}</div>
+      <div style="padding:3px 0 0;font-family:{{&ctx.font-display}};font-size:{{ctx.biz-name-size}};font-weight:700;line-height:1.25;color:{{ctx.biz-ink}};">{{bizName}}</div>
+      {{#bizLine}}<div style="padding:3px 0 0;font-family:{{&ctx.font-ui}};font-size:{{ctx.biz-line-size}};line-height:1.4;color:{{ctx.biz-mid}};">{{bizLine}}</div>{{/bizLine}}
+    </td>
+  </tr></table>
+  {{#bizHasAction}}<table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:14px 0 0;width:100%;"><tr>
+    {{#bizWebsite}}<td class="biz-btn" width="36%" style="width:36%;padding:0;"><a href="{{bizWebsite}}" target="_blank" style="font-family:{{&ctx.font-ui}};font-size:14px;font-weight:600;line-height:1.2;text-decoration:none;display:block;text-align:center;white-space:nowrap;padding:12px 6px;border-radius:8px;color:{{ctx.accent-ink}};background-color:{{ctx.accent}};border:1px solid {{ctx.accent}};">{{ctx.label-biz-website}}</a></td>{{/bizWebsite}}
+    {{#bizPhoneHref}}<td class="biz-btn" width="32%" style="width:32%;padding:0 0 0 6px;"><a href="{{bizPhoneHref}}" title="{{ctx.label-biz-call}} {{bizPhone}}" style="font-family:{{&ctx.font-ui}};font-size:14px;font-weight:600;line-height:1.2;text-decoration:none;display:block;text-align:center;white-space:nowrap;padding:12px 6px;border-radius:8px;color:{{ctx.biz-ink}};background-color:{{ctx.ev-biz-bg}};border:1px solid {{ctx.biz-btn-edge}};"><img src="{{ctx.icon-biz-phone}}" width="15" height="15" alt="{{ctx.label-biz-call}}" style="display:inline-block;width:15px;height:15px;border:0;vertical-align:-2px;">{{#bizPhone}}<span class="biz-num">&nbsp;{{bizPhone}}</span>{{/bizPhone}}</a></td>{{/bizPhoneHref}}
+    {{#bizMap}}<td class="biz-btn" width="32%" style="width:32%;padding:0 0 0 6px;"><a href="{{bizMap}}" target="_blank" style="font-family:{{&ctx.font-ui}};font-size:14px;font-weight:600;line-height:1.2;text-decoration:none;display:block;text-align:center;white-space:nowrap;padding:12px 6px;border-radius:8px;color:{{ctx.biz-ink}};background-color:{{ctx.ev-biz-bg}};border:1px solid {{ctx.biz-btn-edge}};">{{ctx.label-biz-directions}}</a></td>{{/bizMap}}
+  </tr></table>{{/bizHasAction}}
+</td></tr></table>
+  </td></tr>{{/hasBiz}}
+
+  </table>
+  </td></tr>
+
+</table>
+</td>
+</tr>
