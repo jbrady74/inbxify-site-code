@@ -1,3 +1,16 @@
+/* ix-site-ads-v1_0_20.js
+   v1.0.20 (15 Dec 2026, Title Front Page S2 · after the live look) ON THE FRONT PAGE THE LEAD HEADS THE RAIL, FRAMED.
+          Jeff, 15 Dec: "no top banner, just the framed sidebar heading the rail" (more ceremony for the Lead).
+          Kind "home" only:
+          1 · No banner in the shell's lead slot under the masthead.
+          2 · Desktop: the Lead's sidebar is the rail's first spot (rail-1), drawn framed (ixsa-spot--framed plus
+              ixsa-spot--leadrail); every other sidebar in the week's set follows, as v1.0.19.
+          3 · Phone (no rail): the Lead takes the first list spot, framed (placement rule 2's own rule for a page
+              where the Lead is not at the top); the loop then carries on through the set.
+          A Lead with no sidebar is not on the desktop rail (Compile already flags an advertiser with no sidebar).
+          Counting marks are unchanged. Every other page is unchanged. Pairs with ix-site-ads-v1_0_8.css; the frame's
+          look on the front page is in ix-front-v1.0.1.css.
+   ============================================================ */
 /* ix-site-ads-v1_0_19.js
    v1.0.19 (15 Dec 2026, Title Front Page S2 · Build) THE FRONT PAGE CARRIES THE WEEK'S ADS.
           The title home is now a front page (ix-shell v1.0.40, ix-front v1.0.0, kind "home"). Ruled 15 Dec (Title Front
@@ -352,7 +365,7 @@
     return;
   }
 
-  var VERSION = '1.0.19';
+  var VERSION = '1.0.20';
   var AD_FROM = 'From';   // v1.0.17 · HC-P-NM1-6: fallback lead-in for a refilled banner label (token label-ad-from)
   var BY_WORDS = { withFranchise: ' is presented by', plain: 'Presented by' };   // HC-P-PP10-6
   var TOP_KINDS = ['article', 'franchise'];   // HC-P-CBS9c-3: pages that can have a holder (buyer or sponsor)
@@ -736,7 +749,7 @@
         if (holder.banner) c.lead.appendChild(topSpot(holder, false));
         c.lead.classList.add('ixs-lead--by'); c.lead.hidden = false; sponsorTop = true;
       } else if (holder.banner && an.top) { an.top.appendChild(topSpot(holder, false)); an.top.hidden = false; }
-    } else if (d && state.order && c.lead && !(c.kind === 'issue' && !(d.placement && d.placement.issueLead === true))) {   // v1.0.10: the issue page's Lead waits for issueLead: true
+    } else if (d && state.order && c.lead && c.kind !== 'home' && !(c.kind === 'issue' && !(d.placement && d.placement.issueLead === true))) {   // v1.0.20: no top banner on the front page   // v1.0.10: the issue page's Lead waits for issueLead: true
       for (var t = 0; t < state.order.length; t++) {
         if (state.order[t].adId === d.lead && state.order[t].banner) { c.lead.appendChild(topSpot(state.order[t], true)); c.lead.hidden = false; leadTop = true; break; }
       }
@@ -781,7 +794,7 @@
       if (p.label) stack.appendChild(label(p.label));
       for (var k = 0; k < want; k++) {
         var a = take('sidebar'); if (!a) break;
-        n++; stack.appendChild(spot(a, 'sidebar', 'rail-' + n, '', false));
+        n++; stack.appendChild(spot(a, 'sidebar', 'rail-' + n, (c.kind === 'home' && a.adId === d.lead) ? 'ixsa-spot--framed ixsa-spot--leadrail' : '', false));   // v1.0.20
       }
       if (n) inner.appendChild(stack);
       if (inner.children.length) rail.appendChild(inner);
@@ -821,7 +834,7 @@
         if (lb.adId !== d.lead && seenNow.indexOf(lb.adId) < 0) seenNow.push(lb.adId);
         m++;
         var host = items[at];
-        host.parentNode.insertBefore(mark(spot(lb, 'banner', 'list-' + m, 'ixsa-spot--list', true)), host.nextSibling);
+        host.parentNode.insertBefore(mark(spot(lb, 'banner', 'list-' + m, 'ixsa-spot--list' + ((c.kind === 'home' && lb.adId === d.lead) ? ' ixsa-spot--framed ixsa-spot--leadrail' : ''), true)), host.nextSibling);   // v1.0.20
         x = at + 1 + every;
       }
     }

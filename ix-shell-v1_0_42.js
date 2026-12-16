@@ -1,4 +1,17 @@
-/* ix-shell-v1_0_40.js
+/* ix-shell-v1_0_42.js
+   v1.0.42 (15 Dec 2026, Title Front Page S2) v1.0.41 renumbered: v1.0.41 was changed after it was pushed (the "Home" label
+          below), so it ships under a new number. Content as v1.0.41 below. Pairs with ix-shell-v1_0_26.css.
+
+   ix-shell-v1_0_41.js
+   v1.0.41 (15 Dec 2026, Title Front Page S2 · after the live look) THE HOME PAGE HAS NO BAND.
+          Jeff, 15 Dec: "we don't need the gold thing that says front page … it should just basically be obvious that
+          this is the page." On kind "home" the Accent band row is not drawn at all, so the masthead leads straight into
+          the card. The column carries the class ixs-col--home, which ix-front-v1.0.1.css uses to widen the home page
+          (1320) and round the card's top corners. Every other page is unchanged. Pairs with ix-shell-v1_0_26.css
+          (unchanged). The page's name (the phone bar's label) reads "Home", to match the nav's Home item.
+          HC-P-TFP2-3: the words "Home" and "Opening the front page".
+
+   ix-shell-v1_0_40.js
    v1.0.40 (15 Dec 2026, Title Front Page S2 · Build) THE TITLE HOME IS THE FRONT PAGE.
           Ruled 15 Dec (Title Front Page S1, rule 1): the title's home address (e.g. wyckoffliving.com, which ix-domains
           sends to /titles/<slug>) no longer forwards to the current issue. It is a page like the others:
@@ -538,7 +551,7 @@
   'use strict';
   if (window.IXShell) return;
 
-  var VERSION = '1.0.40';
+  var VERSION = '1.0.42';
   var REVEAL_MS = 20000;   // HC-P-CBS7-1 · v1.0.13: longest the article words stay hidden while /site is still answering (was 6000)
   var WORKER = 'https://ix-issue-data.jeff-2cd.workers.dev';                    // HC-P-CB-2
   var PHONE = 991;                                                               // HC-P-CB-3
@@ -607,7 +620,7 @@
   var PAGES = {                                                                  // HC-P-CB-9
     archives: { name: 'Archives', sub: 'Every issue of {name}', wait: 'Loading the archive' },
     directory: { name: 'Local Business Directory', sub: 'Local businesses \u00b7 {name}', wait: 'Loading the directory' },   // v1.0.4
-    home: { name: 'Front Page', sub: '', wait: 'Opening the front page' },   // v1.0.40, HC-P-TFP2-3
+    home: { name: 'Home', sub: '', wait: 'Opening the front page' },   // v1.0.40, HC-P-TFP2-3; v1.0.41 name Home (the phone bar's label)
     issue: { name: 'Current issue', date: '{date}', toCurrent: 'Current issue \u2192', wait: 'Opening the issue',   // v1.0.25: split band; v1.0.23: no sub
              none: 'This issue\u2019s web page is not ready yet.' },      // v1.0.1
     article: { name: '', date: '{date}', back: 'Back to the issue', toCurrent: 'Go to Current Issue', wait: 'Opening the article',   // toCurrent v1.0.29   // v1.0.12 wait   // v1.0.3: no issue number; arrow drawn
@@ -963,6 +976,10 @@
     p.textContent = '';
     p.appendChild(logoNode('ixs-logo'));
     var r = el('div', 'ixs-rule'); r.setAttribute('aria-hidden', 'true'); p.appendChild(r);
+    if (kind === 'home') {                                                     // v1.0.41: no band on the front page
+      if (nodes.bandRow) { nodes.bandRow.textContent = ''; nodes.bandRow.style.display = 'none'; }
+      return;
+    }
     var band = el('div', 'ixs-band');   // v1.0.3: the Accent band (Idea C)
     placeBand(band);                    // v1.0.22
     if (kind === 'article') { drawArticleBand(band, def); return; }
@@ -1694,7 +1711,7 @@
     nodes.strip.setAttribute('data-ix-spot', 'switcher');
     nodes.nav = el('header', 'ixs-nav');
     var main = el('main', 'ixs-main');
-    var col = el('div', 'ixs-col');
+    var col = el('div', 'ixs-col' + (kind === 'home' ? ' ixs-col--home' : ''));   // v1.0.41
     nodes.plate = el('div', 'ixs-plate');
     nodes.paper = el('div', 'ixs-paper');
     nodes.rail = el('aside', 'ixs-rail'); nodes.rail.hidden = true;   // v1.0.15: ix-site-ads fills and shows it
