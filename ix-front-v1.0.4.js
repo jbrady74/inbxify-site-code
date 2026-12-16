@@ -1,4 +1,11 @@
-/* ix-front-v1.0.3.js
+/* ix-front-v1.0.4.js
+   v1.0.4 (15 Dec 2026, Title Front Page S2) NO SPONSOR LINES ON THE FRONT PAGE. Jeff, 15 Dec: "We don't need sponsor
+     on these things... I just want the franchise name and the title in full, and nothing else." Asked whether that
+     overrides the rule that every sponsored story carries "Sponsored by": "It does, but it doesn't have to be on the
+     title page." So on the front page only, a story shows its section (franchise) name and its whole headline; no
+     "Sponsored by" on the lead, the rows, the cards or the section boxes. The article pages, the issue and the
+     franchise pages keep their sponsor lines (their scripts are untouched). Pairs with ix-front-v1.0.5.css.
+   ix-front-v1.0.3.js
    v1.0.3 (15 Dec 2026, Title Front Page S2 · after the preview) THREE BESIDE THE LEAD; THE REST UNDER SUBSCRIBE.
      Jeff, 15 Dec: "limit the right side to 3 articles, as 5 is looking small on desktop", and put the rest under the
      subscribe box, filling the full width. So: 3 stories beside the lead (CAP.beside 5 → 3); the issue card; the
@@ -59,7 +66,7 @@
 */
 (function () {
   'use strict';
-  var VERSION = '1.0.3';
+  var VERSION = '1.0.4';
   var CAP = { beside: 3, cardsAtMost: 2, subAfter: 3 };                       // HC-P-TFP2-6
   var W = {                                                                    // HC-P-TFP2-5
     no: 'No.', thisWeek: 'This week’s issue', read: 'Read the issue', issueNo: '№', issueWord: 'Issue', plus: 'Plus',   // v1.0.1
@@ -104,9 +111,6 @@
     window.IXShell.page('home', function (paper, site) {
       var f = site && site.front;
       if (!f) return Promise.reject(new Error('/site answered without front (needs ix-issue-data v1.0.252 and ?front=1).'));
-      var label = (site.labels && site.labels.sponsored) || '';
-      if (!label) warn('/site gave no sponsor label (labels.sponsored); using "' + W.sponsoredFallback + '".');
-      var by = label || W.sponsoredFallback;
       var slug = (site.title && site.title.slug) || '';
       var rows = [];                                     // the phone's rows, in reading order (ads and subscribe count these)
 
@@ -114,7 +118,7 @@
       function eyebrow(s, cls) {
         var p = el('p', 'ixfp-eb' + (cls ? ' ' + cls : ''));
         if (s.section) { var n = el('span', 'ixfp-eb-n' + (s.format === 'TS' ? ' ixfp-dot' : ''), s.section); p.appendChild(n); }
-        if (s.sponsor) p.appendChild(el('span', 'ixfp-eb-s', (s.section ? ' · ' : '') + by + ' ' + s.sponsor));
+        // v1.0.4: no sponsor on the front page (Jeff, 15 Dec); the section name alone
         return p;
       }
       function storyRow(s, extra) {
@@ -318,7 +322,6 @@
         secs.forEach(function (s) {
           var box = el('div', 'ixfp-box');
           box.appendChild(el('h3', 'ixfp-h ixfp-box-h', s.name));
-          box.appendChild(el('p', 'ixfp-box-s', s.sponsor ? by + ' ' + s.sponsor : ''));
           s.stories.forEach(function (st) { var a = link(st.url, 'ixfp-h ixfp-box-a'); a.textContent = st.name; box.appendChild(a); });
           if (safe(s.url)) { var m = el('a', 'ixfp-more ixfp-box-more', W.seeAll(s.name)); m.href = safe(s.url); box.appendChild(m); }
           sg.appendChild(box);
