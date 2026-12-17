@@ -1,4 +1,9 @@
-/* ix-directory-v1_1_11.js
+/* ix-directory-v1_1_12.js
+   v1.1.12 (17 Dec 2026, Business Categories S1) PHONE: THE FILTER ICON SITS INSIDE THE SEARCH BOX.
+     Jeff, by voice: no "Filter" word on its own line; a filter icon at the right end of the full-width search box.
+     The icon (.ixd-fib) opens and closes the Category and Type pills under the box, and turns Accent when a filter
+     is set. Phone only (ix-directory-v1_1_8.css); desktop unchanged.
+   ix-directory-v1_1_11.js
    v1.1.11 (17 Dec 2026, Business Categories S1) PHONE: AN OPEN SEARCH BOX AND A "FILTER" BUTTON.
      Jeff, by voice: the phone icons are too cute, the count is not needed, and the type must show once a category
      is picked. With ix-directory-v1_1_7.css: on a phone the search box sits open at the top, under it a word button
@@ -113,7 +118,7 @@
   'use strict';
   if (!window.IXShell) { try { console.warn('[ix-directory] ix-shell is not loaded; load it before this file.'); } catch (e) {} return; }
 
-  var VERSION = '1.1.11';
+  var VERSION = '1.1.12';
   var PAGE_SIZE = 60;                                                            // HC-P-CB-23
   var WORDS = {                                                                  // HC-P-CB-23
     search: 'Search the directory',
@@ -303,6 +308,9 @@
     q.autocomplete = 'off'; q.spellcheck = false;
     var qx = el('button', 'ixd-qx'); qx.type = 'button'; qx.hidden = true; qx.setAttribute('aria-label', WORDS.clearSearch); qx.appendChild(svg(ICON.x));
     sbox.appendChild(q); sbox.appendChild(qx);
+    var fib = el('button', 'ixd-fib'); fib.type = 'button'; fib.setAttribute('aria-label', 'Filter'); fib.title = 'Filter';   // v1.1.12
+    fib.setAttribute('aria-expanded', 'false'); fib.appendChild(svg(ICON.filter));
+    sbox.appendChild(fib);
     var ftog = el('button', 'ixd-ftog', WORDS.filter); ftog.type = 'button'; ftog.setAttribute('aria-expanded', 'false');
     var fwrap = el('div', 'ixd-filters'); fwrap.id = 'ixd-filters'; ftog.setAttribute('aria-controls', fwrap.id);
     var catSel = selectPill(WORDS.category), subSel = selectPill(WORDS.type);
@@ -363,6 +371,7 @@
       clr.hidden = !(state.q || state.cat || state.sub);
       sbtn.classList.toggle('is-set', !!state.q);   // v1.1.1: Accent dot on the phone icons
       fbtn.classList.toggle('is-set', n > 0);
+      fib.classList.toggle('is-set', n > 0);                                 // v1.1.12
       wrap.classList.toggle('ixd-hascat', !!state.cat);                       // v1.1.11: phone shows Type
     }
     function matches() {
@@ -395,7 +404,7 @@
     function setCat(c, s) {
       state.cat = c || ''; state.sub = s || ''; state.shown = PAGE_SIZE;
       catSel.sel.value = state.cat; fillSubs(); draw();
-      if (state.cat || state.sub) { wrap.classList.add('ixd-fopen'); ftog.setAttribute('aria-expanded', 'true'); }   // v1.1.11
+      if (state.cat || state.sub) { wrap.classList.add('ixd-fopen'); ftog.setAttribute('aria-expanded', 'true'); fib.setAttribute('aria-expanded', 'true'); }   // v1.1.11
       wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
@@ -455,10 +464,14 @@
     subSel.sel.addEventListener('change', function () { state.sub = subSel.sel.value; state.shown = PAGE_SIZE; draw(); });
     clr.addEventListener('click', function () { reset(); q.focus(); });
     more.addEventListener('click', function () { state.shown += PAGE_SIZE; draw(); });
-    ftog.addEventListener('click', function () {
+    function toggleFilters(e) {                                                // v1.1.12: the word button and the icon
+      if (e) { e.preventDefault(); e.stopPropagation(); }
       var on = !wrap.classList.contains('ixd-fopen');
-      wrap.classList.toggle('ixd-fopen', on); ftog.setAttribute('aria-expanded', on ? 'true' : 'false');
-    });
+      wrap.classList.toggle('ixd-fopen', on);
+      ftog.setAttribute('aria-expanded', on ? 'true' : 'false'); fib.setAttribute('aria-expanded', on ? 'true' : 'false');
+    }
+    ftog.addEventListener('click', toggleFilters);
+    fib.addEventListener('click', toggleFilters);
 
     try {                                                                      // v1.1.8: ?q= from the front page
       var q0 = (new URLSearchParams(location.search).get('q') || '').replace(/\s+/g, ' ').trim().slice(0, 80);
