@@ -3,12 +3,12 @@
   "webflowPage": "NEWSLETTERS Template (public issue pages)",
   "confirmed": true,
   "head": [
-    "ix-shell-v1_0_31.css",
+    "ix-shell-v1_0_32.css",
     "ix-site-ads-v1_0_8.css"
   ],
   "body": [
     "ix-title-design-v1.0.1.js",
-    "ix-shell-v1_0_47.js",
+    "ix-shell-v1_0_48.js",
     "ix-site-ads-v1_0_21.js",
     "ix-perf-site-v1.0.2.js",
     "ix-ba-rotate-v1.0.2.js"

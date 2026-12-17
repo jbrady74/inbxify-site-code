@@ -1,4 +1,9 @@
-/* ix-shell-v1_0_31.css
+/* ix-shell-v1_0_32.css
+   v1.0.32 (17 Dec 2026, pairs with ix-shell v1.0.48): no rule changes. The issue page and the article page now carry
+     .ixs-plate--tab and .ixs-col--tab (the tab on every page but home); their gold bands sit under the tab as the
+     card's top, using the v1.0.31 rules for a band under the tab.
+
+   ix-shell-v1_0_31.css
    v1.0.31 (17 Dec 2026, pairs with ix-shell v1.0.47): the franchise tab is words like every other tab (the .ixs-tab--art
      rules are gone); the franchise art band is back under the tab as the top of the card, so its paper, span and rail
      corners square off again; with no Lead, the mascot band drops so the badge sits 18px (12px phone) under the tab.
