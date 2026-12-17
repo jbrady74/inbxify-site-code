@@ -1,4 +1,16 @@
-/* ix-shell-v1_0_42.js
+/* ix-shell-v1_0_43.js
+   v1.0.43 (17 Dec 2026, Jeff): THE STANDARD PREVIEW IN THE MASTHEAD. The title's standing line (TITLES-ADMIN Standard
+          preview, /site title.standardPreview, ix-issue-data v1.0.265), for Wyckoff "Local, made for Wyckoff. The people,
+          places and plans that make our town home.", now sits in the masthead on every reader page. Its first sentence
+          is the kicker ("Local, made for Wyckoff", the end mark dropped); the rest is the line.
+          Desktop (Jeff approved Option C): under the rule, the kicker in Accent capitals in the header font, the line
+          in italic body type under it.
+          Phone, 991px and under (Jeff picked M4): only the kicker, in the logo's colour (--ixs-on), between the logo
+          and the rule; the line is not shown.
+          A title with no Standard preview draws neither. Pairs with ix-shell-v1_0_27.css.
+          HARDCODING: HC-P-SH43-1 the split at the first sentence's end mark.
+
+   ix-shell-v1_0_42.js
    v1.0.42 (15 Dec 2026, Title Front Page S2) v1.0.41 renumbered: v1.0.41 was changed after it was pushed (the "Home" label
           below), so it ships under a new number. Content as v1.0.41 below. Pairs with ix-shell-v1_0_26.css.
 
@@ -551,7 +563,7 @@
   'use strict';
   if (window.IXShell) return;
 
-  var VERSION = '1.0.42';
+  var VERSION = '1.0.43';
   var REVEAL_MS = 20000;   // HC-P-CBS7-1 · v1.0.13: longest the article words stay hidden while /site is still answering (was 6000)
   var WORKER = 'https://ix-issue-data.jeff-2cd.workers.dev';                    // HC-P-CB-2
   var PHONE = 991;                                                               // HC-P-CB-3
@@ -971,11 +983,24 @@
     else if (t.name) a.appendChild(el('span', 'ixs-logo-t', t.name));
     return a;
   }
+  function splitStd(v) {                                                    // v1.0.43, HC-P-SH43-1: first sentence = the kicker
+    v = String(v == null ? '' : v).replace(/\s+/g, ' ').trim(); if (!v) return null;
+    var m = /^(.*?)[.!?](?:\s+|$)(.*)$/.exec(v);
+    return m && m[1] ? { kick: m[1].trim(), rest: m[2].trim() } : { kick: v, rest: '' };
+  }
   function drawPlate() {
     var p = nodes.plate, def = PAGES[kind] || {};
     p.textContent = '';
     p.appendChild(logoNode('ixs-logo'));
+    var sp = splitStd(site && site.title && site.title.standardPreview);   // v1.0.43
+    if (sp) p.appendChild(el('div', 'ixs-kick ixs-kick--top', sp.kick));
     var r = el('div', 'ixs-rule'); r.setAttribute('aria-hidden', 'true'); p.appendChild(r);
+    if (sp) {
+      var tg = el('div', 'ixs-tag');
+      tg.appendChild(el('div', 'ixs-kick', sp.kick));
+      if (sp.rest) tg.appendChild(el('div', 'ixs-tagline', sp.rest));
+      p.appendChild(tg);
+    }
     if (kind === 'home') {                                                     // v1.0.41: no band on the front page
       if (nodes.bandRow) { nodes.bandRow.textContent = ''; nodes.bandRow.style.display = 'none'; }
       return;
