@@ -1,4 +1,10 @@
-/* ix-directory-v1_1_9.js
+/* ix-directory-v1_1_10.js
+   v1.1.10 (17 Dec 2026, Business Categories S1) THE CARD SHOWS THE CATEGORY THAT MATCHED.
+     Jeff's ruling (option 1): with a category or type chosen, each card's category line shows the pair that matched
+     the filter (Food & Dining > Catering for Graze Craze), so the card always agrees with the filter. With no filter
+     it shows the main category. Clicking a part of that line filters by it, as before. The profile now lists the main
+     category first and then each second category, one line each. Search, counts and filters unchanged from v1.1.9.
+   ix-directory-v1_1_9.js
    v1.1.9 (17 Dec 2026, Business Categories S1) SECOND CATEGORIES AND TAGS.
      Reads two new keys on each listing from the data Worker's /directory (ix-issue-data v1.0.266):
      also [{ category, subcategory }], a business's second categories, and tags [], its comma-separated Tags.
@@ -100,7 +106,7 @@
   'use strict';
   if (!window.IXShell) { try { console.warn('[ix-directory] ix-shell is not loaded; load it before this file.'); } catch (e) {} return; }
 
-  var VERSION = '1.1.9';
+  var VERSION = '1.1.10';
   var PAGE_SIZE = 60;                                                            // HC-P-CB-23
   var WORDS = {                                                                  // HC-P-CB-23
     search: 'Search the directory',
@@ -384,15 +390,25 @@
       wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
+    function shownPair(l) {                                                     // v1.1.10
+      var ps = l.pairs || [{ category: l.category, subcategory: l.subcategory }];
+      if (state.cat || state.sub) {
+        for (var i = 0; i < ps.length; i++) {
+          if ((!state.cat || ps[i].category === state.cat) && (!state.sub || ps[i].subcategory === state.sub)) return ps[i];
+        }
+      }
+      return ps[0];
+    }
     function card(l) {
       var c = el('article', 'ixd-card');
       c.appendChild(logoBox(l, 'ixd-logo'));
       var b = el('div', 'ixd-cb');
-      if (l.category || l.subcategory) {
+      var sp = shownPair(l);                                                     // v1.1.10: the pair that matched
+      if (sp.category || sp.subcategory) {
         var cl = el('div', 'ixd-cat');
-        if (l.category) { var cb = el('button', 'ixd-catb', l.category); cb.type = 'button'; cb.setAttribute('aria-label', WORDS.filterBy(l.category)); cb.addEventListener('click', function () { setCat(l.category); }); cl.appendChild(cb); }
-        if (l.category && l.subcategory) { var ch = el('span', 'ixd-chev', '\u203a'); ch.setAttribute('aria-hidden', 'true'); cl.appendChild(ch); }
-        if (l.subcategory) { var sb = el('button', 'ixd-catb', l.subcategory); sb.type = 'button'; sb.setAttribute('aria-label', WORDS.filterBy(l.subcategory)); sb.addEventListener('click', function () { setCat(l.category, l.subcategory); }); cl.appendChild(sb); }
+        if (sp.category) { var cb = el('button', 'ixd-catb', sp.category); cb.type = 'button'; cb.setAttribute('aria-label', WORDS.filterBy(sp.category)); cb.addEventListener('click', function () { setCat(sp.category); }); cl.appendChild(cb); }
+        if (sp.category && sp.subcategory) { var ch = el('span', 'ixd-chev', '\u203a'); ch.setAttribute('aria-hidden', 'true'); cl.appendChild(ch); }
+        if (sp.subcategory) { var sb = el('button', 'ixd-catb', sp.subcategory); sb.type = 'button'; sb.setAttribute('aria-label', WORDS.filterBy(sp.subcategory)); sb.addEventListener('click', function () { setCat(sp.category, sp.subcategory); }); cl.appendChild(sb); }
         b.appendChild(cl);
       }
       var h = el('h3', 'ixd-name');
@@ -497,7 +513,9 @@
       var top = el('div', 'ixd-mtop');
       top.appendChild(logoBox(l, 'ixd-mlogo'));
       var tw = el('div', 'ixd-mtw');
-      if (l.category || l.subcategory) tw.appendChild(el('div', 'ixd-mcat', [l.category, l.subcategory].filter(Boolean).join(' \u203a ')));
+      (l.pairs || [{ category: l.category, subcategory: l.subcategory }]).forEach(function (p) {   // v1.1.10: every category
+        if (p.category || p.subcategory) tw.appendChild(el('div', 'ixd-mcat', [p.category, p.subcategory].filter(Boolean).join(' \u203a ')));
+      });
       var nm = el('h2', 'ixd-mname', l.name); nm.id = 'ixd-m-name'; tw.appendChild(nm);
       if (l.expert) { var xp = el('span', 'ixd-expert'); xp.appendChild(svg(ICON.star)); xp.appendChild(doc.createTextNode(WORDS.expert)); tw.appendChild(xp); }
       top.appendChild(tw);
