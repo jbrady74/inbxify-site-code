@@ -1,4 +1,13 @@
-/* ix-directory-v1_1_8.js
+/* ix-directory-v1_1_9.js
+   v1.1.9 (17 Dec 2026, Business Categories S1) SECOND CATEGORIES AND TAGS.
+     Reads two new keys on each listing from the data Worker's /directory (ix-issue-data v1.0.266):
+     also [{ category, subcategory }], a business's second categories, and tags [], its comma-separated Tags.
+     · Filters: choosing a category or a type finds a business when its main category or any second one matches
+       (Graze Craze: Specialty Foods, and also Catering). The counts in the dropdowns count it under each.
+     · Search: the second categories and the tags are searched with the name, services and town.
+     · The card and the profile still show the main category only.
+     With an older Worker (no also, no tags) the page works exactly as v1.1.8. CSS unchanged (ix-directory-v1_1_6.css).
+   ix-directory-v1_1_8.js
    v1.1.8 (15 Dec 2026, Title Front Page S2 · Build) A SEARCH CAN ARRIVE ON THE ADDRESS.
      The front page's "Find a local business" box (ix-front v1.0.0) sends the reader here with ?q=<words>. The page
      opens with those words already in the search box and the list already narrowed, exactly as if they had been
@@ -91,7 +100,7 @@
   'use strict';
   if (!window.IXShell) { try { console.warn('[ix-directory] ix-shell is not loaded; load it before this file.'); } catch (e) {} return; }
 
-  var VERSION = '1.1.8';
+  var VERSION = '1.1.9';
   var PAGE_SIZE = 60;                                                            // HC-P-CB-23
   var WORDS = {                                                                  // HC-P-CB-23
     search: 'Search the directory',
@@ -244,16 +253,30 @@
       var o = Object.assign({}, l);
       o.category = clean(l.category); o.subcategory = clean(l.subcategory);
       o.services = (l.services || []).map(function (s) { return String(s || '').trim(); }).filter(Boolean);
-      o.hay = fold([o.name, o.category, o.subcategory, o.tagline, o.services.join(' '), o.place, o.address].join(' '));
+      // v1.1.9: every category pair the business carries, main first, then its second categories.
+      o.pairs = [{ category: o.category, subcategory: o.subcategory }];
+      (Array.isArray(l.also) ? l.also : []).forEach(function (p) {
+        var c = clean(p && p.category), s = clean(p && p.subcategory);
+        if (!c) return;
+        if (o.pairs.some(function (x) { return x.category === c && x.subcategory === s; })) return;
+        o.pairs.push({ category: c, subcategory: s });
+      });
+      o.tags = (Array.isArray(l.tags) ? l.tags : []).map(function (t) { return String(t || '').trim(); }).filter(Boolean);
+      o.hay = fold([o.name, o.tagline, o.services.join(' '), o.tags.join(' '), o.place, o.address]
+        .concat(o.pairs.map(function (p) { return p.category + ' ' + p.subcategory; })).join(' '));
       return o;
     });
     // Categories and types from the listings themselves (no cap).
     var cats = {};
-    list.forEach(function (l) {
-      if (!l.category) return;
-      var c = cats[l.category] || (cats[l.category] = { name: l.category, n: 0, subs: {} });
-      c.n++;
-      if (l.subcategory) c.subs[l.subcategory] = (c.subs[l.subcategory] || 0) + 1;
+    list.forEach(function (l) {   // v1.1.9: once under every category and type the business carries
+      var cs = {}, ss = {};
+      l.pairs.forEach(function (p) {
+        if (!p.category) return;
+        var c = cats[p.category] || (cats[p.category] = { name: p.category, n: 0, subs: {} });
+        if (!cs[p.category]) { cs[p.category] = 1; c.n++; }
+        var sk = p.category + '\u0000' + p.subcategory;
+        if (p.subcategory && !ss[sk]) { ss[sk] = 1; c.subs[p.subcategory] = (c.subs[p.subcategory] || 0) + 1; }
+      });
     });
     var catNames = Object.keys(cats).sort(function (a, b) { return a.localeCompare(b); });
     var state = { q: '', cat: '', sub: '', shown: PAGE_SIZE };
@@ -331,8 +354,9 @@
     function matches() {
       var words = fold(state.q).split(' ').filter(Boolean);
       return list.filter(function (l) {
-        if (state.cat && l.category !== state.cat) return false;
-        if (state.sub && l.subcategory !== state.sub) return false;
+        if ((state.cat || state.sub) && !l.pairs.some(function (p) {   // v1.1.9: main or a second category
+          return (!state.cat || p.category === state.cat) && (!state.sub || p.subcategory === state.sub);
+        })) return false;
         for (var i = 0; i < words.length; i++) if (l.hay.indexOf(words[i]) < 0) return false;
         return true;
       });
