@@ -1,4 +1,16 @@
-/* ix-shell-v1_0_29.css
+/* ix-shell-v1_0_30.css
+   v1.0.30 (17 Dec 2026, Page Identifier, pairs with ix-shell v1.0.46): THE HANGING TAB on Archives, Directory and franchise
+     pages. .ixs-plate--tab: logo only, a 2px Accent line along the masthead's bottom edge, no rule and no Standard
+     preview. .ixs-tab hangs centred on that line, half above and half below: 72px tall on desktop, 52px on phones
+     (991px and under), the same on every page (Jeff, 17 Dec); Accent outline, fully round ends.
+       .ixs-tab-t   word tab: the page's nav name in capitals, wide letter-spacing, a light tint (the logo's cream with 22% Main) on Main.
+       .ixs-tab--art franchise tab: mascot badge (56 / 40), then the wordmark picture (42 / 30 tall), else the art
+                    picture, else the name in the display face, on the franchise's band colour (--ixs-band-bg).
+     .ixs-col--tab: no band row, so the paper, span and rail round their own top corners. 18px (12px phone) between
+     the tab's bottom and whatever comes next (the Lead, or the card).
+     HARDCODING: HC-P-SH46-2 the tab sizes (72/52 tall, 24/16px words, 56/40 mascot) and the tint recipe.
+
+   ix-shell-v1_0_29.css
    v1.0.29 (17 Dec 2026, Jeff picked D1 at 18px; pairs with ix-shell v1.0.45): desktop .ixs-std now sits under the rule,
      10px below it, italic 18px. The plate keeps its 14px bottom padding. Phone: the kicker also moves under the rule,
      10px below it.
@@ -705,4 +717,47 @@ html:not(.ixs-on) body > :not(#ix-root){ visibility: hidden; animation: ixs-reve
 @media (max-width: 991px){
   #ix-root .ixs-std{ display: none; }
   #ix-root .ixs-kick--top{ display: block; margin: 10px 20px 0; }   /* v1.0.29: under the rule, as desktop */
+}
+
+/* v1.0.30 · the hanging tab (Archives, Directory, franchise pages) */
+#ix-root .ixs-plate.ixs-plate--tab{ position: relative; overflow: visible; padding-bottom: 64px; border-bottom: 2px solid var(--ix-t-accent); margin-bottom: 55px; }
+#ix-root .ixs-col--tab > .ixs-lead:not([hidden]){ padding-top: 0; }
+#ix-root .ixs-col--tab > .ixs-bandrow{ display: none !important; }
+#ix-root .ixs-tab{
+  position: absolute; left: 50%; bottom: -37px; z-index: 3; transform: translateX(-50%);
+  display: inline-flex; align-items: center; justify-content: center; gap: 16px;
+  height: 72px; max-width: calc(100% - 32px); padding: 0 40px; overflow: hidden; white-space: nowrap;
+  background: var(--ix-t-main); border: 2px solid var(--ix-t-accent); border-radius: 999px; line-height: 1;
+}
+#ix-root h1.ixs-tab-t{
+  margin: 0; padding-left: .5em; overflow: hidden; text-overflow: ellipsis;
+  font: 400 24px/1 var(--ixs-head); letter-spacing: .5em; text-transform: uppercase;
+  color: color-mix(in srgb, var(--ix-t-main) 22%, var(--ixs-on));
+}
+#ix-root .ixs-tab--art{ --ixs-band-bg: var(--ix-t-paper); background: var(--ixs-band-bg); padding: 0 34px 0 6px; }
+#ix-root .ixs-tab--art.ixs-tab--nomascot{ padding: 0 34px; }
+#ix-root .ixs-tab-mascot{ flex: none; display: block; width: 56px; height: 56px; border-radius: 50%; object-fit: contain; background: var(--ixs-band-bg); }
+#ix-root .ixs-tab-mark{ flex: 0 1 auto; display: block; height: 42px; width: auto; max-width: 360px; min-width: 0; object-fit: contain; }
+#ix-root .ixs-tab-art{ flex: 0 1 auto; display: block; height: 50px; width: auto; max-width: 420px; min-width: 0; object-fit: contain; }
+#ix-root .ixs-tab-name{ font: 600 30px/1 var(--ixs-display); color: var(--ix-t-main); overflow: hidden; text-overflow: ellipsis; }
+#ix-root .ixs-tab--art.ixs-band--dark .ixs-tab-name{ color: var(--ixs-on); }
+#ix-root .ixs-col--tab > .ixs-paper{ border-radius: var(--ixs-r); }
+#ix-root .ixs-col--tab > .ixs-span:not([hidden]){ border-radius: var(--ixs-r) var(--ixs-r) 0 0; }
+#ix-root .ixs-col--tab > .ixs-span:not([hidden]) ~ .ixs-paper{ border-radius: 0 0 var(--ixs-r) var(--ixs-r); }
+@media (min-width: 1080px){
+  #ix-root .ixs-col--tab:has(> .ixs-rail:not([hidden])) > .ixs-paper{ border-radius: var(--ixs-r) 0 0 var(--ixs-r); }
+  #ix-root .ixs-col--tab > .ixs-rail:not([hidden]){ border-radius: 0 var(--ixs-r) var(--ixs-r) 0; }
+  #ix-root .ixs-col--tab:has(> .ixs-span:not([hidden])):has(> .ixs-rail:not([hidden])) > .ixs-paper{ border-radius: 0 0 0 var(--ixs-r); }
+  #ix-root .ixs-col--tab:has(> .ixs-span:not([hidden])) > .ixs-rail:not([hidden]){ border-radius: 0 0 var(--ixs-r) 0; }
+}
+@media (max-width: 991px){
+  #ix-root .ixs-plate.ixs-plate--tab{ padding-bottom: 44px; margin-bottom: 39px; }
+  #ix-root .ixs-tab{ height: 52px; bottom: -27px; gap: 10px; padding: 0 24px; max-width: calc(100% - 24px); }
+  #ix-root h1.ixs-tab-t{ font-size: 16px; letter-spacing: .42em; padding-left: .42em; }
+  #ix-root .ixs-tab--art{ padding: 0 20px 0 4px; }
+  #ix-root .ixs-tab--art.ixs-tab--nomascot{ padding: 0 20px; }
+  #ix-root .ixs-tab-mascot{ width: 40px; height: 40px; }
+  #ix-root .ixs-tab-mark{ height: 30px; max-width: 230px; }
+  #ix-root .ixs-tab-art{ height: 36px; max-width: 280px; }
+  #ix-root .ixs-tab-name{ font-size: 21px; }
 }

@@ -1,4 +1,26 @@
-/* ix-shell-v1_0_45.js
+/* ix-shell-v1_0_46.js
+   v1.0.46 (17 Dec 2026, Page Identifier, Jeff picked D from canvas "Page Identifier Options"): THE HANGING TAB.
+          On Past Issues / Articles (ARCHIVES), the Directory (DIRECTORIES) and every franchise page (PRODUCT LIBRARY)
+          the masthead no longer carries the gold rule and the Standard preview, and the gold Accent band at the top
+          of the card is gone. The page is named by a rounded tab, outlined in Accent, that hangs off the masthead's
+          bottom edge (a 2px Accent line), centred, half above and half below it.
+            Word tab (Archives, Directory): the nav item this page lights ("Past Issues", "Articles", "Directory"),
+              in capitals with wide letter-spacing, a light tint of Main on Main. Archives' IXShell.plate(name) now
+              rewords the tab when the view changes.
+            Franchise tab: no "Sections" word. The franchise's own art: the mascot in a round badge, then the
+              wordmark picture (else the art picture, else the name in the display face), on the franchise's own
+              band colour, shrunk to fit. The standfirst moves to the page (ix-franchise draws it when no mascot
+              band is on the page, v1.1.1).
+          Jeff, 17 Dec: the tab is always the same height on every page, word or art: 72px desktop, 52px phone
+          (991px and under). Only its width changes with the words.
+          The title's front page (home), the issue page (NEWSLETTERS) and the article page (ARTICLES) are unchanged:
+          logo, rule, Standard preview, and their own bands.
+          The card has no band above it now, so on tab pages the paper (and span, and rail) round their own top corners.
+          The phone bar's page name (right of Menu) is unchanged.
+          HARDCODING: HC-P-SH46-1 the page kinds that take the tab (TAB_KINDS); HC-P-SH46-2 the tab's sizes (CSS).
+          Pairs with ix-shell-v1_0_30.css.
+
+   ix-shell-v1_0_45.js
    v1.0.45 (17 Dec 2026, Jeff picked D1 at 18px): THE GOLD RULE GOES BACK UNDER THE LOGO ON DESKTOP. Desktop order is now
           logo, rule, then the whole Standard preview in italic 18px, 10px under the rule. Phone (991px and under) gets
           the same order (Jeff, 17 Dec): logo, rule, then the kicker in cream capitals 10px under the rule, no italic
@@ -577,7 +599,8 @@
   'use strict';
   if (window.IXShell) return;
 
-  var VERSION = '1.0.45';
+  var VERSION = '1.0.46';
+  var TAB_KINDS = { archives: 1, directory: 1, franchise: 1 };                  // HC-P-SH46-1 · v1.0.46: pages named by the hanging tab
   var REVEAL_MS = 20000;   // HC-P-CBS7-1 · v1.0.13: longest the article words stay hidden while /site is still answering (was 6000)
   var WORKER = 'https://ix-issue-data.jeff-2cd.workers.dev';                    // HC-P-CB-2
   var PHONE = 991;                                                               // HC-P-CB-3
@@ -1006,6 +1029,11 @@
     var p = nodes.plate, def = PAGES[kind] || {};
     p.textContent = '';
     p.appendChild(logoNode('ixs-logo'));
+    if (TAB_KINDS[kind]) {                                                     // v1.0.46: no rule, no line, no band
+      if (nodes.bandRow) { nodes.bandRow.textContent = ''; nodes.bandRow.style.display = 'none'; }
+      p.appendChild(drawTab());
+      return;
+    }
     var sp = splitStd(site && site.title && site.title.standardPreview);   // v1.0.43
     var r = el('div', 'ixs-rule'); r.setAttribute('aria-hidden', 'true'); p.appendChild(r);
     if (sp) {                                                                // v1.0.45: both under the rule (D1)
@@ -1024,6 +1052,28 @@
     if (kind === 'franchise' && site && site.franchise && safeHref(site.franchise.art)) { drawArtBand(band, site.franchise); return; }   // v1.0.10
     band.appendChild(el('h1', 'ixs-name', site ? fill(def.name) : (kind === 'issue' || kind === 'franchise' ? '' : def.name || '')));   // v1.0.10: no "{franchise}" before /site
     band.appendChild(el('div', 'ixs-sub', site ? fill(def.sub) : ''));
+  }
+  /* v1.0.46 · the hanging tab: one height on every page; words, or the franchise's own art */
+  function tabLabel() {
+    if (!site) return '';
+    var it = hereOf(site.nav || []);
+    return (it && !(it.sections && it.sections.length) && it.label) || fill((PAGES[kind] || {}).name);
+  }
+  function drawTab() {
+    var t = el('div', 'ixs-tab');
+    if (kind !== 'franchise') { t.appendChild(el('h1', 'ixs-tab-t', tabLabel())); return t; }
+    t.classList.add('ixs-tab--art');
+    var f = site && site.franchise;
+    if (!f) return t;                                   // the box keeps its size until /site answers
+    bandColor(t, f);
+    var pic = function (cls, src) { var i = el('img', cls); i.src = src; i.alt = ''; i.decoding = 'async'; t.appendChild(i); };
+    if (safeHref(f.mascot)) pic('ixs-tab-mascot', f.mascot);
+    else t.classList.add('ixs-tab--nomascot');
+    if (safeHref(f.wordmark)) pic('ixs-tab-mark', f.wordmark);
+    else if (!safeHref(f.mascot) && safeHref(f.art)) pic('ixs-tab-art', f.art);
+    else t.appendChild(el('span', 'ixs-tab-name', f.name || ''));
+    t.appendChild(el('h1', 'ixs-sr', f.name || ''));
+    return t;
   }
   /* v1.0.22 · the band lives in its own row under the Lead slot, not in the plate */
   function placeBand(band) {
@@ -1747,8 +1797,8 @@
     nodes.strip.setAttribute('data-ix-spot', 'switcher');
     nodes.nav = el('header', 'ixs-nav');
     var main = el('main', 'ixs-main');
-    var col = el('div', 'ixs-col' + (kind === 'home' ? ' ixs-col--home' : ''));   // v1.0.41
-    nodes.plate = el('div', 'ixs-plate');
+    var col = el('div', 'ixs-col' + (kind === 'home' ? ' ixs-col--home' : '') + (TAB_KINDS[kind] ? ' ixs-col--tab' : ''));   // v1.0.41; v1.0.46
+    nodes.plate = el('div', 'ixs-plate' + (TAB_KINDS[kind] ? ' ixs-plate--tab' : ''));   // v1.0.46
     nodes.paper = el('div', 'ixs-paper');
     nodes.rail = el('aside', 'ixs-rail'); nodes.rail.hidden = true;   // v1.0.15: ix-site-ads fills and shows it
     nodes.rail.setAttribute('aria-label', 'Local partners');
@@ -1798,6 +1848,8 @@
     open: function (action, opts) { act(action, opts); },
     here: function () { relight(); },                                  // v1.0.17
     plate: function (name, sub) {                                     // v1.0.17: reword a plain band
+      var tt = nodes.plate && nodes.plate.querySelector('.ixs-tab-t');  // v1.0.46: the tab takes the name; no line under it
+      if (tt) { if (name != null) tt.textContent = name; return true; }
       var b = nodes.bandRow && nodes.bandRow.querySelector('.ixs-band:not(.ixs-band--art)');   // v1.0.22
       if (!b) return false;
       var h = b.querySelector('.ixs-name'), u = b.querySelector('.ixs-sub');
