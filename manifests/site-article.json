@@ -4,7 +4,7 @@
   "confirmed": true,
   "head": [
     "ix-shell-v1_0_34.css",
-    "ix-article-v1_0_14.css",
+    "ix-article-v1_0_15.css",
     "ix-article-body-v1.0.2.css",
     "ix-site-ads-v1_0_8.css"
   ],
@@ -13,6 +13,6 @@
     "ix-shell-v1_0_50.js",
     "ix-site-ads-v1_0_21.js",
     "ix-perf-site-v1.0.2.js",
-    "ix-article-v1_0_22.js"
+    "ix-article-v1_0_23.js"
   ]
 }

@@ -1,4 +1,14 @@
-/* ix-article-v1_0_22.js
+/* ix-article-v1_0_23.js
+   v1.0.23 (17 Dec 2026, Page Identifier, Jeff picked B on the canvas "Article franchise tab"): THE SMALL FRANCHISE TAB.
+          The franchise band tile above the article (mascot badge, wordmark, on the band colour) is gone. Every franchise
+          article (Themed Spotlight and Feature Article alike) now carries the newsletter's small tab (T2) rising from
+          the top edge of the white article tile: the mascot in a small white circle, then the franchise's name, on the
+          band colour when it is dark, else Main; always white words. A franchise with no mascot gets the same tab with
+          its name only. The tab links to the franchise page, as the band did. "Sponsored by" and the sponsor's banner
+          sit above the tile exactly as on an article with no band. General articles are unchanged (the Accent mark).
+          Pairs with ix-article-v1_0_15.css.
+
+   v1.0.22 is below.
    v1.0.22 (30 Nov 2026, Title Branding S2) THE BODY USES THE SHARED
           ARTICLE TEXT STYLE. The body element gets class
           "ix-article-body" beside "ixr-body": ix-article-body v1.0.0
@@ -704,36 +714,19 @@
     row.appendChild(n);
     return row;
   }
-  function tsBanner(fr) {
-    var box = link('ixr-ts', fr.url);
-    if (safeHref(fr.mascot)) {                                       // v1.0.9: treatment 3, compact
-      box.classList.add('ixr-ts--mascot');
-      var c = String(fr.bandColor || '').trim();
-      if (/^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\)|hsla?\([\d\s.,%]+\)|[a-z]{3,20})$/i.test(c)) {
-        box.style.setProperty('--ixr-ts-bg', c);
-        var h = c.charAt(0) === '#' ? c.slice(1) : '';
-        if (h.length === 3) h = h.split('').map(function (x) { return x + x; }).join('');
-        var dark = h.length >= 6 && (parseInt(h.substr(0, 2), 16) * 299 + parseInt(h.substr(2, 2), 16) * 587 + parseInt(h.substr(4, 2), 16) * 114) / 1000 < 128;
-        box.classList.add(dark ? 'ixr-ts--dark' : 'ixr-ts--light');   // no colour at all: the band is Main, the name white
-      }
-      var m = el('img', 'ixr-ts-mascot'); m.src = fr.mascot; m.alt = ''; m.decoding = 'async';
-      box.appendChild(m);
-      if (safeHref(fr.wordmark)) {
-        var w = el('img', 'ixr-ts-wordmark'); w.src = fr.wordmark; w.alt = fr.name; w.decoding = 'async';
-        box.appendChild(w);
-      } else {
-        box.appendChild(el('span', 'ixr-ts-name ixr-ts-name--mascot', fr.name));
-      }
-      return box;
-    }
-    if (safeHref(fr.art)) {
-      var i = el('img', 'ixr-ts-img'); i.src = fr.art; i.alt = fr.name; i.decoding = 'async';
-      box.appendChild(i);
-    } else {
-      box.classList.add('ixr-ts--words');
-      box.appendChild(el('span', 'ixr-ts-name', fr.name));
-    }
-    return box;
+  /* v1.0.23 · the newsletter's small franchise tab (T2) on the article tile's top edge */
+  function t2Tab(fr, tile) {
+    var tab = link('ixr-t2', fr.url);
+    var c = String(fr.bandColor || '').trim(), h = c.charAt(0) === '#' ? c.slice(1) : '';
+    if (h.length === 3) h = h.split('').map(function (x) { return x + x; }).join('');
+    var dark = /^[0-9a-f]{6}/i.test(h) && (parseInt(h.substr(0, 2), 16) * 299 + parseInt(h.substr(2, 2), 16) * 587 + parseInt(h.substr(4, 2), 16) * 114) / 1000 < 128;
+    if (dark) tile.style.setProperty('--ixr-t2-bg', '#' + h.substr(0, 6));   // always dark: the band colour when dark, else Main
+    if (safeHref(fr.mascot)) {
+      var b = el('span', 'ixr-t2-badge'); var m = el('img'); m.src = fr.mascot; m.alt = ''; m.decoding = 'async';
+      b.appendChild(m); tab.appendChild(b);
+    } else tab.classList.add('ixr-t2--plain');
+    tab.appendChild(el('span', 'ixr-t2-name', fr.name || ''));
+    return tab;
   }
   function moreBlock(fr, items) {
     if (!items.length && !safeHref(fr.url)) return null;
@@ -812,15 +805,9 @@
     var who = (pd && pd.name) ? pd : (sp && sp.name ? sp : null);   // v1.0.15: buyer or sponsor, "Presented by"
     var byWords = String((site && site.labels && site.labels.sponsored) || (pd && pd.label) || '').trim();   // v1.0.20: one phrase, buyer or sponsor
     if (who && !byWords) warn('/site has no labels.sponsored (needs ix-issue-data v1.0.217), so the line says "' + WORDS.presented + '".');
-    var banded = !!(fr && (fr.format === 'TS' || (fr.format === 'FA' && safeHref(fr.mascot))));   // v1.0.12
+    var banded = !!(fr && (fr.format === 'TS' || fr.format === 'FA'));   // v1.0.23: every franchise gets the small tab (was: TS, or FA with a mascot, got the band)
     var byRows = [], topBox = null;                           // v1.0.18: what sponsorAbove() hides
-    if (banded) {
-      var top = el('div', 'ixr-top'); topBox = top;
-      top.appendChild(tsBanner(fr));
-      if (who) { var bl = sponsorLine(who, byWords); byRows.push(bl); top.appendChild(bl); top.classList.add('ixr-top--by'); }
-      box.appendChild(top);
-    }
-    if (who && !banded) { var pl = sponsorLine(who, byWords); pl.classList.add('ixr-presented--top'); byRows.push(pl); box.appendChild(pl); }   // v1.0.17: no band: "Presented by" above the banner (rule 2)
+    if (who) { var pl = sponsorLine(who, byWords); pl.classList.add('ixr-presented--top'); byRows.push(pl); box.appendChild(pl); }   // v1.0.17: no band: "Presented by" above the banner (rule 2)
     var topad = el('div', 'ixr-topad'); topad.hidden = true;  // v1.0.15: the buyer's or sponsor's banner, filled by ix-site-ads
     if (who) topad.classList.add('ixr-topad--by');            // v1.0.17: flush under "Presented by"
     box.appendChild(topad);
@@ -890,7 +877,9 @@
     if (fr && (fr.format === 'TS' || fr.format === 'FA')) { var mo = moreBlock(fr, a.more || []); if (mo) tail.appendChild(mo); }
     else { var mi = missedBlock(a.missed, site); if (mi) tail.appendChild(mi); }   // v1.0.16
     if (tail.firstChild) art.appendChild(tail);
-    var tile = el('div', 'ixr-tile'); tile.appendChild(art); box.appendChild(tile);   // v1.0.10: every article on a white tile (Jeff, 29 Oct)
+    var tile = el('div', 'ixr-tile');
+    if (banded) { tile.classList.add('ixr-tile--t2'); tile.appendChild(t2Tab(fr, tile)); }   // v1.0.23: the tab rides the tile's top edge
+    tile.appendChild(art); box.appendChild(tile);   // v1.0.10: every article on a white tile (Jeff, 29 Oct)
     var sponsorOnly = !!(who && who === sp);                  // v1.0.18: a sponsor, not a buyer
     var sponsorAbove = function (on) {                        // ix-site-ads v1.0.15 calls it
       if (!sponsorOnly) return;
