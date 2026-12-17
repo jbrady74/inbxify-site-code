@@ -1,4 +1,8 @@
-/* ipp-shell-v1.22.css */
+/* ipp-shell-v1.23.css */
+/* v1.23 (17 Dec 2026, Jeff on WLN-126B): THE LOCK ON A RELEASED ISSUE'S RAIL SHOWS AGAIN. On a released issue the four editing
+   tabs (Editorial Picker, Revenue Picker, Layout, Words) show a lock in place of their dot. Since v1.21 (25 Nov) the ink
+   rail's dot rule set the whole background, which wiped out the lock picture, so those tabs showed nothing at all. The ink
+   rail's lock rule now carries the lock picture itself. Nothing else changes. Goes with ipp-shell-v1.53.js. */
 /* v1.22 (25 Nov 2026, TA Reskin S3, Test 1): a hovered rail tab no longer gets a background. On ink, the hover bed (white at 6 per cent) was nearly the same as the open tab's bed (--ix-ink-lift), so two tabs looked open. Hover now only turns the words white; the open tab alone has the bed and the white spine. Everything else is v1.21. */
 /* v1.21 (25 Nov 2026, TA Reskin S3 · the IPP shell in the Portal look). Goes with ipp-shell-v1.53.js, ix-header-v1.1.0 and ix-tokens-portal-look-v1.0.3.css (all three loaded by manifests/ipp.json). Mockup: canvas "One look", page S3 IPP shell, ruled by Jeff 25 Nov (red rail A, kind colours A, Refresh A, build yes).
    Everything new is the "v1.21" block at the END of this file; the rules above it are v1.20 unchanged and the block outranks them where they meet. Tokens only: no colour or font size typed in the new block.
@@ -500,7 +504,7 @@
 [data-ipp-root].ipp-b.ipp-sheet .ipp-b-head .ipp-switcher button .ipp-sw-dot.is-ok{background:var(--ix-rail-ok)}
 [data-ipp-root].ipp-b.ipp-sheet .ipp-b-head .ipp-switcher button .ipp-sw-dot.is-bad{background:var(--ix-rail-bad)}
 [data-ipp-root].ipp-b.ipp-sheet .ipp-b-head .ipp-switcher button .ipp-sw-dot.is-hold{background:var(--ix-gold)}
-[data-ipp-root].ipp-b.ipp-sheet .ipp-b-head .ipp-switcher button .ipp-sw-dot.is-lock{background-color:transparent}
+[data-ipp-root].ipp-b.ipp-sheet .ipp-b-head .ipp-switcher button .ipp-sw-dot.is-lock{width:12px;height:12px;border-radius:0;background:transparent url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23CFEAD9' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'><rect x='5' y='11' width='14' height='10' rx='2'/><path d='M8 11V8a4 4 0 0 1 8 0v3'/></svg>") center/12px 12px no-repeat}   /* v1.23: the picture, not only the colour */
 /* the clone ring: hollow red, always around a dot (ruled 31 Oct and 1 Nov) */
 [data-ipp-root].ipp-b.ipp-sheet .ipp-b-head .ipp-switcher button .ipp-sw-dot.is-clone{outline:2px solid var(--ix-rail-bad);outline-offset:2px}
 [data-ipp-root].ipp-b.ipp-sheet .ipp-b-head .ipp-switcher button.on .ipp-sw-dot.is-clone{box-shadow:none}
