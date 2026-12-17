@@ -1,4 +1,15 @@
-/* ix-shell-v1_0_47.js
+/* ix-shell-v1_0_48.js
+   v1.0.48 (17 Dec 2026, Page Identifier, Jeff by voice): THE TAB ON EVERY PAGE BUT HOME. The issue page (NEWSLETTERS) and
+          the article page (ARTICLES) now take the hanging tab too, like Archives, Directory and franchise pages: no
+          gold rule and no Standard preview in their masthead. The tab names the nav item the page lights:
+          "Current Issue" on the current issue, "Past Issues" on any other issue, "Articles" on an article.
+          Their gold bands stay as the top of the card, because they carry working parts: the article band keeps
+          "Back to the issue" and the date; a past issue keeps its date and "Current issue →". The current issue's band
+          now shows the date alone, centred, since the tab already says "Current Issue".
+          Only the title's front page (home) keeps the logo, rule and Standard preview.
+          Pairs with ix-shell-v1_0_32.css.
+
+   ix-shell-v1_0_47.js
    v1.0.47 (17 Dec 2026, Page Identifier, Jeff by voice): SECTIONS GO BACK TO WORDS AND THE ART BAND RETURNS.
           The franchise page's tab now reads the franchise's name in the same words style as Directory and Past Issues
           (no mascot or wordmark in the tab: the art came in at different sizes). The franchise art band of v1.0.11
@@ -22,7 +33,7 @@
           Jeff, 17 Dec: the tab is always the same height on every page, word or art: 72px desktop, 52px phone
           (991px and under). Only its width changes with the words.
           The title's front page (home), the issue page (NEWSLETTERS) and the article page (ARTICLES) are unchanged:
-          logo, rule, Standard preview, and their own bands.
+          logo, rule, Standard preview, and their own bands. (v1.0.48: issue and article pages take the tab too.)
           The card has no band above it now, so on tab pages the paper (and span, and rail) round their own top corners.
           The phone bar's page name (right of Menu) is unchanged.
           HARDCODING: HC-P-SH46-1 the page kinds that take the tab (TAB_KINDS); HC-P-SH46-2 the tab's sizes (CSS).
@@ -607,8 +618,8 @@
   'use strict';
   if (window.IXShell) return;
 
-  var VERSION = '1.0.47';
-  var TAB_KINDS = { archives: 1, directory: 1, franchise: 1 };                  // HC-P-SH46-1 · v1.0.46: pages named by the hanging tab
+  var VERSION = '1.0.48';
+  var TAB_KINDS = { archives: 1, directory: 1, franchise: 1, issue: 1, article: 1 };   // v1.0.48: every page but home                  // HC-P-SH46-1 · v1.0.46: pages named by the hanging tab
   var REVEAL_MS = 20000;   // HC-P-CBS7-1 · v1.0.13: longest the article words stay hidden while /site is still answering (was 6000)
   var WORKER = 'https://ix-issue-data.jeff-2cd.workers.dev';                    // HC-P-CB-2
   var PHONE = 991;                                                               // HC-P-CB-3
@@ -1044,6 +1055,11 @@
         nodes.bandRow.style.display = '';
         var fb = el('div', 'ixs-band'); placeBand(fb);
         if (safeHref(f.mascot)) drawMascotBand(fb, f); else drawArtBand(fb, f);
+      } else if (kind === 'issue' || kind === 'article') {                       // v1.0.48: their bands stay (date, Back, Current issue →)
+        nodes.bandRow.style.display = '';
+        var ib = el('div', 'ixs-band'); placeBand(ib);
+        if (kind === 'article') drawArticleBand(ib, def); else drawIssueBand(ib, def);
+        if (!ib.firstChild) { nodes.bandRow.textContent = ''; nodes.bandRow.style.display = 'none'; }
       } else if (nodes.bandRow) { nodes.bandRow.textContent = ''; nodes.bandRow.style.display = 'none'; }
       return;
     }
@@ -1141,10 +1157,9 @@
     if (!site) return;
     var i = issueOf(), cur = site.current && safeHref(site.current.url);
     var isCurrent = !cur || samePath(cur);
-    if (isCurrent) {
-      band.appendChild(el('span', 'ixs-bt', def.name));
+    if (isCurrent) {                                                            // v1.0.48: the tab says "Current Issue"; the band keeps the date
       if (i.date) band.appendChild(el('span', 'ixs-bt ixs-bdate', fill(def.date)));
-      else band.classList.add('ixs-band--one');
+      band.classList.add('ixs-band--one');
     } else {
       band.appendChild(el('span', 'ixs-bt ixs-bdate', i.date ? fill(def.date) : ''));
       var a = link('ixs-bt ixs-bcur', cur, def.toCurrent);
