@@ -1,4 +1,10 @@
-/* ix-directory-v1_1_6.css
+/* ix-directory-v1_1_7.css
+   v1.1.7 (17 Dec 2026, Business Categories S1): phone layout redone (Jeff, by voice).
+     The search box sits open at the top; under it a word button "Filter" opens
+     the Category pill, and the Type pill appears once a category is chosen
+     (.ixd-hascat), undoing v1.1.6's category-only rule. The count and the
+     search and filter icons are gone on phones. The type name on a card can be
+     tapped again. Desktop unchanged. Pairs with ix-directory-v1_1_11.js.
    v1.1.6 (29 Oct 2026, Code-Built Site S7): phones filter by category only.
      The type pill is not shown on phones, and the type name on a card is plain
      text there (tapping it does nothing), so a phone can never hold a type
@@ -316,4 +322,27 @@
 @media (max-width: 767px){
   #ix-root .ixd-filters .ixd-pill + .ixd-pill{ display: none; }                 /* the type pill */
   #ix-root .ixd-cat .ixd-chev + .ixd-catb{ pointer-events: none; cursor: default; text-decoration: none; }   /* the type name on a card: plain text */
+}
+
+/* ── v1.1.7 · phone: open search box, a "Filter" word button, Type once a category is chosen ── */
+@media (max-width: 767px){
+  #ix-root .ixd-bar{ display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+  #ix-root .ixd-shome{ display: block; }
+  #ix-root .ixd-shome .ixd-search{ display: flex; flex: 0 0 auto; width: 100%; max-width: none; }
+  #ix-root .ixd .ixd-ftog{
+    display: inline-flex; align-self: flex-start; align-items: center; gap: 8px; height: 42px; padding: 0 20px;
+    border: 1.5px solid color-mix(in srgb, var(--ix-t-main) 18%, transparent); border-radius: 999px; background: #fff;
+    font: 600 12px/1 var(--ixs-ui); letter-spacing: .14em; text-transform: uppercase; color: var(--ix-t-main); cursor: pointer;
+  }
+  #ix-root .ixd .ixd-ftog.is-set{ border: 2px solid var(--ix-t-accent); }
+  #ix-root .ixd .ixd-ftog[aria-expanded="true"]{ box-shadow: 0 0 0 3px color-mix(in srgb, var(--ix-t-main) 10%, transparent); }
+  #ix-root .ixd-fhome{ display: none; }
+  #ix-root .ixd.ixd-fopen .ixd-fhome{ display: block; }
+  #ix-root .ixd-fhome .ixd-filters{ display: flex; flex-direction: column; gap: 10px; }
+  #ix-root .ixd-fhome .ixd-pill{ display: flex; width: 100%; max-width: none; }
+  #ix-root .ixd-filters .ixd-pill + .ixd-pill{ display: none; }
+  #ix-root .ixd.ixd-hascat .ixd-filters .ixd-pill + .ixd-pill:not([hidden]){ display: flex; }
+  #ix-root .ixd-count, #ix-root .ixd-icons, #ix-root .ixd-xrow{ display: none !important; }
+  #ix-root .ixd-line{ min-height: 0; margin: 12px 0 14px; }
+  #ix-root .ixd-cat .ixd-chev + .ixd-catb{ pointer-events: auto; cursor: pointer; }
 }

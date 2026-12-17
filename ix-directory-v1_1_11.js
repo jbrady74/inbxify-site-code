@@ -1,4 +1,11 @@
-/* ix-directory-v1_1_10.js
+/* ix-directory-v1_1_11.js
+   v1.1.11 (17 Dec 2026, Business Categories S1) PHONE: AN OPEN SEARCH BOX AND A "FILTER" BUTTON.
+     Jeff, by voice: the phone icons are too cute, the count is not needed, and the type must show once a category
+     is picked. With ix-directory-v1_1_7.css: on a phone the search box sits open at the top, under it a word button
+     "Filter" (Filter · 1 when one is set) opens the Category pill, and the Type pill appears once a category is
+     chosen. The count and the two icons are gone on phones. Tapping a category on a card opens the filters too.
+     The wrapper carries .ixd-hascat while a category is chosen. Desktop unchanged.
+   ix-directory-v1_1_10.js
    v1.1.10 (17 Dec 2026, Business Categories S1) THE CARD SHOWS THE CATEGORY THAT MATCHED.
      Jeff's ruling (option 1): with a category or type chosen, each card's category line shows the pair that matched
      the filter (Food & Dining > Catering for Graze Craze), so the card always agrees with the filter. With no filter
@@ -106,7 +113,7 @@
   'use strict';
   if (!window.IXShell) { try { console.warn('[ix-directory] ix-shell is not loaded; load it before this file.'); } catch (e) {} return; }
 
-  var VERSION = '1.1.10';
+  var VERSION = '1.1.11';
   var PAGE_SIZE = 60;                                                            // HC-P-CB-23
   var WORDS = {                                                                  // HC-P-CB-23
     search: 'Search the directory',
@@ -116,7 +123,7 @@
     category: 'Category', allCategories: 'All categories',
     type: 'Type', allTypes: 'All types',
     clear: 'Clear',
-    filter: 'Filter by category', filterOn: function (n) { return 'Filter by category \u00b7 ' + n; },
+    filter: 'Filter', filterOn: function (n) { return 'Filter \u00b7 ' + n; },   // v1.1.11
     count: function (shown, all) {
       var w = function (n) { return n + (n === 1 ? ' business' : ' businesses'); };
       return shown === all ? w(all) : shown + ' of ' + w(all);
@@ -356,6 +363,7 @@
       clr.hidden = !(state.q || state.cat || state.sub);
       sbtn.classList.toggle('is-set', !!state.q);   // v1.1.1: Accent dot on the phone icons
       fbtn.classList.toggle('is-set', n > 0);
+      wrap.classList.toggle('ixd-hascat', !!state.cat);                       // v1.1.11: phone shows Type
     }
     function matches() {
       var words = fold(state.q).split(' ').filter(Boolean);
@@ -387,6 +395,7 @@
     function setCat(c, s) {
       state.cat = c || ''; state.sub = s || ''; state.shown = PAGE_SIZE;
       catSel.sel.value = state.cat; fillSubs(); draw();
+      if (state.cat || state.sub) { wrap.classList.add('ixd-fopen'); ftog.setAttribute('aria-expanded', 'true'); }   // v1.1.11
       wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
