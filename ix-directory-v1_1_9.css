@@ -1,4 +1,9 @@
-/* ix-directory-v1_1_8.css
+/* ix-directory-v1_1_9.css
+   v1.1.9 (17 Dec 2026, Business Categories S1): desktop gets the phone design
+     (Jeff: "same design on both"). At every width the search box runs full width
+     with the filter icon inside its right end; the icon opens Category under the
+     box, and Type appears once a category is chosen. The count stays on desktop.
+     Pairs with ix-directory-v1_1_12.js.
    v1.1.8 (17 Dec 2026, Business Categories S1): phone filter icon inside the
      search box (.ixd-fib) replaces the "Filter" word button. White icon, Accent
      fill when a filter is set, a ring while the pills are open. Hidden on
@@ -364,4 +369,28 @@
   #ix-root .ixd .ixd-fib.is-set{ border-color: var(--ix-t-accent); background: var(--ix-t-accent); }
   #ix-root .ixd .ixd-fib[aria-expanded="true"]{ box-shadow: 0 0 0 2px var(--ix-t-accent); }
   #ix-root .ixd-qx{ margin-right: 2px; }
+}
+
+/* ── v1.1.9 · every width: filter icon inside the search box ── */
+#ix-root .ixd-bar{ display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+#ix-root .ixd-shome{ display: block; }
+#ix-root .ixd-shome .ixd-search{ display: flex; flex: 0 0 auto; width: 100%; max-width: none; }
+#ix-root .ixd .ixd-ftog{ display: none; }
+#ix-root .ixd .ixd-fib{
+  position: relative; display: flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  width: 38px; height: 38px; margin-right: 5px; border-radius: 50%; padding: 0; cursor: pointer;
+  border: 1.5px solid color-mix(in srgb, var(--ix-t-main) 18%, transparent); background: #fff; color: var(--ix-t-main);
+}
+#ix-root .ixd .ixd-fib svg{ width: 17px; height: 17px; }
+#ix-root .ixd .ixd-fib.is-set{ border-color: var(--ix-t-accent); background: var(--ix-t-accent); }
+#ix-root .ixd .ixd-fib[aria-expanded="true"]{ box-shadow: 0 0 0 2px var(--ix-t-accent); }
+#ix-root .ixd-qx{ margin-right: 2px; }
+#ix-root .ixd-fhome{ display: none; }
+#ix-root .ixd.ixd-fopen .ixd-fhome{ display: block; }
+#ix-root .ixd-fhome .ixd-filters{ display: flex; flex-direction: row; flex-wrap: wrap; gap: 12px; }
+#ix-root .ixd-filters .ixd-pill + .ixd-pill{ display: none; }
+#ix-root .ixd.ixd-hascat .ixd-filters .ixd-pill + .ixd-pill:not([hidden]){ display: flex; }
+@media (max-width: 767px){
+  #ix-root .ixd-fhome .ixd-filters{ flex-direction: column; gap: 10px; }
+  #ix-root .ixd-fhome .ixd-pill{ width: 100%; max-width: none; }
 }

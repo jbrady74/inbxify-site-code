@@ -2,7 +2,9 @@
    v1.2.6 (17 Dec 2026, Business Categories S1): phone search as the Directory
      (ix-directory-v1_1_8.css). The box sits open, full width, with a filter icon
      (.ixa-fib) inside its right end that opens the Section pill below; the count
-     and the phone icons are gone. Desktop unchanged. Pairs with ix-archives-v1_2_4.js.
+     and the phone icons are gone. Desktop the same (Jeff: "same design on both"):
+     full-width box, icon inside, Section pill under it when opened; the count
+     stays on desktop. Pairs with ix-archives-v1_2_4.js.
    v1.2.5 (6 Nov 2026, SS-Fork A · Mechanics S5) the Expert Contributor badge
           on an Articles row (.ixa-ec, ix-archives v1.2.3): the article page's
           badge (ix-article CSS .ixr-by-ec), 10px caps, Accent border and
@@ -368,3 +370,21 @@
   #ix-root .ixa-count, #ix-root .ixa-icons, #ix-root .ixa-xrow{ display: none !important; }
   #ix-root .ixa-line{ min-height: 0; margin: 12px 0 14px; }
 }
+
+/* ── v1.2.6 · every width: the same design on desktop ── */
+#ix-root .ixa-bar{ flex-direction: column; align-items: stretch; gap: 10px; }
+#ix-root .ixa-shome{ display: block; }
+#ix-root .ixa-shome .ixa-search{ display: flex; flex: 0 0 auto; width: 100%; max-width: none; }
+#ix-root .ixa-bar .ixa-ftog{ display: none; }
+#ix-root .ixa-bar .ixa-fib{
+  position: relative; display: flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  width: 38px; height: 38px; margin-right: 5px; border-radius: 50%; padding: 0; cursor: pointer;
+  border: 1.5px solid color-mix(in srgb, var(--ix-t-main) 18%, transparent); background: #fff; color: var(--ix-t-main);
+}
+#ix-root .ixa-bar .ixa-fib[hidden]{ display: none; }
+#ix-root .ixa-bar .ixa-fib svg{ width: 17px; height: 17px; }
+#ix-root .ixa-bar .ixa-fib.is-set{ border-color: var(--ix-t-accent); background: var(--ix-t-accent); }
+#ix-root .ixa-bar .ixa-fib[aria-expanded="true"]{ box-shadow: 0 0 0 2px var(--ix-t-accent); }
+#ix-root .ixa-qx{ margin-right: 2px; }
+#ix-root .ixa-fhome{ display: none; }
+#ix-root .ixa-fopen .ixa-fhome{ display: block; }

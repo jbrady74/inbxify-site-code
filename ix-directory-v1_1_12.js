@@ -2,7 +2,7 @@
    v1.1.12 (17 Dec 2026, Business Categories S1) PHONE: THE FILTER ICON SITS INSIDE THE SEARCH BOX.
      Jeff, by voice: no "Filter" word on its own line; a filter icon at the right end of the full-width search box.
      The icon (.ixd-fib) opens and closes the Category and Type pills under the box, and turns Accent when a filter
-     is set. Phone only (ix-directory-v1_1_8.css); desktop unchanged.
+     is set. Phone and desktop alike (ix-directory-v1_1_9.css, Jeff: "same design on both").
    ix-directory-v1_1_11.js
    v1.1.11 (17 Dec 2026, Business Categories S1) PHONE: AN OPEN SEARCH BOX AND A "FILTER" BUTTON.
      Jeff, by voice: the phone icons are too cute, the count is not needed, and the type must show once a category

@@ -2,8 +2,8 @@
    v1.2.4 (17 Dec 2026, Business Categories S1) PHONE: THE DIRECTORY'S SEARCH DESIGN ON PAST ISSUES AND ARTICLES.
           Jeff, by voice: same search as the Directory. On a phone the search box sits open, full width, with a filter
           icon (.ixa-fib) at its right end that opens the Section pill under the box and turns Accent when a section
-          is set. The count and the two phone icons are gone. With no sections the icon is hidden. Desktop unchanged
-          (open box and Section pill, as the Directory). Pairs with ix-archives-v1_2_6.css.
+          is set. The count and the two phone icons are gone. With no sections the icon is hidden. Desktop the same
+          (Jeff: "same design on both"); the count stays there. Pairs with ix-archives-v1_2_6.css.
    v1.2.3 (6 Nov 2026, SS-Fork A · Mechanics S5) THE EXPERT CONTRIBUTOR BADGE
           ON ARTICLES ROWS (Jeff, 6 Nov). An article whose /archives row says
           expert (ix-issue-data v1.0.161: the author is a CUSTOMERS record
