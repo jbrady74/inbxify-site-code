@@ -1,4 +1,13 @@
-/* ix-shell-v1_0_50.js
+/* ix-shell-v1_0_51.js
+   v1.0.51 (17 Dec 2026, Page Identifier, Jeff by voice): THE TAB'S WORDS FOR THE NEWSLETTER PAGES.
+          · A past newsletter (NEWSLETTERS, not the current one) reads "Past Issue", singular.
+          · The Past Issues list (ARCHIVES, Newsletters and Print views) reads "Past Newsletters", so the list is not
+            mistaken for one issue. The Articles view still reads "Articles".
+          · The nav and the phone bar keep "Current Issue" and "Past Issues".
+          · IXShell.plate() now sets the tab from the page's own view, whatever name the page script passes.
+          Words in PAGES (HC-P-CB-9). Pairs with ix-shell-v1_0_34.css (unchanged).
+
+   ix-shell-v1_0_50.js
    v1.0.50 (17 Dec 2026, Page Identifier, Jeff by voice: "we lost the date"): THE ISSUE'S WEEK IS BACK, IN THE MASTHEAD.
           On the issue page (NEWSLETTERS), current or past, the issue's date ("Week of December 13, 2026", the title's
           Issue date style) sits in the masthead under the logo, above the hanging tab, in Accent capitals. Desktop and
@@ -634,7 +643,7 @@
   'use strict';
   if (window.IXShell) return;
 
-  var VERSION = '1.0.50';
+  var VERSION = '1.0.51';
   var TAB_KINDS = { archives: 1, directory: 1, franchise: 1, issue: 1, article: 1 };   // v1.0.48: every page but home                  // HC-P-SH46-1 · v1.0.46: pages named by the hanging tab
   var REVEAL_MS = 20000;   // HC-P-CBS7-1 · v1.0.13: longest the article words stay hidden while /site is still answering (was 6000)
   var WORKER = 'https://ix-issue-data.jeff-2cd.workers.dev';                    // HC-P-CB-2
@@ -702,10 +711,11 @@
     }
   };
   var PAGES = {                                                                  // HC-P-CB-9
-    archives: { name: 'Archives', sub: 'Every issue of {name}', wait: 'Loading the archive' },
+    archives: { name: 'Archives', sub: 'Every issue of {name}', tab: 'Past Newsletters', wait: 'Loading the archive' },   // v1.0.51 tab
     directory: { name: 'Local Business Directory', sub: 'Local businesses \u00b7 {name}', wait: 'Loading the directory' },   // v1.0.4
     home: { name: 'Home', sub: '', wait: 'Opening the front page' },   // v1.0.40, HC-P-TFP2-3; v1.0.41 name Home (the phone bar's label)
-    issue: { name: 'Current issue', date: '{date}', toCurrent: 'Current issue \u2192', wait: 'Opening the issue',   // v1.0.25: split band; v1.0.23: no sub
+    issue: { name: 'Current issue', pastName: 'Past Issue', date: '{date}',   // v1.0.51 pastName
+             toCurrent: 'Current issue \u2192', wait: 'Opening the issue',   // v1.0.25: split band; v1.0.23: no sub
              none: 'This issue\u2019s web page is not ready yet.' },      // v1.0.1
     article: { name: '', date: '{date}', back: 'Back to the issue', toCurrent: 'Go to Current Issue', wait: 'Opening the article',   // toCurrent v1.0.29   // v1.0.12 wait   // v1.0.3: no issue number; arrow drawn
                none: 'This article could not be found on the page.' },    // v1.0.2
@@ -1103,7 +1113,12 @@
   function tabLabel() {
     if (!site) return '';
     if (kind === 'franchise') return (site.franchise && site.franchise.name) || '';   // v1.0.47: the franchise's name, in words
+    if (kind === 'issue') {                                                    // v1.0.51: one past newsletter is "Past Issue"
+      var cur = site.current && safeHref(site.current.url);
+      if (cur && !samePath(cur)) return PAGES.issue.pastName;
+    }
     var it = hereOf(site.nav || []);
+    if (kind === 'archives' && !(it && viewOf(it.href) === 'articles')) return PAGES.archives.tab;   // v1.0.51: the list is "Past Newsletters"
     return (it && !(it.sections && it.sections.length) && it.label) || fill((PAGES[kind] || {}).name);
   }
   function drawTab() {                                                          // v1.0.47: words on every tab page
@@ -1876,7 +1891,7 @@
     here: function () { relight(); },                                  // v1.0.17
     plate: function (name, sub) {                                     // v1.0.17: reword a plain band
       var tt = nodes.plate && nodes.plate.querySelector('.ixs-tab-t');  // v1.0.46: the tab takes the name; no line under it
-      if (tt) { if (name != null) tt.textContent = name; return true; }
+      if (tt) { tt.textContent = tabLabel(); return true; }               // v1.0.51: the tab names itself from the view
       var b = nodes.bandRow && nodes.bandRow.querySelector('.ixs-band:not(.ixs-band--art)');   // v1.0.22
       if (!b) return false;
       var h = b.querySelector('.ixs-name'), u = b.querySelector('.ixs-sub');

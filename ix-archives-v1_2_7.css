@@ -1,4 +1,10 @@
-/* ix-archives-v1_2_6.css
+/* ix-archives-v1_2_7.css
+   v1.2.7 (17 Dec 2026, Page Identifier, Jeff by voice): THE ISSUE RING MATCHES THE NEWSLETTER'S SEAL. On each Past
+     Newsletters row the No. ring is the newsletter nameplate's seal: a solid Accent ring with a dashed Accent ring
+     around it, "NO." in Accent capitals, the number bold in the logo's cream; the date under it is Accent (was cream).
+     Desktop and phone. Pairs with ix-archives-v1_2_4.js (unchanged).
+
+   ix-archives-v1_2_6.css
    v1.2.6 (17 Dec 2026, Business Categories S1): phone search as the Directory
      (ix-directory-v1_1_8.css). The box sits open, full width, with a filter icon
      (.ixa-fib) inside its right end that opens the Section pill below; the count
@@ -388,3 +394,16 @@
 #ix-root .ixa-qx{ margin-right: 2px; }
 #ix-root .ixa-fhome{ display: none; }
 #ix-root .ixa-fopen .ixa-fhome{ display: block; }
+
+/* v1.2.7 · the ring as the newsletter's seal; the date in Accent */
+#ix-root .ixa-ring{ position: relative; overflow: visible; border-width: 3px; }
+#ix-root .ixa-ring::before{ content: ""; position: absolute; inset: -9px; border-radius: 50%; border: 1.5px dashed var(--ix-t-accent); pointer-events: none; }
+#ix-root .ixa-ring strong{ font-weight: 700; font-size: 44px; letter-spacing: -0.02em; }
+@container (max-width: 639px){ #ix-root .ixa-ring strong{ font-size: 25px; } }
+#ix-root .ixa-issue-id{ gap: 26px; }
+#ix-root .ixa-issue-dt{ color: var(--ix-t-accent); }
+@container (max-width: 639px){
+  #ix-root .ixa-ring{ border-width: 2.5px; margin: 5px; }
+  #ix-root .ixa-ring::before{ inset: -6px; }
+  #ix-root .ixa-issue-id{ gap: 18px; }
+}
