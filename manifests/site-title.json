@@ -3,13 +3,13 @@
   "webflowPage": "TITLES Template (the title home: the front page, ix-front)",
   "confirmed": true,
   "head": [
-    "ix-shell-v1_0_33.css",
+    "ix-shell-v1_0_34.css",
     "ix-site-ads-v1_0_8.css",
     "ix-front-v1.0.7.css"
   ],
   "body": [
     "ix-title-design-v1.0.1.js",
-    "ix-shell-v1_0_49.js",
+    "ix-shell-v1_0_50.js",
     "ix-site-ads-v1_0_21.js",
     "ix-perf-site-v1.0.2.js",
     "ix-front-v1.0.6.js"
