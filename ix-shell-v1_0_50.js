@@ -1,4 +1,11 @@
-/* ix-shell-v1_0_49.js
+/* ix-shell-v1_0_50.js
+   v1.0.50 (17 Dec 2026, Page Identifier, Jeff by voice: "we lost the date"): THE ISSUE'S WEEK IS BACK, IN THE MASTHEAD.
+          On the issue page (NEWSLETTERS), current or past, the issue's date ("Week of December 13, 2026", the title's
+          Issue date style) sits in the masthead under the logo, above the hanging tab, in Accent capitals. Desktop and
+          phone. The masthead grows to keep the tab's gap. Every other page is unchanged.
+          Pairs with ix-shell-v1_0_34.css.
+
+   ix-shell-v1_0_49.js
    v1.0.49 (17 Dec 2026, Page Identifier, Jeff picked B on the canvas "Issue page under the tab"): THE ISSUE PAGE'S GOLD BAND
           BECOMES A THIN GOLD EDGE. On the issue page (NEWSLETTERS) the band under the tab is an 18px Accent strip at the
           newsletter's width, a third of the old band: ceremony on top of the newsletter, and a break between the green
@@ -627,7 +634,7 @@
   'use strict';
   if (window.IXShell) return;
 
-  var VERSION = '1.0.49';
+  var VERSION = '1.0.50';
   var TAB_KINDS = { archives: 1, directory: 1, franchise: 1, issue: 1, article: 1 };   // v1.0.48: every page but home                  // HC-P-SH46-1 · v1.0.46: pages named by the hanging tab
   var REVEAL_MS = 20000;   // HC-P-CBS7-1 · v1.0.13: longest the article words stay hidden while /site is still answering (was 6000)
   var WORKER = 'https://ix-issue-data.jeff-2cd.workers.dev';                    // HC-P-CB-2
@@ -1058,6 +1065,7 @@
     p.textContent = '';
     p.appendChild(logoNode('ixs-logo'));
     if (TAB_KINDS[kind]) {                                                     // v1.0.46: no rule, no line, no band
+      if (kind === 'issue' && site && issueOf().date) p.appendChild(el('div', 'ixs-pdate', fill(def.date)));   // v1.0.50: the week, in the masthead
       p.appendChild(drawTab());
       var f = kind === 'franchise' && site && site.franchise;                  // v1.0.47: the franchise art band is back
       if (f && (safeHref(f.mascot) || safeHref(f.art)) && nodes.bandRow) {

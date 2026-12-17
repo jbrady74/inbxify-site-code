@@ -1,4 +1,9 @@
-/* ix-shell-v1_0_33.css
+/* ix-shell-v1_0_34.css
+   v1.0.34 (17 Dec 2026, pairs with ix-shell v1.0.50): .ixs-pdate, the issue's week in the masthead under the logo on the
+     issue page: Accent capitals in the header font, 14px (11.5px phone), 14px under the logo (10px phone); the masthead
+     keeps its usual bottom padding, so the tab sits the same distance under the date as it does under the logo elsewhere. HARDCODING: HC-P-SH50-1 these sizes.
+
+   ix-shell-v1_0_33.css
    v1.0.33 (17 Dec 2026, pairs with ix-shell v1.0.49): .ixs-band--edge, the issue page's thin gold edge (option B): 18px tall
      at every width, no padding top or bottom; a past issue's "Current issue →" link sits at the right in 10px capitals
      (9.5px on phones). HARDCODING: HC-P-SH49-1 the 18px height and the link size.
@@ -785,4 +790,10 @@ html:not(.ixs-on) body > :not(#ix-root){ visibility: hidden; animation: ixs-reve
 @media (max-width: 991px){
   #ix-root .ixs-band.ixs-band--edge{ height: 18px; min-height: 0; padding: 0 12px; }
   #ix-root .ixs-band--edge .ixs-bt{ font-size: 9.5px; letter-spacing: .14em; }
+}
+
+/* v1.0.34 · the issue's week in the masthead */
+#ix-root .ixs-pdate{ margin-top: 14px; font: 600 14px/1 var(--ixs-head); letter-spacing: .22em; text-transform: uppercase; color: var(--ix-t-accent); }
+@media (max-width: 991px){
+  #ix-root .ixs-pdate{ margin-top: 10px; font-size: 11.5px; letter-spacing: .18em; }
 }
