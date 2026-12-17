@@ -1,4 +1,9 @@
-/* ix-shell-v1_0_30.css
+/* ix-shell-v1_0_31.css
+   v1.0.31 (17 Dec 2026, pairs with ix-shell v1.0.47): the franchise tab is words like every other tab (the .ixs-tab--art
+     rules are gone); the franchise art band is back under the tab as the top of the card, so its paper, span and rail
+     corners square off again; with no Lead, the mascot band drops so the badge sits 18px (12px phone) under the tab.
+
+   ix-shell-v1_0_30.css
    v1.0.30 (17 Dec 2026, Page Identifier, pairs with ix-shell v1.0.46): THE HANGING TAB on Archives, Directory and franchise
      pages. .ixs-plate--tab: logo only, a 2px Accent line along the masthead's bottom edge, no rule and no Standard
      preview. .ixs-tab hangs centred on that line, half above and half below: 72px tall on desktop, 52px on phones
@@ -722,7 +727,6 @@ html:not(.ixs-on) body > :not(#ix-root){ visibility: hidden; animation: ixs-reve
 /* v1.0.30 · the hanging tab (Archives, Directory, franchise pages) */
 #ix-root .ixs-plate.ixs-plate--tab{ position: relative; overflow: visible; padding-bottom: 64px; border-bottom: 2px solid var(--ix-t-accent); margin-bottom: 55px; }
 #ix-root .ixs-col--tab > .ixs-lead:not([hidden]){ padding-top: 0; }
-#ix-root .ixs-col--tab > .ixs-bandrow{ display: none !important; }
 #ix-root .ixs-tab{
   position: absolute; left: 50%; bottom: -37px; z-index: 3; transform: translateX(-50%);
   display: inline-flex; align-items: center; justify-content: center; gap: 16px;
@@ -734,13 +738,6 @@ html:not(.ixs-on) body > :not(#ix-root){ visibility: hidden; animation: ixs-reve
   font: 400 24px/1 var(--ixs-head); letter-spacing: .5em; text-transform: uppercase;
   color: color-mix(in srgb, var(--ix-t-main) 22%, var(--ixs-on));
 }
-#ix-root .ixs-tab--art{ --ixs-band-bg: var(--ix-t-paper); background: var(--ixs-band-bg); padding: 0 34px 0 6px; }
-#ix-root .ixs-tab--art.ixs-tab--nomascot{ padding: 0 34px; }
-#ix-root .ixs-tab-mascot{ flex: none; display: block; width: 56px; height: 56px; border-radius: 50%; object-fit: contain; background: var(--ixs-band-bg); }
-#ix-root .ixs-tab-mark{ flex: 0 1 auto; display: block; height: 42px; width: auto; max-width: 360px; min-width: 0; object-fit: contain; }
-#ix-root .ixs-tab-art{ flex: 0 1 auto; display: block; height: 50px; width: auto; max-width: 420px; min-width: 0; object-fit: contain; }
-#ix-root .ixs-tab-name{ font: 600 30px/1 var(--ixs-display); color: var(--ix-t-main); overflow: hidden; text-overflow: ellipsis; }
-#ix-root .ixs-tab--art.ixs-band--dark .ixs-tab-name{ color: var(--ixs-on); }
 #ix-root .ixs-col--tab > .ixs-paper{ border-radius: var(--ixs-r); }
 #ix-root .ixs-col--tab > .ixs-span:not([hidden]){ border-radius: var(--ixs-r) var(--ixs-r) 0 0; }
 #ix-root .ixs-col--tab > .ixs-span:not([hidden]) ~ .ixs-paper{ border-radius: 0 0 var(--ixs-r) var(--ixs-r); }
@@ -754,10 +751,18 @@ html:not(.ixs-on) body > :not(#ix-root){ visibility: hidden; animation: ixs-reve
   #ix-root .ixs-plate.ixs-plate--tab{ padding-bottom: 44px; margin-bottom: 39px; }
   #ix-root .ixs-tab{ height: 52px; bottom: -27px; gap: 10px; padding: 0 24px; max-width: calc(100% - 24px); }
   #ix-root h1.ixs-tab-t{ font-size: 16px; letter-spacing: .42em; padding-left: .42em; }
-  #ix-root .ixs-tab--art{ padding: 0 20px 0 4px; }
-  #ix-root .ixs-tab--art.ixs-tab--nomascot{ padding: 0 20px; }
-  #ix-root .ixs-tab-mascot{ width: 40px; height: 40px; }
-  #ix-root .ixs-tab-mark{ height: 30px; max-width: 230px; }
-  #ix-root .ixs-tab-art{ height: 36px; max-width: 280px; }
-  #ix-root .ixs-tab-name{ font-size: 21px; }
+}
+
+/* v1.0.31 · franchise pages: the art band is back under the tab (the card's top again) */
+#ix-root .ixs-col--tab:has(> .ixs-bandrow > .ixs-band) > .ixs-paper,
+#ix-root .ixs-col--tab:has(> .ixs-bandrow > .ixs-band) > .ixs-span:not([hidden]) ~ .ixs-paper{ border-radius: 0 0 var(--ixs-r) var(--ixs-r); }
+#ix-root .ixs-col--tab:has(> .ixs-bandrow > .ixs-band) > .ixs-span:not([hidden]){ border-radius: 0; }
+#ix-root .ixs-col--tab > .ixs-lead[hidden] + .ixs-bandrow{ margin-top: 0; }
+#ix-root .ixs-col--tab > .ixs-lead[hidden] + .ixs-bandrow:has(> .ixs-band--mascot){ margin-top: 139px; }   /* collapses with the plate's 55px: the badge (84px up) sits 18px under the tab */
+@media (min-width: 1080px){
+  #ix-root .ixs-col--tab:has(> .ixs-bandrow > .ixs-band):has(> .ixs-rail:not([hidden])) > .ixs-paper{ border-radius: 0 0 0 var(--ixs-r); }
+  #ix-root .ixs-col--tab:has(> .ixs-bandrow > .ixs-band) > .ixs-rail:not([hidden]){ border-radius: 0 0 var(--ixs-r) 0; }
+}
+@media (max-width: 991px){
+  #ix-root .ixs-col--tab > .ixs-lead[hidden] + .ixs-bandrow:has(> .ixs-band--mascot){ margin-top: 99px; }
 }

@@ -1,4 +1,12 @@
-/* ix-shell-v1_0_46.js
+/* ix-shell-v1_0_47.js
+   v1.0.47 (17 Dec 2026, Page Identifier, Jeff by voice): SECTIONS GO BACK TO WORDS AND THE ART BAND RETURNS.
+          The franchise page's tab now reads the franchise's name in the same words style as Directory and Past Issues
+          (no mascot or wordmark in the tab: the art came in at different sizes). The franchise art band of v1.0.11
+          (mascot badge, wordmark, standfirst; or the art band) is back at the top of the card, under the tab, as
+          before v1.0.46. A franchise with no art: the tab alone, and ix-franchise draws the standfirst.
+          Pairs with ix-shell-v1_0_31.css.
+
+   ix-shell-v1_0_46.js
    v1.0.46 (17 Dec 2026, Page Identifier, Jeff picked D from canvas "Page Identifier Options"): THE HANGING TAB.
           On Past Issues / Articles (ARCHIVES), the Directory (DIRECTORIES) and every franchise page (PRODUCT LIBRARY)
           the masthead no longer carries the gold rule and the Standard preview, and the gold Accent band at the top
@@ -599,7 +607,7 @@
   'use strict';
   if (window.IXShell) return;
 
-  var VERSION = '1.0.46';
+  var VERSION = '1.0.47';
   var TAB_KINDS = { archives: 1, directory: 1, franchise: 1 };                  // HC-P-SH46-1 · v1.0.46: pages named by the hanging tab
   var REVEAL_MS = 20000;   // HC-P-CBS7-1 · v1.0.13: longest the article words stay hidden while /site is still answering (was 6000)
   var WORKER = 'https://ix-issue-data.jeff-2cd.workers.dev';                    // HC-P-CB-2
@@ -1030,8 +1038,13 @@
     p.textContent = '';
     p.appendChild(logoNode('ixs-logo'));
     if (TAB_KINDS[kind]) {                                                     // v1.0.46: no rule, no line, no band
-      if (nodes.bandRow) { nodes.bandRow.textContent = ''; nodes.bandRow.style.display = 'none'; }
       p.appendChild(drawTab());
+      var f = kind === 'franchise' && site && site.franchise;                  // v1.0.47: the franchise art band is back
+      if (f && (safeHref(f.mascot) || safeHref(f.art)) && nodes.bandRow) {
+        nodes.bandRow.style.display = '';
+        var fb = el('div', 'ixs-band'); placeBand(fb);
+        if (safeHref(f.mascot)) drawMascotBand(fb, f); else drawArtBand(fb, f);
+      } else if (nodes.bandRow) { nodes.bandRow.textContent = ''; nodes.bandRow.style.display = 'none'; }
       return;
     }
     var sp = splitStd(site && site.title && site.title.standardPreview);   // v1.0.43
@@ -1056,23 +1069,13 @@
   /* v1.0.46 · the hanging tab: one height on every page; words, or the franchise's own art */
   function tabLabel() {
     if (!site) return '';
+    if (kind === 'franchise') return (site.franchise && site.franchise.name) || '';   // v1.0.47: the franchise's name, in words
     var it = hereOf(site.nav || []);
     return (it && !(it.sections && it.sections.length) && it.label) || fill((PAGES[kind] || {}).name);
   }
-  function drawTab() {
+  function drawTab() {                                                          // v1.0.47: words on every tab page
     var t = el('div', 'ixs-tab');
-    if (kind !== 'franchise') { t.appendChild(el('h1', 'ixs-tab-t', tabLabel())); return t; }
-    t.classList.add('ixs-tab--art');
-    var f = site && site.franchise;
-    if (!f) return t;                                   // the box keeps its size until /site answers
-    bandColor(t, f);
-    var pic = function (cls, src) { var i = el('img', cls); i.src = src; i.alt = ''; i.decoding = 'async'; t.appendChild(i); };
-    if (safeHref(f.mascot)) pic('ixs-tab-mascot', f.mascot);
-    else t.classList.add('ixs-tab--nomascot');
-    if (safeHref(f.wordmark)) pic('ixs-tab-mark', f.wordmark);
-    else if (!safeHref(f.mascot) && safeHref(f.art)) pic('ixs-tab-art', f.art);
-    else t.appendChild(el('span', 'ixs-tab-name', f.name || ''));
-    t.appendChild(el('h1', 'ixs-sr', f.name || ''));
+    t.appendChild(el('h1', 'ixs-tab-t', tabLabel()));
     return t;
   }
   /* v1.0.22 · the band lives in its own row under the Lead slot, not in the plate */
