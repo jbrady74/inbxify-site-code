@@ -1,4 +1,13 @@
-/* ipp-publish-v2.92.js */
+/* ipp-publish-v2.93.js */
+/* v2.93 (17 Dec 2026, Jeff by voice): THE VENDOR EMAIL IS LAID OUT TO READ AND COPY. With seven or more details the dash list
+   was hard to read. The email is plain text and Outlook shows it in a proportional font, so spaces cannot line values up.
+   Each detail is now a label in capitals on its own line with its value indented on the line below, so every value starts
+   at the same place and one line holds one value to copy. A rule sets the details apart from the greeting and sign-off.
+   The send date and time moves up to follow the inbox lines (it is what the vendor schedules by). Order: From name,
+   Subject line, Preview text, Send date and time, Send to, Number of sends, Sectors (one per line, "(none)" when empty),
+   Newsletter ID (with the performance report line under it), Link tracking. The same text goes to Copy, "Open in
+   Outlook" and the system send. Nothing else changes. CSS stays ipp-publish-v2.30.css.
+   HARDCODING: HC-P-PUB93-1 the labels, the indent (four spaces) and the rule; HC-P-PUB92-1 now reads "Off. As agreed, …". */
 /* v2.92 (17 Dec 2026, Jeff by voice): TWO NEW LINES IN THE VENDOR EMAIL ON DISTRIBUTION. Stirista agreed to two things:
    use our from name, and stop wrapping our links in their tracking. The vendor email now says both, on every send:
        - From name: Wyckoff Living Now | No. 124
@@ -1055,7 +1064,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '2.92';   // v2.42: FILE is derived from this
+  var VERSION = '2.93';   // v2.42: FILE is derived from this
   var DEFAULT_SEND_TIME = '08:00'; // HC-P-S7-17
   var FILE = 'ipp-publish-v' + VERSION + '.js';
   var MOUNTED = 'data-publish-mounted';
@@ -3522,7 +3531,7 @@
   function vs(k) { return (k in VS.draft) ? VS.draft[k] : vsSaved(k); }
   function vsChanged() { return Object.keys(VS.draft).filter(function (k) { return !!VS.draft[k] !== !!vsSaved(k); }); }
   var VX = {                                                               // HC-P-PUB47-1: the Distribution words by state
-    linkTracking: 'Link tracking: off. As agreed, please send this file with our links exactly as they are, without wrapping or tracking them.',   // v2.92, HC-P-PUB92-1
+    linkTracking: 'Off. As agreed, please send this file with our links exactly as they are, without wrapping or tracking them.',   // v2.92, HC-P-PUB92-1 (v2.93: the label is its own line)
     lead: 'Send this yourself from Outlook for now: copy each part, or open it filled in, then attach the file.',
     noList: 'No vendor address is set for this title: add the vendor address list on TITLES-ADMIN (or IX_CONFIG.vendor.email on the Data Worker).',
     pickTo: 'Pick addresses', listFoot: 'Addresses come from this title\u2019s vendor list on T-A. None here? Add it there.',
@@ -3561,20 +3570,26 @@
     if (!t) return '(not set: this plan has no title name on TITLES-ADMIN)';
     return t + (no ? ' | No. ' + no : '');
   }
-  function vendorBody() {
+  function vendorBody() {                                                  // v2.93: label lines, values indented below (HC-P-PUB93-1)
     var t = titleInfo(), i = ids(), v = vendorInfo(), w = savedVal('sendAt'), d = w ? new Date(w) : null, vo = voided();
+    var IND = '    ', RULE = new Array(37).join('\u2500');
+    var item = function (label, values) { return label + '\n' + values.map(function (x) { return IND + x; }).join('\n'); };
+    var secs = sectorList(savedVal('sectors'));
+    var items = [
+      item('FROM NAME', [vendorFromName()]),
+      item('SUBJECT LINE', [savedVal('subject')]),
+      item('PREVIEW TEXT', [savedVal('preview')]),
+      item('SEND DATE AND TIME', [d ? niceWhen(w, true) + (tzName(d) ? ' ' + tzName(d) : '') : '(not set)']),
+      item('SEND TO', [t.zipsOwn ? (t.zips || '') + ' (edition ' + t.zipsLetter + ')'          // v2.89, HC-P-PUB89-2
+                                 : 'Tranche ' + editionLetter() + ' of ' + (t.zips || '')]),     // v2.68, HC-P-PUB68-1
+      item('NUMBER OF SENDS', [commas(savedVal('volume'))]),
+      item('SECTORS', secs.length ? secs : ['(none)']),
+      item('NEWSLETTER ID', [i.nlId, 'Please include it on the performance report.']),
+      item('LINK TRACKING', [VX.linkTracking])                                                  // v2.92, HC-P-PUB92-1
+    ];
     return (v.name ? 'Hi ' + v.name + ',' : 'Hi,') + '\n\n' +
-      (vo ? VX.replBody.replace('{file}', vo.file || emailFileName()).replace('{when}', stampFull(vo.sentAt)) + '\n\n' : 'Please schedule the attached newsletter:\n\n') +
-      '- From name: ' + vendorFromName() + '\n' +   // v2.92
-      '- Subject line: ' + savedVal('subject') + '\n' +
-      '- Preview text: ' + savedVal('preview') + '\n' +
-      (t.zipsOwn ? '- Send to: ' + (t.zips || '') + ' (edition ' + t.zipsLetter + ')\n'   // v2.89, HC-P-PUB89-2
-                 : '- Send to: Tranche ' + editionLetter() + ' of ' + (t.zips || '') + '\n') +   // v2.68, HC-P-PUB68-1
-      '- Number of sends: ' + commas(savedVal('volume')) + '\n' +
-      '- Sectors:\n' + sectorList(savedVal('sectors')).map(function (x) { return '    - ' + x; }).join('\n') + '\n' +
-      '- Send date and time: ' + (d ? niceWhen(w, true) + (tzName(d) ? ' ' + tzName(d) : '') : '') + '\n' +
-      '- Newsletter ID: ' + i.nlId + ' (please include it on the performance report)\n' +
-      '- ' + VX.linkTracking + '\n\n' +   // v2.92, HC-P-PUB92-1
+      (vo ? VX.replBody.replace('{file}', vo.file || emailFileName()).replace('{when}', stampFull(vo.sentAt)) : 'Please schedule the attached newsletter.') + '\n\n' +
+      RULE + '\n\n' + items.join('\n\n') + '\n\n' + RULE + '\n\n' +
       'The newsletter is attached as ' + emailFileName() + '.\n\n' +
       'Thank you' + (v.signoff ? ',\n' + v.signoff : '');
   }
