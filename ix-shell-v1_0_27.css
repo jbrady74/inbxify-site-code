@@ -1,4 +1,10 @@
-/* ix-shell-v1_0_26.css
+/* ix-shell-v1_0_27.css
+   v1.0.27 (17 Dec 2026): THE STANDARD PREVIEW IN THE MASTHEAD (pairs with ix-shell v1.0.43). Desktop: .ixs-tag under the
+     rule, the kicker (.ixs-kick) in Accent capitals in the header font, the line (.ixs-tagline) in italic body type in the
+     logo's colour at 82%. Phone (991px and under): .ixs-tag hides; .ixs-kick--top shows between the logo and the rule in
+     the logo's colour. Nothing else changes.
+
+   ix-shell-v1_0_26.css
    v1.0.26 (2 Dec 2026, Local Domains S3): THE TITLE SWITCHER (pairs with ix-shell v1.0.36).
      .ixs-tsw: the publisher strip above the nav (A); not .ixs-strip, which is the publisher strip inside the windows. Pale ground (Paper with 18% Main), Main words; the publisher's
        name left in small capitals, the titles right, this one bold with a 3px Accent underline. 34px; it scrolls away
@@ -679,4 +685,14 @@ html:not(.ixs-on) body > :not(#ix-root){ visibility: hidden; animation: ixs-reve
   #ix-root .ixs-more-g{ grid-template-columns: 1fr; gap: 12px; }
   #ix-root .ixs-card{ height: 96px; padding: 12px 14px; }
   #ix-root .ixs-card b{ font-size: 19px; }
+}
+
+/* v1.0.27 · the standard preview in the masthead */
+#ix-root .ixs-kick{ font: 600 13px/1 var(--ixs-head); letter-spacing: .22em; text-transform: uppercase; color: var(--ix-t-accent); }
+#ix-root .ixs-kick--top{ display: none; }
+#ix-root .ixs-tag{ margin: 16px auto 4px; padding: 0 20px; max-width: 760px; }
+#ix-root .ixs-tagline{ margin-top: 8px; font: italic 400 18px/1.4 var(--ixs-body); color: var(--ixs-on); opacity: .82; }
+@media (max-width: 991px){
+  #ix-root .ixs-tag{ display: none; }
+  #ix-root .ixs-kick--top{ display: block; margin: 12px 20px 0; font-size: 11px; color: var(--ixs-on); }
 }
