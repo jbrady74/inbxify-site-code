@@ -1,4 +1,16 @@
-/* ipp-publish-v2.91.js */
+/* ipp-publish-v2.92.js */
+/* v2.92 (17 Dec 2026, Jeff by voice): TWO NEW LINES IN THE VENDOR EMAIL ON DISTRIBUTION. Stirista agreed to two things:
+   use our from name, and stop wrapping our links in their tracking. The vendor email now says both, on every send:
+       - From name: Wyckoff Living Now | No. 124
+       - Link tracking: off. As agreed, please send this file with our links exactly as they are, without wrapping or
+         tracking them.
+   The from name is the Data Worker's publish.send.fromName (ix-issue-data v1.0.222, the same name Mailchimp gets), else
+   built here by the same rule from the plan's title name and issue number. Never the edition letter. When the plan has
+   no title name, the line says so instead of printing a blank. The subject line stays the subject line. Nothing else
+   changes. CSS stays ipp-publish-v2.30.css.
+   HARDCODING: HC-P-MC1-1 the from-name pattern (already logged); HC-P-PUB92-1 the link tracking sentence, platform
+   level like IX_CONFIG.vendor (one vendor for every title); it moves to the vendor's settings when a second vendor
+   needs different words. */
 /* v2.91 (11 Dec 2026, Month Plan S2; Jeff ruled option 1): THE SEND AREA COMES FROM THE FORM. When the title has a saved
    Send area (TITLES-ADMIN send-audience-json, ix-issue-data v1.0.248 publish.title.audience, written only by the Send area
    form through ix-content v1.7.6), this edition's list is read from it: its own letter's list, else the list for every
@@ -1043,7 +1055,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '2.91';   // v2.42: FILE is derived from this
+  var VERSION = '2.92';   // v2.42: FILE is derived from this
   var DEFAULT_SEND_TIME = '08:00'; // HC-P-S7-17
   var FILE = 'ipp-publish-v' + VERSION + '.js';
   var MOUNTED = 'data-publish-mounted';
@@ -3510,6 +3522,7 @@
   function vs(k) { return (k in VS.draft) ? VS.draft[k] : vsSaved(k); }
   function vsChanged() { return Object.keys(VS.draft).filter(function (k) { return !!VS.draft[k] !== !!vsSaved(k); }); }
   var VX = {                                                               // HC-P-PUB47-1: the Distribution words by state
+    linkTracking: 'Link tracking: off. As agreed, please send this file with our links exactly as they are, without wrapping or tracking them.',   // v2.92, HC-P-PUB92-1
     lead: 'Send this yourself from Outlook for now: copy each part, or open it filled in, then attach the file.',
     noList: 'No vendor address is set for this title: add the vendor address list on TITLES-ADMIN (or IX_CONFIG.vendor.email on the Data Worker).',
     pickTo: 'Pick addresses', listFoot: 'Addresses come from this title\u2019s vendor list on T-A. None here? Add it there.',
@@ -3541,10 +3554,18 @@
     var b = boardData(), n = String((b && b.plan && b.plan.name) || ids().issue || ''), m = /\d+([A-Za-z]+)\s*$/.exec(n);
     return m ? m[1].toUpperCase() : 'A';
   }
+  function vendorFromName() {                                             // v2.92, HC-P-MC1-1: "<Title name> | No. <issue number>", never the edition letter
+    var p = pubBoard(), b = boardData(), pl = (b && b.plan) || {};
+    if (p && p.send && p.send.fromName) return String(p.send.fromName);
+    var t = String(pl.titleName || '').trim(), no = String(pl.issueNumber || '').trim().replace(/[A-Za-z]+$/, '');
+    if (!t) return '(not set: this plan has no title name on TITLES-ADMIN)';
+    return t + (no ? ' | No. ' + no : '');
+  }
   function vendorBody() {
     var t = titleInfo(), i = ids(), v = vendorInfo(), w = savedVal('sendAt'), d = w ? new Date(w) : null, vo = voided();
     return (v.name ? 'Hi ' + v.name + ',' : 'Hi,') + '\n\n' +
       (vo ? VX.replBody.replace('{file}', vo.file || emailFileName()).replace('{when}', stampFull(vo.sentAt)) + '\n\n' : 'Please schedule the attached newsletter:\n\n') +
+      '- From name: ' + vendorFromName() + '\n' +   // v2.92
       '- Subject line: ' + savedVal('subject') + '\n' +
       '- Preview text: ' + savedVal('preview') + '\n' +
       (t.zipsOwn ? '- Send to: ' + (t.zips || '') + ' (edition ' + t.zipsLetter + ')\n'   // v2.89, HC-P-PUB89-2
@@ -3552,7 +3573,8 @@
       '- Number of sends: ' + commas(savedVal('volume')) + '\n' +
       '- Sectors:\n' + sectorList(savedVal('sectors')).map(function (x) { return '    - ' + x; }).join('\n') + '\n' +
       '- Send date and time: ' + (d ? niceWhen(w, true) + (tzName(d) ? ' ' + tzName(d) : '') : '') + '\n' +
-      '- Newsletter ID: ' + i.nlId + ' (please include it on the performance report)\n\n' +
+      '- Newsletter ID: ' + i.nlId + ' (please include it on the performance report)\n' +
+      '- ' + VX.linkTracking + '\n\n' +   // v2.92, HC-P-PUB92-1
       'The newsletter is attached as ' + emailFileName() + '.\n\n' +
       'Thank you' + (v.signoff ? ',\n' + v.signoff : '');
   }
