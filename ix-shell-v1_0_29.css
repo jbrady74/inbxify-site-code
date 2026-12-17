@@ -1,4 +1,8 @@
-/* ix-shell-v1_0_28.css
+/* ix-shell-v1_0_29.css
+   v1.0.29 (17 Dec 2026, Jeff picked D1 at 18px; pairs with ix-shell v1.0.45): desktop .ixs-std now sits under the rule,
+     10px below it, italic 18px. The plate keeps its 14px bottom padding. Phone unchanged.
+
+   ix-shell-v1_0_28.css
    v1.0.28 (17 Dec 2026): THE DESKTOP MASTHEAD LINE (pairs with ix-shell v1.0.44). .ixs-std: the whole Standard preview in
      italic body type, the logo's colour at 82%, between the logo and the rule, 2px under the logo (the mockup's 6px less
      4px), so the plate is 4px shorter than the mockup. Phone (991px and under): .ixs-std hides and .ixs-kick--top shows,
@@ -694,7 +698,7 @@ html:not(.ixs-on) body > :not(#ix-root){ visibility: hidden; animation: ixs-reve
 }
 
 /* v1.0.27 · the standard preview in the masthead; v1.0.28 desktop is one italic line above the rule */
-#ix-root .ixs-std{ margin: 2px auto 0; padding: 0 20px; max-width: 900px; font: italic 400 18px/1.4 var(--ixs-body); color: var(--ixs-on); opacity: .82; }
+#ix-root .ixs-std{ margin: 10px auto 0; padding: 0 20px; max-width: 900px; font: italic 400 18px/1.4 var(--ixs-body); color: var(--ixs-on); opacity: .82; }
 #ix-root .ixs-kick{ font: 600 11px/1 var(--ixs-head); letter-spacing: .22em; text-transform: uppercase; color: var(--ixs-on); }
 #ix-root .ixs-kick--top{ display: none; }
 @media (max-width: 991px){
