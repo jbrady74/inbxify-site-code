@@ -1,4 +1,9 @@
-/* ix-archives-v1_2_3.js
+/* ix-archives-v1_2_4.js
+   v1.2.4 (17 Dec 2026, Business Categories S1) PHONE: THE DIRECTORY'S SEARCH DESIGN ON PAST ISSUES AND ARTICLES.
+          Jeff, by voice: same search as the Directory. On a phone the search box sits open, full width, with a filter
+          icon (.ixa-fib) at its right end that opens the Section pill under the box and turns Accent when a section
+          is set. The count and the two phone icons are gone. With no sections the icon is hidden. Desktop the same
+          (Jeff: "same design on both"); the count stays there. Pairs with ix-archives-v1_2_6.css.
    v1.2.3 (6 Nov 2026, SS-Fork A · Mechanics S5) THE EXPERT CONTRIBUTOR BADGE
           ON ARTICLES ROWS (Jeff, 6 Nov). An article whose /archives row says
           expert (ix-issue-data v1.0.161: the author is a CUSTOMERS record
@@ -160,7 +165,7 @@
 */
 (function () {
   'use strict';
-  var VERSION = '1.2.3';
+  var VERSION = '1.2.4';
   var SITE = null;                                                             // v1.1.8: /site, for the band
 
   var WORDS = {                                                            // HC-P-AR1-4
@@ -444,6 +449,8 @@
     q.autocomplete = 'off'; q.spellcheck = false;
     var qx = el('button', 'ixa-qx'); qx.type = 'button'; qx.hidden = true; qx.setAttribute('aria-label', WORDS.clearSearch); qx.appendChild(svg(ICON.x));
     sbox.appendChild(q); sbox.appendChild(qx);
+    var fib = el('button', 'ixa-fib'); fib.type = 'button'; fib.setAttribute('aria-label', 'Filter'); fib.title = 'Filter';   // v1.2.4
+    fib.setAttribute('aria-expanded', 'false'); fib.appendChild(svg(ICON.filter)); sbox.appendChild(fib);
     var ftog = el('button', 'ixa-ftog', WORDS.filter); ftog.type = 'button'; ftog.setAttribute('aria-expanded', 'false');
     var fwrap = el('div', 'ixa-filters'); fwrap.id = 'ixa-filters'; ftog.setAttribute('aria-controls', fwrap.id);
     var pill = el('label', 'ixa-pill');
@@ -458,6 +465,7 @@
     if (pages && hasOther) { var ox = el('option', null, WORDS.other); ox.value = OTHER; sel.appendChild(ox); }
     pill.appendChild(pv); pill.appendChild(sel);
     pill.hidden = !sections.length;
+    fib.hidden = pill.hidden;                                                 // v1.2.4
     fwrap.appendChild(pill);
     var shome = el('div', 'ixa-shome'), fhome = el('div', 'ixa-fhome');   // v1.1.1: where the box and pill live on the page
     shome.appendChild(sbox); fhome.appendChild(fwrap);
@@ -480,6 +488,7 @@
       clr.hidden = !(state.q || state.sec);
       sb.classList.toggle('is-set', !!state.q);    // v1.1.1: Accent dot on the phone icons
       fbn.classList.toggle('is-set', !!state.sec);
+      fib.classList.toggle('is-set', !!state.sec);                              // v1.2.4
     }
     function change() { marks(); onChange(state); }
     var t = null;
@@ -493,7 +502,13 @@
       change();
     });
     clr.addEventListener('click', function () { q.value = ''; sel.value = ''; state.q = ''; state.sec = ''; change(); });
-    ftog.addEventListener('click', function () { var on = !root.classList.contains('ixa-fopen'); root.classList.toggle('ixa-fopen', on); ftog.setAttribute('aria-expanded', on ? 'true' : 'false'); });
+    function toggleFilters(e) {                                                // v1.2.4: the word button and the icon
+      if (e) { e.preventDefault(); e.stopPropagation(); }
+      var on = !root.classList.contains('ixa-fopen'); root.classList.toggle('ixa-fopen', on);
+      ftog.setAttribute('aria-expanded', on ? 'true' : 'false'); fib.setAttribute('aria-expanded', on ? 'true' : 'false');
+    }
+    ftog.addEventListener('click', toggleFilters);
+    fib.addEventListener('click', toggleFilters);
     marks();
     return { state: state, count: count, bar: bar, clr: clr, icons: icons };   // v1.1.9: parts, to step aside on Print
   }
