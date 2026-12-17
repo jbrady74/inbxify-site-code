@@ -1,4 +1,21 @@
-/* ipp-words-v1.3.3.js */
+/* ipp-words-v1.4.0.js */
+/* v1.4.0 (17 Dec 2026, Jeff by voice): THE STANDARD PREVIEW. The preview text becomes the title's standing appeal, and the
+   subject line stays the weekly hook. The standing line lives on TITLES-ADMIN "Standard preview" (slug standard-preview,
+   ix-issue-data v1.0.264 publish.title.standardPreview); for Wyckoff Living Now it is "Local, made for Wyckoff. The people,
+   places and plans that make our town home."
+   1 · THE PREVIEW ROW HAS THREE CHOICES in its tools, three fixed buttons side by side:
+       Standard        puts the title's Standard preview in the box. No AI.
+       Variant         opens the AI studio on the preview with a note: write versions of the Standard preview that keep
+                       its opening sentence word for word and change the rest to fit this issue's date and season (the
+                       holidays, a storm, back to school), naming no article, event or listing.
+       This issue      opens the AI studio on the preview as before: written from what is in the issue.
+   2 · "Back to standard" sits under them whenever the box holds anything other than the Standard preview.
+   3 · A small "Standard" tag sits beside the row's name while the box holds the Standard preview.
+   4 · A title with no Standard preview: Standard and Variant are off, and their tip says where to set it. This issue
+       works as before.
+   A cloned issue now starts with the Standard preview in place and not pink (the Data Worker does that). Nothing else
+   changes. Companion: ipp-words-v1.1.3.css.
+   HARDCODING: HC-P-WD140-1 the three button words (Standard, Variant, This issue), "Back to standard" and the Variant note's wording. */
 /* v1.3.3 (11 Dec 2026, Month Plan S2): USE GREETING PER TITLE. When the title's TITLES-ADMIN switch Use Greeting is off
    (ix-issue-data v1.0.246, /plan-board greeting.use false) and the plan has no Greeting block, the three greeting rows,
    the top card and the header say "This title does not use a greeting." instead of asking for the block. Nothing else
@@ -384,7 +401,7 @@
    ============================================================ */
 (function () {
   'use strict';
-  var VERSION = '1.3.3', FILE = 'ipp-words-v1.3.3.js', VIEW = 'words', MOUNTED = 'data-words-mounted';
+  var VERSION = '1.4.0', FILE = 'ipp-words-v1.4.0.js', VIEW = 'words', MOUNTED = 'data-words-mounted';
 
   // ── constants ───────────────────────────────────────────────
   var GR = 'GR';                                                            // the Greeting block type (HC-P-S16-1 class)
@@ -429,6 +446,13 @@
   function nlId() { var seen = {}, out = []; Array.prototype.forEach.call(document.querySelectorAll('.newsletter-source [data-nl-id]'), function (el) { var id = (el.getAttribute('data-nl-id') || '').trim(); if (id && !seen[id]) { seen[id] = 1; out.push(id); } }); return out.length === 1 ? out[0] : ''; }
   function pubBoard() { var b = boardData(); return b && b.publish ? b.publish : null; }
   function pubRow() { var p = pubBoard(), nl = nlId(); if (!p || !nl) return null; for (var i = 0; i < (p.newsletters || []).length; i++) if (p.newsletters[i].id === nl) return p.newsletters[i]; return null; }   // HC-P-WD1-8
+  function stdPreview() { var p = pubBoard(), t = p && p.title; return t && t.standardPreview ? fold(t.standardPreview) : ''; }   // v1.4.0
+  function stdWhy() { var p = pubBoard(), t = p && p.title; return t && t.has && t.has.standardPreview === false ? 'TITLES-ADMIN has no Standard preview field yet (Plain text, slug standard-preview).' : 'This title has no Standard preview. Set it on the title\u2019s TITLES-ADMIN record (Standard preview).'; }
+  function isStd(k) { var s = stdPreview(); return k === 'preview' && !!s && fold(val(k)) === s; }
+  function variantNote() {                                                  // v1.4.0, HC-P-WD140-1
+    var s = stdPreview(), m = /^(.*?[.!?])\s/.exec(s + ' '), open = m ? m[1] : s;
+    return 'Write versions of this title\u2019s standard preview: \u201c' + s + '\u201d. Keep the opening \u201c' + open + '\u201d word for word. Change the rest so it fits this issue\u2019s date and season (a holiday, the weather the facts give, back to school, a town event season). Keep the same warm appeal about why a local reader should open it. Name no article, event, listing or business from the issue.';
+  }
   function nlFieldSlug(k) { var p = pubBoard(); return p && p.fields ? (p.fields[k] || '') : ''; }
   function nlFieldMissing(k) { var p = pubBoard(); return !!(p && p.types && p.types[k] === null); }
   function canvas() { return document.querySelector('.ipp-view[data-view="' + VIEW + '"] .ipp-canvas'); }
@@ -770,7 +794,7 @@
     return { key: k, label: LABEL[k], min: r[0] > 1 ? r[0] : 0, max: r[1], count: WD_COUNT[k], tones: WD_TONES[k] || null, value: val(k),
       prompt: jobOf(cf, k) + (st ? ' Standing instruction for this title (follow it unless the editor asks otherwise): ' + st : ''), apart: WD_APART[k] || null };
   }
-  function openStudio(keys, start, firstNote) {
+  function openStudio(keys, start, firstNote, firstLine) {   // firstLine v1.4.0
     var f = facts();
     if (W.aiBusy || W.saving || W.doneBusy) return;
     var g = gate(f); if (g) { toast('Not ready to write', 'info', g); return; }
@@ -794,7 +818,7 @@
       return IxAIStudio.open({
         pages: pages, start: Math.max(0, keys.indexOf(start)), setName: 'Write all six', titleName: ctx.plan.titleName || plan.titleName || '',
         context: [ctx.plan.titleName, ctx.plan.date ? niceDate(ctx.plan.date) + ' issue' : ''].filter(Boolean).join(' · '),
-        firstNote: firstNote || '', firstLine: 'First try, from the issue', setLine: 'First try, written with the other parts as one set',
+        firstNote: firstNote || '', firstLine: firstLine || 'First try, from the issue', setLine: 'First try, written with the other parts as one set',
         engine: {
           fields: function (st) { var s2 = {}; KEYS.forEach(function (k) { s2[k] = st && st[k] != null ? st[k] : (Object.prototype.hasOwnProperty.call(stand, k) ? stand[k] : Object.prototype.hasOwnProperty.call(pstand, k) ? pstand[k] : null); }); return KEYS.map(function (k) { return fieldSpec(k, cf, s2); }); },
           prompt: function (ks) { return sharedPrompt(ctx, facts(), ks && ks.length < KEYS.length ? ks : null); },
@@ -947,7 +971,7 @@
       ? '<textarea class="ix-picker-input ipp-wd-in" id="ipp_wd_' + k + '" data-wd-field="' + k + '" rows="' + (k === 'paragraph' ? 4 : 1) + '" placeholder="' + esc(placeholder(k)) + '"></textarea>'
       : '<input type="text" class="ix-picker-input ipp-wd-in" id="ipp_wd_' + k + '" data-wd-field="' + k + '" placeholder="' + esc(placeholder(k)) + '">';
     return '<div class="ipp-wd-row" data-wd-row="' + k + '">' +
-      '<div class="ipp-wd-rn"><label class="ipp-wd-l" for="ipp_wd_' + k + '">' + esc(LABEL[k]) + '<span class="ipp-wd-aimk" data-wd-aimk="' + k + '" title="Written by AI and saved" hidden>AI</span></label><span class="ipp-wd-where">' + esc(WHERE[k]) + '</span></div>' +
+      '<div class="ipp-wd-rn"><label class="ipp-wd-l" for="ipp_wd_' + k + '">' + esc(LABEL[k]) + '<span class="ipp-wd-aimk" data-wd-aimk="' + k + '" title="Written by AI and saved" hidden>AI</span>' + (k === 'preview' ? '<span class="ipp-wd-stdmk" data-wd-stdmk title="The title\u2019s standard preview" hidden>Standard</span>' : '') + '</label><span class="ipp-wd-where">' + esc(WHERE[k]) + '</span></div>' +
       '<div class="ipp-wd-rc">' + ctl + '<div class="ipp-wd-meter" data-wd-meter="' + k + '"></div><p class="ipp-wd-rmsg" data-wd-rmsg="' + k + '" hidden></p></div>' +
       '<div class="ipp-wd-rs" data-wd-pill="' + k + '"></div>' +
       '<div class="ipp-wd-rt" data-wd-tools="' + k + '"></div>' +
@@ -990,7 +1014,16 @@
   function toolsHtml(k, f, g, busy) {
     if (f.locked || (f.nlFail && nlKey(k))) return '';
     var v = fold(val(k)), ft = fitOf(k, v), dis = (g || busy) ? ' disabled' : '', ttl = g ? ' title="' + esc(g) + '"' : '', out = '';
-    if (!v) out += '<button type="button" class="ix-btn ix-btn--sm ix-ai-btn ipp-wd-aiw" data-wd-studio="' + k + '"' + dis + ttl + '>Write the ' + esc(LABEL[k].toLowerCase()) + '</button>';
+    if (k === 'preview') {                                                  // v1.4.0: Standard, Variant, This issue
+      var s = stdPreview(), sdis = !s || busy ? ' disabled' : '', stt = !s ? stdWhy() : 'Put in the title\u2019s standard preview';
+      var vdis = !s ? ' disabled' : dis, vtt = !s ? stdWhy() : (g || 'AI versions of the standard preview for this issue\u2019s date and season');
+      out += '<div class="ipp-wd-pv" role="group" aria-label="Preview text choices">' +
+        '<button type="button" class="ipp-wd-pvb' + (isStd(k) ? ' is-on' : '') + '" data-wd-pv="std"' + sdis + ' title="' + esc(stt) + '">Standard</button>' +
+        '<button type="button" class="ipp-wd-pvb is-ai" data-wd-pv="var"' + vdis + ' title="' + esc(vtt) + '">Variant</button>' +
+        '<button type="button" class="ipp-wd-pvb is-ai" data-wd-pv="issue"' + dis + ' title="' + esc(g || 'AI preview written from what is in this issue') + '">This issue</button></div>';
+      if (s && !isStd(k)) out += '<button type="button" class="ix-revert ipp-wd-backstd" data-wd-pv="std"' + (busy ? ' disabled' : '') + '>Back to standard</button>';
+    }
+    else if (!v) out += '<button type="button" class="ix-btn ix-btn--sm ix-ai-btn ipp-wd-aiw" data-wd-studio="' + k + '"' + dis + ttl + '>Write the ' + esc(LABEL[k].toLowerCase()) + '</button>';
     else if (ft === 'over') out += '<button type="button" class="ix-btn ix-btn--sm ix-ai-btn ipp-wd-aiw" data-wd-studio="' + k + '" data-wd-fit="1"' + dis + ttl + '>Make it fit</button>';
     else out += '<button type="button" class="ix-ai-icon ipp-wd-aii" data-wd-studio="' + k + '" aria-label="' + esc('Open the AI studio on the ' + LABEL[k].toLowerCase()) + '"' + dis + (g ? ttl : ' title="Open the AI studio on this part"') + '></button>';
     if (pinkKey(k)) out += '<button type="button" class="ix-btn ix-btn--sm ipp-wd-keepas" data-wd-ckeep="' + k + '"' + (busy ? ' disabled' : '') + '>Keep as is</button>';
@@ -1076,7 +1109,8 @@
       put(p.querySelector('[data-wd-meter="' + k + '"]'), lost ? '' : meterHtml(k, v));
       put(p.querySelector('[data-wd-pill="' + k + '"]'), pl ? '<span class="ipp-wd-pill is-' + pl.tone + (pl.key === 'changed' && isAi(k) ? ' is-ai' : '') + '">' + esc(pl.label) + '</span>' : '');
       put(p.querySelector('[data-wd-tools="' + k + '"]'), off ? '' : toolsHtml(k, f, g, busy));
-      var mk = p.querySelector('[data-wd-aimk="' + k + '"]'); if (mk) mk.hidden = !markedAi(k);
+      var mk = p.querySelector('[data-wd-aimk="' + k + '"]'); if (mk) mk.hidden = !markedAi(k) || isStd(k);
+      if (k === 'preview') { var sm = p.querySelector('[data-wd-stdmk]'); if (sm) sm.hidden = !isStd(k); }   // v1.4.0
       var rm = p.querySelector('[data-wd-rmsg="' + k + '"]');
       if (rm) { var msg = cl ? 'Names the same item as the ' + LABEL[cl.other].toLowerCase() + ': ' + cl.names.join(', ') + '.' : ''; rm.hidden = !msg; rm.textContent = msg; }
     });
@@ -1094,6 +1128,14 @@
       if ((el = t.closest('[data-wd-untick]'))) { e.preventDefault(); tick(false); return; }
       if ((el = t.closest('[data-wd-ai]'))) { e.preventDefault(); openStudio(KEYS, KEYS[0]); return; }
       if ((el = t.closest('[data-wd-studio]'))) { e.preventDefault(); if (el.disabled) return; var sk = el.getAttribute('data-wd-studio'); openStudio([sk], sk, el.hasAttribute('data-wd-fit') ? 'Make it fit: keep what it says and its tone, and bring it inside the range.' : ''); return; }
+      if ((el = t.closest('[data-wd-pv]'))) {                                // v1.4.0
+        e.preventDefault(); if (el.disabled || planLocked()) return;
+        var pv = el.getAttribute('data-wd-pv');
+        if (pv === 'std') { var s0 = stdPreview(); if (!s0) return; set('preview', s0); delete W.ai.preview; delete W.keep.preview; delete W.seen.preview; paint(true); }
+        else if (pv === 'var') { if (stdPreview()) openStudio(['preview'], 'preview', variantNote(), 'First try, versions of the standard preview'); }
+        else openStudio(['preview'], 'preview', '');
+        return;
+      }
       if ((el = t.closest('[data-wd-keep]'))) { e.preventDefault(); keepAsWritten(); return; }
       if ((el = t.closest('[data-wd-ckeep]'))) { e.preventDefault(); keepPart(el.getAttribute('data-wd-ckeep')); return; }
       if ((el = t.closest('[data-wd-rcancel]'))) { e.preventDefault(); cancelPart(el.getAttribute('data-wd-rcancel')); return; }
