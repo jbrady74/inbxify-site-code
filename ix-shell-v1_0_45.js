@@ -1,7 +1,8 @@
 /* ix-shell-v1_0_45.js
    v1.0.45 (17 Dec 2026, Jeff picked D1 at 18px): THE GOLD RULE GOES BACK UNDER THE LOGO ON DESKTOP. Desktop order is now
-          logo, rule, then the whole Standard preview in italic 18px, 10px under the rule. Phone (991px and under) is
-          unchanged: the kicker between the logo and the rule, no italic line. Same on every reader page.
+          logo, rule, then the whole Standard preview in italic 18px, 10px under the rule. Phone (991px and under) gets
+          the same order (Jeff, 17 Dec): logo, rule, then the kicker in cream capitals 10px under the rule, no italic
+          line. Same on every reader page.
           Pairs with ix-shell-v1_0_29.css.
 
    ix-shell-v1_0_44.js
@@ -1006,9 +1007,11 @@
     p.textContent = '';
     p.appendChild(logoNode('ixs-logo'));
     var sp = splitStd(site && site.title && site.title.standardPreview);   // v1.0.43
-    if (sp) p.appendChild(el('div', 'ixs-kick ixs-kick--top', sp.kick));   // phone: the kicker above the rule
     var r = el('div', 'ixs-rule'); r.setAttribute('aria-hidden', 'true'); p.appendChild(r);
-    if (sp) p.appendChild(el('div', 'ixs-std', sp.full));                  // v1.0.45: desktop, the whole line under the rule (D1)
+    if (sp) {                                                                // v1.0.45: both under the rule (D1)
+      p.appendChild(el('div', 'ixs-std', sp.full));                         // desktop: the whole line
+      p.appendChild(el('div', 'ixs-kick ixs-kick--top', sp.kick));          // phone: the kicker
+    }
     if (kind === 'home') {                                                     // v1.0.41: no band on the front page
       if (nodes.bandRow) { nodes.bandRow.textContent = ''; nodes.bandRow.style.display = 'none'; }
       return;

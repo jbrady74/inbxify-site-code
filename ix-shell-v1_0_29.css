@@ -1,6 +1,7 @@
 /* ix-shell-v1_0_29.css
    v1.0.29 (17 Dec 2026, Jeff picked D1 at 18px; pairs with ix-shell v1.0.45): desktop .ixs-std now sits under the rule,
-     10px below it, italic 18px. The plate keeps its 14px bottom padding. Phone unchanged.
+     10px below it, italic 18px. The plate keeps its 14px bottom padding. Phone: the kicker also moves under the rule,
+     10px below it.
 
    ix-shell-v1_0_28.css
    v1.0.28 (17 Dec 2026): THE DESKTOP MASTHEAD LINE (pairs with ix-shell v1.0.44). .ixs-std: the whole Standard preview in
@@ -703,5 +704,5 @@ html:not(.ixs-on) body > :not(#ix-root){ visibility: hidden; animation: ixs-reve
 #ix-root .ixs-kick--top{ display: none; }
 @media (max-width: 991px){
   #ix-root .ixs-std{ display: none; }
-  #ix-root .ixs-kick--top{ display: block; margin: 2px 20px 0; }   /* the M4 mockup: 2px under the logo (v1.0.27 had 12px) */
+  #ix-root .ixs-kick--top{ display: block; margin: 10px 20px 0; }   /* v1.0.29: under the rule, as desktop */
 }
