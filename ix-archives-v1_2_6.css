@@ -1,4 +1,8 @@
-/* ix-archives-v1_2_5.css
+/* ix-archives-v1_2_6.css
+   v1.2.6 (17 Dec 2026, Business Categories S1): phone search as the Directory
+     (ix-directory-v1_1_8.css). The box sits open, full width, with a filter icon
+     (.ixa-fib) inside its right end that opens the Section pill below; the count
+     and the phone icons are gone. Desktop unchanged. Pairs with ix-archives-v1_2_4.js.
    v1.2.5 (6 Nov 2026, SS-Fork A · Mechanics S5) the Expert Contributor badge
           on an Articles row (.ixa-ec, ix-archives v1.2.3): the article page's
           badge (ix-article CSS .ixr-by-ec), 10px caps, Accent border and
@@ -338,3 +342,29 @@
 #ix-root .ixa-ec span{ display: inline-block; padding: 5px 11px; border: 1px solid color-mix(in srgb, var(--ix-t-accent) 55%, transparent); border-radius: 2px;
   background: color-mix(in srgb, #fff 85%, var(--ix-t-accent)); color: color-mix(in srgb, var(--ix-t-accent) 45%, #000);
   font: 700 10px/1 var(--ixa-ui); letter-spacing: 1.6px; text-transform: uppercase; }
+
+/* ── v1.2.6 · phone: open search box, filter icon inside it (as the Directory) ── */
+#ix-root .ixa-fib{ display: none; }
+@media (max-width: 767px){
+  #ix-root .ixa-bar{ display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+  #ix-root .ixa-shome{ display: block; }
+  #ix-root .ixa-shome .ixa-search{ display: flex; flex: 0 0 auto; width: 100%; max-width: none; }
+  #ix-root .ixa-ftog{ display: none; }
+  #ix-root .ixa-bar .ixa-fib{
+    position: relative; display: flex; align-items: center; justify-content: center; flex: 0 0 auto;
+    width: 38px; height: 38px; margin-right: 5px; border-radius: 50%; padding: 0; cursor: pointer;
+    border: 1.5px solid color-mix(in srgb, var(--ix-t-main) 18%, transparent); background: #fff; color: var(--ix-t-main);
+  }
+  #ix-root .ixa-bar .ixa-fib[hidden]{ display: none; }
+  #ix-root .ixa-bar .ixa-fib svg{ width: 17px; height: 17px; }
+  #ix-root .ixa-bar .ixa-fib.is-set{ border-color: var(--ix-t-accent); background: var(--ix-t-accent); }
+  #ix-root .ixa-bar .ixa-fib[aria-expanded="true"]{ box-shadow: 0 0 0 2px var(--ix-t-accent); }
+  #ix-root .ixa-qx{ margin-right: 2px; }
+  #ix-root .ixa-fhome{ display: none; }
+  #ix-root .ixa-fopen .ixa-fhome{ display: block; }
+  #ix-root .ixa-fhome .ixa-filters{ display: flex; flex-direction: column; gap: 10px; }
+  #ix-root .ixa-fhome .ixa-pill{ display: flex; width: 100%; max-width: none; }
+  #ix-root .ixa-fhome .ixa-pill[hidden]{ display: none; }
+  #ix-root .ixa-count, #ix-root .ixa-icons, #ix-root .ixa-xrow{ display: none !important; }
+  #ix-root .ixa-line{ min-height: 0; margin: 12px 0 14px; }
+}
