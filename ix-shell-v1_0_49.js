@@ -1,4 +1,13 @@
-/* ix-shell-v1_0_48.js
+/* ix-shell-v1_0_49.js
+   v1.0.49 (17 Dec 2026, Page Identifier, Jeff picked B on the canvas "Issue page under the tab"): THE ISSUE PAGE'S GOLD BAND
+          BECOMES A THIN GOLD EDGE. On the issue page (NEWSLETTERS) the band under the tab is an 18px Accent strip at the
+          newsletter's width, a third of the old band: ceremony on top of the newsletter, and a break between the green
+          masthead and the green nameplate. The current issue's strip carries no words (the tab says "Current Issue"; the
+          date is in the nameplate under the headline). A past issue's strip carries only "Current issue →" at the right.
+          The date no longer shows in the band at all. The article page's band is unchanged.
+          Pairs with ix-shell-v1_0_33.css.
+
+   ix-shell-v1_0_48.js
    v1.0.48 (17 Dec 2026, Page Identifier, Jeff by voice): THE TAB ON EVERY PAGE BUT HOME. The issue page (NEWSLETTERS) and
           the article page (ARTICLES) now take the hanging tab too, like Archives, Directory and franchise pages: no
           gold rule and no Standard preview in their masthead. The tab names the nav item the page lights:
@@ -618,7 +627,7 @@
   'use strict';
   if (window.IXShell) return;
 
-  var VERSION = '1.0.48';
+  var VERSION = '1.0.49';
   var TAB_KINDS = { archives: 1, directory: 1, franchise: 1, issue: 1, article: 1 };   // v1.0.48: every page but home                  // HC-P-SH46-1 · v1.0.46: pages named by the hanging tab
   var REVEAL_MS = 20000;   // HC-P-CBS7-1 · v1.0.13: longest the article words stay hidden while /site is still answering (was 6000)
   var WORKER = 'https://ix-issue-data.jeff-2cd.workers.dev';                    // HC-P-CB-2
@@ -1059,7 +1068,7 @@
         nodes.bandRow.style.display = '';
         var ib = el('div', 'ixs-band'); placeBand(ib);
         if (kind === 'article') drawArticleBand(ib, def); else drawIssueBand(ib, def);
-        if (!ib.firstChild) { nodes.bandRow.textContent = ''; nodes.bandRow.style.display = 'none'; }
+        if (!ib.firstChild && kind !== 'issue') { nodes.bandRow.textContent = ''; nodes.bandRow.style.display = 'none'; }   // v1.0.49: the issue's edge shows empty
       } else if (nodes.bandRow) { nodes.bandRow.textContent = ''; nodes.bandRow.style.display = 'none'; }
       return;
     }
@@ -1152,19 +1161,11 @@
   }
 
   /* v1.0.25 · the issue page's band: current issue, or a past one with a way to the current */
-  function drawIssueBand(band, def) {
-    band.classList.add('ixs-band--split');
+  function drawIssueBand(band, def) {                                           // v1.0.49: option B, the thin gold edge
+    band.classList.add('ixs-band--edge');
     if (!site) return;
-    var i = issueOf(), cur = site.current && safeHref(site.current.url);
-    var isCurrent = !cur || samePath(cur);
-    if (isCurrent) {                                                            // v1.0.48: the tab says "Current Issue"; the band keeps the date
-      if (i.date) band.appendChild(el('span', 'ixs-bt ixs-bdate', fill(def.date)));
-      band.classList.add('ixs-band--one');
-    } else {
-      band.appendChild(el('span', 'ixs-bt ixs-bdate', i.date ? fill(def.date) : ''));
-      var a = link('ixs-bt ixs-bcur', cur, def.toCurrent);
-      band.appendChild(a);
-    }
+    var cur = site.current && safeHref(site.current.url);
+    if (cur && !samePath(cur)) band.appendChild(link('ixs-bt ixs-bcur', cur, def.toCurrent));   // a past issue: the way to the current one
   }
 
   /* ── loading ── */

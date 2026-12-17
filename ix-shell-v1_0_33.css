@@ -1,4 +1,9 @@
-/* ix-shell-v1_0_32.css
+/* ix-shell-v1_0_33.css
+   v1.0.33 (17 Dec 2026, pairs with ix-shell v1.0.49): .ixs-band--edge, the issue page's thin gold edge (option B): 18px tall
+     at every width, no padding top or bottom; a past issue's "Current issue →" link sits at the right in 10px capitals
+     (9.5px on phones). HARDCODING: HC-P-SH49-1 the 18px height and the link size.
+
+   ix-shell-v1_0_32.css
    v1.0.32 (17 Dec 2026, pairs with ix-shell v1.0.48): no rule changes. The issue page and the article page now carry
      .ixs-plate--tab and .ixs-col--tab (the tab on every page but home); their gold bands sit under the tab as the
      card's top, using the v1.0.31 rules for a band under the tab.
@@ -770,4 +775,14 @@ html:not(.ixs-on) body > :not(#ix-root){ visibility: hidden; animation: ixs-reve
 }
 @media (max-width: 991px){
   #ix-root .ixs-col--tab > .ixs-lead[hidden] + .ixs-bandrow:has(> .ixs-band--mascot){ margin-top: 99px; }
+}
+
+/* v1.0.33 · the issue page's thin gold edge (option B) */
+#ix-root .ixs-band.ixs-band--edge{ height: 18px; min-height: 0; padding: 0 16px; box-sizing: border-box; display: flex; align-items: center; justify-content: flex-end; gap: 0; }
+#ix-root .ixs-band--edge .ixs-bt{ font-size: 10px; line-height: 1; letter-spacing: .16em; }
+#ix-root .ixs-band--edge .ixs-bcur{ text-decoration: none; }
+#ix-root .ixs-band--edge .ixs-bcur:hover{ text-decoration: underline; text-underline-offset: .25em; }
+@media (max-width: 991px){
+  #ix-root .ixs-band.ixs-band--edge{ height: 18px; min-height: 0; padding: 0 12px; }
+  #ix-root .ixs-band--edge .ixs-bt{ font-size: 9.5px; letter-spacing: .14em; }
 }
