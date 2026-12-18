@@ -1,4 +1,7 @@
-/* quill-prospecting-v1.0.20.css
+/* quill-prospecting-v1.0.21.css
+   v1.0.21 (18 Dec 2026): scenario tick table — Zip · routes and Post-hygiene columns centred (heads and cells); the
+   Zips, Post-hygiene and Pre-hygiene totals centred under each newsletter; the stray rule after the second newsletter
+   in the totals rows removed (it came from the tbody border on column 3 reaching tfoot, where column 3 is a newsletter).
    v1.0.20 (13 Dec 2026): post-hygiene first and bold, pre-hygiene grey; the key line in the status row.
    v1.0.19 (13 Dec 2026): step 3's Make titles from a scenario (select 300 px, button 130 px, note line); the
    "From Scenario A" label on a title row.
@@ -334,3 +337,10 @@
 .qpr .qpr-key i{font-style:normal;color:var(--ps-muted)}
 .qpr .qpf-t td.n.m,.qpr .qpr-pk td.n.m{color:var(--ps-muted)}
 .qpr .qpr-pick .qpr-pre b{opacity:.65}
+
+/* v1.0.21: scenario tick table, centred number columns */
+.qpr table.qpr-sct th.qpr-sct-zip,.qpr table.qpr-sct th.qpr-sct-av,
+.qpr table.qpr-sct tbody td:nth-child(2),.qpr table.qpr-sct tbody td:nth-child(3),
+.qpr table.qpr-sct tfoot td.n{text-align:center}
+.qpr table.qpr-sct tfoot td:nth-child(3){border-right:0}
+.qpr table.qpr-sct tfoot td:first-child{border-right:1px solid var(--ps-rule)}
