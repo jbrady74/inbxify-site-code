@@ -1,4 +1,5 @@
-/* quill-prospecting-v1.0.29.css
+/* quill-prospecting-v1.0.30.css
+   v1.0.30 (19 Dec 2026): the prospect Overview — four equal panels in a 2 x 2 grid; the Notes tab's note.
    v1.0.29 (19 Dec 2026): the prospect block (white, bordered, top row hidden) with its level-1 tabs; FAQ microphone
    buttons and the suggestions.
    v1.0.28 (19 Dec 2026): the FAQs tab — numbered rows (question bold, answer under), Copy 80 px, the edit card
@@ -26,7 +27,7 @@
    zips and actual), a muted Not placed tile, ⋯ and chevron; the summary table is gone. qpr-b for bold cells.
    v1.0.15 (8 Dec 2026): Scenarios as stacked blocks (header with name, summary, Save/Discard, ⋯, chevron at the far
    right; gold border on a block with changes); the fixed save bar removed; Prospects rows paint hover/open on the row.
-   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups, Scenarios, Prospects). Companion to quill-prospecting-v1.0.27.js.
+   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups, Scenarios, Prospects). Companion to quill-prospecting-v1.0.28.js.
    v1.0.14 (8 Dec 2026): Scenarios — step bands, the tick table (town 200 px, zip 150 px, avails 120 px, each newsletter
    170 px, + Newsletter 140 px; scrolls sideways past the page width), 18 px round ticks, gold changed cells and names,
    totals rows, the fixed save bar (bottom right), the comparison table.
@@ -496,3 +497,20 @@
 .qpr .qpr-fqs{display:flex;align-items:flex-start;gap:14px;padding:14px;border:1px solid var(--ix-ai-purple,#6A3FC4);border-left-width:3px;background:#FBF9FE;margin-bottom:10px}
 .qpr .qpr-fqsn{flex:0 0 18px;font:600 13px var(--ps-sans);color:var(--ix-ai-purple,#6A3FC4)}
 .qpr .qpr-fqs .qpf-btn{flex:0 0 100px;margin-left:auto}
+
+/* v1.0.30: prospect Overview and Notes */
+.qpr .qpr-pov{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.qpr .qpr-povc{border:1px solid var(--ix-border,var(--ps-rule));background:var(--ps-ground);padding:16px 18px;min-height:150px;box-sizing:border-box}
+.qpr .qpr-povh{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;font:600 11px var(--ps-caps);letter-spacing:1px;text-transform:uppercase;color:var(--ps-muted)}
+.qpr .qpr-povh .qpr-lk{font:400 12px var(--ps-sans);letter-spacing:0;text-transform:none}
+.qpr .qpr-povv{font:600 24px var(--ps-sans);color:var(--ps-ink);font-variant-numeric:tabular-nums}
+.qpr .qpr-povv b{font-weight:600}
+.qpr .qpr-povs{font-size:13px;color:var(--ps-ink-2);margin-top:4px}
+.qpr .qpr-povrow{display:flex;align-items:baseline;gap:10px;padding:6px 0;border-top:1px solid var(--ps-rule-soft);font-size:13px;color:var(--ps-ink)}
+.qpr .qpr-povrow:first-of-type{border-top:0;padding-top:0}
+.qpr .qpr-povk{flex:0 0 auto;font:600 10px var(--ps-caps);letter-spacing:1.2px;text-transform:uppercase;color:var(--ps-muted)}
+.qpr .qpr-povn{flex:0 0 auto;font-weight:600}
+.qpr .qpr-povd{color:var(--ps-ink-2);font-variant-numeric:tabular-nums;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qpr .qpr-povnote{font-size:14px;line-height:1.5;color:var(--ps-ink);white-space:pre-wrap}
+.qpr .qpr-pblock .qpr-pnote{margin:0 0 8px}
+.qpr .qpr-pblock .qpr-pnote.empty{display:flex;align-items:center;gap:16px;border-left:0;padding-left:0}
