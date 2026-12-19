@@ -1,4 +1,6 @@
-/* quill-prospecting-v1.0.27.css
+/* quill-prospecting-v1.0.28.css
+   v1.0.28 (19 Dec 2026): the FAQs tab — numbered rows (question bold, answer under), Copy 80 px, the edit card
+   (question 640 px, answer 100% x 140 px), room for the save rail.
    v1.0.27 (19 Dec 2026): the house tab levels (ix-header §U values): level 1 bar, level 2 joined segments; the
    not-built menu item.
    v1.0.26 (19 Dec 2026): two top tabs (Prospects, Vendors); the Vendors switch under the bar (square, 3 x 140 px).
@@ -22,7 +24,7 @@
    zips and actual), a muted Not placed tile, ⋯ and chevron; the summary table is gone. qpr-b for bold cells.
    v1.0.15 (8 Dec 2026): Scenarios as stacked blocks (header with name, summary, Save/Discard, ⋯, chevron at the far
    right; gold border on a block with changes); the fixed save bar removed; Prospects rows paint hover/open on the row.
-   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups, Scenarios, Prospects). Companion to quill-prospecting-v1.0.25.js.
+   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups, Scenarios, Prospects). Companion to quill-prospecting-v1.0.26.js.
    v1.0.14 (8 Dec 2026): Scenarios — step bands, the tick table (town 200 px, zip 150 px, avails 120 px, each newsletter
    170 px, + Newsletter 140 px; scrolls sideways past the page width), 18 px round ticks, gold changed cells and names,
    totals rows, the fixed save bar (bottom right), the comparison table.
@@ -443,3 +445,24 @@
 .qpr .qpr-subnav button.on{position:relative;z-index:1;color:var(--ix-white,#fff);background:var(--ix-text-dark,var(--ps-ink));border-color:var(--ix-text-dark,var(--ps-ink))!important}
 .qpr .qpr-menu button.qpr-idea{color:var(--ix-text-faint,var(--ps-muted))}
 .qpr .qpr-menu button.qpr-idea i{display:inline-block;width:7px;height:7px;margin-right:8px;border-radius:50%;border:1.5px solid currentColor;box-sizing:border-box;vertical-align:middle}
+
+/* v1.0.28: FAQs */
+.qpr .qpr-faqs{border:1px solid var(--ix-border,var(--ps-rule));background:var(--ps-paper);margin-bottom:96px}
+.qpr .qpr-faq{display:flex;align-items:flex-start;gap:16px;padding:16px;border-bottom:1px solid var(--ps-rule-soft)}
+.qpr .qpr-faq:last-child{border-bottom:0}
+.qpr .qpr-faqn{flex:0 0 28px;font:600 13px var(--ps-sans);color:var(--ps-muted);font-variant-numeric:tabular-nums;line-height:22px}
+.qpr .qpr-faqb{flex:1;min-width:0;max-width:880px}
+.qpr .qpr-faq-q{font:600 15px/22px var(--ps-sans);color:var(--ps-ink)}
+.qpr .qpr-faq-a{margin-top:4px;font-size:14px;line-height:1.55;color:var(--ps-ink-2);white-space:pre-wrap}
+.qpr .qpr-faqx{flex:0 0 auto;display:flex;align-items:center;gap:6px;margin-left:auto}
+.qpr .qpr-faqx .qpr-fqcopy{width:80px;height:30px}
+.qpr .qpr-faqx .qpr-mwrap .qpr-menu{left:auto;right:0}
+.qpr .qpr-faq.ed{display:block;background:#fff;padding:18px 16px 20px 60px}
+.qpr .qpr-fql{font:600 11px var(--ps-caps);letter-spacing:1px;text-transform:uppercase;color:var(--ps-muted);margin:0 0 6px}
+.qpr .qpr-faq.ed .qpr-fql + .qpr-fqrow{margin-bottom:16px}
+.qpr .qpr-fqrow{display:flex;align-items:center;gap:10px}
+.qpr .qpr-fqrow .qpr-in{width:640px;height:38px;font-size:14px}
+.qpr .qpr-fqrow .qpr-in.set,.qpr .qpr-fqta.set{border:2px solid var(--ix-changed-border,#C4A35A)}
+.qpr .qpr-fqta{width:100%;max-width:880px;height:140px;flex:none;font-size:14px}
+.qpr .qpr-fqai{margin-top:10px}
+.qpr .qpf-tool .qpf-btn.ghost{margin-right:10px}

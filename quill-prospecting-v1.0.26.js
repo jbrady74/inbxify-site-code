@@ -1,4 +1,19 @@
-// quill-prospecting-v1.0.25.js
+// quill-prospecting-v1.0.26.js
+// v1.0.26 (19 Dec 2026): FAQs, THE THIRD TAB.
+//   Jeff, 19 Dec (voice): "a third subtab next to vendors, which is FAQs … FAQs that I can copy and paste into sales
+//   decks … enter them with questions and answers … an AI affordance [like] pub planning, where I can type something in
+//   and then you can refine it". Needs ix-prospect v1.0.12 (faqs). Loads ix-ai v1.5.0 and ix-ai-studio v1.0.5 (the IPP
+//   Words studio) on Quill.
+//   · Tabs: PROSPECTS · VENDORS · FAQS.
+//   · The list: number, question (bold), answer; Copy on each (question, then answer); Copy all (numbered); ⋯ Edit,
+//     Move up, Move down, Delete FAQ.
+//   · Add FAQ / Edit opens a card with Question (300 max) and Answer (4,000 max), gold when changed; Save FAQ and Cancel
+//     on the gold save rail (ix-save-rail, Quill Rules §5).
+//   · ✦ beside the question and "✦ Write or refine the answer" open the AI studio: attempts from your words, Refine,
+//     steering chips (Shorter, Plainer, Answer first, More confident, For a slide). Use puts the words in the card as a
+//     change; Save FAQ writes them. The studio calls the same Anthropic proxy as T-A: QUILL_CONFIG.anthropicProxy.
+//   · The studio's standing instruction for FAQs lives in this session only (not stored).
+//
 // v1.0.25 (19 Dec 2026): HOUSE TABS; "ADD PROSPECT"; CREATE PUBLISHER RECORD (NOT BUILT YET); NO NOTE IN THE LIST.
 //   Jeff, 19 Dec (voice): "do we already have a sub tab design to use in Quill? If so, we should just use it" — yes:
 //   ix-header §U's two levels. Level 1 (Prospects, Vendors): Josefin capitals 12, 1.4px tracking, light text, the open
@@ -274,7 +289,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.25.js', VERSION = '1.0.25';
+  var FILE = 'quill-prospecting-v1.0.26.js', VERSION = '1.0.26';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -290,7 +305,7 @@
     noGroups: 'No groups yet. Tick zips in Find zips and save them as a group.'
   };
 
-  var S = { el: null, api: null, sub: 'prospects', fpStage: null, mkSc: '', meta: { vendors: [], audiences: [], preCut: 0.25 }, lists: [], groups: [], rows: {}, scens: [], scGroup: '', scW: {}, scOpen: {}, scNewKeys: [], scSeq: 0, scRen: '', pubs: [], openPub: '', openTitle: '', pAdd: false, pEdit: '', tAdd: '', tEdit: '', tg: {}, fv: {},
+  var S = { el: null, api: null, sub: 'prospects', fpStage: null, faqs: [], fq: null, fqStanding: '', faqMissing: false, mkSc: '', meta: { vendors: [], audiences: [], preCut: 0.25 }, lists: [], groups: [], rows: {}, scens: [], scGroup: '', scW: {}, scOpen: {}, scNewKeys: [], scSeq: 0, scRen: '', pubs: [], openPub: '', openTitle: '', pAdd: false, pEdit: '', tAdd: '', tEdit: '', tg: {}, fv: {},
     openList: '', openGroup: '', gNote: '', gNoteDraft: '', pNote: '', pNoteDraft: '', openTowns: {}, rt: {}, flash: {}, gq: {}, menu: '', sugg: [], loading: false, error: '', note: '', noteBad: false,
     F: { list: '', q: '', page: 0, picked: {}, shown: [], byList: {}, restored: {}, only: false } };
   var IMP = null;
@@ -345,9 +360,9 @@
 
   function load() {
     S.loading = true; S.error = ''; paintStatus();
-    return Promise.all([call('/vl/meta'), call('/vl/lists'), call('/vl/groups'), call('/vl/route-towns'), call('/vl/prospects'), call('/vl/scenarios')])
+    return Promise.all([call('/vl/meta'), call('/vl/lists'), call('/vl/groups'), call('/vl/route-towns'), call('/vl/prospects'), call('/vl/scenarios'), call('/vl/faqs').catch(function () { return { faqs: null }; })])
       .then(function (a) { S.meta = { vendors: a[0].vendors || [], audiences: a[0].audiences || [], preCut: a[0].preCut == null ? 0.25 : a[0].preCut };
-        S.lists = a[1].lists || []; S.groups = a[2].groups || []; S.rt = a[3].map || {}; S.pubs = a[4].publishers || []; S.scens = a[5].scenarios || []; })
+        S.lists = a[1].lists || []; S.groups = a[2].groups || []; S.rt = a[3].map || {}; S.pubs = a[4].publishers || []; S.scens = a[5].scenarios || []; S.faqMissing = a[6].faqs == null; S.faqs = a[6].faqs || []; })
       .catch(function (e) { S.error = (e && e.message) || String(e); })
       .then(function () { S.loading = false; paint(); });
   }
@@ -364,6 +379,7 @@
       '<div class="qpf-tabs qpr-bar" role="tablist" aria-label="' + esc(W.title) + '">' +
         '<button type="button" class="qpf-tab" data-sub="prospects" data-top="prospects">Prospects</button>' +
         '<button type="button" class="qpf-tab" data-sub="vendors" data-top="vendors">Vendors</button>' +
+        '<button type="button" class="qpf-tab" data-sub="faqs" data-top="faqs">FAQs</button>' +
         '<span class="sp"></span><div class="qpf-status" id="qpr-status"></div>' + infoBadge() +
       '</div>' +
       '<div class="qpr-subnav" id="qpr-subnav" role="tablist" aria-label="Vendors" hidden>' +
@@ -380,9 +396,9 @@
 
   function showSub(k) {                                                                               // v1.0.24
     if (k === 'vendors') k = S.vSub || 'lists';
-    if (k !== 'prospects') S.vSub = k;
+    if (k === 'lists' || k === 'find' || k === 'groups') S.vSub = k;
     S.sub = k;
-    var top = k === 'prospects' ? 'prospects' : 'vendors';
+    var top = k === 'prospects' || k === 'faqs' ? k : 'vendors';
     S.el.querySelectorAll('[data-top]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-top') === top); });
     S.el.querySelectorAll('#qpr-subnav [data-sub]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-sub') === k); });
     var sn = $('qpr-subnav'); if (sn) sn.hidden = top !== 'vendors';
@@ -402,7 +418,7 @@
         { name: 'ix-prospect POST /vl/lists …/rows …/done', note: 'upload: the list, its rows 2,000 at a time, then the totals' },
         { name: 'ix-members /whoami', note: 'ix-prospect checks the login is staff' } ],
       heading: 'Pathways',
-      companions: 'quill-prospecting-v1.0.11.css · ix-prospect v1.0.11 · quill-home v2.0.5 · quill-performance-v1.2.0.css (tabs, table) · ps-shell-v1.0.3.css · ix-info v1.0.2'
+      companions: 'quill-prospecting-v1.0.11.css · ix-prospect v1.0.12 · quill-home v2.0.5 · quill-performance-v1.2.0.css (tabs, table) · ps-shell-v1.0.3.css · ix-info v1.0.2'
     });
   }
 
@@ -422,6 +438,7 @@
   function paintView() {
     var v = $('qpr-view'); if (!v) return;
     if (S.sub === 'prospects') { v.innerHTML = vProspects(); return; }
+    if (S.sub === 'faqs') { v.innerHTML = vFaqs(); return; }                                              // v1.0.26
     if (S.sub === 'groups') { v.innerHTML = vGroups(); if (S.openGroup) drawSugg(); return; }   // v1.0.8
     if (S.sub === 'find') { drawFind(); return; }
     v.innerHTML = vLists();
@@ -1107,6 +1124,117 @@
     return false;
   }
 
+  // ── FAQs (v1.0.26) ───────────────────────────────────────
+  // Jeff, 19 Dec (voice): sales FAQs to copy into decks; type rough words and refine them with the AI studio.
+  var FAQ_STANDING = 'Answer the way Jeff would on a sales call with a publisher: lead with the answer in one plain sentence, then at most two short sentences of why or how. Specific, confident, never salesy.';
+  var FAQ_STEER = [{ label: 'Shorter', ask: 'Make it shorter.' }, { label: 'Plainer', ask: 'Use plainer words a publisher would use.' },
+    { label: 'Answer first', ask: 'Put the direct answer in the first sentence.' }, { label: 'More confident', ask: 'Make it more confident; drop hedging words.' },
+    { label: 'For a slide', ask: 'Make it fit a slide: one short sentence, then one line of support.' }];
+  function faqById(id) { for (var i = 0; i < S.faqs.length; i++) if (S.faqs[i].id === id) return S.faqs[i]; return null; }
+  function faqDirty() { if (!S.fq) return false; var o = S.fq.id === 'new' ? { question: '', answer: '' } : (faqById(S.fq.id) || {}); return S.fq.question !== (o.question || '') || S.fq.answer !== (o.answer || ''); }
+  function faqRail() {
+    if (!S.fq || !window.IxSaveRail) return '';
+    var q = S.fq.question.trim(), d = faqDirty();
+    return window.IxSaveRail.html({ key: 'fq', attr: 'data-fq',
+      ready: { items: [{ label: 'Question', ok: !!q }, { label: 'Answer', ok: !!S.fq.answer.trim(), soft: true }] },
+      note: S.fq.id === 'new' ? 'Save adds this FAQ at the end of the list.' : 'Save keeps these words for every deck.',
+      cancel: { label: 'Cancel', act: 'cancel' }, save: { label: 'Save FAQ', act: 'save', disabled: !q || !d } });
+  }
+  function faqEditCard() {
+    var o = S.fq.id === 'new' ? { question: '', answer: '' } : (faqById(S.fq.id) || {});
+    var qch = S.fq.question !== (o.question || ''), ach = S.fq.answer !== (o.answer || '');
+    var ai = !!(window.IxAIStudio && window.IxAI);
+    return '<div class="qpr-faq ed" id="qpr-fqcard"><div class="qpr-fql">Question</div>' +
+      '<div class="qpr-fqrow"><input id="qpr-fq-q" class="qpr-in' + (qch ? ' set' : '') + '" maxlength="300" placeholder="As a publisher would ask it, e.g. What does it cost us?" value="' + esc(S.fq.question) + '">' +
+        (ai ? '<button type="button" class="ix-ai-icon" data-fqai="question" title="Write or refine the question with AI" aria-label="Write or refine the question with AI"></button>' : '') + '</div>' +
+      '<div class="qpr-fql">Answer</div>' +
+      '<textarea id="qpr-fq-a" class="qpr-gnta qpr-fqta' + (ach ? ' set' : '') + '" maxlength="4000" placeholder="Type it roughly; the AI can tidy it.">' + esc(S.fq.answer) + '</textarea>' +
+      '<div class="qpr-fqai">' + (ai ? '<button type="button" class="ix-ai-btn" data-fqai="answer">Write or refine the answer</button>' : '<span class="qpf-lab">AI is not loaded on this page.</span>') + '</div></div>';
+  }
+  function vFaqs() {
+    if (S.faqMissing) return '<div class="qpr-scmsg">FAQs need ix-prospect v1.0.12. Deploy it, then Refresh.</div>';
+    var editing = S.fq, html = '<div class="qpf-tool"><span class="qpf-lab">Questions and answers for sales decks. Copy one to paste it into a deck, or Copy all.</span><span class="sp"></span>' +
+      (S.faqs.length ? '<button type="button" class="qpf-btn ghost" data-fqcopyall>Copy all</button>' : '') +
+      '<button type="button" class="qpf-btn" data-fqadd' + (editing ? ' disabled' : '') + '>Add FAQ</button></div>';
+    var list = S.faqs.map(function (f, i) {
+      if (editing && editing.id === f.id) return faqEditCard();
+      return '<div class="qpr-faq"><div class="qpr-faqn">' + (i + 1) + '</div><div class="qpr-faqb"><div class="qpr-faq-q">' + esc(f.question) + '</div>' +
+        '<div class="qpr-faq-a">' + (f.answer ? esc(f.answer) : '<span class="m">No answer yet.</span>') + '</div></div>' +
+        '<div class="qpr-faqx"><button type="button" class="qpf-btn ghost qpr-fqcopy" data-fqcopy="' + esc(f.id) + '">Copy</button>' +
+        '<span class="qpr-mwrap"><button type="button" class="qpr-mbtn" data-menu="' + esc(f.id) + '" aria-label="More for this FAQ">⋯</button>' +
+          (S.menu === f.id ? '<div class="qpr-menu"><button type="button" data-fqedit="' + esc(f.id) + '">Edit</button>' +
+            (i > 0 ? '<button type="button" data-fqmove="' + esc(f.id) + '" data-dir="up">Move up</button>' : '') +
+            (i < S.faqs.length - 1 ? '<button type="button" data-fqmove="' + esc(f.id) + '" data-dir="down">Move down</button>' : '') +
+            '<button type="button" class="red" data-del-faq="' + esc(f.id) + '">Delete FAQ</button></div>' : '') + '</span></div></div>';
+    }).join('');
+    if (editing && editing.id === 'new') list += faqEditCard();
+    if (!list) list = '<div class="qpr-scmsg">' + (S.loading ? esc(W.reading) : 'No FAQs yet. Use Add FAQ.') + '</div>';
+    return html + '<div class="qpr-faqs">' + list + '</div><div id="qpr-fqrail">' + faqRail() + '</div>';
+  }
+  function faqPaintRail() { var r = $('qpr-fqrail'); if (r) r.innerHTML = faqRail(); }
+  function faqCopy(btn, txt) {
+    navigator.clipboard.writeText(txt).then(function () { var t = btn.textContent; btn.textContent = 'Copied'; setTimeout(function () { btn.textContent = t; }, 1600); },
+      function () { note('The browser blocked copying. Select the text and copy it yourself.', true); });
+  }
+  function faqPrompt(key, standing) {
+    var q = S.fq.question.trim(), a = S.fq.answer.trim();
+    var p = 'You write the sales FAQ for inbxify, a managed newsletter publishing platform for local print publishers. ' +
+      'Each question and answer is pasted into a sales deck that a publisher (the owner of community magazines or papers) will read.\n\n' +
+      'Standing instruction: ' + (standing || FAQ_STANDING) + '\n\nRules:\n' +
+      '- Use only facts in the editor\u2019s words below. Never invent a number, price, name, date or result.\n' +
+      '- American English. Plain, confident words a publisher would use.\n- No em dashes. No exclamation marks. No emoji.\n\n';
+    if (key === 'answer') return p + 'Write the answer to this question: \u201c' + (q || '(no question yet)') + '\u201d\n' + (a ? 'The editor\u2019s words for the answer so far: \u201c' + a + '\u201d\n' : 'The editor has written no answer yet; work from the question alone and keep to what any publisher would agree is true.\n');
+    return p + 'Write the question the way a publisher would ask it, short and in their words. The editor\u2019s words: \u201c' + (q || '(none yet)') + '\u201d\n' + (a ? 'The answer it goes with: \u201c' + a + '\u201d\n' : '');
+  }
+  function faqStudio(key) {
+    var QC = window.QUILL_CONFIG || {}, TC = window.TA_CONFIG || {};
+    if (!TC.anthropicProxy && QC.anthropicProxy) window.TA_CONFIG = Object.assign({}, TC, { anthropicProxy: QC.anthropicProxy });   // the same proxy T-A uses
+    if (!(window.TA_CONFIG || {}).anthropicProxy) { note('AI is not set up on Quill yet: add anthropicProxy to QUILL_CONFIG on the page (the same address as TA_CONFIG.anthropicProxy).', true); return; }
+    var label = key === 'answer' ? 'Answer' : 'Question';
+    window.IxAIStudio.open({
+      field: { key: 'faq-' + key, label: label, max: key === 'answer' ? 0 : 160, value: S.fq[key] || '' },
+      context: key === 'answer' ? (S.fq.question.trim() || 'New FAQ') : 'Sales FAQ',
+      titleName: 'inbxify sales FAQs', long: key === 'answer', firstLine: 'First try, from your words', steering: FAQ_STEER,
+      prompt: function (standingText) { return faqPrompt(key, standingText); },
+      standing: { text: S.fqStanding || FAQ_STANDING, isDefault: !S.fqStanding, defaultText: FAQ_STANDING,
+        save: function (t) { S.fqStanding = t && t !== FAQ_STANDING ? t : ''; return Promise.resolve({ text: S.fqStanding || FAQ_STANDING, isDefault: !S.fqStanding }); } },
+      useHint: 'Use puts it in the ' + label + ' as a change. Save FAQ on the bar writes it.'
+    }).then(function (res) {
+      if (res && res.text != null && S.fq) { S.fq[key] = String(res.text); paintView(); }
+    }).catch(function (e) { note('AI: ' + esc((e && e.message) || String(e)), true); });
+  }
+  function faqsClick(t) {
+    if (t.closest('[data-fqadd]')) { if (S.fq) return true; S.fq = { id: 'new', question: '', answer: '' }; paintView(); focusSoon('qpr-fq-q');
+      setTimeout(function () { var c = $('qpr-fqcard'); if (c && c.scrollIntoView) c.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 30); return true; }
+    var fe = t.closest('[data-fqedit]'); if (fe) { S.menu = ''; var f = faqById(fe.getAttribute('data-fqedit')); if (!f) return true;
+      if (S.fq && faqDirty()) { note('Save or cancel the FAQ you are editing first.', true); paintView(); return true; }
+      S.fq = { id: f.id, question: f.question, answer: f.answer }; paintView(); focusSoon('qpr-fq-a'); return true; }
+    var ai = t.closest('[data-fqai]'); if (ai) { faqStudio(ai.getAttribute('data-fqai')); return true; }
+    var act = t.closest('[data-fq]'); if (act) {
+      var a = act.getAttribute('data-fq');
+      if (a === 'cancel') { S.fq = null; paintView(); return true; }
+      if (a === 'save') {
+        if (!S.fq || !S.fq.question.trim()) return true;
+        var fq = S.fq, path = fq.id === 'new' ? '/vl/faqs' : '/vl/faqs/' + fq.id + '/update';
+        act.disabled = true; act.textContent = 'Saving…';
+        pcall(path, { question: fq.question, answer: fq.answer }, function (j) {
+          if (fq.id === 'new') S.faqs.push(j.faq); else S.faqs = S.faqs.map(function (x) { return x.id === j.faq.id ? j.faq : x; });
+          S.fq = null; note('Saved the FAQ <b>' + esc(j.faq.question) + '</b>.'); paintView();
+        }).then(function () { act.disabled = false; });
+        return true;
+      }
+      return true;
+    }
+    var cp = t.closest('[data-fqcopy]'); if (cp) { var fc = faqById(cp.getAttribute('data-fqcopy')); if (fc) faqCopy(cp, fc.question + '\n' + fc.answer); return true; }
+    var ca = t.closest('[data-fqcopyall]'); if (ca) { faqCopy(ca, S.faqs.map(function (f, i) { return (i + 1) + '. ' + f.question + '\n' + f.answer; }).join('\n\n')); return true; }
+    var mv = t.closest('[data-fqmove]'); if (mv) { S.menu = '';
+      pcall('/vl/faqs/' + mv.getAttribute('data-fqmove') + '/move', { dir: mv.getAttribute('data-dir') }, function (j) { S.faqs = j.faqs; paintView(); }); return true; }
+    var dg = t.closest('[data-del-faq-go]'); if (dg) { var did = dg.getAttribute('data-del-faq-go'); dg.disabled = true; dg.textContent = 'Deleting…';
+      pcall('/vl/faqs/' + did + '/delete', {}, function () { S.faqs = S.faqs.filter(function (x) { return x.id !== did; }); S.menu = ''; note('FAQ deleted.'); paintView(); }); return true; }
+    var dl = t.closest('[data-del-faq]'); if (dl) { confirmIn(dl, 'Delete this FAQ?', 'data-del-faq-go', dl.getAttribute('data-del-faq')); return true; }
+    return false;
+  }
+
   function onClick(e) {
     var t = e.target;
     var sub = t.closest('[data-sub]'); if (sub) { showSub(sub.getAttribute('data-sub')); return; }
@@ -1133,6 +1261,7 @@
     var gm = t.closest('[data-grm]'); if (gm) { removePick(gm); return; }
     if (S.menu && !t.closest('.qpr-menu')) { S.menu = ''; paintView(); return; }
     if (S.sub === 'prospects' && S.openPub && scenariosClick(t)) return;                              // v1.0.16
+    if (S.sub === 'faqs' && faqsClick(t)) return;                                                     // v1.0.26
     if (S.sub === 'prospects' && prospectsClick(t)) return;
     var dg = t.closest('[data-del-group]'); if (dg) { delGroup(dg); return; }
     var cp = t.closest('[data-copy]'); if (cp) { copyGroup(cp); return; }
@@ -1184,6 +1313,10 @@
   }
   var qTimer = null;
   function onInput(e) {
+    if ((e.target.id === 'qpr-fq-q' || e.target.id === 'qpr-fq-a') && S.fq) {                       // v1.0.26
+      var fk = e.target.id === 'qpr-fq-q' ? 'question' : 'answer', fo = S.fq.id === 'new' ? {} : (faqById(S.fq.id) || {});
+      S.fq[fk] = e.target.value; e.target.classList.toggle('set', S.fq[fk] !== (fo[fk] || '')); faqPaintRail(); return;
+    }
     if (e.target.id === 'qpr-pnote') {                                                                 // v1.0.21
       S.pNoteDraft = e.target.value; var Px = pubById(S.pNote);
       e.target.classList.toggle('set', !Px || S.pNoteDraft !== (Px.notes || '')); return;

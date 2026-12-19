@@ -11,6 +11,8 @@
     "ix-info-v1.0.0.css",
     "ps-shell-v1.0.3.css",
     "ix-ai-assist-v1.0.1.css",
+    "ix-ai-v1.3.1.css",
+    "ix-ai-studio-v1.0.5.css",
     "ix-save-rail-v1.0.3.css",
     "quill-home-v2.0.1.css",
     "ix-table-v1.1.0.css",
@@ -18,17 +20,19 @@
     "quill-performance-v1.2.3.css",
     "ix-send-audience-v1.0.1.css",
     "quill-onboarding-v1.0.0.css",
-    "quill-prospecting-v1.0.27.css"
+    "quill-prospecting-v1.0.28.css"
   ],
   "body": [
     "ix-info-v1.0.2.js",
     "ix-save-rail-v1.0.3.js",
+    "ix-ai-v1.5.0.js",
+    "ix-ai-studio-v1.0.5.js",
     "quill-home-v2.0.5.js",
     "ix-table-v1.1.0.js",
     "ix-client-perf-v1.0.0.js",
     "quill-performance-v1.2.3.js",
     "ix-send-audience-v1.0.2.js",
     "quill-onboarding-v1.0.1.js",
-    "quill-prospecting-v1.0.25.js"
+    "quill-prospecting-v1.0.26.js"
   ]
 }
