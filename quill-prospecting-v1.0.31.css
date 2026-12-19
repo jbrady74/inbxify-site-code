@@ -1,4 +1,17 @@
-/* quill-prospecting-v1.0.23.css
+/* quill-prospecting-v1.0.31.css
+   v1.0.31 (19 Dec 2026): the prospect message line removed; messages in a prospect are a bottom-right toast; no focus box on mouse clicks.
+   v1.0.30 (19 Dec 2026): the prospect Overview — four equal panels in a 2 x 2 grid; the Notes tab's note.
+   v1.0.29 (19 Dec 2026): the prospect block (white, bordered, top row hidden) with its level-1 tabs; FAQ microphone
+   buttons and the suggestions.
+   v1.0.28 (19 Dec 2026): the FAQs tab — numbered rows (question bold, answer under), Copy 80 px, the edit card
+   (question 640 px, answer 100% x 140 px), room for the save rail.
+   v1.0.27 (19 Dec 2026): the house tab levels (ix-header §U values): level 1 bar, level 2 joined segments; the
+   not-built menu item.
+   v1.0.26 (19 Dec 2026): two top tabs (Prospects, Vendors); the Vendors switch under the bar (square, 3 x 140 px).
+   v1.0.25 (19 Dec 2026): one slim header bar (small-capital sub-tabs, counts and ⓘ on the right); "← Prospects"
+   above the name; links on the prospect page held to the page's own type.
+   v1.0.24 (19 Dec 2026): the prospect page header — breadcrumb line, name line with ⋯ at the right, facts line,
+   quiet note block (left rule, 760 px).
    v1.0.23 (19 Dec 2026): the prospect note under the page heading (same look as a group note, in a white band).
    v1.0.22 (19 Dec 2026): group notes — grey first line under the group name, the Note block in an open group
    (label 60 px, box 560 x 72 px, gold when changed), the note on the Footprint step.
@@ -15,7 +28,7 @@
    zips and actual), a muted Not placed tile, ⋯ and chevron; the summary table is gone. qpr-b for bold cells.
    v1.0.15 (8 Dec 2026): Scenarios as stacked blocks (header with name, summary, Save/Discard, ⋯, chevron at the far
    right; gold border on a block with changes); the fixed save bar removed; Prospects rows paint hover/open on the row.
-   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups, Scenarios, Prospects). Companion to quill-prospecting-v1.0.21.js.
+   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups, Scenarios, Prospects). Companion to quill-prospecting-v1.0.29.js.
    v1.0.14 (8 Dec 2026): Scenarios — step bands, the tick table (town 200 px, zip 150 px, avails 120 px, each newsletter
    170 px, + Newsletter 140 px; scrolls sideways past the page width), 18 px round ticks, gold changed cells and names,
    totals rows, the fixed save bar (bottom right), the comparison table.
@@ -365,3 +378,147 @@
 /* v1.0.23: prospect note */
 .qpr .qpr-pnote{background:var(--ps-paper);border:1px solid var(--ps-rule);padding:12px 16px;margin:-4px 0 20px}
 .qpr .qpr-pnote.empty{padding:10px 16px}
+
+/* v1.0.24: prospect page header */
+.qpr .qpr-crumb{margin:16px 0 6px;font:600 11px var(--ps-caps);letter-spacing:1px;text-transform:uppercase;color:var(--ps-muted)}
+.qpr .qpr-crumb a{color:var(--ps-blue);cursor:pointer;text-decoration:none}
+.qpr .qpr-crumb a:hover{text-decoration:underline}
+.qpr .qpr-crumb span{margin:0 8px;color:var(--ps-rule)}
+.qpr .qpr-phead{display:flex;align-items:center;gap:16px;min-height:44px}
+.qpr .qpr-phead h2{flex:1;min-width:0;margin:0;font:600 30px/1.15 var(--ps-serif,Georgia,serif);color:var(--ps-ink)}
+.qpr .qpr-phead .qpr-mwrap{margin-left:auto}
+.qpr .qpr-phead .qpr-mwrap .qpr-menu{left:auto;right:0}
+.qpr .qpr-pedit{flex:1;display:flex;align-items:center;gap:12px}
+.qpr .qpr-pedit .qpr-fin{width:300px;height:36px}
+.qpr .qpr-pedit #qpr-peweb{width:280px}
+.qpr .qpr-pedit .qpf-btn{width:90px}
+.qpr .qpr-pfacts{display:flex;align-items:center;flex-wrap:wrap;margin:6px 0 20px;font-size:13px;color:var(--ps-ink-2)}
+.qpr .qpr-pfacts .dot,.qpr .qpr-pnl .dot{margin:0 10px;color:var(--ps-muted)}
+.qpr .qpr-pfacts b{color:var(--ps-ink)}
+.qpr .qpr-site{color:var(--ps-ink-2);text-decoration:underline;text-decoration-color:var(--ps-rule);text-underline-offset:3px}
+.qpr .qpr-site:hover{color:var(--ps-ink)}
+.qpr .qpr-pnote,.qpr .qpr-pnote.empty{background:none;border:0;border-left:3px solid var(--ps-rule);margin:-6px 0 24px;padding:2px 0 2px 14px;max-width:760px;display:block}
+.qpr .qpr-pnl{display:flex;align-items:center;font:600 11px var(--ps-caps);letter-spacing:1px;text-transform:uppercase;color:var(--ps-muted);margin-bottom:4px}
+.qpr .qpr-pnl .qpr-lk{font:400 12px var(--ps-sans);letter-spacing:0;text-transform:none}
+.qpr .qpr-pntx{font-size:14px;line-height:1.5;color:var(--ps-ink);white-space:pre-wrap}
+.qpr .qpr-pnote.ed .qpr-gnta{width:100%;max-width:760px;height:88px;flex:none}
+.qpr .qpr-pnote.ed .qpr-gnact{display:flex;margin-top:10px}
+
+/* v1.0.25: one slim header */
+.qpr .qpr-bar{display:flex;align-items:center;gap:32px;min-height:48px;margin:8px 0 28px;border-bottom:1px solid var(--ps-rule)}
+.qpr .qpr-bar .qpf-tab{width:auto;flex:0 0 auto;padding:16px 0 14px;margin-bottom:-1px;border-bottom:2px solid transparent;
+  font:600 12px/1 var(--ps-caps)!important;letter-spacing:1.6px;text-transform:uppercase;color:var(--ps-muted);border-radius:0!important}
+.qpr .qpr-bar .qpf-tab:hover{color:var(--ps-ink)}
+.qpr .qpr-bar .qpf-tab.on{color:var(--ps-ink);border-bottom-color:var(--ps-ink)}
+.qpr .qpr-bar .sp{flex:1}
+.qpr .qpr-bar .qpf-status{height:auto;margin:0;gap:14px;min-width:0;max-width:620px;flex:0 1 auto}
+.qpr .qpr-bar .qpf-status > span{overflow:hidden;text-overflow:ellipsis}
+.qpr .qpr-bar > :last-child:not(.qpf-status){flex:0 0 auto}
+.qpr a.qpr-back,.qpr a.qpr-back:visited{display:inline-block;margin:0 0 6px;font:600 11px/1.4 var(--ps-caps)!important;letter-spacing:1.4px!important;
+  text-transform:uppercase;color:var(--ps-blue-text,var(--ps-blue))!important;text-decoration:none!important;cursor:pointer}
+.qpr a.qpr-back:hover{text-decoration:underline!important}
+.qpr a.qpr-site,.qpr a.qpr-site:visited{font:400 13px/1.4 var(--ps-sans)!important;letter-spacing:0!important;color:var(--ps-ink-2)!important;
+  text-decoration:underline!important;text-decoration-color:var(--ps-rule)!important;text-underline-offset:3px}
+.qpr .qpr-phead h2{font:600 30px/1.15 var(--ps-serif,Georgia,serif)!important;letter-spacing:0!important}
+.qpr .qpr-pfacts{margin:4px 0 18px}
+
+/* v1.0.26: Vendors switch */
+.qpr .qpr-bar{margin-bottom:20px}
+.qpr .qpr-subnav{display:flex;margin:0 0 24px}
+.qpr .qpr-subnav[hidden]{display:none}
+.qpr .qpr-subnav button{width:140px;height:34px;padding:0;border:1px solid var(--ps-rule);border-left-width:0;background:var(--ps-paper);
+  font:600 12px var(--ps-sans)!important;letter-spacing:0;color:var(--ps-ink-2);cursor:pointer;border-radius:0!important}
+.qpr .qpr-subnav button:first-child{border-left-width:1px}
+.qpr .qpr-subnav button:hover{color:var(--ps-ink);background:#fff}
+.qpr .qpr-subnav button.on{background:var(--ps-ink);border-color:var(--ps-ink);color:var(--ps-ground)}
+
+/* v1.0.27: the house tab levels (ix-header v1.1.4 §U, copied as values; Quill loads ps-shell, not ix-header) */
+.qpr .qpr-bar{align-items:flex-end;gap:28px;min-height:0;margin:18px 0 20px;border-bottom:1px solid var(--ix-border,var(--ps-rule))}
+.qpr .qpr-bar .qpf-tab{padding:0 0 10px!important;margin:0 0 -1px!important;border-bottom:3px solid transparent!important;
+  font:600 var(--ix-fs-12,12px)/16px var(--ix-font-caps,var(--ps-caps))!important;letter-spacing:1.4px!important;text-transform:uppercase;
+  color:var(--ix-text-light,var(--ps-muted))!important}
+.qpr .qpr-bar .qpf-tab:hover{color:var(--ix-text-dark,var(--ps-ink))!important}
+.qpr .qpr-bar .qpf-tab.on{color:var(--ix-text-dark,var(--ps-ink))!important;border-bottom-color:var(--ix-here,#F48164)!important}
+.qpr .qpr-bar .qpf-status,.qpr .qpr-bar > :last-child:not(.qpf-tab){align-self:flex-end;padding-bottom:8px}
+.qpr .qpr-subnav{margin:0 0 24px}
+.qpr .qpr-subnav button{width:160px;height:36px;margin:0 0 0 -1px;padding:0 14px;border:1px solid var(--ix-border,var(--ps-rule))!important;
+  background:var(--ix-white,#fff);font:600 var(--ix-fs-13,13px) var(--ix-font-body,var(--ps-sans))!important;color:var(--ix-text-mid,var(--ps-ink-2));text-align:left}
+.qpr .qpr-subnav button:first-child{margin-left:0;border-radius:var(--ix-radius-sm,3px) 0 0 var(--ix-radius-sm,3px)!important}
+.qpr .qpr-subnav button:last-child{border-radius:0 var(--ix-radius-sm,3px) var(--ix-radius-sm,3px) 0!important}
+.qpr .qpr-subnav button:hover:not(.on){color:var(--ix-text-dark,var(--ps-ink));background:var(--ix-cream,#F4F1EA)}
+.qpr .qpr-subnav button.on{position:relative;z-index:1;color:var(--ix-white,#fff);background:var(--ix-text-dark,var(--ps-ink));border-color:var(--ix-text-dark,var(--ps-ink))!important}
+.qpr .qpr-menu button.qpr-idea{color:var(--ix-text-faint,var(--ps-muted))}
+.qpr .qpr-menu button.qpr-idea i{display:inline-block;width:7px;height:7px;margin-right:8px;border-radius:50%;border:1.5px solid currentColor;box-sizing:border-box;vertical-align:middle}
+
+/* v1.0.28: FAQs */
+.qpr .qpr-faqs{border:1px solid var(--ix-border,var(--ps-rule));background:var(--ps-paper);margin-bottom:96px}
+.qpr .qpr-faq{display:flex;align-items:flex-start;gap:16px;padding:16px;border-bottom:1px solid var(--ps-rule-soft)}
+.qpr .qpr-faq:last-child{border-bottom:0}
+.qpr .qpr-faqn{flex:0 0 28px;font:600 13px var(--ps-sans);color:var(--ps-muted);font-variant-numeric:tabular-nums;line-height:22px}
+.qpr .qpr-faqb{flex:1;min-width:0;max-width:880px}
+.qpr .qpr-faq-q{font:600 15px/22px var(--ps-sans);color:var(--ps-ink)}
+.qpr .qpr-faq-a{margin-top:4px;font-size:14px;line-height:1.55;color:var(--ps-ink-2);white-space:pre-wrap}
+.qpr .qpr-faqx{flex:0 0 auto;display:flex;align-items:center;gap:6px;margin-left:auto}
+.qpr .qpr-faqx .qpr-fqcopy{width:80px;height:30px}
+.qpr .qpr-faqx .qpr-mwrap .qpr-menu{left:auto;right:0}
+.qpr .qpr-faq.ed{display:block;background:#fff;padding:18px 16px 20px 60px}
+.qpr .qpr-fql{font:600 11px var(--ps-caps);letter-spacing:1px;text-transform:uppercase;color:var(--ps-muted);margin:0 0 6px}
+.qpr .qpr-faq.ed .qpr-fql + .qpr-fqrow{margin-bottom:16px}
+.qpr .qpr-fqrow{display:flex;align-items:center;gap:10px}
+.qpr .qpr-fqrow .qpr-in{width:640px;height:38px;font-size:14px}
+.qpr .qpr-fqrow .qpr-in.set,.qpr .qpr-fqta.set{border:2px solid var(--ix-changed-border,#C4A35A)}
+.qpr .qpr-fqta{width:100%;max-width:880px;height:140px;flex:none;font-size:14px}
+.qpr .qpr-fqai{margin-top:10px}
+.qpr .qpf-tool .qpf-btn.ghost{margin-right:10px}
+
+/* v1.0.29: the prospect block */
+.qpr.qpr-inpros .qpr-bar,.qpr.qpr-inpros #qpr-subnav{display:none!important}
+.qpr.qpr-inpros a.qpr-back{margin-top:18px}
+.qpr .qpr-pblock{background:#fff;border:1px solid var(--ix-border,var(--ps-rule));padding:22px 28px 28px;margin:4px 0 40px}
+.qpr .qpr-pblock .qpr-pstatus:not(:empty){margin:-6px 0 10px}
+.qpr .qpr-ptabs{display:flex;align-items:flex-end;gap:28px;margin:6px 0 24px;border-bottom:1px solid var(--ix-border,var(--ps-rule))}
+.qpr .qpr-ptabs .qpf-tab{width:auto;flex:0 0 auto;padding:0 0 10px!important;margin:0 0 -1px!important;border-bottom:3px solid transparent!important;
+  font:600 var(--ix-fs-12,12px)/16px var(--ix-font-caps,var(--ps-caps))!important;letter-spacing:1.4px!important;text-transform:uppercase;color:var(--ix-text-light,var(--ps-muted))!important}
+.qpr .qpr-ptabs .qpf-tab:hover{color:var(--ix-text-dark,var(--ps-ink))!important}
+.qpr .qpr-ptabs .qpf-tab.on{color:var(--ix-text-dark,var(--ps-ink))!important;border-bottom-color:var(--ix-here,#F48164)!important}
+.qpr .qpr-pblock .qpr-step1,.qpr .qpr-pblock .qpr-schd,.qpr .qpr-pblock .qpr-scc{background:var(--ps-ground)}
+/* v1.0.29: FAQ microphone and suggestions */
+.qpr .qpr-fqrow.top{align-items:flex-start}
+.qpr .qpr-mic{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:34px;height:34px;padding:0 8px;border:1px solid var(--ix-border,var(--ps-rule));
+  border-radius:0!important;background:#fff;color:var(--ps-ink-2);cursor:pointer;font:600 12px var(--ps-sans)!important}
+.qpr .qpr-mic:hover{color:var(--ps-ink);border-color:var(--ps-ink)}
+.qpr .qpr-mic.on{background:var(--ix-danger,#B3261E);border-color:var(--ix-danger,#B3261E);color:#fff;animation:qprpulse 1.2s ease-in-out infinite}
+@keyframes qprpulse{50%{opacity:.75}}
+.qpr .qpr-fqai{display:flex;gap:10px}
+.qpr .qpr-fqsugg{margin-top:18px;max-width:880px}
+.qpr .qpr-fqsugg .qpr-fql{display:flex;align-items:center}
+.qpr .qpr-fqsugg .qpr-fql .dot{margin:0 8px}
+.qpr .qpr-fqsugg .qpr-fql .qpr-lk{font:400 12px var(--ps-sans);letter-spacing:0;text-transform:none}
+.qpr .qpr-fqs{display:flex;align-items:flex-start;gap:14px;padding:14px;border:1px solid var(--ix-ai-purple,#6A3FC4);border-left-width:3px;background:#FBF9FE;margin-bottom:10px}
+.qpr .qpr-fqsn{flex:0 0 18px;font:600 13px var(--ps-sans);color:var(--ix-ai-purple,#6A3FC4)}
+.qpr .qpr-fqs .qpf-btn{flex:0 0 100px;margin-left:auto}
+
+/* v1.0.30: prospect Overview and Notes */
+.qpr .qpr-pov{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.qpr .qpr-povc{border:1px solid var(--ix-border,var(--ps-rule));background:var(--ps-ground);padding:16px 18px;min-height:150px;box-sizing:border-box}
+.qpr .qpr-povh{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;font:600 11px var(--ps-caps);letter-spacing:1px;text-transform:uppercase;color:var(--ps-muted)}
+.qpr .qpr-povh .qpr-lk{font:400 12px var(--ps-sans);letter-spacing:0;text-transform:none}
+.qpr .qpr-povv{font:600 24px var(--ps-sans);color:var(--ps-ink);font-variant-numeric:tabular-nums}
+.qpr .qpr-povv b{font-weight:600}
+.qpr .qpr-povs{font-size:13px;color:var(--ps-ink-2);margin-top:4px}
+.qpr .qpr-povrow{display:flex;align-items:baseline;gap:10px;padding:6px 0;border-top:1px solid var(--ps-rule-soft);font-size:13px;color:var(--ps-ink)}
+.qpr .qpr-povrow:first-of-type{border-top:0;padding-top:0}
+.qpr .qpr-povk{flex:0 0 auto;font:600 10px var(--ps-caps);letter-spacing:1.2px;text-transform:uppercase;color:var(--ps-muted)}
+.qpr .qpr-povn{flex:0 0 auto;font-weight:600}
+.qpr .qpr-povd{color:var(--ps-ink-2);font-variant-numeric:tabular-nums;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qpr .qpr-povnote{font-size:14px;line-height:1.5;color:var(--ps-ink);white-space:pre-wrap}
+.qpr .qpr-pblock .qpr-pnote{margin:0 0 8px}
+.qpr .qpr-pblock .qpr-pnote.empty{display:flex;align-items:center;gap:16px;border-left:0;padding-left:0}
+
+/* v1.0.31: messages inside a prospect show as a small toast (bottom right); nothing sits above the name */
+.qpr .qpr-toast{position:fixed;right:24px;bottom:24px;z-index:900;display:flex;align-items:center;gap:10px;max-width:460px;padding:10px 14px;background:var(--ix-text-dark,#1f2328);color:#fff;border-radius:var(--ix-radius-sm,6px);box-shadow:0 6px 24px rgba(0,0,0,.18);font:500 13px/1.4 var(--ix-font-body,inherit)}
+.qpr .qpr-toast b{color:#fff}
+.qpr .qpr-toast a{color:#fff !important;font:600 12px/1 var(--ix-font-body,inherit) !important;text-decoration:underline;cursor:pointer;white-space:nowrap}
+.qpr .qpr-toast.bad{background:#8a2b1d}
+/* v1.0.31: no focus box on tabs after a mouse click (still shown for keyboard) */
+.qpr button:focus:not(:focus-visible),.qpr a:focus:not(:focus-visible){outline:none}

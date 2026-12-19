@@ -1,4 +1,14 @@
-// ix-prospect-v1.0.11.js
+// ix-prospect-v1.0.12.js
+// v1.0.12 (19 Dec 2026, Quill Prospecting S2): SALES FAQs.
+//   Jeff, 19 Dec (voice): a third tab, FAQs — questions and answers to copy into sales decks. New table faqs
+//   (ix-prospect-schema-v1.0.8.sql). Platform-wide (inbxify's own selling words, not a publisher's).
+//   · GET  /vl/faqs                       { faqs: [{ id, question, answer, position, updated, updatedBy }] }
+//   · POST /vl/faqs                       { question, answer } -> { faq }   (goes to the end)
+//   · POST /vl/faqs/<id>/update           { question?, answer? } -> { faq }
+//   · POST /vl/faqs/<id>/move             { dir: 'up' | 'down' } -> { faqs }
+//   · POST /vl/faqs/<id>/delete
+//   Question up to 300 characters, answer up to 4,000; line breaks kept.
+//
 // v1.0.11 (19 Dec 2026, Quill Prospecting S2): A NOTE ON EACH GROUP.
 //   Jeff, 19 Dec: "add the ability to add a Note to the Email Grouping". New table group_notes
 //   (ix-prospect-schema-v1.0.7.sql); every group read carries note, noteAt and noteBy.
@@ -141,7 +151,7 @@
 //   HARDCODING (provisional): HC-P-QPR1-1 the allowed origin default; HC-P-QPR1-2 the 25% pre-hygiene cut default;
 //   HC-P-QPR1-3 the 2,000-rows-per-call and 20-rows-per-statement limits (D1's 100 bound values per statement).
 
-const VERSION = '1.0.11';
+const VERSION = '1.0.12';
 const MAX_ROWS_PER_CALL = 2000;   // HC-P-QPR1-3
 const ROWS_PER_STMT = 20;         // HC-P-QPR1-3 (4 values a row; D1 allows 100 per statement)
 
@@ -189,6 +199,7 @@ export default {
       }
       if (p[1] === 'prospects') return out(await prospects(db, M, p, request, who));   // v1.0.7
       if (p[1] === 'scenarios') return out(await scenarios(db, M, p, request, who));   // v1.0.8
+      if (p[1] === 'faqs') return out(await faqs(db, M, p, request, who));   // v1.0.12
       if (p[1] === 'groups') {
         if (p.length === 2 && M === 'GET') return out(await groups(db));
         if (p.length === 2 && M === 'POST') return out(await createGroup(db, await body(request), who, cfg));
@@ -534,6 +545,49 @@ async function prospects(db, M, p, request, who) {
     }
     if (verb === 'delete') { await db.batch([db.prepare('DELETE FROM prospect_title_sources WHERE title_id = ?').bind(id), db.prepare('DELETE FROM prospect_titles WHERE id = ?').bind(id)]); return { ok: true, deleted: id }; }
   }
+  throw httpErr(404, 'Unknown route.');
+}
+
+// ---- FAQs (v1.0.12) ----------------------------------------------------------------------------------------------
+
+function faqOut(r) { return { id: r.id, question: r.question, answer: r.answer, position: r.position, updated: r.updated_at, updatedBy: r.updated_by || '' }; }
+function faqText(v, max) { return String(v == null ? '' : v).replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').trim().slice(0, max); }
+async function faqList(db) { return ((await db.prepare('SELECT * FROM faqs ORDER BY position, created_at').all()).results || []).map(faqOut); }
+async function faqs(db, M, p, request, who) {
+  const id = p[2], verb = p[3];
+  if (!id && M === 'GET') return { ok: true, faqs: await faqList(db) };
+  if (M !== 'POST') throw httpErr(404, 'Unknown route.');
+  const b = await body(request), now = new Date().toISOString();
+  if (!id) {
+    const q = faqText(b.question, 300), a = faqText(b.answer, 4000);
+    if (!q) throw httpErr(400, 'Write the question.');
+    const last = await db.prepare('SELECT MAX(position) AS m FROM faqs').first();
+    const nid = newId('Q');
+    await db.prepare('INSERT INTO faqs (id, question, answer, position, created_at, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .bind(nid, q, a, ((last && last.m) || 0) + 1, now, now, who).run();
+    const r = await db.prepare('SELECT * FROM faqs WHERE id = ?').bind(nid).first();
+    if (!r) throw httpErr(500, 'The FAQ was not stored.');
+    return { ok: true, faq: faqOut(r) };
+  }
+  if (!/^Q[0-9a-z]{4,40}$/.test(id)) throw httpErr(400, 'That is not an FAQ id.');
+  const cur = await db.prepare('SELECT * FROM faqs WHERE id = ?').bind(id).first();
+  if (!cur) throw httpErr(404, 'No such FAQ.');
+  if (verb === 'update') {
+    const q = b.question == null ? cur.question : faqText(b.question, 300), a = b.answer == null ? cur.answer : faqText(b.answer, 4000);
+    if (!q) throw httpErr(400, 'Write the question.');
+    await db.prepare('UPDATE faqs SET question = ?, answer = ?, updated_at = ?, updated_by = ? WHERE id = ?').bind(q, a, now, who, id).run();
+    const r = await db.prepare('SELECT * FROM faqs WHERE id = ?').bind(id).first();
+    if (!r || r.updated_at !== now) throw httpErr(500, 'The FAQ was not saved.');
+    return { ok: true, faq: faqOut(r) };
+  }
+  if (verb === 'move') {
+    const list = await faqList(db), i = list.findIndex(f => f.id === id), j = b.dir === 'up' ? i - 1 : i + 1;
+    if (i < 0 || j < 0 || j >= list.length) return { ok: true, faqs: list };
+    const t = list[i]; list[i] = list[j]; list[j] = t;
+    await db.batch(list.map((f, k) => db.prepare('UPDATE faqs SET position = ? WHERE id = ?').bind(k + 1, f.id)));
+    return { ok: true, faqs: await faqList(db) };
+  }
+  if (verb === 'delete') { await db.prepare('DELETE FROM faqs WHERE id = ?').bind(id).run(); return { ok: true, deleted: id }; }
   throw httpErr(404, 'Unknown route.');
 }
 
