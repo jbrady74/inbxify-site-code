@@ -1,4 +1,5 @@
--- ix-prospect-schema-v1.0.6.sql
+-- ix-prospect-schema-v1.0.7.sql
+-- v1.0.7 (19 Dec 2026): adds group_notes (a note on each saved group).
 -- v1.0.6 (13 Dec 2026): adds prospect_title_sources (titles made from a scenario's newsletters).
 -- v1.0.5 (12 Dec 2026): adds prospect_footprints (each prospect publisher's footprint group).
 -- v1.0.4 (8 Dec 2026): adds scenarios (splitting a footprint group into newsletters).
@@ -9,7 +10,7 @@
 -- ix-prospect-zip-towns-v1.0.0-console.sql after this file.
 -- INBXIFY — ix-prospect D1 tables (Quill Prospecting · Vendor lists, Zip groups). 8 Dec 2026, Quill Prospecting S1.
 -- Run once on the D1 database ix-prospect. Safe to run again (IF NOT EXISTS, INSERT OR IGNORE).
--- The D1 console wants one statement per line: use ix-prospect-schema-v1.0.6-console.sql there.
+-- The D1 console wants one statement per line: use ix-prospect-schema-v1.0.7-console.sql there.
 
 -- The vendor names offered on upload. Jeff, 3 Dec: Stirista, Data Axle, Nexstar for now. A new vendor is a new row.
 CREATE TABLE IF NOT EXISTS vendors (name TEXT PRIMARY KEY, sort INTEGER NOT NULL DEFAULT 100);
@@ -48,3 +49,6 @@ CREATE TABLE IF NOT EXISTS prospect_footprints (publisher_id TEXT PRIMARY KEY, g
 
 -- v1.0.6: a title made from a scenario points at the scenario and the newsletter in it.
 CREATE TABLE IF NOT EXISTS prospect_title_sources (title_id TEXT PRIMARY KEY, scenario_id TEXT NOT NULL, newsletter_id TEXT NOT NULL);
+
+-- v1.0.7: one note per group.
+CREATE TABLE IF NOT EXISTS group_notes (group_id TEXT PRIMARY KEY, note TEXT NOT NULL, updated_at TEXT NOT NULL, updated_by TEXT);
