@@ -1,4 +1,7 @@
-/* quill-prospecting-v1.0.31.css
+/* quill-prospecting-v1.0.33.css
+   v1.0.33 (19 Dec 2026): a scenario's column-heading row (Town, Zip, Post-hygiene, the newsletter names) stays at the top of
+     the window while the rows scroll under it (Jeff: "freeze at top of page and scroll behind it").
+   v1.0.32 (19 Dec 2026): the ▾ title picker on scenario newsletter column heads.
    v1.0.31 (19 Dec 2026): the prospect message line removed; messages in a prospect are a bottom-right toast; no focus box on mouse clicks.
    v1.0.30 (19 Dec 2026): the prospect Overview — four equal panels in a 2 x 2 grid; the Notes tab's note.
    v1.0.29 (19 Dec 2026): the prospect block (white, bordered, top row hidden) with its level-1 tabs; FAQ microphone
@@ -28,7 +31,7 @@
    zips and actual), a muted Not placed tile, ⋯ and chevron; the summary table is gone. qpr-b for bold cells.
    v1.0.15 (8 Dec 2026): Scenarios as stacked blocks (header with name, summary, Save/Discard, ⋯, chevron at the far
    right; gold border on a block with changes); the fixed save bar removed; Prospects rows paint hover/open on the row.
-   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups, Scenarios, Prospects). Companion to quill-prospecting-v1.0.29.js.
+   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups, Scenarios, Prospects). Companion to quill-prospecting-v1.0.30.js.
    v1.0.14 (8 Dec 2026): Scenarios — step bands, the tick table (town 200 px, zip 150 px, avails 120 px, each newsletter
    170 px, + Newsletter 140 px; scrolls sideways past the page width), 18 px round ticks, gold changed cells and names,
    totals rows, the fixed save bar (bottom right), the comparison table.
@@ -522,3 +525,19 @@
 .qpr .qpr-toast.bad{background:#8a2b1d}
 /* v1.0.31: no focus box on tabs after a mouse click (still shown for keyboard) */
 .qpr button:focus:not(:focus-visible),.qpr a:focus:not(:focus-visible){outline:none}
+
+/* v1.0.32: newsletter column head — pick a name from the prospect's titles */
+.qpr table.qpr-sct th.qpr-sct-nl{position:relative;overflow:visible}
+.qpr .qpr-nlpick{width:22px;height:28px;margin-left:2px;border:1px solid var(--ps-rule);border-radius:2px!important;background:#fff;color:var(--ps-ink);font-size:11px;line-height:1;cursor:pointer;padding:0;vertical-align:middle}
+.qpr .qpr-nlpick:hover{border-color:var(--ps-blue);color:var(--ps-blue)}
+.qpr .qpr-nlmenu{left:50%;right:auto;transform:translateX(-50%);width:240px;top:calc(100% - 4px)}
+.qpr .qpr-nlmenu .qpr-nlmh{padding:6px 14px 4px;font:600 10px/1 var(--ps-sans);letter-spacing:1.2px;text-transform:uppercase;color:var(--ps-muted)}
+.qpr .qpr-nlmenu button{white-space:normal;text-transform:none;letter-spacing:0;font-weight:500}
+.qpr .qpr-nlmenu button.u{color:var(--ps-muted)}
+.qpr .qpr-nlmenu button i{font-style:normal;font-size:11px;margin-left:6px}
+
+/* v1.0.33: freeze the scenario table's heading row at the top of the window. The wrapper no longer scrolls sideways
+   (a scrolling box would trap the sticky row inside itself); a very wide scenario lets the page scroll sideways instead. */
+.qpr .qpr-scwrap{overflow:visible}
+.qpr table.qpr-sct thead th{position:sticky;top:0;z-index:5;box-shadow:inset 0 -1px 0 var(--ps-rule)}
+.qpr table.qpr-sct thead th.qpr-sct-nl{position:sticky;z-index:6}
