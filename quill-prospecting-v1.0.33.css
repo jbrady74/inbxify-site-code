@@ -1,4 +1,6 @@
-/* quill-prospecting-v1.0.32.css
+/* quill-prospecting-v1.0.33.css
+   v1.0.33 (19 Dec 2026): a scenario's column-heading row (Town, Zip, Post-hygiene, the newsletter names) stays at the top of
+     the window while the rows scroll under it (Jeff: "freeze at top of page and scroll behind it").
    v1.0.32 (19 Dec 2026): the ▾ title picker on scenario newsletter column heads.
    v1.0.31 (19 Dec 2026): the prospect message line removed; messages in a prospect are a bottom-right toast; no focus box on mouse clicks.
    v1.0.30 (19 Dec 2026): the prospect Overview — four equal panels in a 2 x 2 grid; the Notes tab's note.
@@ -533,3 +535,9 @@
 .qpr .qpr-nlmenu button{white-space:normal;text-transform:none;letter-spacing:0;font-weight:500}
 .qpr .qpr-nlmenu button.u{color:var(--ps-muted)}
 .qpr .qpr-nlmenu button i{font-style:normal;font-size:11px;margin-left:6px}
+
+/* v1.0.33: freeze the scenario table's heading row at the top of the window. The wrapper no longer scrolls sideways
+   (a scrolling box would trap the sticky row inside itself); a very wide scenario lets the page scroll sideways instead. */
+.qpr .qpr-scwrap{overflow:visible}
+.qpr table.qpr-sct thead th{position:sticky;top:0;z-index:5;box-shadow:inset 0 -1px 0 var(--ps-rule)}
+.qpr table.qpr-sct thead th.qpr-sct-nl{position:sticky;z-index:6}
