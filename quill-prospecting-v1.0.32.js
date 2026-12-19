@@ -1,4 +1,26 @@
-// quill-prospecting-v1.0.31.js
+// quill-prospecting-v1.0.32.js
+// v1.0.32 (19 Dec 2026): IMPORT COVERAGE, SHARED LINES, A DENSE LIST VIEW. Needs ix-prospect v1.0.13.
+//   Jeff, 19 Dec: "I want to be able to provide you with a URL or a pasted pic, and have you create Titles and mine the page
+//   to provide a selection of zip codes and propose the zip assignment to the Title. With Renna Media as the goal. This
+//   also means we need the ability to more densely display Town, Zip-Route, Post-Hygiene Count and 30 titles."
+//   Then: "We have to allow multi assign with future adjudication manually using Routes. Inside Livingston mag and another
+//   both serve Livingston for Vicinity Media."
+//   · IMPORT (Sales Planning, step 2): "Import print titles from a page or picture". Give a web address (read through
+//     ix-prospect /vl/fetch-page), paste the page's words, and/or paste or drop pictures (screenshots of a coverage page).
+//     The AI (Anthropic proxy, IMP_MODEL) finds each print title and the towns it covers and places the footprint's lines
+//     under every title that covers their town. The result is a NEW, UNSAVED scenario ("Imported · <source>"), opened in the
+//     List view: review it, then Save scenario; step 3 "Make print titles" then makes the titles as before. Towns a title
+//     covers that are not in the footprint are listed under the import band, with a link to Groups to add them.
+//   · SHARED LINES: a line may sit in more than one newsletter. Ticks no longer move a line, they add or remove it. A shared
+//     line is marked amber; each newsletter counts it in full, and a "Shared" tile shows how much is counted twice. Settling
+//     a shared zip by routes comes later.
+//   · LIST VIEW: one row per line — Town · Zip · routes · Post-hygiene · Print titles (the names of every newsletter the
+//     line is in; click to tick them on or off in a menu). Above it, each newsletter is a chip with its full name and total
+//     (click for print titles, Type a name, Remove). Columns or List is chosen per scenario; List opens first when a scenario
+//     has more than 4 newsletters. With more than 6 newsletters the scenario's header shows one summary tile instead of one
+//     tile each.
+//   HARDCODING (provisional): HC-P-QPR2-x IMP_MODEL, the import prompt (IMP_SYSTEM, impPrompt), the 4 / 6 newsletter
+//   thresholds, picture downscale 1,800 px.
 // v1.0.31 (19 Dec 2026): ONE CONTROL PER NEWSLETTER COLUMN, FULL NAME SHOWN. Jeff: "I want to see the full name of the
 //   Print Title. no overflow visible. this is a crappy UX". The typed box, the separate ▾ and the × are replaced by one
 //   button that shows the whole name (it wraps onto a second or third line, never cut off) with a caret. Clicking it
@@ -349,7 +371,7 @@
     noGroups: 'No groups yet. Tick zips in Find zips and save them as a group.'
   };
 
-  var S = { el: null, api: null, sub: 'prospects', fpStage: null, faqs: [], fq: null, fqStanding: '', faqMissing: false, fqSugg: null, fqBusy: false, mic: '', pTab: 1, mkSc: '', meta: { vendors: [], audiences: [], preCut: 0.25 }, lists: [], groups: [], rows: {}, scens: [], scGroup: '', scW: {}, scOpen: {}, scNewKeys: [], scSeq: 0, scRen: '', pubs: [], openPub: '', openTitle: '', pAdd: false, pEdit: '', tAdd: '', tEdit: '', tg: {}, fv: {},
+  var S = { el: null, api: null, sub: 'prospects', fpStage: null, faqs: [], fq: null, fqStanding: '', faqMissing: false, fqSugg: null, fqBusy: false, mic: '', pTab: 1, mkSc: '', meta: { vendors: [], audiences: [], preCut: 0.25 }, lists: [], groups: [], rows: {}, scens: [], scGroup: '', scW: {}, scOpen: {}, scNewKeys: [], scSeq: 0, scRen: '', scView: {}, imp: { open: false, url: '', text: '', imgs: [], busy: false, out: [], note: '', res: null }, pubs: [], openPub: '', openTitle: '', pAdd: false, pEdit: '', tAdd: '', tEdit: '', tg: {}, fv: {},
     openList: '', openGroup: '', gNote: '', gNoteDraft: '', pNote: '', pNoteDraft: '', openTowns: {}, rt: {}, flash: {}, gq: {}, menu: '', sugg: [], loading: false, error: '', note: '', noteBad: false,
     F: { list: '', q: '', page: 0, picked: {}, shown: [], byList: {}, restored: {}, only: false } };
   var IMP = null;
@@ -433,6 +455,13 @@
     panel.addEventListener('click', onClick);
     panel.addEventListener('change', onChange);
     panel.addEventListener('input', onInput);
+    panel.addEventListener('paste', function (e) {                                                    // v1.0.32: a picture pasted while Import is open
+      if (!S.imp.open) return; var fs = [];
+      Array.prototype.forEach.call((e.clipboardData && e.clipboardData.items) || [], function (it) { if (it.kind === 'file' && /^image\//.test(it.type)) fs.push(it.getAsFile()); });
+      if (fs.length) { e.preventDefault(); impAddFiles(fs); }
+    });
+    panel.addEventListener('dragover', function (e) { if (S.imp.open && e.target.closest && e.target.closest('#qpr-impdrop')) e.preventDefault(); });
+    panel.addEventListener('drop', function (e) { if (S.imp.open && e.target.closest && e.target.closest('#qpr-impdrop')) { e.preventDefault(); impAddFiles(e.dataTransfer.files); } });
     wireImp();
     showSub('prospects');
     load();
@@ -817,7 +846,7 @@
     var sc = scenById(T.scenarioId); if (!sc) return { gone: 'scenario deleted' };
     var nl = (sc.data.newsletters || []).filter(function (n) { return n.id === T.newsletterId; })[0];
     var G = groupById(sc.groupId); if (!nl) return { sc: sc, gone: 'newsletter removed' }; if (!G) return { sc: sc, gone: 'footprint group deleted' };
-    var lines = scenLines(G).filter(function (L) { return (sc.data.assign || {})[L.key] === nl.id; }), z = {}, a = 0, act = 0;
+    var lines = scenLines(G).filter(function (L) { return asgHas(sc.data, L.key, nl.id); }), z = {}, a = 0, act = 0;
     lines.forEach(function (L) { z[L.zip] = 1; a += L.a; act += L.act; });
     var same = S.scens.filter(function (x) { return x.groupId === sc.groupId; }), idx = same.indexOf(sc);
     return { sc: sc, nl: nl, lines: lines, z: Object.keys(z).length, a: a, act: act, pre: G.pre, letter: scLetter(idx < 0 ? 0 : idx) };
@@ -1061,14 +1090,24 @@
   function scenLines(G) {
     return byTown(G.picks || [], G.pre).map(function (x) { return { key: x.zip + '|' + x.t, t: x.t, zip: x.zip, r: x.r, n: x.n, a: x.a, act: x.act }; });
   }
+  function asg(d, key) { var v = ((d && d.assign) || {})[key]; return !v ? [] : (Array.isArray(v) ? v.slice() : [v]); }   // v1.0.32: one id or several
+  function asgHas(d, key, id) { return asg(d, key).indexOf(id) >= 0; }
+  function asgSet(d, key, ids) {
+    var order = (d.newsletters || []).map(function (n) { return n.id; }), seen = {};
+    ids = ids.filter(function (x) { if (seen[x] || order.indexOf(x) < 0) return false; seen[x] = 1; return true; }).sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); });
+    if (!ids.length) delete d.assign[key]; else d.assign[key] = ids.length === 1 ? ids[0] : ids;
+  }
+  function asgToggle(d, key, id) { var c = asg(d, key), i = c.indexOf(id); if (i >= 0) c.splice(i, 1); else c.push(id); asgSet(d, key, c); }
   function scenTotals(lines, data) {
-    var out = {}, none = { lines: 0, a: 0, act: 0 }, placed = 0;
+    var out = {}, none = { lines: 0, a: 0, act: 0 }, shared = { lines: 0, a: 0, act: 0 }, placed = 0;
     (data.newsletters || []).forEach(function (n) { out[n.id] = { lines: 0, zips: {}, r: 0, a: 0, act: 0 }; });
     lines.forEach(function (L) {
-      var nid = (data.assign || {})[L.key], o = nid && out[nid];
-      if (o) { o.lines++; o.zips[L.zip] = 1; o.r += L.r; o.a += L.a; o.act += L.act; placed += L.a; } else { none.lines++; none.a += L.a; none.act += L.act; }
+      var ids = asg(data, L.key).filter(function (x) { return out[x]; });
+      if (!ids.length) { none.lines++; none.a += L.a; none.act += L.act; return; }
+      ids.forEach(function (x) { var o = out[x]; o.lines++; o.zips[L.zip] = 1; o.r += L.r; o.a += L.a; o.act += L.act; });
+      placed += L.a; if (ids.length > 1) { shared.lines++; shared.a += L.a * (ids.length - 1); shared.act += L.act * (ids.length - 1); }
     });
-    return { by: out, none: none, placed: placed };
+    return { by: out, none: none, shared: shared, placed: placed };
   }
   function copyData(d) { d = JSON.parse(JSON.stringify(d || {})); d.newsletters = d.newsletters || []; d.assign = d.assign || {}; return d; }
   function nlId() { S.nlSeq = (S.nlSeq || 0) + 1; return 'n' + Date.now().toString(36) + S.nlSeq; }
@@ -1098,8 +1137,11 @@
     var w = scWork(k), s = scenById(k), saved = s ? copyData(s.data) : { newsletters: [], assign: {} }, D = w.data, T = scenTotals(lines, D);
     var open = !!S.scOpen[k], dirty = scDirty(k), isNew = !s, ren = S.scRen === k || isNew, mk = 'sc:' + k;
     var nameCh = !s || w.name !== s.name;
-    var tiles = D.newsletters.map(function (n) { var o = T.by[n.id], z = Object.keys(o.zips).length;
+    var many = D.newsletters.length > 6;                                                               // v1.0.32
+    var tiles = many ? '<div class="qpr-tile"><div class="l">' + D.newsletters.length + ' newsletters</div><div class="v">' + fmt(lines.reduce(function (a, L) { return a + (asg(D, L.key).length ? L.act : 0); }, 0)) + '</div><div class="s">placed, each line once</div></div>' :
+      D.newsletters.map(function (n) { var o = T.by[n.id], z = Object.keys(o.zips).length;
         return '<div class="qpr-tile"><div class="l" title="' + esc(n.name) + '">' + esc(n.name || 'Unnamed') + '</div><div class="v">' + fmt(o.act) + '</div><div class="s">' + z + (z === 1 ? ' zip' : ' zips') + ' · ' + preV(o.a, G.pre) + ' pre</div></div>'; }).join('') +
+      (T.shared.lines ? '<div class="qpr-tile shared"><div class="l">Shared</div><div class="v">' + fmt(T.shared.act) + '</div><div class="s">' + T.shared.lines + (T.shared.lines === 1 ? ' line' : ' lines') + ' counted twice or more</div></div>' : '') +
       '<div class="qpr-tile none' + (T.none.lines ? '' : ' zero') + '"><div class="l">Not placed</div><div class="v">' + (T.none.lines ? fmt(T.none.act) : '0') + '</div><div class="s">' + (T.none.lines ? T.none.lines + (T.none.lines === 1 ? ' line' : ' lines') : 'every line placed') + '</div></div>';
     var head = '<div class="qpr-scch" data-sc-tog="' + esc(k) + '"><div class="qpr-scn"><span class="qpr-scbrow">Scenario ' + scLetter(idx) + '</span>' +
       (ren ? '<input class="qpr-in qpr-fin qpr-scname' + (nameCh ? ' set' : '') + '" id="qpr-scn-' + esc(k) + '" data-scname="' + esc(k) + '" value="' + esc(w.name) + '" placeholder="Scenario name">'
@@ -1114,6 +1156,10 @@
       '<span class="qpr-scchev' + (open ? ' op' : '') + '"><i></i></span></div>';
     if (!open) return '<div class="qpr-scc' + (dirty ? ' dirty' : '') + '" id="qpr-scc-' + esc(k) + '">' + head + '</div>';
     var nls = D.newsletters, tnames = scTitleNames(G);                                                // v1.0.30
+    var view = S.scView[k] || (nls.length > 4 ? 'list' : 'cols');                                     // v1.0.32
+    var vbar = '<div class="qpr-scvbar"><span class="qpr-scvl">View</span><a class="qpr-scv' + (view === 'cols' ? ' on' : '') + '" data-scview="' + esc(k) + '|cols">Columns</a><a class="qpr-scv' + (view === 'list' ? ' on' : '') + '" data-scview="' + esc(k) + '|list">List</a>' +
+      (T.shared.lines ? '<span class="qpr-shnote"><i></i>' + T.shared.lines + (T.shared.lines === 1 ? ' line is' : ' lines are') + ' in more than one newsletter. They count in each; settle them by routes later.</span>' : '') + '</div>';
+    if (view === 'list') return scListCard(k, G, lines, D, saved, T, head, dirty, vbar);
     var th = '<tr><th class="qpr-sct-town">Town</th><th class="qpr-sct-zip">Zip · routes</th><th class="n qpr-sct-av">Post-hygiene</th>' +
       nls.map(function (n) { var sn = saved.newsletters.filter(function (x) { return x.id === n.id; })[0], ch = !sn || sn.name !== n.name;
         if (S.nlEdit === k + '|' + n.id)                                                                // v1.0.31: typing a name
@@ -1123,22 +1169,133 @@
       '<th class="qpr-sct-add"><button type="button" class="qpf-btn ghost" data-nl-add="' + esc(k) + '">+ Newsletter</button></th></tr>';
     var body = lines.map(function (L) {
       var cur = D.assign[L.key] || '', was = saved.assign[L.key] || '';
-      return '<tr><td class="qpr-b">' + esc(L.t || 'No town') + '</td><td>' + esc(L.zip) + (L.r ? ' · ' + L.r + (L.r === 1 ? ' route' : ' routes') : '') + '</td><td class="n qpr-b">' + fmt(L.act) + '</td>' +
-        nls.map(function (n) { var on = cur === n.id, ch = (on && was !== n.id) || (!on && was === n.id);
+      return '<tr' + (asg(D, L.key).length > 1 ? ' class="qpr-shr"' : '') + '><td class="qpr-b">' + esc(L.t || 'No town') + '</td><td>' + esc(L.zip) + (L.r ? ' · ' + L.r + (L.r === 1 ? ' route' : ' routes') : '') + '</td><td class="n qpr-b">' + fmt(L.act) + '</td>' +
+        nls.map(function (n) { var on = asgHas(D, L.key, n.id), wason = asgHas(saved, L.key, n.id), ch = on !== wason;
           return '<td class="qpr-cell' + (ch ? ' ch' : '') + '"><button type="button" class="qpr-tick' + (on ? ' on' : '') + '" data-sc="' + esc(k) + '" data-cell="' + esc(L.key) + '" data-to="' + esc(n.id) + '" aria-pressed="' + on + '" aria-label="' + esc(L.t + ' in ' + n.name) + '"></button></td>'; }).join('') + '<td></td></tr>';
     }).join('');
     var foot = [['Zips', function (o) { return Object.keys(o.zips).length; }], [POST, function (o) { return fmt(o.act); }], [PRE, function (o) { return preV(o.a, G.pre); }]].map(function (r, i) {
       return '<tr class="qpr-sctot' + (i === 1 ? ' big' : '') + '"><td colspan="3">' + r[0] + '</td>' + nls.map(function (n) { return '<td class="n">' + r[1](T.by[n.id]) + '</td>'; }).join('') + '<td></td></tr>';
     }).join('');
-    return '<div class="qpr-scc op' + (dirty ? ' dirty' : '') + '" id="qpr-scc-' + esc(k) + '">' + head +
+    return '<div class="qpr-scc op' + (dirty ? ' dirty' : '') + '" id="qpr-scc-' + esc(k) + '">' + head + vbar +
       '<div class="qpr-scwrap"><table class="qpr-sct"><thead>' + th + '</thead><tbody>' + body + '</tbody><tfoot>' + foot + '</tfoot></table></div>' +
       '<div class="qpr-scnone">' + (T.none.lines ? '<b>' + T.none.lines + '</b> ' + (T.none.lines === 1 ? 'line is' : 'lines are') + ' in no newsletter: ' + fmt(T.none.act) + ' post-hygiene.' : 'Every line is in a newsletter.') + ' Footprint total ' + fmt(G.actual) + ' post-hygiene.</div></div>';
+  }
+
+  function nlChip(k, n, saved, T, G) {                                                               // v1.0.32: a newsletter in List view
+    var sn = saved.newsletters.filter(function (x) { return x.id === n.id; })[0], ch = !sn || sn.name !== n.name, o = T.by[n.id], z = Object.keys(o.zips).length;
+    var ctl = S.nlEdit === k + '|' + n.id
+      ? '<textarea class="qpr-nlname qpr-nlta' + (ch ? ' set' : '') + '" rows="2" maxlength="120" data-sc="' + esc(k) + '" data-nl="' + esc(n.id) + '" aria-label="Newsletter name">' + esc(n.name) + '</textarea>'
+      : '<button type="button" class="qpr-nlhead' + (ch ? ' set' : '') + '" data-sc="' + esc(k) + '" data-nlpick="' + esc(n.id) + '" aria-label="Newsletter ' + esc(n.name) + ': change or remove"><span class="t">' + esc(n.name || 'Unnamed') + '</span><i class="car"></i></button>';
+    return '<div class="qpr-nlchip">' + ctl + '<div class="qpr-nlct"><b>' + fmt(o.act) + '</b> post-hygiene · ' + z + (z === 1 ? ' zip' : ' zips') + '</div></div>';
+  }
+  function scListCard(k, G, lines, D, saved, T, head, dirty, vbar) {                                 // v1.0.32
+    var nls = D.newsletters, byId = {}; nls.forEach(function (n) { byId[n.id] = n; });
+    var chips = '<div class="qpr-nlchips">' + nls.map(function (n) { return nlChip(k, n, saved, T, G); }).join('') +
+      '<div class="qpr-nlchip add"><button type="button" class="qpf-btn ghost" data-nl-add="' + esc(k) + '">+ Newsletter</button></div></div>';
+    var body = lines.map(function (L) {
+      var ids = asg(D, L.key), was = asg(saved, L.key), ch = !!scenById(k) && ids.slice().sort().join(',') !== was.slice().sort().join(',');   // a new scenario is all new: no per-row gold
+      var pills = ids.length ? ids.map(function (x) { return '<span class="qpr-tpill">' + esc((byId[x] || {}).name || 'Unnamed') + '</span>'; }).join('') : '<span class="qpr-tpill none">Not placed</span>';
+      return '<tr' + (ids.length > 1 ? ' class="qpr-shr"' : '') + '><td class="qpr-b">' + esc(L.t || 'No town') + '</td><td>' + esc(L.zip) + (L.r ? ' · ' + L.r + (L.r === 1 ? ' route' : ' routes') : '') + '</td><td class="n qpr-b">' + fmt(L.act) + '</td>' +
+        '<td class="qpr-asgc' + (ch ? ' ch' : '') + '"><button type="button" class="qpr-asg" data-sc="' + esc(k) + '" data-asg="' + esc(L.key) + '" aria-label="Print titles for ' + esc(L.t) + '">' + pills + '<i class="car"></i></button></td></tr>';
+    }).join('');
+    return '<div class="qpr-scc op' + (dirty ? ' dirty' : '') + '" id="qpr-scc-' + esc(k) + '">' + head + vbar + chips +
+      '<div class="qpr-scwrap"><table class="qpr-sct qpr-sclist"><thead><tr><th class="qpr-sct-town">Town</th><th class="qpr-sct-zip">Zip · routes</th><th class="n qpr-sct-av">Post-hygiene</th><th class="qpr-sct-asg">Print titles</th></tr></thead><tbody>' + body + '</tbody></table></div>' +
+      '<div class="qpr-scnone">' + (T.none.lines ? '<b>' + T.none.lines + '</b> ' + (T.none.lines === 1 ? 'line is' : 'lines are') + ' in no newsletter: ' + fmt(T.none.act) + ' post-hygiene.' : 'Every line is in a newsletter.') + ' Footprint total ' + fmt(G.actual) + ' post-hygiene.</div></div>';
+  }
+  function openAsgMenu(btn) {                                                                         // v1.0.32: tick a line's newsletters
+    var td = btn.closest('td'), old = td.querySelector('.qpr-nlmenu'); closeNlMenus(); if (old) return;
+    var k = btn.getAttribute('data-sc'), key = btn.getAttribute('data-asg'), w = scWork(k); if (!w) return;
+    var m = document.createElement('div'); m.className = 'qpr-menu qpr-nlmenu qpr-asgmenu';
+    m.innerHTML = '<div class="qpr-nlmh">In these newsletters</div>' + w.data.newsletters.map(function (n) { var on = asgHas(w.data, key, n.id);
+      return '<button type="button" class="qpr-asgt' + (on ? ' on' : '') + '" data-asgt="' + esc(n.id) + '"><i></i>' + esc(n.name || 'Unnamed') + '</button>'; }).join('') +
+      (w.data.newsletters.length ? '' : '<div class="qpr-nlmh">No newsletters yet: use + Newsletter.</div>') +
+      '<div class="qpr-nlsep"></div><button type="button" data-asgclr>Not placed</button>';
+    m.setAttribute('data-sc', k); m.setAttribute('data-key', key); td.appendChild(m);
+  }
+  // ── import coverage (v1.0.32) ────────────────────────────
+  var IMP_MODEL = 'claude-sonnet-4-6';                                                                // HC-P-QPR2-x
+  var IMP_SYSTEM = 'You read a print publisher\'s coverage material (web page text, pasted text, or pictures of a coverage page or map) and place zip lines under the print titles (magazines) that cover them. Answer with JSON only, no other words.';
+  function impPrompt(lines, src, nimg) {
+    return 'FOOTPRINT LINES (index | town | zip):\n' + lines.map(function (L, i) { return i + ' | ' + (L.t || '') + ' | ' + L.zip; }).join('\n') +
+      '\n\nSOURCE: ' + (nimg ? nimg + (nimg === 1 ? ' picture above' : ' pictures above') + (src ? ' and the text below' : '') : 'the text below') + '.\n' + (src || '') +
+      '\n\nTASK. Find every print title (magazine) the source names and the towns or areas each one covers. Use each title name exactly as the source writes it.' +
+      ' Put each footprint line under EVERY title whose coverage includes the line\'s town: a town may belong to several titles; list it under each (do not choose one).' +
+      ' Match town names loosely (Township, Twp, Borough, Boro, Village, upper or lower case, hyphens; a neighbourhood such as Short Hills goes with the line whose town it is part of only if that line\'s town is named that way).' +
+      ' A line no title covers stays out. List every town a title covers that matches no footprint line.' +
+      '\nReturn exactly: {"titles":[{"name":"...","lines":[0,4,7]}],"outside":[{"title":"...","town":"..."}],"note":"one short sentence on anything uncertain, or empty"}';
+  }
+  function impBand(G) {
+    var I = S.imp, h = '<div class="qpr-impb' + (I.open ? ' op' : '') + '"><div class="qpr-imph"><span class="qpr-impt">Import print titles</span>' +
+      '<span class="qpf-lab">From a web address, pasted words, or pictures of a coverage page. Proposes a new scenario: one newsletter per print title, with the zips of the towns it covers.</span>' +
+      (I.open ? '' : '<button type="button" class="qpf-btn ghost" data-impopen>Import from a page or picture</button>') + '</div>';
+    if (I.open) {
+      h += '<div class="qpr-impf"><label class="qpr-impl" for="qpr-impurl">Web address</label><input class="qpr-in qpr-impurl' + (I.url ? ' set' : '') + '" id="qpr-impurl" value="' + esc(I.url) + '" placeholder="https://… a page listing the magazines and their towns">' +
+        '<label class="qpr-impl" for="qpr-imptxt">Or paste the words</label><textarea class="qpr-gnta qpr-imptxt' + (I.text ? ' set' : '') + '" id="qpr-imptxt" rows="4" placeholder="Paste a coverage list, e.g. Inside Livingston: Livingston, Roseland, Essex Fells…">' + esc(I.text) + '</textarea>' +
+        '<label class="qpr-impl">Or pictures</label><div class="qpr-impdrop" id="qpr-impdrop">' +
+          (I.imgs.length ? I.imgs.map(function (im, i) { return '<span class="qpr-impimg"><img src="data:' + im.mime + ';base64,' + im.base64 + '" alt=""><button type="button" data-impx="' + i + '" title="Remove this picture">×</button></span>'; }).join('') : '') +
+          '<span class="qpr-impdh">Paste a picture here (⌘V) or drop it here, or <label class="qpr-lk" for="qpr-impfile">choose a file</label><input type="file" id="qpr-impfile" accept="image/*" multiple hidden></span></div>' +
+        '<div class="qpr-impact">' + (I.busy ? '<span class="qpr-impbusy"><span class="qpr-prog"><i></i></span> Reading and matching towns to the footprint…</span>'
+          : '<button type="button" class="qpf-btn" data-imprun>Read and propose</button><a class="qpr-lk" data-impcx>Cancel</a>') + '</div></div>';
+    }
+    if (I.res && !I.open) h += '<div class="qpr-impres"><b>Proposed:</b> ' + esc(I.res) + (I.note ? ' <span class="m">' + esc(I.note) + '</span>' : '') + ' <a class="qpr-lk" data-impclr>Dismiss</a></div>';
+    if (I.out && I.out.length && !I.open) {
+      var by = {}; I.out.forEach(function (o) { var t = String(o.title || 'Unnamed'); (by[t] = by[t] || []).push(String(o.town || '')); });
+      h += '<div class="qpr-impout"><b>Not in the footprint (' + I.out.length + (I.out.length === 1 ? ' town' : ' towns') + '):</b> ' +
+        Object.keys(by).map(function (t) { return '<span class="qpr-impot"><i>' + esc(t) + ':</i> ' + by[t].map(esc).join(', ') + '</span>'; }).join(' ') +
+        ' <a class="qpr-lk" data-gotogroup="' + esc(G.id) + '">Add their zips in Groups</a></div>';
+    }
+    return h + '</div>';
+  }
+  function impAddFiles(files) {
+    Array.prototype.forEach.call(files || [], function (f) {
+      if (!/^image\//.test(f.type)) return;
+      var r = new FileReader(); r.onload = function () {
+        var img = new Image(); img.onload = function () {
+          var sc = Math.min(1, 1800 / Math.max(img.width, img.height)), c = document.createElement('canvas');   // HC-P-QPR2-x
+          c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          S.imp.imgs.push({ mime: 'image/jpeg', base64: c.toDataURL('image/jpeg', 0.88).split(',')[1] }); paintView();
+        }; img.src = r.result;
+      }; r.readAsDataURL(f);
+    });
+  }
+  function impRun(G) {
+    var I = S.imp, url = I.url.trim(), text = I.text.trim();
+    if (!url && !text && !I.imgs.length) { note('Give a web address, paste the words, or add a picture first.', true); return; }
+    if (!aiProxyReady()) return;
+    var lines = scenLines(G), srcName = url ? (function () { try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return 'web page'; } })() : (I.imgs.length ? (I.imgs.length === 1 ? 'picture' : I.imgs.length + ' pictures') : 'pasted words');
+    I.busy = true; paintView();
+    (url ? call('/vl/fetch-page', { url: url }) : Promise.resolve(null)).then(function (page) {
+      var content = I.imgs.map(function (im) { return { type: 'image', source: { type: 'base64', media_type: im.mime, data: im.base64 } }; });
+      var src = (page ? '<page url="' + page.url + '" title="' + String(page.title || '').replace(/"/g, "'") + '">\n' + page.text + '\n</page>\n' : '') + (text ? '<pasted>\n' + text.slice(0, 30000) + '\n</pasted>\n' : '');
+      content.push({ type: 'text', text: impPrompt(lines, src, I.imgs.length) });
+      return fetch(window.TA_CONFIG.anthropicProxy, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: IMP_MODEL, max_tokens: 8000, system: IMP_SYSTEM, messages: [{ role: 'user', content: content }] }) })
+        .then(function (res) { return res.text().then(function (t) {
+          var data; try { data = JSON.parse(t); } catch (e) { throw new Error('the AI did not answer in JSON (HTTP ' + res.status + ')'); }
+          if (!res.ok) throw new Error((data && data.error && (data.error.message || data.error)) || ('the AI answered HTTP ' + res.status));
+          var raw = ((data.content || []).filter(function (b) { return b.type === 'text'; })[0] || {}).text || '', a = raw.indexOf('{'), b = raw.lastIndexOf('}');
+          if (a < 0 || b < a) throw new Error('the AI gave no list of titles');
+          var j; try { j = JSON.parse(raw.slice(a, b + 1)); } catch (e) { throw new Error('the AI\'s list could not be read' + (data.stop_reason === 'max_tokens' ? ' (it ran out of room: try fewer titles at a time)' : '')); }
+          return j;
+        }); });
+    }).then(function (j) {
+      var seen = {}, titles = (Array.isArray(j.titles) ? j.titles : []).filter(function (t) { var n = String(t && t.name || '').trim(); if (!n || seen[n.toLowerCase()]) return false; seen[n.toLowerCase()] = 1; return true; });
+      if (!titles.length) throw new Error('no print titles were found in what you gave');
+      var d = { newsletters: titles.map(function (t) { return { id: nlId(), name: String(t.name).trim().slice(0, 80) }; }), assign: {} };
+      titles.forEach(function (t, ti) { (Array.isArray(t.lines) ? t.lines : []).forEach(function (i) { var L = lines[+i]; if (L) asgSet(d, L.key, asg(d, L.key).concat([d.newsletters[ti].id])); }); });
+      var k = scAddNew('Imported · ' + srcName, d); S.scView[k] = 'list'; S.scRen = '';
+      var T = scenTotals(lines, d);
+      I.open = false; I.imgs = []; I.url = ''; I.text = ''; I.out = Array.isArray(j.outside) ? j.outside.slice(0, 200) : []; I.note = String(j.note || '').slice(0, 300);
+      I.res = titles.length + (titles.length === 1 ? ' print title' : ' print titles') + ', ' + (lines.length - T.none.lines) + ' of ' + lines.length + ' lines placed' + (T.shared.lines ? ', ' + T.shared.lines + ' shared' : '') + '. Review the new scenario below, then Save scenario.';
+      note('Proposed a scenario from ' + esc(srcName) + '. It is not saved yet.');
+    }).catch(function (e) { note('Nothing was proposed: ' + esc((e && e.message) || e) + '.', true); })
+      .then(function () { I.busy = false; paintView(); });
   }
 
   function scenSection(G) {                                                // v1.0.16: step 2 on a prospect's page
     S.scGroup = G.id;
     var lines = scenLines(G), keys = scKeys();
-    var html = '<div class="qpr-schd"><b>2</b><span class="qpr-step1t">Scenarios</span><span class="qpf-lab">' + (keys.length ? 'Ways of splitting the footprint into newsletters. Open a row to tick lines in or out.' : 'None yet. Add one to split the footprint into newsletters.') + '</span><span class="sp"></span>' +
+    var html = impBand(G) + '<div class="qpr-schd"><b>2</b><span class="qpr-step1t">Scenarios</span><span class="qpf-lab">' + (keys.length ? 'Ways of splitting the footprint into newsletters. Open a row to tick lines in or out.' : 'None yet. Add one to split the footprint into newsletters.') + '</span><span class="sp"></span>' +
       (keys.length > 1 ? '<a class="qpr-lk" data-sc-all="1">Open all</a><a class="qpr-lk" data-sc-all="0">Close all</a>' : '') + '</div>';
     html += keys.map(function (k, i) { return scCard(k, G, lines, i); }).join('');
     html += '<div class="qpr-scnew"><button type="button" class="qpf-btn ghost" data-sc-new>+ New scenario</button><span class="qpf-lab">Adds a new scenario below. The ones above stay as they are.</span></div>';
@@ -1151,7 +1308,7 @@
   }
   function closeNlMenus(keep) { if (S.el) S.el.querySelectorAll('.qpr-nlmenu').forEach(function (m) { if (m !== keep) m.remove(); }); }
   function openNlMenu(btn) {                                                                          // v1.0.30
-    var th = btn.closest('th'), old = th.querySelector('.qpr-nlmenu'); closeNlMenus(); if (old) return;
+    var th = btn.closest('th') || btn.closest('.qpr-nlchip'), old = th.querySelector('.qpr-nlmenu'); closeNlMenus(); if (old) return;
     var k = btn.getAttribute('data-sc'), nlid = btn.getAttribute('data-nlpick'), w = scWork(k); if (!w) return;
     var s0 = scenById(k), G = groupById((s0 && s0.groupId) || w.groupId || S.scGroup), names = scTitleNames(G);
     var used = {}; w.data.newsletters.forEach(function (n) { if (n.id !== nlid) used[String(n.name).trim().toLowerCase()] = 1; });
@@ -1166,10 +1323,23 @@
   function scenariosClick(t) {
     var cell = t.closest('[data-cell]'); if (cell) {
       var w = scWork(cell.getAttribute('data-sc')), ck = cell.getAttribute('data-cell'), to = cell.getAttribute('data-to');
-      if (w.data.assign[ck] === to) delete w.data.assign[ck]; else w.data.assign[ck] = to;
+      asgToggle(w.data, ck, to);                                                                    // v1.0.32: add or remove, never move
       paintView(); return true;
     }
     var np = t.closest('[data-nlpick]'); if (np) { openNlMenu(np); return true; }                    // v1.0.30
+    var sv = t.closest('[data-scview]'); if (sv) { var pv = sv.getAttribute('data-scview').split('|'); S.scView[pv[0]] = pv[1]; paintView(); return true; }   // v1.0.32
+    var ab = t.closest('[data-asg]'); if (ab) { openAsgMenu(ab); return true; }
+    var at = t.closest('[data-asgt]'), ac = !at && t.closest('[data-asgclr]'); if (at || ac) {
+      var am = (at || ac).closest('.qpr-nlmenu'), ak = am.getAttribute('data-sc'), akey = am.getAttribute('data-key'), aw = scWork(ak); if (!aw) return true;
+      if (at) asgToggle(aw.data, akey, at.getAttribute('data-asgt')); else asgSet(aw.data, akey, []);
+      paintView(); if (at) { var nb = S.el.querySelector('[data-asg="' + akey.replace(/"/g, '\\"') + '"][data-sc="' + ak + '"]'); if (nb) openAsgMenu(nb); }
+      return true;
+    }
+    if (t.closest('[data-impopen]')) { S.imp.open = true; S.imp.res = null; paintView(); focusSoon('qpr-impurl'); return true; }
+    if (t.closest('[data-impcx]')) { S.imp.open = false; S.imp.imgs = []; S.imp.url = ''; S.imp.text = ''; paintView(); return true; }
+    if (t.closest('[data-impclr]')) { S.imp.res = null; S.imp.out = []; S.imp.note = ''; paintView(); return true; }
+    var ix = t.closest('[data-impx]'); if (ix) { S.imp.imgs.splice(+ix.getAttribute('data-impx'), 1); paintView(); return true; }
+    if (t.closest('[data-imprun]')) { var IG = groupById(S.scGroup); if (IG) impRun(IG); return true; }
     var ns = t.closest('[data-nlset]'); if (ns) {                                                    // v1.0.31
       var mm = ns.closest('.qpr-nlmenu'), wk = scWork(mm.getAttribute('data-sc')), nid = mm.getAttribute('data-nl'), val = ns.getAttribute('data-nlset');
       closeNlMenus(); if (wk) wk.data.newsletters.forEach(function (n) { if (n.id === nid) n.name = val; }); paintView(); return true;
@@ -1192,7 +1362,7 @@
     var nx = t.closest('[data-nl-x]'); if (nx) {
       var wx = scWork(nx.getAttribute('data-sc')), id = nx.getAttribute('data-nl-x');
       wx.data.newsletters = wx.data.newsletters.filter(function (x) { return x.id !== id; });
-      Object.keys(wx.data.assign).forEach(function (k2) { if (wx.data.assign[k2] === id) delete wx.data.assign[k2]; });
+      Object.keys(wx.data.assign).forEach(function (k2) { asgSet(wx.data, k2, asg(wx.data, k2).filter(function (x) { return x !== id; })); });
       paintView(); return true;
     }
     var cx = t.closest('[data-sc-cx]'); if (cx) {
@@ -1420,7 +1590,7 @@
 
   function onClick(e) {
     var t = e.target;
-    if (!t.closest('.qpr-nlmenu') && !t.closest('[data-nlpick]')) closeNlMenus();                   // v1.0.30
+    if (!t.closest('.qpr-nlmenu') && !t.closest('[data-nlpick]') && !t.closest('[data-asg]')) closeNlMenus();   // v1.0.30, v1.0.32
     var sub = t.closest('[data-sub]'); if (sub) { S.note = ''; showSub(sub.getAttribute('data-sub')); return; }
     var go = t.closest('[data-sub-go]'); if (go) { S.note = ''; showSub(go.getAttribute('data-sub-go')); paintStatus(); return; }
     var act = t.closest('[data-act]');
@@ -1484,6 +1654,7 @@
   function onChange(e) {
     var t = e.target;
     if (t.id === 'qpr-flist') { switchList(t.value); drawFind(); return; }
+    if (t.id === 'qpr-impfile') { impAddFiles(t.files); t.value = ''; return; }                       // v1.0.32
     if (t.hasAttribute && t.hasAttribute('data-pick')) { togglePick(t.getAttribute('data-pick'), t.checked); t.closest('tr').classList.toggle('qpr-picked', t.checked); drawPick(); return; }
     if (t.id === 'qpr-padd') { t.classList.toggle('set', !!t.value); $('qpr-paddgo').disabled = !t.value; return; }
     var tgs = t.getAttribute && t.getAttribute('data-tg');                                             // v1.0.11: stage a title's group
@@ -1509,6 +1680,8 @@
       S.gNoteDraft = e.target.value; var Gx = groupById(S.gNote);
       e.target.classList.toggle('set', !Gx || S.gNoteDraft !== (Gx.note || '')); return;
     }
+    if (e.target.id === 'qpr-impurl') { S.imp.url = e.target.value; e.target.classList.toggle('set', !!e.target.value.trim()); return; }   // v1.0.32
+    if (e.target.id === 'qpr-imptxt') { S.imp.text = e.target.value; e.target.classList.toggle('set', !!e.target.value.trim()); return; }
     var tg0 = e.target, nlid = tg0.getAttribute && tg0.getAttribute('data-nl'), snk = tg0.getAttribute && tg0.getAttribute('data-scname');   // v1.0.13
     if (nlid || snk) {
       var k = snk || tg0.getAttribute('data-sc'), w = scWork(k), sv0 = scenById(k); if (!w) return;

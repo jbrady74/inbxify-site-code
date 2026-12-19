@@ -1,4 +1,5 @@
-/* quill-prospecting-v1.0.34.css
+/* quill-prospecting-v1.0.35.css
+   v1.0.35 (19 Dec 2026): Import print titles band; shared lines (amber); the scenario List view (chips + one Print titles column).
    v1.0.34 (19 Dec 2026): one button per newsletter column showing the full name (wraps, never cut off); one menu.
    v1.0.33 (19 Dec 2026): a scenario's column-heading row (Town, Zip, Post-hygiene, the newsletter names) stays at the top of
      the window while the rows scroll under it (Jeff: "freeze at top of page and scroll behind it").
@@ -559,3 +560,76 @@
 /* v1.0.34: the scenario's summary tiles show the whole newsletter name too (wraps, no "…") */
 .qpr .qpr-tile{flex:0 0 170px;width:170px}
 .qpr .qpr-tile .l{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3}
+
+/* v1.0.35: import band */
+.qpr .qpr-impb{border:1px solid var(--ps-rule);background:var(--ps-paper);margin:0 0 16px;padding:12px 16px}
+.qpr .qpr-impb.op{border:2px solid var(--ps-blue)}
+.qpr .qpr-imph{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.qpr .qpr-impt{font:600 12px var(--ps-caps);letter-spacing:1.2px;text-transform:uppercase;color:var(--ps-ink)}
+.qpr .qpr-imph .qpf-lab{flex:1;min-width:280px}
+.qpr .qpr-impf{display:grid;grid-template-columns:150px 1fr;gap:10px 14px;align-items:start;margin-top:12px}
+.qpr .qpr-impl{font:600 11px var(--ps-caps);letter-spacing:1px;text-transform:uppercase;color:var(--ps-muted);padding-top:8px}
+.qpr .qpr-impurl{width:100%;box-sizing:border-box}
+.qpr .qpr-imptxt{width:100%;box-sizing:border-box;min-height:84px}
+.qpr .qpr-impdrop{display:flex;flex-wrap:wrap;align-items:center;gap:10px;min-height:64px;padding:10px;border:1px dashed var(--ps-rule);background:#fff}
+.qpr .qpr-impdh{font-size:12px;color:var(--ps-ink-2)}
+.qpr .qpr-impdh .qpr-lk{cursor:pointer}
+.qpr .qpr-impimg{position:relative;display:inline-block;height:64px}
+.qpr .qpr-impimg img{height:64px;width:auto;border:1px solid var(--ps-rule)}
+.qpr .qpr-impimg button{position:absolute;top:-8px;right:-8px;width:20px;height:20px;border-radius:50%!important;border:0;background:var(--ps-ink);color:#fff;font-size:13px;line-height:20px;padding:0;cursor:pointer}
+.qpr .qpr-impact{grid-column:2;display:flex;align-items:center;gap:14px}
+.qpr .qpr-impbusy{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--ps-ink-2)}
+.qpr .qpr-impbusy .qpr-prog{margin:0}
+.qpr .qpr-impbusy .qpr-prog i{display:block;height:100%;width:40%;background:var(--ps-blue);animation:qprImp 1.2s ease-in-out infinite}
+@keyframes qprImp{0%{transform:translateX(-100%)}100%{transform:translateX(260%)}}
+.qpr .qpr-impres,.qpr .qpr-impout{margin-top:10px;font-size:13px;line-height:1.5;color:var(--ps-ink)}
+.qpr .qpr-impres .m{color:var(--ps-ink-2)}
+.qpr .qpr-impout{padding:8px 10px;background:#FBF3E4;border-left:3px solid #D9A441}
+.qpr .qpr-impot{margin-right:10px}
+.qpr .qpr-impot i{font-style:normal;font-weight:600}
+/* v1.0.35: shared lines */
+.qpr table.qpr-sct tr.qpr-shr td:first-child{box-shadow:inset 3px 0 0 #D9A441}
+.qpr table.qpr-sct tr.qpr-shr td{background:#FDF8EE}
+.qpr .qpr-tile.shared .v{color:#9A6A12}
+.qpr .qpr-scvbar{display:flex;align-items:center;gap:14px;padding:8px 16px;border-bottom:1px solid var(--ps-rule-soft);font-size:12px}
+.qpr .qpr-scvl{font:600 10px var(--ps-caps);letter-spacing:1px;text-transform:uppercase;color:var(--ps-muted)}
+.qpr a.qpr-scv{font:600 12px var(--ps-sans)!important;color:var(--ps-blue)!important;cursor:pointer;text-decoration:none}
+.qpr a.qpr-scv.on{color:var(--ps-ink)!important;border-bottom:2px solid var(--ix-here,#F48164);padding-bottom:2px}
+.qpr .qpr-shnote{display:flex;align-items:center;gap:6px;color:#7A5410}
+.qpr .qpr-shnote i{width:10px;height:10px;background:#D9A441;display:inline-block}
+/* v1.0.35: List view */
+.qpr .qpr-nlchips{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px;border-bottom:1px solid var(--ps-rule)}
+.qpr .qpr-nlchip{position:relative;width:200px;display:flex;flex-direction:column;gap:4px}
+.qpr .qpr-nlchip.add{justify-content:flex-start}
+.qpr .qpr-nlchip.add .qpf-btn{height:40px}
+.qpr .qpr-nlct{font-size:11px;color:var(--ps-ink-2);text-align:center}
+.qpr .qpr-nlchip .qpr-nlmenu{top:44px}
+.qpr table.qpr-sclist{width:100%}
+.qpr table.qpr-sclist td{height:34px}
+.qpr table.qpr-sct .qpr-sct-asg{width:auto}
+.qpr table.qpr-sct td.qpr-asgc{position:relative;padding:3px 8px;white-space:normal}
+.qpr table.qpr-sct td.qpr-asgc.ch{box-shadow:inset 0 0 0 2px var(--ix-changed-border,#C4A35A)}
+.qpr .qpr-asg{position:relative;display:flex;flex-wrap:wrap;gap:4px;align-items:center;width:100%;min-height:28px;padding:2px 24px 2px 4px;border:1px solid transparent;border-radius:2px!important;background:none;cursor:pointer;text-align:left}
+.qpr .qpr-asg:hover{border-color:var(--ps-rule);background:#fff}
+.qpr .qpr-asg .car{position:absolute;right:9px;top:50%;width:6px;height:6px;margin-top:-5px;border-right:1.5px solid var(--ps-muted);border-bottom:1.5px solid var(--ps-muted);transform:rotate(45deg)}
+.qpr .qpr-tpill{flex:0 0 auto;display:inline-block;max-width:100%;padding:3px 9px;border-radius:10px;background:#EEF0FA;color:var(--ps-ink);font:600 11px/1.3 var(--ps-sans);white-space:nowrap;overflow-wrap:anywhere}
+.qpr .qpr-tpill.none{background:none;color:var(--ps-muted);font-weight:500;padding-left:0}
+.qpr tr.qpr-shr .qpr-tpill{background:#F6E7C6}
+.qpr .qpr-asgmenu{left:8px;right:auto;transform:none;top:calc(100% - 2px);width:280px;max-height:360px;overflow-y:auto}
+.qpr .qpr-asgmenu .qpr-asgt{display:flex;align-items:center;gap:10px}
+.qpr .qpr-asgmenu .qpr-asgt i{flex:0 0 14px;height:14px;border:1.5px solid var(--ps-muted);border-radius:2px;box-sizing:border-box}
+.qpr .qpr-asgmenu .qpr-asgt.on i{background:var(--ps-ink);border-color:var(--ps-ink);box-shadow:inset 0 0 0 2px #fff}
+/* v1.0.35: many newsletters — header tiles wrap rather than run off */
+.qpr .qpr-tiles{flex-wrap:wrap}
+/* v1.0.35: the Columns view always fits inside its card (no spill to the right): fixed layout; Town, Zip and
+   Post-hygiene keep their widths, the newsletter columns share what is left. More than 4 newsletters opens in List. */
+.qpr table.qpr-sct{width:100%;table-layout:fixed}
+.qpr table.qpr-sct .qpr-sct-town{width:180px;min-width:0}
+.qpr table.qpr-sct .qpr-sct-zip{width:130px;min-width:0}
+.qpr table.qpr-sct .qpr-sct-av{width:120px;min-width:0}
+.qpr table.qpr-sct th.qpr-sct-nl{width:auto;min-width:0}
+.qpr table.qpr-sct .qpr-sct-add{width:150px;min-width:0}
+.qpr table.qpr-sct td{overflow:hidden;text-overflow:ellipsis}
+.qpr table.qpr-sct td.qpr-asgc,.qpr table.qpr-sct td.qpr-cell{overflow:visible}
+.qpr table.qpr-sclist .qpr-sct-asg{width:auto}
+.qpr .qpr-scwrap{max-width:100%}
