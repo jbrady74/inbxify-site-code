@@ -1,4 +1,6 @@
-/* quill-prospecting-v1.0.35.css
+/* quill-prospecting-v1.0.37.css
+   v1.0.37 (19 Dec 2026): Footprint / Print titles / Scenarios tabs — print coverage card, copy banner, footprint lines table.
+   v1.0.36 (19 Dec 2026): scenario tiles — the numbers line up whether a name takes one line or two (every label box is two lines tall).
    v1.0.35 (19 Dec 2026): Import print titles band; shared lines (amber); the scenario List view (chips + one Print titles column).
    v1.0.34 (19 Dec 2026): one button per newsletter column showing the full name (wraps, never cut off); one menu.
    v1.0.33 (19 Dec 2026): a scenario's column-heading row (Town, Zip, Post-hygiene, the newsletter names) stays at the top of
@@ -633,3 +635,22 @@
 .qpr table.qpr-sct td.qpr-asgc,.qpr table.qpr-sct td.qpr-cell{overflow:visible}
 .qpr table.qpr-sclist .qpr-sct-asg{width:auto}
 .qpr .qpr-scwrap{max-width:100%}
+
+/* v1.0.36: tile numbers align. Every tile is top-aligned and its label always takes two lines of height, so the number
+   starts at the same place in every tile; a name longer than two lines ends in "…" (full name on hover). */
+.qpr .qpr-tile{justify-content:flex-start;padding-top:16px}
+.qpr .qpr-tile .l{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;line-height:13px;height:26px;white-space:normal}
+
+/* v1.0.37: print coverage */
+.qpr .qpr-covh{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--ps-rule)}
+.qpr .qpr-covht{font:600 12px var(--ps-caps);letter-spacing:1.2px;text-transform:uppercase;color:var(--ps-ink)}
+.qpr .qpr-covh .qpf-lab{flex:1;min-width:280px}
+.qpr .qpr-covh .qpr-scact{display:flex;align-items:center;gap:14px}
+.qpr .qpr-covcopy{display:flex;align-items:center;gap:14px;margin:0 0 16px;padding:10px 14px;background:#FBF3E4;border-left:3px solid #D9A441;font-size:13px}
+.qpr .qpr-covcopy span{flex:1}
+.qpr .qpr-covren{width:100%;box-sizing:border-box;height:40px}
+.qpr .qpr-covrenact{display:flex;align-items:center;gap:12px;margin-top:4px}
+.qpr .qpr-nlchip.add .qpr-covren{height:40px}
+.qpr .qpr-fptbl{margin-top:16px;border:1px solid var(--ps-rule);background:var(--ps-paper)}
+.qpr .qpr-step1 .qpr-step1t{margin-right:6px}
+.qpr .qpr-imph .qpf-lab,.qpr .qpr-covh .qpf-lab{white-space:normal}
