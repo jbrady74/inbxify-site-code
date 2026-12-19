@@ -1,4 +1,9 @@
-// quill-prospecting-v1.0.30.js
+// quill-prospecting-v1.0.31.js
+// v1.0.31 (19 Dec 2026): ONE CONTROL PER NEWSLETTER COLUMN, FULL NAME SHOWN. Jeff: "I want to see the full name of the
+//   Print Title. no overflow visible. this is a crappy UX". The typed box, the separate ▾ and the × are replaced by one
+//   button that shows the whole name (it wraps onto a second or third line, never cut off) with a caret. Clicking it
+//   opens one menu: the prospect's print titles (pick one), "Type a name" (opens a wrapping box on the spot: Enter or
+//   click away keeps it, Esc puts it back), and "Remove this newsletter". A changed name gets the gold border.
 // v1.0.30 (19 Dec 2026): PICK A NEWSLETTER NAME FROM THE TITLES. Jeff: "I'd like the Newsletter selector to provide a
 //   drop-down of Titles if they exist on the page as well as a typed in one". Each newsletter column head in a scenario
 //   keeps its typed name box and gains a ▾ when titles exist: it lists the titles of every prospect whose footprint is
@@ -1111,9 +1116,10 @@
     var nls = D.newsletters, tnames = scTitleNames(G);                                                // v1.0.30
     var th = '<tr><th class="qpr-sct-town">Town</th><th class="qpr-sct-zip">Zip · routes</th><th class="n qpr-sct-av">Post-hygiene</th>' +
       nls.map(function (n) { var sn = saved.newsletters.filter(function (x) { return x.id === n.id; })[0], ch = !sn || sn.name !== n.name;
-        return '<th class="qpr-sct-nl"><input class="qpr-nlname' + (ch ? ' set' : '') + '" data-sc="' + esc(k) + '" data-nl="' + esc(n.id) + '" value="' + esc(n.name) + '" aria-label="Newsletter name">' +
-          (tnames.length ? '<button type="button" class="qpr-nlpick" data-sc="' + esc(k) + '" data-nlpick="' + esc(n.id) + '" title="Pick one of the prospect’s print titles" aria-label="Pick a print title">▾</button>' : '') +
-          '<button type="button" class="qpr-nlx" data-sc="' + esc(k) + '" data-nl-x="' + esc(n.id) + '" title="Remove this newsletter">×</button></th>'; }).join('') +
+        if (S.nlEdit === k + '|' + n.id)                                                                // v1.0.31: typing a name
+          return '<th class="qpr-sct-nl"><textarea class="qpr-nlname qpr-nlta' + (ch ? ' set' : '') + '" rows="2" maxlength="120" data-sc="' + esc(k) + '" data-nl="' + esc(n.id) + '" aria-label="Newsletter name">' + esc(n.name) + '</textarea></th>';
+        return '<th class="qpr-sct-nl"><button type="button" class="qpr-nlhead' + (ch ? ' set' : '') + '" data-sc="' + esc(k) + '" data-nlpick="' + esc(n.id) + '" aria-label="Newsletter ' + esc(n.name) + ': change or remove">' +
+          '<span class="t">' + esc(n.name || 'Unnamed') + '</span><i class="car"></i></button></th>'; }).join('') +
       '<th class="qpr-sct-add"><button type="button" class="qpf-btn ghost" data-nl-add="' + esc(k) + '">+ Newsletter</button></th></tr>';
     var body = lines.map(function (L) {
       var cur = D.assign[L.key] || '', was = saved.assign[L.key] || '';
@@ -1150,8 +1156,10 @@
     var s0 = scenById(k), G = groupById((s0 && s0.groupId) || w.groupId || S.scGroup), names = scTitleNames(G);
     var used = {}; w.data.newsletters.forEach(function (n) { if (n.id !== nlid) used[String(n.name).trim().toLowerCase()] = 1; });
     var m = document.createElement('div'); m.className = 'qpr-menu qpr-nlmenu';
-    m.innerHTML = '<div class="qpr-nlmh">Print titles</div>' + names.map(function (nm) { var u = used[nm.toLowerCase()];
-      return '<button type="button" data-nlset="' + esc(nm) + '"' + (u ? ' class="u"' : '') + '>' + esc(nm) + (u ? ' <i>in use</i>' : '') + '</button>'; }).join('');
+    m.innerHTML = (names.length ? '<div class="qpr-nlmh">Print titles</div>' + names.map(function (nm) { var u = used[nm.toLowerCase()];
+      return '<button type="button" data-nlset="' + esc(nm) + '"' + (u ? ' class="u"' : '') + '>' + esc(nm) + (u ? ' <i>in use</i>' : '') + '</button>'; }).join('') + '<div class="qpr-nlsep"></div>' : '') +
+      '<button type="button" data-nltype="' + esc(nlid) + '" data-sc="' + esc(k) + '">Type a name</button>' +
+      '<button type="button" class="red" data-nl-x="' + esc(nlid) + '" data-sc="' + esc(k) + '">Remove this newsletter</button>';
     m.setAttribute('data-sc', k); m.setAttribute('data-nl', nlid); th.appendChild(m);
   }
   function scFocusName(k) { focusSoon('qpr-scn-' + k); }
@@ -1162,10 +1170,23 @@
       paintView(); return true;
     }
     var np = t.closest('[data-nlpick]'); if (np) { openNlMenu(np); return true; }                    // v1.0.30
-    var ns = t.closest('[data-nlset]'); if (ns) {
-      var mm = ns.closest('.qpr-nlmenu'), inp = mm.parentNode.querySelector('input.qpr-nlname');
-      inp.value = ns.getAttribute('data-nlset'); closeNlMenus();
-      inp.dispatchEvent(new Event('input', { bubbles: true })); inp.focus(); return true;
+    var ns = t.closest('[data-nlset]'); if (ns) {                                                    // v1.0.31
+      var mm = ns.closest('.qpr-nlmenu'), wk = scWork(mm.getAttribute('data-sc')), nid = mm.getAttribute('data-nl'), val = ns.getAttribute('data-nlset');
+      closeNlMenus(); if (wk) wk.data.newsletters.forEach(function (n) { if (n.id === nid) n.name = val; }); paintView(); return true;
+    }
+    var nty = t.closest('[data-nltype]'); if (nty) {                                                 // v1.0.31
+      var tk = nty.getAttribute('data-sc'), tid = nty.getAttribute('data-nltype'), tw = scWork(tk); closeNlMenus(); if (!tw) return true;
+      var before = (tw.data.newsletters.filter(function (n) { return n.id === tid; })[0] || {}).name || '';
+      S.nlEdit = tk + '|' + tid; paintView();
+      var ta = S.el.querySelector('textarea.qpr-nlta'); if (!ta) return true;
+      ta.focus(); ta.select();
+      var done = false, finish = function (undo) { if (done) return; done = true;
+        if (undo) tw.data.newsletters.forEach(function (n) { if (n.id === tid) n.name = before; });
+        else tw.data.newsletters.forEach(function (n) { if (n.id === tid && !String(n.name).trim()) n.name = before; });
+        S.nlEdit = ''; setTimeout(paintView, 120); };
+      ta.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); finish(false); } if (e.key === 'Escape') finish(true); });
+      ta.addEventListener('blur', function () { finish(false); });
+      return true;
     }
     var na = t.closest('[data-nl-add]'); if (na) { var wa = scWork(na.getAttribute('data-nl-add')); wa.data.newsletters.push({ id: nlId(), name: 'Newsletter ' + (wa.data.newsletters.length + 1) }); paintView(); return true; }
     var nx = t.closest('[data-nl-x]'); if (nx) {
