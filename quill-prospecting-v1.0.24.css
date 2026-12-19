@@ -1,4 +1,6 @@
-/* quill-prospecting-v1.0.23.css
+/* quill-prospecting-v1.0.24.css
+   v1.0.24 (19 Dec 2026): the prospect page header — breadcrumb line, name line with ⋯ at the right, facts line,
+   quiet note block (left rule, 760 px).
    v1.0.23 (19 Dec 2026): the prospect note under the page heading (same look as a group note, in a white band).
    v1.0.22 (19 Dec 2026): group notes — grey first line under the group name, the Note block in an open group
    (label 60 px, box 560 x 72 px, gold when changed), the note on the Footprint step.
@@ -15,7 +17,7 @@
    zips and actual), a muted Not placed tile, ⋯ and chevron; the summary table is gone. qpr-b for bold cells.
    v1.0.15 (8 Dec 2026): Scenarios as stacked blocks (header with name, summary, Save/Discard, ⋯, chevron at the far
    right; gold border on a block with changes); the fixed save bar removed; Prospects rows paint hover/open on the row.
-   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups, Scenarios, Prospects). Companion to quill-prospecting-v1.0.21.js.
+   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups, Scenarios, Prospects). Companion to quill-prospecting-v1.0.22.js.
    v1.0.14 (8 Dec 2026): Scenarios — step bands, the tick table (town 200 px, zip 150 px, avails 120 px, each newsletter
    170 px, + Newsletter 140 px; scrolls sideways past the page width), 18 px round ticks, gold changed cells and names,
    totals rows, the fixed save bar (bottom right), the comparison table.
@@ -365,3 +367,28 @@
 /* v1.0.23: prospect note */
 .qpr .qpr-pnote{background:var(--ps-paper);border:1px solid var(--ps-rule);padding:12px 16px;margin:-4px 0 20px}
 .qpr .qpr-pnote.empty{padding:10px 16px}
+
+/* v1.0.24: prospect page header */
+.qpr .qpr-crumb{margin:16px 0 6px;font:600 11px var(--ps-caps);letter-spacing:1px;text-transform:uppercase;color:var(--ps-muted)}
+.qpr .qpr-crumb a{color:var(--ps-blue);cursor:pointer;text-decoration:none}
+.qpr .qpr-crumb a:hover{text-decoration:underline}
+.qpr .qpr-crumb span{margin:0 8px;color:var(--ps-rule)}
+.qpr .qpr-phead{display:flex;align-items:center;gap:16px;min-height:44px}
+.qpr .qpr-phead h2{flex:1;min-width:0;margin:0;font:600 30px/1.15 var(--ps-serif,Georgia,serif);color:var(--ps-ink)}
+.qpr .qpr-phead .qpr-mwrap{margin-left:auto}
+.qpr .qpr-phead .qpr-mwrap .qpr-menu{left:auto;right:0}
+.qpr .qpr-pedit{flex:1;display:flex;align-items:center;gap:12px}
+.qpr .qpr-pedit .qpr-fin{width:300px;height:36px}
+.qpr .qpr-pedit #qpr-peweb{width:280px}
+.qpr .qpr-pedit .qpf-btn{width:90px}
+.qpr .qpr-pfacts{display:flex;align-items:center;flex-wrap:wrap;margin:6px 0 20px;font-size:13px;color:var(--ps-ink-2)}
+.qpr .qpr-pfacts .dot,.qpr .qpr-pnl .dot{margin:0 10px;color:var(--ps-muted)}
+.qpr .qpr-pfacts b{color:var(--ps-ink)}
+.qpr .qpr-site{color:var(--ps-ink-2);text-decoration:underline;text-decoration-color:var(--ps-rule);text-underline-offset:3px}
+.qpr .qpr-site:hover{color:var(--ps-ink)}
+.qpr .qpr-pnote,.qpr .qpr-pnote.empty{background:none;border:0;border-left:3px solid var(--ps-rule);margin:-6px 0 24px;padding:2px 0 2px 14px;max-width:760px;display:block}
+.qpr .qpr-pnl{display:flex;align-items:center;font:600 11px var(--ps-caps);letter-spacing:1px;text-transform:uppercase;color:var(--ps-muted);margin-bottom:4px}
+.qpr .qpr-pnl .qpr-lk{font:400 12px var(--ps-sans);letter-spacing:0;text-transform:none}
+.qpr .qpr-pntx{font-size:14px;line-height:1.5;color:var(--ps-ink);white-space:pre-wrap}
+.qpr .qpr-pnote.ed .qpr-gnta{width:100%;max-width:760px;height:88px;flex:none}
+.qpr .qpr-pnote.ed .qpr-gnact{display:flex;margin-top:10px}

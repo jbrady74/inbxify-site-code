@@ -1,4 +1,16 @@
-// quill-prospecting-v1.0.21.js
+// quill-prospecting-v1.0.22.js
+// v1.0.22 (19 Dec 2026): THE PROSPECT PAGE HEADER, REDONE.
+//   Jeff, 19 Dec: "Improve this design - it is a bad UX. for one - the breadcrumb should not push the NAME to the right!"
+//   · Breadcrumb on its own small line: "Prospects / <name>" ("Prospects" goes back to the list).
+//   · The name on its own line at the left edge; ⋯ at the right (Edit name and website, Add/Edit note, Delete
+//     publisher). Edit name and website opens two fields in place, with Save and Cancel.
+//   · One facts line under the name: website (opens in a new tab, shown without https:// and the end slash), the
+//     footprint's post-hygiene, scenarios, titles; "+ Add a note" when there is no note.
+//   · The note: a quiet block under the facts (thin rule on its left, text up to 760 px wide), "NOTE · Edit note"
+//     above the text. Editing gives the box under the label, Save and Cancel under it.
+//   · Footprint step: the group's note no longer squeezes into that line (it stays on Groups); the line reads
+//     "<post-hygiene> post-hygiene · <pre> pre-hygiene · Change zips in Groups".
+//
 // v1.0.21 (19 Dec 2026): A NOTE ON EACH PROSPECT (publisher), as well as on each group.
 //   Jeff, 19 Dec, on the Prospects ⋯ menu: "dont see note". Publishers already keep notes in ix-prospect (no Worker
 //   change for this part). Prospects list: the note's first line in grey under the publisher name; ⋯ has Add note /
@@ -233,7 +245,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.21.js', VERSION = '1.0.21';
+  var FILE = 'quill-prospecting-v1.0.22.js', VERSION = '1.0.22';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -746,23 +758,43 @@
         : '<tr class="qpf-sub"><td colspan="7"><a class="qpr-lk" data-t-add="' + esc(P.id) + '">+ Add title</a></td></tr>';
       return sub;
   }
-  function pubNoteBlock(P) {                                                                          // v1.0.21
+  function siteLabel(u) { return String(u || '').replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/+$/, ''); }
+  function prospectHead(P, G) {                                                                       // v1.0.22
+    var nsc = G ? S.scens.filter(function (x) { return x.groupId === G.id; }).length : 0, nt = P.titles.length;
+    var editing = S.pEdit === P.id;
+    var h = '<div class="qpr-crumb"><a data-pback>Prospects</a><span>/</span>' + esc(P.name) + '</div>';
+    h += '<div class="qpr-phead">' + (editing
+        ? '<div class="qpr-pedit">' + fin('qpr-pename', P.name, 'Publisher name') + fin('qpr-peweb', P.website, 'Website') +
+          '<button type="button" class="qpf-btn" data-pe-save="' + esc(P.id) + '">Save</button><a class="qpr-lk" data-pe-cx>Cancel</a></div>'
+        : '<h2>' + esc(P.name) + '</h2>') +
+      '<span class="qpr-mwrap"><button type="button" class="qpr-mbtn" data-menu="' + esc(P.id) + '" aria-label="More for this prospect">⋯</button>' +
+        (S.menu === P.id ? '<div class="qpr-menu"><button type="button" data-pedit="' + esc(P.id) + '">Edit name and website</button><button type="button" data-pnote="' + esc(P.id) + '">' + (P.notes ? 'Edit note' : 'Add note') + '</button><button type="button" class="red" data-del-pub="' + esc(P.id) + '">Delete publisher</button></div>' : '') +
+      '</span></div>';
+    var facts = [];
+    if (P.website) facts.push('<a class="qpr-site" href="' + esc(/^https?:/i.test(P.website) ? P.website : 'https://' + P.website) + '" target="_blank" rel="noopener">' + esc(siteLabel(P.website)) + '</a>');
+    facts.push(G ? '<b>' + fmt(G.actual) + '</b> post-hygiene in the footprint' : 'No footprint yet');
+    facts.push(nsc + (nsc === 1 ? ' scenario' : ' scenarios'));
+    facts.push(nt + (nt === 1 ? ' title' : ' titles'));
+    if (!P.notes && S.pNote !== P.id) facts.push('<a class="qpr-lk" data-pnote="' + esc(P.id) + '">+ Add a note</a>');
+    h += '<div class="qpr-pfacts">' + facts.map(function (f) { return '<span>' + f + '</span>'; }).join('<span class="dot">·</span>') + '</div>';
+    return h + pubNoteBlock(P);
+  }
+  function pubNoteBlock(P) {                                                                          // v1.0.22
     if (S.pNote === P.id) {
       var ch = S.pNoteDraft !== (P.notes || '');
-      return '<div class="qpr-gnote qpr-pnote ed"><span class="qpr-gnl">Note</span><textarea id="qpr-pnote" class="qpr-gnta' + (ch ? ' set' : '') + '" maxlength="2000" placeholder="Anything to remember about this prospect: who you spoke to, what they said, what is next.">' + esc(S.pNoteDraft) + '</textarea>' +
-        '<span class="qpr-gnact"><button type="button" class="qpf-btn" data-pnote-save="' + esc(P.id) + '">Save</button><a class="qpr-lk" data-pnote-cx>Cancel</a></span></div>';
+      return '<div class="qpr-pnote ed"><div class="qpr-pnl">Note</div><textarea id="qpr-pnote" class="qpr-gnta' + (ch ? ' set' : '') + '" maxlength="2000" placeholder="Anything to remember about this prospect: who you spoke to, what they said, what is next.">' + esc(S.pNoteDraft) + '</textarea>' +
+        '<div class="qpr-gnact"><button type="button" class="qpf-btn" data-pnote-save="' + esc(P.id) + '">Save</button><a class="qpr-lk" data-pnote-cx>Cancel</a></div></div>';
     }
-    return P.notes ? '<div class="qpr-gnote qpr-pnote"><span class="qpr-gnl">Note</span><span class="qpr-gntx">' + esc(P.notes) + '</span><a class="qpr-lk" data-pnote="' + esc(P.id) + '">Edit note</a></div>'
-                   : '<div class="qpr-gnote qpr-pnote empty"><a class="qpr-lk" data-pnote="' + esc(P.id) + '">+ Add a note</a></div>';
+    if (!P.notes) return '';
+    return '<div class="qpr-pnote"><div class="qpr-pnl">Note<span class="dot">·</span><a class="qpr-lk" data-pnote="' + esc(P.id) + '">Edit note</a></div><div class="qpr-pntx">' + esc(P.notes) + '</div></div>';
   }
   function vProspect(P) {                                                                             // v1.0.16
     var G = fpGroup(P), staged = S.fpStage !== null, sel = staged ? S.fpStage : (P.footprintId || '');
     var gopts = '<option value="">' + (sel ? 'No footprint' : 'Choose a group') + '</option>' + S.groups.map(function (g) { return '<option value="' + esc(g.id) + '"' + (g.id === sel ? ' selected' : '') + '>' + esc(g.name) + ' · ' + fmt(g.actual) + ' post-hygiene</option>'; }).join('');
-    var html = '<div class="qpr-phd"><a class="qpr-lk" data-pback>← All prospects</a><h2>' + esc(P.name) + '</h2>' + (P.website ? '<span class="qpf-lab">' + esc(P.website) + '</span>' : '') + '</div>';
-    html += pubNoteBlock(P);                                                                          // v1.0.21
+    var html = prospectHead(P, G);                                                                    // v1.0.22
     html += '<div class="qpr-step1"><b>1</b><span class="qpr-step1t">Footprint</span><select class="qpr-sel' + (staged ? ' set' : '') + '" id="qpr-fp">' + gopts + '</select>' +
       (staged ? '<button type="button" class="qpf-btn" data-fp-save>Save</button><a class="qpr-lk" data-fp-cx>Cancel</a>'
-              : '<span class="qpf-lab">' + (G ? (G.note ? '<span class="qpr-fpnote" title="' + esc(G.note) + '">Note: ' + esc(G.note.split('\n')[0]) + '</span> ' : '') + 'The publisher’s zips: <b>' + fmt(G.actual) + ' post-hygiene</b> (' + preV(G.avails, G.pre) + ' pre-hygiene). Change them in <a class="qpr-lk" data-gotogroup="' + esc(G.id) + '">Groups</a>.' : (S.groups.length ? 'Pick the group that holds this publisher’s zips, then Save.' : 'No groups yet: build one in <a class="qpr-lk" data-sub="find">Find zips</a>.')) + '</span>') + '</div>';
+              : '<span class="qpf-lab">' + (G ? '<b>' + fmt(G.actual) + '</b> post-hygiene · ' + preV(G.avails, G.pre) + ' pre-hygiene · <a class="qpr-lk" data-gotogroup="' + esc(G.id) + '">Change zips in Groups</a>' : (S.groups.length ? 'Pick the group that holds this publisher’s zips, then Save.' : 'No groups yet: build one in <a class="qpr-lk" data-sub="find">Find zips</a>.')) + '</span>') + '</div>';
     html += G && !staged ? scenSection(G) : '<div class="qpr-schd off"><b>2</b><span class="qpr-step1t">Scenarios</span><span class="qpf-lab">' + (staged ? 'Save the footprint first.' : 'Choose a footprint first.') + '</span></div>';
     var mine = G ? S.scens.filter(function (x) { return x.groupId === G.id; }) : [], mk = S.mkSc && scenById(S.mkSc);
     var mkNames = mk ? (mk.data.newsletters || []).map(function (n) { return n.name; }) : [];
