@@ -14,3 +14,4 @@ CREATE INDEX IF NOT EXISTS prospect_titles_publisher ON prospect_titles (publish
 CREATE TABLE IF NOT EXISTS scenarios (id TEXT PRIMARY KEY, name TEXT NOT NULL, group_id TEXT NOT NULL, data TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, created_by TEXT);
 CREATE TABLE IF NOT EXISTS prospect_footprints (publisher_id TEXT PRIMARY KEY, group_id TEXT NOT NULL, updated_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS prospect_title_sources (title_id TEXT PRIMARY KEY, scenario_id TEXT NOT NULL, newsletter_id TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS group_notes (group_id TEXT PRIMARY KEY, note TEXT NOT NULL, updated_at TEXT NOT NULL, updated_by TEXT);

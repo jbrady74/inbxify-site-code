@@ -1,4 +1,10 @@
-// ix-prospect-v1.0.10.js
+// ix-prospect-v1.0.11.js
+// v1.0.11 (19 Dec 2026, Quill Prospecting S2): A NOTE ON EACH GROUP.
+//   Jeff, 19 Dec: "add the ability to add a Note to the Email Grouping". New table group_notes
+//   (ix-prospect-schema-v1.0.7.sql); every group read carries note, noteAt and noteBy.
+//   · POST /vl/groups/<id>/note   { note }  (up to 2,000 characters; '' removes it) -> { group }
+//   Deleting a group removes its note.
+//
 // v1.0.10 (13 Dec 2026, Quill Prospecting S2): TITLES FROM A SCENARIO.
 //   On a prospect's page, step 3 makes the titles from a saved scenario: one title per newsletter, named after it.
 //   Such a title takes its zips and numbers from the scenario (no new group is made), so it follows the scenario
@@ -135,7 +141,7 @@
 //   HARDCODING (provisional): HC-P-QPR1-1 the allowed origin default; HC-P-QPR1-2 the 25% pre-hygiene cut default;
 //   HC-P-QPR1-3 the 2,000-rows-per-call and 20-rows-per-statement limits (D1's 100 bound values per statement).
 
-const VERSION = '1.0.10';
+const VERSION = '1.0.11';
 const MAX_ROWS_PER_CALL = 2000;   // HC-P-QPR1-3
 const ROWS_PER_STMT = 20;         // HC-P-QPR1-3 (4 values a row; D1 allows 100 per statement)
 
@@ -189,6 +195,7 @@ export default {
         if (p[3] === 'delete' && M === 'POST') return out(await deleteGroup(db, p[2]));
         if (p[3] === 'update' && M === 'POST') return out(await updateGroup(db, p[2], await body(request), who, cfg));   // v1.0.5
         if (p[3] === 'add' && M === 'POST') return out(await addToGroup(db, p[2], await body(request), cfg));   // v1.0.3
+        if (p[3] === 'note' && M === 'POST') return out(await setGroupNote(db, p[2], await body(request), who));   // v1.0.11
       }
       return out({ ok: false, error: 'Unknown route.' }, 404);
     } catch (e) {
@@ -334,11 +341,25 @@ function groupOut(r) {
   let picks = [];
   try { picks = JSON.parse(r.picks || '[]'); } catch (e) { picks = []; }
   return { id: r.id, name: r.name, listId: r.list_id, vendor: r.vendor, audience: r.audience, listDate: r.list_date, pre: !!r.pre,
-    picks, avails: r.avails || 0, actual: r.actual || 0, saved: r.saved_at, savedBy: r.saved_by || '' };
+    picks, avails: r.avails || 0, actual: r.actual || 0, saved: r.saved_at, savedBy: r.saved_by || '',
+    note: r.note || '', noteAt: r.note_at || '', noteBy: r.note_by || '' };                                    // v1.0.11
+}
+const GROUP_SQL = 'SELECT g.*, n.note AS note, n.updated_at AS note_at, n.updated_by AS note_by FROM zip_groups g LEFT JOIN group_notes n ON n.group_id = g.id';   // v1.0.11
+async function setGroupNote(db, id, b, who) {                                                                   // v1.0.11
+  if (!/^G[0-9a-z]{4,40}$/.test(id || '')) throw httpErr(400, 'That is not a group id.');
+  if (!(await db.prepare('SELECT id FROM zip_groups WHERE id = ?').bind(id).first())) throw httpErr(404, 'No such group.');
+  const note = String(b.note == null ? '' : b.note).replace(/\r\n?/g, '\n').trim();
+  if (note.length > 2000) throw httpErr(400, 'Keep the note under 2,000 characters.');
+  const now = new Date().toISOString();
+  if (note) await db.prepare('INSERT INTO group_notes (group_id, note, updated_at, updated_by) VALUES (?, ?, ?, ?) ON CONFLICT(group_id) DO UPDATE SET note = excluded.note, updated_at = excluded.updated_at, updated_by = excluded.updated_by').bind(id, note, now, who).run();
+  else await db.prepare('DELETE FROM group_notes WHERE group_id = ?').bind(id).run();
+  const row = await db.prepare(GROUP_SQL + ' WHERE g.id = ?').bind(id).first();
+  if ((row.note || '') !== note) throw httpErr(500, 'The note was not saved.');
+  return { ok: true, group: groupOut(row) };
 }
 
 async function groups(db) {
-  const r = await db.prepare('SELECT * FROM zip_groups ORDER BY saved_at DESC').all();
+  const r = await db.prepare(GROUP_SQL + ' ORDER BY g.saved_at DESC').all();
   return { ok: true, groups: (r.results || []).map(groupOut) };
 }
 
@@ -356,7 +377,7 @@ async function createGroup(db, b, who, cfg) {
   const id = 'G' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   await db.prepare('INSERT INTO zip_groups (id, name, list_id, vendor, audience, list_date, pre, picks, avails, actual, saved_at, saved_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(id, name, L.id, L.vendor, L.audience, L.list_date, L.pre ? 1 : 0, JSON.stringify(picks), avails, actual, new Date().toISOString(), who).run();
-  const row = await db.prepare('SELECT * FROM zip_groups WHERE id = ?').bind(id).first();
+  const row = await db.prepare(GROUP_SQL + ' WHERE g.id = ?').bind(id).first();
   if (!row) throw httpErr(500, 'The group was not stored.');
   return { ok: true, group: groupOut(row) };
 }
@@ -379,7 +400,7 @@ async function addToGroup(db, id, b, cfg) {
     const actual = picks.reduce((s, p) => s + (G.pre ? Math.round(p.a * (1 - cfg.preCut)) : p.a), 0);
     await db.prepare('UPDATE zip_groups SET picks = ?, avails = ?, actual = ? WHERE id = ?').bind(JSON.stringify(picks), avails, actual, id).run();
   }
-  const row = await db.prepare('SELECT * FROM zip_groups WHERE id = ?').bind(id).first();
+  const row = await db.prepare(GROUP_SQL + ' WHERE g.id = ?').bind(id).first();
   return { ok: true, group: groupOut(row), added: add.length, skipped: incoming.length - add.length };
 }
 
@@ -406,13 +427,13 @@ async function updateGroup(db, id, b, who, cfg) {
   towns.forEach(x => stmts.push(db.prepare('INSERT INTO route_towns (zip, route, town, set_at, set_by) VALUES (?, ?, ?, ?, ?) ' +
     'ON CONFLICT (zip, route) DO UPDATE SET town = excluded.town, set_at = excluded.set_at, set_by = excluded.set_by').bind(x.z, x.r, x.t, now, who)));
   await db.batch(stmts);
-  const row = await db.prepare('SELECT * FROM zip_groups WHERE id = ?').bind(id).first();
+  const row = await db.prepare(GROUP_SQL + ' WHERE g.id = ?').bind(id).first();
   return { ok: true, group: groupOut(row), townsSet: towns.length, removed: drop.size };
 }
 
 async function deleteGroup(db, id) {
   if (!/^G[0-9a-z]{4,40}$/.test(id || '')) throw httpErr(400, 'That is not a group id.');
-  await db.prepare('DELETE FROM zip_groups WHERE id = ?').bind(id).run();
+  await db.batch([db.prepare('DELETE FROM group_notes WHERE group_id = ?').bind(id), db.prepare('DELETE FROM zip_groups WHERE id = ?').bind(id)]);
   return { ok: true, deleted: id };
 }
 
