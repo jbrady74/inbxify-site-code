@@ -1,4 +1,10 @@
-// quill-prospecting-v1.0.23.js
+// quill-prospecting-v1.0.24.js
+// v1.0.24 (19 Dec 2026): TWO TABS — PROSPECTS AND VENDORS.
+//   Jeff, 19 Dec (voice): "The subtab will only have two tabs. One is called prospects, the other one will have vendors.
+//   And then find zips, groups will go under vendors."
+//   · The bar: PROSPECTS · VENDORS. Vendors opens a second row under the bar — Vendor lists · Find zips · Groups —
+//     a square three-part switch; Vendors remembers which of the three was open last.
+//
 // v1.0.23 (19 Dec 2026): ONE SLIM HEADER.
 //   Jeff, 19 Dec: "You see prospecting in the top, then you see prospecting, then a really shitty looking tab system,
 //   then you see prospects, then you finally see what you're getting at. The spacing is awful."
@@ -256,7 +262,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.23.js', VERSION = '1.0.23';
+  var FILE = 'quill-prospecting-v1.0.24.js', VERSION = '1.0.24';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -344,12 +350,12 @@
     panel.classList.add('qpf', 'qpr');
     panel.innerHTML =
       '<div class="qpf-tabs qpr-bar" role="tablist" aria-label="' + esc(W.title) + '">' +
-        '<button type="button" class="qpf-tab" data-sub="prospects">Prospects</button>' +
-        '<button type="button" class="qpf-tab" data-sub="lists">Vendor lists</button>' +
-        '<button type="button" class="qpf-tab" data-sub="find">Find zips</button>' +
-        '<button type="button" class="qpf-tab" data-sub="groups">Groups</button>' +
+        '<button type="button" class="qpf-tab" data-sub="prospects" data-top="prospects">Prospects</button>' +
+        '<button type="button" class="qpf-tab" data-sub="vendors" data-top="vendors">Vendors</button>' +
         '<span class="sp"></span><div class="qpf-status" id="qpr-status"></div>' + infoBadge() +
       '</div>' +
+      '<div class="qpr-subnav" id="qpr-subnav" role="tablist" aria-label="Vendors" hidden>' +
+        '<button type="button" data-sub="lists">Vendor lists</button><button type="button" data-sub="find">Find zips</button><button type="button" data-sub="groups">Groups</button></div>' +
       '<div id="qpr-view"></div>' +
       impHtml();
     panel.addEventListener('click', onClick);
@@ -360,9 +366,14 @@
     load();
   }
 
-  function showSub(k) {
+  function showSub(k) {                                                                               // v1.0.24
+    if (k === 'vendors') k = S.vSub || 'lists';
+    if (k !== 'prospects') S.vSub = k;
     S.sub = k;
-    S.el.querySelectorAll('[data-sub]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-sub') === k); });
+    var top = k === 'prospects' ? 'prospects' : 'vendors';
+    S.el.querySelectorAll('[data-top]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-top') === top); });
+    S.el.querySelectorAll('#qpr-subnav [data-sub]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-sub') === k); });
+    var sn = $('qpr-subnav'); if (sn) sn.hidden = top !== 'vendors';
     paintView();
   }
 

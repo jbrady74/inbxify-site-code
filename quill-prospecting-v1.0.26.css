@@ -1,4 +1,5 @@
-/* quill-prospecting-v1.0.25.css
+/* quill-prospecting-v1.0.26.css
+   v1.0.26 (19 Dec 2026): two top tabs (Prospects, Vendors); the Vendors switch under the bar (square, 3 x 140 px).
    v1.0.25 (19 Dec 2026): one slim header bar (small-capital sub-tabs, counts and ⓘ on the right); "← Prospects"
    above the name; links on the prospect page held to the page's own type.
    v1.0.24 (19 Dec 2026): the prospect page header — breadcrumb line, name line with ⋯ at the right, facts line,
@@ -19,7 +20,7 @@
    zips and actual), a muted Not placed tile, ⋯ and chevron; the summary table is gone. qpr-b for bold cells.
    v1.0.15 (8 Dec 2026): Scenarios as stacked blocks (header with name, summary, Save/Discard, ⋯, chevron at the far
    right; gold border on a block with changes); the fixed save bar removed; Prospects rows paint hover/open on the row.
-   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups, Scenarios, Prospects). Companion to quill-prospecting-v1.0.23.js.
+   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups, Scenarios, Prospects). Companion to quill-prospecting-v1.0.24.js.
    v1.0.14 (8 Dec 2026): Scenarios — step bands, the tick table (town 200 px, zip 150 px, avails 120 px, each newsletter
    170 px, + Newsletter 140 px; scrolls sideways past the page width), 18 px round ticks, gold changed cells and names,
    totals rows, the fixed save bar (bottom right), the comparison table.
@@ -412,3 +413,13 @@
   text-decoration:underline!important;text-decoration-color:var(--ps-rule)!important;text-underline-offset:3px}
 .qpr .qpr-phead h2{font:600 30px/1.15 var(--ps-serif,Georgia,serif)!important;letter-spacing:0!important}
 .qpr .qpr-pfacts{margin:4px 0 18px}
+
+/* v1.0.26: Vendors switch */
+.qpr .qpr-bar{margin-bottom:20px}
+.qpr .qpr-subnav{display:flex;margin:0 0 24px}
+.qpr .qpr-subnav[hidden]{display:none}
+.qpr .qpr-subnav button{width:140px;height:34px;padding:0;border:1px solid var(--ps-rule);border-left-width:0;background:var(--ps-paper);
+  font:600 12px var(--ps-sans)!important;letter-spacing:0;color:var(--ps-ink-2);cursor:pointer;border-radius:0!important}
+.qpr .qpr-subnav button:first-child{border-left-width:1px}
+.qpr .qpr-subnav button:hover{color:var(--ps-ink);background:#fff}
+.qpr .qpr-subnav button.on{background:var(--ps-ink);border-color:var(--ps-ink);color:var(--ps-ground)}
