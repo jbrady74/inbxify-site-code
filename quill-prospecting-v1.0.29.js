@@ -1,4 +1,8 @@
-// quill-prospecting-v1.0.28.js
+// quill-prospecting-v1.0.29.js
+// v1.0.29 (19 Dec 2026): NO MESSAGE LINE ABOVE THE PROSPECT'S NAME. Jeff: "Get rid of this message thing above the
+//   prospects name". Inside a prospect, messages show as a small dark toast at the bottom right; a success clears itself
+//   after 4 s, a problem stays until Dismiss. Messages are cleared when you open a prospect, go back, or change tabs, so a
+//   message from one place (e.g. Saved the FAQ) no longer follows you somewhere else. Companion CSS v1.0.31.
 // v1.0.28 (19 Dec 2026): THE PROSPECT'S FOUR TABS, NAMED.
 //   Jeff, 19 Dec: "Tab 1 - Overview (default); Tab 2 - Sales Planning (move the scenario stuff here for now);
 //   Tab 3 - Notes (move the note here - and delete from [the top]); Tab 4 - Communication History".
@@ -316,7 +320,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.28.js', VERSION = '1.0.28';
+  var FILE = 'quill-prospecting-v1.0.29.js', VERSION = '1.0.29';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -453,8 +457,7 @@
   function paint() { paintStatus(); paintView(); }
 
   function paintStatus() {
-    var ps = $('qpr-pstatus');                                                                        // v1.0.27: the prospect block's message line
-    if (ps) ps.innerHTML = S.note ? '<span class="' + (S.noteBad ? 'qpr-err' : '') + '"><span class="qpf-dot ' + (S.noteBad ? 'bad' : 'ok') + '"></span>' + S.note + '</span><a data-act="clearnote">Dismiss</a>' : '';
+    paintToast();                                                                                     // v1.0.29: in a prospect, messages are a small toast, not a line above the name
     var el = $('qpr-status'); if (!el) return;
     if (S.note) { el.innerHTML = '<span class="' + (S.noteBad ? 'qpr-err' : '') + '"><span class="qpf-dot ' + (S.noteBad ? 'bad' : 'ok') + '"></span>' + S.note + '</span><a data-act="clearnote">Dismiss</a>'; return; }
     if (S.loading) { el.innerHTML = '<span><span class="qpf-dot off"></span>' + esc(W.reading) + '</span>'; return; }
@@ -462,6 +465,19 @@
     var tot = S.lists.reduce(function (a, L) { return a + (L.complete ? actualOf(L.total, L.pre) : 0); }, 0);
     el.innerHTML = '<span><span class="qpf-dot ok"></span><b>' + S.lists.length + '</b> vendor ' + (S.lists.length === 1 ? 'list' : 'lists') +
       ' · <b>' + S.groups.length + '</b> ' + (S.groups.length === 1 ? 'group' : 'groups') + '</span><span>' + fmt(tot) + ' post-hygiene</span><a data-act="refresh">Refresh</a>';
+  }
+
+  var toastTimer = 0;
+  function paintToast() {                                                                             // v1.0.29
+    if (!S.el) return;
+    var tb = S.el.querySelector('.qpr-toast');
+    var on = S.el.classList.contains('qpr-inpros') && !!S.note;
+    if (!on) { if (tb) tb.remove(); return; }
+    if (!tb) { tb = document.createElement('div'); tb.className = 'qpr-toast'; S.el.appendChild(tb); }
+    tb.className = 'qpr-toast' + (S.noteBad ? ' bad' : '');
+    tb.innerHTML = '<span class="qpf-dot ' + (S.noteBad ? 'bad' : 'ok') + '"></span><span>' + S.note + '</span><a data-act="clearnote">Dismiss</a>';
+    clearTimeout(toastTimer);
+    if (!S.noteBad) { var was = S.note; toastTimer = setTimeout(function () { if (S.note === was) { S.note = ''; paintStatus(); } }, 4000); }   // HC-P-QPR2: 4 s, errors stay
   }
 
   function paintView() {
@@ -842,7 +858,7 @@
   function prospectHead(P, G) {                                                                       // v1.0.22
     var nsc = G ? S.scens.filter(function (x) { return x.groupId === G.id; }).length : 0, nt = P.titles.length;
     var editing = S.pEdit === P.id;
-    var h = '<a class="qpr-back" data-pback>← Prospects</a><div class="qpr-pblock"><div class="qpf-status qpr-pstatus" id="qpr-pstatus"></div>';
+    var h = '<a class="qpr-back" data-pback>← Prospects</a><div class="qpr-pblock">';
     h += '<div class="qpr-phead">' + (editing
         ? '<div class="qpr-pedit">' + fin('qpr-pename', P.name, 'Publisher name') + fin('qpr-peweb', P.website, 'Website') +
           '<button type="button" class="qpf-btn" data-pe-save="' + esc(P.id) + '">Save</button><a class="qpr-lk" data-pe-cx>Cancel</a></div>'
@@ -918,7 +934,7 @@
   }
   function focusSoon(id) { setTimeout(function () { var i = $(id); if (i) i.focus(); }, 0); }
   function prospectsClick(t) {
-    var pt = t.closest('[data-ptab]'); if (pt) { S.pTab = +pt.getAttribute('data-ptab'); paintView(); return true; }   // v1.0.27
+    var pt = t.closest('[data-ptab]'); if (pt) { S.pTab = +pt.getAttribute('data-ptab'); S.note = ''; paintView(); paintStatus(); return true; }   // v1.0.27
     if (t.closest('[data-pmake]')) { S.menu = ''; note('Create publisher record is not built yet: what it creates is still to be settled.'); paintView(); return true; }   // v1.0.25
     var pn = t.closest('[data-pnote]'); if (pn) {                                                       // v1.0.21
       var pnid = pn.getAttribute('data-pnote'), Pn = pubById(pnid); if (!Pn) return true;
@@ -938,7 +954,7 @@
     if (t.closest('.qpr-pnote')) return true;
     if (t.closest('[data-pback]')) {                                                                  // v1.0.16
       if (scAnyDirty()) { note('Save or discard the changes in this prospect’s scenarios first.', true); return true; }
-      S.openPub = ''; S.fpStage = null; S.mkSc = ''; S.tAdd = ''; S.pNote = ''; S.pNoteDraft = ''; paintView(); return true;
+      S.note = ''; S.openPub = ''; S.fpStage = null; S.mkSc = ''; S.tAdd = ''; S.pNote = ''; S.pNoteDraft = ''; paintView(); paintStatus(); return true;
     }
     if (t.closest('[data-fp-cx]')) { S.fpStage = null; paintView(); return true; }
     if (t.closest('[data-mk-cx]')) { S.mkSc = ''; paintView(); return true; }                        // v1.0.17
@@ -1021,7 +1037,7 @@
     var dt = t.closest('[data-del-title]'); if (dt) { confirmIn(dt, 'Remove this title? Its group stays.', 'data-del-title-go', dt.getAttribute('data-del-title')); return true; }
     if (t.closest('.qpr-form,select,input')) return true;
     var trw = t.closest('tr[data-title]'); if (trw) { var otid = trw.getAttribute('data-title'); S.openTitle = S.openTitle === otid ? '' : otid; paintView(); return true; }
-    var pr = t.closest('tr[data-pub]'); if (pr && !S.pEdit) { S.pTab = 1; S.openPub = pr.getAttribute('data-pub'); S.fpStage = null; S.scOpen = {}; paintView(); window.scrollTo && window.scrollTo(0, 0); return true; }
+    var pr = t.closest('tr[data-pub]'); if (pr && !S.pEdit) { S.pTab = 1; S.note = ''; S.openPub = pr.getAttribute('data-pub'); S.fpStage = null; S.scOpen = {}; paintView(); window.scrollTo && window.scrollTo(0, 0); return true; }
     return false;
   }
 
@@ -1351,7 +1367,7 @@
 
   function onClick(e) {
     var t = e.target;
-    var sub = t.closest('[data-sub]'); if (sub) { showSub(sub.getAttribute('data-sub')); return; }
+    var sub = t.closest('[data-sub]'); if (sub) { S.note = ''; showSub(sub.getAttribute('data-sub')); return; }
     var go = t.closest('[data-sub-go]'); if (go) { S.note = ''; showSub(go.getAttribute('data-sub-go')); paintStatus(); return; }
     var act = t.closest('[data-act]');
     if (act) {

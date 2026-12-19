@@ -1,4 +1,5 @@
-/* quill-prospecting-v1.0.30.css
+/* quill-prospecting-v1.0.31.css
+   v1.0.31 (19 Dec 2026): the prospect message line removed; messages in a prospect are a bottom-right toast; no focus box on mouse clicks.
    v1.0.30 (19 Dec 2026): the prospect Overview — four equal panels in a 2 x 2 grid; the Notes tab's note.
    v1.0.29 (19 Dec 2026): the prospect block (white, bordered, top row hidden) with its level-1 tabs; FAQ microphone
    buttons and the suggestions.
@@ -27,7 +28,7 @@
    zips and actual), a muted Not placed tile, ⋯ and chevron; the summary table is gone. qpr-b for bold cells.
    v1.0.15 (8 Dec 2026): Scenarios as stacked blocks (header with name, summary, Save/Discard, ⋯, chevron at the far
    right; gold border on a block with changes); the fixed save bar removed; Prospects rows paint hover/open on the row.
-   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups, Scenarios, Prospects). Companion to quill-prospecting-v1.0.28.js.
+   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups, Scenarios, Prospects). Companion to quill-prospecting-v1.0.29.js.
    v1.0.14 (8 Dec 2026): Scenarios — step bands, the tick table (town 200 px, zip 150 px, avails 120 px, each newsletter
    170 px, + Newsletter 140 px; scrolls sideways past the page width), 18 px round ticks, gold changed cells and names,
    totals rows, the fixed save bar (bottom right), the comparison table.
@@ -474,7 +475,6 @@
 .qpr.qpr-inpros .qpr-bar,.qpr.qpr-inpros #qpr-subnav{display:none!important}
 .qpr.qpr-inpros a.qpr-back{margin-top:18px}
 .qpr .qpr-pblock{background:#fff;border:1px solid var(--ix-border,var(--ps-rule));padding:22px 28px 28px;margin:4px 0 40px}
-.qpr .qpr-pblock .qpr-pstatus{height:auto;margin:0}
 .qpr .qpr-pblock .qpr-pstatus:not(:empty){margin:-6px 0 10px}
 .qpr .qpr-ptabs{display:flex;align-items:flex-end;gap:28px;margin:6px 0 24px;border-bottom:1px solid var(--ix-border,var(--ps-rule))}
 .qpr .qpr-ptabs .qpf-tab{width:auto;flex:0 0 auto;padding:0 0 10px!important;margin:0 0 -1px!important;border-bottom:3px solid transparent!important;
@@ -514,3 +514,11 @@
 .qpr .qpr-povnote{font-size:14px;line-height:1.5;color:var(--ps-ink);white-space:pre-wrap}
 .qpr .qpr-pblock .qpr-pnote{margin:0 0 8px}
 .qpr .qpr-pblock .qpr-pnote.empty{display:flex;align-items:center;gap:16px;border-left:0;padding-left:0}
+
+/* v1.0.31: messages inside a prospect show as a small toast (bottom right); nothing sits above the name */
+.qpr .qpr-toast{position:fixed;right:24px;bottom:24px;z-index:900;display:flex;align-items:center;gap:10px;max-width:460px;padding:10px 14px;background:var(--ix-text-dark,#1f2328);color:#fff;border-radius:var(--ix-radius-sm,6px);box-shadow:0 6px 24px rgba(0,0,0,.18);font:500 13px/1.4 var(--ix-font-body,inherit)}
+.qpr .qpr-toast b{color:#fff}
+.qpr .qpr-toast a{color:#fff !important;font:600 12px/1 var(--ix-font-body,inherit) !important;text-decoration:underline;cursor:pointer;white-space:nowrap}
+.qpr .qpr-toast.bad{background:#8a2b1d}
+/* v1.0.31: no focus box on tabs after a mouse click (still shown for keyboard) */
+.qpr button:focus:not(:focus-visible),.qpr a:focus:not(:focus-visible){outline:none}
