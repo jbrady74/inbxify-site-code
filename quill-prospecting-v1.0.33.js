@@ -1,4 +1,11 @@
-// quill-prospecting-v1.0.32.js
+// quill-prospecting-v1.0.33.js
+// v1.0.33 (19 Dec 2026): PRINT TITLES TAKE THEIR ZIPS FROM THE SCENARIO. Needs ix-prospect v1.0.14.
+//   Jeff, 19 Dec: "Why is assigning this important, when I just went through the assignor table". Print titles typed in by
+//   hand before a scenario existed were not linked to it, so "Zips from" asked for a group.
+//   · Step 3 now LINKS hand-made print titles whose names match the scenario's newsletters (case and spaces ignored) and
+//     makes only the rest. The button says what it will do: "Link 4 print titles", "Link 2, make 1".
+//   · "Zips from" on a hand-made print title also lists the saved scenarios' newsletters ("Scenario A · Inside
+//     Livingston"); pick one and Save to link it. A newsletter with the same name as the title is listed first.
 // v1.0.32 (19 Dec 2026): IMPORT COVERAGE, SHARED LINES, A DENSE LIST VIEW. Needs ix-prospect v1.0.13.
 //   Jeff, 19 Dec: "I want to be able to provide you with a URL or a pasted pic, and have you create Titles and mine the page
 //   to provide a selection of zip codes and propose the zip assignment to the Title. With Renna Media as the goal. This
@@ -811,6 +818,16 @@
   function uniqZips(picks) { var z = {}; (picks || []).forEach(function (p) { z[p.z] = 1; }); return Object.keys(z).length; }
   function pubById(id) { for (var i = 0; i < S.pubs.length; i++) if (S.pubs[i].id === id) return S.pubs[i]; return null; }
   function titleById(id) { for (var i = 0; i < S.pubs.length; i++) for (var j = 0; j < S.pubs[i].titles.length; j++) if (S.pubs[i].titles[j].id === id) return S.pubs[i].titles[j]; return null; }
+  function titleSrcOpts(P, T, sel) {                                                                  // v1.0.33: scenario newsletters, then groups
+    var loose = function (x) { return String(x || '').toLowerCase().replace(/\s+/g, ' ').trim(); };
+    var mine = P.footprintId ? S.scens.filter(function (x) { return x.groupId === P.footprintId; }) : [], same = [], other = [];
+    mine.forEach(function (sc, i) { ((sc.data && sc.data.newsletters) || []).forEach(function (n) {
+      var v = 'sc:' + sc.id + '|' + n.id, o = '<option value="' + esc(v) + '"' + (v === sel ? ' selected' : '') + '>Scenario ' + scLetter(i) + ' · ' + esc(n.name || 'Unnamed') + (loose(n.name) === loose(T.name) ? ' (same name)' : '') + '</option>';
+      (loose(n.name) === loose(T.name) ? same : other).push(o); }); });
+    var sco = same.concat(other).join('');
+    return '<option value="">No group linked</option>' + (sco ? '<optgroup label="From a scenario">' + sco + '</optgroup><optgroup label="From a group">' : '') +
+      S.groups.map(function (G) { return '<option value="' + esc(G.id) + '"' + (G.id === sel ? ' selected' : '') + '>' + esc(G.name) + ' · ' + fmt(G.actual) + ' post-hygiene</option>'; }).join('') + (sco ? '</optgroup>' : '');
+  }
   function groupOpts(sel) {
     return '<option value="">No group linked</option>' + S.groups.map(function (G) { return '<option value="' + esc(G.id) + '"' + (G.id === sel ? ' selected' : '') + '>' + esc(G.name) + ' · ' + fmt(G.actual) + ' post-hygiene</option>'; }).join('');
   }
@@ -874,7 +891,7 @@
         var r = '<tr class="qpf-sub qpr-trow' + (g ? ' qpr-tgo' : '') + (tOp ? ' op' : '') + '" data-title="' + esc(T.id) + '">' +
           (ren ? '<td class="qpr-formacts">' + fin('qpr-tename', T.name, 'Print title name') + '<button type="button" class="qpf-btn" data-te-save="' + esc(T.id) + '">Save</button><a class="qpr-lk" data-te-cx>Cancel</a></td>'
                : '<td class="qpr-b">' + esc(T.name) + '</td>') +
-          '<td class="qpr-gcell"><select class="qpr-sel qpr-tgsel' + (staged ? ' set' : '') + '" data-tg="' + esc(T.id) + '">' + groupOpts(gsel) + '</select>' +
+          '<td class="qpr-gcell"><select class="qpr-sel qpr-tgsel' + (staged ? ' set' : '') + '" data-tg="' + esc(T.id) + '">' + titleSrcOpts(P, T, gsel) + '</select>' +
             (staged ? '<a class="qpr-lk" data-tg-save="' + esc(T.id) + '">Save</a><a class="qpr-lk" data-tg-cx="' + esc(T.id) + '">Cancel</a>' : (gone ? '<span class="qpr-bad">group deleted</span>' : '')) + '</td>' +
           '<td class="n">' + (g ? g.z : '') + '</td><td class="n qpr-b">' + (g ? fmt(g.act) : '') + '</td><td class="n m">' + (g ? preV(g.a, g.pre) : '') + '</td>' +
           '<td class="qpr-mcell"><button type="button" class="qpr-mbtn" data-menu="' + esc(T.id) + '" aria-label="More for this title">⋯</button>' +
@@ -961,12 +978,18 @@
     html += G && !staged ? scenSection(G) : '<div class="qpr-schd off"><b>2</b><span class="qpr-step1t">Scenarios</span><span class="qpf-lab">' + (staged ? 'Save the footprint first.' : 'Choose a footprint first.') + '</span></div>';
     var mine = G ? S.scens.filter(function (x) { return x.groupId === G.id; }) : [], mk = S.mkSc && scenById(S.mkSc);
     var mkNames = mk ? (mk.data.newsletters || []).map(function (n) { return n.name; }) : [];
+    var lo = function (x) { return String(x || '').toLowerCase().replace(/\s+/g, ' ').trim(); }, freeT = {}, nLink = 0, nMake = 0, nHave = 0;   // v1.0.33
+    P.titles.forEach(function (T) { if (!T.scenarioId) freeT[lo(T.name)] = 1; });
+    if (mk) (mk.data.newsletters || []).forEach(function (n) {
+      if (P.titles.some(function (T) { return T.scenarioId === mk.id && T.newsletterId === n.id; })) nHave++;
+      else if (freeT[lo(n.name)]) { nLink++; delete freeT[lo(n.name)]; } else nMake++; });
+    var mkLabel = nLink && nMake ? 'Link ' + nLink + ', make ' + nMake : nLink ? 'Link ' + nLink + (nLink === 1 ? ' print title' : ' print titles') : 'Make ' + nMake + (nMake === 1 ? ' print title' : ' print titles');
     html += '<div class="qpr-schd qpr-mkband"><b>3</b><span class="qpr-step1t">Print titles</span>' +
       (mine.length ? '<span class="qpf-lab">Make print titles from</span><select class="qpr-sel' + (mk ? ' set' : '') + '" id="qpr-mksc"><option value="">Choose a saved scenario</option>' +
           mine.map(function (x, i) { return '<option value="' + esc(x.id) + '"' + (mk && x.id === mk.id ? ' selected' : '') + '>Scenario ' + scLetter(i) + ' · ' + esc(x.name) + '</option>'; }).join('') + '</select>' +
-          (mk ? '<button type="button" class="qpf-btn" data-mk-go' + (mkNames.length ? '' : ' disabled') + '>Make ' + mkNames.length + (mkNames.length === 1 ? ' print title' : ' print titles') + '</button><a class="qpr-lk" data-mk-cx>Cancel</a>' : '')
+          (mk ? '<button type="button" class="qpf-btn" data-mk-go' + (nLink + nMake ? '' : ' disabled') + '>' + mkLabel + '</button><a class="qpr-lk" data-mk-cx>Cancel</a>' : '')
         : '<span class="qpf-lab">The print titles you will propose. Save a scenario to make print titles from it.</span>') + '</div>' +
-      (mk ? '<div class="qpr-mknote">Makes ' + (mkNames.length ? mkNames.map(esc).join(', ') : 'nothing: the scenario has no newsletters') + '. Their zips and numbers come from the scenario and follow it if it changes. Newsletters that already have a print title from this scenario are skipped.</div>' : '') +
+      (mk ? '<div class="qpr-mknote">' + (mkNames.length ? 'For ' + mkNames.map(esc).join(', ') + '. Print titles you already typed with the same name are linked, not made twice' + (nHave ? '; ' + nHave + ' already linked' : '') + '.' : 'Nothing: the scenario has no newsletters.') + ' Their zips and numbers come from the scenario and follow it if it changes.</div>' : '') +
       '<div class="qpf-tbl qpr-ttbl"><table class="qpf-t">' + colg([0, 280, 70, 200, 120, 44, 36]) +
       '<thead><tr class="qpf-h"><th>Print title</th><th>Zips from</th><th class="n">Zips</th><th class="n">' + POST + '</th><th class="n">' + PRE + '</th><th></th><th class="chev"></th></tr></thead><tbody>' + titleRows(P) + '</tbody></table></div>';
     return html + '</div>';
@@ -1005,8 +1028,10 @@
       if (scDirty(msc.id)) { note('Save or discard the changes to that scenario first.', true); return true; }
       mkg.disabled = true; mkg.textContent = 'Making…';
       pcall('/vl/prospects/publishers/' + mpid + '/from-scenario', { scenarioId: msc.id }, function (j) {
-        var P = pubById(mpid); j.titles.forEach(function (T) { P.titles.push(T); }); P.titles.sort(function (a, b) { return a.name.localeCompare(b.name); });
-        S.mkSc = ''; note('Made ' + j.titles.length + (j.titles.length === 1 ? ' print title' : ' print titles') + ' from <b>' + esc(msc.name) + '</b>' + (j.skipped ? '; ' + j.skipped + ' already there.' : '.')); paintView();
+        var P = pubById(mpid), lk = j.linked || [], lid = {}; lk.forEach(function (T) { lid[T.id] = T; });
+        P.titles = P.titles.map(function (T) { return lid[T.id] || T; }); j.titles.forEach(function (T) { P.titles.push(T); }); P.titles.sort(function (a, b) { return a.name.localeCompare(b.name); });
+        var bits = []; if (lk.length) bits.push('linked ' + lk.length); if (j.titles.length) bits.push('made ' + j.titles.length);
+        S.mkSc = ''; note((bits.length ? bits.join(' and ').replace(/^./, function (c) { return c.toUpperCase(); }) + ((lk.length + j.titles.length) === 1 ? ' print title' : ' print titles') : 'Nothing to do') + ' from <b>' + esc(msc.name) + '</b>' + (j.skipped ? '; ' + j.skipped + ' already there.' : '.')); paintView();
       }).then(function () { mkg.disabled = false; });
       return true;
     }
@@ -1057,6 +1082,14 @@
     }
     var tgs = t.closest('[data-tg-save]'); if (tgs) {
       var gtid = tgs.getAttribute('data-tg-save'), val = S.tg[gtid];
+      if (/^sc:/.test(val || '')) {                                                                    // v1.0.33: link to a scenario newsletter
+        var pr = val.slice(3).split('|');
+        pcall('/vl/prospects/titles/' + gtid + '/source', { scenarioId: pr[0], newsletterId: pr[1] }, function (j) {
+          S.pubs.forEach(function (P) { P.titles = P.titles.map(function (T) { return T.id === gtid ? j.title : T; }); }); delete S.tg[gtid];
+          note('<b>' + esc(j.title.name) + '</b> now takes its zips from the scenario.'); paintView();
+        });
+        return true;
+      }
       pcall('/vl/prospects/titles/' + gtid + '/update', { groupId: val }, function (j) {
         titleById(gtid).groupId = j.title.groupId; delete S.tg[gtid];
         var G = groupById(j.title.groupId); note(G ? 'Linked <b>' + esc(j.title.name) + '</b> to ' + esc(G.name) + ': ' + fmt(G.actual) + ' post-hygiene.' : 'Unlinked the group from <b>' + esc(j.title.name) + '</b>.'); paintView();

@@ -1,4 +1,12 @@
-// ix-prospect-v1.0.13.js
+// ix-prospect-v1.0.14.js
+// v1.0.14 (19 Dec 2026, Quill Prospecting S2): A PRINT TITLE TAKES ITS ZIPS FROM A SCENARIO NEWSLETTER.
+//   Jeff, 19 Dec: "Why is assigning this important, when I just went through the assignor table". Print titles typed in by
+//   hand were not linked to the scenario, so they asked for a group again.
+//   · from-scenario now LINKS a hand-made print title whose name matches a newsletter (case and spaces ignored) instead
+//     of making a second one. Answer gains linked: [titles].
+//   · POST /vl/prospects/titles/<id>/source   { scenarioId, newsletterId } -> { title }   links any print title to a
+//     scenario newsletter (its group link is cleared); { scenarioId: '' } unlinks. No schema change.
+//
 // v1.0.13 (19 Dec 2026, Quill Prospecting S2): SHARED LINES AND READING A COVERAGE PAGE.
 //   Jeff, 19 Dec: "We have to allow multi assign with future adjudication manually using Routes. Inside Livingston mag and
 //   another both serve Livingston for Vicinity Media." A scenario line may now sit in more than one newsletter:
@@ -160,7 +168,7 @@
 //   HARDCODING (provisional): HC-P-QPR1-1 the allowed origin default; HC-P-QPR1-2 the 25% pre-hygiene cut default;
 //   HC-P-QPR1-3 the 2,000-rows-per-call and 20-rows-per-statement limits (D1's 100 bound values per statement).
 
-const VERSION = '1.0.13';
+const VERSION = '1.0.14';
 const MAX_ROWS_PER_CALL = 2000;   // HC-P-QPR1-3
 const ROWS_PER_STMT = 20;         // HC-P-QPR1-3 (4 values a row; D1 allows 100 per statement)
 
@@ -502,9 +510,16 @@ async function prospects(db, M, p, request, who) {
       const nls = Array.isArray(data.newsletters) ? data.newsletters : [];
       if (!nls.length) throw httpErr(400, 'That scenario has no newsletters.');
       const have = new Set(((await db.prepare('SELECT s.newsletter_id FROM prospect_title_sources s JOIN prospect_titles t ON t.id = s.title_id WHERE t.publisher_id = ? AND s.scenario_id = ?').bind(id, sc.id).all()).results || []).map(r => r.newsletter_id));
-      const made = [], stmts = [];
+      const made = [], stmts = [], linked = [];
+      const loose = x => String(x || '').toLowerCase().replace(/\s+/g, ' ').trim();                   // v1.0.14: link hand-made titles by name
+      const free = ((await db.prepare('SELECT t.id, t.name FROM prospect_titles t LEFT JOIN prospect_title_sources s ON s.title_id = t.id WHERE t.publisher_id = ? AND s.title_id IS NULL').bind(id).all()).results || []);
+      const byName = {}; free.forEach(r => { if (!byName[loose(r.name)]) byName[loose(r.name)] = r.id; });
       nls.forEach(n => {
         if (have.has(n.id)) return;
+        const hit = byName[loose(n.name)];
+        if (hit) { delete byName[loose(n.name)]; linked.push(hit);
+          stmts.push(db.prepare('INSERT INTO prospect_title_sources (title_id, scenario_id, newsletter_id) VALUES (?, ?, ?)').bind(hit, sc.id, str(n.id, 20)));
+          stmts.push(db.prepare("UPDATE prospect_titles SET group_id = '' WHERE id = ?").bind(hit)); return; }
         const tid = newId('T'); made.push(tid);
         stmts.push(db.prepare('INSERT INTO prospect_titles (id, publisher_id, name, group_id, notes, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(tid, id, str(n.name, 120) || 'Untitled', '', '', now, who));
         stmts.push(db.prepare('INSERT INTO prospect_title_sources (title_id, scenario_id, newsletter_id) VALUES (?, ?, ?)').bind(tid, sc.id, str(n.id, 20)));
@@ -512,7 +527,8 @@ async function prospects(db, M, p, request, who) {
       if (stmts.length) await db.batch(stmts);
       const rows = made.length ? ((await db.prepare(TITLE_SQL + ' WHERE t.id IN (' + made.map(() => '?').join(',') + ')').bind(...made).all()).results || []) : [];
       if (rows.length !== made.length) throw httpErr(500, 'Some titles were not stored.');
-      return { ok: true, titles: rows.map(titleOut), skipped: nls.length - made.length };
+      const lrows = linked.length ? ((await db.prepare(TITLE_SQL + ' WHERE t.id IN (' + linked.map(() => '?').join(',') + ')').bind(...linked).all()).results || []) : [];
+      return { ok: true, titles: rows.map(titleOut), linked: lrows.map(titleOut), skipped: nls.length - made.length - linked.length };
     }
     if (verb === 'footprint') {                                                                        // v1.0.9
       const g = str(b.groupId, 60);
@@ -551,6 +567,18 @@ async function prospects(db, M, p, request, who) {
       const g = b.groupId == null ? (cur.group_id || '') : str(b.groupId, 60); await checkGroup(g);
       await db.prepare('UPDATE prospect_titles SET name = ?, group_id = ?, notes = ? WHERE id = ?')
         .bind(name, g, b.notes == null ? cur.notes : str(b.notes, 2000), id).run();
+      return { ok: true, title: titleOut(await db.prepare(TITLE_SQL + ' WHERE t.id = ?').bind(id).first()) };
+    }
+    if (verb === 'source') {                                                                           // v1.0.14
+      const scid = str(b.scenarioId, 60), nid = str(b.newsletterId, 20), stmts = [db.prepare('DELETE FROM prospect_title_sources WHERE title_id = ?').bind(id)];
+      if (scid) {
+        const sc = await db.prepare('SELECT * FROM scenarios WHERE id = ?').bind(scid).first(); if (!sc) throw httpErr(400, 'That scenario is not there.');
+        let data = {}; try { data = JSON.parse(sc.data || '{}'); } catch (e) { data = {}; }
+        if (!(Array.isArray(data.newsletters) ? data.newsletters : []).some(n => n && n.id === nid)) throw httpErr(400, 'That newsletter is not in the scenario. Save the scenario first.');
+        stmts.push(db.prepare('INSERT INTO prospect_title_sources (title_id, scenario_id, newsletter_id) VALUES (?, ?, ?)').bind(id, scid, nid));
+        stmts.push(db.prepare("UPDATE prospect_titles SET group_id = '' WHERE id = ?").bind(id));
+      }
+      await db.batch(stmts);
       return { ok: true, title: titleOut(await db.prepare(TITLE_SQL + ' WHERE t.id = ?').bind(id).first()) };
     }
     if (verb === 'delete') { await db.batch([db.prepare('DELETE FROM prospect_title_sources WHERE title_id = ?').bind(id), db.prepare('DELETE FROM prospect_titles WHERE id = ?').bind(id)]); return { ok: true, deleted: id }; }
