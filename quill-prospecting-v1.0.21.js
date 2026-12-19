@@ -1,4 +1,10 @@
-// quill-prospecting-v1.0.20.js
+// quill-prospecting-v1.0.21.js
+// v1.0.21 (19 Dec 2026): A NOTE ON EACH PROSPECT (publisher), as well as on each group.
+//   Jeff, 19 Dec, on the Prospects ⋯ menu: "dont see note". Publishers already keep notes in ix-prospect (no Worker
+//   change for this part). Prospects list: the note's first line in grey under the publisher name; ⋯ has Add note /
+//   Edit note, which opens the prospect's page with the note box. Prospect page: the Note sits under the heading
+//   (Edit note / + Add a note; box gold when changed, Save, Cancel).
+//
 // v1.0.20 (19 Dec 2026): bold cells on Groups, Vendor lists, Find zips and the scenario tick table use qpr-b, not b.
 //   Jeff's screenshot (19 Dec) showed the Groups rows pushed out of line by the live page's styling of td.b, as
 //   Prospects was on 8 Dec. Nothing else changes.
@@ -227,7 +233,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.20.js', VERSION = '1.0.20';
+  var FILE = 'quill-prospecting-v1.0.21.js', VERSION = '1.0.21';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -244,7 +250,7 @@
   };
 
   var S = { el: null, api: null, sub: 'prospects', fpStage: null, mkSc: '', meta: { vendors: [], audiences: [], preCut: 0.25 }, lists: [], groups: [], rows: {}, scens: [], scGroup: '', scW: {}, scOpen: {}, scNewKeys: [], scSeq: 0, scRen: '', pubs: [], openPub: '', openTitle: '', pAdd: false, pEdit: '', tAdd: '', tEdit: '', tg: {}, fv: {},
-    openList: '', openGroup: '', gNote: '', gNoteDraft: '', openTowns: {}, rt: {}, flash: {}, gq: {}, menu: '', sugg: [], loading: false, error: '', note: '', noteBad: false,
+    openList: '', openGroup: '', gNote: '', gNoteDraft: '', pNote: '', pNoteDraft: '', openTowns: {}, rt: {}, flash: {}, gq: {}, menu: '', sugg: [], loading: false, error: '', note: '', noteBad: false,
     F: { list: '', q: '', page: 0, picked: {}, shown: [], byList: {}, restored: {}, only: false } };
   var IMP = null;
 
@@ -674,10 +680,10 @@
       return '<tr class="qpf-r" data-pub="' + esc(P.id) + '">' +
         (editing ? '<td>' + fin('qpr-pename', P.name, 'Publisher name') + '</td><td>' + fin('qpr-peweb', P.website, 'Website') + '</td>' +
             '<td colspan="4" class="qpr-formacts"><button type="button" class="qpf-btn" data-pe-save="' + esc(P.id) + '">Save</button><a class="qpr-lk" data-pe-cx>Cancel</a></td>'
-          : '<td class="qpr-b">' + esc(P.name) + '</td><td>' + (G ? esc(G.name) : (P.footprintId ? '<span class="qpr-bad">group deleted</span>' : '<span class="m">Not chosen</span>')) + '</td>' +
+          : '<td class="qpr-b qpr-gname">' + esc(P.name) + (P.notes ? '<span class="qpr-gnote1" title="' + esc(P.notes) + '">' + esc(P.notes.split('\n')[0]) + '</span>' : '') + '</td><td>' + (G ? esc(G.name) : (P.footprintId ? '<span class="qpr-bad">group deleted</span>' : '<span class="m">Not chosen</span>')) + '</td>' +
             '<td class="n qpr-b">' + (G ? fmt(G.actual) : '') + '</td><td class="n m">' + (G ? preV(G.avails, G.pre) : '') + '</td><td class="n">' + (nsc || '') + '</td><td class="n">' + (P.titles.length || '') + '</td>') +
         '<td class="qpr-mcell"><button type="button" class="qpr-mbtn" data-menu="' + esc(P.id) + '" aria-label="More for this publisher">⋯</button>' +
-          (S.menu === P.id ? '<div class="qpr-menu"><button type="button" data-pedit="' + esc(P.id) + '">Edit name and website</button><button type="button" class="red" data-del-pub="' + esc(P.id) + '">Delete publisher</button></div>' : '') +
+          (S.menu === P.id ? '<div class="qpr-menu"><button type="button" data-pedit="' + esc(P.id) + '">Edit name and website</button><button type="button" data-pnote="' + esc(P.id) + '">' + (P.notes ? 'Edit note' : 'Add note') + '</button><button type="button" class="red" data-del-pub="' + esc(P.id) + '">Delete publisher</button></div>' : '') +
         '</td><td class="chev"><i></i></td></tr>';
     }).join('');
     return '<div class="qpf-tool"><span class="qpf-lab">Publishers you are pursuing. Open one to set its footprint, build scenarios and settle its titles.</span><span class="sp"></span>' +
@@ -740,10 +746,20 @@
         : '<tr class="qpf-sub"><td colspan="7"><a class="qpr-lk" data-t-add="' + esc(P.id) + '">+ Add title</a></td></tr>';
       return sub;
   }
+  function pubNoteBlock(P) {                                                                          // v1.0.21
+    if (S.pNote === P.id) {
+      var ch = S.pNoteDraft !== (P.notes || '');
+      return '<div class="qpr-gnote qpr-pnote ed"><span class="qpr-gnl">Note</span><textarea id="qpr-pnote" class="qpr-gnta' + (ch ? ' set' : '') + '" maxlength="2000" placeholder="Anything to remember about this prospect: who you spoke to, what they said, what is next.">' + esc(S.pNoteDraft) + '</textarea>' +
+        '<span class="qpr-gnact"><button type="button" class="qpf-btn" data-pnote-save="' + esc(P.id) + '">Save</button><a class="qpr-lk" data-pnote-cx>Cancel</a></span></div>';
+    }
+    return P.notes ? '<div class="qpr-gnote qpr-pnote"><span class="qpr-gnl">Note</span><span class="qpr-gntx">' + esc(P.notes) + '</span><a class="qpr-lk" data-pnote="' + esc(P.id) + '">Edit note</a></div>'
+                   : '<div class="qpr-gnote qpr-pnote empty"><a class="qpr-lk" data-pnote="' + esc(P.id) + '">+ Add a note</a></div>';
+  }
   function vProspect(P) {                                                                             // v1.0.16
     var G = fpGroup(P), staged = S.fpStage !== null, sel = staged ? S.fpStage : (P.footprintId || '');
     var gopts = '<option value="">' + (sel ? 'No footprint' : 'Choose a group') + '</option>' + S.groups.map(function (g) { return '<option value="' + esc(g.id) + '"' + (g.id === sel ? ' selected' : '') + '>' + esc(g.name) + ' · ' + fmt(g.actual) + ' post-hygiene</option>'; }).join('');
     var html = '<div class="qpr-phd"><a class="qpr-lk" data-pback>← All prospects</a><h2>' + esc(P.name) + '</h2>' + (P.website ? '<span class="qpf-lab">' + esc(P.website) + '</span>' : '') + '</div>';
+    html += pubNoteBlock(P);                                                                          // v1.0.21
     html += '<div class="qpr-step1"><b>1</b><span class="qpr-step1t">Footprint</span><select class="qpr-sel' + (staged ? ' set' : '') + '" id="qpr-fp">' + gopts + '</select>' +
       (staged ? '<button type="button" class="qpf-btn" data-fp-save>Save</button><a class="qpr-lk" data-fp-cx>Cancel</a>'
               : '<span class="qpf-lab">' + (G ? (G.note ? '<span class="qpr-fpnote" title="' + esc(G.note) + '">Note: ' + esc(G.note.split('\n')[0]) + '</span> ' : '') + 'The publisher’s zips: <b>' + fmt(G.actual) + ' post-hygiene</b> (' + preV(G.avails, G.pre) + ' pre-hygiene). Change them in <a class="qpr-lk" data-gotogroup="' + esc(G.id) + '">Groups</a>.' : (S.groups.length ? 'Pick the group that holds this publisher’s zips, then Save.' : 'No groups yet: build one in <a class="qpr-lk" data-sub="find">Find zips</a>.')) + '</span>') + '</div>';
@@ -765,9 +781,25 @@
   }
   function focusSoon(id) { setTimeout(function () { var i = $(id); if (i) i.focus(); }, 0); }
   function prospectsClick(t) {
+    var pn = t.closest('[data-pnote]'); if (pn) {                                                       // v1.0.21
+      var pnid = pn.getAttribute('data-pnote'), Pn = pubById(pnid); if (!Pn) return true;
+      if (S.openPub !== pnid) { S.openPub = pnid; S.fpStage = null; S.scOpen = {}; }
+      S.menu = ''; S.pNote = pnid; S.pNoteDraft = Pn.notes || ''; paintView();
+      setTimeout(function () { var ta = $('qpr-pnote'); if (ta) { ta.focus(); ta.selectionStart = ta.selectionEnd = ta.value.length; } }, 0); return true;
+    }
+    if (t.closest('[data-pnote-cx]')) { S.pNote = ''; S.pNoteDraft = ''; paintView(); return true; }
+    var pns = t.closest('[data-pnote-save]'); if (pns) {
+      var psid = pns.getAttribute('data-pnote-save'); pns.disabled = true; pns.textContent = 'Saving…';
+      pcall('/vl/prospects/publishers/' + psid + '/update', { notes: S.pNoteDraft }, function (j) {
+        var P = pubById(psid); P.notes = j.publisher.notes; S.pNote = ''; S.pNoteDraft = '';
+        note(P.notes ? 'Note saved on <b>' + esc(P.name) + '</b>.' : 'Note removed from <b>' + esc(P.name) + '</b>.'); paintView();
+      }).then(function () { pns.disabled = false; });
+      return true;
+    }
+    if (t.closest('.qpr-pnote')) return true;
     if (t.closest('[data-pback]')) {                                                                  // v1.0.16
       if (scAnyDirty()) { note('Save or discard the changes in this prospect’s scenarios first.', true); return true; }
-      S.openPub = ''; S.fpStage = null; S.mkSc = ''; S.tAdd = ''; paintView(); return true;
+      S.openPub = ''; S.fpStage = null; S.mkSc = ''; S.tAdd = ''; S.pNote = ''; S.pNoteDraft = ''; paintView(); return true;
     }
     if (t.closest('[data-fp-cx]')) { S.fpStage = null; paintView(); return true; }
     if (t.closest('[data-mk-cx]')) { S.mkSc = ''; paintView(); return true; }                        // v1.0.17
@@ -1086,6 +1118,10 @@
   }
   var qTimer = null;
   function onInput(e) {
+    if (e.target.id === 'qpr-pnote') {                                                                 // v1.0.21
+      S.pNoteDraft = e.target.value; var Px = pubById(S.pNote);
+      e.target.classList.toggle('set', !Px || S.pNoteDraft !== (Px.notes || '')); return;
+    }
     if (e.target.id === 'qpr-gnote') {                                                                 // v1.0.19
       S.gNoteDraft = e.target.value; var Gx = groupById(S.gNote);
       e.target.classList.toggle('set', !Gx || S.gNoteDraft !== (Gx.note || '')); return;

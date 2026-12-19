@@ -1,4 +1,5 @@
-/* quill-prospecting-v1.0.22.css
+/* quill-prospecting-v1.0.23.css
+   v1.0.23 (19 Dec 2026): the prospect note under the page heading (same look as a group note, in a white band).
    v1.0.22 (19 Dec 2026): group notes — grey first line under the group name, the Note block in an open group
    (label 60 px, box 560 x 72 px, gold when changed), the note on the Footprint step.
    v1.0.21 (18 Dec 2026): scenario tick table — Zip · routes and Post-hygiene columns centred (heads and cells); the
@@ -14,7 +15,7 @@
    zips and actual), a muted Not placed tile, ⋯ and chevron; the summary table is gone. qpr-b for bold cells.
    v1.0.15 (8 Dec 2026): Scenarios as stacked blocks (header with name, summary, Save/Discard, ⋯, chevron at the far
    right; gold border on a block with changes); the fixed save bar removed; Prospects rows paint hover/open on the row.
-   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups, Scenarios, Prospects). Companion to quill-prospecting-v1.0.19.js.
+   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups, Scenarios, Prospects). Companion to quill-prospecting-v1.0.21.js.
    v1.0.14 (8 Dec 2026): Scenarios — step bands, the tick table (town 200 px, zip 150 px, avails 120 px, each newsletter
    170 px, + Newsletter 140 px; scrolls sideways past the page width), 18 px round ticks, gold changed cells and names,
    totals rows, the fixed save bar (bottom right), the comparison table.
@@ -360,3 +361,7 @@
 .qpr .qpr-gnact{display:inline-flex;align-items:center;gap:16px}
 .qpr .qpr-gnact .qpf-btn{width:90px}
 .qpr .qpr-fpnote{display:inline-block;max-width:320px;vertical-align:bottom;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ps-ink);margin-right:6px}
+
+/* v1.0.23: prospect note */
+.qpr .qpr-pnote{background:var(--ps-paper);border:1px solid var(--ps-rule);padding:12px 16px;margin:-4px 0 20px}
+.qpr .qpr-pnote.empty{padding:10px 16px}
