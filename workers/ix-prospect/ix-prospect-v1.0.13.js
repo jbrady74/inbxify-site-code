@@ -1,4 +1,13 @@
-// ix-prospect-v1.0.12.js
+// ix-prospect-v1.0.13.js
+// v1.0.13 (19 Dec 2026, Quill Prospecting S2): SHARED LINES AND READING A COVERAGE PAGE.
+//   Jeff, 19 Dec: "We have to allow multi assign with future adjudication manually using Routes. Inside Livingston mag and
+//   another both serve Livingston for Vicinity Media." A scenario line may now sit in more than one newsletter:
+//   assign values are a newsletter id (one) or an array of ids (shared, up to 40). Old single values read as before.
+//   Jeff, 19 Dec: "provide you with a URL or a pasted pic, and have you create Titles and mine the page". Quill reads the
+//   page through this Worker (a browser cannot fetch another site):
+//   · POST /vl/fetch-page   { url } -> { url, title, text }   http(s) only, no private addresses, 15 s, first 3 MB read,
+//     tags stripped, text up to 60,000 characters. Nothing is stored. No schema change.
+//
 // v1.0.12 (19 Dec 2026, Quill Prospecting S2): SALES FAQs.
 //   Jeff, 19 Dec (voice): a third tab, FAQs — questions and answers to copy into sales decks. New table faqs
 //   (ix-prospect-schema-v1.0.8.sql). Platform-wide (inbxify's own selling words, not a publisher's).
@@ -151,7 +160,7 @@
 //   HARDCODING (provisional): HC-P-QPR1-1 the allowed origin default; HC-P-QPR1-2 the 25% pre-hygiene cut default;
 //   HC-P-QPR1-3 the 2,000-rows-per-call and 20-rows-per-statement limits (D1's 100 bound values per statement).
 
-const VERSION = '1.0.12';
+const VERSION = '1.0.13';
 const MAX_ROWS_PER_CALL = 2000;   // HC-P-QPR1-3
 const ROWS_PER_STMT = 20;         // HC-P-QPR1-3 (4 values a row; D1 allows 100 per statement)
 
@@ -200,6 +209,7 @@ export default {
       if (p[1] === 'prospects') return out(await prospects(db, M, p, request, who));   // v1.0.7
       if (p[1] === 'scenarios') return out(await scenarios(db, M, p, request, who));   // v1.0.8
       if (p[1] === 'faqs') return out(await faqs(db, M, p, request, who));   // v1.0.12
+      if (p[1] === 'fetch-page' && M === 'POST') return out(await fetchPage(await body(request)));   // v1.0.13
       if (p[1] === 'groups') {
         if (p.length === 2 && M === 'GET') return out(await groups(db));
         if (p.length === 2 && M === 'POST') return out(await createGroup(db, await body(request), who, cfg));
@@ -604,7 +614,10 @@ function cleanScenData(d) {
     .map(n => ({ id: str(n && n.id, 20), name: str(n && n.name, 80) })).filter(n => /^[A-Za-z0-9_-]{1,20}$/.test(n.id));
   const ids = new Set(nls.map(n => n.id)), assign = {};
   Object.keys(d.assign && typeof d.assign === 'object' ? d.assign : {}).slice(0, 5000).forEach(k => {
-    const v = String(d.assign[k] || ''); if (ids.has(v) && k.length <= 120) assign[k] = v;
+    if (k.length > 120) return;                                                                    // v1.0.13: one id or several
+    const raw = Array.isArray(d.assign[k]) ? d.assign[k] : [d.assign[k]], seen = new Set();
+    raw.slice(0, 40).forEach(x => { const v = String(x || ''); if (ids.has(v)) seen.add(v); });
+    const vs = [...seen]; if (vs.length === 1) assign[k] = vs[0]; else if (vs.length > 1) assign[k] = vs;
   });
   const out = JSON.stringify({ newsletters: nls, assign });
   if (out.length > 200000) throw httpErr(400, 'That scenario is too large to store.');
@@ -665,6 +678,38 @@ function config(env) {
   const pc = Number(c.preCut);
   const preCut = pc >= 0 && pc < 1 ? pc : 0.25;   // HC-P-QPR1-2
   return { allowedOrigins, preCut };
+}
+
+// v1.0.13: read a public web page for Quill's coverage import. Nothing is stored.
+async function fetchPage(b) {
+  let u; try { u = new URL(str(b && b.url, 2000)); } catch (e) { throw httpErr(400, 'That is not a web address.'); }
+  if (!/^https?:$/.test(u.protocol)) throw httpErr(400, 'Only http and https addresses can be read.');
+  const h = u.hostname.toLowerCase();
+  if (h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal') || /^(10|127|0)\./.test(h) || /^192\.168\./.test(h) ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(h) || /^169\.254\./.test(h) || h.includes(':')) throw httpErr(400, 'That address cannot be read.');
+  const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 15000);
+  let res; try {
+    res = await fetch(u.toString(), { redirect: 'follow', signal: ac.signal, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; inbxify-quill/1.0)', Accept: 'text/html,text/plain;q=0.9,*/*;q=0.5' } });
+  } catch (e) { clearTimeout(tm); throw httpErr(502, 'The page did not answer (' + (e.name === 'AbortError' ? 'it took longer than 15 seconds' : e.message) + ').'); }
+  if (!res.ok) { clearTimeout(tm); throw httpErr(502, 'The page answered HTTP ' + res.status + '.'); }
+  const reader = res.body.getReader(), parts = []; let size = 0;
+  while (size < 3e6) { const { done, value } = await reader.read(); if (done) break; parts.push(value); size += value.length; }
+  try { reader.cancel(); } catch (e) {}
+  clearTimeout(tm);
+  const buf = new Uint8Array(size); let o = 0; parts.forEach(x => { buf.set(x.subarray(0, Math.min(x.length, size - o)), o); o += x.length; });
+  const raw = new TextDecoder('utf-8', { fatal: false }).decode(buf);
+  const ct = res.headers.get('content-type') || '';
+  const title = ((raw.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  let text = raw;
+  if (/html/i.test(ct) || /<html|<body/i.test(raw.slice(0, 2000))) {
+    text = raw.replace(/<(script|style|noscript|svg|head)[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<(br|\/p|\/div|\/li|\/h[1-6]|\/tr|\/td|\/th)[^>]*>/gi, '\n').replace(/<[^>]+>/g, ' ')
+      .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+      .replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n));
+  }
+  text = text.replace(/[ \t\f\v]+/g, ' ').replace(/\s*\n\s*/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 60000);
+  if (!text) throw httpErr(422, 'The page has no readable words (it may be built only from pictures or scripts). Paste a screenshot instead.');
+  return { url: res.url || u.toString(), title, text };
 }
 
 async function body(request) {
