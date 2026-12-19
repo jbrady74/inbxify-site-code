@@ -1,4 +1,16 @@
-// quill-prospecting-v1.0.24.js
+// quill-prospecting-v1.0.25.js
+// v1.0.25 (19 Dec 2026): HOUSE TABS; "ADD PROSPECT"; CREATE PUBLISHER RECORD (NOT BUILT YET); NO NOTE IN THE LIST.
+//   Jeff, 19 Dec (voice): "do we already have a sub tab design to use in Quill? If so, we should just use it" — yes:
+//   ix-header §U's two levels. Level 1 (Prospects, Vendors): Josefin capitals 12, 1.4px tracking, light text, the open
+//   tab in ink with the 3px coral bar (--ix-here), 28px gap, one hairline. Level 2 (Vendor lists, Find zips, Groups):
+//   one joined set of 160 x 36 segments, white, the open one ink. Copied as values here because Quill loads ps-shell,
+//   not ix-header (Quill Rules §5); tokens from ix-tokens-portal-look.
+//   "the button should be add prospect, not add publisher. The drop down should say create a publisher record. And
+//   that kind of takes you from prospecting to a sale." — Add prospect; Delete prospect; the ⋯ menus gain "Create
+//   publisher record", shown as not built yet (lighter, hollow ring) until what it creates is settled.
+//   "I don't need the note in the publisher name. That's busy." — the Prospects list no longer shows the note; it stays
+//   on the prospect's page.
+//
 // v1.0.24 (19 Dec 2026): TWO TABS — PROSPECTS AND VENDORS.
 //   Jeff, 19 Dec (voice): "The subtab will only have two tabs. One is called prospects, the other one will have vendors.
 //   And then find zips, groups will go under vendors."
@@ -262,7 +274,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.24.js', VERSION = '1.0.24';
+  var FILE = 'quill-prospecting-v1.0.25.js', VERSION = '1.0.25';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -713,17 +725,17 @@
       return '<tr class="qpf-r" data-pub="' + esc(P.id) + '">' +
         (editing ? '<td>' + fin('qpr-pename', P.name, 'Publisher name') + '</td><td>' + fin('qpr-peweb', P.website, 'Website') + '</td>' +
             '<td colspan="4" class="qpr-formacts"><button type="button" class="qpf-btn" data-pe-save="' + esc(P.id) + '">Save</button><a class="qpr-lk" data-pe-cx>Cancel</a></td>'
-          : '<td class="qpr-b qpr-gname">' + esc(P.name) + (P.notes ? '<span class="qpr-gnote1" title="' + esc(P.notes) + '">' + esc(P.notes.split('\n')[0]) + '</span>' : '') + '</td><td>' + (G ? esc(G.name) : (P.footprintId ? '<span class="qpr-bad">group deleted</span>' : '<span class="m">Not chosen</span>')) + '</td>' +
+          : '<td class="qpr-b qpr-gname">' + esc(P.name) + '</td><td>' + (G ? esc(G.name) : (P.footprintId ? '<span class="qpr-bad">group deleted</span>' : '<span class="m">Not chosen</span>')) + '</td>' +
             '<td class="n qpr-b">' + (G ? fmt(G.actual) : '') + '</td><td class="n m">' + (G ? preV(G.avails, G.pre) : '') + '</td><td class="n">' + (nsc || '') + '</td><td class="n">' + (P.titles.length || '') + '</td>') +
         '<td class="qpr-mcell"><button type="button" class="qpr-mbtn" data-menu="' + esc(P.id) + '" aria-label="More for this publisher">⋯</button>' +
-          (S.menu === P.id ? '<div class="qpr-menu"><button type="button" data-pedit="' + esc(P.id) + '">Edit name and website</button><button type="button" data-pnote="' + esc(P.id) + '">' + (P.notes ? 'Edit note' : 'Add note') + '</button><button type="button" class="red" data-del-pub="' + esc(P.id) + '">Delete publisher</button></div>' : '') +
+          (S.menu === P.id ? '<div class="qpr-menu"><button type="button" data-pedit="' + esc(P.id) + '">Edit name and website</button><button type="button" data-pnote="' + esc(P.id) + '">' + (P.notes ? 'Edit note' : 'Add note') + '</button><button type="button" class="qpr-idea" data-pmake="' + esc(P.id) + '" title="Not built yet: turns this prospect into a publisher on inbxify when it signs."><i></i>Create publisher record</button><button type="button" class="red" data-del-pub="' + esc(P.id) + '">Delete prospect</button></div>' : '') +
         '</td><td class="chev"><i></i></td></tr>';
     }).join('');
     return '<div class="qpf-tool"><span class="qpf-lab">Publishers you are pursuing. Open one to set its footprint, build scenarios and settle its titles.</span><span class="sp"></span>' +
-      '<button type="button" class="qpf-btn" data-p-add ' + (S.error ? 'disabled' : '') + '>Add publisher</button></div>' +
+      '<button type="button" class="qpf-btn" data-p-add ' + (S.error ? 'disabled' : '') + '>Add prospect</button></div>' +
       '<div class="qpf-tbl"><table class="qpf-t">' + colg([0, 220, 200, 120, 110, 80, 44, 36]) +
       '<thead><tr class="qpf-h"><th>Publisher</th><th>Footprint</th><th class="n">' + POST + '</th><th class="n">' + PRE + '</th><th class="n">Scenarios</th><th class="n">Titles</th><th></th><th class="chev"></th></tr></thead>' +
-      '<tbody>' + addRow + (body || (S.pAdd ? '' : msg(8, S.loading ? W.reading : 'No prospects yet. Use Add publisher.'))) + '</tbody></table></div>';
+      '<tbody>' + addRow + (body || (S.pAdd ? '' : msg(8, S.loading ? W.reading : 'No prospects yet. Use Add prospect.'))) + '</tbody></table></div>';
   }
   function scSource(T) {                                                                            // v1.0.17
     var sc = scenById(T.scenarioId); if (!sc) return { gone: 'scenario deleted' };
@@ -789,7 +801,7 @@
           '<button type="button" class="qpf-btn" data-pe-save="' + esc(P.id) + '">Save</button><a class="qpr-lk" data-pe-cx>Cancel</a></div>'
         : '<h2>' + esc(P.name) + '</h2>') +
       '<span class="qpr-mwrap"><button type="button" class="qpr-mbtn" data-menu="' + esc(P.id) + '" aria-label="More for this prospect">⋯</button>' +
-        (S.menu === P.id ? '<div class="qpr-menu"><button type="button" data-pedit="' + esc(P.id) + '">Edit name and website</button><button type="button" data-pnote="' + esc(P.id) + '">' + (P.notes ? 'Edit note' : 'Add note') + '</button><button type="button" class="red" data-del-pub="' + esc(P.id) + '">Delete publisher</button></div>' : '') +
+        (S.menu === P.id ? '<div class="qpr-menu"><button type="button" data-pedit="' + esc(P.id) + '">Edit name and website</button><button type="button" data-pnote="' + esc(P.id) + '">' + (P.notes ? 'Edit note' : 'Add note') + '</button><button type="button" class="qpr-idea" data-pmake="' + esc(P.id) + '" title="Not built yet: turns this prospect into a publisher on inbxify when it signs."><i></i>Create publisher record</button><button type="button" class="red" data-del-pub="' + esc(P.id) + '">Delete prospect</button></div>' : '') +
       '</span></div>';
     var facts = [];
     if (P.website) facts.push('<a class="qpr-site" href="' + esc(/^https?:/i.test(P.website) ? P.website : 'https://' + P.website) + '" target="_blank" rel="noopener">' + esc(siteLabel(P.website)) + '</a>');
@@ -834,6 +846,7 @@
   }
   function focusSoon(id) { setTimeout(function () { var i = $(id); if (i) i.focus(); }, 0); }
   function prospectsClick(t) {
+    if (t.closest('[data-pmake]')) { S.menu = ''; note('Create publisher record is not built yet: what it creates is still to be settled.'); paintView(); return true; }   // v1.0.25
     var pn = t.closest('[data-pnote]'); if (pn) {                                                       // v1.0.21
       var pnid = pn.getAttribute('data-pnote'), Pn = pubById(pnid); if (!Pn) return true;
       if (S.openPub !== pnid) { S.openPub = pnid; S.fpStage = null; S.scOpen = {}; }
@@ -926,7 +939,7 @@
       pcall('/vl/prospects/publishers/' + dpid + '/delete', {}, function () { S.pubs = S.pubs.filter(function (P) { return P.id !== dpid; }); S.menu = ''; S.openPub = ''; note('Publisher deleted. Its groups are untouched.'); paintView(); });
       return true;
     }
-    var dp = t.closest('[data-del-pub]'); if (dp) { confirmIn(dp, 'Delete this publisher and its titles? Groups stay.', 'data-del-pub-go', dp.getAttribute('data-del-pub')); return true; }
+    var dp = t.closest('[data-del-pub]'); if (dp) { confirmIn(dp, 'Delete this prospect and its titles? Groups stay.', 'data-del-pub-go', dp.getAttribute('data-del-pub')); return true; }
     var dtg = t.closest('[data-del-title-go]'); if (dtg) {
       var dtid = dtg.getAttribute('data-del-title-go'); dtg.disabled = true; dtg.textContent = 'Removing…';
       pcall('/vl/prospects/titles/' + dtid + '/delete', {}, function () { S.pubs.forEach(function (P) { P.titles = P.titles.filter(function (T) { return T.id !== dtid; }); }); S.menu = ''; note('Title removed. Its group is untouched.'); paintView(); });
