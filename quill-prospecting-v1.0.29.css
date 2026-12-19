@@ -1,4 +1,6 @@
-/* quill-prospecting-v1.0.28.css
+/* quill-prospecting-v1.0.29.css
+   v1.0.29 (19 Dec 2026): the prospect block (white, bordered, top row hidden) with its level-1 tabs; FAQ microphone
+   buttons and the suggestions.
    v1.0.28 (19 Dec 2026): the FAQs tab — numbered rows (question bold, answer under), Copy 80 px, the edit card
    (question 640 px, answer 100% x 140 px), room for the save rail.
    v1.0.27 (19 Dec 2026): the house tab levels (ix-header §U values): level 1 bar, level 2 joined segments; the
@@ -24,7 +26,7 @@
    zips and actual), a muted Not placed tile, ⋯ and chevron; the summary table is gone. qpr-b for bold cells.
    v1.0.15 (8 Dec 2026): Scenarios as stacked blocks (header with name, summary, Save/Discard, ⋯, chevron at the far
    right; gold border on a block with changes); the fixed save bar removed; Prospects rows paint hover/open on the row.
-   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups, Scenarios, Prospects). Companion to quill-prospecting-v1.0.26.js.
+   INBXIFY — Quill · Prospecting tab (Vendor lists, Find zips, Groups, Scenarios, Prospects). Companion to quill-prospecting-v1.0.27.js.
    v1.0.14 (8 Dec 2026): Scenarios — step bands, the tick table (town 200 px, zip 150 px, avails 120 px, each newsletter
    170 px, + Newsletter 140 px; scrolls sideways past the page width), 18 px round ticks, gold changed cells and names,
    totals rows, the fixed save bar (bottom right), the comparison table.
@@ -466,3 +468,31 @@
 .qpr .qpr-fqta{width:100%;max-width:880px;height:140px;flex:none;font-size:14px}
 .qpr .qpr-fqai{margin-top:10px}
 .qpr .qpf-tool .qpf-btn.ghost{margin-right:10px}
+
+/* v1.0.29: the prospect block */
+.qpr.qpr-inpros .qpr-bar,.qpr.qpr-inpros #qpr-subnav{display:none!important}
+.qpr.qpr-inpros a.qpr-back{margin-top:18px}
+.qpr .qpr-pblock{background:#fff;border:1px solid var(--ix-border,var(--ps-rule));padding:22px 28px 28px;margin:4px 0 40px}
+.qpr .qpr-pblock .qpr-pstatus{height:auto;margin:0}
+.qpr .qpr-pblock .qpr-pstatus:not(:empty){margin:-6px 0 10px}
+.qpr .qpr-ptabs{display:flex;align-items:flex-end;gap:28px;margin:6px 0 24px;border-bottom:1px solid var(--ix-border,var(--ps-rule))}
+.qpr .qpr-ptabs .qpf-tab{width:auto;flex:0 0 auto;padding:0 0 10px!important;margin:0 0 -1px!important;border-bottom:3px solid transparent!important;
+  font:600 var(--ix-fs-12,12px)/16px var(--ix-font-caps,var(--ps-caps))!important;letter-spacing:1.4px!important;text-transform:uppercase;color:var(--ix-text-light,var(--ps-muted))!important}
+.qpr .qpr-ptabs .qpf-tab:hover{color:var(--ix-text-dark,var(--ps-ink))!important}
+.qpr .qpr-ptabs .qpf-tab.on{color:var(--ix-text-dark,var(--ps-ink))!important;border-bottom-color:var(--ix-here,#F48164)!important}
+.qpr .qpr-pblock .qpr-step1,.qpr .qpr-pblock .qpr-schd,.qpr .qpr-pblock .qpr-scc{background:var(--ps-ground)}
+/* v1.0.29: FAQ microphone and suggestions */
+.qpr .qpr-fqrow.top{align-items:flex-start}
+.qpr .qpr-mic{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:34px;height:34px;padding:0 8px;border:1px solid var(--ix-border,var(--ps-rule));
+  border-radius:0!important;background:#fff;color:var(--ps-ink-2);cursor:pointer;font:600 12px var(--ps-sans)!important}
+.qpr .qpr-mic:hover{color:var(--ps-ink);border-color:var(--ps-ink)}
+.qpr .qpr-mic.on{background:var(--ix-danger,#B3261E);border-color:var(--ix-danger,#B3261E);color:#fff;animation:qprpulse 1.2s ease-in-out infinite}
+@keyframes qprpulse{50%{opacity:.75}}
+.qpr .qpr-fqai{display:flex;gap:10px}
+.qpr .qpr-fqsugg{margin-top:18px;max-width:880px}
+.qpr .qpr-fqsugg .qpr-fql{display:flex;align-items:center}
+.qpr .qpr-fqsugg .qpr-fql .dot{margin:0 8px}
+.qpr .qpr-fqsugg .qpr-fql .qpr-lk{font:400 12px var(--ps-sans);letter-spacing:0;text-transform:none}
+.qpr .qpr-fqs{display:flex;align-items:flex-start;gap:14px;padding:14px;border:1px solid var(--ix-ai-purple,#6A3FC4);border-left-width:3px;background:#FBF9FE;margin-bottom:10px}
+.qpr .qpr-fqsn{flex:0 0 18px;font:600 13px var(--ps-sans);color:var(--ix-ai-purple,#6A3FC4)}
+.qpr .qpr-fqs .qpf-btn{flex:0 0 100px;margin-left:auto}

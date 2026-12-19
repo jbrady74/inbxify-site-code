@@ -1,4 +1,18 @@
-// quill-prospecting-v1.0.26.js
+// quill-prospecting-v1.0.27.js
+// v1.0.27 (19 Dec 2026): SPEAK THE FAQ; IMPROVE BOTH; THE PROSPECT AS ITS OWN BLOCK WITH FOUR TABS.
+//   Jeff, 19 Dec (voice): "allow me to speak the prompt as opposed to type it in. Speak the FAQ, speak the answer. And
+//   ask you to come up with better wording of the FAQ and better wording of the answer."
+//   · A microphone button beside Question and beside Answer: speak, the words land in the box (Chrome's own dictation,
+//     a short tone on start and stop); press again to stop.
+//   · "Improve both" (purple): two suggestions, each a better question with a better answer, from what is in the boxes;
+//     Use this puts both in the card as changes. "Write or refine the answer" still opens the full studio.
+//   "when we open the prospect … the prospects, vendor list, FAQs row … should be hidden … some ceremony around the
+//   actual prospect itself, maybe with an entire field background … a new set of tabs inside … a placeholder of 4 tabs
+//   using our tab system."
+//   · With a prospect open, the top tab row is hidden; "← Prospects" sits above a white block holding the prospect:
+//     name, facts, note, then four level-1 tabs (Tab 1 to Tab 4, names to come). Tab 1 holds Footprint, Scenarios and
+//     Titles; the others say "Not built yet". Messages show at the top of the block.
+//
 // v1.0.26 (19 Dec 2026): FAQs, THE THIRD TAB.
 //   Jeff, 19 Dec (voice): "a third subtab next to vendors, which is FAQs … FAQs that I can copy and paste into sales
 //   decks … enter them with questions and answers … an AI affordance [like] pub planning, where I can type something in
@@ -289,7 +303,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.26.js', VERSION = '1.0.26';
+  var FILE = 'quill-prospecting-v1.0.27.js', VERSION = '1.0.27';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -305,7 +319,7 @@
     noGroups: 'No groups yet. Tick zips in Find zips and save them as a group.'
   };
 
-  var S = { el: null, api: null, sub: 'prospects', fpStage: null, faqs: [], fq: null, fqStanding: '', faqMissing: false, mkSc: '', meta: { vendors: [], audiences: [], preCut: 0.25 }, lists: [], groups: [], rows: {}, scens: [], scGroup: '', scW: {}, scOpen: {}, scNewKeys: [], scSeq: 0, scRen: '', pubs: [], openPub: '', openTitle: '', pAdd: false, pEdit: '', tAdd: '', tEdit: '', tg: {}, fv: {},
+  var S = { el: null, api: null, sub: 'prospects', fpStage: null, faqs: [], fq: null, fqStanding: '', faqMissing: false, fqSugg: null, fqBusy: false, mic: '', pTab: 1, mkSc: '', meta: { vendors: [], audiences: [], preCut: 0.25 }, lists: [], groups: [], rows: {}, scens: [], scGroup: '', scW: {}, scOpen: {}, scNewKeys: [], scSeq: 0, scRen: '', pubs: [], openPub: '', openTitle: '', pAdd: false, pEdit: '', tAdd: '', tEdit: '', tg: {}, fv: {},
     openList: '', openGroup: '', gNote: '', gNoteDraft: '', pNote: '', pNoteDraft: '', openTowns: {}, rt: {}, flash: {}, gq: {}, menu: '', sugg: [], loading: false, error: '', note: '', noteBad: false,
     F: { list: '', q: '', page: 0, picked: {}, shown: [], byList: {}, restored: {}, only: false } };
   var IMP = null;
@@ -426,6 +440,8 @@
   function paint() { paintStatus(); paintView(); }
 
   function paintStatus() {
+    var ps = $('qpr-pstatus');                                                                        // v1.0.27: the prospect block's message line
+    if (ps) ps.innerHTML = S.note ? '<span class="' + (S.noteBad ? 'qpr-err' : '') + '"><span class="qpf-dot ' + (S.noteBad ? 'bad' : 'ok') + '"></span>' + S.note + '</span><a data-act="clearnote">Dismiss</a>' : '';
     var el = $('qpr-status'); if (!el) return;
     if (S.note) { el.innerHTML = '<span class="' + (S.noteBad ? 'qpr-err' : '') + '"><span class="qpf-dot ' + (S.noteBad ? 'bad' : 'ok') + '"></span>' + S.note + '</span><a data-act="clearnote">Dismiss</a>'; return; }
     if (S.loading) { el.innerHTML = '<span><span class="qpf-dot off"></span>' + esc(W.reading) + '</span>'; return; }
@@ -437,7 +453,8 @@
 
   function paintView() {
     var v = $('qpr-view'); if (!v) return;
-    if (S.sub === 'prospects') { v.innerHTML = vProspects(); return; }
+    if (S.el) S.el.classList.toggle('qpr-inpros', S.sub === 'prospects' && !!(S.openPub && pubById(S.openPub)));   // v1.0.27
+    if (S.sub === 'prospects') { v.innerHTML = vProspects(); paintStatus(); return; }
     if (S.sub === 'faqs') { v.innerHTML = vFaqs(); return; }                                              // v1.0.26
     if (S.sub === 'groups') { v.innerHTML = vGroups(); if (S.openGroup) drawSugg(); return; }   // v1.0.8
     if (S.sub === 'find') { drawFind(); return; }
@@ -812,7 +829,7 @@
   function prospectHead(P, G) {                                                                       // v1.0.22
     var nsc = G ? S.scens.filter(function (x) { return x.groupId === G.id; }).length : 0, nt = P.titles.length;
     var editing = S.pEdit === P.id;
-    var h = '<a class="qpr-back" data-pback>← Prospects</a>';
+    var h = '<a class="qpr-back" data-pback>← Prospects</a><div class="qpr-pblock"><div class="qpf-status qpr-pstatus" id="qpr-pstatus"></div>';
     h += '<div class="qpr-phead">' + (editing
         ? '<div class="qpr-pedit">' + fin('qpr-pename', P.name, 'Publisher name') + fin('qpr-peweb', P.website, 'Website') +
           '<button type="button" class="qpf-btn" data-pe-save="' + esc(P.id) + '">Save</button><a class="qpr-lk" data-pe-cx>Cancel</a></div>'
@@ -842,6 +859,9 @@
     var G = fpGroup(P), staged = S.fpStage !== null, sel = staged ? S.fpStage : (P.footprintId || '');
     var gopts = '<option value="">' + (sel ? 'No footprint' : 'Choose a group') + '</option>' + S.groups.map(function (g) { return '<option value="' + esc(g.id) + '"' + (g.id === sel ? ' selected' : '') + '>' + esc(g.name) + ' · ' + fmt(g.actual) + ' post-hygiene</option>'; }).join('');
     var html = prospectHead(P, G);                                                                    // v1.0.22
+    html += '<div class="qpf-tabs qpr-ptabs" role="tablist">' + [1, 2, 3, 4].map(function (i) {        // v1.0.27: placeholders, names to come
+      return '<button type="button" class="qpf-tab' + (S.pTab === i ? ' on' : '') + '" data-ptab="' + i + '">Tab ' + i + '</button>'; }).join('') + '</div>';
+    if (S.pTab !== 1) return html + '<div class="qpr-scmsg">Tab ' + S.pTab + ' is not built yet. Its name and contents are to come.</div></div>';
     html += '<div class="qpr-step1"><b>1</b><span class="qpr-step1t">Footprint</span><select class="qpr-sel' + (staged ? ' set' : '') + '" id="qpr-fp">' + gopts + '</select>' +
       (staged ? '<button type="button" class="qpf-btn" data-fp-save>Save</button><a class="qpr-lk" data-fp-cx>Cancel</a>'
               : '<span class="qpf-lab">' + (G ? '<b>' + fmt(G.actual) + '</b> post-hygiene · ' + preV(G.avails, G.pre) + ' pre-hygiene · <a class="qpr-lk" data-gotogroup="' + esc(G.id) + '">Change zips in Groups</a>' : (S.groups.length ? 'Pick the group that holds this publisher’s zips, then Save.' : 'No groups yet: build one in <a class="qpr-lk" data-sub="find">Find zips</a>.')) + '</span>') + '</div>';
@@ -856,13 +876,14 @@
       (mk ? '<div class="qpr-mknote">Makes ' + (mkNames.length ? mkNames.map(esc).join(', ') : 'nothing: the scenario has no newsletters') + '. Their zips and numbers come from the scenario and follow it if it changes. Newsletters that already have a title from this scenario are skipped.</div>' : '') +
       '<div class="qpf-tbl qpr-ttbl"><table class="qpf-t">' + colg([0, 280, 70, 200, 120, 44, 36]) +
       '<thead><tr class="qpf-h"><th>Title</th><th>Zips from</th><th class="n">Zips</th><th class="n">' + POST + '</th><th class="n">' + PRE + '</th><th></th><th class="chev"></th></tr></thead><tbody>' + titleRows(P) + '</tbody></table></div>';
-    return html;
+    return html + '</div>';
   }
   function pcall(path, body, done) {
     return call(path, body).then(done, function (e) { note('Nothing was saved: ' + esc((e && e.message) || e), true); });
   }
   function focusSoon(id) { setTimeout(function () { var i = $(id); if (i) i.focus(); }, 0); }
   function prospectsClick(t) {
+    var pt = t.closest('[data-ptab]'); if (pt) { S.pTab = +pt.getAttribute('data-ptab'); paintView(); return true; }   // v1.0.27
     if (t.closest('[data-pmake]')) { S.menu = ''; note('Create publisher record is not built yet: what it creates is still to be settled.'); paintView(); return true; }   // v1.0.25
     var pn = t.closest('[data-pnote]'); if (pn) {                                                       // v1.0.21
       var pnid = pn.getAttribute('data-pnote'), Pn = pubById(pnid); if (!Pn) return true;
@@ -965,7 +986,7 @@
     var dt = t.closest('[data-del-title]'); if (dt) { confirmIn(dt, 'Remove this title? Its group stays.', 'data-del-title-go', dt.getAttribute('data-del-title')); return true; }
     if (t.closest('.qpr-form,select,input')) return true;
     var trw = t.closest('tr[data-title]'); if (trw) { var otid = trw.getAttribute('data-title'); S.openTitle = S.openTitle === otid ? '' : otid; paintView(); return true; }
-    var pr = t.closest('tr[data-pub]'); if (pr && !S.pEdit) { S.openPub = pr.getAttribute('data-pub'); S.fpStage = null; S.scOpen = {}; paintView(); window.scrollTo && window.scrollTo(0, 0); return true; }
+    var pr = t.closest('tr[data-pub]'); if (pr && !S.pEdit) { S.pTab = 1; S.openPub = pr.getAttribute('data-pub'); S.fpStage = null; S.scOpen = {}; paintView(); window.scrollTo && window.scrollTo(0, 0); return true; }
     return false;
   }
 
@@ -1140,16 +1161,70 @@
       note: S.fq.id === 'new' ? 'Save adds this FAQ at the end of the list.' : 'Save keeps these words for every deck.',
       cancel: { label: 'Cancel', act: 'cancel' }, save: { label: 'Save FAQ', act: 'save', disabled: !q || !d } });
   }
+  function micBtn(k) {                                                                               // v1.0.27
+    var on = S.mic === k;
+    return '<button type="button" class="qpr-mic' + (on ? ' on' : '') + '" data-fqmic="' + k + '" title="' + (on ? 'Stop' : 'Speak the ' + k) + '" aria-label="' + (on ? 'Stop speaking' : 'Speak the ' + k) + '"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2z"/></svg>' + (on ? '<span>Stop</span>' : '') + '</button>';
+  }
+  function faqSuggHtml() {
+    if (!S.fqSugg || !S.fqSugg.length) return '';
+    return '<div class="qpr-fqsugg"><div class="qpr-fql">Suggestions<span class="dot">·</span><a class="qpr-lk" data-fqsugg-x>Close</a></div>' + S.fqSugg.map(function (x, i) {
+      return '<div class="qpr-fqs"><div class="qpr-fqsn">' + (i + 1) + '</div><div class="qpr-faqb"><div class="qpr-faq-q">' + esc(x.question) + '</div><div class="qpr-faq-a">' + esc(x.answer) + '</div></div>' +
+        '<button type="button" class="qpf-btn" data-fqsugg="' + i + '">Use this</button></div>';
+    }).join('') + '</div>';
+  }
+  var REC = null, TONE = null;
+  function tone(hz) { try { var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; TONE = TONE || new AC(); var o = TONE.createOscillator(), g = TONE.createGain();
+    o.frequency.value = hz; g.gain.value = 0.06; o.connect(g); g.connect(TONE.destination); o.start(); o.stop(TONE.currentTime + 0.09); } catch (e) {} }
+  function micStop() { if (REC) { try { REC.stop(); } catch (e) {} } }
+  function micStart(k) {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { note('This browser cannot take dictation. Use Chrome.', true); return; }
+    if (REC) { var was = S.mic; micStop(); if (was === k) return; }
+    var rec = new SR(), base = (S.fq[k] || '').replace(/\s+$/, ''), heard = '';
+    rec.lang = 'en-US'; rec.continuous = true; rec.interimResults = true;
+    rec.onresult = function (ev) { var fin = '', tmp = ''; for (var i = 0; i < ev.results.length; i++) { var r = ev.results[i]; if (r.isFinal) fin += r[0].transcript; else tmp += r[0].transcript; }
+      heard = (fin + tmp).trim(); if (!S.fq) return; S.fq[k] = base + (base && heard ? ' ' : '') + heard;
+      var el = $(k === 'question' ? 'qpr-fq-q' : 'qpr-fq-a'); if (el) { el.value = S.fq[k]; el.classList.add('set'); } faqPaintRail(); };
+    rec.onerror = function (ev) { if (ev.error === 'not-allowed') note('The browser has not been allowed to use the microphone.', true); };
+    rec.onend = function () { if (REC === rec) { REC = null; S.mic = ''; tone(660); paintView(); } };
+    REC = rec; S.mic = k; tone(880); rec.start(); paintView();
+  }
+  function aiProxyReady() {
+    var QC = window.QUILL_CONFIG || {}, TC = window.TA_CONFIG || {};
+    if (!TC.anthropicProxy && QC.anthropicProxy) window.TA_CONFIG = Object.assign({}, TC, { anthropicProxy: QC.anthropicProxy });
+    if ((window.TA_CONFIG || {}).anthropicProxy) return true;
+    note('AI is not set up on Quill yet: add anthropicProxy to QUILL_CONFIG on the page (the same address as TA_CONFIG.anthropicProxy).', true); return false;
+  }
+  function faqBoth() {
+    if (!S.fq || S.fqBusy || !aiProxyReady()) return;
+    var q = S.fq.question.trim(), a = S.fq.answer.trim();
+    if (!q && !a) { note('Say or type the question or the answer first.', true); return; }
+    micStop();
+    var prompt = faqPrompt('answer', S.fqStanding).split('\n\nWrite the answer')[0] +
+      '\n\nImprove both the question and the answer of this FAQ. The question is asked the way a publisher would ask it, short. The answer follows the standing instruction.\n' +
+      'The editor\u2019s question: \u201c' + (q || '(none yet; write one that the answer answers)') + '\u201d\nThe editor\u2019s answer: \u201c' + (a || '(none yet; answer only with what any publisher would agree is true)') + '\u201d\n\n' +
+      'Give two different versions. Reply with JSON only, no commentary: [{"question": "...", "answer": "..."}, {"question": "...", "answer": "..."}]';
+    S.fqBusy = true; S.fqSugg = null; paintView();
+    window.IxAIStudio.ask(prompt).then(function (txt) {
+      var m = String(txt || '').match(/\[[\s\S]*\]/), arr = m ? JSON.parse(m[0]) : [];
+      arr = (arr || []).filter(function (x) { return x && (x.question || x.answer); }).slice(0, 3).map(function (x) { return { question: String(x.question || '').trim(), answer: String(x.answer || '').trim() }; });
+      if (!arr.length) throw new Error('nothing came back');
+      S.fqSugg = arr;
+    }).catch(function (e) { note('AI: ' + esc((e && e.message) || String(e)), true); })
+      .then(function () { S.fqBusy = false; paintView(); });
+  }
   function faqEditCard() {
     var o = S.fq.id === 'new' ? { question: '', answer: '' } : (faqById(S.fq.id) || {});
     var qch = S.fq.question !== (o.question || ''), ach = S.fq.answer !== (o.answer || '');
     var ai = !!(window.IxAIStudio && window.IxAI);
     return '<div class="qpr-faq ed" id="qpr-fqcard"><div class="qpr-fql">Question</div>' +
       '<div class="qpr-fqrow"><input id="qpr-fq-q" class="qpr-in' + (qch ? ' set' : '') + '" maxlength="300" placeholder="As a publisher would ask it, e.g. What does it cost us?" value="' + esc(S.fq.question) + '">' +
-        (ai ? '<button type="button" class="ix-ai-icon" data-fqai="question" title="Write or refine the question with AI" aria-label="Write or refine the question with AI"></button>' : '') + '</div>' +
+        micBtn('question') + (ai ? '<button type="button" class="ix-ai-icon" data-fqai="question" title="Write or refine the question with AI" aria-label="Write or refine the question with AI"></button>' : '') + '</div>' +
       '<div class="qpr-fql">Answer</div>' +
-      '<textarea id="qpr-fq-a" class="qpr-gnta qpr-fqta' + (ach ? ' set' : '') + '" maxlength="4000" placeholder="Type it roughly; the AI can tidy it.">' + esc(S.fq.answer) + '</textarea>' +
-      '<div class="qpr-fqai">' + (ai ? '<button type="button" class="ix-ai-btn" data-fqai="answer">Write or refine the answer</button>' : '<span class="qpf-lab">AI is not loaded on this page.</span>') + '</div></div>';
+      '<div class="qpr-fqrow top"><textarea id="qpr-fq-a" class="qpr-gnta qpr-fqta' + (ach ? ' set' : '') + '" maxlength="4000" placeholder="Speak or type it roughly; the AI can tidy it.">' + esc(S.fq.answer) + '</textarea>' + micBtn('answer') + '</div>' +
+      '<div class="qpr-fqai">' + (ai ? '<button type="button" class="ix-ai-btn' + (S.fqBusy ? ' is-busy' : '') + '" data-fqboth' + (S.fqBusy ? ' disabled' : '') + '>' + (S.fqBusy ? 'Improving both…' : 'Improve both') + '</button>' +
+        '<button type="button" class="ix-ai-btn ix-ai-btn--quiet" data-fqai="answer">Write or refine the answer</button>' : '<span class="qpf-lab">AI is not loaded on this page.</span>') + '</div>' +
+      faqSuggHtml() + '</div>';
   }
   function vFaqs() {
     if (S.faqMissing) return '<div class="qpr-scmsg">FAQs need ix-prospect v1.0.12. Deploy it, then Refresh.</div>';
@@ -1189,7 +1264,7 @@
   function faqStudio(key) {
     var QC = window.QUILL_CONFIG || {}, TC = window.TA_CONFIG || {};
     if (!TC.anthropicProxy && QC.anthropicProxy) window.TA_CONFIG = Object.assign({}, TC, { anthropicProxy: QC.anthropicProxy });   // the same proxy T-A uses
-    if (!(window.TA_CONFIG || {}).anthropicProxy) { note('AI is not set up on Quill yet: add anthropicProxy to QUILL_CONFIG on the page (the same address as TA_CONFIG.anthropicProxy).', true); return; }
+    if (!aiProxyReady()) return;
     var label = key === 'answer' ? 'Answer' : 'Question';
     window.IxAIStudio.open({
       field: { key: 'faq-' + key, label: label, max: key === 'answer' ? 0 : 160, value: S.fq[key] || '' },
@@ -1209,17 +1284,21 @@
     var fe = t.closest('[data-fqedit]'); if (fe) { S.menu = ''; var f = faqById(fe.getAttribute('data-fqedit')); if (!f) return true;
       if (S.fq && faqDirty()) { note('Save or cancel the FAQ you are editing first.', true); paintView(); return true; }
       S.fq = { id: f.id, question: f.question, answer: f.answer }; paintView(); focusSoon('qpr-fq-a'); return true; }
-    var ai = t.closest('[data-fqai]'); if (ai) { faqStudio(ai.getAttribute('data-fqai')); return true; }
+    var ai = t.closest('[data-fqai]'); if (ai) { micStop(); faqStudio(ai.getAttribute('data-fqai')); return true; }
+    var mic = t.closest('[data-fqmic]'); if (mic) { micStart(mic.getAttribute('data-fqmic')); return true; }            // v1.0.27
+    if (t.closest('[data-fqboth]')) { faqBoth(); return true; }
+    if (t.closest('[data-fqsugg-x]')) { S.fqSugg = null; paintView(); return true; }
+    var sg = t.closest('[data-fqsugg]'); if (sg) { var x = S.fqSugg && S.fqSugg[+sg.getAttribute('data-fqsugg')]; if (x && S.fq) { if (x.question) S.fq.question = x.question; if (x.answer) S.fq.answer = x.answer; S.fqSugg = null; paintView(); } return true; }
     var act = t.closest('[data-fq]'); if (act) {
       var a = act.getAttribute('data-fq');
-      if (a === 'cancel') { S.fq = null; paintView(); return true; }
+      if (a === 'cancel') { micStop(); S.fq = null; S.fqSugg = null; paintView(); return true; }
       if (a === 'save') {
         if (!S.fq || !S.fq.question.trim()) return true;
         var fq = S.fq, path = fq.id === 'new' ? '/vl/faqs' : '/vl/faqs/' + fq.id + '/update';
         act.disabled = true; act.textContent = 'Saving…';
         pcall(path, { question: fq.question, answer: fq.answer }, function (j) {
           if (fq.id === 'new') S.faqs.push(j.faq); else S.faqs = S.faqs.map(function (x) { return x.id === j.faq.id ? j.faq : x; });
-          S.fq = null; note('Saved the FAQ <b>' + esc(j.faq.question) + '</b>.'); paintView();
+          micStop(); S.fq = null; S.fqSugg = null; note('Saved the FAQ <b>' + esc(j.faq.question) + '</b>.'); paintView();
         }).then(function () { act.disabled = false; });
         return true;
       }
