@@ -1,4 +1,15 @@
-// quill-prospecting-v1.0.22.js
+// quill-prospecting-v1.0.23.js
+// v1.0.23 (19 Dec 2026): ONE SLIM HEADER.
+//   Jeff, 19 Dec: "You see prospecting in the top, then you see prospecting, then a really shitty looking tab system,
+//   then you see prospects, then you finally see what you're getting at. The spacing is awful."
+//   · The big "Prospecting" title is gone (Quill's own tab row already says PROSPECTING).
+//   · One bar: the four sub-tabs in small capitals on the left (active one underlined); on the right the counts and
+//     Refresh, then the ⓘ version badge. Messages ("Note saved…", errors) show in that same spot with Dismiss.
+//   · The post-hygiene key line is gone from the header; every number column still says "Post-hygiene (plan)" and
+//     "Pre-hygiene", and hovering those headings explains them.
+//   · Prospect page: "← Prospects" small above the name (no second copy of the name), then the name, the facts line,
+//     the note. Links there no longer pick up the site's large serif link style.
+//
 // v1.0.22 (19 Dec 2026): THE PROSPECT PAGE HEADER, REDONE.
 //   Jeff, 19 Dec: "Improve this design - it is a bad UX. for one - the breadcrumb should not push the NAME to the right!"
 //   · Breadcrumb on its own small line: "Prospects / <name>" ("Prospects" goes back to the list).
@@ -245,7 +256,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.22.js', VERSION = '1.0.22';
+  var FILE = 'quill-prospecting-v1.0.23.js', VERSION = '1.0.23';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -279,7 +290,8 @@
   function msg(n, t) { return '<tr class="qpf-msg"><td colspan="' + n + '">' + esc(t) + '</td></tr>'; }
   function actualOf(a, pre) { return pre ? Math.round(a * (1 - S.meta.preCut)) : a; }
   function preV(a, pre) { return pre ? fmt(a) : '—'; }                                            // v1.0.18: no pre figure for a post list
-  var POST = 'Post-hygiene (plan)', PRE = 'Pre-hygiene';
+  var POST = '<span title="What we plan on: the vendor’s count after the hygiene cut.">Post-hygiene (plan)</span>',
+      PRE = '<span title="The vendor’s count before the hygiene cut (— when the list came post-hygiene).">Pre-hygiene</span>';
   function stateOf(z) {                                                                                     // HC-P-QPR1-5
     var p = +String(z).slice(0, 3);
     if (p >= 70 && p <= 89) return 'NJ'; if (p >= 150 && p <= 196) return 'PA'; if (p >= 100 && p <= 149) return 'NY';
@@ -331,14 +343,13 @@
     S.api = api; S.el = panel;
     panel.classList.add('qpf', 'qpr');
     panel.innerHTML =
-      '<div class="ps-titlerow"><h1>' + esc(W.title) + '</h1>' + infoBadge() + '<span class="sp"></span></div>' +
-      '<div class="qpf-tabs" role="tablist">' +
+      '<div class="qpf-tabs qpr-bar" role="tablist" aria-label="' + esc(W.title) + '">' +
         '<button type="button" class="qpf-tab" data-sub="prospects">Prospects</button>' +
         '<button type="button" class="qpf-tab" data-sub="lists">Vendor lists</button>' +
         '<button type="button" class="qpf-tab" data-sub="find">Find zips</button>' +
         '<button type="button" class="qpf-tab" data-sub="groups">Groups</button>' +
+        '<span class="sp"></span><div class="qpf-status" id="qpr-status"></div>' + infoBadge() +
       '</div>' +
-      '<div class="qpf-status" id="qpr-status"></div>' +
       '<div id="qpr-view"></div>' +
       impHtml();
     panel.addEventListener('click', onClick);
@@ -382,8 +393,7 @@
     if (S.error) { el.innerHTML = '<span class="qpr-err"><span class="qpf-dot bad"></span>' + esc(S.error) + '</span><a data-act="refresh">Refresh</a>'; return; }
     var tot = S.lists.reduce(function (a, L) { return a + (L.complete ? actualOf(L.total, L.pre) : 0); }, 0);
     el.innerHTML = '<span><span class="qpf-dot ok"></span><b>' + S.lists.length + '</b> vendor ' + (S.lists.length === 1 ? 'list' : 'lists') +
-      ' · <b>' + S.groups.length + '</b> ' + (S.groups.length === 1 ? 'group' : 'groups') + '</span><span>' + fmt(tot) + ' post-hygiene across lists</span><a data-act="refresh">Refresh</a>' +
-      '<span class="qpr-key"><b>Post-hygiene (plan)</b> is what we plan on. <i>Pre-hygiene</i> is the vendor’s count before the ' + Math.round(S.meta.preCut * 100) + '% hygiene cut.</span>';
+      ' · <b>' + S.groups.length + '</b> ' + (S.groups.length === 1 ? 'group' : 'groups') + '</span><span>' + fmt(tot) + ' post-hygiene</span><a data-act="refresh">Refresh</a>';
   }
 
   function paintView() {
@@ -762,7 +772,7 @@
   function prospectHead(P, G) {                                                                       // v1.0.22
     var nsc = G ? S.scens.filter(function (x) { return x.groupId === G.id; }).length : 0, nt = P.titles.length;
     var editing = S.pEdit === P.id;
-    var h = '<div class="qpr-crumb"><a data-pback>Prospects</a><span>/</span>' + esc(P.name) + '</div>';
+    var h = '<a class="qpr-back" data-pback>← Prospects</a>';
     h += '<div class="qpr-phead">' + (editing
         ? '<div class="qpr-pedit">' + fin('qpr-pename', P.name, 'Publisher name') + fin('qpr-peweb', P.website, 'Website') +
           '<button type="button" class="qpf-btn" data-pe-save="' + esc(P.id) + '">Save</button><a class="qpr-lk" data-pe-cx>Cancel</a></div>'
