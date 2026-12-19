@@ -1,4 +1,12 @@
-// quill-prospecting-v1.0.29.js
+// quill-prospecting-v1.0.30.js
+// v1.0.30 (19 Dec 2026): PICK A NEWSLETTER NAME FROM THE TITLES. Jeff: "I'd like the Newsletter selector to provide a
+//   drop-down of Titles if they exist on the page as well as a typed in one". Each newsletter column head in a scenario
+//   keeps its typed name box and gains a ▾ when titles exist: it lists the titles of every prospect whose footprint is
+//   this scenario's group (the same titles the prospect's Titles panel shows, read from ix-prospect, not the CMS).
+//   Also (Jeff, 19 Dec): a prospect's titles are called "Print titles" everywhere on screen, so they are not confused
+//   with the TITLES collection a publisher gets on signing. Code names and Worker routes are unchanged.
+//   Picking one fills the name, marked changed in gold like typing; a title already naming another column is shown
+//   "in use" but can still be picked. Typing works as before. Nothing new is saved: the name is the newsletter's name.
 // v1.0.29 (19 Dec 2026): NO MESSAGE LINE ABOVE THE PROSPECT'S NAME. Jeff: "Get rid of this message thing above the
 //   prospects name". Inside a prospect, messages show as a small dark toast at the bottom right; a success clears itself
 //   after 4 s, a problem stays until Dismiss. Messages are cleared when you open a prospect, go back, or change tabs, so a
@@ -329,7 +337,7 @@
   };
   var W = {                                                                                                // HC-P-QPR1-7
     title: 'Prospecting', notBuilt: 'Not built yet.',
-    prospects: 'Prospect publishers, their titles, zip avails, content analysis and cadence ideas, from the Prospecting mockup v0.9.',
+    prospects: 'Prospect publishers, their print titles, zip avails, content analysis and cadence ideas, from the Prospecting mockup v0.9.',
     noLogin: 'Not logged in: sign in to Quill again.',
     reading: 'Reading vendor lists…',
     noLists: 'No vendor lists yet. Use Upload vendor list.',
@@ -443,7 +451,7 @@
       blurb: 'Vendor lists: each list vendor’s zip file (CSV or Excel) with its vendor, audience, list date and hygiene, shared by ' +
         'every publisher. Find zips searches one list; tick zips and carrier routes and save them as a named group with its ' +
         'totals. A row with no town gets the town for its zip on import. Pre-hygiene counts are cut by ix-prospect’s preCut (25% unless set) for post-hygiene (the planning number). Vendors and ' +
-        'audiences live in ix-prospect’s tables; an audience typed on upload is kept for next time. Prospects holds the publishers you are pursuing, their titles, and each title’s avails from a linked group.',
+        'audiences live in ix-prospect’s tables; an audience typed on upload is kept for next time. Prospects holds the publishers you are pursuing, their print titles, and each print title’s avails from a linked group.',
       scenarios: [
         { name: 'ix-prospect /vl/meta, /vl/lists, /vl/groups', note: 'vendors, audiences, lists, groups (staff login)' },
         { name: 'ix-prospect POST /vl/lists …/rows …/done', note: 'upload: the list, its rows 2,000 at a time, then the totals' },
@@ -794,10 +802,10 @@
           (S.menu === P.id ? '<div class="qpr-menu"><button type="button" data-pedit="' + esc(P.id) + '">Edit name and website</button><button type="button" data-pnote="' + esc(P.id) + '">' + (P.notes ? 'Edit note' : 'Add note') + '</button><button type="button" class="qpr-idea" data-pmake="' + esc(P.id) + '" title="Not built yet: turns this prospect into a publisher on inbxify when it signs."><i></i>Create publisher record</button><button type="button" class="red" data-del-pub="' + esc(P.id) + '">Delete prospect</button></div>' : '') +
         '</td><td class="chev"><i></i></td></tr>';
     }).join('');
-    return '<div class="qpf-tool"><span class="qpf-lab">Publishers you are pursuing. Open one to set its footprint, build scenarios and settle its titles.</span><span class="sp"></span>' +
+    return '<div class="qpf-tool"><span class="qpf-lab">Publishers you are pursuing. Open one to set its footprint, build scenarios and settle its print titles.</span><span class="sp"></span>' +
       '<button type="button" class="qpf-btn" data-p-add ' + (S.error ? 'disabled' : '') + '>Add prospect</button></div>' +
       '<div class="qpf-tbl"><table class="qpf-t">' + colg([0, 220, 200, 120, 110, 80, 44, 36]) +
-      '<thead><tr class="qpf-h"><th>Publisher</th><th>Footprint</th><th class="n">' + POST + '</th><th class="n">' + PRE + '</th><th class="n">Scenarios</th><th class="n">Titles</th><th></th><th class="chev"></th></tr></thead>' +
+      '<thead><tr class="qpf-h"><th>Publisher</th><th>Footprint</th><th class="n">' + POST + '</th><th class="n">' + PRE + '</th><th class="n">Scenarios</th><th class="n">Print titles</th><th></th><th class="chev"></th></tr></thead>' +
       '<tbody>' + addRow + (body || (S.pAdd ? '' : msg(8, S.loading ? W.reading : 'No prospects yet. Use Add prospect.'))) + '</tbody></table></div>';
   }
   function scSource(T) {                                                                            // v1.0.17
@@ -812,12 +820,12 @@
   function scTitleRow(T) {
     var src = scSource(T), ok = !src.gone, tOp = S.openTitle === T.id && ok, ren = S.tEdit === T.id;
     var r = '<tr class="qpf-sub qpr-trow' + (ok ? ' qpr-tgo' : '') + (tOp ? ' op' : '') + '" data-title="' + esc(T.id) + '">' +
-      (ren ? '<td class="qpr-formacts">' + fin('qpr-tename', T.name, 'Title name') + '<button type="button" class="qpf-btn" data-te-save="' + esc(T.id) + '">Save</button><a class="qpr-lk" data-te-cx>Cancel</a></td>'
+      (ren ? '<td class="qpr-formacts">' + fin('qpr-tename', T.name, 'Print title name') + '<button type="button" class="qpf-btn" data-te-save="' + esc(T.id) + '">Save</button><a class="qpr-lk" data-te-cx>Cancel</a></td>'
            : '<td class="qpr-b">' + esc(T.name) + '</td>') +
       '<td class="qpr-gcell">' + (src.sc ? '<span class="qpr-from">From Scenario ' + (src.letter || '') + ' · ' + esc(src.sc.name) + '</span>' : '') + (src.gone ? ' <span class="qpr-bad">' + src.gone + '</span>' : '') + '</td>' +
       '<td class="n">' + (ok ? src.z : '') + '</td><td class="n qpr-b">' + (ok ? fmt(src.act) : '') + '</td><td class="n m">' + (ok ? preV(src.a, src.pre) : '') + '</td>' +
       '<td class="qpr-mcell"><button type="button" class="qpr-mbtn" data-menu="' + esc(T.id) + '" aria-label="More for this title">⋯</button>' +
-        (S.menu === T.id ? '<div class="qpr-menu"><button type="button" data-tren="' + esc(T.id) + '">Rename title</button><button type="button" class="red" data-del-title="' + esc(T.id) + '">Remove title</button></div>' : '') +
+        (S.menu === T.id ? '<div class="qpr-menu"><button type="button" data-tren="' + esc(T.id) + '">Rename print title</button><button type="button" class="red" data-del-title="' + esc(T.id) + '">Remove print title</button></div>' : '') +
       '</td><td class="chev">' + (ok ? '<i></i>' : '') + '</td></tr>';
     if (tOp) r += src.lines.map(function (L) {
       return '<tr class="qpf-sub qpr-pk"><td>' + esc(L.t || 'No town') + '</td><td>' + esc(L.zip) + (L.r ? ' · ' + L.r + (L.r === 1 ? ' route' : ' routes') : '') + '</td><td></td><td class="n qpr-b">' + fmt(L.act) + '</td><td class="n m">' + preV(L.a, src.pre) + '</td><td></td><td></td></tr>';
@@ -830,13 +838,13 @@
         var staged = S.tg.hasOwnProperty(T.id), gsel = staged ? S.tg[T.id] : T.groupId, g = groupTotals(T.groupId), gone = T.groupId && !g;
         var tOp = S.openTitle === T.id && g, ren = S.tEdit === T.id;
         var r = '<tr class="qpf-sub qpr-trow' + (g ? ' qpr-tgo' : '') + (tOp ? ' op' : '') + '" data-title="' + esc(T.id) + '">' +
-          (ren ? '<td class="qpr-formacts">' + fin('qpr-tename', T.name, 'Title name') + '<button type="button" class="qpf-btn" data-te-save="' + esc(T.id) + '">Save</button><a class="qpr-lk" data-te-cx>Cancel</a></td>'
+          (ren ? '<td class="qpr-formacts">' + fin('qpr-tename', T.name, 'Print title name') + '<button type="button" class="qpf-btn" data-te-save="' + esc(T.id) + '">Save</button><a class="qpr-lk" data-te-cx>Cancel</a></td>'
                : '<td class="qpr-b">' + esc(T.name) + '</td>') +
           '<td class="qpr-gcell"><select class="qpr-sel qpr-tgsel' + (staged ? ' set' : '') + '" data-tg="' + esc(T.id) + '">' + groupOpts(gsel) + '</select>' +
             (staged ? '<a class="qpr-lk" data-tg-save="' + esc(T.id) + '">Save</a><a class="qpr-lk" data-tg-cx="' + esc(T.id) + '">Cancel</a>' : (gone ? '<span class="qpr-bad">group deleted</span>' : '')) + '</td>' +
           '<td class="n">' + (g ? g.z : '') + '</td><td class="n qpr-b">' + (g ? fmt(g.act) : '') + '</td><td class="n m">' + (g ? preV(g.a, g.pre) : '') + '</td>' +
           '<td class="qpr-mcell"><button type="button" class="qpr-mbtn" data-menu="' + esc(T.id) + '" aria-label="More for this title">⋯</button>' +
-            (S.menu === T.id ? '<div class="qpr-menu"><button type="button" data-tren="' + esc(T.id) + '">Rename title</button>' + (g ? '<button type="button" data-gotogroup="' + esc(T.groupId) + '">Open its group</button>' : '') + '<button type="button" class="red" data-del-title="' + esc(T.id) + '">Remove title</button></div>' : '') +
+            (S.menu === T.id ? '<div class="qpr-menu"><button type="button" data-tren="' + esc(T.id) + '">Rename print title</button>' + (g ? '<button type="button" data-gotogroup="' + esc(T.groupId) + '">Open its group</button>' : '') + '<button type="button" class="red" data-del-title="' + esc(T.id) + '">Remove print title</button></div>' : '') +
           '</td><td class="chev">' + (g ? '<i></i>' : '') + '</td></tr>';
         if (tOp) {
           var G = groupById(T.groupId);
@@ -849,9 +857,9 @@
         return r;
       }).join('');
       sub += S.tAdd === P.id
-        ? '<tr class="qpf-sub qpr-form"><td>' + fin('qpr-tname', '', 'Title name') + '</td><td class="qpr-gcell"><select class="qpr-sel qpr-tgsel' + (S.fv['qpr-tgroup'] ? ' set' : '') + '" id="qpr-tgroup">' + groupOpts(S.fv['qpr-tgroup'] || '') + '</select></td>' +
+        ? '<tr class="qpf-sub qpr-form"><td>' + fin('qpr-tname', '', 'Print title name') + '</td><td class="qpr-gcell"><select class="qpr-sel qpr-tgsel' + (S.fv['qpr-tgroup'] ? ' set' : '') + '" id="qpr-tgroup">' + groupOpts(S.fv['qpr-tgroup'] || '') + '</select></td>' +
           '<td colspan="5" class="qpr-formacts"><button type="button" class="qpf-btn" data-t-save="' + esc(P.id) + '">Save</button><a class="qpr-lk" data-t-cx>Cancel</a></td></tr>'
-        : '<tr class="qpf-sub"><td colspan="7"><a class="qpr-lk" data-t-add="' + esc(P.id) + '">+ Add title</a></td></tr>';
+        : '<tr class="qpf-sub"><td colspan="7"><a class="qpr-lk" data-t-add="' + esc(P.id) + '">+ Add print title</a></td></tr>';
       return sub;
   }
   function siteLabel(u) { return String(u || '').replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/+$/, ''); }
@@ -870,7 +878,7 @@
     if (P.website) facts.push('<a class="qpr-site" href="' + esc(/^https?:/i.test(P.website) ? P.website : 'https://' + P.website) + '" target="_blank" rel="noopener">' + esc(siteLabel(P.website)) + '</a>');
     facts.push(G ? '<b>' + fmt(G.actual) + '</b> post-hygiene in the footprint' : 'No footprint yet');
     facts.push(nsc + (nsc === 1 ? ' scenario' : ' scenarios'));
-    facts.push(nt + (nt === 1 ? ' title' : ' titles'));
+    facts.push(nt + (nt === 1 ? ' print title' : ' print titles'));
     h += '<div class="qpr-pfacts">' + facts.map(function (f) { return '<span>' + f + '</span>'; }).join('<span class="dot">·</span>') + '</div>';
     return h;
   }
@@ -896,11 +904,11 @@
         if (T.scenarioId) { var src = scSource(T); from = src.sc ? 'Scenario ' + (src.letter || '') : ''; v = src.gone ? src.gone : fmt(src.act) + ' post-hygiene'; }
         else { var g = groupTotals(T.groupId), gg = groupById(T.groupId); from = gg ? gg.name : 'no group'; v = g ? fmt(g.act) + ' post-hygiene' : ''; }
         return '<div class="qpr-povrow"><span class="qpr-povn">' + esc(T.name) + '</span><span class="qpr-povd">' + esc(from) + (v ? ' · ' + esc(v) : '') + '</span></div>'; }).join('')
-      : '<div class="qpr-povs">No titles yet.</div>';
+      : '<div class="qpr-povs">No print titles yet.</div>';
     var nt = P.notes ? '<div class="qpr-povnote">' + esc(P.notes.split('\n').slice(0, 3).join('\n')) + '</div>' : '<div class="qpr-povs">No note yet.</div>';
     var card = function (h, link, tab, body) { return '<div class="qpr-povc"><div class="qpr-povh"><span>' + h + '</span><a class="qpr-lk" data-ptab="' + tab + '">' + link + '</a></div>' + body + '</div>'; };
     return '<div class="qpr-pov">' + card('Footprint', 'Sales Planning', 2, fp) + card('Scenarios', 'Sales Planning', 2, scs) +
-      card('Titles', 'Sales Planning', 2, tts) + card('Note', P.notes ? 'Notes' : 'Add a note', 4, nt) + '</div>';
+      card('Print titles', 'Sales Planning', 2, tts) + card('Note', P.notes ? 'Notes' : 'Add a note', 4, nt) + '</div>';
   }
   function vProspect(P) {                                                                             // v1.0.16
     var G = fpGroup(P), staged = S.fpStage !== null, sel = staged ? S.fpStage : (P.footprintId || '');
@@ -919,14 +927,14 @@
     html += G && !staged ? scenSection(G) : '<div class="qpr-schd off"><b>2</b><span class="qpr-step1t">Scenarios</span><span class="qpf-lab">' + (staged ? 'Save the footprint first.' : 'Choose a footprint first.') + '</span></div>';
     var mine = G ? S.scens.filter(function (x) { return x.groupId === G.id; }) : [], mk = S.mkSc && scenById(S.mkSc);
     var mkNames = mk ? (mk.data.newsletters || []).map(function (n) { return n.name; }) : [];
-    html += '<div class="qpr-schd qpr-mkband"><b>3</b><span class="qpr-step1t">Titles</span>' +
-      (mine.length ? '<span class="qpf-lab">Make titles from</span><select class="qpr-sel' + (mk ? ' set' : '') + '" id="qpr-mksc"><option value="">Choose a saved scenario</option>' +
+    html += '<div class="qpr-schd qpr-mkband"><b>3</b><span class="qpr-step1t">Print titles</span>' +
+      (mine.length ? '<span class="qpf-lab">Make print titles from</span><select class="qpr-sel' + (mk ? ' set' : '') + '" id="qpr-mksc"><option value="">Choose a saved scenario</option>' +
           mine.map(function (x, i) { return '<option value="' + esc(x.id) + '"' + (mk && x.id === mk.id ? ' selected' : '') + '>Scenario ' + scLetter(i) + ' · ' + esc(x.name) + '</option>'; }).join('') + '</select>' +
-          (mk ? '<button type="button" class="qpf-btn" data-mk-go' + (mkNames.length ? '' : ' disabled') + '>Make ' + mkNames.length + (mkNames.length === 1 ? ' title' : ' titles') + '</button><a class="qpr-lk" data-mk-cx>Cancel</a>' : '')
-        : '<span class="qpf-lab">The titles you will propose. Save a scenario to make titles from it.</span>') + '</div>' +
-      (mk ? '<div class="qpr-mknote">Makes ' + (mkNames.length ? mkNames.map(esc).join(', ') : 'nothing: the scenario has no newsletters') + '. Their zips and numbers come from the scenario and follow it if it changes. Newsletters that already have a title from this scenario are skipped.</div>' : '') +
+          (mk ? '<button type="button" class="qpf-btn" data-mk-go' + (mkNames.length ? '' : ' disabled') + '>Make ' + mkNames.length + (mkNames.length === 1 ? ' print title' : ' print titles') + '</button><a class="qpr-lk" data-mk-cx>Cancel</a>' : '')
+        : '<span class="qpf-lab">The print titles you will propose. Save a scenario to make print titles from it.</span>') + '</div>' +
+      (mk ? '<div class="qpr-mknote">Makes ' + (mkNames.length ? mkNames.map(esc).join(', ') : 'nothing: the scenario has no newsletters') + '. Their zips and numbers come from the scenario and follow it if it changes. Newsletters that already have a print title from this scenario are skipped.</div>' : '') +
       '<div class="qpf-tbl qpr-ttbl"><table class="qpf-t">' + colg([0, 280, 70, 200, 120, 44, 36]) +
-      '<thead><tr class="qpf-h"><th>Title</th><th>Zips from</th><th class="n">Zips</th><th class="n">' + POST + '</th><th class="n">' + PRE + '</th><th></th><th class="chev"></th></tr></thead><tbody>' + titleRows(P) + '</tbody></table></div>';
+      '<thead><tr class="qpf-h"><th>Print title</th><th>Zips from</th><th class="n">Zips</th><th class="n">' + POST + '</th><th class="n">' + PRE + '</th><th></th><th class="chev"></th></tr></thead><tbody>' + titleRows(P) + '</tbody></table></div>';
     return html + '</div>';
   }
   function pcall(path, body, done) {
@@ -964,7 +972,7 @@
       mkg.disabled = true; mkg.textContent = 'Making…';
       pcall('/vl/prospects/publishers/' + mpid + '/from-scenario', { scenarioId: msc.id }, function (j) {
         var P = pubById(mpid); j.titles.forEach(function (T) { P.titles.push(T); }); P.titles.sort(function (a, b) { return a.name.localeCompare(b.name); });
-        S.mkSc = ''; note('Made ' + j.titles.length + (j.titles.length === 1 ? ' title' : ' titles') + ' from <b>' + esc(msc.name) + '</b>' + (j.skipped ? '; ' + j.skipped + ' already there.' : '.')); paintView();
+        S.mkSc = ''; note('Made ' + j.titles.length + (j.titles.length === 1 ? ' print title' : ' print titles') + ' from <b>' + esc(msc.name) + '</b>' + (j.skipped ? '; ' + j.skipped + ' already there.' : '.')); paintView();
       }).then(function () { mkg.disabled = false; });
       return true;
     }
@@ -1002,7 +1010,7 @@
       var pid = ts.getAttribute('data-t-save'), tn = $('qpr-tname').value.trim(); if (!tn) { $('qpr-tname').focus(); return true; }
       pcall('/vl/prospects/titles', { publisherId: pid, name: tn, groupId: $('qpr-tgroup').value }, function (j) {
         var P = pubById(pid); P.titles.push(j.title); P.titles.sort(function (a, b) { return a.name.localeCompare(b.name); });
-        clearFv(['qpr-tname', 'qpr-tgroup']); S.tAdd = ''; note('Added title <b>' + esc(j.title.name) + '</b>' + (j.title.groupId ? ', linked to its group.' : '. Link a group to see its avails.')); paintView();
+        clearFv(['qpr-tname', 'qpr-tgroup']); S.tAdd = ''; note('Added print title <b>' + esc(j.title.name) + '</b>' + (j.title.groupId ? ', linked to its group.' : '. Link a group to see its avails.')); paintView();
       });
       return true;
     }
@@ -1028,13 +1036,13 @@
       pcall('/vl/prospects/publishers/' + dpid + '/delete', {}, function () { S.pubs = S.pubs.filter(function (P) { return P.id !== dpid; }); S.menu = ''; S.openPub = ''; note('Publisher deleted. Its groups are untouched.'); paintView(); });
       return true;
     }
-    var dp = t.closest('[data-del-pub]'); if (dp) { confirmIn(dp, 'Delete this prospect and its titles? Groups stay.', 'data-del-pub-go', dp.getAttribute('data-del-pub')); return true; }
+    var dp = t.closest('[data-del-pub]'); if (dp) { confirmIn(dp, 'Delete this prospect and its print titles? Groups stay.', 'data-del-pub-go', dp.getAttribute('data-del-pub')); return true; }
     var dtg = t.closest('[data-del-title-go]'); if (dtg) {
       var dtid = dtg.getAttribute('data-del-title-go'); dtg.disabled = true; dtg.textContent = 'Removing…';
-      pcall('/vl/prospects/titles/' + dtid + '/delete', {}, function () { S.pubs.forEach(function (P) { P.titles = P.titles.filter(function (T) { return T.id !== dtid; }); }); S.menu = ''; note('Title removed. Its group is untouched.'); paintView(); });
+      pcall('/vl/prospects/titles/' + dtid + '/delete', {}, function () { S.pubs.forEach(function (P) { P.titles = P.titles.filter(function (T) { return T.id !== dtid; }); }); S.menu = ''; note('Print title removed. Its group is untouched.'); paintView(); });
       return true;
     }
-    var dt = t.closest('[data-del-title]'); if (dt) { confirmIn(dt, 'Remove this title? Its group stays.', 'data-del-title-go', dt.getAttribute('data-del-title')); return true; }
+    var dt = t.closest('[data-del-title]'); if (dt) { confirmIn(dt, 'Remove this print title? Its group stays.', 'data-del-title-go', dt.getAttribute('data-del-title')); return true; }
     if (t.closest('.qpr-form,select,input')) return true;
     var trw = t.closest('tr[data-title]'); if (trw) { var otid = trw.getAttribute('data-title'); S.openTitle = S.openTitle === otid ? '' : otid; paintView(); return true; }
     var pr = t.closest('tr[data-pub]'); if (pr && !S.pEdit) { S.pTab = 1; S.note = ''; S.openPub = pr.getAttribute('data-pub'); S.fpStage = null; S.scOpen = {}; paintView(); window.scrollTo && window.scrollTo(0, 0); return true; }
@@ -1100,10 +1108,12 @@
           (isNew ? '' : '<button type="button" class="red" data-del-scen="' + esc(k) + '">Delete scenario</button>') + '</div>' : '') + '</span>' +
       '<span class="qpr-scchev' + (open ? ' op' : '') + '"><i></i></span></div>';
     if (!open) return '<div class="qpr-scc' + (dirty ? ' dirty' : '') + '" id="qpr-scc-' + esc(k) + '">' + head + '</div>';
-    var nls = D.newsletters;
+    var nls = D.newsletters, tnames = scTitleNames(G);                                                // v1.0.30
     var th = '<tr><th class="qpr-sct-town">Town</th><th class="qpr-sct-zip">Zip · routes</th><th class="n qpr-sct-av">Post-hygiene</th>' +
       nls.map(function (n) { var sn = saved.newsletters.filter(function (x) { return x.id === n.id; })[0], ch = !sn || sn.name !== n.name;
-        return '<th class="qpr-sct-nl"><input class="qpr-nlname' + (ch ? ' set' : '') + '" data-sc="' + esc(k) + '" data-nl="' + esc(n.id) + '" value="' + esc(n.name) + '" aria-label="Newsletter name"><button type="button" class="qpr-nlx" data-sc="' + esc(k) + '" data-nl-x="' + esc(n.id) + '" title="Remove this newsletter">×</button></th>'; }).join('') +
+        return '<th class="qpr-sct-nl"><input class="qpr-nlname' + (ch ? ' set' : '') + '" data-sc="' + esc(k) + '" data-nl="' + esc(n.id) + '" value="' + esc(n.name) + '" aria-label="Newsletter name">' +
+          (tnames.length ? '<button type="button" class="qpr-nlpick" data-sc="' + esc(k) + '" data-nlpick="' + esc(n.id) + '" title="Pick one of the prospect’s print titles" aria-label="Pick a print title">▾</button>' : '') +
+          '<button type="button" class="qpr-nlx" data-sc="' + esc(k) + '" data-nl-x="' + esc(n.id) + '" title="Remove this newsletter">×</button></th>'; }).join('') +
       '<th class="qpr-sct-add"><button type="button" class="qpf-btn ghost" data-nl-add="' + esc(k) + '">+ Newsletter</button></th></tr>';
     var body = lines.map(function (L) {
       var cur = D.assign[L.key] || '', was = saved.assign[L.key] || '';
@@ -1128,12 +1138,34 @@
     html += '<div class="qpr-scnew"><button type="button" class="qpf-btn ghost" data-sc-new>+ New scenario</button><span class="qpf-lab">Adds a new scenario below. The ones above stay as they are.</span></div>';
     return html;
   }
+  function scTitleNames(G) {                                                                          // v1.0.30
+    var seen = {}, out = [];
+    if (G) S.pubs.forEach(function (P) { if (P.footprintId === G.id) (P.titles || []).forEach(function (T) { var n = String(T.name || '').trim(); if (n && !seen[n.toLowerCase()]) { seen[n.toLowerCase()] = 1; out.push(n); } }); });
+    return out.sort(function (a, b) { return a.localeCompare(b); });
+  }
+  function closeNlMenus(keep) { if (S.el) S.el.querySelectorAll('.qpr-nlmenu').forEach(function (m) { if (m !== keep) m.remove(); }); }
+  function openNlMenu(btn) {                                                                          // v1.0.30
+    var th = btn.closest('th'), old = th.querySelector('.qpr-nlmenu'); closeNlMenus(); if (old) return;
+    var k = btn.getAttribute('data-sc'), nlid = btn.getAttribute('data-nlpick'), w = scWork(k); if (!w) return;
+    var s0 = scenById(k), G = groupById((s0 && s0.groupId) || w.groupId || S.scGroup), names = scTitleNames(G);
+    var used = {}; w.data.newsletters.forEach(function (n) { if (n.id !== nlid) used[String(n.name).trim().toLowerCase()] = 1; });
+    var m = document.createElement('div'); m.className = 'qpr-menu qpr-nlmenu';
+    m.innerHTML = '<div class="qpr-nlmh">Print titles</div>' + names.map(function (nm) { var u = used[nm.toLowerCase()];
+      return '<button type="button" data-nlset="' + esc(nm) + '"' + (u ? ' class="u"' : '') + '>' + esc(nm) + (u ? ' <i>in use</i>' : '') + '</button>'; }).join('');
+    m.setAttribute('data-sc', k); m.setAttribute('data-nl', nlid); th.appendChild(m);
+  }
   function scFocusName(k) { focusSoon('qpr-scn-' + k); }
   function scenariosClick(t) {
     var cell = t.closest('[data-cell]'); if (cell) {
       var w = scWork(cell.getAttribute('data-sc')), ck = cell.getAttribute('data-cell'), to = cell.getAttribute('data-to');
       if (w.data.assign[ck] === to) delete w.data.assign[ck]; else w.data.assign[ck] = to;
       paintView(); return true;
+    }
+    var np = t.closest('[data-nlpick]'); if (np) { openNlMenu(np); return true; }                    // v1.0.30
+    var ns = t.closest('[data-nlset]'); if (ns) {
+      var mm = ns.closest('.qpr-nlmenu'), inp = mm.parentNode.querySelector('input.qpr-nlname');
+      inp.value = ns.getAttribute('data-nlset'); closeNlMenus();
+      inp.dispatchEvent(new Event('input', { bubbles: true })); inp.focus(); return true;
     }
     var na = t.closest('[data-nl-add]'); if (na) { var wa = scWork(na.getAttribute('data-nl-add')); wa.data.newsletters.push({ id: nlId(), name: 'Newsletter ' + (wa.data.newsletters.length + 1) }); paintView(); return true; }
     var nx = t.closest('[data-nl-x]'); if (nx) {
@@ -1367,6 +1399,7 @@
 
   function onClick(e) {
     var t = e.target;
+    if (!t.closest('.qpr-nlmenu') && !t.closest('[data-nlpick]')) closeNlMenus();                   // v1.0.30
     var sub = t.closest('[data-sub]'); if (sub) { S.note = ''; showSub(sub.getAttribute('data-sub')); return; }
     var go = t.closest('[data-sub-go]'); if (go) { S.note = ''; showSub(go.getAttribute('data-sub-go')); paintStatus(); return; }
     var act = t.closest('[data-act]');
