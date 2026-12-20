@@ -1,4 +1,5 @@
-/* quill-prospecting-v1.0.37.css
+/* quill-prospecting-v1.0.38.css
+   v1.0.38 (20 Dec 2026): Overview Publisher panel and the Fill-from-website review.
    v1.0.37 (19 Dec 2026): Footprint / Print titles / Scenarios tabs — print coverage card, copy banner, footprint lines table.
    v1.0.36 (19 Dec 2026): scenario tiles — the numbers line up whether a name takes one line or two (every label box is two lines tall).
    v1.0.35 (19 Dec 2026): Import print titles band; shared lines (amber); the scenario List view (chips + one Print titles column).
@@ -654,3 +655,19 @@
 .qpr .qpr-fptbl{margin-top:16px;border:1px solid var(--ps-rule);background:var(--ps-paper)}
 .qpr .qpr-step1 .qpr-step1t{margin-right:6px}
 .qpr .qpr-imph .qpf-lab,.qpr .qpr-covh .qpf-lab{white-space:normal}
+
+/* v1.0.38: Publisher panel (Overview) */
+.qpr .qpr-pubp{border:1px solid var(--ps-rule);background:var(--ps-paper);padding:16px 20px;margin:0 0 16px}
+.qpr .qpr-pubp.op{border:2px solid var(--ix-changed-border,#C4A35A)}
+.qpr .qpr-pubg{display:grid;grid-template-columns:1fr 1fr;gap:6px 32px;margin-top:10px}
+.qpr .qpr-pubr{display:flex;gap:12px;font-size:13px;line-height:1.5;padding:3px 0}
+.qpr .qpr-pubk{flex:0 0 110px;font:600 10px/1.9 var(--ps-caps);letter-spacing:1px;text-transform:uppercase;color:var(--ps-muted)}
+.qpr .qpr-pubv{flex:1;min-width:0;overflow-wrap:anywhere;color:var(--ps-ink)}
+.qpr .qpr-pubv .m,.qpr .qpr-pubsrc{color:var(--ps-ink-2)}
+.qpr .qpr-pubsrc{font-size:12px;margin-top:8px}
+.qpr .qpr-pubp > .qpr-pubr{margin-top:8px;border-top:1px solid var(--ps-rule-soft);padding-top:8px}
+.qpr .qpr-drv{display:flex;gap:10px;align-items:center}
+.qpr .qpr-drv input{flex:1;min-width:240px}
+.qpr .qpr-new{display:inline-block;padding:1px 6px;border-radius:8px;background:#E6F4EA;color:#1E6B3A;font:600 10px/1.4 var(--ps-sans)}
+.qpr .qpr-mineact{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:12px}
+.qpr .qpr-chk{display:flex;align-items:center;gap:8px;font-size:13px;flex:1;min-width:280px}
