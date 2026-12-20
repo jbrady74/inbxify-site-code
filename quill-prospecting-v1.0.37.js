@@ -1,4 +1,16 @@
-// quill-prospecting-v1.0.35.js
+// quill-prospecting-v1.0.37.js
+// v1.0.37 (20 Dec 2026): TOWNS FOR EVERY PRINT TITLE. Needs ix-prospect v1.0.17. Jeff, 20 Dec: some titles came back with
+//   their towns and some without; "if we're going to show the cities and towns that they serve, we should try to be
+//   consistent". Fill from website now reads up to 8 of the site's pages, picking first any page whose link names one
+//   of the print titles (found or already here), then contact, about and the like; and it reads up to 4 of the site's
+//   own PDFs that look like media kits, flyers, rate cards or coverage maps (ix-prospect /vl/fetch-file), which is where
+//   publishers list each title's towns. Every title is asked for its towns; a title whose towns were not found says so
+//   in the review ("towns not found") instead of showing nothing.
+// v1.0.36 (20 Dec 2026): PRINT TITLES MATCH BY NAME, LOOSELY. Jeff, 20 Dec: Fill from website called "Suburban Essex" and
+//   "Livingston" new although "Suburban Essex Magazine" and "Inside Livingston" were already there. Names now match when
+//   they are the same after dropping filler words (TITLE_FILLER: the, magazine, inside, of, and, …) and punctuation, or
+//   when every remaining word of one is in the other. The review says "matches <existing name>" and nothing is added for
+//   it. The same matching is used when the import proposes coverage.
 // v1.0.35 (20 Dec 2026): PUBLISHER MINER. Needs ix-prospect v1.0.16 + schema v1.0.10.
 //   Jeff, 20 Dec: give the publisher's website and fill the prospect's record; the main aim is finding the back issues
 //   (Issuu, flipbooks, PDFs) for a 12-month PDF analysis of every title. Ruled: miner first, then the issue list, then
@@ -974,7 +986,20 @@
   // ── v1.0.35: publisher miner ─────────────────────────────
   var FLIP_HOSTS = ['issuu.com', 'flipsnack.com', 'yumpu.com', 'joomag.com', 'fliphtml5.com', 'calameo.com', 'publuu.com', 'heyzine.com', 'anyflip.com', 'flipbookpdf.net', 'flipbuilder.com', 'paperturn-view.com', 'readymag.com'];   // HC-P-QPR3-1
   var MINE_MODEL = 'claude-sonnet-4-6';                                                                // HC-P-QPR3-2
-  var MINE_PAGE_RE = /contact|about|advertis|media.?kit|rate|magazine|publication|our.?titles|titles|issues?|digital|edition|archive|read.?online|flip/i;   // HC-P-QPR3-3
+  var MINE_PAGE_RE = /contact|about|advertis|media.?kit|rate|magazine|publication|our.?titles|titles|issues?|digital|edition|archive|read.?online|flip|coverage|distribution|area|towns/i;   // HC-P-QPR3-3
+  var MINE_PDF_RE = /media.?kit|rate|flyer|coverage|distribution|map|advertis|towns|area/i;          // HC-P-QPR3-5
+  var MINE_MAX_PAGES = 8, MINE_MAX_PDFS = 4;                                                         // HC-P-QPR3-3
+  var TITLE_FILLER = ['the', 'a', 'an', 'magazine', 'magazines', 'mag', 'inside', 'of', 'and', 'news', 'newsletter', 'edition', 'monthly'];   // HC-P-QPR3-4
+  function titleWords(n) { return String(n || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(function (w) { return w && TITLE_FILLER.indexOf(w) < 0; }); }
+  function titleMatch(name, list) {                                                                   // v1.0.36: the existing print title this name means, or null
+    var a = titleWords(name); if (!a.length) return null;
+    var exact = null, part = null;
+    list.forEach(function (T) { var b = titleWords(T.name); if (!b.length) return;
+      if (a.join(' ') === b.join(' ')) { exact = exact || T; return; }
+      var inB = a.every(function (w) { return b.indexOf(w) >= 0; }), inA = b.every(function (w) { return a.indexOf(w) >= 0; });
+      if ((inB || inA) && !part) part = T; });
+    return exact || part;
+  }
   function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, '').toLowerCase(); } catch (e) { return ''; } }
   function isFlip(u) { var h = hostOf(u); return FLIP_HOSTS.some(function (x) { return h === x || h.slice(-(x.length + 1)) === '.' + x; }) || /\.pdf(\?|$)/i.test(u); }
   function pubPanel(P) {
@@ -1004,13 +1029,12 @@
   function mineReview(P, M) {
     if (M.busy) return '<div class="qpr-pubp op"><div class="qpr-povh"><span>Publisher</span></div><div class="qpr-impbusy"><span class="qpr-prog"><i></i></span> ' + esc(M.step || 'Reading the website…') + '</div></div>';
     var pf = M.prop, lo = function (x) { return String(x || '').toLowerCase().replace(/\s+/g, ' ').trim(); };
-    var have = {}; P.titles.forEach(function (T) { have[lo(T.name)] = 1; });
-    var newT = (pf.titles || []).filter(function (t) { return t.name && !have[lo(t.name)]; });
+    var newT = (pf.titles || []).filter(function (t) { return t.name && !titleMatch(t.name, P.titles); });   // v1.0.36
     var li = function (k, v) { return '<div class="qpr-pubr"><span class="qpr-pubk">' + k + '</span><span class="qpr-pubv">' + (v || '<span class="m">not found</span>') + '</span></div>'; };
     return '<div class="qpr-pubp op"><div class="qpr-povh"><span>Publisher · proposed from ' + esc(siteLabel(P.website)) + '</span></div>' +
       '<div class="qpr-pubg">' + li('Name on the site', esc(pf.name || '')) + li('Address', esc(pf.address || '')) + li('Phone', esc(pf.phone || '')) + li('Emails', esc((pf.emails || []).join(', '))) +
       li('People', (pf.contacts || []).map(function (c) { return esc((c.name || '') + (c.role ? ' (' + c.role + ')' : '') + (c.email ? ' · ' + c.email : '') + (c.phone ? ' · ' + c.phone : '')); }).join('<br>')) +
-      li('Print titles', (pf.titles || []).map(function (t) { return '<b>' + esc(t.name) + '</b>' + (have[lo(t.name)] ? ' <span class="m">already here</span>' : ' <span class="qpr-new">new</span>') + ((t.towns || []).length ? ' · ' + esc(t.towns.join(', ')) : ''); }).join('<br>')) +
+      li('Print titles', (pf.titles || []).map(function (t) { return '<b>' + esc(t.name) + '</b>' + (function () { var m = titleMatch(t.name, P.titles); return m ? ' <span class="m">' + (lo(m.name) === lo(t.name) ? 'already here' : 'matches ' + esc(m.name)) + '</span>' : ' <span class="qpr-new">new</span>'; })() + ((t.towns || []).length ? ' · ' + esc(t.towns.join(', ')) : ' · <span class="m">towns not found</span>'); }).join('<br>')) +
       li('Back issues', (pf.backIssues || []).map(function (b) { return esc((b.title ? b.title + ': ' : '') + b.url); }).join('<br>')) +
       li('Pages read', M.pages.map(function (u) { return esc(u.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')); }).join(', ')) + '</div>' +
       (pf.notes ? '<div class="qpr-pubsrc">' + esc(pf.notes) + '</div>' : '') +
@@ -1026,21 +1050,31 @@
     call('/vl/fetch-page', { url: start }).then(function (home) {
       pages.push(home);
       var pick = [], seen = {}; seen[home.url] = 1;
-      (home.links || []).forEach(function (L) { if (pick.length >= 5 || seen[L.href] || hostOf(L.href) !== host || /\.(pdf|jpe?g|png|gif|zip)(\?|$)/i.test(L.href)) return;
-        if (MINE_PAGE_RE.test(L.text + ' ' + L.href)) { seen[L.href] = 1; pick.push(L.href); } });
+      var known = P.titles.map(function (T) { return titleWords(T.name); }).filter(function (w) { return w.length; });
+      var namesTitle = function (L) { var w = titleWords(L.text + ' ' + decodeURIComponent(L.href.split('/').pop() || '').replace(/[-_]/g, ' ')); return known.some(function (k) { return k.every(function (x) { return w.indexOf(x) >= 0; }); }) || /magazine/i.test(L.text); };
+      var ok = function (L) { return !seen[L.href] && hostOf(L.href) === host && !/\.(pdf|jpe?g|png|gif|zip)(\?|$)/i.test(L.href); };
+      (home.links || []).forEach(function (L) { if (pick.length < MINE_MAX_PAGES && ok(L) && namesTitle(L)) { seen[L.href] = 1; pick.push(L.href); } });   // pages about a title first
+      (home.links || []).forEach(function (L) { if (pick.length < MINE_MAX_PAGES && ok(L) && MINE_PAGE_RE.test(L.text + ' ' + L.href)) { seen[L.href] = 1; pick.push(L.href); } });
       S.mine.step = 'Reading ' + (pick.length + 1) + ' pages of ' + siteLabel(start) + '…'; paintView();
       return Promise.all(pick.map(function (u) { return call('/vl/fetch-page', { url: u }).catch(function () { return null; }); }));
     }).then(function (more) {
       more.forEach(function (x) { if (x) pages.push(x); });
+      var pdfs = [], pseen = {};                                                                     // v1.0.37: the site's own media kits and flyers
+      pages.forEach(function (pg) { (pg.links || []).forEach(function (L) { if (pdfs.length < MINE_MAX_PDFS && !pseen[L.href] && hostOf(L.href) === host && /\.pdf(\?|$)/i.test(L.href) && MINE_PDF_RE.test(L.text + ' ' + L.href)) { pseen[L.href] = 1; pdfs.push(L.href); } }); });
+      S.mine.step = pdfs.length ? 'Reading ' + pdfs.length + (pdfs.length === 1 ? ' media kit' : ' media kits and flyers') + '…' : S.mine.step; paintView();
+      return Promise.all(pdfs.map(function (u) { return call('/vl/fetch-file', { url: u }).catch(function () { return null; }); })).then(function (files) { return files.filter(Boolean); });
+    }).then(function (files) {
       var flips = [], fseen = {}; pages.forEach(function (pg) { (pg.links || []).forEach(function (L) { if (isFlip(L.href) && !fseen[L.href]) { fseen[L.href] = 1; flips.push(L.text ? L.text + ' → ' + L.href : L.href); } }); });
-      S.mine.step = 'Picking out the details…'; S.mine.pages = pages.map(function (x) { return x.url; }); paintView();
+      S.mine.step = 'Picking out the details…'; S.mine.pages = pages.map(function (x) { return x.url; }).concat(files.map(function (f) { return f.url; })); paintView();
       var src = pages.map(function (pg) { return '<page url="' + pg.url + '" title="' + String(pg.title || '').replace(/"/g, "'") + '">\n' + String(pg.text || '').slice(0, 12000) + '\n</page>'; }).join('\n');
       var prompt = 'These are pages from a local print publisher\'s website.\n' + src + '\n\nLINKS TO FLIPBOOKS OR PDFS FOUND ON THESE PAGES:\n' + (flips.slice(0, 120).join('\n') || '(none)') +
         '\n\nTASK. Pick out the publisher\'s details. Use only what the pages say; leave a field empty or a list empty when it is not there; never guess. ' +
-        'titles: every print magazine or newspaper the publisher puts out, with the towns or areas each names, and how often it comes out if stated. ' +
+        'titles: every print magazine or newspaper the publisher puts out, with the towns or areas each one serves, and how often it comes out if stated. Look for each title\'s towns in every page and attached PDF (media kits and flyers usually list them); give every title the same treatment; if a title\'s towns are not stated anywhere, leave its towns empty and name it in notes. ' +
         'backIssues: where past issues can be read (a flipbook profile, single issues, PDFs), from the links above or the pages; kind is "profile" for a page listing many issues, "issue" for one issue, "pdf" for a PDF file; add the title it belongs to when clear. ' +
         '\nReturn JSON only: {"name":"","address":"","phone":"","emails":[],"contacts":[{"name":"","role":"","email":"","phone":""}],"titles":[{"name":"","towns":[],"frequency":""}],"social":{"facebook":"","instagram":"","linkedin":"","x":""},"backIssues":[{"title":"","url":"","kind":"profile"}],"notes":"one short sentence on anything missing or uncertain"}';
-      return fetch(window.TA_CONFIG.anthropicProxy, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: MINE_MODEL, max_tokens: 4000, system: 'You read websites and answer with JSON only.', messages: [{ role: 'user', content: prompt }] }) })
+      var content = files.map(function (f) { return { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: f.base64 }, title: f.url.split('/').pop() }; });   // v1.0.37
+      content.push({ type: 'text', text: (files.length ? 'The PDFs above are from the same website (' + files.map(function (f) { return f.url.split('/').pop(); }).join(', ') + ').\n' : '') + prompt });
+      return fetch(window.TA_CONFIG.anthropicProxy, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: MINE_MODEL, max_tokens: 6000, system: 'You read websites and answer with JSON only.', messages: [{ role: 'user', content: content }] }) })
         .then(function (res) { return res.text().then(function (t) {
           var data; try { data = JSON.parse(t); } catch (e) { throw new Error('the AI did not answer in JSON (HTTP ' + res.status + ')'); }
           if (!res.ok) throw new Error((data && data.error && (data.error.message || data.error)) || ('the AI answered HTTP ' + res.status));
@@ -1063,8 +1097,7 @@
     var ms = t.closest('[data-mine-save]'); if (ms) {
       var P = pubById(ms.getAttribute('data-mine-save')), pf = S.mine && S.mine.prop; if (!P || !pf) return true;
       var addT = $('qpr-minet') && $('qpr-minet').checked, lo = function (x) { return String(x || '').toLowerCase().replace(/\s+/g, ' ').trim(); }, have = {};
-      P.titles.forEach(function (T) { have[lo(T.name)] = 1; });
-      var items = addT ? pf.titles.filter(function (x) { return !have[lo(x.name)]; }).map(function (x) { return { name: String(x.name).slice(0, 120), keys: [] }; }) : [];
+      var items = addT ? pf.titles.filter(function (x) { return !titleMatch(x.name, P.titles); }).map(function (x) { return { name: String(x.name).slice(0, 120), keys: [] }; }) : [];
       ms.disabled = true; ms.textContent = 'Saving…';
       call('/vl/prospects/publishers/' + P.id + '/profile', { profile: pf }).then(function (j) {
         P.profile = j.profile; P.profileAt = j.profileAt || '';
@@ -1448,7 +1481,7 @@
       if (!titles.length) throw new Error('no print titles were found in what you gave');
       var P = pubById(S.openPub), C = covWork(P), lo = function (x) { return String(x || '').toLowerCase().replace(/\s+/g, ' ').trim(); }, nNew = 0, nMatch = 0;   // v1.0.34: into coverage
       titles.forEach(function (t) {
-        var nm = String(t.name).trim().slice(0, 120), hit = covList(P).filter(function (x) { return lo(x.name) === lo(nm); })[0], tid;
+        var nm = String(t.name).trim().slice(0, 120), hit = titleMatch(nm, covList(P)), tid;
         if (hit) { tid = hit.id; nMatch++; } else { tid = 'new' + (++S.scSeq); C.newT.push({ id: tid, name: nm }); nNew++; }
         C.map[tid] = (Array.isArray(t.lines) ? t.lines : []).map(function (i) { var L = lines[+i]; return L && L.key; }).filter(Boolean);
       });

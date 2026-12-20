@@ -1,4 +1,9 @@
-// ix-prospect-v1.0.16.js
+// ix-prospect-v1.0.17.js
+// v1.0.17 (20 Dec 2026): READ A PUBLISHER'S PDF (media kits, flyers). Jeff, 20 Dec: the towns each title serves should be
+//   found for every title, consistently. Media kits list coverage, so Quill now reads them too.
+//   · POST /vl/fetch-file  { url } -> { url, type, base64, bytes }   PDF only, http(s), no private addresses, 15 s,
+//     up to 8 MB. Nothing is stored. No schema change.
+//
 // v1.0.16 (20 Dec 2026, Quill Prospecting S3): PUBLISHER MINER. Needs ix-prospect-schema-v1.0.10.
 //   Jeff, 20 Dec: give the publisher's website and fill the prospect record (name, address, phone, emails, titles), and
 //   find where the back issues live (Issuu, flipbooks) for the PDF analysis. Ruled order: miner, issue list, analysis tab;
@@ -187,7 +192,7 @@
 //   HARDCODING (provisional): HC-P-QPR1-1 the allowed origin default; HC-P-QPR1-2 the 25% pre-hygiene cut default;
 //   HC-P-QPR1-3 the 2,000-rows-per-call and 20-rows-per-statement limits (D1's 100 bound values per statement).
 
-const VERSION = '1.0.16';
+const VERSION = '1.0.17';
 const MAX_ROWS_PER_CALL = 2000;   // HC-P-QPR1-3
 const ROWS_PER_STMT = 20;         // HC-P-QPR1-3 (4 values a row; D1 allows 100 per statement)
 
@@ -237,6 +242,7 @@ export default {
       if (p[1] === 'scenarios') return out(await scenarios(db, M, p, request, who));   // v1.0.8
       if (p[1] === 'faqs') return out(await faqs(db, M, p, request, who));   // v1.0.12
       if (p[1] === 'fetch-page' && M === 'POST') return out(await fetchPage(await body(request)));   // v1.0.13
+      if (p[1] === 'fetch-file' && M === 'POST') return out(await fetchFile(await body(request)));   // v1.0.17
       if (p[1] === 'groups') {
         if (p.length === 2 && M === 'GET') return out(await groups(db));
         if (p.length === 2 && M === 'POST') return out(await createGroup(db, await body(request), who, cfg));
@@ -768,6 +774,25 @@ function config(env) {
 }
 
 // v1.0.13: read a public web page for Quill's coverage import. Nothing is stored.
+async function fetchFile(b) {                                                                          // v1.0.17
+  let u; try { u = new URL(str(b && b.url, 2000)); } catch (e) { throw httpErr(400, 'That is not a web address.'); }
+  if (!/^https?:$/.test(u.protocol)) throw httpErr(400, 'Only http and https addresses can be read.');
+  const h = u.hostname.toLowerCase();
+  if (h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal') || /^(10|127|0)\./.test(h) || /^192\.168\./.test(h) ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(h) || /^169\.254\./.test(h) || h.includes(':')) throw httpErr(400, 'That address cannot be read.');
+  const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 15000);
+  let res; try { res = await fetch(u.toString(), { redirect: 'follow', signal: ac.signal, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; inbxify-quill/1.0)', Accept: 'application/pdf,*/*;q=0.5' } }); }
+  catch (e) { clearTimeout(tm); throw httpErr(502, 'The file did not come (' + (e.name === 'AbortError' ? 'over 15 seconds' : e.message) + ').'); }
+  if (!res.ok) { clearTimeout(tm); throw httpErr(502, 'The file answered HTTP ' + res.status + '.'); }
+  const reader = res.body.getReader(), parts = []; let size = 0;
+  while (true) { const { done, value } = await reader.read(); if (done) break; parts.push(value); size += value.length; if (size > 8e6) { try { reader.cancel(); } catch (e) {} clearTimeout(tm); throw httpErr(413, 'The file is larger than 8 MB.'); } }
+  clearTimeout(tm);
+  const buf = new Uint8Array(size); let o = 0; parts.forEach(x => { buf.set(x, o); o += x.length; });
+  if (!(buf[0] === 0x25 && buf[1] === 0x50 && buf[2] === 0x44 && buf[3] === 0x46)) throw httpErr(415, 'That is not a PDF.');
+  let bin = ''; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+  return { url: res.url || u.toString(), type: 'application/pdf', bytes: size, base64: btoa(bin) };
+}
+
 async function fetchPage(b) {
   let u; try { u = new URL(str(b && b.url, 2000)); } catch (e) { throw httpErr(400, 'That is not a web address.'); }
   if (!/^https?:$/.test(u.protocol)) throw httpErr(400, 'Only http and https addresses can be read.');
