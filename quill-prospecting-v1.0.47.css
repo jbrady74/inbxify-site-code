@@ -1,4 +1,5 @@
-/* quill-prospecting-v1.0.46.css
+/* quill-prospecting-v1.0.47.css
+   v1.0.47 (20 Dec 2026): Content tab rebuilt (js v1.0.45): print issue facts table, weekly and biweekly side by side.
    v1.0.46 (20 Dec 2026): Content tab (issue reads per print title, month grid, title assumptions); assigned plan number.
    v1.0.45 (20 Dec 2026): To decide rows on the publisher tile (saved vs seen, Keep / Use).
    v1.0.44 (20 Dec 2026): the Overview publisher tile in PUBLISHERS fields, the screenshot drop and the proposed print-title facts.
@@ -800,3 +801,28 @@
 .qpr .qpr-tav b{color:var(--ps-ink);font-size:15px}
 .qpr .qpr-ash{margin:28px 0 4px;font:600 18px var(--ps-serif)}
 .qpr a.qpr-lk.sure{font-weight:600}
+/* v1.0.47: Content tab, rebuilt (js v1.0.45) */
+.qpr table.qpr-ctbl td:nth-last-child(-n+2),.qpr table.qpr-ctbl th:nth-last-child(-n+2){background:none;border-left:0}
+.qpr table.qpr-ctbl td:first-child{min-width:0;width:auto}
+.qpr table.qpr-ctbl td{height:40px}
+.qpr table.qpr-ctbl tr.qpr-crow td[data-rd-row]{cursor:pointer}
+.qpr table.qpr-ctbl tr.qpr-crow.op td{background:#F6F2EA}
+.qpr .qpr-cnum{width:72px;height:28px;box-sizing:border-box;text-align:right}
+.qpr .qpr-cnum.set{border:2px solid var(--ix-changed-border,#C4A35A)}
+.qpr .qpr-cact{text-align:right;white-space:nowrap}
+.qpr .qpr-cact .qpr-lk{margin-left:12px}
+.qpr table.qpr-ctbl tr.qpr-cdet td{background:#FBF9F4;padding:10px 14px;height:auto;white-space:normal}
+.qpr tr.qpr-cdet .qpr-tav{display:block;margin:2px 0}
+.qpr .qpr-cad2{margin-top:28px}
+.qpr .qpr-cadin{display:flex;gap:20px;margin:4px 0 14px}
+.qpr .qpr-cadin label{display:flex;flex-direction:column;gap:4px;font:600 10px var(--ps-caps);letter-spacing:1px;text-transform:uppercase;color:var(--ps-muted)}
+.qpr .qpr-cadin .qpr-sel{height:32px;min-width:320px;font:13px var(--ps-sans);text-transform:none;letter-spacing:0;color:var(--ps-ink)}
+.qpr .qpr-cadin .qpr-cnum{width:110px;height:32px;font:13px var(--ps-sans)}
+.qpr .qpr-cadg{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.qpr .qpr-cadc{background:#fff;border:1px solid var(--ps-rule);padding:12px 16px}
+.qpr .qpr-cadr{display:flex;justify-content:space-between;padding:7px 0;border-top:1px solid var(--ps-rule-soft);font-size:13px}
+.qpr .qpr-cadr b{font-size:15px}
+.qpr .qpr-cadv{margin:10px 0 4px;font-size:13px;font-weight:600;color:var(--ps-ink)}
+.qpr .qpr-cadv.bad{color:#B4442C}
+.qpr .qpr-cadnf{margin-top:12px;padding-top:8px;border-top:1px dashed var(--ps-rule);font-size:13px;color:var(--ps-muted)}
+.qpr .qpr-cadnf div{padding:3px 0}
