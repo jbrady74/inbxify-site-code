@@ -1,4 +1,30 @@
-// quill-prospecting-v1.0.43.js
+// quill-prospecting-v1.0.44.js
+// v1.0.44 (20 Dec 2026): PER-TITLE ASSUMPTIONS FROM A 12-MONTH ISSUE READ; THE PLAN IS THE ASSIGNED TOWNS. Needs ix-prospect
+//   v1.0.19 + schema v1.0.12.
+//   Jeff, 20 Dec: "Prospecting Assumptions need to be for EACH title and informed by our one-time 12 month PDF miner so we
+//   have both calendar month views into content loading by type and number; and averages." Rulings by question: count
+//   articles (with length), display ads by size, listings; pages from PDFs and from the capture viewer (Issuu); a title's
+//   own figures override the shared Assumptions, titles not read yet use the shared values; keep the page pictures in Drive.
+//   · CONTENT tab on each prospect (after Print titles). Read an issue: pick the print title and its month (and the last
+//     month it covers, for combined issues), then a PDF from your computer or Capture from screen (share the Issuu tab, page
+//     through, Capture page each time). Quill turns each PDF page into a picture, the AI lists what is on each page
+//     (articles with their word count, ads with advertiser and size, listings by type), and the counts are saved per issue.
+//   · Per print title: a month-by-month grid for the look-back (Assumptions) with issues, pages, articles short / medium /
+//     long, ads full / half / quarter / eighth / smaller, advertisers, listings by type; then Average per issue and Average
+//     per month. House ads are recognised and left out of the ad counts.
+//   · TITLE ASSUMPTIONS under each grid: issues a year, pages, articles, ads, advertisers and listings per issue, and how
+//     many weekly newsletters a month the articles would fill (Articles per weekly newsletter). Read figures override the
+//     shared value; anything not read says "shared". AT(titleId, key) gives the code the same answer.
+//   · Assumptions tab: new shared rules for article length (short under / long over, in words) and pages per AI request,
+//     and a Per title table listing every prospect title's read figures.
+//   · Page pictures in Drive: not yet. Quill cannot write to Google Drive by itself; that needs a Drive connection
+//     (a Make scenario or a service account). The counts and what was seen on each page are kept now.
+//   Jeff, 20 Dec, same day: "we never use the full Footprint email avail - the Footprint is merely a filtering mechanism.
+//   What each title needs to use is the assignment of towns within the set Footprint to titles, currently under Scenarios."
+//   · The prospects list and the prospect header now give the ASSIGNED number: the sum of the print titles' scenario
+//     newsletters where titles are linked, else the scenario with the most placed (named). The footprint's own total is
+//     shown only as "to choose from".
+//   · Each title's Content grid shows its assigned audience from its linked scenario newsletter.
 // v1.0.43 (20 Dec 2026): FILL BLANKS ONLY; DISAGREEMENTS COME FOR A DECISION. Jeff, 20 Dec: "I will likely use BOTH read from
 //   website and screenshots. We need to ensure we do not overwrite the entire set of fields but only fill in ones that are
 //   blank. And if there is a disagreement between an observed value and one already filled in - bring that for
@@ -469,7 +495,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.43.js', VERSION = '1.0.43';
+  var FILE = 'quill-prospecting-v1.0.44.js', VERSION = '1.0.44';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -643,7 +669,7 @@
   function paintView() {
     var v = $('qpr-view'); if (!v) return;
     if (S.el) S.el.classList.toggle('qpr-inpros', S.sub === 'prospects' && !!(S.openPub && pubById(S.openPub)));   // v1.0.27
-    if (S.sub === 'prospects') { v.innerHTML = vProspects(); paintStatus(); return; }
+    if (S.sub === 'prospects') { v.innerHTML = vProspects(); paintStatus(); var vid = $('qpr-rdvid'); if (vid && S.rd && S.rd.cap && vid.srcObject !== S.rd.cap) vid.srcObject = S.rd.cap; return; }   // v1.0.44: the capture preview
     if (S.sub === 'faqs') { v.innerHTML = vFaqs(); return; }
     if (S.sub === 'assume') { v.innerHTML = vAssume(); return; }                                           // v1.0.40                                              // v1.0.26
     if (S.sub === 'groups') { v.innerHTML = vGroups(); if (S.openGroup) drawSugg(); return; }   // v1.0.8
@@ -960,7 +986,7 @@
         (editing ? '<td>' + fin('qpr-pename', P.name, 'Publisher name') + '</td><td>' + fin('qpr-peweb', P.website, 'Website') + '</td>' +
             '<td colspan="4" class="qpr-formacts"><button type="button" class="qpf-btn" data-pe-save="' + esc(P.id) + '">Save</button><a class="qpr-lk" data-pe-cx>Cancel</a></td>'
           : '<td class="qpr-b qpr-gname">' + esc(P.name) + '</td><td>' + (G ? esc(G.name) : (P.footprintId ? '<span class="qpr-bad">group deleted</span>' : '<span class="m">Not chosen</span>')) + '</td>' +
-            '<td class="n qpr-b">' + (G ? fmt(G.actual) : '') + '</td><td class="n m">' + (G ? preV(G.avails, G.pre) : '') + '</td><td class="n">' + (nsc || '') + '</td><td class="n">' + (P.titles.length || '') + '</td>') +
+            (function () { var pl = planFor(P); return '<td class="n qpr-b">' + (pl ? fmt(pl.act) + '<span class="qpr-plsrc">' + esc(pl.from) + '</span>' : (G ? '<span class="m">not assigned</span>' : '')) + '</td><td class="n m">' + (pl ? preV(pl.a, pl.pre) : '') + '</td>'; })() + '<td class="n">' + (nsc || '') + '</td><td class="n">' + (P.titles.length || '') + '</td>') +
         '<td class="qpr-mcell"><button type="button" class="qpr-mbtn" data-menu="' + esc(P.id) + '" aria-label="More for this publisher">⋯</button>' +
           (S.menu === P.id ? '<div class="qpr-menu"><button type="button" data-pedit="' + esc(P.id) + '">Edit name and website</button><button type="button" data-pnote="' + esc(P.id) + '">' + (P.notes ? 'Edit note' : 'Add note') + '</button><button type="button" class="qpr-idea" data-pmake="' + esc(P.id) + '" title="Not built yet: turns this prospect into a publisher on inbxify when it signs."><i></i>Create publisher record</button><button type="button" class="red" data-del-pub="' + esc(P.id) + '">Delete prospect</button></div>' : '') +
         '</td><td class="chev"><i></i></td></tr>';
@@ -968,7 +994,7 @@
     return '<div class="qpf-tool"><span class="qpf-lab">Publishers you are pursuing. Open one to set its footprint, build scenarios and settle its print titles.</span><span class="sp"></span>' +
       '<button type="button" class="qpf-btn" data-p-add ' + (S.error ? 'disabled' : '') + '>Add prospect</button></div>' +
       '<div class="qpf-tbl"><table class="qpf-t">' + colg([0, 220, 200, 120, 110, 80, 44, 36]) +
-      '<thead><tr class="qpf-h"><th>Publisher</th><th>Footprint</th><th class="n">' + POST + '</th><th class="n">' + PRE + '</th><th class="n">Scenarios</th><th class="n">Print titles</th><th></th><th class="chev"></th></tr></thead>' +
+      '<thead><tr class="qpf-h"><th>Publisher</th><th>Footprint</th><th class="n">Assigned · ' + POST + '</th><th class="n">' + PRE + '</th><th class="n">Scenarios</th><th class="n">Print titles</th><th></th><th class="chev"></th></tr></thead>' +
       '<tbody>' + addRow + (body || (S.pAdd ? '' : msg(8, S.loading ? W.reading : 'No prospects yet. Use Add prospect.'))) + '</tbody></table></div>';
   }
   function scSource(T) {                                                                            // v1.0.17
@@ -1039,7 +1065,8 @@
       '</span></div>';
     var facts = [];
     if (P.website) facts.push('<a class="qpr-site" href="' + esc(/^https?:/i.test(P.website) ? P.website : 'https://' + P.website) + '" target="_blank" rel="noopener">' + esc(siteLabel(P.website)) + '</a>');
-    facts.push(G ? '<b>' + fmt(G.actual) + '</b> post-hygiene in the footprint' : 'No footprint yet');
+    var pl = planFor(P);                                                                              // v1.0.44: the assigned towns are the plan; the footprint only filters
+    facts.push(!G ? 'No footprint yet' : pl ? '<b>' + fmt(pl.act) + '</b> post-hygiene assigned (' + esc(pl.from) + ') · ' + fmt(G.actual) + ' in the footprint to choose from' : 'Nothing assigned yet · ' + fmt(G.actual) + ' in the footprint to choose from');
     facts.push(nsc + (nsc === 1 ? ' scenario' : ' scenarios'));
     facts.push(nt + (nt === 1 ? ' print title' : ' print titles'));
     h += '<div class="qpr-pfacts">' + facts.map(function (f) { return '<span>' + f + '</span>'; }).join('<span class="dot">·</span>') + '</div>';
@@ -1061,6 +1088,10 @@
     { k: 'lookbackMonths', label: 'Look-back', kind: 'num', unit: 'months', def: 12, used: 'Issue history', why: 'How far back to read each print title’s issues.' },
     { k: 'weeksPerMonth', label: 'Weeks in a month', kind: 'num', unit: 'weeks', def: 4.33, used: 'Issue history', why: 'Turns the months an issue covers into weeks, to compare with a weekly newsletter.' },
     { k: 'articlesPerNewsletter', label: 'Articles per weekly newsletter', kind: 'num', unit: 'articles', def: 6, used: 'Issue history, PDF analysis (next)', why: 'Feature articles one weekly newsletter needs; with the period it tells how much an issue must supply.' },
+    { k: 'shortWords', label: 'Short article under', kind: 'num', unit: 'words', def: 250, used: 'Content (issue read)', why: 'An article under this many words counts as short.' },
+    { k: 'longWords', label: 'Long article over', kind: 'num', unit: 'words', def: 800, used: 'Content (issue read)', why: 'An article over this many words counts as long; in between is medium.' },
+    { k: 'pagesPerCall', label: 'Pages per AI request', kind: 'num', unit: 'pages', def: 4, used: 'Content (issue read)', why: 'How many page pictures go to the AI at once. Fewer is slower and steadier.' },
+    { k: 'readMaxPages', label: 'Most pages read per issue', kind: 'num', unit: 'pages', def: 160, used: 'Content (issue read)', why: 'A guard against reading the wrong file.' },
     { k: 'combinedIssues', label: 'Combined issues', kind: 'text', def: 'A combined issue (e.g. Summer, Dec/Jan) covers every month it names; its period runs until the next issue comes out.', used: 'Issue history', why: 'How a skipped or doubled month is read.' },
     { k: 'planningNumber', label: 'Planning number', kind: 'text', def: 'Post-hygiene is the planning number; pre-hygiene is shown beside it in grey.', used: 'Footprint, Print titles, Scenarios', why: 'Every total is on post-hygiene.' },
     { k: 'titleFiller', label: 'Words ignored when matching title names', kind: 'list', def: ['the', 'a', 'an', 'magazine', 'magazines', 'mag', 'inside', 'of', 'and', 'news', 'newsletter', 'edition', 'monthly'], used: 'Fill from website, Import, Media kits, Issue history', why: '“Suburban Essex” matches “Suburban Essex Magazine”.' },
@@ -1069,6 +1100,7 @@
     { k: 'aiModel', label: 'AI model', kind: 'text', def: 'claude-sonnet-4-6', used: 'Fill from website, Import, Media kits, Issue history', why: 'The model the Anthropic proxy is asked to use.' },
     { k: 'preHygieneCut', label: 'Pre-hygiene cut', kind: 'worker', used: 'Groups, Footprint (ix-prospect /vl/meta)', why: 'The share taken off pre-hygiene to estimate post-hygiene when a list has no post-hygiene figure. Lives in the Worker: change it there.' }
   ];
+  function AT(tid, k) { var t = titleRead(tid); return t && t.n && t.v[k] != null ? t.v[k] : A(k); }   // v1.0.44: a title's read figure, else the shared one
   function A(k) { var d = ASSUME_DEFS.filter(function (x) { return x.k === k; })[0], v = S.assume && S.assume[k]; return v === undefined || v === null || v === '' ? (d ? d.def : undefined) : v; }
   var MINE_MODEL = 'claude-sonnet-4-6';                                                                // HC-P-QPR3-2 (now A('aiModel'))
   var MINE_PAGE_RE = /contact|about|advertis|media.?kit|rate|magazine|publication|our.?titles|titles|issues?|digital|edition|archive|read.?online|flip|coverage|distribution|area|towns/i;   // HC-P-QPR3-3
@@ -1379,6 +1411,184 @@
         : '<div class="qpr-povs">No print titles yet. Add them on the Print titles tab, from a screenshot of the publisher’s titles page or by typing them.</div>') + '</div>';
   }
   function siteTitle(P, T) { var l = (P.profile && P.profile.titles) || []; return titleMatch(T.name, l.map(function (x) { return { name: x.name, towns: x.towns, frequency: x.frequency }; })); }
+  // ── v1.0.44: the plan is the towns assigned to newsletters, never the whole footprint ──
+  function planFor(P) {
+    var G = fpGroup(P); if (!G) return null;
+    var linked = P.titles.map(function (T) { return T.scenarioId ? scSource(T) : null; }).filter(function (x) { return x && !x.gone; });
+    if (linked.length) { var a = 0, act = 0; linked.forEach(function (x) { a += x.a; act += x.act; }); return { a: a, act: act, pre: G.pre, from: linked.length + (linked.length === 1 ? ' print title' : ' print titles') }; }
+    var lines = scenLines(G), best = null;
+    S.scens.filter(function (x) { return x.groupId === G.id; }).forEach(function (sc, i) { var t = scenTotals(lines, sc.data), a = 0, act = 0;
+      Object.keys(t.by).forEach(function (k) { a += t.by[k].a; act += t.by[k].act; }); if (act && (!best || act > best.act)) best = { a: a, act: act, pre: G.pre, from: 'Scenario ' + scLetter(i) + ' · ' + sc.name }; });
+    return best;
+  }
+  // ── v1.0.44: Content — issues read page by page, per print title ──
+  var AD_SIZES = [['full', 'Full page'], ['half', 'Half page'], ['quarter', 'Quarter page'], ['eighth', 'Eighth page'], ['smaller', 'Smaller']];   // HC-P-QPR4-2: the counting buckets
+  var LIST_KINDS = [['event', 'Events'], ['realestate', 'Real estate'], ['directory', 'Directory'], ['classified', 'Classifieds']];               // HC-P-QPR4-2
+  function readsOf(P) { return (S.reads && S.reads[P.id]) || null; }
+  function loadReads(P) {
+    if (!S.reads) S.reads = {}; if (S.reads[P.id] || S.readsBusy === P.id) return;
+    S.readsBusy = P.id;
+    call('/vl/prospects/publishers/' + P.id + '/reads').then(function (j) { S.reads[P.id] = j.reads || []; })
+      .catch(function (e) { S.reads[P.id] = []; S.readsErr = (e && e.message) || String(e); })
+      .then(function () { S.readsBusy = ''; paintView(); });
+  }
+  function countItems(pages) {
+    var c = { pages: pages.length, articles: { short: 0, medium: 0, long: 0 }, ads: { full: 0, half: 0, quarter: 0, eighth: 0, smaller: 0 }, house: 0, advertisers: [], listings: { event: 0, realestate: 0, directory: 0, classified: 0 } }, adv = {};
+    var sw = +A('shortWords') || 250, lw = +A('longWords') || 800;
+    pages.forEach(function (pg) { (pg.items || []).forEach(function (it) {
+      if (it.kind === 'article') { var w = +it.words || 0; c.articles[w && w < sw ? 'short' : w > lw ? 'long' : 'medium']++; }
+      else if (it.kind === 'ad') { if (it.house) { c.house++; return; } var z = String(it.size || '').toLowerCase(); z = /full|page$/.test(z) && !/half|quarter|eighth|1\//.test(z) ? 'full' : /half|1\/2/.test(z) ? 'half' : /quarter|1\/4/.test(z) ? 'quarter' : /eighth|1\/8/.test(z) ? 'eighth' : 'smaller';
+        c.ads[z]++; var n = String(it.advertiser || '').trim().toLowerCase(); if (n) adv[n] = it.advertiser; }
+      else if (it.kind === 'listing') { var k = String(it.type || '').toLowerCase().replace(/[^a-z]/g, ''); k = /event|calendar/.test(k) ? 'event' : /real|home|house|propert/.test(k) ? 'realestate' : /class/.test(k) ? 'classified' : 'directory'; c.listings[k] += Math.max(1, +it.count || 1); }
+    }); });
+    c.advertisers = Object.keys(adv).map(function (k) { return adv[k]; }).slice(0, 200); return c;
+  }
+  function sumO(o) { return Object.keys(o || {}).reduce(function (t, k) { return t + (+o[k] || 0); }, 0); }
+  function titleRead(tid, Pp) {                                                                          // averages for one print title
+    var P = Pp || pubById(S.openPub), list = P && readsOf(P) ? readsOf(P).filter(function (r) { return r.titleId === tid; }) : [];
+    if (!list.length) return { n: 0, v: {} };
+    var tot = { pages: 0, articles: 0, ads: 0, adv: 0, listings: 0 }, months = {};
+    list.forEach(function (r) { var c = r.counts || {}; tot.pages += +c.pages || 0; tot.articles += sumO(c.articles); tot.ads += sumO(c.ads); tot.adv += (c.advertisers || []).length; tot.listings += sumO(c.listings); (r.covers || [r.month]).forEach(function (m) { months[m] = 1; }); });
+    var n = list.length, nm = Object.keys(months).length || n, L = A('lookbackMonths') || 12, ipy = Math.round(n / nm * 12 * 10) / 10, r1 = function (x) { return Math.round(x * 10) / 10; };
+    var ih = ((P.profile || {}).issues || {}).list; if (ih) { var k = ih.filter(function (x) { return x.tid === tid; }).length; if (k) ipy = Math.round(k / L * 12 * 10) / 10; }
+    var art = tot.articles / n, perMonth = art * ipy / 12;
+    return { n: n, months: nm, v: { issuesPerYear: ipy, pagesPerIssue: r1(tot.pages / n), articlesPerIssue: r1(art), adsPerIssue: r1(tot.ads / n), advertisersPerIssue: r1(tot.adv / n), listingsPerIssue: r1(tot.listings / n), articlesPerMonth: r1(perMonth), newslettersPerMonth: r1(perMonth / (+A('articlesPerNewsletter') || 6)) } };
+  }
+  function vContent(P) {
+    loadReads(P);
+    var R = readsOf(P), J = S.rd && S.rd.pid === P.id ? S.rd : null, L = A('lookbackMonths') || 12, end = nowYm(), start = ymAdd(end, -(L - 1)), months = [];
+    for (var i = 0; i < L; i++) months.push(ymAdd(start, i));
+    var h = '<div class="qpr-intelbar"><span class="qpf-lab">Read each print title’s issues once, page by page, for the last ' + L + ' months: what each issue carries by month, and the averages that become that title’s assumptions.</span>' + (J ? '' : '<a class="qpr-lk" data-rd-open>Read an issue</a>') + '</div>';
+    if (J) h += readForm(P, J);
+    if (!R) return h + '<div class="qpr-scmsg">' + (S.readsErr ? 'Could not load the issue reads: ' + esc(S.readsErr) + ' (needs ix-prospect v1.0.19).' : 'Loading the issue reads…') + '</div>';
+    if (!P.titles.length) return h + '<div class="qpr-scmsg">Add the print titles first (Print titles tab).</div>';
+    P.titles.forEach(function (T) {
+      var list = R.filter(function (r) { return r.titleId === T.id; }), src = T.scenarioId ? scSource(T) : null, tr = titleRead(T.id);
+      h += '<div class="qpr-ovcard"><div class="qpr-povh"><span>' + esc(T.name) + ' · ' + list.length + (list.length === 1 ? ' issue read' : ' issues read') + '</span><span class="qpr-plsrc2">' +
+        (src && !src.gone ? 'Assigned: <b>' + fmt(src.act) + '</b> post-hygiene (Scenario ' + esc(src.letter) + ' · ' + esc(src.nl.name) + ')' : 'Not linked to a scenario newsletter yet') + '</span></div>';
+      if (!list.length) { h += '<div class="qpr-povs">No issues read yet. Use Read an issue.</div></div>'; return; }
+      var byM = {}; list.forEach(function (r) { (r.covers || [r.month]).forEach(function (m, k) { byM[m] = { r: r, first: k === 0 }; }); });
+      var cell = function (fn) { return months.map(function (m) { var x = byM[m]; return '<td class="n' + (x ? (x.first ? ' rd' : ' rdx') : '') + '">' + (x && x.first ? fn(x.r.counts || {}, x.r) : '') + '</td>'; }).join(''); };
+      var avgI = function (fn) { var t = 0; list.forEach(function (r) { t += fn(r.counts || {}); }); return Math.round(t / list.length * 10) / 10; };
+      var avgM = function (fn) { var t = 0; list.forEach(function (r) { t += fn(r.counts || {}); }); return Math.round(t / (tr.months || list.length) * 10) / 10; };
+      var row = function (lab, fn, cls) { return '<tr class="' + (cls || '') + '"><td>' + lab + '</td>' + cell(fn) + '<td class="n b">' + avgI(fn) + '</td><td class="n b">' + avgM(fn) + '</td></tr>'; };
+      h += '<div class="qpr-scwrap"><table class="qpr-sct qpr-ctbl"><thead><tr><th></th>' + months.map(function (m) { return '<th class="n">' + MON[+m.slice(5, 7) - 1] + ' ’' + m.slice(2, 4) + '</th>'; }).join('') + '<th class="n">Avg / issue</th><th class="n">Avg / month</th></tr></thead><tbody>' +
+        '<tr class="qpr-cis"><td>Issue</td>' + cell(function (c, r) { return esc(r.label || MON[+r.month.slice(5, 7) - 1]) + ' <a class="qpr-lk red" data-rd-del="' + esc(r.id) + '" title="Delete this read">×</a>'; }) + '<td></td><td></td></tr>' +
+        row('Pages', function (c) { return +c.pages || 0; }) +
+        row('<b>Articles</b>', function (c) { return sumO(c.articles); }, 'grp') +
+        row('Short', function (c) { return (c.articles || {}).short || 0; }, 'sub') + row('Medium', function (c) { return (c.articles || {}).medium || 0; }, 'sub') + row('Long', function (c) { return (c.articles || {}).long || 0; }, 'sub') +
+        row('<b>Display ads</b>', function (c) { return sumO(c.ads); }, 'grp') +
+        AD_SIZES.map(function (z) { return row(z[1], function (c) { return (c.ads || {})[z[0]] || 0; }, 'sub'); }).join('') +
+        row('Advertisers', function (c) { return (c.advertisers || []).length; }) +
+        row('<b>Listings</b>', function (c) { return sumO(c.listings); }, 'grp') +
+        LIST_KINDS.map(function (z) { return row(z[1], function (c) { return (c.listings || {})[z[0]] || 0; }, 'sub'); }).join('') +
+        '</tbody></table></div>';
+      var v = tr.v, it = function (lab, val, unit) { return '<span class="qpr-tav"><i>' + lab + '</i><b>' + val + '</b>' + (unit ? ' ' + unit : '') + '</span>'; };
+      h += '<div class="qpr-tas"><span class="qpr-pubk">Title assumptions</span>' + it('Issues a year', v.issuesPerYear) + it('Pages', v.pagesPerIssue, 'per issue') + it('Articles', v.articlesPerIssue, 'per issue') + it('Display ads', v.adsPerIssue, 'per issue') +
+        it('Advertisers', v.advertisersPerIssue, 'per issue') + it('Listings', v.listingsPerIssue, 'per issue') + it('Articles a month', v.articlesPerMonth) +
+        it('Fills', v.newslettersPerMonth, 'weekly newsletters a month at ' + (+A('articlesPerNewsletter') || 6) + ' articles (shared)') + '</div>' +
+        '<div class="qpr-pubsrc">From ' + tr.n + (tr.n === 1 ? ' issue' : ' issues') + ' read, covering ' + tr.months + (tr.months === 1 ? ' month' : ' months') + '. Issues a year comes from Issue history on Intel when it has been read. These override the shared Assumptions for this title.</div></div>';
+    });
+    return h;
+  }
+  function readForm(P, J) {
+    var tops = '<option value="">Choose the print title</option>' + P.titles.map(function (T) { return '<option value="' + esc(T.id) + '"' + (J.tid === T.id ? ' selected' : '') + '>' + esc(T.name) + '</option>'; }).join('');
+    return '<div class="qpr-ovcard qpr-rdf"><div class="qpr-povh"><span>Read an issue</span></div>' +
+      '<div class="qpr-rdgrid"><label>Print title<select class="qpr-sel' + (J.tid ? ' set' : '') + '" id="qpr-rdt">' + tops + '</select></label>' +
+      '<label>Issue month<input class="qpr-in' + (J.month ? ' set' : '') + '" type="month" id="qpr-rdm" value="' + esc(J.month) + '"></label>' +
+      '<label>Covers through (combined issue)<input class="qpr-in' + (J.thru ? ' set' : '') + '" type="month" id="qpr-rdu" value="' + esc(J.thru) + '"></label>' +
+      '<label>Name on the cover (optional)<input class="qpr-in' + (J.label ? ' set' : '') + '" id="qpr-rdl" value="' + esc(J.label) + '" placeholder="e.g. Summer 2026"></label></div>' +
+      '<div class="qpr-rdsrc"><label class="qpf-btn ghost qpr-rdfile">Choose a PDF<input type="file" accept="application/pdf" id="qpr-rdpdf" hidden></label>' +
+      (J.cap ? '<button type="button" class="qpf-btn" data-rd-snap>Capture page</button><a class="qpr-lk" data-rd-stop>Stop sharing</a>' : '<button type="button" class="qpf-btn ghost" data-rd-cap>Capture from screen</button>') +
+      '<span class="qpr-rdinfo">' + (J.pdfName ? esc(J.pdfName) + (J.pdfPages ? ' · ' + J.pdfPages + ' pages' : '') : '') + (J.imgs.length ? (J.pdfName ? ' · ' : '') + J.imgs.length + (J.imgs.length === 1 ? ' page captured' : ' pages captured') : '') + '</span></div>' +
+      (J.cap ? '<div class="qpr-rdcap"><video id="qpr-rdvid" autoplay muted playsinline></video><span class="m">Page through the issue in the shared tab; press Capture page for each page or spread.</span></div>' : '') +
+      (J.imgs.length ? '<div class="qpr-rdthumbs">' + J.imgs.map(function (im, i) { return '<span class="qpr-impimg"><img src="data:' + im.mime + ';base64,' + im.base64 + '" alt=""><button type="button" data-rd-x="' + i + '" title="Remove">×</button></span>'; }).join('') + '</div>' : '') +
+      '<div class="qpr-impact">' + (J.busy ? '<span class="qpr-impbusy"><span class="qpr-prog"><i style="width:' + Math.round((J.done || 0) * 100) + '%"></i></span> ' + esc(J.step || 'Reading…') + '</span>'
+        : '<button type="button" class="qpf-btn" data-rd-run>Read the issue</button><a class="qpr-lk" data-rd-cx>Cancel</a>') + '</div>' +
+      '<div class="qpr-pubsrc">Page pictures are not kept yet: saving them to the prospect’s Drive folder needs a Drive connection. The counts and what was seen on each page are kept.</div></div>';
+  }
+  function loadPdfJs() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    return new Promise(function (ok, bad) { var sc = document.createElement('script'); sc.src = PDFJS + '/pdf.min.js';
+      sc.onload = function () { window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS + '/pdf.worker.min.js'; ok(window.pdfjsLib); }; sc.onerror = function () { bad(new Error('pdf.js did not load')); }; document.head.appendChild(sc); });
+  }
+  var PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174';                                 // HC-P-QPR4-3: the PDF renderer
+  function pdfPages(file, onStep) {
+    return loadPdfJs().then(function (lib) { return file.arrayBuffer().then(function (buf) { return lib.getDocument({ data: buf }).promise; }); }).then(function (doc) {
+      var n = Math.min(doc.numPages, +A('readMaxPages') || 160), out = [], i = 0;
+      var next = function () { if (i >= n) return Promise.resolve(out); i++; onStep(i, n);
+        return doc.getPage(i).then(function (pg) { var vp0 = pg.getViewport({ scale: 1 }), sc = Math.min(2, 1400 / vp0.width), vp = pg.getViewport({ scale: sc }), c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+          return pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise.then(function () { out.push({ mime: 'image/jpeg', base64: c.toDataURL('image/jpeg', 0.78).split(',')[1] }); return next(); }); }); };
+      return next();
+    });
+  }
+  function readRun(P) {
+    var J = S.rd; if (!J.tid) { note('Choose the print title.', true); return; } if (!/^\d{4}-\d{2}$/.test(J.month)) { note('Give the issue month.', true); return; }
+    if (!J.pdf && !J.imgs.length) { note('Choose a PDF or capture the pages first.', true); return; }
+    if (!aiProxyReady()) return; readStop();
+    var T = P.titles.filter(function (x) { return x.id === J.tid; })[0];
+    J.busy = true; J.done = 0; J.step = 'Opening the PDF…'; paintView();
+    (J.pdf ? pdfPages(J.pdf, function (i, n) { J.step = 'Turning page ' + i + ' of ' + n + ' into a picture…'; J.done = i / n * 0.2; paintView(); }) : Promise.resolve([])).then(function (fromPdf) {
+      var imgs = fromPdf.concat(J.imgs), per = Math.max(1, Math.min(8, +A('pagesPerCall') || 4)), pages = [], b = 0;
+      var batch = function () {
+        if (b >= imgs.length) return Promise.resolve();
+        var chunk = imgs.slice(b, b + per), first = b + 1; b += per;
+        J.step = 'Reading pages ' + first + '–' + (first + chunk.length - 1) + ' of ' + imgs.length + '…'; J.done = 0.2 + 0.8 * (first - 1) / imgs.length; paintView();
+        var content = chunk.map(function (im) { return { type: 'image', source: { type: 'base64', media_type: im.mime, data: im.base64 } }; });
+        content.push({ type: 'text', text: 'ISSUE PAGE READ. These are pages ' + first + ' to ' + (first + chunk.length - 1) + ' of an issue of the print magazine "' + (T ? T.name : '') + '" from ' + P.name + '. A picture may show one page or a two-page spread, or a screen capture with browser parts around it (ignore those).\n' +
+          'For each picture list what is on it: every article or editorial story (kind "article": its headline and about how many words of body text it has on these pages; continue the same article across pages under the same headline), every display ad (kind "ad": advertiser name, size as a share of one page: full, half, quarter, eighth or smaller; house true when it promotes the magazine or publisher itself), and listings (kind "listing": type event, realestate, directory or classified, and how many entries). Covers, tables of contents and mastheads have no items unless they carry an ad.\n' +
+          'Return JSON only: {"pages":[{"page":' + first + ',"items":[{"kind":"article","title":"","words":0},{"kind":"ad","advertiser":"","size":"quarter","house":false},{"kind":"listing","type":"event","count":0}]}]}' });
+        return fetch(window.TA_CONFIG.anthropicProxy, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: A('aiModel'), max_tokens: 4000, system: 'You inventory magazine pages and answer with JSON only.', messages: [{ role: 'user', content: content }] }) })
+          .then(function (res) { return res.text().then(function (t) { var d; try { d = JSON.parse(t); } catch (e) { throw new Error('the AI did not answer in JSON'); }
+            if (!res.ok) throw new Error((d && d.error && (d.error.message || d.error)) || ('HTTP ' + res.status));
+            var raw = ((d.content || []).filter(function (x) { return x.type === 'text'; })[0] || {}).text || '', a = raw.indexOf('{'), z = raw.lastIndexOf('}'); return a < 0 ? { pages: [] } : JSON.parse(raw.slice(a, z + 1)); }); })
+          .then(function (j) { var got = (j.pages || []).slice(0, chunk.length); for (var k = 0; k < chunk.length; k++) pages.push({ page: first + k, items: ((got[k] || {}).items || []).slice(0, 60) }); return batch(); });
+      };
+      return batch().then(function () { return { pages: pages, n: imgs.length }; });
+    }).then(function (res) {
+      var c = countItems(res.pages), covers = [J.month]; if (/^\d{4}-\d{2}$/.test(J.thru) && J.thru > J.month) { var m = J.month; while (m < J.thru && covers.length < 12) { m = ymAdd(m, 1); covers.push(m); } }
+      J.step = 'Saving…'; J.done = 1; paintView();
+      return call('/vl/prospects/publishers/' + P.id + '/reads', { read: { titleId: J.tid, month: J.month, covers: covers, label: J.label, pages: res.n, source: J.pdf ? 'pdf: ' + J.pdfName + (J.imgs.length ? ' + capture' : '') : 'capture', counts: c, items: res.pages } }).then(function (j) {
+        var list = S.reads[P.id] = (S.reads[P.id] || []).filter(function (r) { return !(r.titleId === J.tid && r.month === J.month); }); list.push(j.read);
+        S.rd = null; note('Read ' + res.n + ' pages: ' + sumO(c.articles) + ' articles, ' + sumO(c.ads) + ' display ads, ' + sumO(c.listings) + ' listings.');
+      });
+    }).catch(function (e) { J.busy = false; note('Could not read the issue: ' + esc((e && e.message) || e) + '.', true); }).then(function () { paintView(); });
+  }
+  function readCap() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) { note('This browser cannot share a tab. Use Chrome.', true); return; }
+    navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'browser' }, audio: false }).then(function (st) {
+      if (!S.rd) { st.getTracks().forEach(function (t) { t.stop(); }); return; }
+      S.rd.cap = st; st.getVideoTracks()[0].addEventListener('ended', function () { if (S.rd) { S.rd.cap = null; paintView(); } }); paintView();
+    }).catch(function () { note('Sharing was not started.', true); });
+  }
+  function readStop() { if (S.rd && S.rd.cap) { S.rd.cap.getTracks().forEach(function (t) { t.stop(); }); S.rd.cap = null; } }
+  function readSnap() {
+    var v = $('qpr-rdvid'); if (!v || !v.videoWidth) { note('The shared tab is not showing yet.', true); return; }
+    var sc = Math.min(1, 1800 / v.videoWidth), c = document.createElement('canvas'); c.width = Math.round(v.videoWidth * sc); c.height = Math.round(v.videoHeight * sc); c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+    S.rd.imgs.push({ mime: 'image/jpeg', base64: c.toDataURL('image/jpeg', 0.82).split(',')[1] }); paintView();
+  }
+  function readClick(t) {
+    var P = pubById(S.openPub); if (!P) return false;
+    if (t.closest('[data-rd-open]')) { S.rd = { pid: P.id, tid: P.titles.length === 1 ? P.titles[0].id : '', month: '', thru: '', label: '', pdf: null, pdfName: '', imgs: [], cap: null, busy: false }; paintView(); return true; }
+    if (!S.rd && !t.closest('[data-rd-del]')) return false;
+    if (t.closest('[data-rd-cx]')) { readStop(); S.rd = null; paintView(); return true; }
+    if (t.closest('[data-rd-cap]')) { readCap(); return true; }
+    if (t.closest('[data-rd-stop]')) { readStop(); paintView(); return true; }
+    if (t.closest('[data-rd-snap]')) { readSnap(); return true; }
+    var x = t.closest('[data-rd-x]'); if (x) { S.rd.imgs.splice(+x.getAttribute('data-rd-x'), 1); paintView(); return true; }
+    if (t.closest('[data-rd-run]')) { readRun(P); return true; }
+    var d = t.closest('[data-rd-del]'); if (d) { var rid = d.getAttribute('data-rd-del');
+      if (!d.classList.contains('sure')) { d.classList.add('sure'); d.textContent = 'Delete?'; return true; }
+      call('/vl/prospects/publishers/' + P.id + '/reads/' + rid + '/delete', {}).then(function () { S.reads[P.id] = (S.reads[P.id] || []).filter(function (r) { return r.id !== rid; }); note('Read deleted.'); paintView(); })
+        .catch(function (e) { note('Not deleted: ' + esc((e && e.message) || e) + '.', true); }); return true; }
+    return false;
+  }
+  function readChange(e) {
+    if (!S.rd) return false; var id = e.target.id, J = S.rd;
+    if (id === 'qpr-rdpdf') { var f = e.target.files[0]; if (f) { J.pdf = f; J.pdfName = f.name; J.pdfPages = 0; loadPdfJs().then(function (lib) { return f.arrayBuffer().then(function (b) { return lib.getDocument({ data: b }).promise; }); }).then(function (doc) { if (S.rd === J) { J.pdfPages = doc.numPages; paintView(); } }).catch(function () {}); paintView(); } return true; }
+    var map = { 'qpr-rdt': 'tid', 'qpr-rdm': 'month', 'qpr-rdu': 'thru', 'qpr-rdl': 'label' }; if (!map[id]) return false;
+    J[map[id]] = e.target.value; e.target.classList.toggle('set', !!e.target.value); return true;
+  }
   // ── v1.0.38: Intel ───────────────────────────────────────
   var INTEL_KEYS = ['intel', 'titleIntel', 'kits', 'issues'];                                                  // only these are edited on Intel; the rest of the profile is the miner's
   function intelPart(pf) { pf = pf || {}; return { intel: JSON.parse(JSON.stringify(pf.intel || [])), titleIntel: JSON.parse(JSON.stringify(pf.titleIntel || {})), kits: pf.kits ? JSON.parse(JSON.stringify(pf.kits)) : null, issues: pf.issues ? JSON.parse(JSON.stringify(pf.issues)) : null }; }
@@ -1516,12 +1726,13 @@
     var G = fpGroup(P), staged = S.fpStage !== null, sel = staged ? S.fpStage : (P.footprintId || '');
     var gopts = '<option value="">' + (sel ? 'No footprint' : 'Choose a group') + '</option>' + S.groups.map(function (g) { return '<option value="' + esc(g.id) + '"' + (g.id === sel ? ' selected' : '') + '>' + esc(g.name) + ' · ' + fmt(g.actual) + ' post-hygiene</option>'; }).join('');
     var html = prospectHead(P, G);                                                                    // v1.0.22
-    var PT = [['ov', 'Overview'], ['pt', 'Print titles'], ['intel', 'Intel'], ['fp', 'Footprint'], ['sc', 'Scenarios'], ['prop', 'Proposals'], ['notes', 'Notes'], ['comm', 'Communication History']];   // v1.0.38
+    var PT = [['ov', 'Overview'], ['pt', 'Print titles'], ['content', 'Content'], ['intel', 'Intel'], ['fp', 'Footprint'], ['sc', 'Scenarios'], ['prop', 'Proposals'], ['notes', 'Notes'], ['comm', 'Communication History']];   // v1.0.38
     html += '<div class="qpf-tabs qpr-ptabs" role="tablist">' + PT.map(function (x) {
       var dot = (x[0] === 'pt' && covDirty(P)) || (x[0] === 'intel' && intelDirty(P)) || (x[0] === 'ov' && pubDirty(P));
       return '<button type="button" class="qpf-tab' + (S.pTab === x[0] ? ' on' : '') + '" data-ptab="' + x[0] + '">' + x[1] + (dot ? ' ·' : '') + '</button>'; }).join('') + '</div>';
     if (S.pTab === 'ov') return html + prospectOverview(P, G) + '</div>';
     if (S.pTab === 'intel') return html + vIntel(P) + '</div>';
+    if (S.pTab === 'content') return html + vContent(P) + '</div>';
     if (S.pTab === 'prop') return html + '<div class="qpr-scmsg">Proposals is not built yet.</div></div>';
     if (S.pTab === 'notes') return html + pubNoteBlock(P) + '</div>';
     if (S.pTab === 'comm') return html + '<div class="qpr-scmsg">Communication History is not built yet.</div></div>';
@@ -2220,6 +2431,14 @@
   function assumeWork() { if (!S.aw) S.aw = JSON.parse(JSON.stringify(S.assume || {})); return S.aw; }
   function assumeVal(d, src) { var v = src[d.k]; return v === undefined || v === null || v === '' ? d.def : v; }
   function assumeDirty() { if (!S.aw) return false; return ASSUME_DEFS.some(function (d) { return d.kind !== 'worker' && d.kind !== 'note' && JSON.stringify(assumeVal(d, S.aw)) !== JSON.stringify(assumeVal(d, S.assume || {})); }); }
+  function assumePerTitle() {                                                                        // v1.0.44: each prospect title's own figures
+    var rows = [];
+    S.pubs.forEach(function (P) { loadReads(P); var R = readsOf(P); if (!R) return; P.titles.forEach(function (T) { var tr = titleRead(T.id, P); if (!tr.n) return; var v = tr.v;
+      rows.push('<tr><td>' + esc(P.name) + '</td><td class="qpr-b">' + esc(T.name) + '</td><td class="n">' + tr.n + '</td><td class="n">' + v.issuesPerYear + '</td><td class="n">' + v.pagesPerIssue + '</td><td class="n">' + v.articlesPerIssue + '</td><td class="n">' + v.adsPerIssue + '</td><td class="n">' + v.advertisersPerIssue + '</td><td class="n">' + v.listingsPerIssue + '</td><td class="n b">' + v.newslettersPerMonth + '</td></tr>'); }); });
+    return '<h3 class="qpr-ash">Per title</h3><p class="qpf-lab">A print title that has been read uses its own figures (Content tab on the prospect); the rest use the shared rules above.</p>' +
+      (rows.length ? '<table class="qpr-sct qpr-sclist qpr-astbl2"><thead><tr><th>Publisher</th><th>Print title</th><th class="n">Issues read</th><th class="n">Issues a year</th><th class="n">Pages</th><th class="n">Articles</th><th class="n">Display ads</th><th class="n">Advertisers</th><th class="n">Listings</th><th class="n">Weekly newsletters a month</th></tr></thead><tbody>' + rows.join('') + '</tbody></table>'
+        : '<div class="qpr-povs">No print title has been read yet.</div>');
+  }
   function vAssume() {
     var W = assumeWork(), dirty = assumeDirty();
     var rows = ASSUME_DEFS.map(function (d) {
@@ -2232,7 +2451,7 @@
     }).join('');
     return '<div class="qpr-assume"><p class="qpf-lab">The rules the prospecting work uses, the same for every publisher. Change a value here and Quill uses it from then on. Rules that live in a Worker are shown with the value in use, to change there.' + (S.assumeAt ? ' Last saved ' + esc(String(S.assumeAt).slice(0, 10)) + '.' : '') + '</p>' +
       (S.assumeMissing ? '<div class="qpr-scmsg">Saving needs ix-prospect v1.0.18 and schema v1.0.11. Until then the defaults below are used.</div>' : '') +
-      '<table class="qpr-sct qpr-sclist qpr-astbl"><thead><tr><th>Rule</th><th>Value</th><th>Used by</th><th>Why</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<table class="qpr-sct qpr-sclist qpr-astbl"><thead><tr><th>Rule</th><th>Value</th><th>Used by</th><th>Why</th></tr></thead><tbody>' + rows + '</tbody></table>' + assumePerTitle() + '</div>' +
       (dirty && window.IxSaveRail ? window.IxSaveRail.html({ key: 'assume', attr: 'data-arail', note: 'Save changes the prospecting assumptions for every publisher.', cancel: { label: 'Cancel changes', act: 'cancel' }, save: { label: 'Save assumptions', act: 'save' } }) : '');
   }
   function assumeInput(el) {
@@ -2438,7 +2657,7 @@
     var sg = t.closest('[data-sg]'); if (sg) { addFromSugg(+sg.getAttribute('data-sg')); return; }
     var gm = t.closest('[data-grm]'); if (gm) { removePick(gm); return; }
     if (S.menu && !t.closest('.qpr-menu')) { S.menu = ''; paintView(); return; }
-    if (S.sub === 'prospects' && S.openPub && (mineClick(t) || pubClick(t) || intelClick(t) || covClick(t) || scenariosClick(t))) return;   // v1.0.35: miner   // v1.0.34: coverage first                              // v1.0.16
+    if (S.sub === 'prospects' && S.openPub && (mineClick(t) || pubClick(t) || readClick(t) || intelClick(t) || covClick(t) || scenariosClick(t))) return;   // v1.0.35: miner   // v1.0.34: coverage first                              // v1.0.16
     if (S.sub === 'faqs' && faqsClick(t)) return;
     if (S.sub === 'assume' && assumeClick(t)) return;                                                 // v1.0.40                                                     // v1.0.26
     if (S.sub === 'prospects' && prospectsClick(t)) return;
@@ -2478,6 +2697,7 @@
   }
   function onChange(e) {
     var t = e.target;
+    if (readChange(e)) return;                                                                          // v1.0.44
     if (t.id === 'qpr-flist') { switchList(t.value); drawFind(); return; }
     if (t.id === 'qpr-impfile') { impAddFiles(t.files); t.value = ''; return; }                       // v1.0.32
     if (t.hasAttribute && t.hasAttribute('data-pick')) { togglePick(t.getAttribute('data-pick'), t.checked); t.closest('tr').classList.toggle('qpr-picked', t.checked); drawPick(); return; }
