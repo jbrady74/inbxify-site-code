@@ -1,4 +1,18 @@
-// quill-prospecting-v1.0.41.js
+// quill-prospecting-v1.0.42.js
+// v1.0.42 (20 Dec 2026): THE PUBLISHER TILE MIRRORS PUBLISHERS; SCREENSHOT TRANSCRIBER. Jeff, 20 Dec: the Overview publisher
+//   tile "needs to show the same fields as is in Publisher CMS Collection but limited to those fields we can glean from
+//   either a web URL OR … a transcriber that accepts a paste of a screenshot … that adds more info" (a Vicinity masthead).
+//   · PUB_FIELDS: the PUBLISHERS fields that a website or a screenshot can tell us, in the CMS's own order and names, each
+//     carrying its Webflow slug for the day a prospect becomes a publisher record (HC-P-QPR4-1). Kept in profile.pub.
+//     Fields with no outside source (Memberstack ids, Mailchimp, seeds, folders, switches) are left out on purpose.
+//   · The tile shows those fields as one grid, then Address, People, Print titles from the website, Back issues, PDF folder.
+//   · Read a screenshot: paste or drop a picture (masthead, contact page, media kit page). The AI fills the PUBLISHERS
+//     fields it can read, the address and the people, and for each print title it names: circulation, towns, frequency,
+//     and distribution / next issue / deadlines as notes. Everything lands as a proposal: changed fields gold, the house
+//     save rail appears, Save writes the tile and the print-title facts (Intel) together; Cancel puts it all back.
+//   · Edit: the same fields typed by hand, same rail.
+//   · Fill from website now also asks for the contact name, scheduler, logo, YouTube and TikTok; it fills empty fields
+//     and keeps anything already typed or read from a screenshot.
 // v1.0.41 (20 Dec 2026): THE PAGE TITLE LIKE ONBOARDING. Jeff, 20 Dec: "I want the word Prospecting, just like it looks like
 //   Onboarding, with the V, whatever version it is, there." The page opens with the ps-shell title row: "Prospecting" in
 //   the serif heading with the ⓘ version badge beside it; the badge leaves the tab row. (The tab look itself is now
@@ -443,7 +457,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.41.js', VERSION = '1.0.41';
+  var FILE = 'quill-prospecting-v1.0.42.js', VERSION = '1.0.42';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -546,11 +560,12 @@
     panel.addEventListener('change', onChange);
     panel.addEventListener('input', onInput);
     panel.addEventListener('paste', function (e) {                                                    // v1.0.32: a picture pasted while Import is open
-      var ih = S.ih && S.ih.open; if (!S.imp.open && !ih) return; var fs = [];
+      var ih = S.ih && S.ih.open, ps = S.pw && S.pw.shot; if (!S.imp.open && !ih && !ps) return; var fs = [];
       Array.prototype.forEach.call((e.clipboardData && e.clipboardData.items) || [], function (it) { if (it.kind === 'file' && /^image\//.test(it.type)) fs.push(it.getAsFile()); });
-      if (fs.length) { e.preventDefault(); if (ih) ihAddFiles(fs); else impAddFiles(fs); }   // v1.0.40: issue history too
+      if (fs.length) { e.preventDefault(); if (ps) pshotAdd(fs); else if (ih) ihAddFiles(fs); else impAddFiles(fs); }   // v1.0.42: publisher screenshot first   // v1.0.40: issue history too
     });
-    panel.addEventListener('dragover', function (e) { if (e.target.closest && e.target.closest('#qpr-impdrop, #qpr-ihdrop')) e.preventDefault(); });
+    panel.addEventListener('dragover', function (e) { if (e.target.closest && e.target.closest('#qpr-impdrop, #qpr-ihdrop, #qpr-pshotdrop')) e.preventDefault(); });
+    panel.addEventListener('drop', function (e) { if (S.pw && S.pw.shot && e.target.closest && e.target.closest('#qpr-pshotdrop')) { e.preventDefault(); pshotAdd(e.dataTransfer.files); } });   // v1.0.42
     panel.addEventListener('drop', function (e) { if (S.ih && S.ih.open && e.target.closest && e.target.closest('#qpr-ihdrop')) { e.preventDefault(); ihAddFiles(e.dataTransfer.files); } });
     panel.addEventListener('drop', function (e) { if (S.imp.open && e.target.closest && e.target.closest('#qpr-impdrop')) { e.preventDefault(); impAddFiles(e.dataTransfer.files); } });
     wireImp();
@@ -1060,24 +1075,143 @@
   }
   function hostOf(u) { try { return new URL(u).hostname.replace(/^www\./, '').toLowerCase(); } catch (e) { return ''; } }
   function isFlip(u) { var h = hostOf(u); return FLIP_HOSTS.some(function (x) { return h === x || h.slice(-(x.length + 1)) === '.' + x; }) || /\.pdf(\?|$)/i.test(u); }
+  // ── v1.0.42: the publisher tile, in PUBLISHERS' own fields ──
+  var PUB_FIELDS = [                                                                                 // HC-P-QPR4-1: PUBLISHERS fields an outside source can tell us
+    { k: 'name', label: 'Publisher name', slug: 'name' }, { k: 'contactName', label: 'Contact name', slug: 'contact-name' },
+    { k: 'phone', label: 'Business phone', slug: 'business-phone' }, { k: 'email', label: 'Business email', slug: 'business-email', mail: 1 },
+    { k: 'website', label: 'Website', slug: 'member-s-website', url: 1 }, { k: 'scheduler', label: 'Online scheduler', slug: 'online-scheduler', url: 1 },
+    { k: 'logo', label: 'Publisher logo', slug: 'publisher-logo-ulc-link', url: 1, img: 1 },
+    { k: 'instagram', label: 'Instagram', slug: 'instagram', url: 1 }, { k: 'facebook', label: 'Facebook', slug: 'facebook', url: 1 },
+    { k: 'linkedin', label: 'LinkedIn', slug: 'linkedin', url: 1 }, { k: 'x', label: 'X Twitter', slug: 'x-twitter', url: 1 },
+    { k: 'youtube', label: 'You Tube', slug: 'you-tube', url: 1 }, { k: 'tiktok', label: 'TikTok', slug: 'tiktok', url: 1 }];
+  function pubSaved(P) {                                                                             // what is saved, with older profiles read into the same shape
+    var pf = P.profile || {}, so = pf.social || {}, v = {}, p = pf.pub || {};
+    var old = { name: pf.name || P.name || '', contactName: '', phone: pf.phone || '', email: (pf.emails || [])[0] || '', website: P.website || '', scheduler: '', logo: '',
+      instagram: so.instagram || '', facebook: so.facebook || '', linkedin: so.linkedin || '', x: so.x || so.twitter || '', youtube: so.youtube || '', tiktok: so.tiktok || '' };
+    PUB_FIELDS.forEach(function (f) { v[f.k] = p[f.k] != null ? String(p[f.k]) : old[f.k]; });
+    return { pub: v, address: pf.address || '', contacts: JSON.parse(JSON.stringify(pf.contacts || [])), ti: {} };
+  }
+  function pubWork(P) { if (!S.pw || S.pw.pid !== P.id) { var b = pubSaved(P); S.pw = { pid: P.id, pub: b.pub, address: b.address, contacts: b.contacts, ti: {}, edit: false, shot: null, found: '' }; } return S.pw; }
+  function pubSig(x) { var t = {}; Object.keys(x.ti || {}).forEach(function (k) { var r = {}; Object.keys(x.ti[k]).forEach(function (f) { if (x.ti[k][f]) r[f] = x.ti[k][f]; }); if (Object.keys(r).length) t[k] = r; });
+    return JSON.stringify({ pub: x.pub, address: x.address, contacts: (x.contacts || []).map(function (c) { return [c.name || '', c.role || '', c.email || '', c.phone || '']; }), ti: t }); }
+  function pubDirty(P) { return !!(S.pw && S.pw.pid === P.id && pubSig(S.pw) !== pubSig(pubSaved(P))); }
+  function pubRail(P) {
+    if (!window.IxSaveRail || !pubDirty(P)) return '';
+    var W = S.pw, b = pubSaved(P), n = PUB_FIELDS.filter(function (f) { return W.pub[f.k] !== b.pub[f.k]; }).length + (W.address !== b.address ? 1 : 0), nt = Object.keys(W.ti).length;
+    var nc = W.contacts.length - b.contacts.length, bits = [];
+    if (n) bits.push(n + (n === 1 ? ' field' : ' fields')); if (nc > 0) bits.push(nc + (nc === 1 ? ' new person' : ' new people')); else if (JSON.stringify(W.contacts) !== JSON.stringify(b.contacts)) bits.push('the people');
+    if (nt) bits.push('facts for ' + nt + (nt === 1 ? ' print title' : ' print titles') + ' (Intel)');
+    return window.IxSaveRail.html({ key: 'pub', attr: 'data-prail', note: 'Save keeps ' + (bits.join(', ') || 'the changes') + ' for ' + esc(P.name) + '.',
+      cancel: { label: 'Cancel changes', act: 'cancel' }, save: { label: 'Save publisher', act: 'save' } });
+  }
+  function paintPubRail(P) { var r = $('qpr-prail'); if (r) r.innerHTML = pubRail(P); }
   function pubPanel(P) {
-    var pf = P.profile, M = S.mine && S.mine.pid === P.id ? S.mine : null;
+    var pf = P.profile || {}, M = S.mine && S.mine.pid === P.id ? S.mine : null;
     if (M) return mineReview(P, M);
-    var h = '<div class="qpr-pubp"><div class="qpr-povh"><span>Publisher</span>' +
-      (P.website ? '<a class="qpr-lk" data-mine="' + esc(P.id) + '">' + (pf ? 'Fill again from website' : 'Fill from website') + '</a>' : '<a class="qpr-lk" data-pedit="' + esc(P.id) + '">Add the website first</a>') + '</div>';
-    if (!pf) return h + '<div class="qpr-povs">Nothing filled in yet. Fill from website reads ' + (P.website ? esc(siteLabel(P.website)) : 'the publisher’s website') + ' for the address, contacts, print titles and where the back issues live.</div>' + driveRow(P, null) + '</div>';
-    var row = function (k, v) { return v ? '<div class="qpr-pubr"><span class="qpr-pubk">' + k + '</span><span class="qpr-pubv">' + v + '</span></div>' : ''; };
-    var link = function (u, t) { return '<a class="qpr-lk" href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(t || siteLabel(u)) + '</a>'; };
+    var W = S.pw && S.pw.pid === P.id ? S.pw : null, base = pubSaved(P), cur = W || base, ed = W && W.edit, shot = W && W.shot;
+    var link = function (u, t) { return '<a class="qpr-lk" href="' + esc(/^https?:/i.test(u) ? u : 'https://' + u) + '" target="_blank" rel="noopener">' + esc(t || siteLabel(u)) + '</a>'; };
+    var h = '<div class="qpr-pubp' + (W && pubDirty(P) ? ' op' : '') + '"><div class="qpr-povh"><span>Publisher</span><span class="qpr-pubacts">' +
+      (shot ? '' : '<a class="qpr-lk" data-pshot>Read a screenshot</a>') +
+      (P.website ? '<a class="qpr-lk" data-mine="' + esc(P.id) + '">' + (pf.source ? 'Fill again from website' : 'Fill from website') + '</a>' : '') +
+      (ed ? '<a class="qpr-lk" data-pedit-cx>Cancel</a>' : '<a class="qpr-lk" data-pedit2>Edit</a>') + '</span></div>';
+    if (shot) h += '<div class="qpr-impf"><label class="qpr-impl">Screenshot</label><div class="qpr-impdrop" id="qpr-pshotdrop">' +
+      shot.imgs.map(function (im, i) { return '<span class="qpr-impimg"><img src="data:' + im.mime + ';base64,' + im.base64 + '" alt=""><button type="button" data-pshotx="' + i + '" title="Remove this picture">×</button></span>'; }).join('') +
+      '<span class="qpr-impdh">Paste a screenshot here (⌘V) or drop it: a masthead, a contact page, a media kit page. Several pictures are fine.</span></div>' +
+      '<div class="qpr-impact">' + (shot.busy ? '<span class="qpr-impbusy"><span class="qpr-prog"><i></i></span> Reading the screenshot…</span>' : '<button type="button" class="qpf-btn" data-pshot-run>Read it</button><a class="qpr-lk" data-pshot-cx>Cancel</a>') + '</div></div>';
+    h += '<div class="qpr-pubf">' + PUB_FIELDS.map(function (f) {
+      var v = cur.pub[f.k] || '', ch = W && v !== base.pub[f.k];
+      var val = ed ? '<input class="qpr-in qpr-pfin' + (ch ? ' set' : '') + '" data-pf="' + f.k + '" value="' + esc(v) + '">'
+        : !v ? '<span class="m">—</span>' : f.img ? '<a href="' + esc(v) + '" target="_blank" rel="noopener"><img class="qpr-plogo" src="' + esc(v) + '" alt=""></a>'
+        : f.mail ? '<a class="qpr-lk" href="mailto:' + esc(v) + '">' + esc(v) + '</a>' : f.url ? link(v) : esc(v);
+      return '<div class="qpr-pft' + (ch ? ' set' : '') + '"><span class="qpr-pfl">' + esc(f.label) + '</span><span class="qpr-pfv">' + val + '</span></div>';
+    }).join('') + '</div>';
+    var row = function (k, v, ch) { return '<div class="qpr-pubr' + (ch ? ' set' : '') + '"><span class="qpr-pubk">' + k + '</span><span class="qpr-pubv">' + (v || '<span class="m">—</span>') + '</span></div>'; };
+    var bc = {}; base.contacts.forEach(function (c) { bc[String(c.name || c.email).toLowerCase()] = 1; });
     h += '<div class="qpr-pubg">' +
-      row('Address', esc(pf.address || '')) + row('Phone', esc(pf.phone || '')) +
-      row('Emails', (pf.emails || []).map(function (e) { return '<a class="qpr-lk" href="mailto:' + esc(e) + '">' + esc(e) + '</a>'; }).join(', ')) +
-      row('People', (pf.contacts || []).map(function (c) { return esc(c.name || '') + (c.role ? ' <span class="m">' + esc(c.role) + '</span>' : '') + (c.email ? ' · ' + esc(c.email) : '') + (c.phone ? ' · ' + esc(c.phone) : ''); }).join('<br>')) +
+      row('Address', ed ? '<input class="qpr-in qpr-pfin qpr-pfaddr' + (W.address !== base.address ? ' set' : '') + '" data-pf="address" value="' + esc(cur.address) + '">' : esc(cur.address), W && cur.address !== base.address) +
+      row('People', cur.contacts.map(function (c, i) { var nw = W && !bc[String(c.name || c.email).toLowerCase()];
+        return '<span class="qpr-pperson' + (nw ? ' set' : '') + '">' + esc(c.name || '') + (c.role ? ' <span class="m">' + esc(c.role) + '</span>' : '') + (c.email ? ' · ' + esc(c.email) : '') + (c.phone ? ' · ' + esc(c.phone) : '') +
+          (ed || nw ? ' <a class="qpr-lk red" data-pcx="' + i + '" title="Take this person off">×</a>' : '') + '</span>'; }).join('')) +
       row('Print titles', (pf.titles || []).map(function (t) { return '<b>' + esc(t.name) + '</b>' + (t.frequency ? ' <span class="m">' + esc(t.frequency) + '</span>' : '') + ((t.towns || []).length ? ' · ' + esc(t.towns.join(', ')) : ''); }).join('<br>')) +
-      row('Back issues', (pf.backIssues || []).map(function (b) { return (b.title ? esc(b.title) + ': ' : '') + link(b.url, siteLabel(b.url) + (b.kind === 'pdf' ? ' (PDF)' : '')); }).join('<br>') || '<span class="m">None found on the website.</span>') +
-      row('Social', Object.keys(pf.social || {}).filter(function (k) { return pf.social[k]; }).map(function (k) { return link(pf.social[k], k); }).join(' · ')) +
-      '</div>' + driveRow(P, pf) +
-      '<div class="qpr-pubsrc">Filled from ' + esc(siteLabel((pf.source && pf.source.url) || P.website)) + (P.profileAt ? ' on ' + esc(String(P.profileAt).slice(0, 10)) : '') + (pf.notes ? ' · ' + esc(pf.notes) : '') + '</div></div>';
-    return h;
+      row('Back issues', (pf.backIssues || []).map(function (b) { return (b.title ? esc(b.title) + ': ' : '') + link(b.url, siteLabel(b.url) + (b.kind === 'pdf' ? ' (PDF)' : '')); }).join('<br>')) +
+      '</div>';
+    var tk = W ? Object.keys(W.ti) : [];
+    if (tk.length) h += '<div class="qpr-pti"><div class="qpr-pubk">For print titles (saved to Intel)</div>' + tk.map(function (id) { var T = P.titles.filter(function (x) { return x.id === id; })[0], r = W.ti[id];
+      return '<div class="qpr-ptir set"><b>' + esc(T ? T.name : id) + '</b>' + ['circulation', 'frequency', 'towns', 'notes'].filter(function (f) { return r[f]; }).map(function (f) { return '<span><i>' + f + '</i> ' + esc(r[f]) + '</span>'; }).join('') + '</div>'; }).join('') + '</div>';
+    if (W && W.found) h += '<div class="qpr-pubsrc">' + esc(W.found) + '</div>';
+    h += driveRow(P, pf) +
+      (pf.source ? '<div class="qpr-pubsrc">Website read ' + esc(siteLabel((pf.source && pf.source.url) || P.website)) + (P.profileAt ? ' on ' + esc(String(P.profileAt).slice(0, 10)) : '') + (pf.notes ? ' · ' + esc(pf.notes) : '') + '</div>' : '') +
+      (pf.pubAt ? '<div class="qpr-pubsrc">Publisher fields last saved ' + esc(String(pf.pubAt).slice(0, 10)) + (pf.pubFrom ? ' (' + esc(pf.pubFrom) + ')' : '') + '.</div>' : '') + '</div>';
+    return h + '<div class="qpr-railslot" id="qpr-prail">' + pubRail(P) + '</div>';
+  }
+  function pshotAdd(files) { imgsToB64(files, function (im) { if (S.pw && S.pw.shot) { S.pw.shot.imgs.push(im); paintView(); } }); }
+  function imgsToB64(files, cb) {
+    Array.prototype.forEach.call(files || [], function (f) { if (!/^image\//.test(f.type)) return;
+      var r = new FileReader(); r.onload = function () { var img = new Image(); img.onload = function () {
+        var sc = Math.min(1, 2000 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        cb({ mime: 'image/jpeg', base64: c.toDataURL('image/jpeg', 0.9).split(',')[1] }); }; img.src = r.result; }; r.readAsDataURL(f); });
+  }
+  function pshotRun(P) {
+    var W = pubWork(P), sh = W.shot; if (!sh.imgs.length) { note('Paste a screenshot first.', true); return; }
+    if (!aiProxyReady()) return; sh.busy = true; paintView();
+    var content = sh.imgs.map(function (im) { return { type: 'image', source: { type: 'base64', media_type: im.mime, data: im.base64 } }; });
+    content.push({ type: 'text', text: 'These pictures come from the print publisher ' + P.name + ' (a masthead, a contact page, a media kit page or similar). Their print titles: ' + (P.titles.map(function (T) { return T.name; }).join('; ') || 'none listed') + '.\n' +
+      'SCREENSHOT TASK. Read only what is printed; leave anything not shown empty; never guess or build a web address that is not printed.\n' +
+      'publisher: the business\'s details. contactName: the person who runs the business (publisher, owner, founder or CEO) if one is named. phone and email: the main business ones. website, scheduler (an online booking link), logo (only a printed image address), instagram, facebook, linkedin, x, youtube, tiktok: addresses or handles as printed.\n' +
+      'address: the business address as one line. contacts: every person named, with role as printed, and email or phone if printed beside them.\n' +
+      'titles: for each print title the pictures speak about (the masthead\'s own title counts), its name as printed, circulation as printed (e.g. "32,000"), towns it is delivered to, frequency if stated, and notes: how it is distributed and any next issue, advertising deadline or in-home dates, in one short line.\n' +
+      'Return JSON only: {"publisher":{"name":"","contactName":"","phone":"","email":"","website":"","scheduler":"","logo":"","instagram":"","facebook":"","linkedin":"","x":"","youtube":"","tiktok":""},"address":"","contacts":[{"name":"","role":"","email":"","phone":""}],"titles":[{"name":"","circulation":"","towns":[],"frequency":"","notes":""}],"note":""}' });
+    fetch(window.TA_CONFIG.anthropicProxy, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: A('aiModel'), max_tokens: 4000, system: 'You read screenshots and answer with JSON only.', messages: [{ role: 'user', content: content }] }) })
+      .then(function (res) { return res.text().then(function (t) { var d; try { d = JSON.parse(t); } catch (e) { throw new Error('the AI did not answer in JSON'); }
+        if (!res.ok) throw new Error((d && d.error && (d.error.message || d.error)) || ('HTTP ' + res.status));
+        var raw = ((d.content || []).filter(function (b) { return b.type === 'text'; })[0] || {}).text || '', a = raw.indexOf('{'), b = raw.lastIndexOf('}'); if (a < 0) throw new Error('nothing could be read'); return JSON.parse(raw.slice(a, b + 1)); }); })
+      .then(function (j) {
+        var got = [], pp = j.publisher || {};
+        PUB_FIELDS.forEach(function (f) { var v = String(pp[f.k] || '').trim().slice(0, 300); if (v && v !== W.pub[f.k]) { W.pub[f.k] = v; got.push(f.label.toLowerCase()); } });
+        if (j.address && String(j.address).trim() !== W.address) { W.address = String(j.address).trim().slice(0, 300); got.push('address'); }
+        var have = {}, np = 0; W.contacts.forEach(function (c) { have[String(c.name || c.email).toLowerCase()] = c; });
+        (j.contacts || []).forEach(function (c) { if (!c || !(c.name || c.email)) return; var k = String(c.name || c.email).toLowerCase(), o = have[k];
+          if (o) { ['role', 'email', 'phone'].forEach(function (f) { if (c[f] && !o[f]) o[f] = String(c[f]).slice(0, 120); }); }
+          else if (W.contacts.length < 40) { var nc = { name: String(c.name || '').slice(0, 120), role: String(c.role || '').slice(0, 120), email: String(c.email || '').slice(0, 120), phone: String(c.phone || '').slice(0, 60) }; W.contacts.push(nc); have[k] = nc; np++; } });
+        if (np) got.push(np + (np === 1 ? ' person' : ' people'));
+        var miss = [], ti = (P.profile || {}).titleIntel || {};
+        (j.titles || []).forEach(function (x) { if (!x || !x.name) return; var T = titleMatch(x.name, P.titles); if (!T) { miss.push(x.name); return; }
+          var r = W.ti[T.id] = W.ti[T.id] || {}, was = ti[T.id] || {};
+          var put = function (f, v) { v = String(v || '').trim(); if (v && v !== (was[f] || '')) r[f] = v.slice(0, f === 'towns' || f === 'notes' ? 1500 : 60); };
+          put('circulation', x.circulation); put('frequency', x.frequency); put('towns', (x.towns || []).join(', '));
+          if (x.notes) put('notes', was.notes ? (String(was.notes).indexOf(x.notes) >= 0 ? '' : was.notes + ' · ' + x.notes) : x.notes);
+          if (!Object.keys(r).length) delete W.ti[T.id]; });
+        if (Object.keys(W.ti).length) got.push('facts for ' + Object.keys(W.ti).length + (Object.keys(W.ti).length === 1 ? ' print title' : ' print titles'));
+        W.shot = null; W.from = 'screenshot';
+        W.found = got.length ? 'From the screenshot: ' + got.join(', ') + '.' + (miss.length ? ' Not one of their print titles: ' + miss.join(', ') + '.' : '') + (j.note ? ' ' + j.note : '') : 'The screenshot added nothing new.';
+        note(got.length ? 'Read the screenshot. Check the gold fields, then Save publisher.' : 'The screenshot added nothing new.');
+      }).catch(function (e) { sh.busy = false; note('Could not read the screenshot: ' + esc((e && e.message) || e) + '.', true); })
+      .then(function () { paintView(); });
+  }
+  function pubSave(P, btn) {
+    if (intelDirty(P)) { note('Save or cancel the Intel changes first; this saves print-title facts too.', true); return true; }
+    var W = S.pw, full = JSON.parse(JSON.stringify(P.profile || {})), pub = {};
+    PUB_FIELDS.forEach(function (f) { var v = String(W.pub[f.k] || '').trim(); if (v) pub[f.k] = v; });
+    full.pub = pub; full.address = W.address.trim(); full.contacts = W.contacts; full.pubAt = new Date().toISOString(); full.pubFrom = W.from || 'typed';
+    var ti = full.titleIntel = full.titleIntel || {}; Object.keys(W.ti).forEach(function (id) { ti[id] = Object.assign({}, ti[id] || {}, W.ti[id]); });
+    btn.disabled = true; btn.textContent = 'Saving…';
+    call('/vl/prospects/publishers/' + P.id + '/profile', { profile: full }).then(function (j) { P.profile = j.profile; S.pw = null; S.iw = null; note('Publisher saved.'); paintView(); })
+      .catch(function (e) { btn.disabled = false; btn.textContent = 'Save publisher'; note('Not saved: ' + esc((e && e.message) || e) + '.', true); });
+    return true;
+  }
+  function pubClick(t) {
+    var P = pubById(S.openPub); if (!P) return false;
+    if (t.closest('[data-pshot]')) { pubWork(P).shot = { imgs: [], busy: false }; paintView(); return true; }
+    if (t.closest('[data-pshot-cx]')) { if (S.pw) S.pw.shot = null; paintView(); return true; }
+    var sx = t.closest('[data-pshotx]'); if (sx && S.pw && S.pw.shot) { S.pw.shot.imgs.splice(+sx.getAttribute('data-pshotx'), 1); paintView(); return true; }
+    if (t.closest('[data-pshot-run]')) { pshotRun(P); return true; }
+    if (t.closest('[data-pedit-cx]')) { S.pw = null; paintView(); return true; }
+    if (t.closest('[data-pedit2]')) { pubWork(P).edit = true; paintView(); return true; }
+    var pc = t.closest('[data-pcx]'); if (pc) { pubWork(P).contacts.splice(+pc.getAttribute('data-pcx'), 1); paintView(); return true; }
+    var pr = t.closest('[data-prail]'), a = pr && pr.getAttribute('data-prail');
+    if (a === 'cancel') { S.pw = null; note('Publisher changes put back.'); paintView(); return true; }
+    if (a === 'save') return pubSave(P, pr);
+    return false;
   }
   function driveRow(P, pf) {
     var u = (pf && pf.driveFolder) || '';
@@ -1096,6 +1230,7 @@
       li('Back issues', (pf.backIssues || []).map(function (b) { return esc((b.title ? b.title + ': ' : '') + b.url); }).join('<br>')) +
       li('Pages read', M.pages.map(function (u) { return esc(u.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')); }).join(', ')) + '</div>' +
       (pf.notes ? '<div class="qpr-pubsrc">' + esc(pf.notes) + '</div>' : '') +
+      '<div class="qpr-pubsrc">Saving fills empty publisher fields only; anything typed or read from a screenshot stays.</div>' +
       '<div class="qpr-mineact">' + (newT.length ? '<label class="qpr-chk"><input type="checkbox" id="qpr-minet" checked> Also add ' + newT.length + (newT.length === 1 ? ' print title' : ' print titles') + ': ' + esc(newT.map(function (t) { return t.name; }).join(', ')) + '</label>' : '') +
       '<button type="button" class="qpf-btn" data-mine-save="' + esc(P.id) + '">Save details</button><a class="qpr-lk" data-mine-cx>Cancel</a></div></div>';
   }
@@ -1129,7 +1264,7 @@
         '\n\nTASK. Pick out the publisher\'s details. Use only what the pages say; leave a field empty or a list empty when it is not there; never guess. ' +
         'titles: every print magazine or newspaper the publisher puts out, with the towns or areas each one serves, and how often it comes out if stated. Look for each title\'s towns in every page and attached PDF (media kits and flyers usually list them); give every title the same treatment; if a title\'s towns are not stated anywhere, leave its towns empty and name it in notes. ' +
         'backIssues: where past issues can be read (a flipbook profile, single issues, PDFs), from the links above or the pages; kind is "profile" for a page listing many issues, "issue" for one issue, "pdf" for a PDF file; add the title it belongs to when clear. ' +
-        '\nReturn JSON only: {"name":"","address":"","phone":"","emails":[],"contacts":[{"name":"","role":"","email":"","phone":""}],"titles":[{"name":"","towns":[],"frequency":""}],"social":{"facebook":"","instagram":"","linkedin":"","x":""},"backIssues":[{"title":"","url":"","kind":"profile"}],"notes":"one short sentence on anything missing or uncertain"}';
+        '\nReturn JSON only: {"name":"","address":"","phone":"","emails":[],"contacts":[{"name":"","role":"","email":"","phone":""}],"titles":[{"name":"","towns":[],"frequency":""}],"social":{"facebook":"","instagram":"","linkedin":"","x":"","youtube":"","tiktok":""},"contactName":"","scheduler":"","logo":"","backIssues":[{"title":"","url":"","kind":"profile"}],"notes":"one short sentence on anything missing or uncertain"}';
       var content = files.map(function (f) { return { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: f.base64 }, title: f.url.split('/').pop() }; });   // v1.0.37
       content.push({ type: 'text', text: (files.length ? 'The PDFs above are from the same website (' + files.map(function (f) { return f.url.split('/').pop(); }).join(', ') + ').\n' : '') + prompt });
       return fetch(window.TA_CONFIG.anthropicProxy, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: A('aiModel'), max_tokens: 6000, system: 'You read websites and answer with JSON only.', messages: [{ role: 'user', content: content }] }) })
@@ -1144,7 +1279,11 @@
       pf.titles = (pf.titles || []).filter(function (t) { return t && t.name; }).slice(0, 60);
       pf.backIssues = (pf.backIssues || []).filter(function (b) { return b && /^https?:/i.test(b.url || ''); }).slice(0, 80);
       pf.source = { url: start, pages: S.mine.pages, at: new Date().toISOString() };
-      if (P.profile) ['driveFolder', 'intel', 'titleIntel', 'kits'].forEach(function (k) { if (P.profile[k]) pf[k] = P.profile[k]; });   // v1.0.38: keep what was added by hand
+      if (P.profile) ['driveFolder', 'intel', 'titleIntel', 'kits', 'issues', 'pubAt', 'pubFrom'].forEach(function (k) { if (P.profile[k]) pf[k] = P.profile[k]; });   // v1.0.38: keep what was added by hand
+      var oldPub = (P.profile && P.profile.pub) || {}, so = pf.social || {}, mined = { name: pf.name, contactName: pf.contactName, phone: pf.phone, email: (pf.emails || [])[0], website: P.website, scheduler: pf.scheduler, logo: pf.logo,
+        instagram: so.instagram, facebook: so.facebook, linkedin: so.linkedin, x: so.x, youtube: so.youtube, tiktok: so.tiktok };   // v1.0.42: fills empty PUBLISHERS fields only
+      pf.pub = {}; PUB_FIELDS.forEach(function (f) { var v = oldPub[f.k] || String(mined[f.k] || '').trim(); if (v) pf.pub[f.k] = String(v).slice(0, 300); });
+      if (P.profile && P.profile.pub && P.profile.address && !pf.address) pf.address = P.profile.address;
       S.mine.busy = false; S.mine.prop = pf; note('Read ' + S.mine.pages.length + (S.mine.pages.length === 1 ? ' page' : ' pages') + '. Check the details, then Save details.');
     }).catch(function (e) { S.mine = null; note('Could not fill from the website: ' + esc((e && e.message) || e) + '.', true); })
       .then(function () { paintView(); });
@@ -1160,7 +1299,7 @@
       call('/vl/prospects/publishers/' + P.id + '/profile', { profile: pf }).then(function (j) {
         P.profile = j.profile; P.profileAt = j.profileAt || '';
         return items.length ? call('/vl/prospects/publishers/' + P.id + '/coverage', { items: items }).then(function (k) { P.titles = k.titles; }) : null;
-      }).then(function () { S.mine = null; note('Saved the details' + (items.length ? ' and added ' + items.length + (items.length === 1 ? ' print title' : ' print titles') : '') + '.'); paintView(); })
+      }).then(function () { S.mine = null; S.pw = null; note('Saved the details' + (items.length ? ' and added ' + items.length + (items.length === 1 ? ' print title' : ' print titles') : '') + '.'); paintView(); })
         .catch(function (e) { ms.disabled = false; ms.textContent = 'Save details'; note('Not saved: ' + esc((e && e.message) || e) + '.', true); });
       return true;
     }
@@ -1327,7 +1466,7 @@
     var html = prospectHead(P, G);                                                                    // v1.0.22
     var PT = [['ov', 'Overview'], ['pt', 'Print titles'], ['intel', 'Intel'], ['fp', 'Footprint'], ['sc', 'Scenarios'], ['prop', 'Proposals'], ['notes', 'Notes'], ['comm', 'Communication History']];   // v1.0.38
     html += '<div class="qpf-tabs qpr-ptabs" role="tablist">' + PT.map(function (x) {
-      var dot = (x[0] === 'pt' && covDirty(P)) || (x[0] === 'intel' && intelDirty(P));
+      var dot = (x[0] === 'pt' && covDirty(P)) || (x[0] === 'intel' && intelDirty(P)) || (x[0] === 'ov' && pubDirty(P));
       return '<button type="button" class="qpf-tab' + (S.pTab === x[0] ? ' on' : '') + '" data-ptab="' + x[0] + '">' + x[1] + (dot ? ' ·' : '') + '</button>'; }).join('') + '</div>';
     if (S.pTab === 'ov') return html + prospectOverview(P, G) + '</div>';
     if (S.pTab === 'intel') return html + vIntel(P) + '</div>';
@@ -2247,7 +2386,7 @@
     var sg = t.closest('[data-sg]'); if (sg) { addFromSugg(+sg.getAttribute('data-sg')); return; }
     var gm = t.closest('[data-grm]'); if (gm) { removePick(gm); return; }
     if (S.menu && !t.closest('.qpr-menu')) { S.menu = ''; paintView(); return; }
-    if (S.sub === 'prospects' && S.openPub && (mineClick(t) || intelClick(t) || covClick(t) || scenariosClick(t))) return;   // v1.0.35: miner   // v1.0.34: coverage first                              // v1.0.16
+    if (S.sub === 'prospects' && S.openPub && (mineClick(t) || pubClick(t) || intelClick(t) || covClick(t) || scenariosClick(t))) return;   // v1.0.35: miner   // v1.0.34: coverage first                              // v1.0.16
     if (S.sub === 'faqs' && faqsClick(t)) return;
     if (S.sub === 'assume' && assumeClick(t)) return;                                                 // v1.0.40                                                     // v1.0.26
     if (S.sub === 'prospects' && prospectsClick(t)) return;
@@ -2316,6 +2455,12 @@
     }
     if (e.target.getAttribute && e.target.getAttribute('data-as')) { assumeInput(e.target); return; }   // v1.0.40
     if (e.target.id === 'qpr-ihtxt' && S.ih) { S.ih.text = e.target.value; return; }
+    var pfA = e.target.getAttribute && e.target.getAttribute('data-pf'); if (pfA && S.pw) {             // v1.0.42: publisher fields
+      var Pp = pubById(S.openPub); if (!Pp) return; var bp = pubSaved(Pp), v = e.target.value.slice(0, 300);
+      if (pfA === 'address') { S.pw.address = v; e.target.classList.toggle('set', v !== bp.address); } else { S.pw.pub[pfA] = v; e.target.classList.toggle('set', v !== bp.pub[pfA]); }
+      var tile = e.target.closest('.qpr-pft'); if (tile) tile.classList.toggle('set', e.target.classList.contains('set'));
+      paintPubRail(Pp); return;
+    }
     var tiA = e.target.getAttribute && e.target.getAttribute('data-ti'); if (tiA) {                    // v1.0.38: Intel print-title fields
       var Pi = pubById(S.openPub); if (!Pi) return; var Wi = intelWork(Pi), pr = tiA.split('|'), r = Wi.titleIntel[pr[0]] = Wi.titleIntel[pr[0]] || {};
       r[pr[1]] = e.target.value.slice(0, pr[1] === 'towns' || pr[1] === 'notes' ? 1500 : 60);
