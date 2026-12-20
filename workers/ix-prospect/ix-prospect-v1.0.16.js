@@ -1,5 +1,14 @@
-// ix-prospect-v1.0.15.js
-// v1.0.15 (19 Dec 2026, Quill Prospecting S2): PRINT COVERAGE ON EACH PRINT TITLE. Needs ix-prospect-schema-v1.0.9.
+// ix-prospect-v1.0.16.js
+// v1.0.16 (20 Dec 2026, Quill Prospecting S3): PUBLISHER MINER. Needs ix-prospect-schema-v1.0.10.
+//   Jeff, 20 Dec: give the publisher's website and fill the prospect record (name, address, phone, emails, titles), and
+//   find where the back issues live (Issuu, flipbooks) for the PDF analysis. Ruled order: miner, issue list, analysis tab;
+//   PDFs live in a Google Drive folder per prospect.
+//   · /vl/fetch-page now also answers links: [{ href, text }] (absolute, http(s), up to 400, first of each address).
+//   · New table prospect_profiles (publisher_id, data JSON). Every publisher read carries profile: {...} or null.
+//   · POST /vl/prospects/publishers/<id>/profile  { profile } -> { profile }   stores the mined details (up to 40 kB of
+//     JSON); { profile: null } clears them.
+//
+// v1.0.15 (19 Dec 2026, Quill Prospecting S2): PRINT COVERAGE ON EACH PRINT TITLE. Needs ix-prospect-schema-v1.0.10.
 //   Jeff, 19 Dec: the footprint narrows a vendor list to the zips this publisher needs; first we record which zips each of
 //   the publisher's print magazines covers (a fact; a zip may be in several, settled by routes later); then scenarios are
 //   the sales options for newsletters. Ruled "go with your proposal": coverage lives on each print title.
@@ -28,7 +37,7 @@
 //
 // v1.0.12 (19 Dec 2026, Quill Prospecting S2): SALES FAQs.
 //   Jeff, 19 Dec (voice): a third tab, FAQs — questions and answers to copy into sales decks. New table faqs
-//   (ix-prospect-schema-v1.0.9.sql). Platform-wide (inbxify's own selling words, not a publisher's).
+//   (ix-prospect-schema-v1.0.10.sql). Platform-wide (inbxify's own selling words, not a publisher's).
 //   · GET  /vl/faqs                       { faqs: [{ id, question, answer, position, updated, updatedBy }] }
 //   · POST /vl/faqs                       { question, answer } -> { faq }   (goes to the end)
 //   · POST /vl/faqs/<id>/update           { question?, answer? } -> { faq }
@@ -178,7 +187,7 @@
 //   HARDCODING (provisional): HC-P-QPR1-1 the allowed origin default; HC-P-QPR1-2 the 25% pre-hygiene cut default;
 //   HC-P-QPR1-3 the 2,000-rows-per-call and 20-rows-per-statement limits (D1's 100 bound values per statement).
 
-const VERSION = '1.0.15';
+const VERSION = '1.0.16';
 const MAX_ROWS_PER_CALL = 2000;   // HC-P-QPR1-3
 const ROWS_PER_STMT = 20;         // HC-P-QPR1-3 (4 values a row; D1 allows 100 per statement)
 
@@ -479,7 +488,8 @@ async function deleteGroup(db, id) {
 // ---- prospects (v1.0.7) ------------------------------------------------------------------------------------------
 
 function newId(prefix) { return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
-function pubOut(r) { return { id: r.id, name: r.name, website: r.website || '', notes: r.notes || '', footprintId: r.footprint_id || '', created: r.created_at, titles: [] }; }
+function pubOut(r) { let pf = null; if (r.profile_data) { try { pf = JSON.parse(r.profile_data); } catch (e) { pf = null; } }   // v1.0.16: profile
+  return { id: r.id, name: r.name, website: r.website || '', notes: r.notes || '', footprintId: r.footprint_id || '', created: r.created_at, profile: pf, profileAt: r.profile_at || '', titles: [] }; }
 function titleOut(r, cov) { return { id: r.id, publisherId: r.publisher_id, name: r.name, groupId: r.group_id || '', scenarioId: r.scenario_id || '', newsletterId: r.newsletter_id || '', notes: r.notes || '', created: r.created_at, coverage: (cov && cov[r.id]) || [] }; }
 async function coverageOf(db, ids) {                                                                  // v1.0.15
   const out = {}; if (!ids.length) return out;
@@ -495,7 +505,7 @@ const TITLE_SQL = 'SELECT t.*, s.scenario_id, s.newsletter_id FROM prospect_titl
 async function prospects(db, M, p, request, who) {
   const kind = p[2], id = p[3], verb = p[4];
   if (!kind && M === 'GET') {
-    const pubs = (await db.prepare('SELECT p.*, f.group_id AS footprint_id FROM prospect_publishers p LEFT JOIN prospect_footprints f ON f.publisher_id = p.id ORDER BY p.name COLLATE NOCASE').all()).results || [];
+    const pubs = (await db.prepare('SELECT p.*, f.group_id AS footprint_id, pp.data AS profile_data, pp.updated_at AS profile_at FROM prospect_publishers p LEFT JOIN prospect_footprints f ON f.publisher_id = p.id LEFT JOIN prospect_profiles pp ON pp.publisher_id = p.id ORDER BY p.name COLLATE NOCASE').all()).results || [];
     const titles = (await db.prepare(TITLE_SQL + ' ORDER BY t.name COLLATE NOCASE').all()).results || [];
     const by = {}; const list = pubs.map(r => (by[r.id] = pubOut(r)));
     const cov = await coverageOf(db, titles.map(t => t.id));                                         // v1.0.15
@@ -522,6 +532,14 @@ async function prospects(db, M, p, request, who) {
       await db.prepare('UPDATE prospect_publishers SET name = ?, website = ?, notes = ? WHERE id = ?')
         .bind(name, b.website == null ? cur.website : str(b.website, 300), b.notes == null ? cur.notes : str(b.notes, 2000), id).run();
       return { ok: true, publisher: pubOut(await db.prepare('SELECT p.*, f.group_id AS footprint_id FROM prospect_publishers p LEFT JOIN prospect_footprints f ON f.publisher_id = p.id WHERE p.id = ?').bind(id).first()) };
+    }
+    if (verb === 'profile') {                                                                          // v1.0.16
+      if (!(await db.prepare('SELECT id FROM prospect_publishers WHERE id = ?').bind(id).first())) throw httpErr(404, 'That prospect is not there.');
+      if (b.profile === null) { await db.prepare('DELETE FROM prospect_profiles WHERE publisher_id = ?').bind(id).run(); return { ok: true, profile: null }; }
+      if (!b.profile || typeof b.profile !== 'object' || Array.isArray(b.profile)) throw httpErr(400, 'Send the details as an object.');
+      const js = JSON.stringify(b.profile); if (js.length > 40000) throw httpErr(400, 'The details are too long (over 40 kB).');
+      await db.prepare('INSERT INTO prospect_profiles (publisher_id, data, updated_at, updated_by) VALUES (?, ?, ?, ?) ON CONFLICT(publisher_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at, updated_by = excluded.updated_by').bind(id, js, now, who).run();
+      return { ok: true, profile: b.profile, profileAt: now };
     }
     if (verb === 'coverage') {                                                                         // v1.0.15
       const items = (Array.isArray(b.items) ? b.items : []).slice(0, 60); if (!items.length) throw httpErr(400, 'Nothing to save.');
@@ -777,8 +795,19 @@ async function fetchPage(b) {
       .replace(/&#(\d+);/g, (m, n) => String.fromCharCode(+n));
   }
   text = text.replace(/[ \t\f\v]+/g, ' ').replace(/\s*\n\s*/g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 60000);
-  if (!text) throw httpErr(422, 'The page has no readable words (it may be built only from pictures or scripts). Paste a screenshot instead.');
-  return { url: res.url || u.toString(), title, text };
+  const links = [], seenL = new Set(), base = res.url || u.toString();                                 // v1.0.16
+  for (const m of raw.matchAll(/<a\b[^>]*?href\s*=\s*["']([^"'#][^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
+    let href; try { href = new URL(m[1].replace(/&amp;/g, '&'), base).toString(); } catch (e) { continue; }
+    if (!/^https?:/i.test(href) || seenL.has(href)) continue; seenL.add(href);
+    links.push({ href: href.slice(0, 500), text: m[2].replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) });
+    if (links.length >= 400) break;
+  }
+  for (const m of raw.matchAll(/<iframe\b[^>]*?src\s*=\s*["']([^"']+)["']/gi)) {                 // embedded flipbooks
+    let href; try { href = new URL(m[1], base).toString(); } catch (e) { continue; }
+    if (/^https?:/i.test(href) && !seenL.has(href)) { seenL.add(href); links.push({ href: href.slice(0, 500), text: '(embedded)' }); }
+  }
+  if (!text && !links.length) throw httpErr(422, 'The page has no readable words (it may be built only from pictures or scripts). Paste a screenshot instead.');
+  return { url: res.url || u.toString(), title, text, links };
 }
 
 async function body(request) {
