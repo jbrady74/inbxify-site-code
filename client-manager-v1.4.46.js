@@ -1,5 +1,13 @@
-/* client-manager-v1.4.44.js
+/* client-manager-v1.4.46.js
    ============================================================
+   v1.4.46 (20 Dec 2026, Performance Report S6) — NO IDLE SAVE BAR WHERE NOTHING SAVES; GO TO HISTORY. Jeff, 20 Dec:
+     the gold save bar sitting dormant on the Performance tab is a distraction. On Performance and History, which have
+     nothing to save, the bar is not drawn unless changes from another tab are waiting (then it shows, so they are not
+     hidden). Other tabs unchanged. The report's finish moment (ix-client-perf v1.0.3) gets Go to History (onHistory).
+   v1.4.45 (20 Dec 2026, Performance Report S6) — A REPORT IS "SAVED" ONLY WHEN HISTORY HAS IT. Jeff, 20 Dec: the green
+     pop-ups proved nothing. saveReport now tells ix-client-perf v1.0.2 each step (Uploading · 2 of 3, Adding
+     · 3 of 3), reads History back after adding and answers saved only when the new report is on it; else it
+     fails with the reason. Its requests ask ix-progress for no card (salesApi opts.quiet → ixQuiet). Nothing else changed.
    v1.4.44 (20 Dec 2026, Performance Report S6) — GENERATE REPORT SAVES TO HISTORY. Jeff, 20 Dec: yes, the report PDF
      goes on the client's History by itself, with no printing step. The Performance tab hands ix-client-perf v1.0.1 a
      saveReport: the PDF is uploaded to Uploadcare (the page's key, as History's page-1 pictures are) and added with
@@ -1071,7 +1079,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var PUBLISHER_NAME = firstCustEl?.dataset?.publisherName || '';
   var PUBLISHER_ID = firstCustEl?.dataset?.publisherId || '';
 
-  var CM_VERSION = '1.4.44';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
+  var CM_VERSION = '1.4.46';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
 
   var CUSTOMERS = [];
   document.querySelectorAll('.customers-wrapper').forEach(function (el) {
@@ -1675,7 +1683,7 @@ document.addEventListener('DOMContentLoaded', function () {
       paneKey === 'people' ? '<div id="cm-people">' + (window.IxPeople ? '' : '<p class="cm-muted">ix-people v1.0.0 is not on this page, so the people cannot be shown.</p>') + '</div>' : paneKey === 'pieces' ? '<div id="cm-pieces">' + (window.IxPieces ? '' : '<p class="cm-muted">ix-pieces v1.0.0 is not on this page, so the pieces cannot be shown.</p>') + '</div>' : paneKey === 'printads' ? '<div id="cm-printads">' + (window.IxPrintAds ? '' : '<p class="cm-muted">ix-print-ads v1.0.0 is not on this page, so the print ads cannot be shown.</p>') + '</div>' : paneKey === 'creative' ? recCreative() : paneKey === 'commitments' ? recCommitments() : paneKey === 'account' ? recAccount() : paneKey === 'billing' ? recBilling() : recOverview();
     h += '</div>';
 
-    h += cmRail(dc, '', [   // v1.4.37: the one save rail
+    if (dc > 0 || NO_SAVE_PANES.indexOf(paneKey) < 0) h += cmRail(dc, '', [   // v1.4.37: the one save rail · v1.4.46: not on a read-only tab
       '<button type="button" class="ix-sr-btn ix-sr-btn--ghost cm-mf-pub"' + (dc === 0 ? ' disabled' : '') + ' onclick="cmDoSave(true)">Save &amp; Publish</button>',
       '<button type="button" class="ix-sr-btn ix-sr-btn--save cm-mf-sv"' + (dc === 0 ? ' disabled' : '') + ' onclick="cmDoSave(false)">Save</button>']);
     h += '</div>';
@@ -1732,6 +1740,7 @@ document.addEventListener('DOMContentLoaded', function () {
     return memberToken().then(function (tok) {
       if (!tok) throw new Error('No Memberstack login on this page, so ix-sales cannot be asked.');
       var init = { method: opts.method || 'GET', headers: { Authorization: 'Bearer ' + tok }, cache: 'no-store' };
+      if (opts.quiet) init.ixQuiet = true;                                  // v1.4.45: no ix-progress card
       if (opts.body) { init.headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(opts.body); }
       return fetch(CFG.salesUrl + path, init);
     }).then(function (r) { return r.json().catch(function () { return { ok: false, error: 'HTTP ' + r.status }; }); })
@@ -2195,17 +2204,27 @@ document.addEventListener('DOMContentLoaded', function () {
     var el = document.getElementById('cm-perf'); if (!el || !window.IxClientPerf || !M.custId) return;
     CM_PERF = window.IxClientPerf.mount(el, { perfUrl: (window.TA_CONFIG && window.TA_CONFIG.perfUrl) || PERF_DEFAULT, token: memberToken,
       customerId: M.custId, customerName: (M.edit && M.edit.name) || '', ta: CFG.taItemId, publisherName: PUBLISHER_NAME, titleName: TA_NAME,
-      period: CM_PERF_PERIOD, onPeriod: function (k) { CM_PERF_PERIOD = k; }, saveReport: function (blob, meta) { return saveReport(M, blob, meta); } });
+      period: CM_PERF_PERIOD, onPeriod: function (k) { CM_PERF_PERIOD = k; }, saveReport: function (blob, meta) { return saveReport(M, blob, meta); }, onHistory: function () { window.cmTab('history'); } });   // v1.4.46
   }
   // v1.4.44 · a generated report PDF onto Uploadcare, then onto History (ix-sales /sheets, kind report)
+  // v1.4.45 · steps told to the button; History read back before "saved"; no pop-up cards
   function saveReport(M, blob, meta) {
-    if (!CFG.ucKey) return Promise.reject(new Error('this page has no Uploadcare key (TA_CONFIG), so the PDF cannot be stored'));
+    if (!CFG.ucKey) return Promise.reject(new Error('this page has no Uploadcare key (TA_CONFIG)'));
+    var step = meta.step || function () {}, url = '';
+    step(2, 'Uploading');
     var fd = new FormData(); fd.append('UPLOADCARE_PUB_KEY', CFG.ucKey); fd.append('UPLOADCARE_STORE', '1'); fd.append('file', blob, meta.fileName);
-    return fetch('https://upload.uploadcare.com/base/', { method: 'POST', body: fd }).then(function (r) { return r.json(); }).then(function (j) {
-      if (!j || !j.file) throw new Error('the PDF did not land on Uploadcare');
-      var url = ucOwn('https://ucarecdn.com/' + j.file + '/') + encodeURIComponent(meta.fileName);
-      return salesApi('/sheets', { method: 'POST', body: { publisher: PUBLISHER_ID, customer: M.custId, kind: 'report', version: 'v1.0', period: meta.period, pdfUrl: url } })
-        .then(function () { loadSheets(M, true); return { url: url }; });
+    return fetch('https://upload.uploadcare.com/base/', { method: 'POST', body: fd, ixQuiet: true }).then(function (r) { return r.json().catch(function () { return null; }); }).then(function (j) {
+      if (!j || !j.file) throw new Error('the PDF did not upload');
+      url = ucOwn('https://ucarecdn.com/' + j.file + '/') + encodeURIComponent(meta.fileName);
+      step(3, 'Adding to History');
+      return salesApi('/sheets', { method: 'POST', quiet: true, body: { publisher: PUBLISHER_ID, customer: M.custId, kind: 'report', version: 'v1.0', period: meta.period, pdfUrl: url } });
+    }).then(function () {
+      return salesApi('/sheets?' + q({ publisher: PUBLISHER_ID, customer: M.custId }), { quiet: true });
+    }).then(function (j) {
+      var rows = j.sheets || [], mine = rows.filter(function (s) { return s.pdf_url === url; })[0];
+      if (!mine) throw new Error('History did not show the report afterwards');
+      M.sheets = { state: 'ok', rows: rows }; drawThumbs(M);
+      return { url: url, id: mine.id };
     });
   }
 
@@ -2213,6 +2232,7 @@ document.addEventListener('DOMContentLoaded', function () {
   function extraCount() { var M = MODAL; if (!M || M.mode === 'add') return 0; return kitDirty(M) + (M.histAdd ? 1 : 0) + Object.keys(M.adj || {}).length; }   // v1.4.40: answers for the client
   // v1.4.37 · the one save rail (ix-save-rail v1.0.3's bar and CSS): fixed to the bottom, gold, Cancel then the saves.
   function dcText(dc) { return dc > 0 ? dc + ' unsaved change' + (dc > 1 ? 's' : '') : 'No unsaved changes'; }
+  var NO_SAVE_PANES = ['performance', 'history'];   // v1.4.46: tabs with nothing to save show no idle save bar
   function cmRail(dc, lead, buttons) {
     return '<div class="ix-save-rail ix-own cm-save' + (dc > 0 ? ' has-changes' : '') + '" data-ixsr="cm" role="region" aria-label="Save"><div class="ix-sr-row">' +
       '<div class="ix-sr-note">' + (lead || '') + '<b class="cm-mf-dc">' + dcText(dc) + '</b></div>' +
