@@ -1,0 +1,23 @@
+/* ta-performance-v0.8.0.css · T-A Performance on ix-perf (Performance Report S6, 20 Dec 2026). Pairs ta-performance-v0.8.0.js.
+   Tokens only. The tables are ix-table (its own CSS); the client view is ix-client-perf (its own CSS). */
+.tpf{font-family:var(--ix-font-body);color:var(--ix-text-dark)}
+.tpf-bar{display:flex;align-items:center;gap:var(--ix-sp-16);margin:var(--ix-sp-16) 0 var(--ix-sp-12)}
+.tpf-pills{display:flex;gap:var(--ix-sp-8)}
+.tpf-pill{width:108px;flex:0 0 108px;height:32px;border:1px solid var(--ix-border);background:var(--ix-surface);color:var(--ix-text-dark);font:600 var(--ix-fs-13) var(--ix-font-body);cursor:pointer}
+.tpf-pill:hover{border-color:var(--ix-text-mid)}
+.tpf-pill.on{background:var(--ix-text-dark);border-color:var(--ix-text-dark);color:var(--ix-text-invert)}
+.tpf-fac{margin-left:auto;font-size:var(--ix-fs-13);color:var(--ix-text-mid);white-space:nowrap}
+.tpf-err{padding:var(--ix-sp-8) var(--ix-sp-12);margin-bottom:var(--ix-sp-12);background:var(--ix-danger-pale);color:var(--ix-danger-deep);font-size:var(--ix-fs-13)}
+.tpf-warn{padding:var(--ix-sp-8) var(--ix-sp-12);margin-bottom:var(--ix-sp-12);background:var(--ix-warn-pale);color:var(--ix-warn);font-size:var(--ix-fs-12)}
+.tpf-muted{color:var(--ix-text-light);font-size:var(--ix-fs-13);margin:var(--ix-sp-8) 0}
+.tpf-note{margin-top:var(--ix-sp-12)}
+.tpf-src{display:grid;grid-template-columns:140px 180px 1fr;gap:var(--ix-sp-12);padding:var(--ix-sp-8) 0;border-top:1px solid var(--ix-border-soft);font-size:var(--ix-fs-13)}
+.tpf-src:first-child{border-top:0}
+.tpf-src span{color:var(--ix-text-mid)}
+.tpf-back{border:0;background:none;padding:0;margin:var(--ix-sp-16) 0 var(--ix-sp-8);color:var(--ix-blue);font:600 var(--ix-fs-13) var(--ix-font-body);cursor:pointer}
+.tpf-cust{margin:0 0 var(--ix-sp-12);font:600 var(--ix-fs-24)/1.2 var(--ix-font-display);color:var(--ix-text-dark)}
+.tpf-head{display:flex;align-items:center;gap:var(--ix-sp-12)}
+.tpf-btn{height:32px;padding:0 var(--ix-sp-12);border:1px solid var(--ix-border);background:var(--ix-surface);cursor:pointer}
+.tpf-tabs{display:flex;gap:var(--ix-sp-24);margin:var(--ix-sp-12) 0}
+.tpf-tab{border:0;background:none;padding:var(--ix-sp-8) 0;font:600 var(--ix-fs-12) var(--ix-font-caps);letter-spacing:1.4px;text-transform:uppercase;color:var(--ix-text-light);cursor:pointer}
+.tpf-tab.on{color:var(--ix-text-dark);box-shadow:inset 0 -3px 0 var(--ix-salmon)}
