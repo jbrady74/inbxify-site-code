@@ -1,4 +1,5 @@
-/* quill-performance-v1.2.7.css
+/* quill-performance-v1.2.8.css
+   v1.2.8 (20 Dec 2026, Performance Report S6): no style change; renamed to pair with quill-performance-v1.2.8.js.
    v1.2.7 (20 Dec 2026): ONE HEADER POSITION ON EVERY QUILL PAGE. Jeff, 20 Dec: "The headers on every tab need to be the exact
      same. Vertical spot. And left spot." and the Stirista multipliers are "not an exception". The title row is a fixed
      40px band at the top of the panel; nothing inside it may make it taller; the tab row sits 18px under it, the page body

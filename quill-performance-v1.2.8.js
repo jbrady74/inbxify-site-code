@@ -1,8 +1,14 @@
-// quill-performance-v1.2.6.js
+// quill-performance-v1.2.8.js
 // ============================================================
-// quill-performance-v1.2.6.js
+// quill-performance-v1.2.8.js
 // INBXIFY — Quill · Performance tab (Raw counts, Editions, Site, Sources, Clients)
 //
+// v1.2.8 (20 Dec 2026, Performance Report S6) — TOTALS COUNT EACH BLOCK ONCE. Jeff, 20 Dec: "get the equations and sources
+//   fully correct". A block with two links was added twice in the group totals (Editorial total, Revenue total) and in
+//   the Total column's sums. Each line still shows its block's views; the sums now take a block's email views from its
+//   first line only (ix-perf v1.2.10 marks it: lead) and a site page's views once (ownLead); the series roll-up uses
+//   the once-only sums ix-perf adds up (leadViews, leadOursViews, leadOwn). With an older Worker the sums are as before.
+//   (v1.2.7 was CSS only, the fixed header position from Quill housekeeping; it is carried into v1.2.8.css.)
 // v1.2.6 (20 Dec 2026, Performance Report S6) — EVERY EDITION WITHIN REACH; THE TABLE FITS. Jeff, 20 Dec: "There is no
 //   way to see any other reports, except 126" and "fit the report in the div, no scrolling left/right".
 //   · Beside the edition's name: Earlier and Later step through the same title's editions in code order, and All
@@ -150,7 +156,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.2.6', FILE = 'quill-performance-v1.2.6.js';
+  var VERSION = '1.2.8', FILE = 'quill-performance-v1.2.8.js';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     perfUrl: String(QC.perfUrl || 'https://ix-perf.jeff-2cd.workers.dev').replace(/\/+$/, ''),   // HC-P-PR3-6
@@ -294,7 +300,7 @@
         { name: 'ix-perf GET /clients, GET /client', note: 'a title\u2019s clients; one client\u2019s view (ix-client-perf) (v1.2.3)' },
         { name: 'ix-members /whoami', note: 'ix-perf checks the login is staff' } ],
       heading: 'Pathways',
-      companions: 'quill-performance-v1.2.6.css · quill-home v2.0.5 · ps-shell-v1.0.3.css · ix-save-rail v1.0.3 · ix-table v1.1.0 · ix-client-perf v1.0.0 · ix-tokens v1.0.7 · ix-info v1.0.2'
+      companions: 'quill-performance-v1.2.8.css · quill-home v2.0.5 · ps-shell-v1.0.3.css · ix-save-rail v1.0.3 · ix-table v1.1.0 · ix-client-perf v1.0.3 · ix-tokens v1.0.7 · ix-info v1.0.2'
     });
   }
 
@@ -966,6 +972,29 @@
     if (d.rollup) { v = (shownTop(k, 'opens') != null ? L.views : (L.oursViews || {}))[k]; return v == null ? null : v; }
     return share(shownTop(k, 'opens') != null ? theirOpens(k) : oursTop(k, 'opens'), L);   // v1.2.4: theirs × factor, else ours
   }
+  // v1.2.8 · what a line adds to a SUM: its block's email views only on the block's first line; a page's views once
+  function sumBlockViews(c, L, noViews) {
+    if (noViews) return null;
+    var d = E.data;
+    if (d.rollup && L.leadViews) {
+      if (c.side === 'own') return L.leadOwn == null ? null : L.leadOwn;
+      var m = c.side === 'ours' ? L.leadOursViews : L.leadViews, v = (m || {})[c.key]; return v == null ? null : v;
+    }
+    var vw = blockViews(c, L, noViews);
+    if (vw == null) return null;
+    if (c.side === 'own') return L.ownLead === false ? 0 : vw;
+    return L.lead === false ? 0 : vw;
+  }
+  function sumTotalViews(k, L) {
+    var d = E.data, v;
+    if (skipInTotal(k, 'opens')) return null;
+    if (d.rollup && L.leadViews) { v = (shownTop(k, 'opens') != null ? L.leadViews : (L.leadOursViews || {}))[k]; return v == null ? null : v; }
+    v = totalViews(k, L); return v == null ? null : (L.lead === false ? 0 : v);
+  }
+  function sumOwnViews(L) {
+    if (E.data.rollup && L.leadViews) return L.leadOwn == null ? null : L.leadOwn;
+    var x = L.views.own; return x == null ? null : (L.ownLead === false ? 0 : x);
+  }
   function setPend(k, top, line, raw) {
     var txt = String(raw == null ? '' : raw).replace(/[,\s]/g, ''), v = txt === '' ? null : Number(txt);
     if (v != null && (!isFinite(v) || v < 0 || Math.round(v) !== v)) v = undefined;      // not a whole number: put the box back
@@ -1083,24 +1112,24 @@
       G.subs.forEach(function (sb) {
         if (sb.name) h += '<tr class="sec"><td colspan="' + NC + '">' + esc(sb.name) + '</td></tr>';
         sb.lines.forEach(function (L) {
-          var rc = 0, rv = 0, anyc = false, anyv = false, x;
+          var rc = 0, rv = 0, rvS = 0, anyc = false, anyv = false, x;   // v1.2.8: rvS, the row's part of the sums
           h += '<tr><td title="' + esc(L.label + (L.url ? ' · ' + L.url : '')) + '"><span class="sp2">' + esc(L.spot || '–') + '</span><span class="ct-l">' + esc(L.label) + (L.who ? '<span class="who">· ' + esc(L.who) + '</span>' : '') + '</span></td>';
           C.forEach(function (c, ci) {
             var v = blockClicks(c, L);
             if (v != null) { gs.c[ci] = (gs.c[ci] || 0) + v; grand[ci] = (grand[ci] || 0) + v; }
             h += c.ed ? '<td class="pl typed">' + box(c.key, null, L.key, v, savedLine(c.key, L), '') + '</td>' : num(v, 'pl' + c.cls, !c.nodata);
-            var vw = blockViews(c, L, G.noViews);
-            if (vw != null) gs.v[ci] = (gs.v[ci] || 0) + vw;
+            var vw = blockViews(c, L, G.noViews), vs = sumBlockViews(c, L, G.noViews);
+            if (vs != null) gs.v[ci] = (gs.v[ci] || 0) + vs;   // v1.2.8: a block once
             h += num(vw, c.cls.trim(), G.noViews || !c.nodata);
           });
           // the total: the website, plus each source once (its report where it has a number, else our count)
           if ((x = savedLine('own', L)) != null && hasOwn) { rc += x; anyc = true; }
-          if (!G.noViews && hasOwn && (x = L.views.own) != null) { rv += x; anyv = true; }
+          if (!G.noViews && hasOwn && (x = L.views.own) != null) { rv += x; anyv = true; rvS += sumOwnViews(L) || 0; }
           SRC.forEach(function (k) {
             if ((x = totalClicks(k, L)) != null) { rc += x; anyc = true; }
-            if (!G.noViews && (x = totalViews(k, L)) != null) { rv += x; anyv = true; }
+            if (!G.noViews && (x = totalViews(k, L)) != null) { rv += x; anyv = true; rvS += sumTotalViews(k, L) || 0; }
           });
-          gs.tc += rc; gs.tv += rv; if (anyc) gs.anyc = true; if (anyv) gs.anyv = true;
+          gs.tc += rc; gs.tv += rvS;   // v1.2.8: the sums count a block once if (anyc) gs.anyc = true; if (anyv) gs.anyv = true;
           h += num(anyc ? rc : null, 'pl tot', true) + num(anyv ? rv : null, 'tot', true) + '</tr>';
         });
       });
