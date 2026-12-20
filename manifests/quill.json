@@ -17,10 +17,10 @@
     "quill-home-v2.0.1.css",
     "ix-table-v1.1.0.css",
     "ix-client-perf-v1.0.3.css",
-    "quill-performance-v1.2.5.css",
+    "quill-performance-v1.2.6.css",
     "ix-send-audience-v1.0.1.css",
     "quill-onboarding-v1.0.0.css",
-    "quill-prospecting-v1.0.42.css"
+    "quill-prospecting-v1.0.43.css"
   ],
   "body": [
     "ix-info-v1.0.2.js",

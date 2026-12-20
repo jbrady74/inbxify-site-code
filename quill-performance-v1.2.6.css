@@ -1,4 +1,9 @@
-/* quill-performance-v1.2.5.css
+/* quill-performance-v1.2.6.css
+   v1.2.6 (20 Dec 2026): ONE HEADER POSITION ON EVERY QUILL PAGE. Jeff, 20 Dec: "The headers on every tab need to be the exact
+     same. Vertical spot. And left spot." and the Stirista multipliers are "not an exception". So the title row is a fixed
+     40px band, 8px from the top of the panel, nothing inside it may make it taller; the tab row sits 18px under it and
+     the page body 20px under the tabs; titles and tabs start at the panel's left edge (no inner padding). The opens
+     factors become one-line 40px boxes (caption, figure, change) that sit inside that band. CSS only.
    v1.2.5 (20 Dec 2026, Quill Prospecting housekeeping): THE HOUSE TABS ON EVERY QUILL PAGE. Jeff, 20 Dec: the serif
      sub-tabs (Onboarding's Checklist / Title domains / Send areas, and the same row on Performance) take the look of
      Prospecting's Prospects / Vendors / FAQs: small capitals, 12px, 1.4px spacing, light grey; the open tab in ink with
@@ -305,3 +310,20 @@ table.qst-t{border-collapse:collapse;table-layout:fixed;width:100%;background:va
 .qcl-back{display:inline-block;height:20px;font-size:var(--ix-fs-small);color:var(--ix-text-light);text-decoration:none}
 .qcl-back:hover{color:var(--ix-text-dark)}
 .qcl-name{margin:0 0 10px;font:600 var(--ix-fs-section)/1.1 var(--ix-font-display);color:var(--ix-text-dark)}
+
+/* v1.2.6: the fixed header geometry, shared by Prospecting, Onboarding, Performance and every .qpf page */
+.qpf > .ps-titlerow{box-sizing:border-box;height:40px!important;min-height:40px!important;max-height:40px;margin:0!important;padding:0!important;
+  display:flex;align-items:flex-end;gap:12px;overflow:visible}
+.qpf > .ps-titlerow h1{margin:0!important;padding:0!important;font-size:40px!important;line-height:40px!important}
+.qpf > .ps-titlerow .ix-info-badge{align-self:flex-end;margin:0 0 4px!important}
+.qpf > .qpf-tabs{margin:18px 0 20px!important;padding:0!important;min-height:0!important;gap:28px!important}
+.qpf > .qpf-tabs .qpf-tab:first-child{margin-left:0!important}
+/* v1.2.6: the opens factors fit inside the 40px band */
+.qpf-facs{align-self:flex-end;height:40px;gap:12px}
+.qpf-fac{box-sizing:border-box;width:250px;flex:0 0 250px;height:40px;padding:0 12px;display:flex;align-items:center;gap:10px}
+.qpf-fac.edit{padding:0 11px}
+.qpf-faccap{flex:1;min-width:0;padding-right:0;font-size:10px}
+.qpf-facv{margin:0;font-size:20px;line-height:1}
+.qpf-facin{width:64px;height:28px;margin:0;font-size:15px}
+.qpf-faclk,.qpf-faccx{position:static;top:auto;bottom:auto;right:auto;flex:0 0 auto}
+.qpf-facerr{align-self:center}
