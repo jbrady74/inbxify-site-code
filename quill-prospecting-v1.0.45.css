@@ -1,4 +1,5 @@
-/* quill-prospecting-v1.0.44.css
+/* quill-prospecting-v1.0.45.css
+   v1.0.45 (20 Dec 2026): To decide rows on the publisher tile (saved vs seen, Keep / Use).
    v1.0.44 (20 Dec 2026): the Overview publisher tile in PUBLISHERS fields, the screenshot drop and the proposed print-title facts.
    v1.0.43 (20 Dec 2026): the header position comes from quill-performance-v1.2.6.css alone; this file no longer moves the
      title row or the tab row.
@@ -755,3 +756,15 @@
 .qpr .qpr-ptir{font-size:13px;padding:4px 8px;margin-top:4px;border-left:2px solid var(--ix-changed-border,#C4A35A)}
 .qpr .qpr-ptir span{margin-left:14px}
 .qpr .qpr-ptir i{font-style:normal;font:600 10px var(--ps-caps);letter-spacing:1px;text-transform:uppercase;color:var(--ps-muted);margin-right:4px}
+/* v1.0.45: To decide — a disagreement between what is saved and what a source saw (js v1.0.43) */
+.qpr .qpr-pconf{margin-top:12px;border:2px solid var(--ix-changed-border,#C4A35A);background:#FFFBF0;padding:10px 12px}
+.qpr .qpr-pcr{display:grid;grid-template-columns:200px minmax(0,1fr) minmax(0,1fr) 170px;gap:12px;align-items:center;padding:7px 0;border-top:1px solid var(--ps-rule-soft);font-size:13px}
+.qpr .qpr-pconf .qpr-pubk + .qpr-pcr{border-top:0}
+.qpr .qpr-pcl{font-weight:600;color:var(--ps-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qpr .qpr-pcv{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 8px;border:1px solid transparent}
+.qpr .qpr-pcv.on{border-color:var(--ps-ink);background:#fff}
+.qpr .qpr-pcv i{display:block;font:600 10px var(--ps-caps);letter-spacing:1px;text-transform:uppercase;color:var(--ps-muted);font-style:normal}
+.qpr .qpr-pca{display:flex;gap:8px;justify-content:flex-end}
+.qpr .qpr-pca .qpf-btn{width:76px;height:28px}
+.qpr .qpr-pca .qpf-btn.on{background:var(--ps-ink);color:var(--ps-ground);border-color:var(--ps-ink)}
+.qpr .qpr-pcr.done .qpr-pcl{color:var(--ps-muted)}
