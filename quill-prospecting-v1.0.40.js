@@ -1,4 +1,18 @@
-// quill-prospecting-v1.0.39.js
+// quill-prospecting-v1.0.40.js
+// v1.0.40 (20 Dec 2026): ASSUMPTIONS TAB; ISSUE HISTORY. Needs ix-prospect v1.0.18 + schema v1.0.11.
+//   Jeff, 20 Dec (voice): "use a uniform set of analysis rules across multiple publishers … all I'm really doing in Quill
+//   is storing my assumptions … they can be tucked into workers if they need to be, but they need to also be at minimum
+//   reported on Quill as my prospecting assumptions, and possibly editable"; and look back 12 months of each title's
+//   issues to see the real publishing pattern (Vicinity: monthly, with combined Summer and Winter issues), because the
+//   period an issue has to last changes what a weekly newsletter needs.
+//   · ASSUMPTIONS (fourth top tab, beside FAQs): every rule the prospecting work uses, with its value, what uses it and
+//     why. Quill-side rules are editable and the code reads them from here (ASSUME_DEFS gives the defaults); rules that
+//     live in a Worker are listed read-only with the value in use. Saved with the gold rail (ix-prospect settings key
+//     "assumptions").
+//   · ISSUE HISTORY (Intel): paste screenshots of the publisher's Issuu shelf (or paste a list); the AI reads each cover's
+//     title, issue name and the months it covers; issues are matched to print titles. Each title gets a month strip
+//     for the look-back window, its issue count, its longest period in weeks and a pattern line, with "Use as
+//     frequency". Saved with Intel (profile.issues).
 // v1.0.39 (20 Dec 2026): THE GOLD SAVE RAIL ON INTEL AND PRINT COVERAGE; PUBLISHER DETAILS BACK ON OVERVIEW.
 //   Jeff, 20 Dec: "bring the publisher information back from Intel and put it back on the overview as the first set of
 //   tiles"; and the Intel page must use our consistent save method: "the gold bar to appear, not to be fixed, but to
@@ -425,7 +439,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.29.js', VERSION = '1.0.29';
+  var FILE = 'quill-prospecting-v1.0.40.js', VERSION = '1.0.40';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -496,9 +510,9 @@
 
   function load() {
     S.loading = true; S.error = ''; paintStatus();
-    return Promise.all([call('/vl/meta'), call('/vl/lists'), call('/vl/groups'), call('/vl/route-towns'), call('/vl/prospects'), call('/vl/scenarios'), call('/vl/faqs').catch(function () { return { faqs: null }; })])
+    return Promise.all([call('/vl/meta'), call('/vl/lists'), call('/vl/groups'), call('/vl/route-towns'), call('/vl/prospects'), call('/vl/scenarios'), call('/vl/faqs').catch(function () { return { faqs: null }; }), call('/vl/settings/assumptions').catch(function () { return { value: null, missing: true }; })])
       .then(function (a) { S.meta = { vendors: a[0].vendors || [], audiences: a[0].audiences || [], preCut: a[0].preCut == null ? 0.25 : a[0].preCut };
-        S.lists = a[1].lists || []; S.groups = a[2].groups || []; S.rt = a[3].map || {}; S.pubs = a[4].publishers || []; S.scens = a[5].scenarios || []; S.faqMissing = a[6].faqs == null; S.faqs = a[6].faqs || []; })
+        S.lists = a[1].lists || []; S.groups = a[2].groups || []; S.rt = a[3].map || {}; S.pubs = a[4].publishers || []; S.scens = a[5].scenarios || []; S.faqMissing = a[6].faqs == null; S.faqs = a[6].faqs || []; S.assume = a[7].value || {}; S.assumeMissing = !!a[7].missing; S.assumeAt = a[7].updatedAt || ''; })
       .catch(function (e) { S.error = (e && e.message) || String(e); })
       .then(function () { S.loading = false; paint(); });
   }
@@ -516,6 +530,7 @@
         '<button type="button" class="qpf-tab" data-sub="prospects" data-top="prospects">Prospects</button>' +
         '<button type="button" class="qpf-tab" data-sub="vendors" data-top="vendors">Vendors</button>' +
         '<button type="button" class="qpf-tab" data-sub="faqs" data-top="faqs">FAQs</button>' +
+        '<button type="button" class="qpf-tab" data-sub="assume" data-top="assume">Assumptions</button>' +
         '<span class="sp"></span><div class="qpf-status" id="qpr-status"></div>' + infoBadge() +
       '</div>' +
       '<div class="qpr-subnav" id="qpr-subnav" role="tablist" aria-label="Vendors" hidden>' +
@@ -526,11 +541,12 @@
     panel.addEventListener('change', onChange);
     panel.addEventListener('input', onInput);
     panel.addEventListener('paste', function (e) {                                                    // v1.0.32: a picture pasted while Import is open
-      if (!S.imp.open) return; var fs = [];
+      var ih = S.ih && S.ih.open; if (!S.imp.open && !ih) return; var fs = [];
       Array.prototype.forEach.call((e.clipboardData && e.clipboardData.items) || [], function (it) { if (it.kind === 'file' && /^image\//.test(it.type)) fs.push(it.getAsFile()); });
-      if (fs.length) { e.preventDefault(); impAddFiles(fs); }
+      if (fs.length) { e.preventDefault(); if (ih) ihAddFiles(fs); else impAddFiles(fs); }   // v1.0.40: issue history too
     });
-    panel.addEventListener('dragover', function (e) { if (S.imp.open && e.target.closest && e.target.closest('#qpr-impdrop')) e.preventDefault(); });
+    panel.addEventListener('dragover', function (e) { if (e.target.closest && e.target.closest('#qpr-impdrop, #qpr-ihdrop')) e.preventDefault(); });
+    panel.addEventListener('drop', function (e) { if (S.ih && S.ih.open && e.target.closest && e.target.closest('#qpr-ihdrop')) { e.preventDefault(); ihAddFiles(e.dataTransfer.files); } });
     panel.addEventListener('drop', function (e) { if (S.imp.open && e.target.closest && e.target.closest('#qpr-impdrop')) { e.preventDefault(); impAddFiles(e.dataTransfer.files); } });
     wireImp();
     showSub('prospects');
@@ -541,7 +557,7 @@
     if (k === 'vendors') k = S.vSub || 'lists';
     if (k === 'lists' || k === 'find' || k === 'groups') S.vSub = k;
     S.sub = k;
-    var top = k === 'prospects' || k === 'faqs' ? k : 'vendors';
+    var top = k === 'prospects' || k === 'faqs' || k === 'assume' ? k : 'vendors';
     S.el.querySelectorAll('[data-top]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-top') === top); });
     S.el.querySelectorAll('#qpr-subnav [data-sub]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-sub') === k); });
     var sn = $('qpr-subnav'); if (sn) sn.hidden = top !== 'vendors';
@@ -596,7 +612,8 @@
     var v = $('qpr-view'); if (!v) return;
     if (S.el) S.el.classList.toggle('qpr-inpros', S.sub === 'prospects' && !!(S.openPub && pubById(S.openPub)));   // v1.0.27
     if (S.sub === 'prospects') { v.innerHTML = vProspects(); paintStatus(); return; }
-    if (S.sub === 'faqs') { v.innerHTML = vFaqs(); return; }                                              // v1.0.26
+    if (S.sub === 'faqs') { v.innerHTML = vFaqs(); return; }
+    if (S.sub === 'assume') { v.innerHTML = vAssume(); return; }                                           // v1.0.40                                              // v1.0.26
     if (S.sub === 'groups') { v.innerHTML = vGroups(); if (S.openGroup) drawSugg(); return; }   // v1.0.8
     if (S.sub === 'find') { drawFind(); return; }
     v.innerHTML = vLists();
@@ -1007,12 +1024,26 @@
   }
   // ── v1.0.35: publisher miner ─────────────────────────────
   var FLIP_HOSTS = ['issuu.com', 'flipsnack.com', 'yumpu.com', 'joomag.com', 'fliphtml5.com', 'calameo.com', 'publuu.com', 'heyzine.com', 'anyflip.com', 'flipbookpdf.net', 'flipbuilder.com', 'paperturn-view.com', 'readymag.com'];   // HC-P-QPR3-1
-  var MINE_MODEL = 'claude-sonnet-4-6';                                                                // HC-P-QPR3-2
+  // v1.0.40: Jeff's prospecting assumptions. Defaults here; saved values (Assumptions tab) win. kind: num | text | list | note
+  var ASSUME_DEFS = [
+    { k: 'lookbackMonths', label: 'Look-back', kind: 'num', unit: 'months', def: 12, used: 'Issue history', why: 'How far back to read each print title’s issues.' },
+    { k: 'weeksPerMonth', label: 'Weeks in a month', kind: 'num', unit: 'weeks', def: 4.33, used: 'Issue history', why: 'Turns the months an issue covers into weeks, to compare with a weekly newsletter.' },
+    { k: 'articlesPerNewsletter', label: 'Articles per weekly newsletter', kind: 'num', unit: 'articles', def: 6, used: 'Issue history, PDF analysis (next)', why: 'Feature articles one weekly newsletter needs; with the period it tells how much an issue must supply.' },
+    { k: 'combinedIssues', label: 'Combined issues', kind: 'text', def: 'A combined issue (e.g. Summer, Dec/Jan) covers every month it names; its period runs until the next issue comes out.', used: 'Issue history', why: 'How a skipped or doubled month is read.' },
+    { k: 'planningNumber', label: 'Planning number', kind: 'text', def: 'Post-hygiene is the planning number; pre-hygiene is shown beside it in grey.', used: 'Footprint, Print titles, Scenarios', why: 'Every total is on post-hygiene.' },
+    { k: 'titleFiller', label: 'Words ignored when matching title names', kind: 'list', def: ['the', 'a', 'an', 'magazine', 'magazines', 'mag', 'inside', 'of', 'and', 'news', 'newsletter', 'edition', 'monthly'], used: 'Fill from website, Import, Media kits, Issue history', why: '“Suburban Essex” matches “Suburban Essex Magazine”.' },
+    { k: 'mineMaxPages', label: 'Website pages read', kind: 'num', unit: 'pages', def: 8, used: 'Fill from website', why: 'Pages naming a print title first, then contact, about and the like.' },
+    { k: 'mineMaxPdfs', label: 'Website PDFs read', kind: 'num', unit: 'PDFs', def: 4, used: 'Fill from website', why: 'Media kits, flyers and coverage maps on the publisher’s own site.' },
+    { k: 'aiModel', label: 'AI model', kind: 'text', def: 'claude-sonnet-4-6', used: 'Fill from website, Import, Media kits, Issue history', why: 'The model the Anthropic proxy is asked to use.' },
+    { k: 'preHygieneCut', label: 'Pre-hygiene cut', kind: 'worker', used: 'Groups, Footprint (ix-prospect /vl/meta)', why: 'The share taken off pre-hygiene to estimate post-hygiene when a list has no post-hygiene figure. Lives in the Worker: change it there.' }
+  ];
+  function A(k) { var d = ASSUME_DEFS.filter(function (x) { return x.k === k; })[0], v = S.assume && S.assume[k]; return v === undefined || v === null || v === '' ? (d ? d.def : undefined) : v; }
+  var MINE_MODEL = 'claude-sonnet-4-6';                                                                // HC-P-QPR3-2 (now A('aiModel'))
   var MINE_PAGE_RE = /contact|about|advertis|media.?kit|rate|magazine|publication|our.?titles|titles|issues?|digital|edition|archive|read.?online|flip|coverage|distribution|area|towns/i;   // HC-P-QPR3-3
   var MINE_PDF_RE = /media.?kit|rate|flyer|coverage|distribution|map|advertis|towns|area/i;          // HC-P-QPR3-5
   var MINE_MAX_PAGES = 8, MINE_MAX_PDFS = 4;                                                         // HC-P-QPR3-3
   var TITLE_FILLER = ['the', 'a', 'an', 'magazine', 'magazines', 'mag', 'inside', 'of', 'and', 'news', 'newsletter', 'edition', 'monthly'];   // HC-P-QPR3-4
-  function titleWords(n) { return String(n || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(function (w) { return w && TITLE_FILLER.indexOf(w) < 0; }); }
+  function titleWords(n) { var F = A('titleFiller') || TITLE_FILLER; return String(n || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(function (w) { return w && F.indexOf(w) < 0; }); }
   function titleMatch(name, list) {                                                                   // v1.0.36: the existing print title this name means, or null
     var a = titleWords(name); if (!a.length) return null;
     var exact = null, part = null;
@@ -1075,14 +1106,14 @@
       var known = P.titles.map(function (T) { return titleWords(T.name); }).filter(function (w) { return w.length; });
       var namesTitle = function (L) { var w = titleWords(L.text + ' ' + decodeURIComponent(L.href.split('/').pop() || '').replace(/[-_]/g, ' ')); return known.some(function (k) { return k.every(function (x) { return w.indexOf(x) >= 0; }); }) || /magazine/i.test(L.text); };
       var ok = function (L) { return !seen[L.href] && hostOf(L.href) === host && !/\.(pdf|jpe?g|png|gif|zip)(\?|$)/i.test(L.href); };
-      (home.links || []).forEach(function (L) { if (pick.length < MINE_MAX_PAGES && ok(L) && namesTitle(L)) { seen[L.href] = 1; pick.push(L.href); } });   // pages about a title first
-      (home.links || []).forEach(function (L) { if (pick.length < MINE_MAX_PAGES && ok(L) && MINE_PAGE_RE.test(L.text + ' ' + L.href)) { seen[L.href] = 1; pick.push(L.href); } });
+      (home.links || []).forEach(function (L) { if (pick.length < A('mineMaxPages') && ok(L) && namesTitle(L)) { seen[L.href] = 1; pick.push(L.href); } });   // pages about a title first
+      (home.links || []).forEach(function (L) { if (pick.length < A('mineMaxPages') && ok(L) && MINE_PAGE_RE.test(L.text + ' ' + L.href)) { seen[L.href] = 1; pick.push(L.href); } });
       S.mine.step = 'Reading ' + (pick.length + 1) + ' pages of ' + siteLabel(start) + '…'; paintView();
       return Promise.all(pick.map(function (u) { return call('/vl/fetch-page', { url: u }).catch(function () { return null; }); }));
     }).then(function (more) {
       more.forEach(function (x) { if (x) pages.push(x); });
       var pdfs = [], pseen = {};                                                                     // v1.0.37: the site's own media kits and flyers
-      pages.forEach(function (pg) { (pg.links || []).forEach(function (L) { if (pdfs.length < MINE_MAX_PDFS && !pseen[L.href] && hostOf(L.href) === host && /\.pdf(\?|$)/i.test(L.href) && MINE_PDF_RE.test(L.text + ' ' + L.href)) { pseen[L.href] = 1; pdfs.push(L.href); } }); });
+      pages.forEach(function (pg) { (pg.links || []).forEach(function (L) { if (pdfs.length < A('mineMaxPdfs') && !pseen[L.href] && hostOf(L.href) === host && /\.pdf(\?|$)/i.test(L.href) && MINE_PDF_RE.test(L.text + ' ' + L.href)) { pseen[L.href] = 1; pdfs.push(L.href); } }); });
       S.mine.step = pdfs.length ? 'Reading ' + pdfs.length + (pdfs.length === 1 ? ' media kit' : ' media kits and flyers') + '…' : S.mine.step; paintView();
       return Promise.all(pdfs.map(function (u) { return call('/vl/fetch-file', { url: u }).catch(function () { return null; }); })).then(function (files) { return files.filter(Boolean); });
     }).then(function (files) {
@@ -1096,7 +1127,7 @@
         '\nReturn JSON only: {"name":"","address":"","phone":"","emails":[],"contacts":[{"name":"","role":"","email":"","phone":""}],"titles":[{"name":"","towns":[],"frequency":""}],"social":{"facebook":"","instagram":"","linkedin":"","x":""},"backIssues":[{"title":"","url":"","kind":"profile"}],"notes":"one short sentence on anything missing or uncertain"}';
       var content = files.map(function (f) { return { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: f.base64 }, title: f.url.split('/').pop() }; });   // v1.0.37
       content.push({ type: 'text', text: (files.length ? 'The PDFs above are from the same website (' + files.map(function (f) { return f.url.split('/').pop(); }).join(', ') + ').\n' : '') + prompt });
-      return fetch(window.TA_CONFIG.anthropicProxy, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: MINE_MODEL, max_tokens: 6000, system: 'You read websites and answer with JSON only.', messages: [{ role: 'user', content: content }] }) })
+      return fetch(window.TA_CONFIG.anthropicProxy, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: A('aiModel'), max_tokens: 6000, system: 'You read websites and answer with JSON only.', messages: [{ role: 'user', content: content }] }) })
         .then(function (res) { return res.text().then(function (t) {
           var data; try { data = JSON.parse(t); } catch (e) { throw new Error('the AI did not answer in JSON (HTTP ' + res.status + ')'); }
           if (!res.ok) throw new Error((data && data.error && (data.error.message || data.error)) || ('the AI answered HTTP ' + res.status));
@@ -1153,11 +1184,11 @@
   }
   function siteTitle(P, T) { var l = (P.profile && P.profile.titles) || []; return titleMatch(T.name, l.map(function (x) { return { name: x.name, towns: x.towns, frequency: x.frequency }; })); }
   // ── v1.0.38: Intel ───────────────────────────────────────
-  var INTEL_KEYS = ['intel', 'titleIntel', 'kits'];                                                  // only these are edited on Intel; the rest of the profile is the miner's
-  function intelPart(pf) { pf = pf || {}; return { intel: JSON.parse(JSON.stringify(pf.intel || [])), titleIntel: JSON.parse(JSON.stringify(pf.titleIntel || {})), kits: pf.kits ? JSON.parse(JSON.stringify(pf.kits)) : null }; }
+  var INTEL_KEYS = ['intel', 'titleIntel', 'kits', 'issues'];                                                  // only these are edited on Intel; the rest of the profile is the miner's
+  function intelPart(pf) { pf = pf || {}; return { intel: JSON.parse(JSON.stringify(pf.intel || [])), titleIntel: JSON.parse(JSON.stringify(pf.titleIntel || {})), kits: pf.kits ? JSON.parse(JSON.stringify(pf.kits)) : null, issues: pf.issues ? JSON.parse(JSON.stringify(pf.issues)) : null }; }
   function intelWork(P) { if (!S.iw || S.iw.pid !== P.id) S.iw = { pid: P.id, prof: intelPart(P.profile) }; return S.iw.prof; }
   function normTI(ti) { var o = {}; Object.keys(ti || {}).sort().forEach(function (k) { var r = {}; Object.keys(ti[k] || {}).sort().forEach(function (f) { if (ti[k][f]) r[f] = ti[k][f]; }); if (Object.keys(r).length) o[k] = r; }); return o; }   // v1.0.39: empty fields do not count
-  function intelSig(x) { return JSON.stringify({ intel: x.intel || [], titleIntel: normTI(x.titleIntel), kits: x.kits || null }); }
+  function intelSig(x) { return JSON.stringify({ intel: x.intel || [], titleIntel: normTI(x.titleIntel), kits: x.kits || null, issues: x.issues || null }); }
   function intelDirty(P) { if (!S.iw || S.iw.pid !== P.id) return false; return intelSig(intelPart(P.profile)) !== intelSig(S.iw.prof); }
   function vIntel(P) {
     var W = intelWork(P), saved = P.profile || {}, sti = saved.titleIntel || {}, dirty = intelDirty(P);
@@ -1170,6 +1201,7 @@
       P.titles.map(function (T) { var st = siteTitle(P, T) || {};
         return '<tr><td class="qpr-b">' + esc(T.name) + '</td><td>' + fld(T, 'circulation', 'e.g. 22,000') + '</td><td>' + fld(T, 'frequency', st.frequency || 'e.g. monthly') + '</td><td>' + fld(T, 'towns', (st.towns || []).join(', ') || 'towns', true) + '</td><td>' + fld(T, 'notes', 'anything else', true) + '</td></tr>'; }).join('') +
       '</tbody></table>' : '<div class="qpr-povs">No print titles yet.</div>') + '</div>';
+    h += issueSection(P, W);                                                                         // v1.0.40
     // media kits
     var kits = intelKits(P);
     h += '<div class="qpr-ovcard"><div class="qpr-povh"><span>Media kits</span>' + (kits.length && !S.kitBusy ? '<a class="qpr-lk" data-kits-read>' + ((W.kits || {}).at ? 'Read them again' : 'Read media kits') + '</a>' : '') + '</div>' +
@@ -1227,7 +1259,7 @@
       content.push({ type: 'text', text: 'These are media kits and flyers from ' + P.name + ' (' + files.map(function (f) { return f.url.split('/').pop(); }).join(', ') + '). Their print titles: ' + P.titles.map(function (T) { return T.name; }).join('; ') + '.\n' +
         'Pick out, using only what the PDFs say (never guess): for each print title, its circulation (copies or homes, as written), frequency, and the towns it serves; then every other useful fact for selling to this publisher (ad rates and sizes, discounts, deadlines, readership claims, distribution method), each as one short item with a category (Rates, Ad sizes, Deadlines, Circulation, Distribution, Readers, Other) and the file it came from.\n' +
         'Return JSON only: {"titles":[{"name":"","circulation":"","frequency":"","towns":[]}],"items":[{"cat":"","text":"","file":""}]}' });
-      return fetch(window.TA_CONFIG.anthropicProxy, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: MINE_MODEL, max_tokens: 6000, system: 'You read media kits and answer with JSON only.', messages: [{ role: 'user', content: content }] }) })
+      return fetch(window.TA_CONFIG.anthropicProxy, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: A('aiModel'), max_tokens: 6000, system: 'You read media kits and answer with JSON only.', messages: [{ role: 'user', content: content }] }) })
         .then(function (res) { return res.text().then(function (t) { var d; try { d = JSON.parse(t); } catch (e) { throw new Error('the AI did not answer in JSON'); }
           if (!res.ok) throw new Error((d && d.error && (d.error.message || d.error)) || ('HTTP ' + res.status));
           var raw = ((d.content || []).filter(function (b) { return b.type === 'text'; })[0] || {}).text || '', a = raw.indexOf('{'), b = raw.lastIndexOf('}'); return JSON.parse(raw.slice(a, b + 1)); }); });
@@ -1246,6 +1278,12 @@
   function intelClick(t) {
     var P = pubById(S.openPub); if (!P || S.pTab !== 'intel') return false;
     if (t.closest('[data-kits-read]')) { kitsRead(P); return true; }
+    if (t.closest('[data-ih-open]')) { S.ih = { pid: P.id, open: true, imgs: [], text: '', busy: false }; paintView(); return true; }   // v1.0.40: issue history
+    if (t.closest('[data-ih-cx]')) { S.ih = null; paintView(); return true; }
+    if (t.closest('[data-ih-run]')) { ihRun(P); return true; }
+    var ihx = t.closest('[data-ihx]'); if (ihx && S.ih) { S.ih.imgs.splice(+ihx.getAttribute('data-ihx'), 1); paintView(); return true; }
+    var ihf = t.closest('[data-ihfreq]'); if (ihf) { var Wf = intelWork(P), tid = ihf.getAttribute('data-ihfreq'), st = issueStats(((Wf.issues && Wf.issues.list) || []).filter(function (x) { return x.tid === tid; }), P);
+      var r0 = Wf.titleIntel[tid] = Wf.titleIntel[tid] || {}; r0.frequency = st.pattern.slice(0, 160); paintView(); return true; }
     var fl = t.closest('[data-ifil]'); if (fl) { S.ifil = fl.getAttribute('data-ifil'); paintView(); return true; }
     if (t.closest('[data-intel-add]')) { S.iadd = true; S.iedit = ''; paintView(); focusSoon('qpr-itx'); return true; }
     var ie = t.closest('[data-iedit]'); if (ie) { S.iedit = ie.getAttribute('data-iedit'); S.iadd = false; paintView(); focusSoon('qpr-itx'); return true; }
@@ -1272,7 +1310,7 @@
     {
       var W3 = intelWork(P); Object.keys(W3.titleIntel).forEach(function (k) { var r = W3.titleIntel[k]; Object.keys(r).forEach(function (f) { if (!r[f]) delete r[f]; }); if (!Object.keys(r).length) delete W3.titleIntel[k]; });
       sv.disabled = true; sv.textContent = 'Saving…';
-      var full = JSON.parse(JSON.stringify(P.profile || {})); INTEL_KEYS.forEach(function (k) { if (W3[k] && (k !== 'kits' || W3.kits)) full[k] = W3[k]; else delete full[k]; });   // merge onto the latest profile
+      var full = JSON.parse(JSON.stringify(P.profile || {})); INTEL_KEYS.forEach(function (k) { if (W3[k]) full[k] = W3[k]; else delete full[k]; });   // merge onto the latest profile
       call('/vl/prospects/publishers/' + P.id + '/profile', { profile: full }).then(function (j) { P.profile = j.profile; S.iw = null; note('Intel saved.'); paintView(); })
         .catch(function (e) { sv.disabled = false; sv.textContent = 'Save intel'; note('Not saved: ' + esc((e && e.message) || e) + '.', true); });
       return true;
@@ -1610,7 +1648,7 @@
       var src = (page ? '<page url="' + page.url + '" title="' + String(page.title || '').replace(/"/g, "'") + '">\n' + page.text + '\n</page>\n' : '') + (text ? '<pasted>\n' + text.slice(0, 30000) + '\n</pasted>\n' : '');
       content.push({ type: 'text', text: impPrompt(lines, src, I.imgs.length) });
       return fetch(window.TA_CONFIG.anthropicProxy, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: IMP_MODEL, max_tokens: 8000, system: IMP_SYSTEM, messages: [{ role: 'user', content: content }] }) })
+        body: JSON.stringify({ model: A('aiModel'), max_tokens: 8000, system: IMP_SYSTEM, messages: [{ role: 'user', content: content }] }) })
         .then(function (res) { return res.text().then(function (t) {
           var data; try { data = JSON.parse(t); } catch (e) { throw new Error('the AI did not answer in JSON (HTTP ' + res.status + ')'); }
           if (!res.ok) throw new Error((data && data.error && (data.error.message || data.error)) || ('the AI answered HTTP ' + res.status));
@@ -1982,6 +2020,114 @@
         '<button type="button" class="ix-ai-btn ix-ai-btn--quiet" data-fqai="answer">Write or refine the answer</button>' : '<span class="qpf-lab">AI is not loaded on this page.</span>') + '</div>' +
       faqSuggHtml() + '</div>';
   }
+  // ── v1.0.40: Assumptions ─────────────────────────────────
+  function assumeWork() { if (!S.aw) S.aw = JSON.parse(JSON.stringify(S.assume || {})); return S.aw; }
+  function assumeVal(d, src) { var v = src[d.k]; return v === undefined || v === null || v === '' ? d.def : v; }
+  function assumeDirty() { if (!S.aw) return false; return ASSUME_DEFS.some(function (d) { return d.kind !== 'worker' && d.kind !== 'note' && JSON.stringify(assumeVal(d, S.aw)) !== JSON.stringify(assumeVal(d, S.assume || {})); }); }
+  function vAssume() {
+    var W = assumeWork(), dirty = assumeDirty();
+    var rows = ASSUME_DEFS.map(function (d) {
+      var v = assumeVal(d, W), was = assumeVal(d, S.assume || {}), ch = JSON.stringify(v) !== JSON.stringify(was), isDef = JSON.stringify(v) === JSON.stringify(d.def), ctl;
+      if (d.kind === 'worker') ctl = '<span class="qpr-asv">' + esc(d.k === 'preHygieneCut' ? Math.round((S.meta.preCut || 0) * 100) + '%' : '') + '</span><span class="m"> in the Worker</span>';
+      else if (d.kind === 'num') ctl = '<input class="qpr-in qpr-asin' + (ch ? ' set' : '') + '" type="number" step="any" data-as="' + d.k + '" value="' + esc(v) + '"> <span class="m">' + esc(d.unit || '') + '</span>';
+      else if (d.kind === 'list') ctl = '<textarea class="qpr-in qpr-asin wide' + (ch ? ' set' : '') + '" rows="2" data-as="' + d.k + '">' + esc((v || []).join(', ')) + '</textarea>';
+      else ctl = '<textarea class="qpr-in qpr-asin wide' + (ch ? ' set' : '') + '" rows="2" data-as="' + d.k + '">' + esc(v) + '</textarea>';
+      return '<tr><td class="qpr-b">' + esc(d.label) + (d.kind !== 'worker' && !isDef ? ' <a class="qpr-lk qpr-asdef" data-asdef="' + d.k + '">Default</a>' : '') + '</td><td>' + ctl + '</td><td class="m">' + esc(d.used) + '</td><td class="qpr-aswhy">' + esc(d.why) + '</td></tr>';
+    }).join('');
+    return '<div class="qpr-assume"><p class="qpf-lab">The rules the prospecting work uses, the same for every publisher. Change a value here and Quill uses it from then on. Rules that live in a Worker are shown with the value in use, to change there.' + (S.assumeAt ? ' Last saved ' + esc(String(S.assumeAt).slice(0, 10)) + '.' : '') + '</p>' +
+      (S.assumeMissing ? '<div class="qpr-scmsg">Saving needs ix-prospect v1.0.18 and schema v1.0.11. Until then the defaults below are used.</div>' : '') +
+      '<table class="qpr-sct qpr-sclist qpr-astbl"><thead><tr><th>Rule</th><th>Value</th><th>Used by</th><th>Why</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      (dirty && window.IxSaveRail ? window.IxSaveRail.html({ key: 'assume', attr: 'data-arail', note: 'Save changes the prospecting assumptions for every publisher.', cancel: { label: 'Cancel changes', act: 'cancel' }, save: { label: 'Save assumptions', act: 'save' } }) : '');
+  }
+  function assumeInput(el) {
+    var k = el.getAttribute('data-as'), d = ASSUME_DEFS.filter(function (x) { return x.k === k; })[0], W = assumeWork(), raw = el.value;
+    W[k] = d.kind === 'num' ? (raw === '' ? null : +raw) : d.kind === 'list' ? raw.split(',').map(function (x) { return x.trim().toLowerCase(); }).filter(Boolean) : raw;
+    el.classList.toggle('set', JSON.stringify(assumeVal(d, W)) !== JSON.stringify(assumeVal(d, S.assume || {})));
+    var has = !!S.el.querySelector('[data-arail]'), need = assumeDirty(); if (has !== need) paintView();
+  }
+  function assumeClick(t) {
+    var df = t.closest('[data-asdef]'); if (df) { var W = assumeWork(); delete W[df.getAttribute('data-asdef')]; paintView(); return true; }
+    var r = t.closest('[data-arail]'), act = r && r.getAttribute('data-arail');
+    if (act === 'cancel') { S.aw = null; note('Assumptions put back.'); paintView(); return true; }
+    if (act === 'save') {
+      var out = {}; ASSUME_DEFS.forEach(function (d) { if (d.kind === 'worker') return; var v = assumeVal(d, S.aw || {}); if (JSON.stringify(v) !== JSON.stringify(d.def)) out[d.k] = v; });
+      r.disabled = true; r.textContent = 'Saving…';
+      call('/vl/settings/assumptions', { value: out }).then(function (j) { S.assume = j.value || {}; S.assumeAt = j.updatedAt || ''; S.aw = null; note('Assumptions saved.'); paintView(); })
+        .catch(function (e) { r.disabled = false; r.textContent = 'Save assumptions'; note('Not saved: ' + esc((e && e.message) || e) + '.', true); });
+      return true;
+    }
+    return false;
+  }
+  // ── v1.0.40: Issue history ───────────────────────────────
+  function ymAdd(ym, n) { var y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1 + n; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return y + '-' + (m < 9 ? '0' : '') + (m + 1); }
+  function ymDiff(a, b) { return (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + (+b.slice(5, 7) - +a.slice(5, 7)); }
+  function nowYm() { var d = new Date(); return d.getFullYear() + '-' + (d.getMonth() < 9 ? '0' : '') + (d.getMonth() + 1); }
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function issueStats(list, P) {                                                                       // list: issues of one title
+    var L = A('lookbackMonths') || 12, wpm = A('weeksPerMonth') || 4.33, end = nowYm(), start = ymAdd(end, -(L - 1));
+    var its = list.filter(function (x) { return (x.months || []).some(function (m) { return m >= start && m <= end; }); }).sort(function (a, b) { return (a.months[0] || '').localeCompare(b.months[0] || ''); });
+    var periods = its.map(function (x, i) { var nx = its[i + 1]; var gap = nx ? ymDiff(x.months[0], nx.months[0]) : Math.max(x.months.length, 1); return Math.max(gap, 1); });
+    var longest = periods.length ? Math.max.apply(null, periods) : 0, combined = its.filter(function (x) { return (x.months || []).length > 1; });
+    var monthly = its.length - combined.length;
+    var pat = its.length ? its.length + (its.length === 1 ? ' issue' : ' issues') + ' in ' + L + ' months' + (combined.length ? ' (' + monthly + ' single-month, ' + combined.map(function (x) { return x.label || x.months.map(function (m) { return MON[+m.slice(5, 7) - 1]; }).join('/'); }).join(', ') + ' combined)' : '') : '';
+    return { start: start, end: end, L: L, its: its, longestWeeks: Math.round(longest * wpm), pattern: pat };
+  }
+  function issueSection(P, W) {
+    var I = S.ih && S.ih.pid === P.id ? S.ih : null, iss = (W.issues && W.issues.list) || [], L = A('lookbackMonths') || 12;
+    var h = '<div class="qpr-ovcard"><div class="qpr-povh"><span>Issue history · last ' + L + ' months</span>' + (I && I.open ? '' : '<a class="qpr-lk" data-ih-open>' + (iss.length ? 'Read again' : 'Read issues from a screenshot') + '</a>') + '</div>';
+    if (I && I.open) {
+      h += '<div class="qpr-impf"><label class="qpr-impl">Pictures</label><div class="qpr-impdrop" id="qpr-ihdrop">' +
+        I.imgs.map(function (im, i) { return '<span class="qpr-impimg"><img src="data:' + im.mime + ';base64,' + im.base64 + '" alt=""><button type="button" data-ihx="' + i + '" title="Remove this picture">×</button></span>'; }).join('') +
+        '<span class="qpr-impdh">Paste screenshots of their Issuu shelf here (⌘V), or drop them. Scroll the shelf back ' + L + ' months; several pictures are fine.</span></div>' +
+        '<label class="qpr-impl" for="qpr-ihtxt">Or paste a list</label><textarea class="qpr-gnta" id="qpr-ihtxt" rows="3" placeholder="e.g. Vicinity Magazine – October 2025 …">' + esc(I.text) + '</textarea>' +
+        '<div class="qpr-impact">' + (I.busy ? '<span class="qpr-impbusy"><span class="qpr-prog"><i></i></span> Reading the covers…</span>' : '<button type="button" class="qpf-btn" data-ih-run>Read issues</button><a class="qpr-lk" data-ih-cx>Cancel</a>') + '</div></div>';
+    }
+    if (!iss.length) return h + (I && I.open ? '' : '<div class="qpr-povs">No issues read yet. On Issuu, open the publisher’s shelf (issuu.com/' + esc(((P.profile || {}).backIssues || []).map(function (b) { var m = /issuu\.com\/([^/?#]+)/.exec(b.url); return m ? m[1] : ''; }).filter(Boolean)[0] || '…') + '), take screenshots back ' + L + ' months, and paste them here.</div>') + '</div>';
+    var stats0 = issueStats([], P), months = []; for (var i = 0; i < stats0.L; i++) months.push(ymAdd(stats0.start, i));
+    var head = '<div class="qpr-ihrow qpr-ihhead"><span class="qpr-ihn"></span>' + months.map(function (m) { return '<span class="qpr-ihm">' + MON[+m.slice(5, 7) - 1] + (m.slice(5, 7) === '01' || m === months[0] ? '<i>' + m.slice(2, 4) + '</i>' : '') + '</span>'; }).join('') + '</div>';
+    var rows = P.titles.map(function (T) {
+      var mine = iss.filter(function (x) { return x.tid === T.id; }), st = issueStats(mine, P), cell = {};
+      st.its.forEach(function (x, ix) { (x.months || []).forEach(function (m, j) { cell[m] = { x: x, first: j === 0, n: x.months.length, ix: ix }; }); });
+      var ti = (W.titleIntel || {})[T.id] || {};
+      return '<div class="qpr-ihrow"><span class="qpr-ihn qpr-b">' + esc(T.name) + '</span>' + months.map(function (m) { var c = cell[m];
+          return c ? '<span class="qpr-ihm on' + (c.n > 1 ? ' comb' : '') + (c.ix % 2 ? ' alt' : '') + '" title="' + esc(c.x.label || '') + '">' + (c.first ? esc(c.n > 1 ? (c.x.label || '').split(' ')[0].slice(0, 7) : MON[+m.slice(5, 7) - 1]) : '') + '</span>' : '<span class="qpr-ihm off">—</span>'; }).join('') +
+        '</div><div class="qpr-ihsub"><span class="qpr-ihs">' + (st.its.length ? esc(st.pattern) + ' · longest period ' + st.longestWeeks + ' weeks' + (ti.frequency === st.pattern ? '' : ' · <a class="qpr-lk" data-ihfreq="' + esc(T.id) + '">Use as frequency</a>') : '<span class="m">no issues found</span>') + '</span></div>';
+    }).join('');
+    var orphan = iss.filter(function (x) { return !x.tid; });
+    return h + '<div class="qpr-ih">' + head + rows + '</div>' + (orphan.length ? '<div class="qpr-pubsrc">Not matched to a print title: ' + esc(orphan.map(function (x) { return x.title + ' ' + (x.label || ''); }).join('; ')) + '</div>' : '') +
+      '<div class="qpr-pubsrc">Read ' + esc(String(W.issues.at || '').slice(0, 10)) + '. A shaded run is one issue covering several months. Periods use ' + (A('weeksPerMonth') || 4.33) + ' weeks a month (Assumptions).</div></div>';
+  }
+  function ihAddFiles(files) {
+    Array.prototype.forEach.call(files || [], function (f) { if (!/^image\//.test(f.type)) return;
+      var r = new FileReader(); r.onload = function () { var img = new Image(); img.onload = function () {
+        var sc = Math.min(1, 1800 / Math.max(img.width, img.height)), c = document.createElement('canvas'); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        if (S.ih) { S.ih.imgs.push({ mime: 'image/jpeg', base64: c.toDataURL('image/jpeg', 0.88).split(',')[1] }); paintView(); } }; img.src = r.result; }; r.readAsDataURL(f); });
+  }
+  function ihRun(P) {
+    var I = S.ih; if (!I.imgs.length && !I.text.trim()) { note('Paste a screenshot or a list first.', true); return; }
+    if (!aiProxyReady()) return;
+    var L = A('lookbackMonths') || 12, end = nowYm(), start = ymAdd(end, -(L - 1));
+    I.busy = true; paintView();
+    var content = I.imgs.map(function (im) { return { type: 'image', source: { type: 'base64', media_type: im.mime, data: im.base64 } }; });
+    content.push({ type: 'text', text: (I.text.trim() ? '<pasted>\n' + I.text.trim().slice(0, 20000) + '\n</pasted>\n' : '') +
+      'These show a print publisher\'s back issues (an Issuu shelf or a list). Today is ' + end + '. The publisher\'s print titles: ' + P.titles.map(function (T) { return T.name; }).join('; ') + '.\n' +
+      'List every issue you can read: the title as printed, the issue name as printed (e.g. "October 2025", "Summer 2025", "Dec/Jan 2026"), and the calendar months it covers as YYYY-MM (a combined issue covers every month it names; a season covers its usual months: Summer = Jun, Jul, Aug unless the cover says otherwise; Winter = Dec, Jan unless it says otherwise). Only issues between ' + start + ' and ' + end + '. Do not guess an issue you cannot read.\n' +
+      'Return JSON only: {"issues":[{"title":"","label":"","months":["YYYY-MM"]}],"note":""}' });
+    fetch(window.TA_CONFIG.anthropicProxy, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: A('aiModel'), max_tokens: 6000, system: 'You read magazine covers and lists and answer with JSON only.', messages: [{ role: 'user', content: content }] }) })
+      .then(function (res) { return res.text().then(function (t) { var d; try { d = JSON.parse(t); } catch (e) { throw new Error('the AI did not answer in JSON'); }
+        if (!res.ok) throw new Error((d && d.error && (d.error.message || d.error)) || ('HTTP ' + res.status));
+        var raw = ((d.content || []).filter(function (b) { return b.type === 'text'; })[0] || {}).text || '', a = raw.indexOf('{'), b = raw.lastIndexOf('}'); return JSON.parse(raw.slice(a, b + 1)); }); })
+      .then(function (j) {
+        var W = intelWork(P), got = (j.issues || []).filter(function (x) { return x && (x.months || []).length; }).map(function (x) {
+          var T = titleMatch(x.title, P.titles); return { tid: T ? T.id : '', title: String(x.title || '').slice(0, 120), label: String(x.label || '').slice(0, 60), months: x.months.filter(function (m) { return /^\d{4}-\d{2}$/.test(m); }).slice(0, 12) }; });
+        if (!got.length) throw new Error('no issues could be read');
+        var touched = {}; got.forEach(function (x) { touched[x.tid || ('?' + x.title)] = 1; });
+        var keep = ((W.issues && W.issues.list) || []).filter(function (x) { return !touched[x.tid || ('?' + x.title)]; });
+        W.issues = { at: new Date().toISOString(), list: keep.concat(got) };
+        S.ih = null; note('Read ' + got.length + (got.length === 1 ? ' issue' : ' issues') + (j.note ? ' · ' + esc(j.note) : '') + '. Check them, then Save intel.');
+      }).catch(function (e) { I.busy = false; note('Could not read the issues: ' + esc((e && e.message) || e) + '.', true); })
+      .then(function () { paintView(); });
+  }
   function vFaqs() {
     if (S.faqMissing) return '<div class="qpr-scmsg">FAQs need ix-prospect v1.0.12. Deploy it, then Refresh.</div>';
     var editing = S.fq, html = '<div class="qpf-tool"><span class="qpf-lab">Questions and answers for sales decks. Copy one to paste it into a deck, or Copy all.</span><span class="sp"></span>' +
@@ -2097,7 +2243,8 @@
     var gm = t.closest('[data-grm]'); if (gm) { removePick(gm); return; }
     if (S.menu && !t.closest('.qpr-menu')) { S.menu = ''; paintView(); return; }
     if (S.sub === 'prospects' && S.openPub && (mineClick(t) || intelClick(t) || covClick(t) || scenariosClick(t))) return;   // v1.0.35: miner   // v1.0.34: coverage first                              // v1.0.16
-    if (S.sub === 'faqs' && faqsClick(t)) return;                                                     // v1.0.26
+    if (S.sub === 'faqs' && faqsClick(t)) return;
+    if (S.sub === 'assume' && assumeClick(t)) return;                                                 // v1.0.40                                                     // v1.0.26
     if (S.sub === 'prospects' && prospectsClick(t)) return;
     var dg = t.closest('[data-del-group]'); if (dg) { delGroup(dg); return; }
     var cp = t.closest('[data-copy]'); if (cp) { copyGroup(cp); return; }
@@ -2162,6 +2309,8 @@
       S.gNoteDraft = e.target.value; var Gx = groupById(S.gNote);
       e.target.classList.toggle('set', !Gx || S.gNoteDraft !== (Gx.note || '')); return;
     }
+    if (e.target.getAttribute && e.target.getAttribute('data-as')) { assumeInput(e.target); return; }   // v1.0.40
+    if (e.target.id === 'qpr-ihtxt' && S.ih) { S.ih.text = e.target.value; return; }
     var tiA = e.target.getAttribute && e.target.getAttribute('data-ti'); if (tiA) {                    // v1.0.38: Intel print-title fields
       var Pi = pubById(S.openPub); if (!Pi) return; var Wi = intelWork(Pi), pr = tiA.split('|'), r = Wi.titleIntel[pr[0]] = Wi.titleIntel[pr[0]] || {};
       r[pr[1]] = e.target.value.slice(0, pr[1] === 'towns' || pr[1] === 'notes' ? 1500 : 60);

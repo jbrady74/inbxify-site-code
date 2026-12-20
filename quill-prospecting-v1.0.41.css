@@ -1,4 +1,5 @@
-/* quill-prospecting-v1.0.40.css
+/* quill-prospecting-v1.0.41.css
+   v1.0.41 (20 Dec 2026): Assumptions tab; Issue history month strips.
    v1.0.40 (20 Dec 2026): no style change of its own; renamed with quill-prospecting-v1.0.39.js (Intel and coverage use ix-save-rail).
    v1.0.39 (20 Dec 2026): Intel tab; slim Overview (print titles card).
    v1.0.38 (20 Dec 2026): Overview Publisher panel and the Fill-from-website review.
@@ -702,3 +703,33 @@
 .qpr .qpr-iform{display:grid;grid-template-columns:220px 1fr;gap:8px 12px;padding:10px 0;border-top:1px solid var(--ps-rule-soft)}
 .qpr .qpr-iform textarea{grid-column:1 / -1;font:inherit;font-size:13px;padding:8px}
 .qpr .qpr-ifact{grid-column:1 / -1;display:flex;gap:14px;align-items:center}
+
+/* v1.0.41: Assumptions */
+.qpr .qpr-assume .qpf-lab{white-space:normal;margin:0 0 12px}
+.qpr table.qpr-astbl{table-layout:auto;width:100%}
+.qpr table.qpr-astbl td{white-space:normal;vertical-align:top;overflow:visible;padding:8px 10px}
+.qpr table.qpr-astbl td.m{color:var(--ps-ink-2);font-size:12px}
+.qpr .qpr-aswhy{font-size:12px;color:var(--ps-ink-2);max-width:360px}
+.qpr .qpr-asin{width:110px}
+.qpr .qpr-asin.wide{width:100%;min-width:280px;box-sizing:border-box;font:inherit;font-size:13px;padding:6px 8px;resize:vertical}
+.qpr .qpr-asin.set{border:2px solid var(--ix-changed-border,#C4A35A)!important}
+.qpr a.qpr-asdef{font-size:11px!important;margin-left:6px}
+/* v1.0.41: Issue history */
+.qpr .qpr-ih{overflow-x:auto}
+.qpr .qpr-ihrow{display:flex;align-items:center;gap:2px;padding:4px 0;border-top:1px solid var(--ps-rule-soft)}
+.qpr .qpr-ihhead{border-top:0}
+.qpr .qpr-ihn{flex:0 0 200px;font-size:13px;padding-right:8px}
+.qpr .qpr-ihm{flex:0 0 46px;height:26px;display:flex;align-items:center;justify-content:center;font:600 10px/1 var(--ps-sans);color:var(--ps-ink-2);position:relative}
+.qpr .qpr-ihhead .qpr-ihm{height:auto;font:600 10px/1.2 var(--ps-caps);letter-spacing:.6px;text-transform:uppercase;flex-direction:column}
+.qpr .qpr-ihhead .qpr-ihm i{font-style:normal;color:var(--ps-muted);font-size:9px}
+.qpr .qpr-ihm.on{background:#DDE3F6;color:var(--ps-ink)}
+.qpr .qpr-ihm.on.alt{background:#C9D2F0}
+.qpr .qpr-ihm.on.comb{background:#F6E7C6}
+.qpr .qpr-ihm.on.comb.alt{background:#EED9A8}
+.qpr .qpr-ihm.off{color:var(--ps-rule)}
+.qpr .qpr-ihs{flex:1;min-width:260px;font-size:12px;color:var(--ps-ink-2);padding-left:10px}
+.qpr .qpr-ihsub{padding:0 0 8px 202px}
+.qpr .qpr-ihsub .qpr-ihs{padding-left:0;display:block}
+.qpr .qpr-ihrow + .qpr-ihsub{border-top:0}
+.qpr table.qpr-astbl td,.qpr table.qpr-astbl th{text-align:left}
+.qpr .qpr-asin.wide{min-height:58px;height:auto}

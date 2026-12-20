@@ -1,4 +1,5 @@
--- ix-prospect-schema-v1.0.10.sql
+-- ix-prospect-schema-v1.0.11.sql
+-- v1.0.11 (20 Dec 2026): adds prospect_settings (Jeff's prospecting assumptions, one JSON value per key).
 -- v1.0.10 (20 Dec 2026): adds prospect_profiles (details mined from a prospect publisher's website).
 -- v1.0.9 (19 Dec 2026): adds prospect_title_coverage (the zips each print title covers today; a line may be in several).
 -- v1.0.8 (19 Dec 2026): adds faqs (sales FAQs for decks).
@@ -64,3 +65,6 @@ CREATE TABLE IF NOT EXISTS prospect_title_coverage (title_id TEXT NOT NULL, line
 
 -- v1.0.10: details mined from the publisher's website (JSON: address, phone, emails, contacts, titles, back-issue links).
 CREATE TABLE IF NOT EXISTS prospect_profiles (publisher_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at TEXT NOT NULL, updated_by TEXT);
+
+-- v1.0.11: prospecting assumptions and other settings.
+CREATE TABLE IF NOT EXISTS prospect_settings (k TEXT PRIMARY KEY, v TEXT NOT NULL, updated_at TEXT NOT NULL, updated_by TEXT);

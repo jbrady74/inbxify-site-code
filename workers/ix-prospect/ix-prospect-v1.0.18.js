@@ -1,10 +1,17 @@
-// ix-prospect-v1.0.17.js
+// ix-prospect-v1.0.18.js
+// v1.0.18 (20 Dec 2026): PROSPECTING ASSUMPTIONS. Needs ix-prospect-schema-v1.0.11. Jeff, 20 Dec: one set of analysis
+//   rules, kept in Quill where he can see and edit them, applied the same way to every prospect.
+//   · New table prospect_settings (k, v JSON).
+//   · GET  /vl/settings/<key>            -> { key, value, updatedAt } (value null when never saved)
+//   · POST /vl/settings/<key> { value }  -> { key, value, updatedAt }   key: letters, digits, - and _ (up to 40); value up
+//     to 60 kB of JSON. Quill uses key "assumptions".
+//
 // v1.0.17 (20 Dec 2026): READ A PUBLISHER'S PDF (media kits, flyers). Jeff, 20 Dec: the towns each title serves should be
 //   found for every title, consistently. Media kits list coverage, so Quill now reads them too.
 //   · POST /vl/fetch-file  { url } -> { url, type, base64, bytes }   PDF only, http(s), no private addresses, 15 s,
 //     up to 8 MB. Nothing is stored. No schema change.
 //
-// v1.0.16 (20 Dec 2026, Quill Prospecting S3): PUBLISHER MINER. Needs ix-prospect-schema-v1.0.10.
+// v1.0.16 (20 Dec 2026, Quill Prospecting S3): PUBLISHER MINER. Needs ix-prospect-schema-v1.0.11.
 //   Jeff, 20 Dec: give the publisher's website and fill the prospect record (name, address, phone, emails, titles), and
 //   find where the back issues live (Issuu, flipbooks) for the PDF analysis. Ruled order: miner, issue list, analysis tab;
 //   PDFs live in a Google Drive folder per prospect.
@@ -13,7 +20,7 @@
 //   · POST /vl/prospects/publishers/<id>/profile  { profile } -> { profile }   stores the mined details (up to 40 kB of
 //     JSON); { profile: null } clears them.
 //
-// v1.0.15 (19 Dec 2026, Quill Prospecting S2): PRINT COVERAGE ON EACH PRINT TITLE. Needs ix-prospect-schema-v1.0.10.
+// v1.0.15 (19 Dec 2026, Quill Prospecting S2): PRINT COVERAGE ON EACH PRINT TITLE. Needs ix-prospect-schema-v1.0.11.
 //   Jeff, 19 Dec: the footprint narrows a vendor list to the zips this publisher needs; first we record which zips each of
 //   the publisher's print magazines covers (a fact; a zip may be in several, settled by routes later); then scenarios are
 //   the sales options for newsletters. Ruled "go with your proposal": coverage lives on each print title.
@@ -42,7 +49,7 @@
 //
 // v1.0.12 (19 Dec 2026, Quill Prospecting S2): SALES FAQs.
 //   Jeff, 19 Dec (voice): a third tab, FAQs — questions and answers to copy into sales decks. New table faqs
-//   (ix-prospect-schema-v1.0.10.sql). Platform-wide (inbxify's own selling words, not a publisher's).
+//   (ix-prospect-schema-v1.0.11.sql). Platform-wide (inbxify's own selling words, not a publisher's).
 //   · GET  /vl/faqs                       { faqs: [{ id, question, answer, position, updated, updatedBy }] }
 //   · POST /vl/faqs                       { question, answer } -> { faq }   (goes to the end)
 //   · POST /vl/faqs/<id>/update           { question?, answer? } -> { faq }
@@ -192,7 +199,7 @@
 //   HARDCODING (provisional): HC-P-QPR1-1 the allowed origin default; HC-P-QPR1-2 the 25% pre-hygiene cut default;
 //   HC-P-QPR1-3 the 2,000-rows-per-call and 20-rows-per-statement limits (D1's 100 bound values per statement).
 
-const VERSION = '1.0.17';
+const VERSION = '1.0.18';
 const MAX_ROWS_PER_CALL = 2000;   // HC-P-QPR1-3
 const ROWS_PER_STMT = 20;         // HC-P-QPR1-3 (4 values a row; D1 allows 100 per statement)
 
@@ -241,6 +248,7 @@ export default {
       if (p[1] === 'prospects') return out(await prospects(db, M, p, request, who));   // v1.0.7
       if (p[1] === 'scenarios') return out(await scenarios(db, M, p, request, who));   // v1.0.8
       if (p[1] === 'faqs') return out(await faqs(db, M, p, request, who));   // v1.0.12
+      if (p[1] === 'settings') return out(await settings(db, M, p, request, who));   // v1.0.18
       if (p[1] === 'fetch-page' && M === 'POST') return out(await fetchPage(await body(request)));   // v1.0.13
       if (p[1] === 'fetch-file' && M === 'POST') return out(await fetchFile(await body(request)));   // v1.0.17
       if (p[1] === 'groups') {
@@ -656,6 +664,21 @@ async function prospects(db, M, p, request, who) {
 function faqOut(r) { return { id: r.id, question: r.question, answer: r.answer, position: r.position, updated: r.updated_at, updatedBy: r.updated_by || '' }; }
 function faqText(v, max) { return String(v == null ? '' : v).replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').trim().slice(0, max); }
 async function faqList(db) { return ((await db.prepare('SELECT * FROM faqs ORDER BY position, created_at').all()).results || []).map(faqOut); }
+async function settings(db, M, p, request, who) {                                                      // v1.0.18
+  const key = String(p[2] || ''); if (!/^[A-Za-z0-9_-]{1,40}$/.test(key)) throw httpErr(400, 'Name the setting.');
+  if (M === 'GET') {
+    const r = await db.prepare('SELECT v, updated_at FROM prospect_settings WHERE k = ?').bind(key).first();
+    let v = null; if (r) { try { v = JSON.parse(r.v); } catch (e) { v = null; } }
+    return { ok: true, key, value: v, updatedAt: r ? r.updated_at : '' };
+  }
+  if (M !== 'POST') throw httpErr(405, 'Use GET or POST.');
+  const b = await body(request), js = JSON.stringify(b.value === undefined ? null : b.value);
+  if (js.length > 60000) throw httpErr(400, 'The setting is too long (over 60 kB).');
+  const now = new Date().toISOString();
+  await db.prepare('INSERT INTO prospect_settings (k, v, updated_at, updated_by) VALUES (?, ?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, updated_at = excluded.updated_at, updated_by = excluded.updated_by').bind(key, js, now, who).run();
+  return { ok: true, key, value: b.value, updatedAt: now };
+}
+
 async function faqs(db, M, p, request, who) {
   const id = p[2], verb = p[3];
   if (!id && M === 'GET') return { ok: true, faqs: await faqList(db) };
