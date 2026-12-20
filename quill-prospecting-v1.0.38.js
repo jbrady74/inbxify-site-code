@@ -1,4 +1,20 @@
-// quill-prospecting-v1.0.37.js
+// quill-prospecting-v1.0.38.js
+// v1.0.38 (20 Dec 2026): INTEL TAB; SLIM OVERVIEW; PRINT TITLES WITHOUT A FOOTPRINT. Jeff, 20 Dec (voice):
+//   "a new tab called Intel … things we find like the media kits and what it's telling us … circulation sizes pulled
+//   out specifically … or leaving it at a place where I can edit … intel from conversations … about prices they
+//   charge … a pretty flexible opener that lists these things, possibly categorized"; "the overview … should show the
+//   publisher's name and titles"; "the titles should come up next to Overview"; titles from a screenshot rather than
+//   mining.
+//   · Tabs (by key now): Overview · Print titles · Intel · Footprint · Scenarios · Proposals · Notes · Communication
+//     History.
+//   · OVERVIEW: one card of print titles (name, frequency, circulation, towns, coverage). The publisher details moved
+//     to Intel.
+//   · INTEL: Publisher details (Fill from website, Drive folder) · Print titles table you can edit (circulation,
+//     frequency, towns, notes) · Media kits ("Read media kits": PDFs the website links to are read and proposed into the
+//     table and as intel items) · Intel items (category, what was learned, source; filter by category; add, edit,
+//     delete). Everything you change is gold until Save intel; Cancel puts it back. Stored on the prospect's profile.
+//   · PRINT TITLES works before a footprint is chosen: the import (a screenshot of the titles page, pasted words or a web
+//     address) proposes print titles; coverage rows appear once a footprint is chosen.
 // v1.0.37 (20 Dec 2026): TOWNS FOR EVERY PRINT TITLE. Needs ix-prospect v1.0.17. Jeff, 20 Dec: some titles came back with
 //   their towns and some without; "if we're going to show the cities and towns that they serve, we should try to be
 //   consistent". Fill from website now reads up to 8 of the site's pages, picking first any page whose link names one
@@ -419,7 +435,7 @@
     noGroups: 'No groups yet. Tick zips in Find zips and save them as a group.'
   };
 
-  var S = { el: null, api: null, sub: 'prospects', fpStage: null, faqs: [], fq: null, fqStanding: '', faqMissing: false, fqSugg: null, fqBusy: false, mic: '', pTab: 1, mkSc: '', meta: { vendors: [], audiences: [], preCut: 0.25 }, lists: [], groups: [], rows: {}, scens: [], scGroup: '', scW: {}, scOpen: {}, scNewKeys: [], scSeq: 0, scRen: '', scView: {}, cov: null, mine: null, imp: { open: false, url: '', text: '', imgs: [], busy: false, out: [], note: '', res: null }, pubs: [], openPub: '', openTitle: '', pAdd: false, pEdit: '', tAdd: '', tEdit: '', tg: {}, fv: {},
+  var S = { el: null, api: null, sub: 'prospects', fpStage: null, faqs: [], fq: null, fqStanding: '', faqMissing: false, fqSugg: null, fqBusy: false, mic: '', pTab: 'ov', mkSc: '', iw: null, ifil: '', iedit: '', iadd: false, meta: { vendors: [], audiences: [], preCut: 0.25 }, lists: [], groups: [], rows: {}, scens: [], scGroup: '', scW: {}, scOpen: {}, scNewKeys: [], scSeq: 0, scRen: '', scView: {}, cov: null, mine: null, imp: { open: false, url: '', text: '', imgs: [], busy: false, out: [], note: '', res: null }, pubs: [], openPub: '', openTitle: '', pAdd: false, pEdit: '', tAdd: '', tEdit: '', tg: {}, fv: {},
     openList: '', openGroup: '', gNote: '', gNoteDraft: '', pNote: '', pNoteDraft: '', openTowns: {}, rt: {}, flash: {}, gq: {}, menu: '', sugg: [], loading: false, error: '', note: '', noteBad: false,
     F: { list: '', q: '', page: 0, picked: {}, shown: [], byList: {}, restored: {}, only: false } };
   var IMP = null;
@@ -1045,7 +1061,7 @@
     if (!P.website) { note('Add the website first: ⋯ Edit name and website.', true); return; }
     if (!aiProxyReady()) return;
     var start = /^https?:/i.test(P.website) ? P.website : 'https://' + P.website, host = hostOf(start);
-    S.mine = { pid: P.id, busy: true, step: 'Reading ' + siteLabel(start) + '…', pages: [] }; S.pTab = 1; paintView();
+    S.mine = { pid: P.id, busy: true, step: 'Reading ' + siteLabel(start) + '…', pages: [] }; S.pTab = 'intel'; paintView();
     var pages = [];
     call('/vl/fetch-page', { url: start }).then(function (home) {
       pages.push(home);
@@ -1086,7 +1102,7 @@
       pf.titles = (pf.titles || []).filter(function (t) { return t && t.name; }).slice(0, 60);
       pf.backIssues = (pf.backIssues || []).filter(function (b) { return b && /^https?:/i.test(b.url || ''); }).slice(0, 80);
       pf.source = { url: start, pages: S.mine.pages, at: new Date().toISOString() };
-      if (P.profile && P.profile.driveFolder) pf.driveFolder = P.profile.driveFolder;
+      if (P.profile) ['driveFolder', 'intel', 'titleIntel', 'kits'].forEach(function (k) { if (P.profile[k]) pf[k] = P.profile[k]; });   // v1.0.38: keep what was added by hand
       S.mine.busy = false; S.mine.prop = pf; note('Read ' + S.mine.pages.length + (S.mine.pages.length === 1 ? ' page' : ' pages') + '. Check the details, then Save details.');
     }).catch(function (e) { S.mine = null; note('Could not fill from the website: ' + esc((e && e.message) || e) + '.', true); })
       .then(function () { paintView(); });
@@ -1118,37 +1134,142 @@
     }
     return false;
   }
-  function prospectOverview(P, G) {                                                                  // v1.0.28
-    var sc = G ? S.scens.filter(function (x) { return x.groupId === G.id; }) : [], lines = G ? scenLines(G) : [];
-    var fp = G ? '<div class="qpr-povv"><b>' + fmt(G.actual) + '</b> post-hygiene</div><div class="qpr-povs">' + esc(G.name) + ' · ' + preV(G.avails, G.pre) + ' pre-hygiene</div>'
-               : '<div class="qpr-povs">No footprint chosen yet.</div>';
-    var scs = sc.length ? sc.map(function (x, i) { var tt = scenTotals(lines, x.data || {});
-        return '<div class="qpr-povrow"><span class="qpr-povk">Scenario ' + scLetter(i) + '</span><span class="qpr-povn">' + esc(x.name) + '</span><span class="qpr-povd">' +
-          ((x.data && x.data.newsletters) || []).map(function (n) { return esc(n.name) + ' ' + fmt(tt.by[n.id] ? tt.by[n.id].act : 0); }).join(' · ') + '</span></div>'; }).join('')
-      : '<div class="qpr-povs">No scenarios yet.</div>';
-    var tts = P.titles.length ? P.titles.map(function (T) {
-        var v = '', from = '';
-        if ((T.coverage || []).length && G) { var ct = covTotals(G, T.coverage); from = ct.zips + (ct.zips === 1 ? ' zip' : ' zips'); v = fmt(ct.act) + ' post-hygiene'; }   // v1.0.34
-        else { from = 'no coverage yet'; }
-        return '<div class="qpr-povrow"><span class="qpr-povn">' + esc(T.name) + '</span><span class="qpr-povd">' + esc(from) + (v ? ' · ' + esc(v) : '') + '</span></div>'; }).join('')
-      : '<div class="qpr-povs">No print titles yet.</div>';
-    var nt = P.notes ? '<div class="qpr-povnote">' + esc(P.notes.split('\n').slice(0, 3).join('\n')) + '</div>' : '<div class="qpr-povs">No note yet.</div>';
-    var card = function (h, link, tab, body) { return '<div class="qpr-povc"><div class="qpr-povh"><span>' + h + '</span><a class="qpr-lk" data-ptab="' + tab + '">' + link + '</a></div>' + body + '</div>'; };
-    return pubPanel(P) + '<div class="qpr-pov">' + card('Footprint', 'Footprint', 2, fp) + card('Scenarios', 'Scenarios', 4, scs) +
-      card('Print titles', 'Print titles', 3, tts) + card('Note', P.notes ? 'Notes' : 'Add a note', 6, nt) + '</div>';
+  function prospectOverview(P, G) {                                                                  // v1.0.38: name and print titles only
+    var ti = (P.profile && P.profile.titleIntel) || {};
+    var rows = P.titles.map(function (T) {
+      var x = ti[T.id] || {}, site = siteTitle(P, T), towns = x.towns || (site && site.towns && site.towns.join(', ')) || '', freq = x.frequency || (site && site.frequency) || '';
+      var cov = (T.coverage || []).length && G ? covTotals(G, T.coverage) : null;
+      return '<tr><td class="qpr-b">' + esc(T.name) + '</td><td>' + esc(freq) + '</td><td class="n">' + (x.circulation ? esc(x.circulation) : '<span class="m">—</span>') + '</td><td class="qpr-ovtowns">' + (towns ? esc(towns) : '<span class="m">—</span>') + '</td><td class="n">' + (cov ? fmt(cov.act) + ' <span class="m">· ' + cov.zips + (cov.zips === 1 ? ' zip' : ' zips') + '</span>' : '<span class="m">no coverage yet</span>') + '</td></tr>';
+    }).join('');
+    return '<div class="qpr-ovcard"><div class="qpr-povh"><span>Print titles</span><a class="qpr-lk" data-ptab="pt">Print titles</a></div>' +
+      (P.titles.length ? '<table class="qpr-sct qpr-sclist qpr-ovtbl"><thead><tr><th>Print title</th><th>Frequency</th><th class="n">Circulation</th><th>Towns</th><th class="n">Coverage (post-hygiene)</th></tr></thead><tbody>' + rows + '</tbody></table>'
+        : '<div class="qpr-povs">No print titles yet. Add them on the Print titles tab, from a screenshot of the publisher’s titles page or by typing them.</div>') + '</div>';
+  }
+  function siteTitle(P, T) { var l = (P.profile && P.profile.titles) || []; return titleMatch(T.name, l.map(function (x) { return { name: x.name, towns: x.towns, frequency: x.frequency }; })); }
+  // ── v1.0.38: Intel ───────────────────────────────────────
+  var INTEL_KEYS = ['intel', 'titleIntel', 'kits'];                                                  // only these are edited on Intel; the rest of the profile is the miner's
+  function intelPart(pf) { pf = pf || {}; return { intel: JSON.parse(JSON.stringify(pf.intel || [])), titleIntel: JSON.parse(JSON.stringify(pf.titleIntel || {})), kits: pf.kits ? JSON.parse(JSON.stringify(pf.kits)) : null }; }
+  function intelWork(P) { if (!S.iw || S.iw.pid !== P.id) S.iw = { pid: P.id, prof: intelPart(P.profile) }; return S.iw.prof; }
+  function intelDirty(P) { if (!S.iw || S.iw.pid !== P.id) return false; return JSON.stringify(intelPart(P.profile)) !== JSON.stringify(S.iw.prof); }
+  function vIntel(P) {
+    var W = intelWork(P), saved = P.profile || {}, sti = saved.titleIntel || {}, dirty = intelDirty(P);
+    var h = '<div class="qpr-intelbar"><span class="qpf-lab">What we know about ' + esc(P.name) + ': the website, media kits and what you learn in conversations. Changes are gold until Save intel.</span>' +
+      (dirty ? '<span class="qpr-scact"><button type="button" class="qpf-btn" data-intel-save>Save intel</button><a class="qpr-lk" data-intel-cx>Cancel</a></span>' : '') + '</div>';
+    h += pubPanel(P);
+    // print titles table
+    var fld = function (T, f, ph, wide) { var v = (W.titleIntel[T.id] || {})[f] || '', was = (sti[T.id] || {})[f] || '';
+      return wide ? '<textarea class="qpr-in qpr-ti' + (v !== was ? ' set' : '') + '" rows="1" data-ti="' + esc(T.id) + '|' + f + '" placeholder="' + esc(ph) + '">' + esc(v) + '</textarea>'
+        : '<input class="qpr-in qpr-ti' + (v !== was ? ' set' : '') + '" data-ti="' + esc(T.id) + '|' + f + '" value="' + esc(v) + '" placeholder="' + esc(ph) + '">'; };
+    h += '<div class="qpr-ovcard"><div class="qpr-povh"><span>Print titles</span></div>' + (P.titles.length ? '<table class="qpr-sct qpr-sclist qpr-titbl"><thead><tr><th>Print title</th><th>Circulation</th><th>Frequency</th><th>Towns</th><th>Notes</th></tr></thead><tbody>' +
+      P.titles.map(function (T) { var st = siteTitle(P, T) || {};
+        return '<tr><td class="qpr-b">' + esc(T.name) + '</td><td>' + fld(T, 'circulation', 'e.g. 22,000') + '</td><td>' + fld(T, 'frequency', st.frequency || 'e.g. monthly') + '</td><td>' + fld(T, 'towns', (st.towns || []).join(', ') || 'towns', true) + '</td><td>' + fld(T, 'notes', 'anything else', true) + '</td></tr>'; }).join('') +
+      '</tbody></table>' : '<div class="qpr-povs">No print titles yet.</div>') + '</div>';
+    // media kits
+    var kits = intelKits(P);
+    h += '<div class="qpr-ovcard"><div class="qpr-povh"><span>Media kits</span>' + (kits.length && !S.kitBusy ? '<a class="qpr-lk" data-kits-read>' + ((W.kits || {}).at ? 'Read them again' : 'Read media kits') + '</a>' : '') + '</div>' +
+      (S.kitBusy ? '<div class="qpr-impbusy"><span class="qpr-prog"><i></i></span> ' + esc(S.kitBusy) + '</div>' : '') +
+      (kits.length ? kits.map(function (u) { return '<div class="qpr-kit"><a class="qpr-lk" href="' + esc(u) + '" target="_blank" rel="noopener">' + esc(decodeURIComponent(u.split('/').pop())) + '</a></div>'; }).join('') +
+        ((W.kits || {}).at ? '<div class="qpr-pubsrc">Read ' + esc(String(W.kits.at).slice(0, 10)) + '. What they said is in the table above and in the intel below (source: media kit).</div>' : '<div class="qpr-pubsrc">Read media kits proposes circulation, frequency and towns for each print title, and adds rates, ad sizes and deadlines as intel. Check them, then Save intel.</div>')
+        : '<div class="qpr-povs">No media kits found yet. Fill from website collects the PDFs the site links to.</div>') + '</div>';
+    // intel items
+    var cats = []; W.intel.forEach(function (it) { if (it.cat && cats.indexOf(it.cat) < 0) cats.push(it.cat); });
+    var shown = W.intel.filter(function (it) { return !S.ifil || it.cat === S.ifil; });
+    var savedIds = {}; (saved.intel || []).forEach(function (it) { savedIds[it.id] = JSON.stringify(it); });
+    h += '<div class="qpr-ovcard"><div class="qpr-povh"><span>Intel</span>' + (S.iadd ? '' : '<a class="qpr-lk" data-intel-add>+ Add intel</a>') + '</div>' +
+      (cats.length ? '<div class="qpr-icats"><a class="qpr-icat' + (S.ifil ? '' : ' on') + '" data-ifil="">All (' + W.intel.length + ')</a>' + cats.map(function (c) { var n = W.intel.filter(function (it) { return it.cat === c; }).length; return '<a class="qpr-icat' + (S.ifil === c ? ' on' : '') + '" data-ifil="' + esc(c) + '">' + esc(c) + ' (' + n + ')</a>'; }).join('') + '</div>' : '') +
+      (S.iadd ? intelForm(null, cats) : '') +
+      (shown.length ? shown.map(function (it) {
+        if (S.iedit === it.id) return intelForm(it, cats);
+        var ch = savedIds[it.id] !== JSON.stringify(it);
+        return '<div class="qpr-iitem' + (ch ? ' set' : '') + '"><div class="qpr-iihd">' + (it.cat ? '<span class="qpr-icatp">' + esc(it.cat) + '</span>' : '') + (it.src ? '<span class="m">' + esc(it.src) + '</span>' : '') + (it.at ? '<span class="m">' + esc(String(it.at).slice(0, 10)) + '</span>' : '') +
+          '<span class="qpr-iiact"><a class="qpr-lk" data-iedit="' + esc(it.id) + '">Edit</a><a class="qpr-lk red" data-idel="' + esc(it.id) + '">Delete</a></span></div><div class="qpr-iitx">' + esc(it.text) + '</div></div>';
+      }).join('') : (S.iadd ? '' : '<div class="qpr-povs">Nothing yet. Add what you learn: prices they charge, circulation, who decides, what they think of digital.</div>')) + '</div>';
+    return h;
+  }
+  function intelForm(it, cats) {
+    return '<div class="qpr-iform"><datalist id="qpr-icl">' + ['Prices', 'Rates', 'Circulation', 'Ad sizes', 'Deadlines', 'People', 'Competitors', 'Digital', 'Other'].concat(cats).filter(function (c, i, a) { return a.indexOf(c) === i; }).map(function (c) { return '<option value="' + esc(c) + '">'; }).join('') + '</datalist>' +
+      '<input class="qpr-in" id="qpr-icat" list="qpr-icl" placeholder="Category (optional)" value="' + esc(it ? it.cat || '' : '') + '">' +
+      '<input class="qpr-in" id="qpr-isrc" placeholder="Source, e.g. call with the publisher" value="' + esc(it ? it.src || '' : '') + '">' +
+      '<textarea class="qpr-in" id="qpr-itx" rows="3" placeholder="What you learned">' + esc(it ? it.text : '') + '</textarea>' +
+      '<span class="qpr-ifact"><button type="button" class="qpf-btn" data-iform-ok="' + esc(it ? it.id : '') + '">' + (it ? 'Done' : 'Add') + '</button><a class="qpr-lk" data-iform-cx>Cancel</a></span></div>';
+  }
+  function intelKits(P) {
+    var pf = P.profile || {}, out = [];
+    (pf.backIssues || []).forEach(function (b) { if (/\.pdf(\?|$)/i.test(b.url) && out.indexOf(b.url) < 0) out.push(b.url); });
+    ((pf.source && pf.source.pages) || []).forEach(function (u) { if (/\.pdf(\?|$)/i.test(u) && out.indexOf(u) < 0) out.push(u); });
+    return out.slice(0, 6);
+  }
+  function kitsRead(P) {
+    if (!aiProxyReady()) return;
+    var kits = intelKits(P); if (!kits.length) return;
+    S.kitBusy = 'Reading ' + kits.length + (kits.length === 1 ? ' media kit…' : ' media kits…'); paintView();
+    Promise.all(kits.map(function (u) { return call('/vl/fetch-file', { url: u }).catch(function () { return null; }); })).then(function (files) {
+      files = files.filter(Boolean); if (!files.length) throw new Error('none of the PDFs could be read');
+      S.kitBusy = 'Picking out circulation, rates and towns…'; paintView();
+      var content = files.map(function (f) { return { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: f.base64 }, title: f.url.split('/').pop() }; });
+      content.push({ type: 'text', text: 'These are media kits and flyers from ' + P.name + ' (' + files.map(function (f) { return f.url.split('/').pop(); }).join(', ') + '). Their print titles: ' + P.titles.map(function (T) { return T.name; }).join('; ') + '.\n' +
+        'Pick out, using only what the PDFs say (never guess): for each print title, its circulation (copies or homes, as written), frequency, and the towns it serves; then every other useful fact for selling to this publisher (ad rates and sizes, discounts, deadlines, readership claims, distribution method), each as one short item with a category (Rates, Ad sizes, Deadlines, Circulation, Distribution, Readers, Other) and the file it came from.\n' +
+        'Return JSON only: {"titles":[{"name":"","circulation":"","frequency":"","towns":[]}],"items":[{"cat":"","text":"","file":""}]}' });
+      return fetch(window.TA_CONFIG.anthropicProxy, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: MINE_MODEL, max_tokens: 6000, system: 'You read media kits and answer with JSON only.', messages: [{ role: 'user', content: content }] }) })
+        .then(function (res) { return res.text().then(function (t) { var d; try { d = JSON.parse(t); } catch (e) { throw new Error('the AI did not answer in JSON'); }
+          if (!res.ok) throw new Error((d && d.error && (d.error.message || d.error)) || ('HTTP ' + res.status));
+          var raw = ((d.content || []).filter(function (b) { return b.type === 'text'; })[0] || {}).text || '', a = raw.indexOf('{'), b = raw.lastIndexOf('}'); return JSON.parse(raw.slice(a, b + 1)); }); });
+    }).then(function (j) {
+      var W = intelWork(P), nT = 0, nI = 0, now = new Date().toISOString();
+      (j.titles || []).forEach(function (x) { var T = titleMatch(x.name, P.titles); if (!T) return; var r = W.titleIntel[T.id] = W.titleIntel[T.id] || {};
+        if (x.circulation && !r.circulation) { r.circulation = String(x.circulation).slice(0, 60); nT++; }
+        if (x.frequency && !r.frequency) r.frequency = String(x.frequency).slice(0, 60);
+        if ((x.towns || []).length && !r.towns) r.towns = x.towns.join(', ').slice(0, 1500); });
+      (j.items || []).forEach(function (x) { if (!x || !x.text) return; W.intel.push({ id: 'I' + Date.now().toString(36) + (nI++), cat: String(x.cat || 'Other').slice(0, 40), text: String(x.text).slice(0, 2000), src: 'Media kit' + (x.file ? ': ' + String(x.file).slice(0, 80) : ''), at: now }); });
+      W.kits = { at: now, files: kits };
+      note('Read the media kits: ' + nI + (nI === 1 ? ' item' : ' items') + (nT ? ', circulation for ' + nT + (nT === 1 ? ' title' : ' titles') : '') + '. Check them, then Save intel.');
+    }).catch(function (e) { note('Could not read the media kits: ' + esc((e && e.message) || e) + '.', true); })
+      .then(function () { S.kitBusy = ''; paintView(); });
+  }
+  function intelClick(t) {
+    var P = pubById(S.openPub); if (!P || S.pTab !== 'intel') return false;
+    if (t.closest('[data-kits-read]')) { kitsRead(P); return true; }
+    var fl = t.closest('[data-ifil]'); if (fl) { S.ifil = fl.getAttribute('data-ifil'); paintView(); return true; }
+    if (t.closest('[data-intel-add]')) { S.iadd = true; S.iedit = ''; paintView(); focusSoon('qpr-itx'); return true; }
+    var ie = t.closest('[data-iedit]'); if (ie) { S.iedit = ie.getAttribute('data-iedit'); S.iadd = false; paintView(); focusSoon('qpr-itx'); return true; }
+    if (t.closest('[data-iform-cx]')) { S.iadd = false; S.iedit = ''; paintView(); return true; }
+    var ok = t.closest('[data-iform-ok]'); if (ok) {
+      var tx = ($('qpr-itx').value || '').trim(); if (!tx) { $('qpr-itx').focus(); return true; }
+      var W = intelWork(P), id = ok.getAttribute('data-iform-ok'), rec = { cat: ($('qpr-icat').value || '').trim().slice(0, 40), src: ($('qpr-isrc').value || '').trim().slice(0, 120), text: tx.slice(0, 2000) };
+      if (id) W.intel.forEach(function (it) { if (it.id === id) { it.cat = rec.cat; it.src = rec.src; it.text = rec.text; } });
+      else W.intel.unshift({ id: 'I' + Date.now().toString(36), cat: rec.cat, src: rec.src, text: rec.text, at: new Date().toISOString() });
+      S.iadd = false; S.iedit = ''; paintView(); return true;
+    }
+    var dl = t.closest('[data-idel]'); if (dl) {
+      if (!dl.hasAttribute('data-sure')) { dl.setAttribute('data-sure', '1'); dl.textContent = 'Click again to delete'; return true; }
+      var W2 = intelWork(P), did = dl.getAttribute('data-idel'); W2.intel = W2.intel.filter(function (it) { return it.id !== did; }); paintView(); return true;
+    }
+    if (t.closest('[data-intel-cx]')) { S.iw = null; S.iadd = false; S.iedit = ''; note('Intel changes put back.'); paintView(); return true; }
+    var sv = t.closest('[data-intel-save]'); if (sv) {
+      var W3 = intelWork(P); Object.keys(W3.titleIntel).forEach(function (k) { var r = W3.titleIntel[k]; Object.keys(r).forEach(function (f) { if (!r[f]) delete r[f]; }); if (!Object.keys(r).length) delete W3.titleIntel[k]; });
+      sv.disabled = true; sv.textContent = 'Saving…';
+      var full = JSON.parse(JSON.stringify(P.profile || {})); INTEL_KEYS.forEach(function (k) { if (W3[k] && (k !== 'kits' || W3.kits)) full[k] = W3[k]; else delete full[k]; });   // merge onto the latest profile
+      call('/vl/prospects/publishers/' + P.id + '/profile', { profile: full }).then(function (j) { P.profile = j.profile; S.iw = null; note('Intel saved.'); paintView(); })
+        .catch(function (e) { sv.disabled = false; sv.textContent = 'Save intel'; note('Not saved: ' + esc((e && e.message) || e) + '.', true); });
+      return true;
+    }
+    return false;
   }
   function vProspect(P) {                                                                             // v1.0.16
     var G = fpGroup(P), staged = S.fpStage !== null, sel = staged ? S.fpStage : (P.footprintId || '');
     var gopts = '<option value="">' + (sel ? 'No footprint' : 'Choose a group') + '</option>' + S.groups.map(function (g) { return '<option value="' + esc(g.id) + '"' + (g.id === sel ? ' selected' : '') + '>' + esc(g.name) + ' · ' + fmt(g.actual) + ' post-hygiene</option>'; }).join('');
     var html = prospectHead(P, G);                                                                    // v1.0.22
-    var PT = ['Overview', 'Footprint', 'Print titles', 'Scenarios', 'Proposals', 'Notes', 'Communication History'];   // v1.0.34
-    html += '<div class="qpf-tabs qpr-ptabs" role="tablist">' + PT.map(function (nm, i) {
-      return '<button type="button" class="qpf-tab' + (S.pTab === i + 1 ? ' on' : '') + '" data-ptab="' + (i + 1) + '">' + nm + (i === 2 && covDirty(P) ? ' ·' : '') + '</button>'; }).join('') + '</div>';
-    if (S.pTab === 1) return html + prospectOverview(P, G) + '</div>';
-    if (S.pTab === 5) return html + '<div class="qpr-scmsg">Proposals is not built yet.</div></div>';
-    if (S.pTab === 6) return html + pubNoteBlock(P) + '</div>';
-    if (S.pTab === 7) return html + '<div class="qpr-scmsg">Communication History is not built yet.</div></div>';
-    if (S.pTab === 2) {
+    var PT = [['ov', 'Overview'], ['pt', 'Print titles'], ['intel', 'Intel'], ['fp', 'Footprint'], ['sc', 'Scenarios'], ['prop', 'Proposals'], ['notes', 'Notes'], ['comm', 'Communication History']];   // v1.0.38
+    html += '<div class="qpf-tabs qpr-ptabs" role="tablist">' + PT.map(function (x) {
+      var dot = (x[0] === 'pt' && covDirty(P)) || (x[0] === 'intel' && intelDirty(P));
+      return '<button type="button" class="qpf-tab' + (S.pTab === x[0] ? ' on' : '') + '" data-ptab="' + x[0] + '">' + x[1] + (dot ? ' ·' : '') + '</button>'; }).join('') + '</div>';
+    if (S.pTab === 'ov') return html + prospectOverview(P, G) + '</div>';
+    if (S.pTab === 'intel') return html + vIntel(P) + '</div>';
+    if (S.pTab === 'prop') return html + '<div class="qpr-scmsg">Proposals is not built yet.</div></div>';
+    if (S.pTab === 'notes') return html + pubNoteBlock(P) + '</div>';
+    if (S.pTab === 'comm') return html + '<div class="qpr-scmsg">Communication History is not built yet.</div></div>';
+    if (S.pTab === 'pt') return html + vPrintTitles(P, staged ? null : G) + '</div>';
+    if (S.pTab === 'fp') {
       html += '<div class="qpr-step1"><span class="qpr-step1t">Footprint</span><select class="qpr-sel' + (staged ? ' set' : '') + '" id="qpr-fp">' + gopts + '</select>' +
         (staged ? '<button type="button" class="qpf-btn" data-fp-save>Save</button><a class="qpr-lk" data-fp-cx>Cancel</a>'
                 : '<span class="qpf-lab">' + (G ? '<b>' + fmt(G.actual) + '</b> post-hygiene · ' + preV(G.avails, G.pre) + ' pre-hygiene · <a class="qpr-lk" data-gotogroup="' + esc(G.id) + '">Change zips in Groups</a>' : (S.groups.length ? 'Pick the group that holds this publisher’s zips, then Save.' : 'No groups yet: build one in <a class="qpr-lk" data-sub="find">Find zips</a>.')) + '</span>') + '</div>';
@@ -1156,7 +1277,6 @@
       return html + '</div>';
     }
     if (!G || staged) return html + '<div class="qpr-scmsg">' + (staged ? 'Save the footprint first (Footprint tab).' : 'Choose a footprint first: Footprint tab.') + '</div></div>';
-    if (S.pTab === 3) return html + vPrintTitles(P, G) + '</div>';
     return html + scenSection(G) + '</div>';
   }
   function pcall(path, body, done) {
@@ -1164,12 +1284,12 @@
   }
   function focusSoon(id) { setTimeout(function () { var i = $(id); if (i) i.focus(); }, 0); }
   function prospectsClick(t) {
-    var pt = t.closest('[data-ptab]'); if (pt) { S.pTab = +pt.getAttribute('data-ptab'); S.note = ''; paintView(); paintStatus(); return true; }   // v1.0.27
+    var pt = t.closest('[data-ptab]'); if (pt) { S.pTab = pt.getAttribute('data-ptab'); S.note = ''; paintView(); paintStatus(); return true; }   // v1.0.27
     if (t.closest('[data-pmake]')) { S.menu = ''; note('Create publisher record is not built yet: what it creates is still to be settled.'); paintView(); return true; }   // v1.0.25
     var pn = t.closest('[data-pnote]'); if (pn) {                                                       // v1.0.21
       var pnid = pn.getAttribute('data-pnote'), Pn = pubById(pnid); if (!Pn) return true;
       if (S.openPub !== pnid) { S.openPub = pnid; S.fpStage = null; S.scOpen = {}; }
-      S.menu = ''; S.pTab = 6; S.pNote = pnid; S.pNoteDraft = Pn.notes || ''; paintView();
+      S.menu = ''; S.pTab = 'notes'; S.pNote = pnid; S.pNoteDraft = Pn.notes || ''; paintView();
       setTimeout(function () { var ta = $('qpr-pnote'); if (ta) { ta.focus(); ta.selectionStart = ta.selectionEnd = ta.value.length; } }, 0); return true;
     }
     if (t.closest('[data-pnote-cx]')) { S.pNote = ''; S.pNoteDraft = ''; paintView(); return true; }
@@ -1277,7 +1397,7 @@
     var dt = t.closest('[data-del-title]'); if (dt) { confirmIn(dt, 'Remove this print title? Its group stays.', 'data-del-title-go', dt.getAttribute('data-del-title')); return true; }
     if (t.closest('.qpr-form,select,input')) return true;
     var trw = t.closest('tr[data-title]'); if (trw) { var otid = trw.getAttribute('data-title'); S.openTitle = S.openTitle === otid ? '' : otid; paintView(); return true; }
-    var pr = t.closest('tr[data-pub]'); if (pr && !S.pEdit) { S.pTab = 1; S.note = ''; S.openPub = pr.getAttribute('data-pub'); S.fpStage = null; S.scOpen = {}; paintView(); window.scrollTo && window.scrollTo(0, 0); return true; }
+    var pr = t.closest('tr[data-pub]'); if (pr && !S.pEdit) { S.pTab = 'ov'; S.iw = null; S.note = ''; S.openPub = pr.getAttribute('data-pub'); S.fpStage = null; S.scOpen = {}; paintView(); window.scrollTo && window.scrollTo(0, 0); return true; }
     return false;
   }
 
@@ -1440,7 +1560,7 @@
       var by = {}; I.out.forEach(function (o) { var t = String(o.title || 'Unnamed'); (by[t] = by[t] || []).push(String(o.town || '')); });
       h += '<div class="qpr-impout"><b>Not in the footprint (' + I.out.length + (I.out.length === 1 ? ' town' : ' towns') + '):</b> ' +
         Object.keys(by).map(function (t) { return '<span class="qpr-impot"><i>' + esc(t) + ':</i> ' + by[t].map(esc).join(', ') + '</span>'; }).join(' ') +
-        ' <a class="qpr-lk" data-gotogroup="' + esc(G.id) + '">Add their zips in Groups</a></div>';
+        (G ? ' <a class="qpr-lk" data-gotogroup="' + esc(G.id) + '">Add their zips in Groups</a>' : '') + '</div>';
     }
     return h + '</div>';
   }
@@ -1460,7 +1580,7 @@
     var I = S.imp, url = I.url.trim(), text = I.text.trim();
     if (!url && !text && !I.imgs.length) { note('Give a web address, paste the words, or add a picture first.', true); return; }
     if (!aiProxyReady()) return;
-    var lines = scenLines(G), srcName = url ? (function () { try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return 'web page'; } })() : (I.imgs.length ? (I.imgs.length === 1 ? 'picture' : I.imgs.length + ' pictures') : 'pasted words');
+    var lines = G ? scenLines(G) : [], srcName = url ? (function () { try { return new URL(url).hostname.replace(/^www\./, ''); } catch (e) { return 'web page'; } })() : (I.imgs.length ? (I.imgs.length === 1 ? 'picture' : I.imgs.length + ' pictures') : 'pasted words');
     I.busy = true; paintView();
     (url ? call('/vl/fetch-page', { url: url }) : Promise.resolve(null)).then(function (page) {
       var content = I.imgs.map(function (im) { return { type: 'image', source: { type: 'base64', media_type: im.mime, data: im.base64 } }; });
@@ -1522,7 +1642,7 @@
     var G = T.groupId && groupById(T.groupId); return G ? scenLines(G).map(function (L) { return L.key; }) : [];
   }
   function vPrintTitles(P, G) {
-    var C = covWork(P), list = covList(P), lines = scenLines(G), dirty = covDirty(P), byId = {};
+    var C = covWork(P), list = covList(P), lines = G ? scenLines(G) : [], dirty = covDirty(P), byId = {};   // v1.0.38: G may be null
     list.forEach(function (t) { byId[t.id] = t; });
     var h = impBand(G, 'cov');
     var copyable = P.titles.filter(function (T) { return !(T.coverage || []).length && !(C.map[T.id] || []).length && covFromSource(T).length; });
@@ -1538,7 +1658,7 @@
         '<td class="qpr-asgc' + (ch ? ' ch' : '') + '"><button type="button" class="qpr-asg" data-covasg="' + esc(L.key) + '" aria-label="Print titles for ' + esc(L.t) + '">' + pills + '<i class="car"></i></button></td></tr>';
     }).join('');
     var chips = list.map(function (t) {
-      var tt = covTotals(G, C.map[t.id]), ch = t.isNew || (C.map[t.id] || []).slice().sort().join(',') !== ((t.saved && t.saved.coverage) || []).slice().sort().join(',');
+      var tt = G ? covTotals(G, C.map[t.id]) : { act: 0, zips: 0 }, ch = t.isNew || (C.map[t.id] || []).slice().sort().join(',') !== ((t.saved && t.saved.coverage) || []).slice().sort().join(',');
       var ctl = S.tEdit === t.id
         ? '<input class="qpr-in qpr-fin qpr-covren" id="qpr-tename" value="' + esc(t.name) + '"><span class="qpr-covrenact"><button type="button" class="qpf-btn" data-covren-save="' + esc(t.id) + '">Save</button><a class="qpr-lk" data-te-cx>Cancel</a></span>'
         : '<button type="button" class="qpr-nlhead' + (ch ? ' set' : '') + '" data-covt="' + esc(t.id) + '"><span class="t">' + esc(t.name) + '</span><i class="car"></i></button>';
@@ -1549,8 +1669,9 @@
       (dirty ? '<span class="qpr-scact"><button type="button" class="qpf-btn" data-cov-save>Save coverage</button><a class="qpr-lk" data-cov-cx>Discard changes</a></span>' : '') + '</div>' +
       '<div class="qpr-nlchips">' + chips + '</div>' +
       (shared ? '<div class="qpr-scvbar"><span class="qpr-shnote"><i></i>' + shared + (shared === 1 ? ' line is' : ' lines are') + ' covered by more than one print title.</span></div>' : '') +
-      '<div class="qpr-scwrap"><table class="qpr-sct qpr-sclist"><thead><tr><th class="qpr-sct-town">Town</th><th class="qpr-sct-zip">Zip · routes</th><th class="n qpr-sct-av">Post-hygiene</th><th class="qpr-sct-asg">Print titles</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-      '<div class="qpr-scnone">' + (none ? '<b>' + none + '</b> ' + (none === 1 ? 'line is' : 'lines are') + ' in no print title. ' : 'Every line is in a print title. ') + 'Footprint total ' + fmt(G.actual) + ' post-hygiene.</div></div>';
+      (G ? '<div class="qpr-scwrap"><table class="qpr-sct qpr-sclist"><thead><tr><th class="qpr-sct-town">Town</th><th class="qpr-sct-zip">Zip · routes</th><th class="n qpr-sct-av">Post-hygiene</th><th class="qpr-sct-asg">Print titles</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<div class="qpr-scnone">' + (none ? '<b>' + none + '</b> ' + (none === 1 ? 'line is' : 'lines are') + ' in no print title. ' : 'Every line is in a print title. ') + 'Footprint total ' + fmt(G.actual) + ' post-hygiene.</div>'
+        : '<div class="qpr-scnone">Choose a footprint (Footprint tab) to tick which zips each print title covers.</div>') + '</div>';
     return h;
   }
   function openCovMenu(btn, kind) {                                                                   // kind 'asg' (a line) or 't' (a title)
@@ -1665,7 +1786,7 @@
     if (t.closest('[data-impcx]')) { S.imp.open = false; S.imp.imgs = []; S.imp.url = ''; S.imp.text = ''; paintView(); return true; }
     if (t.closest('[data-impclr]')) { S.imp.res = null; S.imp.out = []; S.imp.note = ''; paintView(); return true; }
     var ix = t.closest('[data-impx]'); if (ix) { S.imp.imgs.splice(+ix.getAttribute('data-impx'), 1); paintView(); return true; }
-    if (t.closest('[data-imprun]')) { var IG = fpGroup(pubById(S.openPub)); if (IG) impRun(IG); return true; }   // v1.0.34: the prospect's footprint
+    if (t.closest('[data-imprun]')) { impRun(fpGroup(pubById(S.openPub))); return true; }   // v1.0.38: a footprint is optional   // v1.0.34: the prospect's footprint
     var ns = t.closest('[data-nlset]'); if (ns) {                                                    // v1.0.31
       var mm = ns.closest('.qpr-nlmenu'), wk = scWork(mm.getAttribute('data-sc')), nid = mm.getAttribute('data-nl'), val = ns.getAttribute('data-nlset');
       closeNlMenus(); if (wk) wk.data.newsletters.forEach(function (n) { if (n.id === nid) n.name = val; }); paintView(); return true;
@@ -1948,7 +2069,7 @@
     var sg = t.closest('[data-sg]'); if (sg) { addFromSugg(+sg.getAttribute('data-sg')); return; }
     var gm = t.closest('[data-grm]'); if (gm) { removePick(gm); return; }
     if (S.menu && !t.closest('.qpr-menu')) { S.menu = ''; paintView(); return; }
-    if (S.sub === 'prospects' && S.openPub && (mineClick(t) || covClick(t) || scenariosClick(t))) return;   // v1.0.35: miner   // v1.0.34: coverage first                              // v1.0.16
+    if (S.sub === 'prospects' && S.openPub && (mineClick(t) || intelClick(t) || covClick(t) || scenariosClick(t))) return;   // v1.0.35: miner   // v1.0.34: coverage first                              // v1.0.16
     if (S.sub === 'faqs' && faqsClick(t)) return;                                                     // v1.0.26
     if (S.sub === 'prospects' && prospectsClick(t)) return;
     var dg = t.closest('[data-del-group]'); if (dg) { delGroup(dg); return; }
@@ -2013,6 +2134,13 @@
     if (e.target.id === 'qpr-gnote') {                                                                 // v1.0.19
       S.gNoteDraft = e.target.value; var Gx = groupById(S.gNote);
       e.target.classList.toggle('set', !Gx || S.gNoteDraft !== (Gx.note || '')); return;
+    }
+    var tiA = e.target.getAttribute && e.target.getAttribute('data-ti'); if (tiA) {                    // v1.0.38: Intel print-title fields
+      var Pi = pubById(S.openPub); if (!Pi) return; var Wi = intelWork(Pi), pr = tiA.split('|'), r = Wi.titleIntel[pr[0]] = Wi.titleIntel[pr[0]] || {};
+      r[pr[1]] = e.target.value.slice(0, pr[1] === 'towns' || pr[1] === 'notes' ? 1500 : 60);
+      var was = (((Pi.profile || {}).titleIntel || {})[pr[0]] || {})[pr[1]] || ''; e.target.classList.toggle('set', r[pr[1]] !== was);
+      var bar = S.el.querySelector('.qpr-intelbar'); if (bar && !bar.querySelector('[data-intel-save]') && intelDirty(Pi)) bar.insertAdjacentHTML('beforeend', '<span class="qpr-scact"><button type="button" class="qpf-btn" data-intel-save>Save intel</button><a class="qpr-lk" data-intel-cx>Cancel</a></span>');
+      return;
     }
     if (e.target.id === 'qpr-impurl') { S.imp.url = e.target.value; e.target.classList.toggle('set', !!e.target.value.trim()); return; }   // v1.0.32
     if (e.target.id === 'qpr-imptxt') { S.imp.text = e.target.value; e.target.classList.toggle('set', !!e.target.value.trim()); return; }
