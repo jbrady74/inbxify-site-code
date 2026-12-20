@@ -1,4 +1,10 @@
-// quill-prospecting-v1.0.38.js
+// quill-prospecting-v1.0.39.js
+// v1.0.39 (20 Dec 2026): THE GOLD SAVE RAIL ON INTEL AND PRINT COVERAGE; PUBLISHER DETAILS BACK ON OVERVIEW.
+//   Jeff, 20 Dec: "bring the publisher information back from Intel and put it back on the overview as the first set of
+//   tiles"; and the Intel page must use our consistent save method: "the gold bar to appear, not to be fixed, but to
+//   appear when we have dirty cells". Intel and Print coverage now use ix-save-rail (the house gold bar, fixed to the
+//   bottom of the window) and it is drawn only while something is changed; the Save/Cancel buttons inside the pages are
+//   gone. Typing that makes the page clean again takes the rail away.
 // v1.0.38 (20 Dec 2026): INTEL TAB; SLIM OVERVIEW; PRINT TITLES WITHOUT A FOOTPRINT. Jeff, 20 Dec (voice):
 //   "a new tab called Intel … things we find like the media kits and what it's telling us … circulation sizes pulled
 //   out specifically … or leaving it at a place where I can edit … intel from conversations … about prices they
@@ -1061,7 +1067,7 @@
     if (!P.website) { note('Add the website first: ⋯ Edit name and website.', true); return; }
     if (!aiProxyReady()) return;
     var start = /^https?:/i.test(P.website) ? P.website : 'https://' + P.website, host = hostOf(start);
-    S.mine = { pid: P.id, busy: true, step: 'Reading ' + siteLabel(start) + '…', pages: [] }; S.pTab = 'intel'; paintView();
+    S.mine = { pid: P.id, busy: true, step: 'Reading ' + siteLabel(start) + '…', pages: [] }; S.pTab = 'ov'; paintView();
     var pages = [];
     call('/vl/fetch-page', { url: start }).then(function (home) {
       pages.push(home);
@@ -1141,7 +1147,7 @@
       var cov = (T.coverage || []).length && G ? covTotals(G, T.coverage) : null;
       return '<tr><td class="qpr-b">' + esc(T.name) + '</td><td>' + esc(freq) + '</td><td class="n">' + (x.circulation ? esc(x.circulation) : '<span class="m">—</span>') + '</td><td class="qpr-ovtowns">' + (towns ? esc(towns) : '<span class="m">—</span>') + '</td><td class="n">' + (cov ? fmt(cov.act) + ' <span class="m">· ' + cov.zips + (cov.zips === 1 ? ' zip' : ' zips') + '</span>' : '<span class="m">no coverage yet</span>') + '</td></tr>';
     }).join('');
-    return '<div class="qpr-ovcard"><div class="qpr-povh"><span>Print titles</span><a class="qpr-lk" data-ptab="pt">Print titles</a></div>' +
+    return pubPanel(P) + '<div class="qpr-ovcard"><div class="qpr-povh"><span>Print titles</span><a class="qpr-lk" data-ptab="pt">Print titles</a></div>' +   // v1.0.39: publisher details first
       (P.titles.length ? '<table class="qpr-sct qpr-sclist qpr-ovtbl"><thead><tr><th>Print title</th><th>Frequency</th><th class="n">Circulation</th><th>Towns</th><th class="n">Coverage (post-hygiene)</th></tr></thead><tbody>' + rows + '</tbody></table>'
         : '<div class="qpr-povs">No print titles yet. Add them on the Print titles tab, from a screenshot of the publisher’s titles page or by typing them.</div>') + '</div>';
   }
@@ -1150,12 +1156,12 @@
   var INTEL_KEYS = ['intel', 'titleIntel', 'kits'];                                                  // only these are edited on Intel; the rest of the profile is the miner's
   function intelPart(pf) { pf = pf || {}; return { intel: JSON.parse(JSON.stringify(pf.intel || [])), titleIntel: JSON.parse(JSON.stringify(pf.titleIntel || {})), kits: pf.kits ? JSON.parse(JSON.stringify(pf.kits)) : null }; }
   function intelWork(P) { if (!S.iw || S.iw.pid !== P.id) S.iw = { pid: P.id, prof: intelPart(P.profile) }; return S.iw.prof; }
-  function intelDirty(P) { if (!S.iw || S.iw.pid !== P.id) return false; return JSON.stringify(intelPart(P.profile)) !== JSON.stringify(S.iw.prof); }
+  function normTI(ti) { var o = {}; Object.keys(ti || {}).sort().forEach(function (k) { var r = {}; Object.keys(ti[k] || {}).sort().forEach(function (f) { if (ti[k][f]) r[f] = ti[k][f]; }); if (Object.keys(r).length) o[k] = r; }); return o; }   // v1.0.39: empty fields do not count
+  function intelSig(x) { return JSON.stringify({ intel: x.intel || [], titleIntel: normTI(x.titleIntel), kits: x.kits || null }); }
+  function intelDirty(P) { if (!S.iw || S.iw.pid !== P.id) return false; return intelSig(intelPart(P.profile)) !== intelSig(S.iw.prof); }
   function vIntel(P) {
     var W = intelWork(P), saved = P.profile || {}, sti = saved.titleIntel || {}, dirty = intelDirty(P);
-    var h = '<div class="qpr-intelbar"><span class="qpf-lab">What we know about ' + esc(P.name) + ': the website, media kits and what you learn in conversations. Changes are gold until Save intel.</span>' +
-      (dirty ? '<span class="qpr-scact"><button type="button" class="qpf-btn" data-intel-save>Save intel</button><a class="qpr-lk" data-intel-cx>Cancel</a></span>' : '') + '</div>';
-    h += pubPanel(P);
+    var h = '<div class="qpr-intelbar"><span class="qpf-lab">What we know about ' + esc(P.name) + ': media kits, circulation and what you learn in conversations. The publisher’s details are on Overview.</span></div>';
     // print titles table
     var fld = function (T, f, ph, wide) { var v = (W.titleIntel[T.id] || {})[f] || '', was = (sti[T.id] || {})[f] || '';
       return wide ? '<textarea class="qpr-in qpr-ti' + (v !== was ? ' set' : '') + '" rows="1" data-ti="' + esc(T.id) + '|' + f + '" placeholder="' + esc(ph) + '">' + esc(v) + '</textarea>'
@@ -1184,8 +1190,19 @@
         return '<div class="qpr-iitem' + (ch ? ' set' : '') + '"><div class="qpr-iihd">' + (it.cat ? '<span class="qpr-icatp">' + esc(it.cat) + '</span>' : '') + (it.src ? '<span class="m">' + esc(it.src) + '</span>' : '') + (it.at ? '<span class="m">' + esc(String(it.at).slice(0, 10)) + '</span>' : '') +
           '<span class="qpr-iiact"><a class="qpr-lk" data-iedit="' + esc(it.id) + '">Edit</a><a class="qpr-lk red" data-idel="' + esc(it.id) + '">Delete</a></span></div><div class="qpr-iitx">' + esc(it.text) + '</div></div>';
       }).join('') : (S.iadd ? '' : '<div class="qpr-povs">Nothing yet. Add what you learn: prices they charge, circulation, who decides, what they think of digital.</div>')) + '</div>';
-    return h;
+    return h + '<div class="qpr-railslot" id="qpr-irail">' + (dirty ? intelRail(P) : '') + '</div>';
   }
+  function intelRail(P) {                                                                             // v1.0.39: the house gold rail, only while changed
+    if (!window.IxSaveRail) return '';
+    var W = intelWork(P), base = intelPart(P.profile), nT = 0, nI = 0;
+    var nw = normTI(W.titleIntel), nb = normTI(base.titleIntel); Object.keys(nw).concat(Object.keys(nb)).filter(function (k, i, a) { return a.indexOf(k) === i; }).forEach(function (k) { if (JSON.stringify(nw[k] || {}) !== JSON.stringify(nb[k] || {})) nT++; });
+    var was = {}; base.intel.forEach(function (it) { was[it.id] = JSON.stringify(it); });
+    W.intel.forEach(function (it) { if (was[it.id] !== JSON.stringify(it)) nI++; }); nI += base.intel.filter(function (it) { return !W.intel.some(function (x) { return x.id === it.id; }); }).length;
+    var bits = []; if (nT) bits.push(nT + (nT === 1 ? ' print title' : ' print titles')); if (nI) bits.push(nI + (nI === 1 ? ' intel item' : ' intel items'));
+    return window.IxSaveRail.html({ key: 'intel', attr: 'data-irail', note: 'Save keeps the changes to ' + (bits.join(' and ') || 'the intel') + ' for ' + esc(P.name) + '.',
+      cancel: { label: 'Cancel changes', act: 'cancel' }, save: { label: 'Save intel', act: 'save' } });
+  }
+  function paintIntelRail(P) { var slot = $('qpr-irail'); if (slot) slot.innerHTML = intelDirty(P) ? intelRail(P) : ''; }
   function intelForm(it, cats) {
     return '<div class="qpr-iform"><datalist id="qpr-icl">' + ['Prices', 'Rates', 'Circulation', 'Ad sizes', 'Deadlines', 'People', 'Competitors', 'Digital', 'Other'].concat(cats).filter(function (c, i, a) { return a.indexOf(c) === i; }).map(function (c) { return '<option value="' + esc(c) + '">'; }).join('') + '</datalist>' +
       '<input class="qpr-in" id="qpr-icat" list="qpr-icl" placeholder="Category (optional)" value="' + esc(it ? it.cat || '' : '') + '">' +
@@ -1244,8 +1261,15 @@
       if (!dl.hasAttribute('data-sure')) { dl.setAttribute('data-sure', '1'); dl.textContent = 'Click again to delete'; return true; }
       var W2 = intelWork(P), did = dl.getAttribute('data-idel'); W2.intel = W2.intel.filter(function (it) { return it.id !== did; }); paintView(); return true;
     }
+    var ir = t.closest('[data-irail]'), irA = ir && ir.getAttribute('data-irail');                   // v1.0.39: rail buttons
+    if (irA === 'cancel') { S.iw = null; S.iadd = false; S.iedit = ''; note('Intel changes put back.'); paintView(); return true; }
+    if (irA === 'save') return intelSave(P, ir);
     if (t.closest('[data-intel-cx]')) { S.iw = null; S.iadd = false; S.iedit = ''; note('Intel changes put back.'); paintView(); return true; }
-    var sv = t.closest('[data-intel-save]'); if (sv) {
+    var sv = t.closest('[data-intel-save]'); if (sv) return intelSave(P, sv);
+    return false;
+  }
+  function intelSave(P, sv) {
+    {
       var W3 = intelWork(P); Object.keys(W3.titleIntel).forEach(function (k) { var r = W3.titleIntel[k]; Object.keys(r).forEach(function (f) { if (!r[f]) delete r[f]; }); if (!Object.keys(r).length) delete W3.titleIntel[k]; });
       sv.disabled = true; sv.textContent = 'Saving…';
       var full = JSON.parse(JSON.stringify(P.profile || {})); INTEL_KEYS.forEach(function (k) { if (W3[k] && (k !== 'kits' || W3.kits)) full[k] = W3[k]; else delete full[k]; });   // merge onto the latest profile
@@ -1253,7 +1277,6 @@
         .catch(function (e) { sv.disabled = false; sv.textContent = 'Save intel'; note('Not saved: ' + esc((e && e.message) || e) + '.', true); });
       return true;
     }
-    return false;
   }
   function vProspect(P) {                                                                             // v1.0.16
     var G = fpGroup(P), staged = S.fpStage !== null, sel = staged ? S.fpStage : (P.footprintId || '');
@@ -1666,12 +1689,14 @@
     }).join('') + '<div class="qpr-nlchip add">' + (S.covAdd ? '<input class="qpr-in qpr-covren" id="qpr-covnew" placeholder="Print title name"><span class="qpr-covrenact"><button type="button" class="qpf-btn" data-covadd-go>Add</button><a class="qpr-lk" data-covadd-cx>Cancel</a></span>'
       : '<button type="button" class="qpf-btn ghost" data-covadd>+ Add print title</button>') + '</div>';
     h += '<div class="qpr-scc op' + (dirty ? ' dirty' : '') + '"><div class="qpr-covh"><span class="qpr-covht">Print coverage</span><span class="qpf-lab">Which footprint zips each of ' + esc(P.name) + '’s print magazines covers today. A zip can be in several (amber); settle those by routes later.</span>' +
-      (dirty ? '<span class="qpr-scact"><button type="button" class="qpf-btn" data-cov-save>Save coverage</button><a class="qpr-lk" data-cov-cx>Discard changes</a></span>' : '') + '</div>' +
+      '</div>' +
       '<div class="qpr-nlchips">' + chips + '</div>' +
       (shared ? '<div class="qpr-scvbar"><span class="qpr-shnote"><i></i>' + shared + (shared === 1 ? ' line is' : ' lines are') + ' covered by more than one print title.</span></div>' : '') +
       (G ? '<div class="qpr-scwrap"><table class="qpr-sct qpr-sclist"><thead><tr><th class="qpr-sct-town">Town</th><th class="qpr-sct-zip">Zip · routes</th><th class="n qpr-sct-av">Post-hygiene</th><th class="qpr-sct-asg">Print titles</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
       '<div class="qpr-scnone">' + (none ? '<b>' + none + '</b> ' + (none === 1 ? 'line is' : 'lines are') + ' in no print title. ' : 'Every line is in a print title. ') + 'Footprint total ' + fmt(G.actual) + ' post-hygiene.</div>'
-        : '<div class="qpr-scnone">Choose a footprint (Footprint tab) to tick which zips each print title covers.</div>') + '</div>';
+        : '<div class="qpr-scnone">Choose a footprint (Footprint tab) to tick which zips each print title covers.</div>') + '</div>' +
+      (dirty && window.IxSaveRail ? window.IxSaveRail.html({ key: 'cov', attr: 'data-crail', note: 'Save keeps the print titles and the zips each covers.',   // v1.0.39: the gold rail, only while changed
+        cancel: { label: 'Cancel changes', act: 'cancel' }, save: { label: 'Save coverage', act: 'save' } }) : '');
     return h;
   }
   function openCovMenu(btn, kind) {                                                                   // kind 'asg' (a line) or 't' (a title)
@@ -1719,12 +1744,14 @@
       var nn = ($('qpr-covnew').value || '').trim(); if (!nn) { $('qpr-covnew').focus(); return true; }
       var C2 = covWork(P), nid = 'new' + (++S.scSeq); C2.newT.push({ id: nid, name: nn.slice(0, 120) }); C2.map[nid] = []; S.covAdd = false; paintView(); return true;
     }
+    var cr0 = t.closest('[data-crail]'), crA = cr0 && cr0.getAttribute('data-crail');               // v1.0.39: rail buttons
+    if (crA === 'cancel') { S.cov = null; note('Coverage changes put back.'); paintView(); return true; }
     if (t.closest('[data-cov-cx]')) { S.cov = null; note('Coverage changes discarded.'); paintView(); return true; }
     if (t.closest('[data-covcopy]')) {
       var C3 = covWork(P); P.titles.forEach(function (T) { if (!(T.coverage || []).length && !(C3.map[T.id] || []).length) C3.map[T.id] = covFromSource(T); });
       note('Copied. Check them, then Save coverage.'); paintView(); return true;
     }
-    var sv = t.closest('[data-cov-save]'); if (sv) {
+    var sv = crA === 'save' ? cr0 : t.closest('[data-cov-save]'); if (sv) {
       var C4 = covWork(P), items = [];
       P.titles.forEach(function (T) { var k = C4.map[T.id] || []; if (k.slice().sort().join(',') !== (T.coverage || []).slice().sort().join(',')) items.push({ titleId: T.id, keys: k }); });
       C4.newT.forEach(function (n) { items.push({ name: n.name, keys: C4.map[n.id] || [] }); });
@@ -2139,7 +2166,7 @@
       var Pi = pubById(S.openPub); if (!Pi) return; var Wi = intelWork(Pi), pr = tiA.split('|'), r = Wi.titleIntel[pr[0]] = Wi.titleIntel[pr[0]] || {};
       r[pr[1]] = e.target.value.slice(0, pr[1] === 'towns' || pr[1] === 'notes' ? 1500 : 60);
       var was = (((Pi.profile || {}).titleIntel || {})[pr[0]] || {})[pr[1]] || ''; e.target.classList.toggle('set', r[pr[1]] !== was);
-      var bar = S.el.querySelector('.qpr-intelbar'); if (bar && !bar.querySelector('[data-intel-save]') && intelDirty(Pi)) bar.insertAdjacentHTML('beforeend', '<span class="qpr-scact"><button type="button" class="qpf-btn" data-intel-save>Save intel</button><a class="qpr-lk" data-intel-cx>Cancel</a></span>');
+      paintIntelRail(Pi);                                                                            // v1.0.39: the rail comes and goes with changes
       return;
     }
     if (e.target.id === 'qpr-impurl') { S.imp.url = e.target.value; e.target.classList.toggle('set', !!e.target.value.trim()); return; }   // v1.0.32
