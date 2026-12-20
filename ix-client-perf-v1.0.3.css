@@ -1,6 +1,8 @@
-/* ix-client-perf-v1.0.1.css
+/* ix-client-perf-v1.0.3.css
+   v1.0.3: no style change; renamed to pair with ix-client-perf-v1.0.3.js.
+   v1.0.2 (20 Dec 2026): no message row above the period line; the result of Generate report sits at the right end of the period line, under the button, and stays.
    v1.0.1 (20 Dec 2026): the message line under the buttons (Generate report building, saved with Open the PDF, or not saved).
-   INBXIFY ix series — one client's performance (Performance Report S6, 17 Dec 2026). Pairs ix-client-perf-v1.0.1.js.
+   INBXIFY ix series — one client's performance (Performance Report S6, 17 Dec 2026). Pairs ix-client-perf-v1.0.3.js.
    Mockup "Client Performance v0.1", artboard A (Jeff approved 17 Dec). Reads the ix tokens only (ix-tokens v1.0.7 and
    ix-tokens-portal-look v1.0.6). Fixed sizes: the six period buttons 108 px, Generate report 160 px, five equal figures;
    no cell wraps. The root carries ix-own so the T-A page's white wildcard does not reach it. */
@@ -13,10 +15,15 @@
 .icp-pill:hover{border-color:var(--ix-text-mid)}
 .icp-pill.on{background:var(--ix-text-dark);border-color:var(--ix-text-dark);color:var(--ix-text-invert)}
 .icp-sp{flex:1}
-.icp-gen{width:160px;flex:0 0 160px;height:34px;border:0;background:var(--ix-blue);color:var(--ix-text-invert);font:700 var(--ix-btn-size)/1 var(--ix-btn-font);cursor:pointer}
+.icp-gen{width:250px;flex:0 0 250px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 10px;height:34px;border:0;background:var(--ix-blue);color:var(--ix-text-invert);font:700 var(--ix-btn-size)/1 var(--ix-btn-font);cursor:pointer}
 .icp-gen:hover{background:var(--ix-blue-deep)}
 .icp-gen[disabled]{opacity:.45;cursor:default}
-.icp-period{height:20px;color:var(--ix-text-light);font-size:var(--ix-fs-small);margin-bottom:var(--ix-sp-8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icp-period{height:22px;display:flex;align-items:center;gap:var(--ix-sp-16);color:var(--ix-text-light);font-size:var(--ix-fs-small);margin-bottom:var(--ix-sp-8)}
+.icp-ptext{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icp-res{flex:0 1 auto;max-width:60%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.icp-res-ok{color:var(--ix-ok-deep)}
+.icp-res-bad{color:var(--ix-danger)}
+.icp-res a{color:inherit;text-decoration:underline}
 .icp-strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--ix-sp-12)}
 .icp-tile{background:var(--ix-surface);border:1px solid var(--ix-border);padding:var(--ix-sp-12) var(--ix-sp-16);height:84px}
 .icp-cap{font:600 var(--ix-fs-label)/1.2 var(--ix-font-caps);letter-spacing:.08em;text-transform:uppercase;color:var(--ix-text-light);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -45,8 +52,3 @@
 .icp-err{color:var(--ix-danger);margin:0 0 var(--ix-sp-8)}
 .icp-warn{margin-top:var(--ix-sp-12);color:var(--ix-warn);background:var(--ix-warn-pale);padding:var(--ix-sp-8) var(--ix-sp-12);font-size:var(--ix-fs-small)}
 .icp .ix-info-badge{margin-right:var(--ix-sp-8)}
-.icp-msg{height:20px;font-size:var(--ix-fs-small);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:2px}
-.icp-msg-busy{color:var(--ix-text-mid)}
-.icp-msg-ok{color:var(--ix-ok-deep)}
-.icp-msg-bad{color:var(--ix-danger)}
-.icp-msg a{color:inherit;text-decoration:underline}

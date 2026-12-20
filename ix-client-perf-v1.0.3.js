@@ -1,6 +1,25 @@
-/* ix-client-perf-v1.0.1.js
+/* ix-client-perf-v1.0.3.js
+   v1.0.3 (20 Dec 2026) — A REPORT THAT IS READY SAYS SO, BIG. Jeff, 20 Dec: after Generate report the only sign was the
+     History count going from 4 to 5. Two causes, both fixed:
+     · The result line was lost: client-manager redraws the tab when History changes, which mounted this view afresh.
+       The last result is now kept per client (RESULTS) and shown again after a redraw, for the same period.
+     · A finished report now gets the full-screen finish moment (ix-celebrate v1.0.1): "Your report is ready", the
+       client and period, "It's saved in History, where you'll always find it", and two buttons, Open the report and
+       Go to History (o.onHistory). It stays until a button, Close or Escape. A failure stays a red line, no moment.
    ════════════════════════════════════════════════════════════════
    INBXIFY ix series — ONE CLIENT'S PERFORMANCE (Performance Report S6, 17 Dec 2026)
+
+   v1.0.2 (20 Dec 2026) — GENERATE REPORT SAYS WHAT IT DID, IN ONE PLACE. Jeff, 20 Dec (voice): the small messages sat
+     above the period line, were cut off and moved too fast, and the green pop-ups proved nothing; agreed shape:
+     · Progress is on the Generate report button only, step by step with a count: "Building · 1 of 3",
+       "Uploading · 2 of 3", "Adding to History · 3 of 3" (1 of 1 where the PDF only downloads).
+     · The result is one line at the right end of the period line, right under the button, and it stays until the next
+       Generate report or period change: "Saved to History at 8:05 AM · Open the PDF" (the file name on hover), or in red
+       "Not saved: <why>". Saved is said only after History has been read back and the report is on it (client-manager
+       v1.4.45).
+     · No green pop-up cards: every request of the view and of the report asks ix-progress for no card (ixQuiet). The
+       view's own Reading line and the button show progress instead.
+     The message row of v1.0.1 above the period line is gone. saveReport's meta gains step(n, words).
 
    v1.0.1 (20 Dec 2026) — GENERATE REPORT SAVES ITSELF TO HISTORY. Jeff, 20 Dec: yes, save the PDF to the client's
      History tab by itself, with no printing step. Generate report now builds the report as a PDF in the browser
@@ -50,7 +69,8 @@
 (function () {
   'use strict';
   if (window.IxClientPerf) return;
-  var VERSION = '1.0.1', FILE = 'ix-client-perf-v1.0.1.js';
+  var VERSION = '1.0.3', FILE = 'ix-client-perf-v1.0.3.js';
+  var RESULTS = {};   // v1.0.3: last Generate report result per client, kept across redraws
   var PERIODS = [['tq', 'This quarter'], ['lq', 'Last quarter'], ['h6', 'Half year'], ['ytd', 'Year to date'], ['y12', 'Year'], ['all', 'All time']];
   var W = {                                                                   // HC-P-PR6-5
     gen: 'Generate report', placements: 'Placements', views: 'Views', site: 'Clicks to site', story: 'Story clicks', listing: 'Listing opens',
@@ -62,8 +82,8 @@
     noLogin: 'Your login could not be read. Refresh the page and log in again.', failed: 'Could not read ix-perf: ',
     editions: function (p, e) { return p + ' placement' + (p === 1 ? '' : 's') + ' \u00b7 ' + e + ' edition' + (e === 1 ? '' : 's'); },
     reportLine: 'Be seen where your best customers live.',
-    building: 'Building the report\u2026', saving: 'Saving the report to History\u2026', saved: 'Saved to History: {f}', open: 'Open the PDF',
-    downloaded: 'Downloaded {f}', notSaved: 'The report was not saved: '
+    building: 'Building', saved: 'Saved to History at {t}', open: 'Open the PDF',
+    downloaded: 'Downloaded at {t}', notSaved: 'Not saved: '
   };
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -74,6 +94,8 @@
   function mount(el, o) {
     o = o || {};
     var V = { period: o.period || 'tq', data: null, err: '', loading: false, seq: 0, table: null, dead: false, msg: {} };
+    var kept = RESULTS[o.customerId || ''];   // v1.0.3
+    if (kept && kept.period === V.period) V.msg = kept;
     el.classList.add('icp', 'ix-own');
 
     function call() {
@@ -81,7 +103,7 @@
         '&ta=' + encodeURIComponent(o.ta || '') + '&period=' + encodeURIComponent(V.period);
       return Promise.resolve(o.token ? o.token() : null).then(function (tok) {
         if (!tok) throw new Error(W.noLogin);
-        return fetch(url, { headers: { Authorization: 'Bearer ' + tok }, cache: 'no-store' });
+        return fetch(url, { headers: { Authorization: 'Bearer ' + tok }, cache: 'no-store', ixQuiet: true });   // v1.0.2: no pop-up card
       }).then(function (r) {
         return r.json().catch(function () { return null; }).then(function (j) {
           if (!j) throw new Error('ix-perf HTTP ' + r.status);
@@ -103,7 +125,7 @@
         blurb: 'One client\u2019s placements and numbers for the chosen period, from our own collector (ix-perf). Views are email views (each source\u2019s opens, times that provider\u2019s opens factor shown in Quill, times the block\u2019s share of the curve) plus views counted on the site. Clicks are each source\u2019s own link numbers where it reported them, else our count, plus clicks on the edition\u2019s pages. The same view sits on the client page and in Quill \u203a Performance \u203a Clients.',
         scenarios: [{ name: 'ix-perf GET /client', note: 'the client\u2019s placements, clicks, views, live links and Directory listing' },
           { name: 'ix-members /whoami', note: 'ix-perf checks the login is staff' }],
-        heading: 'Pathways', companions: 'ix-client-perf-v1.0.1.css \u00b7 ix-table v1.1.0 \u00b7 ix-info v1.0.2 \u00b7 ix-tokens v1.0.7' });
+        heading: 'Pathways', companions: 'ix-client-perf-v1.0.3.css \u00b7 ix-table v1.1.0 \u00b7 ix-info v1.0.2 \u00b7 ix-tokens v1.0.7' });
     }
     function tile(label, v) { return '<div class="icp-tile"><div class="icp-cap">' + esc(label) + '</div><div class="icp-v">' + v + '</div></div>'; }
 
@@ -115,8 +137,9 @@
       }).join('') + '</div><span class="icp-sp"></span>' + badge() +
         '<button type="button" class="icp-gen" data-icp-gen' + (d && !V.loading && V.msg.kind !== 'busy' ? '' : ' disabled') + '>' + esc(V.msg.kind === 'busy' ? V.msg.text : W.gen) + '</button></div>';
       if (V.err) h += '<p class="icp-err">' + esc(W.failed + V.err) + '</p>';
-      h += '<div class="icp-msg icp-msg-' + esc(V.msg.kind || '') + '">' + esc(V.msg.text || '') + (V.msg.url ? ' \u00b7 <a href="' + esc(V.msg.url) + '" target="_blank" rel="noopener">' + esc(W.open) + '</a>' : '') + '</div>';
-      h += '<div class="icp-period">' + (V.loading ? esc(W.reading) : d ? esc(d.period.label) + (d.client && d.client.name ? ' \u00b7 ' + esc(d.client.name) : '') : '') + '</div>';
+      var res = V.msg.kind === 'ok' || V.msg.kind === 'bad' ? '<span class="icp-res icp-res-' + V.msg.kind + '" title="' + esc(V.msg.title || V.msg.text) + '">' + esc(V.msg.text) +
+        (V.msg.url ? ' \u00b7 <a href="' + esc(V.msg.url) + '" target="_blank" rel="noopener">' + esc(W.open) + '</a>' : '') + '</span>' : '';
+      h += '<div class="icp-period"><span class="icp-ptext">' + (V.loading ? esc(W.reading) : d ? esc(d.period.label) + (d.client && d.client.name ? ' \u00b7 ' + esc(d.client.name) : '') : '') + '</span>' + res + '</div>';
       h += '<div class="icp-strip">' +
         tile(W.placements, t ? fmt(t.placements) : '\u2014') + tile(W.views, t ? fmt(t.views) : '\u2014') + tile(W.site, t ? fmt(t.siteClicks) : '\u2014') +
         tile(W.story, t ? fmt(t.storyClicks) : '\u2014') + tile(W.listing, t ? fmt(t.listingOpens) : '\u2014') + '</div>';
@@ -178,7 +201,7 @@
     function onClick(e) {
       var b = e.target.closest('[data-icp-period]');
       if (b) { var k = b.getAttribute('data-icp-period'); if (k !== V.period && V.msg.kind !== 'busy') { V.period = k; V.msg = {}; if (o.onPeriod) o.onPeriod(k); load(); } return; }
-      if (e.target.closest('[data-icp-gen]') && V.data && V.msg.kind !== 'busy') generate(V.data, o, function (kind, text, url) { V.msg = { kind: kind, text: text, url: url || '' }; paint(); });
+      if (e.target.closest('[data-icp-gen]') && V.data && V.msg.kind !== 'busy') generate(V.data, o, function (kind, text, url, title) { V.msg = { kind: kind, text: text, url: url || '', title: title || '', period: V.period }; if (kind !== 'busy') RESULTS[o.customerId || ''] = V.msg; paint(); });
     }
     el.addEventListener('click', onClick);
     load();
@@ -197,7 +220,7 @@
   function pdfLibs() { if (window.PDFLib && window.fontkit) return Promise.resolve(); return PDF_LIBS.reduce(function (p, u) { return p.then(function () { return loadScript(u); }); }, Promise.resolve()).then(function () { if (!window.PDFLib || !window.fontkit) throw new Error('pdf-lib did not load'); }); }
   var FONT_BYTES = {};
   function fontBytes(id, w) { var u = FONT_URL.replace('{id}', id).replace('{w}', w); if (FONT_BYTES[u] !== undefined) return Promise.resolve(FONT_BYTES[u]);
-    return fetch(u).then(function (r) { return r.ok ? r.arrayBuffer() : null; }).catch(function () { return null; }).then(function (b) { FONT_BYTES[u] = b; return b; }); }
+    return fetch(u, { ixQuiet: true }).then(function (r) { return r.ok ? r.arrayBuffer() : null; }).catch(function () { return null; }).then(function (b) { FONT_BYTES[u] = b; return b; }); }
   function rgb(h) { return window.PDFLib.rgb(parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255); }
   function fileName(d, o) { var name = (d.client && d.client.name) || o.customerName || 'Client'; return (name + '-Performance-Report-' + d.period.label).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.pdf'; }
   function buildPdf(d, o) {
@@ -258,16 +281,26 @@
       return doc.save();
     });
   }
-  // Generate report: build the PDF, then hand it to the host to save on History (T-A client page), or open it (elsewhere).
+  // Generate report (v1.0.2): progress on the button with a count; one lasting result line; saved only once History has it.
+  function clock() { return new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); }
+  function cheer(d, o, url) {   // v1.0.3: the finish moment, with where to go
+    if (!window.IxCelebrate) return;
+    var acts = [];
+    if (url) acts.push({ label: 'Open the report', href: url });
+    if (typeof o.onHistory === 'function') acts.push({ label: 'Go to History', onClick: o.onHistory });
+    try { IxCelebrate.play({ title: 'Your report is ready', sub: ((d.client && d.client.name) || o.customerName || '') + ' \u00b7 ' + d.period.label + '. It\u2019s saved in History, where you\u2019ll always find it.', actions: acts }); } catch (e) {}
+  }
   function generate(d, o, say) {
-    say('busy', W.building);
+    var saving = typeof o.saveReport === 'function', of = saving ? 3 : 1;
+    say('busy', W.building + ' \u00b7 1 of ' + of + '\u2026');
     return buildPdf(d, o).then(function (u8) {
       var blob = new Blob([u8], { type: 'application/pdf' }), name = fileName(d, o);
-      if (typeof o.saveReport !== 'function') { var u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); say('ok', W.downloaded.replace('{f}', name)); return; }
-      say('busy', W.saving);
-      return Promise.resolve(o.saveReport(blob, { fileName: name, period: d.period.label, periodKey: d.period.key, from: d.period.from, to: d.period.to }))
-        .then(function (r) { say('ok', W.saved.replace('{f}', name), r && r.url); });
-    }).catch(function (e) { console.error('[ix-client-perf] report:', e); say('bad', W.notSaved + ((e && e.message) || e)); });
+      if (!saving) { var u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
+        say('ok', W.downloaded.replace('{t}', clock()), '', name); return; }
+      return Promise.resolve(o.saveReport(blob, { fileName: name, period: d.period.label, periodKey: d.period.key, from: d.period.from, to: d.period.to,
+        step: function (n, words) { say('busy', words + ' \u00b7 ' + n + ' of ' + of + '\u2026'); } }))
+        .then(function (r) { say('ok', W.saved.replace('{t}', clock()), r && r.url, name); cheer(d, o, r && r.url); });
+    }).catch(function (e) { console.error('[ix-client-perf] report:', e); var why = (e && e.message) || String(e); say('bad', W.notSaved + why, '', W.notSaved + why); });
   }
 
   window.IxClientPerf = { version: VERSION, mount: mount, buildPdf: buildPdf };
