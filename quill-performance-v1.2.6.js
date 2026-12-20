@@ -1,8 +1,15 @@
-// quill-performance-v1.2.4.js
+// quill-performance-v1.2.6.js
 // ============================================================
-// quill-performance-v1.2.4.js
+// quill-performance-v1.2.6.js
 // INBXIFY — Quill · Performance tab (Raw counts, Editions, Site, Sources, Clients)
 //
+// v1.2.6 (20 Dec 2026, Performance Report S6) — EVERY EDITION WITHIN REACH; THE TABLE FITS. Jeff, 20 Dec: "There is no
+//   way to see any other reports, except 126" and "fit the report in the div, no scrolling left/right".
+//   · Beside the edition's name: Earlier and Later step through the same title's editions in code order, and All
+//     editions opens the chooser (newest first; the name itself still opens it too).
+//   · The table no longer sets a minimum width: the link column takes 24% and the number columns share the rest, with
+//     tighter padding (quill-performance-v1.2.6.css), so it fits the page; a long name ends in an ellipsis.
+//   (v1.2.5 was the CSS-only house tabs from Quill Prospecting; its CSS is carried into v1.2.6.css.)
 // v1.2.4 (20 Dec 2026, Performance Report S6) — THE EDITION PAGE USES THE FACTORS, SO IT TIES TO THE CLIENT REPORT. Jeff,
 //   20 Dec: everything must tie together. Email views worked out in this page (a provider's reported opens × the block's
 //   share) now multiply by that provider's factor for the edition's send day (ix-perf v1.2.8 gives it on each source).
@@ -143,7 +150,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.2.4', FILE = 'quill-performance-v1.2.4.js';
+  var VERSION = '1.2.6', FILE = 'quill-performance-v1.2.6.js';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     perfUrl: String(QC.perfUrl || 'https://ix-perf.jeff-2cd.workers.dev').replace(/\/+$/, ''),   // HC-P-PR3-6
@@ -287,7 +294,7 @@
         { name: 'ix-perf GET /clients, GET /client', note: 'a title\u2019s clients; one client\u2019s view (ix-client-perf) (v1.2.3)' },
         { name: 'ix-members /whoami', note: 'ix-perf checks the login is staff' } ],
       heading: 'Pathways',
-      companions: 'quill-performance-v1.2.4.css · quill-home v2.0.5 · ps-shell-v1.0.3.css · ix-save-rail v1.0.3 · ix-table v1.1.0 · ix-client-perf v1.0.0 · ix-tokens v1.0.7 · ix-info v1.0.2'
+      companions: 'quill-performance-v1.2.6.css · quill-home v2.0.5 · ps-shell-v1.0.3.css · ix-save-rail v1.0.3 · ix-table v1.1.0 · ix-client-perf v1.0.0 · ix-tokens v1.0.7 · ix-info v1.0.2'
     });
   }
 
@@ -814,7 +821,9 @@
 
   function edShell() {
     return '<div class="qed-head"><button type="button" class="qed-h2" id="qed-pick" aria-haspopup="listbox"></button>' +
-        '<span class="qed-sub" id="qed-sub"></span></div>' +
+        '<span class="qed-sub" id="qed-sub"></span>' +
+        '<span class="qed-nav"><button type="button" class="qed-navb" id="qed-prev">\u2039 Earlier</button><button type="button" class="qed-navb" id="qed-next">Later \u203a</button>' +
+        '<button type="button" class="qed-navb wide" id="qed-all" aria-haspopup="listbox">All editions</button></span></div>' +   // v1.2.6
       '<div class="qed-series" id="qed-series"></div>' +
       '<div class="qpf-pop qpf-fpop" id="qed-pop" hidden></div>' +
       '<div id="qed-msgs"></div>' +
@@ -827,6 +836,9 @@
   }
   function wireEd() {
     $('qed-pick').addEventListener('click', function (e) { e.stopPropagation(); pickEdition(); });
+    $('qed-all').addEventListener('click', function (e) { e.stopPropagation(); pickEdition($('qed-all')); });   // v1.2.6
+    $('qed-prev').addEventListener('click', function () { var o = edStep(-1); if (o) openEdition(o.id, false); });
+    $('qed-next').addEventListener('click', function () { var o = edStep(1); if (o) openEdition(o.id, false); });
     $('qed-pop').addEventListener('click', function (e) { e.stopPropagation(); });
     $('qed-series').addEventListener('click', function (e) {
       var b = e.target.closest('[data-ed]'), r = e.target.closest('[data-roll]'), a = e.target.closest('[data-addsrc]');
@@ -997,6 +1009,7 @@
     var cur = (E.list || []).filter(function (x) { return x.id === E.id; })[0] || null;
     $('qed-pick').textContent = ed ? (d.rollup ? ed.series : ed.code) : cur ? cur.code : W5.pick;
     $('qed-pick').disabled = !E.list;
+    $('qed-all').disabled = !E.list; $('qed-prev').disabled = !edStep(-1); $('qed-next').disabled = !edStep(1);   // v1.2.6
     $('qed-load').hidden = !(E.loading || E.listBusy);
     $('qed-sub').innerHTML = ed ? [ed.publisher ? esc(ed.publisher) : '', ed.title ? '<b>' + esc(ed.title) + '</b>' : '',
       !d.rollup && ed.sentDay ? 'sent ' + esc(dLong(ed.sentDay)) : ''].filter(Boolean).join(' · ') : '';
@@ -1102,7 +1115,7 @@
     var foc = keepFocus && keepFocus.length === 3 ? keepFocus : null;
     var sx = el.parentNode.scrollLeft;
     el.innerHTML = h; el.parentNode.scrollLeft = sx;
-    el.style.minWidth = (300 + (C.length + 1) * 184) + 'px';
+    el.style.minWidth = '';   // v1.2.6: the table fits the page (no minimum width)
     $('qed-foot').innerHTML = d.rollup ? esc(W5.footRoll) : W5.foot.replace('{i}', '<span class="qed-vi st">i</span>');
     paintSave();
     if (foc) {
@@ -1172,10 +1185,15 @@
     list.addEventListener('click', function (e) { var o = e.target.closest('[data-i]'); if (o) pick(shown[+o.getAttribute('data-i')]); });
     paint(); input.focus({ preventScroll: true });
   }
-  function pickEdition() {
+  function edOrder() {   // v1.2.6: the open edition's title, in code order
+    var cur = (E.list || []).filter(function (x) { return x.id === E.id; })[0];
+    return (E.list || []).filter(function (x) { return !cur || x.titleAdmin === cur.titleAdmin; }).slice().sort(function (a, b) { return a.code.localeCompare(b.code, 'en', { numeric: true }); });
+  }
+  function edStep(d) { var o = edOrder(), i = o.map(function (x) { return x.id; }).indexOf(E.id); return i < 0 ? null : o[i + d] || null; }
+  function pickEdition(btn) {
     if (!E.list) return;
-    var items = E.list.map(function (x) { return { v: x.id, t: x.code, sub: [x.title, x.data ? '' : W5.noNumbers].filter(Boolean).join(' \u00b7 ') }; });
-    chooser($('qed-pop'), $('qed-pick'), S.el.querySelector('[data-view="ed"]'), items, E.id, function (it) { openEdition(it.v, false); }, false);
+    var items = E.list.slice().sort(function (a, b) { return b.code.localeCompare(a.code, 'en', { numeric: true }); }).map(function (x) { return { v: x.id, t: x.code, sub: [x.title, x.data ? '' : W5.noNumbers].filter(Boolean).join(' \u00b7 ') }; });
+    chooser($('qed-pop'), btn || $('qed-pick'), S.el.querySelector('[data-view="ed"]'), items, E.id, function (it) { openEdition(it.v, false); }, false);
   }
   function slug(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40); }
   function nameSource(btn) {
