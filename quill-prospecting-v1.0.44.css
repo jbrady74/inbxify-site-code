@@ -1,4 +1,5 @@
-/* quill-prospecting-v1.0.43.css
+/* quill-prospecting-v1.0.44.css
+   v1.0.44 (20 Dec 2026): the Overview publisher tile in PUBLISHERS fields, the screenshot drop and the proposed print-title facts.
    v1.0.43 (20 Dec 2026): the header position comes from quill-performance-v1.2.6.css alone; this file no longer moves the
      title row or the tab row.
    v1.0.42 (20 Dec 2026): the title row (Prospecting + version badge) sits above the tabs; the tab row keeps its own spacing.
@@ -736,3 +737,21 @@
 .qpr .qpr-ihrow + .qpr-ihsub{border-top:0}
 .qpr table.qpr-astbl td,.qpr table.qpr-astbl th{text-align:left}
 .qpr .qpr-asin.wide{min-height:58px;height:auto}
+/* v1.0.44: the publisher tile in PUBLISHERS' fields (js v1.0.42) */
+.qpr .qpr-pubacts{display:inline-flex;gap:18px}
+.qpr .qpr-pubf{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--ps-rule-soft);border-left:1px solid var(--ps-rule-soft);margin:4px 0 14px}
+.qpr .qpr-pft{box-sizing:border-box;min-height:58px;padding:8px 12px;border-right:1px solid var(--ps-rule-soft);border-bottom:1px solid var(--ps-rule-soft);display:flex;flex-direction:column;gap:4px;min-width:0}
+.qpr .qpr-pft.set{box-shadow:inset 0 0 0 2px var(--ix-changed-border,#C4A35A)}
+.qpr .qpr-pfl{font:600 10px var(--ps-caps);letter-spacing:1px;text-transform:uppercase;color:var(--ps-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qpr .qpr-pfv{font-size:13px;line-height:1.35;color:var(--ps-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qpr .qpr-pfv .qpr-lk{font-size:13px!important}
+.qpr .qpr-pfin{width:100%;height:28px;box-sizing:border-box}
+.qpr .qpr-pfin.set{border:2px solid var(--ix-changed-border,#C4A35A)}
+.qpr .qpr-pfaddr{max-width:520px}
+.qpr .qpr-plogo{max-height:28px;max-width:100%;display:block}
+.qpr .qpr-pperson{display:block}
+.qpr .qpr-pperson.set,.qpr .qpr-pubr.set .qpr-pubv{background:#FFF4D6}
+.qpr .qpr-pti{margin-top:10px;border-top:1px solid var(--ps-rule-soft);padding-top:8px}
+.qpr .qpr-ptir{font-size:13px;padding:4px 8px;margin-top:4px;border-left:2px solid var(--ix-changed-border,#C4A35A)}
+.qpr .qpr-ptir span{margin-left:14px}
+.qpr .qpr-ptir i{font-style:normal;font:600 10px var(--ps-caps);letter-spacing:1px;text-transform:uppercase;color:var(--ps-muted);margin-right:4px}
