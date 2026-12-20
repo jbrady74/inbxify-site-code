@@ -1,4 +1,9 @@
-/* quill-performance-v1.2.4.css
+/* quill-performance-v1.2.5.css
+   v1.2.5 (20 Dec 2026, Quill Prospecting housekeeping): THE HOUSE TABS ON EVERY QUILL PAGE. Jeff, 20 Dec: the serif
+     sub-tabs (Onboarding's Checklist / Title domains / Send areas, and the same row on Performance) take the look of
+     Prospecting's Prospects / Vendors / FAQs: small capitals, 12px, 1.4px spacing, light grey; the open tab in ink with
+     a 3px coral bar; 28px apart (ix-header v1.1.4 §U level 1, copied as values). This file defines .qpf-tabs for
+     every Quill page that uses it. JS unchanged.
    v1.2.3 (17 Dec 2026, Performance Report S6): the opens factors at the right of the title row (artboard C) and the
    Clients view (artboard B). Two fixed 200 px figures; the changed one gets the gold edge (#C4A35A through --ix-gold)
    and its own cancel. Clients uses ix-client-perf's period buttons and ix-table. Everything else is v1.2.2. */
@@ -34,13 +39,14 @@
 .qpf .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
 
 /* sub-tabs (the Portal's Ads-tab row) */
-.qpf-tabs{display:flex;align-items:flex-end;border-bottom:1px solid var(--ps-rule);margin-bottom:8px}
-.qpf-tab{width:150px;flex:0 0 150px;text-align:left;background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-1px;
-  padding:8px 16px;font-family:var(--ps-serif)!important;font-size:17px;font-weight:600;color:var(--ps-muted);cursor:pointer;white-space:nowrap;
-  overflow:hidden;text-overflow:ellipsis}
-.qpf-tab:hover{color:var(--ps-ink)}
-.qpf-tab.unb{color:var(--ps-muted)}
-.qpf-tab.on{color:var(--ps-ink);border-bottom-color:var(--ps-ink)}
+.qpf-tabs{display:flex;align-items:flex-end;gap:28px;border-bottom:1px solid var(--ix-border,var(--ps-rule));margin:18px 0 20px}   /* v1.2.5: house level-1 tabs */
+.qpf-tab{width:auto;flex:0 0 auto;text-align:left;background:none;border:0;border-bottom:3px solid transparent;margin:0 0 -1px;
+  padding:0 0 10px;font:600 var(--ix-fs-12,12px)/16px var(--ix-font-caps,var(--ps-caps))!important;letter-spacing:1.4px;text-transform:uppercase;
+  color:var(--ix-text-light,var(--ps-muted));cursor:pointer;white-space:nowrap}
+.qpf-tab:hover{color:var(--ix-text-dark,var(--ps-ink))}
+.qpf-tab.unb{color:var(--ix-text-light,var(--ps-muted));opacity:.7}
+.qpf-tab.on{color:var(--ix-text-dark,var(--ps-ink));border-bottom-color:var(--ix-here,#F48164)}
+.qpf-tab:focus:not(:focus-visible){outline:none}
 .qpf-nb{margin-top:10px!important;color:var(--ps-muted)}
 
 /* status line */
