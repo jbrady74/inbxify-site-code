@@ -1,4 +1,5 @@
-/* quill-prospecting-v1.0.38.css
+/* quill-prospecting-v1.0.39.css
+   v1.0.39 (20 Dec 2026): Intel tab; slim Overview (print titles card).
    v1.0.38 (20 Dec 2026): Overview Publisher panel and the Fill-from-website review.
    v1.0.37 (19 Dec 2026): Footprint / Print titles / Scenarios tabs — print coverage card, copy banner, footprint lines table.
    v1.0.36 (19 Dec 2026): scenario tiles — the numbers line up whether a name takes one line or two (every label box is two lines tall).
@@ -671,3 +672,32 @@
 .qpr .qpr-new{display:inline-block;padding:1px 6px;border-radius:8px;background:#E6F4EA;color:#1E6B3A;font:600 10px/1.4 var(--ps-sans)}
 .qpr .qpr-mineact{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:12px}
 .qpr .qpr-chk{display:flex;align-items:center;gap:8px;font-size:13px;flex:1;min-width:280px}
+
+/* v1.0.39: Overview card and Intel */
+.qpr .qpr-ovcard{border:1px solid var(--ps-rule);background:var(--ps-paper);padding:16px 20px;margin:0 0 16px}
+.qpr .qpr-ovcard .qpr-povh{margin-bottom:10px}
+.qpr table.qpr-ovtbl,.qpr table.qpr-titbl{table-layout:auto;width:100%}
+.qpr table.qpr-ovtbl td,.qpr table.qpr-titbl td{white-space:normal;overflow:visible;vertical-align:top}
+.qpr table.qpr-ovtbl td.qpr-ovtowns{font-size:12px;color:var(--ps-ink-2);max-width:520px}
+.qpr table.qpr-titbl td{padding:6px 8px}
+.qpr table.qpr-titbl .qpr-ti{width:100%;box-sizing:border-box;font-size:13px}
+.qpr table.qpr-titbl textarea.qpr-ti{min-height:32px;resize:vertical;font:inherit;font-size:13px;line-height:1.4;padding:6px 8px}
+.qpr .qpr-ti.set{border:2px solid var(--ix-changed-border,#C4A35A)!important}
+.qpr .qpr-intelbar{display:flex;align-items:center;gap:16px;margin:0 0 14px}
+.qpr .qpr-intelbar .qpf-lab{flex:1;white-space:normal}
+.qpr .qpr-intelbar .qpr-scact{display:flex;align-items:center;gap:14px}
+.qpr .qpr-kit{font-size:13px;padding:3px 0}
+.qpr .qpr-icats{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+.qpr a.qpr-icat{font:600 12px var(--ps-sans)!important;color:var(--ps-ink-2)!important;padding:3px 10px;border:1px solid var(--ps-rule);border-radius:12px;cursor:pointer;text-decoration:none}
+.qpr a.qpr-icat.on{background:var(--ps-ink);color:#fff!important;border-color:var(--ps-ink)}
+.qpr .qpr-iitem{border-top:1px solid var(--ps-rule-soft);padding:10px 0}
+.qpr .qpr-iitem.set{border-left:3px solid var(--ix-changed-border,#C4A35A);padding-left:10px}
+.qpr .qpr-iihd{display:flex;align-items:center;gap:10px;font-size:12px}
+.qpr .qpr-iihd .m{color:var(--ps-ink-2)}
+.qpr .qpr-icatp{font:600 10px/1.6 var(--ps-caps);letter-spacing:1px;text-transform:uppercase;padding:1px 8px;background:#EEF0FA;border-radius:8px}
+.qpr .qpr-iiact{margin-left:auto;display:flex;gap:12px}
+.qpr .qpr-iiact .red{color:#B3261E!important}
+.qpr .qpr-iitx{font-size:13px;line-height:1.5;white-space:pre-wrap;margin-top:4px}
+.qpr .qpr-iform{display:grid;grid-template-columns:220px 1fr;gap:8px 12px;padding:10px 0;border-top:1px solid var(--ps-rule-soft)}
+.qpr .qpr-iform textarea{grid-column:1 / -1;font:inherit;font-size:13px;padding:8px}
+.qpr .qpr-ifact{grid-column:1 / -1;display:flex;gap:14px;align-items:center}
