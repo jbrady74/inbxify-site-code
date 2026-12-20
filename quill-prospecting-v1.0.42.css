@@ -1,4 +1,5 @@
-/* quill-prospecting-v1.0.41.css
+/* quill-prospecting-v1.0.42.css
+   v1.0.42 (20 Dec 2026): the title row (Prospecting + version badge) sits above the tabs; the tab row keeps its own spacing.
    v1.0.41 (20 Dec 2026): Assumptions tab; Issue history month strips.
    v1.0.40 (20 Dec 2026): no style change of its own; renamed with quill-prospecting-v1.0.39.js (Intel and coverage use ix-save-rail).
    v1.0.39 (20 Dec 2026): Intel tab; slim Overview (print titles card).
@@ -733,3 +734,4 @@
 .qpr .qpr-ihrow + .qpr-ihsub{border-top:0}
 .qpr table.qpr-astbl td,.qpr table.qpr-astbl th{text-align:left}
 .qpr .qpr-asin.wide{min-height:58px;height:auto}
+.qpr > .ps-titlerow{margin:8px 0 0}

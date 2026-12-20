@@ -1,4 +1,8 @@
-// quill-prospecting-v1.0.40.js
+// quill-prospecting-v1.0.41.js
+// v1.0.41 (20 Dec 2026): THE PAGE TITLE LIKE ONBOARDING. Jeff, 20 Dec: "I want the word Prospecting, just like it looks like
+//   Onboarding, with the V, whatever version it is, there." The page opens with the ps-shell title row: "Prospecting" in
+//   the serif heading with the ⓘ version badge beside it; the badge leaves the tab row. (The tab look itself is now
+//   shared: quill-performance-v1.2.5.css gives every Quill page Prospecting's small-capital tabs.)
 // v1.0.40 (20 Dec 2026): ASSUMPTIONS TAB; ISSUE HISTORY. Needs ix-prospect v1.0.18 + schema v1.0.11.
 //   Jeff, 20 Dec (voice): "use a uniform set of analysis rules across multiple publishers … all I'm really doing in Quill
 //   is storing my assumptions … they can be tucked into workers if they need to be, but they need to also be at minimum
@@ -439,7 +443,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.40.js', VERSION = '1.0.40';
+  var FILE = 'quill-prospecting-v1.0.41.js', VERSION = '1.0.41';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -526,12 +530,13 @@
     S.api = api; S.el = panel;
     panel.classList.add('qpf', 'qpr');
     panel.innerHTML =
+      '<div class="ps-titlerow"><h1>' + esc(W.title) + '</h1>' + infoBadge() + '<span class="sp"></span></div>' +   // v1.0.41: like Onboarding
       '<div class="qpf-tabs qpr-bar" role="tablist" aria-label="' + esc(W.title) + '">' +
         '<button type="button" class="qpf-tab" data-sub="prospects" data-top="prospects">Prospects</button>' +
         '<button type="button" class="qpf-tab" data-sub="vendors" data-top="vendors">Vendors</button>' +
         '<button type="button" class="qpf-tab" data-sub="faqs" data-top="faqs">FAQs</button>' +
         '<button type="button" class="qpf-tab" data-sub="assume" data-top="assume">Assumptions</button>' +
-        '<span class="sp"></span><div class="qpf-status" id="qpr-status"></div>' + infoBadge() +
+        '<span class="sp"></span><div class="qpf-status" id="qpr-status"></div>' +
       '</div>' +
       '<div class="qpr-subnav" id="qpr-subnav" role="tablist" aria-label="Vendors" hidden>' +
         '<button type="button" data-sub="lists">Vendor lists</button><button type="button" data-sub="find">Find zips</button><button type="button" data-sub="groups">Groups</button></div>' +
