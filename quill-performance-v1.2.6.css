@@ -1,4 +1,11 @@
-/* quill-performance-v1.2.3.css
+/* quill-performance-v1.2.6.css
+   v1.2.6 (20 Dec 2026, Performance Report S6): the Editions table fits the page (link column 24%, number columns share
+     the rest, tighter cells); Earlier / Later / All editions beside the edition's name. Pairs quill-performance-v1.2.6.js.
+   v1.2.5 (20 Dec 2026, Quill Prospecting housekeeping): THE HOUSE TABS ON EVERY QUILL PAGE. Jeff, 20 Dec: the serif
+     sub-tabs (Onboarding's Checklist / Title domains / Send areas, and the same row on Performance) take the look of
+     Prospecting's Prospects / Vendors / FAQs: small capitals, 12px, 1.4px spacing, light grey; the open tab in ink with
+     a 3px coral bar; 28px apart (ix-header v1.1.4 §U level 1, copied as values). This file defines .qpf-tabs for
+     every Quill page that uses it. JS unchanged.
    v1.2.3 (17 Dec 2026, Performance Report S6): the opens factors at the right of the title row (artboard C) and the
    Clients view (artboard B). Two fixed 200 px figures; the changed one gets the gold edge (#C4A35A through --ix-gold)
    and its own cancel. Clients uses ix-client-perf's period buttons and ix-table. Everything else is v1.2.2. */
@@ -34,13 +41,14 @@
 .qpf .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
 
 /* sub-tabs (the Portal's Ads-tab row) */
-.qpf-tabs{display:flex;align-items:flex-end;border-bottom:1px solid var(--ps-rule);margin-bottom:8px}
-.qpf-tab{width:150px;flex:0 0 150px;text-align:left;background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-1px;
-  padding:8px 16px;font-family:var(--ps-serif)!important;font-size:17px;font-weight:600;color:var(--ps-muted);cursor:pointer;white-space:nowrap;
-  overflow:hidden;text-overflow:ellipsis}
-.qpf-tab:hover{color:var(--ps-ink)}
-.qpf-tab.unb{color:var(--ps-muted)}
-.qpf-tab.on{color:var(--ps-ink);border-bottom-color:var(--ps-ink)}
+.qpf-tabs{display:flex;align-items:flex-end;gap:28px;border-bottom:1px solid var(--ix-border,var(--ps-rule));margin:18px 0 20px}   /* v1.2.5: house level-1 tabs */
+.qpf-tab{width:auto;flex:0 0 auto;text-align:left;background:none;border:0;border-bottom:3px solid transparent;margin:0 0 -1px;
+  padding:0 0 10px;font:600 var(--ix-fs-12,12px)/16px var(--ix-font-caps,var(--ps-caps))!important;letter-spacing:1.4px;text-transform:uppercase;
+  color:var(--ix-text-light,var(--ps-muted));cursor:pointer;white-space:nowrap}
+.qpf-tab:hover{color:var(--ix-text-dark,var(--ps-ink))}
+.qpf-tab.unb{color:var(--ix-text-light,var(--ps-muted));opacity:.7}
+.qpf-tab.on{color:var(--ix-text-dark,var(--ps-ink));border-bottom-color:var(--ix-here,#F48164)}
+.qpf-tab:focus:not(:focus-visible){outline:none}
 .qpf-nb{margin-top:10px!important;color:var(--ps-muted)}
 
 /* status line */
@@ -166,7 +174,11 @@
 .qed-h2{cursor:pointer;padding-right:22px;position:relative;text-align:left}
 .qed-h2::after{content:'';position:absolute;right:4px;top:10px;width:7px;height:7px;border-right:2px solid var(--ps-muted);border-bottom:2px solid var(--ps-muted);transform:rotate(45deg)}
 .qed-h2[disabled]{cursor:default;color:var(--ps-muted)}
-.qed-sub{font-size:12px;color:var(--ps-muted);overflow:hidden;text-overflow:ellipsis}
+.qed-sub{font-size:var(--ix-fs-12);color:var(--ps-muted);overflow:hidden;text-overflow:ellipsis;min-width:0}
+.qed-nav{margin-left:auto;display:flex;gap:6px;align-self:center}
+.qed-navb{width:96px;height:28px;padding:0 6px;border:1px solid var(--ps-rule);background:var(--ps-paper);font:600 var(--ix-fs-12) var(--ps-sans);color:var(--ps-ink);cursor:pointer}
+.qed-navb.wide{width:110px}
+.qed-navb[disabled]{color:var(--ps-muted);cursor:default;opacity:.5}
 .qed-sub b{color:var(--ps-ink);font-weight:600}
 .qed-series{display:flex;align-items:center;gap:6px;height:30px;margin-bottom:10px;white-space:nowrap}
 .qed-series .lbl{font:600 10px var(--ps-caps);letter-spacing:1.4px;text-transform:uppercase;color:var(--ps-muted);margin-right:6px}
@@ -183,11 +195,12 @@
 .qed-load{top:0}
 
 table.qed-t{border-collapse:collapse;table-layout:fixed;width:100%;background:var(--ps-paper)}
-.qed-t col.h{width:92px}
+.qed-t col.a{width:24%}
+.qed-t col.h{width:auto}
 .qed-t th,.qed-t td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.qed-t th{font:600 10px var(--ps-caps);letter-spacing:1.2px;text-transform:uppercase;color:var(--ps-muted);text-align:right;padding:8px 9px 7px 7px;vertical-align:bottom}
+.qed-t th{font:600 10px var(--ps-caps);letter-spacing:.6px;text-transform:uppercase;color:var(--ps-muted);text-align:right;padding:8px 6px 7px 4px;vertical-align:bottom}
 .qed-t th:first-child,.qed-t td:first-child{text-align:left;padding-left:12px}
-.qed-t td{padding:5px 9px 5px 7px;text-align:right;border-top:1px solid var(--ps-rule-soft);font-size:13px;height:30px;font-variant-numeric:tabular-nums}
+.qed-t td{padding:5px 6px 5px 4px;text-align:right;border-top:1px solid var(--ps-rule-soft);font-size:var(--ix-fs-13);height:30px;font-variant-numeric:tabular-nums}
 .qed-t .pl{border-left:1px solid var(--ps-rule-soft)}
 .qed-t .tot{background:var(--ps-ground);font-weight:700}
 .qed-t .tot.pl{border-left:1.5px solid var(--ps-ink)}
@@ -199,8 +212,8 @@ table.qed-t{border-collapse:collapse;table-layout:fixed;width:100%;background:va
 .qed-t tr.g1 .ps{display:block;height:15px;line-height:15px;font:400 10.5px/15px var(--ps-sans);letter-spacing:0;text-transform:none;color:var(--ps-muted);overflow:hidden;text-overflow:ellipsis}
 .qed-t tr.g1 .ps .nodata{color:var(--ps-red-deep)}
 .qed-t tr.g1 .acts{display:block;height:16px;line-height:16px;margin-top:3px;font:400 11px/16px var(--ps-sans);letter-spacing:0;text-transform:none}
-.qed-t tr.g1 .acts a,.qed-t tr.g1 .acts a:visited{color:var(--ps-blue-text)!important;text-decoration:none!important;font:400 11px/16px var(--ps-sans)!important;margin:0 6px;cursor:pointer}
-.qed-name{display:block;width:148px;height:22px;margin:0 auto;border:1px solid var(--ps-rule);border-radius:2px;background:#fff;font:600 13px var(--ps-serif)!important;color:var(--ps-muted);
+.qed-t tr.g1 .acts a,.qed-t tr.g1 .acts a:visited{color:var(--ps-blue-text)!important;text-decoration:none!important;font:400 11px/16px var(--ps-sans)!important;margin:0 4px;cursor:pointer}
+.qed-name{display:block;width:100%;max-width:148px;box-sizing:border-box;height:22px;margin:0 auto;border:1px solid var(--ps-rule);border-radius:2px;background:var(--ix-surface);font:600 13px var(--ps-serif)!important;color:var(--ps-muted);
   cursor:pointer;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* rows 2 to 4: sends, opens, clicks */
 .qed-t tr.top3 td{font:600 22px var(--ps-serif);padding:10px 8px;height:50px}
