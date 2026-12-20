@@ -1,4 +1,16 @@
-// quill-prospecting-v1.0.42.js
+// quill-prospecting-v1.0.43.js
+// v1.0.43 (20 Dec 2026): FILL BLANKS ONLY; DISAGREEMENTS COME FOR A DECISION. Jeff, 20 Dec: "I will likely use BOTH read from
+//   website and screenshots. We need to ensure we do not overwrite the entire set of fields but only fill in ones that are
+//   blank. And if there is a disagreement between an observed value and one already filled in - bring that for
+//   adjudication." One merge (pubMerge) serves Fill from website and Read a screenshot alike:
+//   · a blank field takes the observed value (gold, as a proposal);
+//   · the same value (ignoring case, spacing, punctuation, https://www.) is left alone;
+//   · a different value is NOT written: it goes to "To decide" on the tile, showing what is saved and what was seen and
+//     where, with Keep and Use. Undecided items keep the saved value when you Save publisher.
+//   · This covers the PUBLISHERS fields, the address, each person's role / email / phone, and each print title's
+//     circulation, frequency and towns. Notes are added to, never replaced.
+//   · Fill from website no longer writes the publisher fields, address or people itself: Save details keeps what the site
+//     says about print titles and back issues, then hands the rest to the merge.
 // v1.0.42 (20 Dec 2026): THE PUBLISHER TILE MIRRORS PUBLISHERS; SCREENSHOT TRANSCRIBER. Jeff, 20 Dec: the Overview publisher
 //   tile "needs to show the same fields as is in Publisher CMS Collection but limited to those fields we can glean from
 //   either a web URL OR … a transcriber that accepts a paste of a screenshot … that adds more info" (a Vicinity masthead).
@@ -457,7 +469,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.42.js', VERSION = '1.0.42';
+  var FILE = 'quill-prospecting-v1.0.43.js', VERSION = '1.0.43';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -1091,17 +1103,18 @@
     PUB_FIELDS.forEach(function (f) { v[f.k] = p[f.k] != null ? String(p[f.k]) : old[f.k]; });
     return { pub: v, address: pf.address || '', contacts: JSON.parse(JSON.stringify(pf.contacts || [])), ti: {} };
   }
-  function pubWork(P) { if (!S.pw || S.pw.pid !== P.id) { var b = pubSaved(P); S.pw = { pid: P.id, pub: b.pub, address: b.address, contacts: b.contacts, ti: {}, edit: false, shot: null, found: '' }; } return S.pw; }
+  function pubWork(P) { if (!S.pw || S.pw.pid !== P.id) { var b = pubSaved(P); S.pw = { pid: P.id, pub: b.pub, address: b.address, contacts: b.contacts, ti: {}, edit: false, shot: null, found: '', conf: [] }; } return S.pw; }
   function pubSig(x) { var t = {}; Object.keys(x.ti || {}).forEach(function (k) { var r = {}; Object.keys(x.ti[k]).forEach(function (f) { if (x.ti[k][f]) r[f] = x.ti[k][f]; }); if (Object.keys(r).length) t[k] = r; });
     return JSON.stringify({ pub: x.pub, address: x.address, contacts: (x.contacts || []).map(function (c) { return [c.name || '', c.role || '', c.email || '', c.phone || '']; }), ti: t }); }
-  function pubDirty(P) { return !!(S.pw && S.pw.pid === P.id && pubSig(S.pw) !== pubSig(pubSaved(P))); }
+  function pubDirty(P) { return !!(S.pw && S.pw.pid === P.id && (pubSig(S.pw) !== pubSig(pubSaved(P)) || S.pw.conf.length)); }
   function pubRail(P) {
     if (!window.IxSaveRail || !pubDirty(P)) return '';
     var W = S.pw, b = pubSaved(P), n = PUB_FIELDS.filter(function (f) { return W.pub[f.k] !== b.pub[f.k]; }).length + (W.address !== b.address ? 1 : 0), nt = Object.keys(W.ti).length;
     var nc = W.contacts.length - b.contacts.length, bits = [];
     if (n) bits.push(n + (n === 1 ? ' field' : ' fields')); if (nc > 0) bits.push(nc + (nc === 1 ? ' new person' : ' new people')); else if (JSON.stringify(W.contacts) !== JSON.stringify(b.contacts)) bits.push('the people');
     if (nt) bits.push('facts for ' + nt + (nt === 1 ? ' print title' : ' print titles') + ' (Intel)');
-    return window.IxSaveRail.html({ key: 'pub', attr: 'data-prail', note: 'Save keeps ' + (bits.join(', ') || 'the changes') + ' for ' + esc(P.name) + '.',
+    var und = W.conf.filter(function (c) { return !c.pick; }).length;
+    return window.IxSaveRail.html({ key: 'pub', attr: 'data-prail', note: (bits.length ? 'Save keeps ' + bits.join(', ') + ' for ' + esc(P.name) + '.' : 'Nothing changes until you choose.') + (und ? ' ' + und + (und === 1 ? ' disagreement is' : ' disagreements are') + ' undecided and will keep the saved value.' : ''),
       cancel: { label: 'Cancel changes', act: 'cancel' }, save: { label: 'Save publisher', act: 'save' } });
   }
   function paintPubRail(P) { var r = $('qpr-prail'); if (r) r.innerHTML = pubRail(P); }
@@ -1138,6 +1151,13 @@
     var tk = W ? Object.keys(W.ti) : [];
     if (tk.length) h += '<div class="qpr-pti"><div class="qpr-pubk">For print titles (saved to Intel)</div>' + tk.map(function (id) { var T = P.titles.filter(function (x) { return x.id === id; })[0], r = W.ti[id];
       return '<div class="qpr-ptir set"><b>' + esc(T ? T.name : id) + '</b>' + ['circulation', 'frequency', 'towns', 'notes'].filter(function (f) { return r[f]; }).map(function (f) { return '<span><i>' + f + '</i> ' + esc(r[f]) + '</span>'; }).join('') + '</div>'; }).join('') + '</div>';
+    if (W && W.conf.length) h += '<div class="qpr-pconf"><div class="qpr-pubk">To decide · ' + W.conf.length + (W.conf.length === 1 ? ' disagreement' : ' disagreements') + '</div>' +
+      W.conf.map(function (c, i) {
+        return '<div class="qpr-pcr' + (c.pick ? ' done' : '') + '"><span class="qpr-pcl">' + esc(c.label) + '</span>' +
+          '<span class="qpr-pcv' + (c.pick === 'keep' ? ' on' : '') + '"><i>Saved</i>' + esc(c.saved) + '</span>' +
+          '<span class="qpr-pcv' + (c.pick === 'use' ? ' on' : '') + '"><i>' + esc(c.from) + '</i>' + esc(c.seen) + '</span>' +
+          '<span class="qpr-pca"><button type="button" class="qpf-btn ghost' + (c.pick === 'keep' ? ' on' : '') + '" data-pck="' + i + '">Keep</button><button type="button" class="qpf-btn ghost' + (c.pick === 'use' ? ' on' : '') + '" data-pcu="' + i + '">Use</button></span></div>';
+      }).join('') + '</div>';
     if (W && W.found) h += '<div class="qpr-pubsrc">' + esc(W.found) + '</div>';
     h += driveRow(P, pf) +
       (pf.source ? '<div class="qpr-pubsrc">Website read ' + esc(siteLabel((pf.source && pf.source.url) || P.website)) + (P.profileAt ? ' on ' + esc(String(P.profileAt).slice(0, 10)) : '') + (pf.notes ? ' · ' + esc(pf.notes) : '') + '</div>' : '') +
@@ -1166,27 +1186,55 @@
         if (!res.ok) throw new Error((d && d.error && (d.error.message || d.error)) || ('HTTP ' + res.status));
         var raw = ((d.content || []).filter(function (b) { return b.type === 'text'; })[0] || {}).text || '', a = raw.indexOf('{'), b = raw.lastIndexOf('}'); if (a < 0) throw new Error('nothing could be read'); return JSON.parse(raw.slice(a, b + 1)); }); })
       .then(function (j) {
-        var got = [], pp = j.publisher || {};
-        PUB_FIELDS.forEach(function (f) { var v = String(pp[f.k] || '').trim().slice(0, 300); if (v && v !== W.pub[f.k]) { W.pub[f.k] = v; got.push(f.label.toLowerCase()); } });
-        if (j.address && String(j.address).trim() !== W.address) { W.address = String(j.address).trim().slice(0, 300); got.push('address'); }
-        var have = {}, np = 0; W.contacts.forEach(function (c) { have[String(c.name || c.email).toLowerCase()] = c; });
-        (j.contacts || []).forEach(function (c) { if (!c || !(c.name || c.email)) return; var k = String(c.name || c.email).toLowerCase(), o = have[k];
-          if (o) { ['role', 'email', 'phone'].forEach(function (f) { if (c[f] && !o[f]) o[f] = String(c[f]).slice(0, 120); }); }
-          else if (W.contacts.length < 40) { var nc = { name: String(c.name || '').slice(0, 120), role: String(c.role || '').slice(0, 120), email: String(c.email || '').slice(0, 120), phone: String(c.phone || '').slice(0, 60) }; W.contacts.push(nc); have[k] = nc; np++; } });
-        if (np) got.push(np + (np === 1 ? ' person' : ' people'));
-        var miss = [], ti = (P.profile || {}).titleIntel || {};
-        (j.titles || []).forEach(function (x) { if (!x || !x.name) return; var T = titleMatch(x.name, P.titles); if (!T) { miss.push(x.name); return; }
-          var r = W.ti[T.id] = W.ti[T.id] || {}, was = ti[T.id] || {};
-          var put = function (f, v) { v = String(v || '').trim(); if (v && v !== (was[f] || '')) r[f] = v.slice(0, f === 'towns' || f === 'notes' ? 1500 : 60); };
-          put('circulation', x.circulation); put('frequency', x.frequency); put('towns', (x.towns || []).join(', '));
-          if (x.notes) put('notes', was.notes ? (String(was.notes).indexOf(x.notes) >= 0 ? '' : was.notes + ' · ' + x.notes) : x.notes);
-          if (!Object.keys(r).length) delete W.ti[T.id]; });
-        if (Object.keys(W.ti).length) got.push('facts for ' + Object.keys(W.ti).length + (Object.keys(W.ti).length === 1 ? ' print title' : ' print titles'));
+        var r = pubMerge(P, { pub: j.publisher || {}, address: j.address, contacts: j.contacts, titles: j.titles }, 'Screenshot'), got = r.got, miss = r.miss;
         W.shot = null; W.from = 'screenshot';
-        W.found = got.length ? 'From the screenshot: ' + got.join(', ') + '.' + (miss.length ? ' Not one of their print titles: ' + miss.join(', ') + '.' : '') + (j.note ? ' ' + j.note : '') : 'The screenshot added nothing new.';
-        note(got.length ? 'Read the screenshot. Check the gold fields, then Save publisher.' : 'The screenshot added nothing new.');
+        W.found = pubFoundLine('the screenshot', r) + (j.note ? ' ' + j.note : '');
+        note(pubNoteLine('the screenshot', r));
       }).catch(function (e) { sh.busy = false; note('Could not read the screenshot: ' + esc((e && e.message) || e) + '.', true); })
       .then(function () { paintView(); });
+  }
+  // v1.0.43: one merge for every outside source — blanks take the value; a disagreement waits for a decision
+  function normV(v) { return String(v || '').toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/[^a-z0-9]+/g, ''); }
+  function pubMerge(P, obs, from) {
+    var W = pubWork(P), got = [], miss = [], nconf = 0;
+    var seen = function (key, label, cur, val, set) {                                               // returns nothing; fills a blank, or files a disagreement
+      val = String(val || '').trim(); if (!val) return;
+      if (!String(cur || '').trim()) { set(val); got.push(label); return; }
+      if (normV(cur) === normV(val)) return;
+      var old = W.conf.filter(function (c) { return c.key === key; })[0];
+      if (old) { if (normV(old.seen) === normV(val)) return; W.conf.splice(W.conf.indexOf(old), 1); }
+      W.conf.push({ key: key, label: label, saved: String(cur), seen: val, from: from, pick: '' }); nconf++;
+    };
+    var pp = obs.pub || {};
+    PUB_FIELDS.forEach(function (f) { seen('pub.' + f.k, f.label, W.pub[f.k], String(pp[f.k] || '').slice(0, 300), function (v) { W.pub[f.k] = v; }); });
+    seen('address', 'Address', W.address, String(obs.address || '').slice(0, 300), function (v) { W.address = v; });
+    var have = {}, np = 0; W.contacts.forEach(function (c) { have[String(c.name || c.email).toLowerCase()] = c; });
+    (obs.contacts || []).forEach(function (c) { if (!c || !(c.name || c.email)) return; var k = String(c.name || c.email).toLowerCase(), o = have[k];
+      if (o) { [['role', 'role'], ['email', 'email'], ['phone', 'phone']].forEach(function (f) { seen('contact.' + k + '.' + f[0], (o.name || o.email) + ' · ' + f[1], o[f[0]], String(c[f[0]] || '').slice(0, 120), function (v) { o[f[0]] = v; }); }); }
+      else if (W.contacts.length < 40) { var nc = { name: String(c.name || '').slice(0, 120), role: String(c.role || '').slice(0, 120), email: String(c.email || '').slice(0, 120), phone: String(c.phone || '').slice(0, 60) }; W.contacts.push(nc); have[k] = nc; np++; } });
+    if (np) got.push(np + (np === 1 ? ' person' : ' people'));
+    var sti = (P.profile || {}).titleIntel || {};
+    (obs.titles || []).forEach(function (x) { if (!x || !x.name) return; var T = titleMatch(x.name, P.titles); if (!T) { miss.push(x.name); return; }
+      var r = W.ti[T.id] = W.ti[T.id] || {}, was = sti[T.id] || {}, cur = function (f) { return r[f] != null ? r[f] : (was[f] || ''); };
+      [['circulation', 'circulation', 60], ['frequency', 'frequency', 60], ['towns', 'towns', 1500]].forEach(function (f) {
+        var v = f[0] === 'towns' ? (x.towns || []).join(', ') : x[f[0]];
+        seen('ti.' + T.id + '.' + f[0], T.name + ' · ' + f[1], cur(f[0]), String(v || '').slice(0, f[2]), function (val) { r[f[0]] = val; }); });
+      var nt = String(x.notes || '').trim(); if (nt && cur('notes').indexOf(nt) < 0) { r.notes = (cur('notes') ? cur('notes') + ' · ' : '') + nt.slice(0, 600); got.push(T.name + ' notes'); }
+      if (!Object.keys(r).length) delete W.ti[T.id]; });
+    return { got: got, miss: miss, conf: nconf };
+  }
+  function pubFoundLine(src, r) {
+    return (r.got.length ? 'Filled from ' + src + ': ' + r.got.join(', ') + '.' : 'Nothing blank was filled from ' + src + '.') +
+      (r.conf ? ' ' + r.conf + (r.conf === 1 ? ' value disagrees' : ' values disagree') + ' with what is saved: see To decide.' : '') +
+      (r.miss.length ? ' Not one of their print titles: ' + r.miss.join(', ') + '.' : '');
+  }
+  function pubNoteLine(src, r) { return r.got.length || r.conf ? 'Read ' + src + '. Check the gold fields' + (r.conf ? ' and decide the disagreements' : '') + ', then Save publisher.' : 'Read ' + src + '; it added nothing new.'; }
+  function pubDecide(P, i, pick) {
+    var W = pubWork(P), c = W.conf[i]; if (!c) return; c.pick = pick; var v = pick === 'use' ? c.seen : c.saved, k = c.key.split('.');
+    if (k[0] === 'pub') W.pub[k[1]] = v;
+    else if (k[0] === 'address') W.address = v;
+    else if (k[0] === 'contact') { var who = W.contacts.filter(function (x) { return String(x.name || x.email).toLowerCase() === k.slice(1, -1).join('.'); })[0]; if (who) who[k[k.length - 1]] = v; }
+    else if (k[0] === 'ti') { var r = W.ti[k[1]] = W.ti[k[1]] || {}, was = (((P.profile || {}).titleIntel || {})[k[1]] || {})[k[2]] || ''; if (v === was) delete r[k[2]]; else r[k[2]] = v; if (!Object.keys(r).length) delete W.ti[k[1]]; }
   }
   function pubSave(P, btn) {
     if (intelDirty(P)) { note('Save or cancel the Intel changes first; this saves print-title facts too.', true); return true; }
@@ -1209,6 +1257,8 @@
     if (t.closest('[data-pedit2]')) { pubWork(P).edit = true; paintView(); return true; }
     var pc = t.closest('[data-pcx]'); if (pc) { pubWork(P).contacts.splice(+pc.getAttribute('data-pcx'), 1); paintView(); return true; }
     var pr = t.closest('[data-prail]'), a = pr && pr.getAttribute('data-prail');
+    var pk = t.closest('[data-pck]'), pu = t.closest('[data-pcu]');
+    if (pk || pu) { pubDecide(P, +(pk || pu).getAttribute(pk ? 'data-pck' : 'data-pcu'), pk ? 'keep' : 'use'); paintView(); return true; }
     if (a === 'cancel') { S.pw = null; note('Publisher changes put back.'); paintView(); return true; }
     if (a === 'save') return pubSave(P, pr);
     return false;
@@ -1230,7 +1280,7 @@
       li('Back issues', (pf.backIssues || []).map(function (b) { return esc((b.title ? b.title + ': ' : '') + b.url); }).join('<br>')) +
       li('Pages read', M.pages.map(function (u) { return esc(u.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')); }).join(', ')) + '</div>' +
       (pf.notes ? '<div class="qpr-pubsrc">' + esc(pf.notes) + '</div>' : '') +
-      '<div class="qpr-pubsrc">Saving fills empty publisher fields only; anything typed or read from a screenshot stays.</div>' +
+      '<div class="qpr-pubsrc">Save details keeps the print titles and back issues. The publisher fields, address and people are then filled only where blank; anything that disagrees with what is saved comes to you to decide.</div>' +
       '<div class="qpr-mineact">' + (newT.length ? '<label class="qpr-chk"><input type="checkbox" id="qpr-minet" checked> Also add ' + newT.length + (newT.length === 1 ? ' print title' : ' print titles') + ': ' + esc(newT.map(function (t) { return t.name; }).join(', ')) + '</label>' : '') +
       '<button type="button" class="qpf-btn" data-mine-save="' + esc(P.id) + '">Save details</button><a class="qpr-lk" data-mine-cx>Cancel</a></div></div>';
   }
@@ -1280,10 +1330,9 @@
       pf.backIssues = (pf.backIssues || []).filter(function (b) { return b && /^https?:/i.test(b.url || ''); }).slice(0, 80);
       pf.source = { url: start, pages: S.mine.pages, at: new Date().toISOString() };
       if (P.profile) ['driveFolder', 'intel', 'titleIntel', 'kits', 'issues', 'pubAt', 'pubFrom'].forEach(function (k) { if (P.profile[k]) pf[k] = P.profile[k]; });   // v1.0.38: keep what was added by hand
-      var oldPub = (P.profile && P.profile.pub) || {}, so = pf.social || {}, mined = { name: pf.name, contactName: pf.contactName, phone: pf.phone, email: (pf.emails || [])[0], website: P.website, scheduler: pf.scheduler, logo: pf.logo,
-        instagram: so.instagram, facebook: so.facebook, linkedin: so.linkedin, x: so.x, youtube: so.youtube, tiktok: so.tiktok };   // v1.0.42: fills empty PUBLISHERS fields only
-      pf.pub = {}; PUB_FIELDS.forEach(function (f) { var v = oldPub[f.k] || String(mined[f.k] || '').trim(); if (v) pf.pub[f.k] = String(v).slice(0, 300); });
-      if (P.profile && P.profile.pub && P.profile.address && !pf.address) pf.address = P.profile.address;
+      var so = pf.social || {};                                                                     // v1.0.43: what the site says about the business goes through the merge
+      pf.observed = { pub: { name: pf.name, contactName: pf.contactName, phone: pf.phone, email: (pf.emails || [])[0], website: P.website, scheduler: pf.scheduler, logo: pf.logo,
+        instagram: so.instagram, facebook: so.facebook, linkedin: so.linkedin, x: so.x, youtube: so.youtube, tiktok: so.tiktok }, address: pf.address, contacts: pf.contacts };
       S.mine.busy = false; S.mine.prop = pf; note('Read ' + S.mine.pages.length + (S.mine.pages.length === 1 ? ' page' : ' pages') + '. Check the details, then Save details.');
     }).catch(function (e) { S.mine = null; note('Could not fill from the website: ' + esc((e && e.message) || e) + '.', true); })
       .then(function () { paintView(); });
@@ -1296,10 +1345,13 @@
       var addT = $('qpr-minet') && $('qpr-minet').checked, lo = function (x) { return String(x || '').toLowerCase().replace(/\s+/g, ' ').trim(); }, have = {};
       var items = addT ? pf.titles.filter(function (x) { return !titleMatch(x.name, P.titles); }).map(function (x) { return { name: String(x.name).slice(0, 120), keys: [] }; }) : [];
       ms.disabled = true; ms.textContent = 'Saving…';
-      call('/vl/prospects/publishers/' + P.id + '/profile', { profile: pf }).then(function (j) {
+      var obs = pf.observed, keep = P.profile || {}, toSave = JSON.parse(JSON.stringify(pf)); delete toSave.observed;   // v1.0.43: the business details stay as saved; the merge proposes
+      toSave.pub = keep.pub || pubSaved(P).pub; toSave.address = keep.address || ''; toSave.contacts = keep.contacts || [];
+      ['name', 'phone', 'emails', 'social', 'contactName', 'scheduler', 'logo'].forEach(function (k) { if (keep.pub) { if (keep[k] != null) toSave[k] = keep[k]; else delete toSave[k]; } });
+      call('/vl/prospects/publishers/' + P.id + '/profile', { profile: toSave }).then(function (j) {
         P.profile = j.profile; P.profileAt = j.profileAt || '';
         return items.length ? call('/vl/prospects/publishers/' + P.id + '/coverage', { items: items }).then(function (k) { P.titles = k.titles; }) : null;
-      }).then(function () { S.mine = null; S.pw = null; note('Saved the details' + (items.length ? ' and added ' + items.length + (items.length === 1 ? ' print title' : ' print titles') : '') + '.'); paintView(); })
+      }).then(function () { S.mine = null; S.pw = null; var r = pubMerge(P, obs || {}, 'Website'); S.pw.from = 'website'; S.pw.found = pubFoundLine('the website', r); if (r.got.length || r.conf) { note(pubNoteLine('the website', r)); paintView(); return; } note('Saved the details' + (items.length ? ' and added ' + items.length + (items.length === 1 ? ' print title' : ' print titles') : '') + '.'); paintView(); })
         .catch(function (e) { ms.disabled = false; ms.textContent = 'Save details'; note('Not saved: ' + esc((e && e.message) || e) + '.', true); });
       return true;
     }
