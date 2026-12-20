@@ -18,3 +18,4 @@ CREATE TABLE IF NOT EXISTS group_notes (group_id TEXT PRIMARY KEY, note TEXT NOT
 CREATE TABLE IF NOT EXISTS faqs (id TEXT PRIMARY KEY, question TEXT NOT NULL, answer TEXT NOT NULL, position INTEGER NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, updated_by TEXT);
 CREATE TABLE IF NOT EXISTS prospect_title_coverage (title_id TEXT NOT NULL, line_key TEXT NOT NULL, PRIMARY KEY (title_id, line_key));
 CREATE TABLE IF NOT EXISTS prospect_profiles (publisher_id TEXT PRIMARY KEY, data TEXT NOT NULL, updated_at TEXT NOT NULL, updated_by TEXT);
+CREATE TABLE IF NOT EXISTS prospect_settings (k TEXT PRIMARY KEY, v TEXT NOT NULL, updated_at TEXT NOT NULL, updated_by TEXT);
