@@ -1,4 +1,6 @@
-/* quill-prospecting-v1.0.42.css
+/* quill-prospecting-v1.0.43.css
+   v1.0.43 (20 Dec 2026): the header position comes from quill-performance-v1.2.6.css alone; this file no longer moves the
+     title row or the tab row.
    v1.0.42 (20 Dec 2026): the title row (Prospecting + version badge) sits above the tabs; the tab row keeps its own spacing.
    v1.0.41 (20 Dec 2026): Assumptions tab; Issue history month strips.
    v1.0.40 (20 Dec 2026): no style change of its own; renamed with quill-prospecting-v1.0.39.js (Intel and coverage use ix-save-rail).
@@ -445,7 +447,7 @@
 .qpr .qpr-subnav button.on{background:var(--ps-ink);border-color:var(--ps-ink);color:var(--ps-ground)}
 
 /* v1.0.27: the house tab levels (ix-header v1.1.4 §U, copied as values; Quill loads ps-shell, not ix-header) */
-.qpr .qpr-bar{align-items:flex-end;gap:28px;min-height:0;margin:18px 0 20px;border-bottom:1px solid var(--ix-border,var(--ps-rule))}
+.qpr .qpr-bar{align-items:flex-end;gap:28px;min-height:0;border-bottom:1px solid var(--ix-border,var(--ps-rule))}
 .qpr .qpr-bar .qpf-tab{padding:0 0 10px!important;margin:0 0 -1px!important;border-bottom:3px solid transparent!important;
   font:600 var(--ix-fs-12,12px)/16px var(--ix-font-caps,var(--ps-caps))!important;letter-spacing:1.4px!important;text-transform:uppercase;
   color:var(--ix-text-light,var(--ps-muted))!important}
@@ -734,4 +736,3 @@
 .qpr .qpr-ihrow + .qpr-ihsub{border-top:0}
 .qpr table.qpr-astbl td,.qpr table.qpr-astbl th{text-align:left}
 .qpr .qpr-asin.wide{min-height:58px;height:auto}
-.qpr > .ps-titlerow{margin:8px 0 0}
