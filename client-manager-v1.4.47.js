@@ -1,5 +1,14 @@
-/* client-manager-v1.4.45.js
+/* client-manager-v1.4.47.js
    ============================================================
+   v1.4.47 (20 Dec 2026, Performance Report S6) — DELETE PERFORMANCE REPORTS FROM HISTORY. Jeff, 20 Dec: "I need to be
+     able to delete one or more in History." Each performance report row has a Delete link. It stages the row (gold edge,
+     words struck, "Will be deleted" with its own cancel) and the save bar counts it; Save deletes every staged report
+     (ix-sales v1.3.64 DELETE /sheets/<id>, which also removes the PDF from Uploadcare), Cancel keeps them all. Ad proofs
+     and What will run sheets have no Delete: they are a job's record. Nothing else changed.
+   v1.4.46 (20 Dec 2026, Performance Report S6) — NO IDLE SAVE BAR WHERE NOTHING SAVES; GO TO HISTORY. Jeff, 20 Dec:
+     the gold save bar sitting dormant on the Performance tab is a distraction. On Performance and History, which have
+     nothing to save, the bar is not drawn unless changes from another tab are waiting (then it shows, so they are not
+     hidden). Other tabs unchanged. The report's finish moment (ix-client-perf v1.0.3) gets Go to History (onHistory).
    v1.4.45 (20 Dec 2026, Performance Report S6) — A REPORT IS "SAVED" ONLY WHEN HISTORY HAS IT. Jeff, 20 Dec: the green
      pop-ups proved nothing. saveReport now tells ix-client-perf v1.0.2 each step (Uploading · 2 of 3, Adding
      · 3 of 3), reads History back after adding and answers saved only when the new report is on it; else it
@@ -1075,7 +1084,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var PUBLISHER_NAME = firstCustEl?.dataset?.publisherName || '';
   var PUBLISHER_ID = firstCustEl?.dataset?.publisherId || '';
 
-  var CM_VERSION = '1.4.45';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
+  var CM_VERSION = '1.4.47';   // v1.2.0 — the mount log said 1.0.2 while the file said 1.1.4
 
   var CUSTOMERS = [];
   document.querySelectorAll('.customers-wrapper').forEach(function (el) {
@@ -1679,7 +1688,7 @@ document.addEventListener('DOMContentLoaded', function () {
       paneKey === 'people' ? '<div id="cm-people">' + (window.IxPeople ? '' : '<p class="cm-muted">ix-people v1.0.0 is not on this page, so the people cannot be shown.</p>') + '</div>' : paneKey === 'pieces' ? '<div id="cm-pieces">' + (window.IxPieces ? '' : '<p class="cm-muted">ix-pieces v1.0.0 is not on this page, so the pieces cannot be shown.</p>') + '</div>' : paneKey === 'printads' ? '<div id="cm-printads">' + (window.IxPrintAds ? '' : '<p class="cm-muted">ix-print-ads v1.0.0 is not on this page, so the print ads cannot be shown.</p>') + '</div>' : paneKey === 'creative' ? recCreative() : paneKey === 'commitments' ? recCommitments() : paneKey === 'account' ? recAccount() : paneKey === 'billing' ? recBilling() : recOverview();
     h += '</div>';
 
-    h += cmRail(dc, '', [   // v1.4.37: the one save rail
+    if (dc > 0 || NO_SAVE_PANES.indexOf(paneKey) < 0) h += cmRail(dc, '', [   // v1.4.37: the one save rail · v1.4.46: not on a read-only tab
       '<button type="button" class="ix-sr-btn ix-sr-btn--ghost cm-mf-pub"' + (dc === 0 ? ' disabled' : '') + ' onclick="cmDoSave(true)">Save &amp; Publish</button>',
       '<button type="button" class="ix-sr-btn ix-sr-btn--save cm-mf-sv"' + (dc === 0 ? ' disabled' : '') + ' onclick="cmDoSave(false)">Save</button>']);
     h += '</div>';
@@ -2044,14 +2053,16 @@ document.addEventListener('DOMContentLoaded', function () {
     h += '<div class="cm-card cm-hist"><div class="cm-hs-row cm-hs-hd"><span></span><span class="cm-cap">Sheet</span><span class="cm-cap">Version</span><span class="cm-cap">Sent</span><span class="cm-cap">Answers</span><span></span></div>';
     if (!M.sheets.rows.length) h += '<div class="cm-hs-row">' + emptyLine('Nothing sent yet, or nothing recorded. Add a sheet you already sent above.') + '</div>';
     M.sheets.rows.forEach(function (s) {
-      var no = jobNo(s.job_id), old = !!s.replaced_by, rb = old ? byId[s.replaced_by] : null;
-      h += '<div class="cm-hs-row' + (old ? ' old' : '') + '"><div class="cm-hs-pic">' + (s.thumb_url ? '<img src="' + esc(thumbShow(s.thumb_url)) + '" alt="">' : (M.thumbBusy === s.id ? 'drawing page 1\u2026' : 'page 1')) + '</div>' +
+      var no = jobNo(s.job_id), old = !!s.replaced_by, rb = old ? byId[s.replaced_by] : null, del = !!(M.histDel && M.histDel[s.id]);   // v1.4.47
+      h += '<div class="cm-hs-row' + (old ? ' old' : '') + (del ? ' cm-hs-del' : '') + '"><div class="cm-hs-pic">' + (s.thumb_url ? '<img src="' + esc(thumbShow(s.thumb_url)) + '" alt="">' : (M.thumbBusy === s.id ? 'drawing page 1\u2026' : 'page 1')) + '</div>' +
         '<span class="cm-hs-name"><b>' + esc(SHEET_WORDS[s.kind] || s.kind) + (no ? ' · ' + esc(no) : '') + '</b>' + (s.period ? '<span class="cm-quiet">' + esc(s.period) + '</span>' : '') + '</span>' +
         '<span class="cm-hs-ver"><b>' + esc(s.version || '') + '</b>' + (old ? '<span class="cm-quiet">Replaced by ' + esc((rb && rb.version) || 'a later version') + '</span>' : '<span class="cm-chip ok">Current</span>') + '</span>' +
         '<span class="cm-hs-sent"><span>' + esc(dayOf(s.sent_at) || 'date not recorded') + '</span>' + (s.sent_to ? '<span class="cm-quiet">to ' + esc(sentNames(s.sent_to)) + '</span>' : '') + '</span>' +
         '<span>' + (s.kind === 'report' ? '<span class="cm-quiet">—</span>' : '<span class="cm-chip ' + (s.answers === 'authorized' ? 'ok' : old ? 'plain' : 'wait') + '">' + esc(old && s.answers === 'waiting' ? 'Replaced, not answered' : (ANSWER_WORDS[s.answers] || 'Waiting for answers')) + '</span>') + '</span>' +
         '<span class="cm-hs-act"><a class="cm-pbtn ghost" href="' + esc(s.pdf_url) + '" target="_blank" rel="noopener">Open PDF</a>' +
-        (histJobAd(jobs, s.job_id) ? '<button type="button" class="cm-lk" onclick="cmOpenProofJob(\'' + esc(histJobAd(jobs, s.job_id)) + '\')">Open job ' + esc(no) + '</button>' : '') + '</span></div>';
+        (histJobAd(jobs, s.job_id) ? '<button type="button" class="cm-lk" onclick="cmOpenProofJob(\'' + esc(histJobAd(jobs, s.job_id)) + '\')">Open job ' + esc(no) + '</button>' : '') +
+        (s.kind !== 'report' ? '' : del ? '<span class="cm-hs-delnote">Will be deleted <button type="button" class="cm-cancel-lk" onclick="cmHistDel(\'' + esc(s.id) + '\')">cancel</button></span>'
+          : '<button type="button" class="cm-lk cm-hs-dellk" onclick="cmHistDel(\'' + esc(s.id) + '\')">Delete</button>') + '</span></div>';   // v1.4.47
     });
     return h + '</div>';
   }
@@ -2075,6 +2086,11 @@ document.addEventListener('DOMContentLoaded', function () {
     MODAL.histAdd = off === null ? null : { kind: 'proofs', job: '', version: 'v1.0', sentAt: '', to: [], other: '', open: false, pdfUrl: '' };   // v1.4.38: to = picked "Name <email>"
     if (MODAL.histAdd) loadRecipients(MODAL);
     if (MODAL.histAdd && (!MODAL.jobs || MODAL.jobs.state === 'error')) loadJobs(MODAL, true);
+    repaintKeepScroll();
+  };
+  window.cmHistDel = function (id) {   // v1.4.47: stage or unstage one report for deletion
+    if (!MODAL) return; var D = MODAL.histDel = MODAL.histDel || {};
+    if (D[id]) delete D[id]; else D[id] = true;
     repaintKeepScroll();
   };
   window.cmHistSet = function (k, v, quiet) { if (!MODAL || !MODAL.histAdd) return; MODAL.histAdd[k] = v; if (quiet) updateSaveBar(); else repaintKeepScroll(); };
@@ -2200,7 +2216,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var el = document.getElementById('cm-perf'); if (!el || !window.IxClientPerf || !M.custId) return;
     CM_PERF = window.IxClientPerf.mount(el, { perfUrl: (window.TA_CONFIG && window.TA_CONFIG.perfUrl) || PERF_DEFAULT, token: memberToken,
       customerId: M.custId, customerName: (M.edit && M.edit.name) || '', ta: CFG.taItemId, publisherName: PUBLISHER_NAME, titleName: TA_NAME,
-      period: CM_PERF_PERIOD, onPeriod: function (k) { CM_PERF_PERIOD = k; }, saveReport: function (blob, meta) { return saveReport(M, blob, meta); } });
+      period: CM_PERF_PERIOD, onPeriod: function (k) { CM_PERF_PERIOD = k; }, saveReport: function (blob, meta) { return saveReport(M, blob, meta); }, onHistory: function () { window.cmTab('history'); } });   // v1.4.46
   }
   // v1.4.44 · a generated report PDF onto Uploadcare, then onto History (ix-sales /sheets, kind report)
   // v1.4.45 · steps told to the button; History read back before "saved"; no pop-up cards
@@ -2225,9 +2241,10 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   // ── the kit and History join the page's one Save ──
-  function extraCount() { var M = MODAL; if (!M || M.mode === 'add') return 0; return kitDirty(M) + (M.histAdd ? 1 : 0) + Object.keys(M.adj || {}).length; }   // v1.4.40: answers for the client
+  function extraCount() { var M = MODAL; if (!M || M.mode === 'add') return 0; return kitDirty(M) + (M.histAdd ? 1 : 0) + Object.keys(M.adj || {}).length + Object.keys(M.histDel || {}).length; }   // v1.4.47: reports to delete   // v1.4.40: answers for the client
   // v1.4.37 · the one save rail (ix-save-rail v1.0.3's bar and CSS): fixed to the bottom, gold, Cancel then the saves.
   function dcText(dc) { return dc > 0 ? dc + ' unsaved change' + (dc > 1 ? 's' : '') : 'No unsaved changes'; }
+  var NO_SAVE_PANES = ['performance', 'history'];   // v1.4.46: tabs with nothing to save show no idle save bar
   function cmRail(dc, lead, buttons) {
     return '<div class="ix-save-rail ix-own cm-save' + (dc > 0 ? ' has-changes' : '') + '" data-ixsr="cm" role="region" aria-label="Save"><div class="ix-sr-row">' +
       '<div class="ix-sr-note">' + (lead || '') + '<b class="cm-mf-dc">' + dcText(dc) + '</b></div>' +
@@ -2260,6 +2277,15 @@ document.addEventListener('DOMContentLoaded', function () {
           sentAt: a.sentAt ? new Date(a.sentAt + 'T12:00:00Z').toISOString() : undefined, sentTo: sentToText(a) || undefined, pdfUrl: a.pdfUrl, answers: a.kind === 'report' ? undefined : 'waiting' } })
         .then(function (j) { M.histAdd = null; said.push('the sheet'); loadSheets(M, true); }, function (err) { bad.push('the sheet (' + err.message + ')'); }));
     }
+    var nDel = 0, dels = [];
+    Object.keys(M.histDel || {}).forEach(function (sid) {   // v1.4.47: delete the staged reports
+      dels.push(salesApi('/sheets/' + encodeURIComponent(sid), { method: 'DELETE' }).then(function (j) {
+        delete M.histDel[sid]; nDel++;
+        if (j && j.kept && j.kept.length) console.warn('[client-manager] report ' + sid + ':', j.kept.join(' '));
+        if (M.sheets && M.sheets.rows) M.sheets.rows = M.sheets.rows.filter(function (x) { return x.id !== sid; });
+      }, function (err) { bad.push('deleting a report (' + err.message + ')'); }));
+    });
+    if (dels.length) jobs.push(Promise.all(dels).then(function () { if (nDel) said.push('the deletion of ' + nDel + ' report' + (nDel === 1 ? '' : 's')); }));
     var adj = M.adj || {}, byJob = {};   // v1.4.40 · answers for the client, per job: approved first, then disapproved for what still waits
     Object.keys(adj).forEach(function (id) { var a2 = adj[id]; (byJob[a2.job] = byJob[a2.job] || { approved: [], disapproved: [] })[a2.v].push(id); });
     Object.keys(byJob).forEach(function (jid) {
@@ -3804,6 +3830,7 @@ document.addEventListener('DOMContentLoaded', function () {
     MODAL.approve = {};   // v1.2.4
     if (MODAL.kit) MODAL.kit.edit = null;   // v1.4.29
     MODAL.histAdd = null;                   // v1.4.29
+    MODAL.histDel = {};                     // v1.4.47
     MODAL.adj = {};                         // v1.4.40
     MODAL.editing = {};
     MODAL.groupOpen = {};   // v1.4.0
@@ -4671,6 +4698,10 @@ document.addEventListener('DOMContentLoaded', function () {
       '.cm-pl .cm-hs-row{display:grid;grid-template-columns:84px 1fr 130px 210px 220px 150px;align-items:center;gap:14px;padding:12px 16px;border-top:1px solid var(--pl-rule-soft);font-size:13px}',
       '.cm-pl .cm-hs-hd{background:var(--pl-ground-2);border-top:0;padding-top:10px;padding-bottom:10px}',
       '.cm-pl .cm-hs-row.old{color:var(--pl-muted)}',
+      '.cm-pl .cm-hs-row.cm-hs-del{box-shadow:inset 3px 0 0 var(--pl-gold);background:var(--pl-ground-2)}',   // v1.4.47: staged for deletion
+      '.cm-pl .cm-hs-del .cm-hs-name b,.cm-pl .cm-hs-del .cm-hs-ver b{text-decoration:line-through}',
+      '.cm-pl .cm-hs-delnote{font-size:12px;font-weight:700;color:var(--pl-ink)}',
+      '.cm-pl .cm-hs-dellk{color:var(--pl-muted)}',
       '.cm-pl .cm-hs-pic{width:84px;height:108px;display:flex;align-items:center;justify-content:center;background:var(--pl-ground-2);border:1px solid var(--pl-rule-soft);font-size:10.5px;color:var(--pl-muted);overflow:hidden}',
       '.cm-pl .cm-hs-pic img{width:100%;height:100%;object-fit:cover;object-position:top}',
       '.cm-pl .cm-hs-act{display:flex;flex-direction:column;gap:6px;align-items:flex-start}',
