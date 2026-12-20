@@ -1,4 +1,22 @@
-// ix-perf-v1.2.9.js
+// ix-perf-v1.2.10.js
+//
+// v1.2.10 (20 Dec 2026, Performance Report S6) — THE SUMS COUNT EACH BLOCK ONCE; OLD EDITIONS GET BLOCKS AND NAMES.
+//   Jeff, 20 Dec: "get the equations and sources fully correct". The rules, as they now hold everywhere:
+//   · EMAIL VIEWS of a block, per source = that source's opens × the block's share (100% at the first block down to 18%
+//     at the last, a straight line). Opens = the provider's REPORTED opens × its factor for the send day when it
+//     reported any; otherwise our own open count, never scaled. Every link in a block shows the block's views.
+//   · A TOTAL counts each block once. A block with two links (a title and a picture, an article and its band) is seen
+//     once, so sums take the first line of each block (L.lead) and skip the rest; before, Quill added every link and
+//     a two-link block was counted twice. Site page views are counted once per page (L.ownLead), since two links to one
+//     article share its page views. The series roll-up carries the same once-only sums (leadViews, leadOursViews,
+//     leadOwn) so its totals follow the rule too. The client report already took a placement's views once (its
+//     largest line); its site views now also count each page once.
+//   · Sources add up: total = website (ours) + each source once (its report where it has a number, else our count),
+//     leaving out the unnamed sender once a named one is in (unchanged).
+//   · OLD EDITIONS WITH NO SAVED EMAIL (the Sep–Oct Nexstar history): a block is one slot of the report (FA-1, BA-2, …)
+//     in the order the report lists them, so the links of one block share its views (v1.2.8 gave every link a place of
+//     its own). A link to one of our articles is named by the article's title; a link carrying a client's id by the
+//     client's name; any other by its site.
 //
 // v1.2.9 (20 Dec 2026, Performance Report S6) — AN EDITION WITH IMPORTED NEXSTAR NUMBERS COUNTS AS HAVING NUMBERS. GET
 //   /editions marked the Sep–Oct editions "no numbers yet" in Quill's chooser, because it looked only at typed or uploaded
@@ -415,7 +433,7 @@
 //     HC-P-PR2-3 the default origins and zone; HC-P-PR2-4 the size limits and field lengths; HC-P-PR2-5 the
 //     one-minute status stamp.
 
-const VERSION = '1.2.9';
+const VERSION = '1.2.10';
 const DEF_SEEN = { ratio: 0.5, ms: 500 };                                   // HC-P-PR2-2
 const DEF_ORIGINS = ['https://inbxify.com', 'https://www.inbxify.com'];     // HC-P-PR2-3
 const DEF_TZ = 'America/New_York';                                          // HC-P-PR2-3
@@ -1344,7 +1362,8 @@ async function editionBuild(env, id, warnings) {
     if (hs || hc.length) {
       srcRows.push({ source: 'nexstar', label: PROVIDERS.nexstar || 'Nexstar', origin: 'history', file_name: '', entered_at: hs ? hs.fetched_at : null,
         sends: hs ? hs.delivered : null, opens: hs ? hs.opens_total : null, clicks: hs ? hs.clicks_total : null });
-      const noBlocks = !positions.length, mine = [];
+      const noBlocks = !positions.length, mine = [], slotPos = {};
+      hc.forEach(r => { const sk = String(r.slot || '').trim() || ('#' + r.lp); if (!(sk in slotPos)) slotPos[sk] = Object.keys(slotPos).length + 1; });   // v1.2.10: one block per slot, in report order
       hc.forEach(r => {
         const dest = realDest(r.url), cands = byUrl[matchKey(env, dest)] || [];
         let hit = noBlocks ? null : (cands.filter(L => L.spot === r.slot)[0] || (cands.length === 1 ? cands[0] : null));
@@ -1353,7 +1372,7 @@ async function editionBuild(env, id, warnings) {
           hit = lines.filter(L => L.key === key)[0];
           if (!hit) {
             const code = (String(r.slot).match(/^([A-Z]{2,4})-/) || [])[1] || '', sp = SPOTS[code];
-            hit = { key, spot: r.slot || '', code, pos: noBlocks && r.lp != null ? r.lp : null, group: sp ? sp[0] : 'other', sub: sp ? sp[1] : 'other', label: hostOf(dest) || W5.noName,
+            hit = { key, spot: r.slot || '', code, pos: noBlocks ? slotPos[String(r.slot || '').trim() || ('#' + r.lp)] : null, group: sp ? sp[0] : 'other', sub: sp ? sp[1] : 'other', label: hostOf(dest) || W5.noName,
               who: '', url: dest, adv: idOk(r.adv) ? r.adv : '', order: 15e5 + (r.lp || 0), share: null, clicks: {}, views: {}, oursClicks: {}, oursViews: {} };
             lines.push(hit); mine.push(hit);
           }
@@ -1362,7 +1381,14 @@ async function editionBuild(env, id, warnings) {
       });
       // the same key twice (one link in two campaigns) adds up
       const sum = {}; lineRows = lineRows.filter(r => { if (r.source !== 'nexstar') return true; if (sum[r.line]) { sum[r.line].clicks += r.clicks; return false; } sum[r.line] = r; return true; });
-      if (noBlocks && mine.some(L => L.pos != null)) {                    // no compiled email: the report's link order is the block order, as histModel did
+      if (mine.length) {                                                  // v1.2.10: name the links: an article by its title, a client by name
+        try {
+          const arts = await articlesBySlug(env, mine.filter(L => !L.adv).map(L => slugOfUrl(L.url)), warnings);
+          const nm = await namesRead(env, { publisher: new Set(), title: new Set(), advertiser: new Set(mine.map(L => L.adv).filter(Boolean)) }, warnings);
+          mine.forEach(L => { const a = !L.adv && arts[slugOfUrl(L.url)]; if (a && a.name) L.label = a.name; else if (L.adv && nm.advertiser[L.adv]) L.label = nm.advertiser[L.adv]; });
+        } catch (e) { warnings.push('Names for the imported Nexstar links could not be read: ' + ((e && e.message) || e)); }
+      }
+      if (noBlocks && mine.some(L => L.pos != null)) {                    // no compiled email: the report's slot order is the block order
         positions = [...new Set(mine.map(L => L.pos).filter(p => p != null))].sort((a, b) => a - b); from = 'report';
         mine.forEach(L => { L.share = shareOf(L.pos, positions); });
       }
@@ -1410,13 +1436,20 @@ async function editionBuild(env, id, warnings) {
       if (b != null) L.oursViews[s.key] = Math.round(b * L.share / 100); });
   });
 
+  // v1.2.10 · a total counts each block once (its first line) and each site page once
+  const seenPos = new Set(), seenPage = new Set();
+  lines.slice().sort((a, b) => a.order - b.order).forEach(L => {
+    L.lead = L.pos == null || !seenPos.has(L.pos); if (L.pos != null) seenPos.add(L.pos);
+    if (L.views.own != null && L.group === 'editorial' && /^https?:/i.test(L.url)) { const k = pathKey(L.url); L.ownLead = !seenPage.has(k); seenPage.add(k); } else L.ownLead = true;
+  });
   return { edition, sources, top, topOurs, lines, ours, curve: { top: CURVE.top, bottom: CURVE.bottom, blocks: positions.length, positions, from } };
 }
 function groupLines(lines) {
   return GROUPS.map(G => ({ key: G.key, name: G.name, note: G.note, noViews: !!G.noViews, subs: G.subs.map(s => ({ key: s[0], name: s[1],
     lines: lines.filter(L => L.group === G.key && L.sub === s[0]).sort((a, b) => (a.pos == null ? 1e9 : a.pos) - (b.pos == null ? 1e9 : b.pos) || a.order - b.order)
       .map(L => ({ key: L.key, spot: L.spot, label: L.label, who: L.who, pos: L.pos, share: L.share, url: L.url, clicks: L.clicks, views: L.views,
-        oursClicks: L.oursClicks || {}, oursViews: L.oursViews || {} })) }))
+        oursClicks: L.oursClicks || {}, oursViews: L.oursViews || {}, lead: L.lead !== false, ownLead: L.ownLead !== false,                  // v1.2.10
+        leadViews: L.leadViews, leadOursViews: L.leadOursViews, leadOwn: L.leadOwn })) }))
     .filter(s => s.lines.length) })).filter(G => G.subs.length);
 }
 async function siblingsOf(env, ed, warnings) {
@@ -1453,8 +1486,12 @@ async function editionRead(url, env) {
     p.lines.forEach(L => {
       const k = L.group + '|' + L.sub + '|' + (L.url ? matchKey(env, L.url) : L.key);                             // v1.2.6
       let T = lineBy.get(k);
-      if (!T) { T = Object.assign({}, L, { key: k, spot: L.code || L.spot, pos: null, share: null, clicks: {}, views: {}, oursClicks: {}, oursViews: {}, order: lineBy.size }); lineBy.set(k, T); }
+      if (!T) { T = Object.assign({}, L, { key: k, spot: L.code || L.spot, pos: null, share: null, clicks: {}, views: {}, oursClicks: {}, oursViews: {}, order: lineBy.size,
+        leadViews: {}, leadOursViews: {}, leadOwn: null }); lineBy.set(k, T); }
       ['clicks', 'views', 'oursClicks', 'oursViews'].forEach(f => Object.keys(L[f] || {}).forEach(s => { T[f][s] = (T[f][s] || 0) + L[f][s]; }));
+      if (L.lead !== false) { Object.keys(L.views || {}).forEach(s => { if (s !== 'own') T.leadViews[s] = (T.leadViews[s] || 0) + L.views[s]; });   // v1.2.10: once-only sums
+        Object.keys(L.oursViews || {}).forEach(s => { T.leadOursViews[s] = (T.leadOursViews[s] || 0) + L.oursViews[s]; }); }
+      if (L.ownLead !== false && L.views && L.views.own != null) T.leadOwn = (T.leadOwn || 0) + L.views.own;
     });
   });
   const rank = s => (s.kind === 'own' ? -1 : s.key === UNNAMED ? 999 : Object.keys(PROVIDERS).indexOf(s.key) < 0 ? 99 : Object.keys(PROVIDERS).indexOf(s.key));
@@ -1609,7 +1646,7 @@ async function compiledModel(env, ed, factors, warnings) {
       if (!(s.unnamed && skipClicks)) ec += hasLines[s.key] ? (L.clicks[s.key] || 0) : ((L.oursClicks || {})[s.key] || 0);   // HC-P-PR5-14, per source
     });
     return { gkey: L.pos != null ? 'p' + L.pos : 'k' + L.key, code: L.code || '', url: L.url || '', adv: L.adv || '', label: L.label || '', group: L.group,
-      emailViews: ev, clicks: ec + (L.clicks.own || 0), siteViews: L.views.own || 0 };
+      emailViews: ev, clicks: ec + (L.clicks.own || 0), siteViews: L.ownLead === false ? 0 : (L.views.own || 0) };   // v1.2.10: a page once
   });
   return { id: ed.id, code: ed.code, day, lines, from: 'compiled' };
 }
