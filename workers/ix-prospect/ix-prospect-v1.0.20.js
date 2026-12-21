@@ -1,4 +1,5 @@
-// ix-prospect-v1.0.19.js
+// ix-prospect-v1.0.20.js
+// v1.0.20 (21 Dec 2026): the version label only. v1.0.19 still answered "1.0.18" on /health, so a deploy could not be confirmed. No other change; needs schema v1.0.12.
 // v1.0.19 (20 Dec 2026): ISSUE READS FOR PER-TITLE ASSUMPTIONS. Needs ix-prospect-schema-v1.0.12. Jeff, 20 Dec: "Prospecting
 //   Assumptions need to be for EACH title and informed by our one-time 12 month PDF miner so we have both calendar month
 //   views into content loading by type and number; and averages." Quill reads each issue's pages; this stores the result.
@@ -211,7 +212,7 @@
 //   HARDCODING (provisional): HC-P-QPR1-1 the allowed origin default; HC-P-QPR1-2 the 25% pre-hygiene cut default;
 //   HC-P-QPR1-3 the 2,000-rows-per-call and 20-rows-per-statement limits (D1's 100 bound values per statement).
 
-const VERSION = '1.0.18';
+const VERSION = '1.0.20';
 const MAX_ROWS_PER_CALL = 2000;   // HC-P-QPR1-3
 const ROWS_PER_STMT = 20;         // HC-P-QPR1-3 (4 values a row; D1 allows 100 per statement)
 
