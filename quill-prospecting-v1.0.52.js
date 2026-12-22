@@ -1,4 +1,13 @@
-// quill-prospecting-v1.0.51.js
+// quill-prospecting-v1.0.52.js
+// v1.0.52 (22 Dec 2026): THE FOOTPRINT BUILDS ITSELF FROM THE PRINT TITLES. Jeff, 22 Dec (voice): "create the footprint
+//   for, in Renna's case… 30 or 35 towns and zip codes… just take the titles and then assign the appropriate zip codes
+//   to them", and "how I see it and get to it when I'm in this prospects list". A prospect with no footprint gets a
+//   "Build footprint from print titles" card on its Footprint tab: pick a vendor list, and Quill matches every print
+//   title's towns (typed on Print titles, else read from the website) to that list's towns. It shows, per title, the
+//   towns found with their zips and the towns not in the list. Make footprint saves one group ("<publisher> footprint"),
+//   sets it as the footprint and gives each print title its towns' lines as coverage, in one pass. Towns not found are
+//   left out and named. Reached from the prospects table (Footprint column "Not chosen · Build") and the Overview's
+//   Print titles card. A prospect that already has a footprint is not touched.
 // v1.0.51 (22 Dec 2026): ADD READS THE SITE, AND THE LIST SHOWS THE RECORD. Jeff, 22 Dec: "since you already asked me
 //   for the URL… why wouldn't we just proactively do that?" and "on the table… you see whether… the publisher record
 //   exists or not… a green dot or a red dot". Add prospect with a website now runs Fill from website at once (same
@@ -537,7 +546,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.51.js', VERSION = '1.0.51';
+  var FILE = 'quill-prospecting-v1.0.52.js', VERSION = '1.0.52';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -1047,7 +1056,7 @@
       columns: [
         { key: 'name', label: 'Publisher', w: 300, type: 'strong' },
         { key: 'rec', label: 'Record', w: 90, type: 'text', html: function (r) { return '<span class="qpr-recdot ' + (r.rec ? 'on' : 'off') + '" title="' + (r.rec ? 'PUBLISHERS record exists' : 'No PUBLISHERS record yet') + '"></span>'; } },
-        { key: 'fp', label: 'Footprint', w: 240, type: 'text' },
+        { key: 'fp', label: 'Footprint', w: 240, type: 'text', html: function (r) { return r.fp === 'Not chosen' ? 'Not chosen · <a class="qpr-lk" data-fbgo="' + esc(r.id) + '">Build</a>' : esc(r.fp); } },
         { key: 'titles', label: 'Print titles', w: 120, type: 'number', text: function (r) { return r.titles ? String(r.titles) : '—'; } },
         { key: 'scen', label: 'Scenarios', w: 110, type: 'number', text: function (r) { return r.scen ? String(r.scen) : '—'; } },
         { key: 'plan', label: 'Emails in plan', w: 150, type: 'number', text: function (r) { return r.plan != null ? fmt(r.plan) : '—'; }, title: function (r) { return r.plan != null ? 'Post-hygiene emails in the towns assigned to newsletters · from ' + r.planFrom : r.planFrom; } },
@@ -1506,7 +1515,7 @@
       var cov = (T.coverage || []).length && G ? covTotals(G, T.coverage) : null;
       return '<tr><td class="qpr-b">' + esc(T.name) + '</td><td>' + esc(freq) + '</td><td class="n">' + (x.circulation ? esc(x.circulation) : '<span class="m">—</span>') + '</td><td class="qpr-ovtowns">' + (towns ? esc(towns) : '<span class="m">—</span>') + '</td><td class="n">' + (cov ? fmt(cov.act) + ' <span class="m">· ' + cov.zips + (cov.zips === 1 ? ' zip' : ' zips') + '</span>' : '<span class="m">no coverage yet</span>') + '</td></tr>';
     }).join('');
-    return pubPanel(P) + '<div class="qpr-ovcard"><div class="qpr-povh"><span>Print titles</span><a class="qpr-lk" data-ptab="pt">Print titles</a></div>' +   // v1.0.39: publisher details first
+    return pubPanel(P) + '<div class="qpr-ovcard"><div class="qpr-povh"><span>Print titles</span>' + (!G && P.titles.length ? '<a class="qpr-lk" data-fbgo="' + esc(P.id) + '">Build footprint from these towns</a> · ' : '') + '<a class="qpr-lk" data-ptab="pt">Print titles</a></div>' +   // v1.0.39: publisher details first
       (P.titles.length ? '<table class="qpr-sct qpr-sclist qpr-ovtbl"><thead><tr><th>Print title</th><th>Frequency</th><th class="n">Circulation</th><th>Towns</th><th class="n">Coverage (post-hygiene)</th></tr></thead><tbody>' + rows + '</tbody></table>'
         : '<div class="qpr-povs">No print titles yet. Add them on the Print titles tab, from a screenshot of the publisher’s titles page or by typing them.</div>') + '</div>';
   }
@@ -1921,6 +1930,7 @@
         (staged ? '<button type="button" class="qpf-btn" data-fp-save>Save</button><a class="qpr-lk" data-fp-cx>Cancel</a>'
                 : '<span class="qpf-lab">' + (G ? '<b>' + fmt(G.actual) + '</b> post-hygiene · ' + preV(G.avails, G.pre) + ' pre-hygiene · <a class="qpr-lk" data-gotogroup="' + esc(G.id) + '">Change zips in Groups</a>' : (S.groups.length ? 'Pick the group that holds this publisher’s zips, then Save.' : 'No groups yet: build one in <a class="qpr-lk" data-sub="find">Find zips</a>.')) + '</span>') + '</div>';
       if (G && !staged) html += footprintLines(G);
+      if (!G && !staged) html += fbCard(P);                                                         // v1.0.52
       return html + '</div>';
     }
     if (!G || staged) return html + '<div class="qpr-scmsg">' + (staged ? 'Save the footprint first (Footprint tab).' : 'Choose a footprint first: Footprint tab.') + '</div></div>';
@@ -1931,6 +1941,7 @@
   }
   function focusSoon(id) { setTimeout(function () { var i = $(id); if (i) i.focus(); }, 0); }
   function prospectsClick(t) {
+    if (fbClick(t)) return true;                                                                     // v1.0.52
     var pt = t.closest('[data-ptab]'); if (pt) { S.pTab = pt.getAttribute('data-ptab'); S.note = ''; paintView(); paintStatus(); return true; }   // v1.0.27
     var pmk = t.closest('[data-pmake]'); if (pmk) { S.menu = ''; S.openPub = pmk.getAttribute('data-pmake'); S.pTab = 'ov'; S.mk = { pid: S.openPub, rel: A('relationEmail') || '', busy: false, existing: null }; paintView(); return true; }   // v1.0.46
     var pn = t.closest('[data-pnote]'); if (pn) {                                                       // v1.0.21
@@ -2267,6 +2278,61 @@
   }
 
   // ── v1.0.34: footprint lines and print coverage ─────────
+  // v1.0.52: build the footprint from the print titles' towns
+  function fbNorm(t) { return String(t || '').toLowerCase().replace(/&/g, ' and ').replace(/\b(township|twp|borough|boro|city of|village of|town of)\b/g, ' ').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function fbTownsOf(P, T) { var x = (((P.profile || {}).titleIntel) || {})[T.id] || {}, site = siteTitle(P, T), raw = x.towns || (site && site.towns && site.towns.join(', ')) || '', out = [], seen = {};
+    raw.replace(/\(([^)]*)\)/g, function (m, inner) { raw += ',' + inner; return ''; });
+    raw.replace(/\([^)]*\)/g, '').split(/[,;\n\/]| and /).forEach(function (t) { t = t.trim(); var k = fbNorm(t); if (k && !seen[k]) { seen[k] = 1; out.push(t); } }); return out; }
+  function fbLists() { return S.lists.filter(function (L) { return L.complete !== false; }).slice().sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); }); }
+  function fbPlan(P, rows) {
+    var idx = {}; rows.forEach(function (r) { var k = fbNorm(townShown(r)); if (k) (idx[k] = idx[k] || []).push(r); });
+    var picks = {}, titles = P.titles.map(function (T) {
+      var found = [], missing = [], keys = {};
+      fbTownsOf(P, T).forEach(function (t) { var rs = idx[fbNorm(t)]; if (!rs) { missing.push(t); return; }
+        var z = {}; rs.forEach(function (r) { z[r[0]] = 1; picks[rtKey(r)] = r; keys[r[0] + '|' + townShown(r)] = 1; }); found.push({ t: t, zips: Object.keys(z).sort() }); });
+      return { T: T, found: found, missing: missing, keys: Object.keys(keys) };
+    });
+    return { titles: titles, picks: Object.keys(picks).map(function (k) { var r = picks[k]; return { z: r[0], t: townShown(r), r: r[2] || '', a: r[3] }; }) };
+  }
+  function fbCard(P) {
+    if (!P.titles.length) return '<div class="qpr-ovcard"><div class="qpr-povh"><span>Build footprint from print titles</span></div><div class="qpr-povs">Add the print titles and their towns first (Print titles tab, or Fill from website).</div></div>';
+    var L = fbLists(); if (!L.length) return '<div class="qpr-ovcard"><div class="qpr-povh"><span>Build footprint from print titles</span></div><div class="qpr-povs">Upload a vendor list first (Vendors tab).</div></div>';
+    var B = S.fb && S.fb.pid === P.id ? S.fb : (S.fb = { pid: P.id, list: L[0].id, plan: null, busy: false });
+    var opts = L.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === B.list ? ' selected' : '') + '>' + esc(x.vendor + ' · ' + x.audience + ' · ' + day(x.date)) + '</option>'; }).join('');
+    var h = '<div class="qpr-ovcard qpr-fb"><div class="qpr-povh"><span>Build footprint from print titles</span></div>' +
+      '<div class="qpr-fbr"><span class="qpf-lab">Vendor list</span><select class="qpr-sel" id="qpr-fblist">' + opts + '</select>' +
+      '<button type="button" class="qpf-btn" data-fb-match' + (B.busy ? ' disabled' : '') + '>' + (B.busy ? 'Matching…' : (B.plan ? 'Match again' : 'Match towns')) + '</button></div>';
+    if (B.plan) {
+      var nz = {}; B.plan.picks.forEach(function (p) { nz[p.z] = 1; });
+      h += '<table class="qpr-sct qpr-sclist"><thead><tr><th>Print title</th><th class="n">Towns found</th><th>Found (zips)</th><th>Not in this list</th></tr></thead><tbody>' +
+        B.plan.titles.map(function (x) { return '<tr><td class="qpr-b">' + esc(x.T.name) + '</td><td class="n">' + x.found.length + '</td><td>' + (x.found.length ? x.found.map(function (f) { return esc(f.t) + ' <span class="m">' + esc(f.zips.join(', ')) + '</span>'; }).join('; ') : '<span class="m">none — no towns typed for this title</span>') + '</td><td>' + (x.missing.length ? '<span class="qpr-bad">' + esc(x.missing.join(', ')) + '</span>' : '<span class="m">—</span>') + '</td></tr>'; }).join('') +
+        '</tbody></table><div class="qpr-fbr"><span class="qpf-lab"><b>' + Object.keys(nz).length + '</b> zips · ' + B.plan.picks.length + ' lines. Towns not in the list are left out.</span><span class="sp"></span>' +
+        (B.plan.picks.length ? '<button type="button" class="qpf-btn" data-fb-make' + (B.busy ? ' disabled' : '') + '>Make footprint and assign coverage</button>' : '') + '<a class="qpr-lk" data-fb-cx>Cancel</a></div>';
+    }
+    return h + '</div>';
+  }
+  function fbClick(t) {
+    var P = pubById(S.openPub);
+    if (t.closest('[data-fbgo]')) { S.openPub = t.closest('[data-fbgo]').getAttribute('data-fbgo'); S.pTab = 'fp'; S.menu = ''; paintView(); return true; }
+    if (!P) return false;
+    if (t.closest('[data-fb-cx]')) { S.fb = null; paintView(); return true; }
+    if (t.closest('[data-fb-match]')) { var B = S.fb; B.list = $('qpr-fblist').value; B.busy = true; paintView();
+      loadRows(B.list).then(function (rows) { B.plan = fbPlan(P, rows); }, function (e) { note('The list could not be read: ' + esc((e && e.message) || e), true); }).then(function () { B.busy = false; paintView(); });
+      return true; }
+    if (t.closest('[data-fb-make]')) { var B2 = S.fb; if (!B2 || !B2.plan) return true; B2.busy = true; paintView();
+      var gName = P.name + ' footprint', picks = B2.plan.picks.slice().sort(function (a, b) { return (a.t + a.z + a.r).localeCompare(b.t + b.z + b.r); });
+      call('/vl/groups', { name: gName, listId: B2.list, picks: picks }).then(function (j) { S.groups.unshift(j.group);
+        return call('/vl/prospects/publishers/' + P.id + '/footprint', { groupId: j.group.id }); })
+      .then(function (j) { P.footprintId = j.publisher.footprintId;
+        var items = B2.plan.titles.map(function (x) { return { titleId: x.T.id, keys: x.keys }; });
+        return call('/vl/prospects/publishers/' + P.id + '/coverage', { items: items }); })
+      .then(function (k) { P.titles = k.titles; var G = fpGroup(P), miss = []; B2.plan.titles.forEach(function (x) { miss = miss.concat(x.missing); });
+        S.fb = null; S.cov = null; note('Footprint for <b>' + esc(P.name) + '</b>: ' + esc(G ? G.name : gName) + (G ? ', ' + fmt(G.actual) + ' post-hygiene' : '') + '. Coverage set for ' + items0(B2) + '.' + (miss.length ? ' Not in the list: ' + esc(miss.join(', ')) + '.' : '')); paintView(); },
+        function (e) { B2.busy = false; note('Stopped: ' + esc((e && e.message) || e) + '. Anything saved before this stays.', true); paintView(); });
+      return true; }
+    return false;
+  }
+  function items0(B) { var n = B.plan.titles.filter(function (x) { return x.keys.length; }).length; return n + (n === 1 ? ' print title' : ' print titles'); }
   function footprintLines(G) {
     var lines = scenLines(G);
     return '<div class="qpf-tbl qpr-fptbl"><table class="qpr-sct qpr-sclist"><thead><tr><th class="qpr-sct-town">Town</th><th class="qpr-sct-zip">Zip · routes</th><th class="n qpr-sct-av">' + POST + '</th><th class="n">' + PRE + '</th></tr></thead><tbody>' +

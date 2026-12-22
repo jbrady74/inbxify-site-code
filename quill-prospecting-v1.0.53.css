@@ -1,5 +1,5 @@
-/* quill-prospecting-v1.0.52.css
-   v1.0.52 (22 Dec 2026): Record dot on the prospects table (js v1.0.51).
+/* quill-prospecting-v1.0.53.css
+   v1.0.53 (22 Dec 2026): Build footprint from print titles card (js v1.0.52).
    v1.0.48 (22 Dec 2026): Create publisher record card (js v1.0.46).
    v1.0.47 (20 Dec 2026): Content tab rebuilt (js v1.0.45): print issue facts table, weekly and biweekly side by side.
    v1.0.46 (20 Dec 2026): Content tab (issue reads per print title, month grid, title assumptions); assigned plan number.
@@ -862,3 +862,7 @@
 .qpr .qpr-recdot{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:middle}
 .qpr .qpr-recdot.on{background:#2E8B57}
 .qpr .qpr-recdot.off{background:#C0392B}
+/* v1.0.53: Build footprint from print titles card (js v1.0.52) */
+.qpr .qpr-fb .qpr-fbr{display:flex;align-items:center;gap:10px;margin:8px 0}
+.qpr .qpr-fb .qpr-fbr .sp{flex:1}
+.qpr .qpr-fb table td{vertical-align:top}
