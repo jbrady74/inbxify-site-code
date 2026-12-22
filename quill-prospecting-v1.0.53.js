@@ -1,4 +1,10 @@
-// quill-prospecting-v1.0.52.js
+// quill-prospecting-v1.0.53.js
+// v1.0.53 (22 Dec 2026): TENTATIVE MATCHES BY ZIP. Jeff, 22 Dec: "Can it also lookup and match tentatively on zip
+//   codes?" Build footprint from print titles now matches three ways: by town name (as before); by zip, when a title's
+//   towns include a 5-digit zip; and, for towns still not found, the AI looks up each town's zips (state from the
+//   publisher's address) and Quill takes the list's lines for those zips. The AI lookups are TENTATIVE: amber, each
+//   with a tick (on by default) so you can drop any before Make footprint. This also catches list lines whose town is
+//   blank or spelled differently. A line with no town in the list takes the title's town name.
 // v1.0.52 (22 Dec 2026): THE FOOTPRINT BUILDS ITSELF FROM THE PRINT TITLES. Jeff, 22 Dec (voice): "create the footprint
 //   for, in Renna's case… 30 or 35 towns and zip codes… just take the titles and then assign the appropriate zip codes
 //   to them", and "how I see it and get to it when I'm in this prospects list". A prospect with no footprint gets a
@@ -546,7 +552,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.52.js', VERSION = '1.0.52';
+  var FILE = 'quill-prospecting-v1.0.53.js', VERSION = '1.0.53';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -2284,15 +2290,38 @@
     raw.replace(/\(([^)]*)\)/g, function (m, inner) { raw += ',' + inner; return ''; });
     raw.replace(/\([^)]*\)/g, '').split(/[,;\n\/]| and /).forEach(function (t) { t = t.trim(); var k = fbNorm(t); if (k && !seen[k]) { seen[k] = 1; out.push(t); } }); return out; }
   function fbLists() { return S.lists.filter(function (L) { return L.complete !== false; }).slice().sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); }); }
-  function fbPlan(P, rows) {
-    var idx = {}; rows.forEach(function (r) { var k = fbNorm(townShown(r)); if (k) (idx[k] = idx[k] || []).push(r); });
-    var picks = {}, titles = P.titles.map(function (T) {
-      var found = [], missing = [], keys = {};
-      fbTownsOf(P, T).forEach(function (t) { var rs = idx[fbNorm(t)]; if (!rs) { missing.push(t); return; }
-        var z = {}; rs.forEach(function (r) { z[r[0]] = 1; picks[rtKey(r)] = r; keys[r[0] + '|' + townShown(r)] = 1; }); found.push({ t: t, zips: Object.keys(z).sort() }); });
-      return { T: T, found: found, missing: missing, keys: Object.keys(keys) };
-    });
-    return { titles: titles, picks: Object.keys(picks).map(function (k) { var r = picks[k]; return { z: r[0], t: townShown(r), r: r[2] || '', a: r[3] }; }) };
+  function fbPlan(P, rows) {                                                                         // v1.0.53: entries with rows; picks are built at Make
+    var idx = {}, byZip = {}; rows.forEach(function (r) { var k = fbNorm(townShown(r)); if (k) (idx[k] = idx[k] || []).push(r); (byZip[r[0]] = byZip[r[0]] || []).push(r); });
+    return { byZip: byZip, titles: P.titles.map(function (T) {
+      var found = [], missing = [];
+      fbTownsOf(P, T).forEach(function (t) {
+        var zm = t.match(/^\s*(\d{5})\s*$/), rs = zm ? byZip[zm[1]] : idx[fbNorm(t)];
+        if (rs) found.push({ t: t, rows: rs, how: zm ? 'zip' : 'name', on: true }); else missing.push(t);
+      });
+      return { T: T, found: found, missing: missing };
+    }) };
+  }
+  function fbZipsOf(e) { var z = {}; e.rows.forEach(function (r) { z[r[0]] = 1; }); return Object.keys(z).sort(); }
+  function fbBuild(plan) {
+    var picks = {}; plan.titles.forEach(function (x) { var keys = {};
+      x.found.forEach(function (e) { if (!e.on) return; e.rows.forEach(function (r) { var tn = townShown(r) || e.t; picks[rtKey(r)] = { z: r[0], t: tn, r: r[2] || '', a: r[3] }; keys[r[0] + '|' + tn] = 1; }); });
+      x.keys = Object.keys(keys); });
+    return Object.keys(picks).map(function (k) { return picks[k]; });
+  }
+  function fbLookup(P, plan) {                                                                       // v1.0.53: the AI names each missing town's zips
+    var miss = {}; plan.titles.forEach(function (x) { x.missing.forEach(function (t) { miss[t] = 1; }); });
+    var towns = Object.keys(miss); if (!towns.length) return Promise.resolve();
+    var QC = window.QUILL_CONFIG || {}, TC = window.TA_CONFIG || {}; if (!TC.anthropicProxy && !QC.anthropicProxy) return Promise.resolve();
+    aiProxyReady();
+    var addr = String((P.profile && (P.profile.address || (P.profile.pub || {}).address)) || ''), st = (addr.match(/\b([A-Z]{2})\s+\d{5}/) || [])[1] || '';
+    var prompt = 'ZIP LOOKUP. For each US town below' + (st ? ' (state ' + st + ' unless it says otherwise)' : '') + ', give the 5-digit USPS zip codes that deliver mail to it. Answer with JSON only: {"towns":{"<town exactly as given>":["07481"]}}. Give [] when you do not know.\n\n' + towns.join('\n');
+    return fetch(window.TA_CONFIG.anthropicProxy, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: A('aiModel'), max_tokens: 2000, system: 'You know US zip codes and answer with JSON only.', messages: [{ role: 'user', content: prompt }] }) })
+      .then(function (res) { return res.json(); }).then(function (d) {
+        var txt = ((d && d.content) || []).map(function (c) { return c.text || ''; }).join(''), m = txt.match(/\{[\s\S]*\}/), j = m ? JSON.parse(m[0]) : {}, Z = j.towns || {};
+        plan.titles.forEach(function (x) { x.missing = x.missing.filter(function (t) {
+          var rs = []; (Z[t] || []).forEach(function (z) { (plan.byZip[String(z).trim()] || []).forEach(function (r) { rs.push(r); }); });
+          if (!rs.length) return true; x.found.push({ t: t, rows: rs, how: 'lookup', on: true }); return false; }); });
+      }).catch(function (e) { note('The zip lookup did not answer (' + esc((e && e.message) || e) + '); name matches are shown.', true); });
   }
   function fbCard(P) {
     if (!P.titles.length) return '<div class="qpr-ovcard"><div class="qpr-povh"><span>Build footprint from print titles</span></div><div class="qpr-povs">Add the print titles and their towns first (Print titles tab, or Fill from website).</div></div>';
@@ -2303,11 +2332,14 @@
       '<div class="qpr-fbr"><span class="qpf-lab">Vendor list</span><select class="qpr-sel" id="qpr-fblist">' + opts + '</select>' +
       '<button type="button" class="qpf-btn" data-fb-match' + (B.busy ? ' disabled' : '') + '>' + (B.busy ? 'Matching…' : (B.plan ? 'Match again' : 'Match towns')) + '</button></div>';
     if (B.plan) {
-      var nz = {}; B.plan.picks.forEach(function (p) { nz[p.z] = 1; });
+      var picks = fbBuild(B.plan), nz = {}; picks.forEach(function (p) { nz[p.z] = 1; });
       h += '<table class="qpr-sct qpr-sclist"><thead><tr><th>Print title</th><th class="n">Towns found</th><th>Found (zips)</th><th>Not in this list</th></tr></thead><tbody>' +
-        B.plan.titles.map(function (x) { return '<tr><td class="qpr-b">' + esc(x.T.name) + '</td><td class="n">' + x.found.length + '</td><td>' + (x.found.length ? x.found.map(function (f) { return esc(f.t) + ' <span class="m">' + esc(f.zips.join(', ')) + '</span>'; }).join('; ') : '<span class="m">none — no towns typed for this title</span>') + '</td><td>' + (x.missing.length ? '<span class="qpr-bad">' + esc(x.missing.join(', ')) + '</span>' : '<span class="m">—</span>') + '</td></tr>'; }).join('') +
-        '</tbody></table><div class="qpr-fbr"><span class="qpf-lab"><b>' + Object.keys(nz).length + '</b> zips · ' + B.plan.picks.length + ' lines. Towns not in the list are left out.</span><span class="sp"></span>' +
-        (B.plan.picks.length ? '<button type="button" class="qpf-btn" data-fb-make' + (B.busy ? ' disabled' : '') + '>Make footprint and assign coverage</button>' : '') + '<a class="qpr-lk" data-fb-cx>Cancel</a></div>';
+        B.plan.titles.map(function (x) { return '<tr><td class="qpr-b">' + esc(x.T.name) + '</td><td class="n">' + x.found.length + '</td><td>' + (x.found.length ? x.found.map(function (f, fi) { var zz = esc(fbZipsOf(f).join(', '));
+          return f.how === 'lookup' ? '<label class="qpr-fbt"><input type="checkbox" data-fb-tent="' + esc(x.T.id) + '|' + fi + '"' + (f.on ? ' checked' : '') + '> ' + esc(f.t) + ' <span class="m">' + zz + ' · by zip lookup, check</span></label>'
+            : f.how === 'zip' ? esc(townShown(f.rows[0]) || 'No town') + ' <span class="m">' + zz + ' · by zip</span>'
+            : esc(f.t) + ' <span class="m">' + zz + '</span>'; }).join('; ') : '<span class="m">none — no towns typed for this title</span>') + '</td><td>' + (x.missing.length ? '<span class="qpr-bad">' + esc(x.missing.join(', ')) + '</span>' : '<span class="m">—</span>') + '</td></tr>'; }).join('') +
+        '</tbody></table><div class="qpr-fbr"><span class="qpf-lab"><b>' + Object.keys(nz).length + '</b> zips · ' + picks.length + ' lines. Amber towns were matched by a zip lookup: untick any that are wrong. Towns not in the list are left out.</span><span class="sp"></span>' +
+        (picks.length ? '<button type="button" class="qpf-btn" data-fb-make' + (B.busy ? ' disabled' : '') + '>Make footprint and assign coverage</button>' : '') + '<a class="qpr-lk" data-fb-cx>Cancel</a></div>';
     }
     return h + '</div>';
   }
@@ -2317,10 +2349,12 @@
     if (!P) return false;
     if (t.closest('[data-fb-cx]')) { S.fb = null; paintView(); return true; }
     if (t.closest('[data-fb-match]')) { var B = S.fb; B.list = $('qpr-fblist').value; B.busy = true; paintView();
-      loadRows(B.list).then(function (rows) { B.plan = fbPlan(P, rows); }, function (e) { note('The list could not be read: ' + esc((e && e.message) || e), true); }).then(function () { B.busy = false; paintView(); });
+      loadRows(B.list).then(function (rows) { B.plan = fbPlan(P, rows); return fbLookup(P, B.plan); }, function (e) { note('The list could not be read: ' + esc((e && e.message) || e), true); }).then(function () { B.busy = false; paintView(); });
       return true; }
+    var ft = t.closest('[data-fb-tent]'); if (ft && S.fb && S.fb.plan) { var q = ft.getAttribute('data-fb-tent').split('|'), xt = S.fb.plan.titles.filter(function (x) { return x.T.id === q[0]; })[0];   // v1.0.53
+      if (xt && xt.found[+q[1]]) { xt.found[+q[1]].on = ft.checked; paintView(); } return true; }
     if (t.closest('[data-fb-make]')) { var B2 = S.fb; if (!B2 || !B2.plan) return true; B2.busy = true; paintView();
-      var gName = P.name + ' footprint', picks = B2.plan.picks.slice().sort(function (a, b) { return (a.t + a.z + a.r).localeCompare(b.t + b.z + b.r); });
+      var gName = P.name + ' footprint', picks = fbBuild(B2.plan).sort(function (a, b) { return (a.t + a.z + a.r).localeCompare(b.t + b.z + b.r); });
       call('/vl/groups', { name: gName, listId: B2.list, picks: picks }).then(function (j) { S.groups.unshift(j.group);
         return call('/vl/prospects/publishers/' + P.id + '/footprint', { groupId: j.group.id }); })
       .then(function (j) { P.footprintId = j.publisher.footprintId;
