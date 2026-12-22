@@ -1,4 +1,16 @@
-// ix-prospect-v1.0.20.js
+// ix-prospect-v1.0.21.js
+// v1.0.21 (22 Dec 2026): CREATE PUBLISHER RECORD. Jeff, 22 Dec: "let's build it now" — the prospect's publisher fields go
+//   into the PUBLISHERS collection. Rulings: publisher only (no titles for now); the record goes LIVE at once.
+//   · POST /vl/cms/publisher { prospectId, fields, linkTo? }  staff.
+//       fields: name, contactName, phone, email, relationEmail, website, scheduler, logo, instagram, facebook, linkedin,
+//       x, youtube, tiktok (the PUBLISHERS fields Quill's publisher tile mirrors). Business phone, business email and the
+//       inbxify relationship email are required by the collection, so they are required here.
+//       Before writing it reads every PUBLISHERS row: one whose name or slug matches answers 409 { existing: [...] } and
+//       writes nothing. Sending linkTo: <item id> links the prospect to that existing row instead (nothing written to
+//       Webflow). Otherwise it creates the row live, then writes the row's own id into "(PUBLISHER) This Item ID".
+//       The prospect's profile gains cms: { publisherId, slug, name, at, by, linked? }.
+//   · Needs a secret WEBFLOW_TOKEN on ix-prospect (CMS read and write). /health shows webflow: true once it is set.
+//   · The PUBLISHERS collection id comes from IX_CONFIG.collections.publishers, else 64e905038caaa2edd76842ba (HC-P-QPR5-1).
 // v1.0.20 (21 Dec 2026): the version label only. v1.0.19 still answered "1.0.18" on /health, so a deploy could not be confirmed. No other change; needs schema v1.0.12.
 // v1.0.19 (20 Dec 2026): ISSUE READS FOR PER-TITLE ASSUMPTIONS. Needs ix-prospect-schema-v1.0.12. Jeff, 20 Dec: "Prospecting
 //   Assumptions need to be for EACH title and informed by our one-time 12 month PDF miner so we have both calendar month
@@ -212,7 +224,7 @@
 //   HARDCODING (provisional): HC-P-QPR1-1 the allowed origin default; HC-P-QPR1-2 the 25% pre-hygiene cut default;
 //   HC-P-QPR1-3 the 2,000-rows-per-call and 20-rows-per-statement limits (D1's 100 bound values per statement).
 
-const VERSION = '1.0.20';
+const VERSION = '1.0.21';
 const MAX_ROWS_PER_CALL = 2000;   // HC-P-QPR1-3
 const ROWS_PER_STMT = 20;         // HC-P-QPR1-3 (4 values a row; D1 allows 100 per statement)
 
@@ -231,7 +243,7 @@ export default {
     if (url.pathname === '/health') {                                                     // v1.0.1: zipTowns
       let zipTowns = null;
       try { const z = env.DB ? await env.DB.prepare('SELECT COUNT(*) AS n FROM zip_towns').first() : null; zipTowns = z ? z.n : null; } catch (e) { zipTowns = 'zip_towns table missing'; }
-      return out({ ok: true, worker: 'ix-prospect', version: VERSION, db: !!env.DB, members: !!env.MEMBERS, zipTowns });
+      return out({ ok: true, worker: 'ix-prospect', version: VERSION, db: !!env.DB, members: !!env.MEMBERS, webflow: !!env.WEBFLOW_TOKEN, zipTowns });
     }
     if (!url.pathname.startsWith('/vl/')) return out({ ok: false, error: 'Unknown route.' }, 404);
     if (!okO) return out({ ok: false, error: 'This origin may not call ix-prospect.' }, 403);
@@ -262,6 +274,7 @@ export default {
       if (p[1] === 'scenarios') return out(await scenarios(db, M, p, request, who));   // v1.0.8
       if (p[1] === 'faqs') return out(await faqs(db, M, p, request, who));   // v1.0.12
       if (p[1] === 'settings') return out(await settings(db, M, p, request, who));   // v1.0.18
+      if (p[1] === 'cms' && p[2] === 'publisher' && M === 'POST') return out(await cmsPublisher(db, env, cfg, await body(request), who));   // v1.0.21
       if (p[1] === 'fetch-page' && M === 'POST') return out(await fetchPage(await body(request)));   // v1.0.13
       if (p[1] === 'fetch-file' && M === 'POST') return out(await fetchFile(await body(request)));   // v1.0.17
       if (p[1] === 'groups') {
@@ -274,7 +287,7 @@ export default {
       }
       return out({ ok: false, error: 'Unknown route.' }, 404);
     } catch (e) {
-      return out({ ok: false, error: (e && e.message) || String(e) }, (e && e.status) || 500);
+      return out(Object.assign({ ok: false, error: (e && e.message) || String(e) }, e && e.existing ? { existing: e.existing } : {}), (e && e.status) || 500);
     }
   }
 };
@@ -709,6 +722,58 @@ async function issueReads(db, M, pid, rid, act, request, who) {
   return { ok: true, read: readOut(await db.prepare('SELECT * FROM prospect_issue_reads WHERE id = ?').bind(nid).first(), false) };
 }
 
+// ---- create publisher record (v1.0.21) ----------------------------------------------------------------------------
+const WF = 'https://api.webflow.com/v2';
+async function wf(env, method, path, payload) {
+  const r = await fetch(WF + path, { method, headers: { Authorization: 'Bearer ' + env.WEBFLOW_TOKEN, 'Content-Type': 'application/json', accept: 'application/json' }, body: payload ? JSON.stringify(payload) : undefined });
+  const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch (e) { j = null; }
+  if (!r.ok) throw httpErr(r.status === 429 ? 503 : 502, 'Webflow said ' + r.status + ': ' + ((j && (j.message || (j.details && JSON.stringify(j.details)))) || t.slice(0, 200)));
+  return j || {};
+}
+function slugify(v) { return String(v || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80); }
+function normName(v) { return String(v || '').toLowerCase().replace(/&/g, 'and').replace(/\b(inc|llc|co|corp|company|the)\b/g, '').replace(/[^a-z0-9]+/g, ''); }
+function asUrl(v, host) {
+  v = String(v || '').trim(); if (!v) return '';
+  if (/^https?:\/\//i.test(v)) return v.slice(0, 500);
+  if (host && /^@?[A-Za-z0-9_.]+$/.test(v) && !/\./.test(v.replace(/^@/, ''))) return 'https://' + host + '/' + v.replace(/^@/, '');
+  return ('https://' + v.replace(/^\/+/, '')).slice(0, 500);
+}
+async function cmsPublisher(db, env, cfg, b, who) {
+  if (!env.WEBFLOW_TOKEN) throw httpErr(500, 'Set the WEBFLOW_TOKEN secret on ix-prospect first (a Webflow token with CMS read and write).');
+  const pid = str(b.prospectId, 60);
+  const row = await db.prepare('SELECT p.id, p.name, pp.data FROM prospect_publishers p LEFT JOIN prospect_profiles pp ON pp.publisher_id = p.id WHERE p.id = ?').bind(pid).first();
+  if (!row) throw httpErr(404, 'That prospect is not there.');
+  let prof = {}; try { prof = row.data ? JSON.parse(row.data) : {}; } catch (e) { prof = {}; }
+  if (prof.cms && prof.cms.publisherId) throw httpErr(409, 'This prospect already has a publisher record (' + prof.cms.name + ').');
+  const col = cfg.publishersCollection, f = b.fields || {};
+  const all = []; for (let off = 0; off < 2000; off += 100) { const j = await wf(env, 'GET', '/collections/' + col + '/items?limit=100&offset=' + off); (j.items || []).forEach(it => all.push(it)); if (!j.items || j.items.length < 100) break; }
+  const save = async cms => { prof.cms = cms; const now = new Date().toISOString();
+    await db.prepare('INSERT INTO prospect_profiles (publisher_id, data, updated_at, updated_by) VALUES (?, ?, ?, ?) ON CONFLICT(publisher_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at, updated_by = excluded.updated_by').bind(pid, JSON.stringify(prof), now, who).run();
+    return prof; };
+  if (b.linkTo) {
+    const it = all.filter(x => x.id === String(b.linkTo))[0]; if (!it) throw httpErr(404, 'That publisher record is not in PUBLISHERS.');
+    const p2 = await save({ publisherId: it.id, slug: (it.fieldData || {}).slug, name: (it.fieldData || {}).name, at: new Date().toISOString(), by: who, linked: true });
+    return { ok: true, linked: true, item: { id: it.id, name: (it.fieldData || {}).name, slug: (it.fieldData || {}).slug }, profile: p2 };
+  }
+  const name = str(f.name, 256), slug = slugify(f.slug || name);
+  if (!name || !slug) throw httpErr(400, 'The publisher needs a name.');
+  const phone = str(f.phone, 60), email = str(f.email, 200), rel = str(f.relationEmail, 200), mail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+  const miss = []; if (!phone) miss.push('business phone'); if (!mail.test(email)) miss.push('business email'); if (!mail.test(rel)) miss.push('inbxify relationship email');
+  if (miss.length) throw httpErr(400, 'PUBLISHERS needs: ' + miss.join(', ') + '.');
+  const same = all.filter(x => { const d = x.fieldData || {}; return d.slug === slug || normName(d.name) === normName(name); }).map(x => ({ id: x.id, name: (x.fieldData || {}).name, slug: (x.fieldData || {}).slug }));
+  if (same.length) { const e = httpErr(409, 'PUBLISHERS already has ' + same.map(x => x.name).join(', ') + '. Link to it, or change the name.'); e.existing = same; throw e; }
+  const fd = { name, slug, 'contact-name': str(f.contactName, 200), 'business-phone': phone, 'business-email': email, 'inbxify-relationship-email': rel,
+    'member-s-website': asUrl(f.website), 'online-scheduler': asUrl(f.scheduler), 'publisher-logo-ulc-link': asUrl(f.logo),
+    instagram: asUrl(f.instagram, 'instagram.com'), facebook: asUrl(f.facebook, 'facebook.com'), linkedin: asUrl(f.linkedin, 'linkedin.com/company'), 'x-twitter': asUrl(f.x, 'x.com'), 'you-tube': asUrl(f.youtube, 'youtube.com'), tiktok: asUrl(f.tiktok, 'tiktok.com') };
+  Object.keys(fd).forEach(k => { if (fd[k] === '') delete fd[k]; });
+  const made = await wf(env, 'POST', '/collections/' + col + '/items/live', { isArchived: false, isDraft: false, fieldData: fd });
+  const id = made.id || (made.items && made.items[0] && made.items[0].id);
+  if (!id) throw httpErr(502, 'Webflow made the record but gave no id; check PUBLISHERS for ' + name + '.');
+  let selfOk = true; try { await wf(env, 'PATCH', '/collections/' + col + '/items/' + id + '/live', { fieldData: { 'self-this-member-dashboard-item-id': id } }); } catch (e) { selfOk = false; }
+  const p2 = await save({ publisherId: id, slug, name, at: new Date().toISOString(), by: who });
+  return { ok: true, item: { id, name, slug }, selfId: selfOk, profile: p2 };
+}
+
 async function settings(db, M, p, request, who) {                                                      // v1.0.18
   const key = String(p[2] || ''); if (!/^[A-Za-z0-9_-]{1,40}$/.test(key)) throw httpErr(400, 'Name the setting.');
   if (M === 'GET') {
@@ -838,7 +903,8 @@ function config(env) {
   const allowedOrigins = Array.isArray(c.allowedOrigins) && c.allowedOrigins.length ? c.allowedOrigins.map(String) : ['https://www.inbxify.com'];   // HC-P-QPR1-1
   const pc = Number(c.preCut);
   const preCut = pc >= 0 && pc < 1 ? pc : 0.25;   // HC-P-QPR1-2
-  return { allowedOrigins, preCut };
+  const col = (c.collections && c.collections.publishers) || '64e905038caaa2edd76842ba';   // HC-P-QPR5-1
+  return { allowedOrigins, preCut, publishersCollection: String(col) };
 }
 
 // v1.0.13: read a public web page for Quill's coverage import. Nothing is stored.

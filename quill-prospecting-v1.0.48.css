@@ -1,4 +1,5 @@
-/* quill-prospecting-v1.0.47.css
+/* quill-prospecting-v1.0.48.css
+   v1.0.48 (22 Dec 2026): Create publisher record card (js v1.0.46).
    v1.0.47 (20 Dec 2026): Content tab rebuilt (js v1.0.45): print issue facts table, weekly and biweekly side by side.
    v1.0.46 (20 Dec 2026): Content tab (issue reads per print title, month grid, title assumptions); assigned plan number.
    v1.0.45 (20 Dec 2026): To decide rows on the publisher tile (saved vs seen, Keep / Use).
@@ -826,3 +827,15 @@
 .qpr .qpr-cadv.bad{color:#B4442C}
 .qpr .qpr-cadnf{margin-top:12px;padding-top:8px;border-top:1px dashed var(--ps-rule);font-size:13px;color:var(--ps-muted)}
 .qpr .qpr-cadnf div{padding:3px 0}
+/* v1.0.48: Create publisher record card (js v1.0.46) */
+.qpr .qpr-mk{border:2px solid var(--ix-changed-border,#C4A35A)}
+.qpr .qpr-mkg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;border-top:1px solid var(--ps-rule-soft);border-left:1px solid var(--ps-rule-soft);margin:6px 0 12px}
+.qpr .qpr-mkr{padding:7px 12px;border-right:1px solid var(--ps-rule-soft);border-bottom:1px solid var(--ps-rule-soft);display:flex;flex-direction:column;gap:3px;min-width:0}
+.qpr .qpr-mkr.bad .qpr-mkv{color:#B4442C;font-weight:600}
+.qpr .qpr-mkv{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qpr .qpr-mkv .qpr-in{width:100%;height:28px;box-sizing:border-box}
+.qpr .qpr-mkv .qpr-in.set{border:2px solid var(--ix-changed-border,#C4A35A)}
+.qpr .qpr-mkmiss{margin-left:14px;font-size:12px;color:#B4442C}
+.qpr .qpr-mk .qpf-btn[disabled]{opacity:.45;cursor:not-allowed}
+.qpr .qpr-cmsok{margin-left:12px;font:600 10px var(--ps-caps);letter-spacing:1px;color:#2E7D4F;text-transform:uppercase}
+.qpr .qpr-mkx{grid-template-columns:minmax(0,1fr) 220px 0 170px}
