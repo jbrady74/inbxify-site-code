@@ -1,4 +1,15 @@
-// quill-prospecting-v1.0.49.js
+// quill-prospecting-v1.0.51.js
+// v1.0.51 (22 Dec 2026): ADD READS THE SITE, AND THE LIST SHOWS THE RECORD. Jeff, 22 Dec: "since you already asked me
+//   for the URL… why wouldn't we just proactively do that?" and "on the table… you see whether… the publisher record
+//   exists or not… a green dot or a red dot". Add prospect with a website now runs Fill from website at once (same
+//   blank-fill and To decide rules; nothing goes to Webflow). The prospects table gains a Record column: green dot when
+//   a PUBLISHERS record was created or linked, red when there is none.
+// v1.0.50 (22 Dec 2026): THE COUNTS CAN BE TYPED. Jeff, 22 Dec (flipbooks with downloads off are read page by page in
+//   Chrome and counted, so the numbers must land in Quill by hand, and anyone can correct the reader): an opened issue
+//   row shows every count as a field: ads by size (full, half, third, quarter, eighth, strip, other), text ads by
+//   category (one per line, "Dining Guide: 58"), real estate listings, agents, calendar events, event announcements,
+//   house ads. A changed field gets the gold edge; the house save rail saves them with the typed articles. A saved
+//   change marks the issue's counts "corrected by hand" (who and when), beside the source it came from.
 // v1.0.49 (22 Dec 2026): THE PROSPECTS LIST ON IX-TABLE. Jeff, 22 Dec: "Headers should never be truncated. we need
 //   alignment between Headers and the values. delete the subtext in Assigned Post Hygiene column. And what does that
 //   header even mean. Is it doing double duty? … if we have an ix-table series … then use it."
@@ -526,7 +537,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.49.js', VERSION = '1.0.49';
+  var FILE = 'quill-prospecting-v1.0.51.js', VERSION = '1.0.51';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -1027,7 +1038,7 @@
     if (!window.IxTable) { host.innerHTML = '<div class="qpr-scmsg">The table component (ix-table) did not load.</div>'; return; }
     var rows = S.pubs.map(function (P) {
       var G = fpGroup(P), pl = planFor(P), nsc = P.footprintId ? S.scens.filter(function (x) { return x.groupId === P.footprintId; }).length : 0;
-      return { id: P.id, name: P.name, fp: G ? G.name : (P.footprintId ? 'group deleted' : 'Not chosen'), titles: P.titles.length, scen: nsc,
+      return { id: P.id, name: P.name, rec: !!(P.profile && P.profile.cms), fp: G ? G.name : (P.footprintId ? 'group deleted' : 'Not chosen'), titles: P.titles.length, scen: nsc,
         plan: pl ? pl.act : null, planFrom: pl ? pl.from : (G ? 'No towns assigned to newsletters yet' : ''), pre: pl ? pl.pre : null, preA: pl ? pl.a : null };
     });
     if (S.ptab) { try { S.ptab.destroy(); } catch (e) {} }
@@ -1035,7 +1046,8 @@
       id: 'qpr-prospects', zebra: true, pageSize: 0, minWidth: 980, noun: ['prospect', 'prospects'],
       columns: [
         { key: 'name', label: 'Publisher', w: 300, type: 'strong' },
-        { key: 'fp', label: 'Footprint', w: 260, type: 'text' },
+        { key: 'rec', label: 'Record', w: 90, type: 'text', html: function (r) { return '<span class="qpr-recdot ' + (r.rec ? 'on' : 'off') + '" title="' + (r.rec ? 'PUBLISHERS record exists' : 'No PUBLISHERS record yet') + '"></span>'; } },
+        { key: 'fp', label: 'Footprint', w: 240, type: 'text' },
         { key: 'titles', label: 'Print titles', w: 120, type: 'number', text: function (r) { return r.titles ? String(r.titles) : '—'; } },
         { key: 'scen', label: 'Scenarios', w: 110, type: 'number', text: function (r) { return r.scen ? String(r.scen) : '—'; } },
         { key: 'plan', label: 'Emails in plan', w: 150, type: 'number', text: function (r) { return r.plan != null ? fmt(r.plan) : '—'; }, title: function (r) { return r.plan != null ? 'Post-hygiene emails in the towns assigned to newsletters · from ' + r.planFrom : r.planFrom; } },
@@ -1522,9 +1534,9 @@
   }
   function sumO(o) { return Object.keys(o || {}).reduce(function (t, k) { return t + (+o[k] || 0); }, 0); }
   function issueWeeks(r) { return Math.round((r.covers || [r.month]).length * (+A('weeksPerMonth') || 4.33) * 10) / 10; }
-  function cadWork(P) { var c = ((P.profile || {}).cadence) || {}; if (!S.cw || S.cw.pid !== P.id) S.cw = { pid: P.id, art: {}, perSend: c.perSend != null ? String(c.perSend) : '', pick: '' }; return S.cw; }
+  function cadWork(P) { var c = ((P.profile || {}).cadence) || {}; if (!S.cw || S.cw.pid !== P.id) S.cw = { pid: P.id, art: {}, cnt: {}, perSend: c.perSend != null ? String(c.perSend) : '', pick: '' }; return S.cw; }
   function cadDirty(P) { var W = S.cw; if (!W || W.pid !== P.id) return false; var c = ((P.profile || {}).cadence) || {};
-    return Object.keys(W.art).length > 0 || W.perSend !== (c.perSend != null ? String(c.perSend) : ''); }
+    return Object.keys(W.art).length > 0 || Object.keys(W.cnt || {}).length > 0 || W.perSend !== (c.perSend != null ? String(c.perSend) : ''); }
   function artOf(r) { var W = S.cw; return W && W.art[r.id] != null ? W.art[r.id] : (r.counts && r.counts.articles != null && typeof r.counts.articles !== 'object' ? String(r.counts.articles) : ''); }
   function vContent(P) {
     loadReads(P);
@@ -1545,12 +1557,11 @@
             '<td class="n" data-rd-row="' + esc(r.id) + '">' + (c.ads ? sumO(c.ads) : '—') + '</td><td class="n">' + (c.textAds ? sumO(c.textAds) : '—') + '</td><td class="n">' + (c.re ? c.re.listings : '—') + '</td><td class="n">' + (c.re ? c.re.agents : '—') + '</td><td class="n">' + (c.events != null ? c.events : '—') + '</td>' +
             '<td class="qpr-cact"><a class="qpr-lk" data-rd-row="' + esc(r.id) + '">' + (op ? 'Hide' : 'Details') + '</a> <a class="qpr-lk red" data-rd-del="' + esc(r.id) + '">Delete</a></td></tr>';
           if (op) row += '<tr class="qpr-cdet"><td colspan="10">' +
-            '<span class="qpr-tav"><i>Ads by size</i>' + (c.ads ? AD_SIZES.map(function (z) { return z[1] + ' <b>' + ((c.ads || {})[z[0]] || 0) + '</b>'; }).join(' · ') : 'not counted') + '</span>' +
+            cntEdit(r) +
             (c.adList && c.adList.length ? '<span class="qpr-tav"><i>Advertisers</i>' + c.adList.length + ': ' + esc(c.adList.join(', ')) + '</span>' : '') +
-            (c.textAds && sumO(c.textAds) ? '<span class="qpr-tav"><i>Text ads by category</i>' + Object.keys(c.textAds).map(function (k) { return esc(k) + ' <b>' + c.textAds[k] + '</b>'; }).join(' · ') + '</span>' : '') +
             (c.inside && c.inside.length ? '<span class="qpr-tav"><i>Ads holding other ads</i>' + c.inside.map(function (x) { return esc(x.name) + ' (' + x.n + ' businesses)'; }).join(', ') + '</span>' : '') +
-            (c.house ? '<span class="qpr-tav"><i>House ads (not counted)</i>' + c.house + '</span>' : '') +
-            (c.eventPieces ? '<span class="qpr-tav"><i>Event announcements (not counted as events)</i>' + c.eventPieces + (c.eventPieceList && c.eventPieceList.length ? ': ' + esc(c.eventPieceList.join(', ')) : '') + '</span>' : '') +
+            (c.eventPieceList && c.eventPieceList.length ? '<span class="qpr-tav"><i>Event announcements</i>' + esc(c.eventPieceList.join(', ')) + '</span>' : '') +
+            (c.edited ? '<span class="qpr-tav"><i>Corrected by hand</i>' + esc(c.edited.by || '') + ' · ' + esc(String(c.edited.at || '').slice(0, 10)) + '</span>' : '') +
             (c.reader ? '<span class="qpr-tav"><i>Read by</i>' + esc(c.reader) + '</span>' : '') +
             (c.agentList && c.agentList.length ? '<span class="qpr-tav"><i>Agents</i>' + esc(c.agentList.join(', ')) + '</span>' : '') +
             '<span class="qpr-tav"><i>Source</i>' + esc(r.source || 'typed') + (r.pages ? ', ' + r.pages + ' pages' : '') + '</span></td></tr>';
@@ -1578,14 +1589,41 @@
     }).join('') + '</div>';
     return h + cadRail(P);
   }
+  // v1.0.50: every count as a field
+  var CNT_FIELDS = AD_SIZES.map(function (z) { return ['ads.' + z[0], z[1] + ' page' + (z[0] === 'smaller' ? ' (other size)' : '')]; }).map(function (x) { if (x[0] === 'ads.smaller') x[1] = 'Other size'; if (x[0] === 'ads.strip') x[1] = 'Strip'; return x; })
+    .concat([['re.listings', 'Real estate listings'], ['re.agents', 'Agents'], ['events', 'Calendar events'], ['eventPieces', 'Event announcements'], ['house', 'House ads']]);
+  function cntGet(c, path) { var k = path.split('.'), v = k.length > 1 ? (c[k[0]] || {})[k[1]] : c[k[0]]; return v == null ? '' : String(v); }
+  function taText(o) { return Object.keys(o || {}).map(function (k) { return k + ': ' + o[k]; }).join('\n'); }
+  function taParse(t) { var o = {}; String(t || '').split(/\n|;/).forEach(function (ln) { var m = ln.match(/^\s*(.+?)\s*[:=]\s*(\d+)\s*$/) || ln.match(/^\s*(.+?)\s+(\d+)\s*$/); if (m) o[m[1]] = (o[m[1]] || 0) + +m[2]; }); return o; }
+  function cntEdit(r) {
+    var c = r.counts || {}, W = S.cw || { cnt: {} }, E = (W.cnt || {})[r.id] || {};
+    var f = function (path, lab) { var saved = cntGet(c, path), v = E[path] != null ? E[path] : saved;
+      return '<label class="qpr-cef"><span>' + esc(lab) + '</span><input class="qpr-in qpr-cnum' + (E[path] != null && E[path] !== saved ? ' set' : '') + '" type="number" min="0" data-ccnt="' + esc(r.id) + '|' + path + '" value="' + esc(v) + '"></label>'; };
+    var taSaved = taText(c.textAds), taV = E.textAds != null ? E.textAds : taSaved;
+    return '<div class="qpr-cedit"><div class="qpr-pubk">Counts · type to correct</div><div class="qpr-ceg">' +
+      CNT_FIELDS.slice(0, AD_SIZES.length).map(function (x) { return f(x[0], x[1]); }).join('') + '</div><div class="qpr-ceg">' +
+      CNT_FIELDS.slice(AD_SIZES.length).map(function (x) { return f(x[0], x[1]); }).join('') +
+      '<label class="qpr-cef qpr-cet"><span>Text ads by category (one per line, Category: number)</span><textarea class="qpr-in' + (E.textAds != null && E.textAds !== taSaved ? ' set' : '') + '" data-ccnt="' + esc(r.id) + '|textAds" rows="3">' + esc(taV) + '</textarea></label></div></div>';
+  }
+  function cntApply(counts, E, who) {
+    Object.keys(E).forEach(function (path) {
+      if (path === 'textAds') { counts.textAds = taParse(E.textAds); return; }
+      var k = path.split('.'), v = E[path] === '' ? 0 : Math.max(0, parseInt(E[path], 10) || 0);
+      if (k.length > 1) { counts[k[0]] = Object.assign({}, counts[k[0]] || {}); counts[k[0]][k[1]] = v; } else counts[k[0]] = v;
+    });
+    counts.edited = { by: who || '', at: new Date().toISOString() };
+    return counts;
+  }
   function cadRail(P) {
     if (!window.IxSaveRail || !cadDirty(P)) return '<div class="qpr-railslot" id="qpr-crail"></div>';
-    return '<div class="qpr-railslot" id="qpr-crail">' + window.IxSaveRail.html({ key: 'cad', attr: 'data-crail2', note: 'Save keeps the typed articles and articles per send for ' + esc(P.name) + '.', cancel: { label: 'Cancel changes', act: 'cancel' }, save: { label: 'Save', act: 'save' } }) + '</div>';
+    return '<div class="qpr-railslot" id="qpr-crail">' + window.IxSaveRail.html({ key: 'cad', attr: 'data-crail2', note: 'Save keeps the typed counts, articles and articles per send for ' + esc(P.name) + '.', cancel: { label: 'Cancel changes', act: 'cancel' }, save: { label: 'Save', act: 'save' } }) + '</div>';
   }
   function cadSave(P, btn) {
     var W = S.cw, R = readsOf(P) || [], jobs = [];
-    Object.keys(W.art).forEach(function (id) { var r = R.filter(function (x) { return x.id === id; })[0]; if (!r) return;
-      var counts = Object.assign({}, r.counts || {}); counts.articles = W.art[id] === '' ? null : +W.art[id];
+    var ids = {}; Object.keys(W.art).concat(Object.keys(W.cnt || {})).forEach(function (k) { ids[k] = 1; });   // v1.0.50: counts too
+    Object.keys(ids).forEach(function (id) { var r = R.filter(function (x) { return x.id === id; })[0]; if (!r) return;
+      var counts = JSON.parse(JSON.stringify(r.counts || {})); if (W.art[id] != null) counts.articles = W.art[id] === '' ? null : +W.art[id];
+      if (W.cnt && W.cnt[id]) cntApply(counts, W.cnt[id], S.me && (S.me.email || S.me.name));
       jobs.push(function () { return call('/vl/prospects/publishers/' + P.id + '/reads', { read: { titleId: r.titleId, month: r.month, covers: r.covers, label: r.label, pages: r.pages, source: r.source, counts: counts } })
         .then(function (j) { var L = S.reads[P.id]; L.splice(L.indexOf(r), 1, j.read); if (W.pick === r.id) W.pick = j.read.id; }); }); });
     var c0 = ((P.profile || {}).cadence) || {};
@@ -1944,7 +1982,9 @@
       var n = $('qpr-npname').value.trim(); if (!n) { $('qpr-npname').focus(); return true; }
       pcall('/vl/prospects/publishers', { name: n, website: $('qpr-npweb').value.trim() }, function (j) {
         j.publisher.titles = []; S.pubs.push(j.publisher); S.pubs.sort(function (a, b) { return a.name.localeCompare(b.name); });
-        clearFv(['qpr-npname', 'qpr-npweb']); S.pAdd = false; S.openPub = j.publisher.id; S.fpStage = null; note('Added <b>' + esc(j.publisher.name) + '</b>. Choose its footprint.'); paintView(); focusSoon('qpr-fp');
+        clearFv(['qpr-npname', 'qpr-npweb']); S.pAdd = false; S.openPub = j.publisher.id; S.fpStage = null; paintView();
+        if (j.publisher.website) mineRun(j.publisher);                                                // v1.0.51: read the site at once
+        else { note('Added <b>' + esc(j.publisher.name) + '</b>. Choose its footprint.'); focusSoon('qpr-fp'); }
       });
       return true;
     }
@@ -2866,6 +2906,8 @@
     if (e.target.id === 'qpr-mkrel' && S.mk) { S.mk.rel = e.target.value.trim(); e.target.classList.toggle('set', S.mk.rel !== (A('relationEmail') || ''));
       clearTimeout(S.mkT); S.mkT = setTimeout(function () { var pos = e.target.selectionStart; paintView(); var n = $('qpr-mkrel'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} } }, 600); return; }   // v1.0.46
     var caA = e.target.getAttribute && e.target.getAttribute('data-cart'), Pc = pubById(S.openPub);   // v1.0.45: Content typed numbers
+    var ccA = e.target.getAttribute && e.target.getAttribute('data-ccnt');                               // v1.0.50: typed counts
+    if (Pc && ccA) { var Wk = cadWork(Pc), bits = ccA.split('|'); Wk.cnt[bits[0]] = Wk.cnt[bits[0]] || {}; Wk.cnt[bits[0]][bits[1]] = e.target.value; e.target.classList.add('set'); var cr = $('qpr-crail'); if (cr) cr.outerHTML = cadRail(Pc); return; }
     if (Pc && (caA || e.target.id === 'qpr-cper')) { var Wc = cadWork(Pc); if (caA) Wc.art[caA] = e.target.value; else Wc.perSend = e.target.value; e.target.classList.add('set');
       clearTimeout(S.cT); S.cT = setTimeout(function () { var a = document.activeElement, id = a && (a.getAttribute('data-cart') || a.id), pos = a && a.selectionStart; paintView(); var n = id && (document.querySelector('[data-cart="' + id + '"]') || $(id)); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} } }, 500); return; }
     var pfA = e.target.getAttribute && e.target.getAttribute('data-pf'); if (pfA && S.pw) {             // v1.0.42: publisher fields
