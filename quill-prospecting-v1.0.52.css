@@ -1,5 +1,5 @@
-/* quill-prospecting-v1.0.51.css
-   v1.0.51 (22 Dec 2026): typed counts on an opened Content row (js v1.0.50).
+/* quill-prospecting-v1.0.52.css
+   v1.0.52 (22 Dec 2026): Record dot on the prospects table (js v1.0.51).
    v1.0.48 (22 Dec 2026): Create publisher record card (js v1.0.46).
    v1.0.47 (20 Dec 2026): Content tab rebuilt (js v1.0.45): print issue facts table, weekly and biweekly side by side.
    v1.0.46 (20 Dec 2026): Content tab (issue reads per print title, month grid, title assumptions); assigned plan number.
@@ -858,3 +858,7 @@
 .qpr .qpr-cef .qpr-cnum{width:86px;height:28px;font:13px var(--ps-sans);text-transform:none;letter-spacing:0;color:var(--ps-ink)}
 .qpr .qpr-cet textarea{width:320px;font:13px var(--ps-sans);text-transform:none;letter-spacing:0;color:var(--ps-ink);padding:6px 8px;box-sizing:border-box}
 .qpr .qpr-cet textarea.set{border:2px solid var(--ix-changed-border,#C4A35A)}
+/* v1.0.52: Record dot on the prospects table (js v1.0.51) */
+.qpr .qpr-recdot{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:middle}
+.qpr .qpr-recdot.on{background:#2E8B57}
+.qpr .qpr-recdot.off{background:#C0392B}

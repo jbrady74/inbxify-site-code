@@ -1,4 +1,9 @@
-// quill-prospecting-v1.0.50.js
+// quill-prospecting-v1.0.51.js
+// v1.0.51 (22 Dec 2026): ADD READS THE SITE, AND THE LIST SHOWS THE RECORD. Jeff, 22 Dec: "since you already asked me
+//   for the URL… why wouldn't we just proactively do that?" and "on the table… you see whether… the publisher record
+//   exists or not… a green dot or a red dot". Add prospect with a website now runs Fill from website at once (same
+//   blank-fill and To decide rules; nothing goes to Webflow). The prospects table gains a Record column: green dot when
+//   a PUBLISHERS record was created or linked, red when there is none.
 // v1.0.50 (22 Dec 2026): THE COUNTS CAN BE TYPED. Jeff, 22 Dec (flipbooks with downloads off are read page by page in
 //   Chrome and counted, so the numbers must land in Quill by hand, and anyone can correct the reader): an opened issue
 //   row shows every count as a field: ads by size (full, half, third, quarter, eighth, strip, other), text ads by
@@ -532,7 +537,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.50.js', VERSION = '1.0.50';
+  var FILE = 'quill-prospecting-v1.0.51.js', VERSION = '1.0.51';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -1033,7 +1038,7 @@
     if (!window.IxTable) { host.innerHTML = '<div class="qpr-scmsg">The table component (ix-table) did not load.</div>'; return; }
     var rows = S.pubs.map(function (P) {
       var G = fpGroup(P), pl = planFor(P), nsc = P.footprintId ? S.scens.filter(function (x) { return x.groupId === P.footprintId; }).length : 0;
-      return { id: P.id, name: P.name, fp: G ? G.name : (P.footprintId ? 'group deleted' : 'Not chosen'), titles: P.titles.length, scen: nsc,
+      return { id: P.id, name: P.name, rec: !!(P.profile && P.profile.cms), fp: G ? G.name : (P.footprintId ? 'group deleted' : 'Not chosen'), titles: P.titles.length, scen: nsc,
         plan: pl ? pl.act : null, planFrom: pl ? pl.from : (G ? 'No towns assigned to newsletters yet' : ''), pre: pl ? pl.pre : null, preA: pl ? pl.a : null };
     });
     if (S.ptab) { try { S.ptab.destroy(); } catch (e) {} }
@@ -1041,7 +1046,8 @@
       id: 'qpr-prospects', zebra: true, pageSize: 0, minWidth: 980, noun: ['prospect', 'prospects'],
       columns: [
         { key: 'name', label: 'Publisher', w: 300, type: 'strong' },
-        { key: 'fp', label: 'Footprint', w: 260, type: 'text' },
+        { key: 'rec', label: 'Record', w: 90, type: 'text', html: function (r) { return '<span class="qpr-recdot ' + (r.rec ? 'on' : 'off') + '" title="' + (r.rec ? 'PUBLISHERS record exists' : 'No PUBLISHERS record yet') + '"></span>'; } },
+        { key: 'fp', label: 'Footprint', w: 240, type: 'text' },
         { key: 'titles', label: 'Print titles', w: 120, type: 'number', text: function (r) { return r.titles ? String(r.titles) : '—'; } },
         { key: 'scen', label: 'Scenarios', w: 110, type: 'number', text: function (r) { return r.scen ? String(r.scen) : '—'; } },
         { key: 'plan', label: 'Emails in plan', w: 150, type: 'number', text: function (r) { return r.plan != null ? fmt(r.plan) : '—'; }, title: function (r) { return r.plan != null ? 'Post-hygiene emails in the towns assigned to newsletters · from ' + r.planFrom : r.planFrom; } },
@@ -1976,7 +1982,9 @@
       var n = $('qpr-npname').value.trim(); if (!n) { $('qpr-npname').focus(); return true; }
       pcall('/vl/prospects/publishers', { name: n, website: $('qpr-npweb').value.trim() }, function (j) {
         j.publisher.titles = []; S.pubs.push(j.publisher); S.pubs.sort(function (a, b) { return a.name.localeCompare(b.name); });
-        clearFv(['qpr-npname', 'qpr-npweb']); S.pAdd = false; S.openPub = j.publisher.id; S.fpStage = null; note('Added <b>' + esc(j.publisher.name) + '</b>. Choose its footprint.'); paintView(); focusSoon('qpr-fp');
+        clearFv(['qpr-npname', 'qpr-npweb']); S.pAdd = false; S.openPub = j.publisher.id; S.fpStage = null; paintView();
+        if (j.publisher.website) mineRun(j.publisher);                                                // v1.0.51: read the site at once
+        else { note('Added <b>' + esc(j.publisher.name) + '</b>. Choose its footprint.'); focusSoon('qpr-fp'); }
       });
       return true;
     }
