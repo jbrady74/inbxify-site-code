@@ -1,4 +1,9 @@
-// ix-prospect-v1.0.22.js
+// ix-prospect-v1.0.23.js
+// v1.0.23 (22 Dec 2026): LIST THE PUBLISHERS RECORDS. Jeff, 22 Dec: Bergen and Connection "both have publisher records,
+//   and it's still showing red." Quill's Publisher Record dot only knew records Quill itself made or linked.
+//   · GET /vl/cms/publishers (staff) -> { publishers: [{ id, name, slug, website }] }, every PUBLISHERS row (live or
+//     staged, 100 at a time up to 2,000). Quill matches prospects to them by name or website. Read only.
+//   · Needs WEBFLOW_TOKEN, as v1.0.21. Without it the route answers 500 and Quill falls back to its own records.
 // v1.0.22 (22 Dec 2026): DELETE PROSPECT ALSO DELETES THE CMS RECORD QUILL MADE. Jeff, 22 Dec: "if we're going to delete a
 //   prospect, we need to remove those records. Any CMS records we created."
 //   · POST /vl/prospects/publishers/<id>/delete: when the prospect's profile has cms.publisherId and Quill created it
@@ -210,6 +215,7 @@
 //   ROUTES (every /vl route needs a Memberstack staff login, checked by ix-members /whoami through the MEMBERS
 //   service binding, from an allowed origin):
 //     GET  /health                         version, no login
+//     GET  /vl/cms/publishers              { publishers[{id,name,slug,website}] } (v1.0.23, read only)
 //     GET  /vl/meta                        { vendors[], audiences[{name,fixed}], preCut }
 //     GET  /vl/lists                       { lists[] } newest list date first
 //     POST /vl/lists                       { vendor, audience, date, pre, file, map, states[] } -> { id }
@@ -233,7 +239,7 @@
 //   HARDCODING (provisional): HC-P-QPR1-1 the allowed origin default; HC-P-QPR1-2 the 25% pre-hygiene cut default;
 //   HC-P-QPR1-3 the 2,000-rows-per-call and 20-rows-per-statement limits (D1's 100 bound values per statement).
 
-const VERSION = '1.0.22';
+const VERSION = '1.0.23';
 const MAX_ROWS_PER_CALL = 2000;   // HC-P-QPR1-3
 const ROWS_PER_STMT = 20;         // HC-P-QPR1-3 (4 values a row; D1 allows 100 per statement)
 
@@ -283,6 +289,7 @@ export default {
       if (p[1] === 'scenarios') return out(await scenarios(db, M, p, request, who));   // v1.0.8
       if (p[1] === 'faqs') return out(await faqs(db, M, p, request, who));   // v1.0.12
       if (p[1] === 'settings') return out(await settings(db, M, p, request, who));   // v1.0.18
+      if (p[1] === 'cms' && p[2] === 'publishers' && M === 'GET') return out(await cmsPublishersList(env, cfg));   // v1.0.23
       if (p[1] === 'cms' && p[2] === 'publisher' && M === 'POST') return out(await cmsPublisher(db, env, cfg, await body(request), who));   // v1.0.21
       if (p[1] === 'fetch-page' && M === 'POST') return out(await fetchPage(await body(request)));   // v1.0.13
       if (p[1] === 'fetch-file' && M === 'POST') return out(await fetchFile(await body(request)));   // v1.0.17
@@ -766,6 +773,12 @@ async function cmsDeleteFor(db, env, cfg, pid) {                                
   try { await wf(env, 'DELETE', '/collections/' + col + '/items/' + wid + '/live'); } catch (e) { if (!/ 404/.test(e.message)) throw e; }
   try { await wf(env, 'DELETE', '/collections/' + col + '/items/' + wid); } catch (e) { if (!/ 404/.test(e.message)) throw e; }
   return 'deleted';
+}
+async function cmsPublishersList(env, cfg) {                                                  // v1.0.23
+  if (!env.WEBFLOW_TOKEN) throw httpErr(500, 'Set the WEBFLOW_TOKEN secret on ix-prospect first.');
+  const out = []; for (let off = 0; off < 2000; off += 100) { const j = await wf(env, 'GET', '/collections/' + cfg.publishersCollection + '/items?limit=100&offset=' + off);
+    (j.items || []).forEach(it => { const d = it.fieldData || {}; out.push({ id: it.id, name: d.name || '', slug: d.slug || '', website: d['member-s-website'] || '' }); }); if (!j.items || j.items.length < 100) break; }
+  return { ok: true, publishers: out };
 }
 async function cmsPublisher(db, env, cfg, b, who) {
   if (!env.WEBFLOW_TOKEN) throw httpErr(500, 'Set the WEBFLOW_TOKEN secret on ix-prospect first (a Webflow token with CMS read and write).');
