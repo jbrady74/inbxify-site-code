@@ -1,4 +1,29 @@
-// quill-prospecting-v1.0.47.js
+// quill-prospecting-v1.0.49.js
+// v1.0.49 (22 Dec 2026): THE PROSPECTS LIST ON IX-TABLE. Jeff, 22 Dec: "Headers should never be truncated. we need
+//   alignment between Headers and the values. delete the subtext in Assigned Post Hygiene column. And what does that
+//   header even mean. Is it doing double duty? … if we have an ix-table series … then use it."
+//   · The list is now an IxTable (ix-table v1.1.0, already on the page): header and value share one column class, so
+//     numbers and their headers both sit right; widths are declared once; every header shows in full.
+//   · Columns: Publisher · Footprint · Print titles · Scenarios · Emails in plan · Before hygiene · ⋯ · ›.
+//     "Assigned · Post-hygiene (plan)" did double duty (which towns, and which count). It is now "Emails in plan": the
+//     post-hygiene emails in the towns assigned to newsletters. Where the number comes from (linked print titles, or
+//     the scenario) is the cell's tooltip, not a line under it. "Before hygiene" is the same towns before the cut.
+//   · Add prospect and Edit name and website are a small form card above the table (they no longer sit inside a row).
+//   · The ⋯ menu opens beside its button, outside the table's scroll box, so it is never clipped.
+// v1.0.48 (22 Dec 2026): ONE READER. Needs ix-print-parse v1.2.4 and its address on the page
+//   (QUILL_CONFIG.printParseWorker, else TA_CONFIG.printParseWorker, else the Assumption "Page reader address").
+//   Jeff, 22 Dec: "we should use only one reader". The Content tab's Count from a PDF and Capture from screen no longer
+//   ask the AI with their own words: every page goes to the Allocator's page reader (ix-print-parse /read-page), the same
+//   rules, at the same settings, as an uploaded issue. Pages with homes also go to /extract re-page for the agents.
+//   · Ads by size now as the Allocator sizes them: full, half, THIRD, quarter, eighth, strip. House ads are left out.
+//   · Real estate: editorial listings plus homes in agents' ads; agents named from the homes read.
+//   · Events: entries in event calendars only. Articles and ads that announce an event are kept apart as
+//     "event announcements" (shown in the details, not counted) until Jeff rules on them.
+//   · NEW Text ads (Jeff, 22 Dec): a directory of businesses (dining guide, camps guide) counts each entry as a text ad,
+//     with the guide's heading as its category. Shown as its own column; categories in the details.
+//   · NEW Ads inside ads: an ad holding several businesses' mini-ads (a shopping centre) is one ad of its size, and
+//     the number of businesses inside is noted in the details.
+//   · The Assumption "Pages per AI request" is retired (the reader takes one page at a time).
 // v1.0.47 (22 Dec 2026): DELETE PROSPECT ALSO DELETES THE PUBLISHERS RECORD QUILL MADE. Needs ix-prospect v1.0.22. Jeff,
 //   22 Dec: "if we're going to delete a prospect, we need to remove those records. Any CMS records we created." The
 //   confirm says so by name; a record that was only linked stays and the confirm says that too. When Webflow refuses
@@ -501,7 +526,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.47.js', VERSION = '1.0.47';
+  var FILE = 'quill-prospecting-v1.0.49.js', VERSION = '1.0.49';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -675,7 +700,7 @@
   function paintView() {
     var v = $('qpr-view'); if (!v) return;
     if (S.el) S.el.classList.toggle('qpr-inpros', S.sub === 'prospects' && !!(S.openPub && pubById(S.openPub)));   // v1.0.27
-    if (S.sub === 'prospects') { v.innerHTML = vProspects(); paintStatus(); var vid = $('qpr-rdvid'); if (vid && S.rd && S.rd.cap && vid.srcObject !== S.rd.cap) vid.srcObject = S.rd.cap; return; }   // v1.0.44: the capture preview
+    if (S.sub === 'prospects') { v.innerHTML = vProspects(); if (!(S.openPub && pubById(S.openPub))) mountProspects(); paintStatus(); var vid = $('qpr-rdvid'); if (vid && S.rd && S.rd.cap && vid.srcObject !== S.rd.cap) vid.srcObject = S.rd.cap; return; }   // v1.0.44: the capture preview
     if (S.sub === 'faqs') { v.innerHTML = vFaqs(); return; }
     if (S.sub === 'assume') { v.innerHTML = vAssume(); return; }                                           // v1.0.40                                              // v1.0.26
     if (S.sub === 'groups') { v.innerHTML = vGroups(); if (S.openGroup) drawSugg(); return; }   // v1.0.8
@@ -983,25 +1008,49 @@
   function fpGroup(P) { return P && P.footprintId ? groupById(P.footprintId) : null; }
   function vProspects() {
     var OP = S.openPub && pubById(S.openPub); if (OP) return vProspect(OP);                          // v1.0.16
-    var addRow = S.pAdd ? '<tr class="qpf-r qpr-form"><td>' + fin('qpr-npname', '', 'Publisher name') + '</td><td>' + fin('qpr-npweb', '', 'Website (optional)') + '</td>' +
-      '<td colspan="6" class="qpr-formacts"><button type="button" class="qpf-btn" data-p-save>Save</button><a class="qpr-lk" data-p-cx>Cancel</a></td></tr>' : '';
-    var body = S.pubs.map(function (P) {
-      var G = fpGroup(P), nsc = P.footprintId ? S.scens.filter(function (x) { return x.groupId === P.footprintId; }).length : 0;
-      var editing = S.pEdit === P.id;
-      return '<tr class="qpf-r" data-pub="' + esc(P.id) + '">' +
-        (editing ? '<td>' + fin('qpr-pename', P.name, 'Publisher name') + '</td><td>' + fin('qpr-peweb', P.website, 'Website') + '</td>' +
-            '<td colspan="4" class="qpr-formacts"><button type="button" class="qpf-btn" data-pe-save="' + esc(P.id) + '">Save</button><a class="qpr-lk" data-pe-cx>Cancel</a></td>'
-          : '<td class="qpr-b qpr-gname">' + esc(P.name) + '</td><td>' + (G ? esc(G.name) : (P.footprintId ? '<span class="qpr-bad">group deleted</span>' : '<span class="m">Not chosen</span>')) + '</td>' +
-            (function () { var pl = planFor(P); return '<td class="n qpr-b">' + (pl ? fmt(pl.act) + '<span class="qpr-plsrc">' + esc(pl.from) + '</span>' : (G ? '<span class="m">not assigned</span>' : '')) + '</td><td class="n m">' + (pl ? preV(pl.a, pl.pre) : '') + '</td>'; })() + '<td class="n">' + (nsc || '') + '</td><td class="n">' + (P.titles.length || '') + '</td>') +
-        '<td class="qpr-mcell"><button type="button" class="qpr-mbtn" data-menu="' + esc(P.id) + '" aria-label="More for this publisher">⋯</button>' +
-          (S.menu === P.id ? '<div class="qpr-menu"><button type="button" data-pedit="' + esc(P.id) + '">Edit name and website</button><button type="button" data-pnote="' + esc(P.id) + '">' + (P.notes ? 'Edit note' : 'Add note') + '</button>' + (P.profile && P.profile.cms ? '' : '<button type="button" data-pmake="' + esc(P.id) + '">Create publisher record</button>') + '<button type="button" class="red" data-del-pub="' + esc(P.id) + '">Delete prospect</button></div>' : '') +
-        '</td><td class="chev"><i></i></td></tr>';
-    }).join('');
+    var EP = S.pEdit && pubById(S.pEdit), form = '';                                                  // v1.0.49: forms above the table
+    if (S.pAdd) form = '<div class="qpr-ovcard qpr-pform"><div class="qpr-povh"><span>Add prospect</span></div><div class="qpr-pformr">' + fin('qpr-npname', '', 'Publisher name') + fin('qpr-npweb', '', 'Website (optional)') +
+      '<button type="button" class="qpf-btn" data-p-save>Save</button><a class="qpr-lk" data-p-cx>Cancel</a></div></div>';
+    else if (EP) form = '<div class="qpr-ovcard qpr-pform"><div class="qpr-povh"><span>Edit name and website</span></div><div class="qpr-pformr">' + fin('qpr-pename', EP.name, 'Publisher name') + fin('qpr-peweb', EP.website, 'Website') +
+      '<button type="button" class="qpf-btn" data-pe-save="' + esc(EP.id) + '">Save</button><a class="qpr-lk" data-pe-cx>Cancel</a></div></div>';
     return '<div class="qpf-tool"><span class="qpf-lab">Publishers you are pursuing. Open one to set its footprint, build scenarios and settle its print titles.</span><span class="sp"></span>' +
-      '<button type="button" class="qpf-btn" data-p-add ' + (S.error ? 'disabled' : '') + '>Add prospect</button></div>' +
-      '<div class="qpf-tbl"><table class="qpf-t">' + colg([0, 220, 200, 120, 110, 80, 44, 36]) +
-      '<thead><tr class="qpf-h"><th>Publisher</th><th>Footprint</th><th class="n">Assigned · ' + POST + '</th><th class="n">' + PRE + '</th><th class="n">Scenarios</th><th class="n">Print titles</th><th></th><th class="chev"></th></tr></thead>' +
-      '<tbody>' + addRow + (body || (S.pAdd ? '' : msg(8, S.loading ? W.reading : 'No prospects yet. Use Add prospect.'))) + '</tbody></table></div>';
+      '<button type="button" class="qpf-btn" data-p-add ' + (S.error || S.pAdd ? 'disabled' : '') + '>Add prospect</button></div>' + form +
+      '<div class="qpr-plist" id="qpr-plist"><div id="qpr-ptable"></div>' + (S.menu && pubById(S.menu) ? pubMenu(pubById(S.menu)) : '') + '</div>';
+  }
+  function pubMenu(P) {
+    return '<div class="qpr-menu qpr-menufloat" id="qpr-pmenu"><button type="button" data-pedit="' + esc(P.id) + '">Edit name and website</button><button type="button" data-pnote="' + esc(P.id) + '">' + (P.notes ? 'Edit note' : 'Add note') + '</button>' +
+      '<button type="button" data-mine="' + esc(P.id) + '">Fill from website</button>' + (P.profile && P.profile.cms ? '' : '<button type="button" data-pmake="' + esc(P.id) + '">Create publisher record</button>') +
+      '<button type="button" class="red" data-del-pub="' + esc(P.id) + '">Delete prospect</button></div>';
+  }
+  function mountProspects() {                                                                       // v1.0.49: the list as an IxTable
+    var host = $('qpr-ptable'); if (!host) return;
+    if (!window.IxTable) { host.innerHTML = '<div class="qpr-scmsg">The table component (ix-table) did not load.</div>'; return; }
+    var rows = S.pubs.map(function (P) {
+      var G = fpGroup(P), pl = planFor(P), nsc = P.footprintId ? S.scens.filter(function (x) { return x.groupId === P.footprintId; }).length : 0;
+      return { id: P.id, name: P.name, fp: G ? G.name : (P.footprintId ? 'group deleted' : 'Not chosen'), titles: P.titles.length, scen: nsc,
+        plan: pl ? pl.act : null, planFrom: pl ? pl.from : (G ? 'No towns assigned to newsletters yet' : ''), pre: pl ? pl.pre : null, preA: pl ? pl.a : null };
+    });
+    if (S.ptab) { try { S.ptab.destroy(); } catch (e) {} }
+    S.ptab = window.IxTable.create(host, {
+      id: 'qpr-prospects', zebra: true, pageSize: 0, minWidth: 980, noun: ['prospect', 'prospects'],
+      columns: [
+        { key: 'name', label: 'Publisher', w: 300, type: 'strong' },
+        { key: 'fp', label: 'Footprint', w: 260, type: 'text' },
+        { key: 'titles', label: 'Print titles', w: 120, type: 'number', text: function (r) { return r.titles ? String(r.titles) : '—'; } },
+        { key: 'scen', label: 'Scenarios', w: 110, type: 'number', text: function (r) { return r.scen ? String(r.scen) : '—'; } },
+        { key: 'plan', label: 'Emails in plan', w: 150, type: 'number', text: function (r) { return r.plan != null ? fmt(r.plan) : '—'; }, title: function (r) { return r.plan != null ? 'Post-hygiene emails in the towns assigned to newsletters · from ' + r.planFrom : r.planFrom; } },
+        { key: 'pre', label: 'Before hygiene', w: 150, type: 'number', text: function (r) { return r.plan != null ? String(preV(r.preA, r.pre)).replace(/<[^>]+>/g, '') : '—'; }, title: function () { return 'The same towns before the hygiene cut'; } },
+        { key: 'more', label: '', w: 48, fixed: true, type: 'action', html: function (r) { return '<button type="button" class="qpr-mbtn" data-menu="' + esc(r.id) + '" aria-label="More for this prospect">⋯</button>'; } },
+        { key: 'go', label: '', w: 40, fixed: true, type: 'action', html: function (r) { return '<span class="qpr-go" aria-hidden="true">›</span>'; } }
+      ],
+      rows: rows,
+      words: { empty: S.loading ? 'Reading…' : 'No prospects yet. Use Add prospect.', noMatch: 'No prospects.' },
+      onRender: function (root) {
+        Array.prototype.forEach.call(root.querySelectorAll('tr[data-ixtb-row]'), function (tr) { tr.setAttribute('data-pub', tr.getAttribute('data-ixtb-row')); tr.classList.add('qpr-prow'); });
+        var m = $('qpr-pmenu'), b = S.menu && root.querySelector('[data-menu="' + S.menu + '"]'), box = $('qpr-plist');
+        if (m && b && box) { var rb = b.getBoundingClientRect(), rr = box.getBoundingClientRect(); m.style.top = (rb.bottom - rr.top + 4) + 'px'; m.style.right = (rr.right - rb.right) + 'px'; }
+      }
+    });
   }
   function scSource(T) {                                                                            // v1.0.17
     var sc = scenById(T.scenarioId); if (!sc) return { gone: 'scenario deleted' };
@@ -1094,7 +1143,7 @@
     { k: 'lookbackMonths', label: 'Look-back', kind: 'num', unit: 'months', def: 12, used: 'Issue history', why: 'How far back to read each print title’s issues.' },
     { k: 'weeksPerMonth', label: 'Weeks in a month', kind: 'num', unit: 'weeks', def: 4.33, used: 'Issue history', why: 'Turns the months an issue covers into weeks, to compare with a weekly newsletter.' },
     { k: 'articlesPerNewsletter', label: 'Articles per weekly newsletter', kind: 'num', unit: 'articles', def: 6, used: 'Issue history, PDF analysis (next)', why: 'Feature articles one weekly newsletter needs; with the period it tells how much an issue must supply.' },
-    { k: 'pagesPerCall', label: 'Pages per AI request', kind: 'num', unit: 'pages', def: 4, used: 'Content (count from PDF)', why: 'How many page pictures go to the AI at once. Fewer is slower and steadier.' },
+    { k: 'printParseUrl', label: 'Page reader address', kind: 'text', def: '', used: 'Content (count from PDF or capture)', why: 'The ix-print-parse Worker the Allocator uses. Only needed when the page does not already set printParseWorker.' },
     { k: 'readMaxPages', label: 'Most pages read per issue', kind: 'num', unit: 'pages', def: 160, used: 'Content (count from PDF)', why: 'A guard against reading the wrong file.' },
     { k: 'combinedIssues', label: 'Combined issues', kind: 'text', def: 'A combined issue (e.g. Summer, Dec/Jan) covers every month it names; its period runs until the next issue comes out.', used: 'Issue history', why: 'How a skipped or doubled month is read.' },
     { k: 'planningNumber', label: 'Planning number', kind: 'text', def: 'Post-hygiene is the planning number; pre-hygiene is shown beside it in grey.', used: 'Footprint, Print titles, Scenarios', why: 'Every total is on post-hygiene.' },
@@ -1461,7 +1510,7 @@
     return best;
   }
   // ── v1.0.45: Content — print issue facts, then weekly and biweekly side by side ──
-  var AD_SIZES = [['full', 'Full'], ['half', 'Half'], ['quarter', 'Quarter'], ['eighth', 'Eighth'], ['smaller', 'Smaller']];   // HC-P-QPR4-2: the ad size buckets
+  var AD_SIZES = [['full', 'Full'], ['half', 'Half'], ['third', 'Third'], ['quarter', 'Quarter'], ['eighth', 'Eighth'], ['strip', 'Strip'], ['smaller', 'Other']];   // HC-P-QPR4-2: the Allocator's sizes (ix-print-parse AD_SIZES) + Other
   var CAD = [['weekly', 'Weekly', 7], ['biweekly', 'Biweekly', 14]];                                                          // HC-P-QPR4-4: the two cadences, days between sends
   function readsOf(P) { return (S.reads && S.reads[P.id]) || null; }
   function loadReads(P) {
@@ -1487,17 +1536,22 @@
     var list = R.slice().sort(function (a, b) { return tname(a.titleId).localeCompare(tname(b.titleId)) || (a.month < b.month ? -1 : 1); });
     if (!list.length) h += '<div class="qpr-povs">No print issues yet. Use Add an issue.</div>';
     else {
-      h += '<div class="qpr-scwrap"><table class="qpr-sct qpr-ctbl"><thead><tr><th>Print title</th><th>Issue</th><th class="n">Weeks</th><th class="n">Articles</th><th class="n">Ads</th><th class="n">Real estate listings</th><th class="n">Agents</th><th class="n">Events</th><th></th></tr></thead><tbody>' +
+      h += '<div class="qpr-scwrap"><table class="qpr-sct qpr-ctbl"><thead><tr><th>Print title</th><th>Issue</th><th class="n">Weeks</th><th class="n">Articles</th><th class="n">Ads</th><th class="n">Text ads</th><th class="n">Real estate listings</th><th class="n">Agents</th><th class="n">Events</th><th></th></tr></thead><tbody>' +
         list.map(function (r) {
           var c = r.counts || {}, op = S.rdOpen === r.id, a = artOf(r), ch = W.art[r.id] != null && W.art[r.id] !== (c.articles != null && typeof c.articles !== 'object' ? String(c.articles) : '');
           var row = '<tr class="qpr-crow' + (op ? ' op' : '') + (W.pick === r.id ? ' pk' : '') + '"><td class="qpr-b" data-rd-row="' + esc(r.id) + '">' + esc(tname(r.titleId)) + '</td><td data-rd-row="' + esc(r.id) + '">' + esc(r.label || ymLabel(r.month)) + ((r.covers || []).length > 1 ? ' <span class="m">(' + r.covers.length + ' months)</span>' : '') + '</td>' +
             '<td class="n">' + issueWeeks(r) + '</td>' +
             '<td class="n"><input class="qpr-in qpr-cnum' + (ch ? ' set' : '') + '" type="number" min="0" data-cart="' + esc(r.id) + '" value="' + esc(a) + '" placeholder="type"></td>' +
-            '<td class="n" data-rd-row="' + esc(r.id) + '">' + (c.ads ? sumO(c.ads) : '—') + '</td><td class="n">' + (c.re ? c.re.listings : '—') + '</td><td class="n">' + (c.re ? c.re.agents : '—') + '</td><td class="n">' + (c.events != null ? c.events : '—') + '</td>' +
+            '<td class="n" data-rd-row="' + esc(r.id) + '">' + (c.ads ? sumO(c.ads) : '—') + '</td><td class="n">' + (c.textAds ? sumO(c.textAds) : '—') + '</td><td class="n">' + (c.re ? c.re.listings : '—') + '</td><td class="n">' + (c.re ? c.re.agents : '—') + '</td><td class="n">' + (c.events != null ? c.events : '—') + '</td>' +
             '<td class="qpr-cact"><a class="qpr-lk" data-rd-row="' + esc(r.id) + '">' + (op ? 'Hide' : 'Details') + '</a> <a class="qpr-lk red" data-rd-del="' + esc(r.id) + '">Delete</a></td></tr>';
-          if (op) row += '<tr class="qpr-cdet"><td colspan="9">' +
+          if (op) row += '<tr class="qpr-cdet"><td colspan="10">' +
             '<span class="qpr-tav"><i>Ads by size</i>' + (c.ads ? AD_SIZES.map(function (z) { return z[1] + ' <b>' + ((c.ads || {})[z[0]] || 0) + '</b>'; }).join(' · ') : 'not counted') + '</span>' +
-            (c.adList && c.adList.length ? '<span class="qpr-tav"><i>Advertisers</i>' + esc(c.adList.join(', ')) + '</span>' : '') +
+            (c.adList && c.adList.length ? '<span class="qpr-tav"><i>Advertisers</i>' + c.adList.length + ': ' + esc(c.adList.join(', ')) + '</span>' : '') +
+            (c.textAds && sumO(c.textAds) ? '<span class="qpr-tav"><i>Text ads by category</i>' + Object.keys(c.textAds).map(function (k) { return esc(k) + ' <b>' + c.textAds[k] + '</b>'; }).join(' · ') + '</span>' : '') +
+            (c.inside && c.inside.length ? '<span class="qpr-tav"><i>Ads holding other ads</i>' + c.inside.map(function (x) { return esc(x.name) + ' (' + x.n + ' businesses)'; }).join(', ') + '</span>' : '') +
+            (c.house ? '<span class="qpr-tav"><i>House ads (not counted)</i>' + c.house + '</span>' : '') +
+            (c.eventPieces ? '<span class="qpr-tav"><i>Event announcements (not counted as events)</i>' + c.eventPieces + (c.eventPieceList && c.eventPieceList.length ? ': ' + esc(c.eventPieceList.join(', ')) : '') + '</span>' : '') +
+            (c.reader ? '<span class="qpr-tav"><i>Read by</i>' + esc(c.reader) + '</span>' : '') +
             (c.agentList && c.agentList.length ? '<span class="qpr-tav"><i>Agents</i>' + esc(c.agentList.join(', ')) + '</span>' : '') +
             '<span class="qpr-tav"><i>Source</i>' + esc(r.source || 'typed') + (r.pages ? ', ' + r.pages + ' pages' : '') + '</span></td></tr>';
           return row;
@@ -1558,16 +1612,36 @@
       '<div class="qpr-impact">' + (J.busy ? '<span class="qpr-impbusy"><span class="qpr-prog"><i style="width:' + Math.round((J.done || 0) * 100) + '%"></i></span> ' + esc(J.step || 'Counting…') + '</span>'
         : '<button type="button" class="qpf-btn" data-rd-run>' + (J.pdf || J.imgs.length ? 'Count and add' : 'Add') + '</button><a class="qpr-lk" data-rd-cx>Cancel</a>') + '</div></div>';
   }
-  function countItems(pages) {
-    var c = { ads: { full: 0, half: 0, quarter: 0, eighth: 0, smaller: 0 }, adList: [], re: { listings: 0, agents: 0 }, agentList: [], events: 0 }, adv = {}, ag = {};
-    pages.forEach(function (pg) { (pg.items || []).forEach(function (it) {
-      if (it.kind === 'ad') { if (it.house) return; var z = String(it.size || '').toLowerCase(); z = /half|1\/2/.test(z) ? 'half' : /quarter|1\/4/.test(z) ? 'quarter' : /eighth|1\/8/.test(z) ? 'eighth' : /full/.test(z) ? 'full' : 'smaller';
-        c.ads[z]++; var n = String(it.advertiser || '').trim(); if (n) adv[n.toLowerCase()] = n; }
-      else if (it.kind === 'realestate') { c.re.listings += Math.max(0, +it.listings || 0); (it.agents || []).forEach(function (a) { a = String(a || '').trim(); if (a) ag[a.toLowerCase()] = a; }); }
-      else if (it.kind === 'events') c.events += Math.max(0, +it.count || 0);
-    }); });
+  function countItems(reads) {                                                                       // v1.0.48: from ix-print-parse page reads
+    var c = { ads: { full: 0, half: 0, third: 0, quarter: 0, eighth: 0, strip: 0, smaller: 0 }, adList: [], house: 0, textAds: {}, inside: [], re: { listings: 0, agents: 0 }, agentList: [], events: 0, eventPieces: 0, eventPieceList: [] }, adv = {}, ag = {};
+    reads.forEach(function (pg) {
+      (pg.read && pg.read.blocks || []).forEach(function (b) {
+        if (b.kind === 'ad') {
+          if (b.house) { c.house++; return; }
+          var z = c.ads[b.adSize] != null ? b.adSize : 'smaller'; c.ads[z]++;
+          var n = String(b.advertiser || '').trim(); if (n) adv[n.toLowerCase()] = n;
+          if (b.containsAds > 1) c.inside.push({ name: n || 'Ad on page ' + pg.page, n: b.containsAds });
+          if (b.showsListings) { c.re.listings += b.itemCount || 0; if (n && !pg.agents) ag[n.toLowerCase()] = n; }
+        } else if (b.kind === 're-listings') c.re.listings += b.itemCount || 0;
+        else if (b.kind === 'event-listings') c.events += b.itemCount || 0;
+        else if (b.kind === 'directory' && b.textAdCount) { var k = b.textAdCategory || 'Directory'; c.textAds[k] = (c.textAds[k] || 0) + b.textAdCount; }
+        if (b.announcesEvent) { c.eventPieces++; if (b.title || b.advertiser) c.eventPieceList.push(b.title || b.advertiser); }
+      });
+      (pg.agents || []).forEach(function (a) { a = String(a || '').trim(); if (a) ag[a.toLowerCase()] = a; });
+    });
     c.adList = Object.keys(adv).map(function (k) { return adv[k]; }).slice(0, 200); c.agentList = Object.keys(ag).map(function (k) { return ag[k]; }).slice(0, 200); c.re.agents = c.agentList.length;
+    c.eventPieceList = c.eventPieceList.slice(0, 60);
     return c;
+  }
+  function parserBase() { var QC = window.QUILL_CONFIG || {}, TC = window.TA_CONFIG || {}; return String(QC.printParseWorker || TC.printParseWorker || A('printParseUrl') || '').replace(/\/+$/, ''); }
+  function parserCall(base, path, body) {
+    var tries = 0;
+    var go = function () { return fetch(base + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json().catch(function () { return null; }).then(function (j) {
+        if (j && j.ok) return j;
+        if (tries++ < 2 && (!j || /429|50[0234]|overloaded/i.test(String(r.status) + ' ' + (j && j.reason || j && j.error || '')))) return new Promise(function (ok) { setTimeout(ok, 1500 * tries); }).then(go);
+        throw new Error((j && (j.reason || j.error)) || ('page reader HTTP ' + r.status)); }); }); };
+    return go();
   }
   function loadPdfJs() {
     if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
@@ -1587,35 +1661,31 @@
   function readRun(P) {
     var J = S.rd; if (!J.tid) { note('Choose the print title.', true); return; } if (!/^\d{4}-\d{2}$/.test(J.month)) { note('Give the issue month.', true); return; }
     var T = P.titles.filter(function (x) { return x.id === J.tid; })[0], counting = !!(J.pdf || J.imgs.length);
-    if (counting && !aiProxyReady()) return; readStop();
+    readStop();
     J.busy = true; J.done = 0; J.step = counting ? 'Opening the PDF…' : 'Saving…'; paintView();
     (J.pdf ? pdfPages(J.pdf, function (i, n) { J.step = 'Turning page ' + i + ' of ' + n + ' into a picture…'; J.done = i / n * 0.2; paintView(); }) : Promise.resolve([])).then(function (fromPdf) {
-      var imgs = fromPdf.concat(J.imgs), per = Math.max(1, Math.min(8, +A('pagesPerCall') || 4)), pages = [], b = 0;
-      var batch = function () {
-        if (b >= imgs.length) return Promise.resolve();
-        var chunk = imgs.slice(b, b + per), first = b + 1; b += per;
-        J.step = 'Counting pages ' + first + '–' + (first + chunk.length - 1) + ' of ' + imgs.length + '…'; J.done = 0.2 + 0.8 * (first - 1) / imgs.length; paintView();
-        var content = chunk.map(function (im) { return { type: 'image', source: { type: 'base64', media_type: im.mime, data: im.base64 } }; });
-        content.push({ type: 'text', text: 'ISSUE FACT COUNT. Pages ' + first + ' to ' + (first + chunk.length - 1) + ' of an issue of the print magazine "' + (T ? T.name : '') + '" from ' + P.name + '. A picture may be one page, a spread, or a screen capture with browser parts around it (ignore those). Count only these, page by page:\n' +
-          '1. Display ads: each ad, its advertiser and its size as a share of one page: full, half, quarter, eighth or smaller. house true when it promotes the magazine or publisher itself.\n' +
-          '2. Real estate: the number of separate property listings on the page, and the names of the real estate agents named with them.\n' +
-          '3. Events: only entries in an event calendar or events list (short factual entries with a date). An article that mentions a date is NOT an event. Give the number of entries.\n' +
-          'Do not count articles. Return JSON only: {"pages":[{"page":' + first + ',"items":[{"kind":"ad","advertiser":"","size":"quarter","house":false},{"kind":"realestate","listings":0,"agents":[""]},{"kind":"events","count":0}]}]}' });
-        return fetch(window.TA_CONFIG.anthropicProxy, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: A('aiModel'), max_tokens: 4000, system: 'You count what is on magazine pages and answer with JSON only.', messages: [{ role: 'user', content: content }] }) })
-          .then(function (res) { return res.text().then(function (t) { var d; try { d = JSON.parse(t); } catch (e) { throw new Error('the AI did not answer in JSON'); }
-            if (!res.ok) throw new Error((d && d.error && (d.error.message || d.error)) || ('HTTP ' + res.status));
-            var raw = ((d.content || []).filter(function (x) { return x.type === 'text'; })[0] || {}).text || '', a = raw.indexOf('{'), z = raw.lastIndexOf('}'); return a < 0 ? { pages: [] } : JSON.parse(raw.slice(a, z + 1)); }); })
-          .then(function (j) { var got = (j.pages || []).slice(0, chunk.length); for (var k = 0; k < chunk.length; k++) pages.push({ page: first + k, items: ((got[k] || {}).items || []).slice(0, 60) }); return batch(); });
+      var imgs = fromPdf.concat(J.imgs), base = parserBase(), out = [], i = 0, done = 0;                // v1.0.48: the Allocator's reader
+      if (!base) throw new Error('the page reader address is not set (QUILL_CONFIG.printParseWorker, or the Assumption "Page reader address")');
+      var one = function (k) { var im = imgs[k], pg = { page: k + 1 };
+        return parserCall(base, '/read-page', { pdfPage: k + 1, image: im.base64, mediaType: im.mime, titleName: T ? T.name : '' }).then(function (j) {
+          pg.read = j.read || j; var bl = (pg.read.blocks || []);
+          if (!bl.some(function (x) { return x.kind === 're-listings' || x.showsListings; })) return;
+          return parserCall(base, '/extract', { kind: 're-page', pdfPage: k + 1, image: im.base64, mediaType: im.mime, titleName: T ? T.name : '', issueName: J.month, issueYear: +J.month.slice(0, 4), phases: [] })
+            .then(function (x) { pg.agents = (x.items || []).map(function (it) { return it.agentName || it.brokerage; }).filter(Boolean); }, function () { pg.agents = null; });
+        }).then(function () { out[k] = pg; done++; J.step = 'Reading page ' + done + ' of ' + imgs.length + '…'; J.done = 0.2 + 0.8 * done / imgs.length; paintView(); });
       };
-      return batch().then(function () { return { pages: pages, n: imgs.length }; });
+      var lane = function () { if (i >= imgs.length) return Promise.resolve(); var k = i++; return one(k).then(lane); };
+      var batch = function () { return Promise.all([lane(), lane(), lane()]); };
+      return batch().then(function () { return { pages: out, n: imgs.length }; });
     }).then(function (res) {
-      var c = counting ? countItems(res.pages) : {}, covers = [J.month]; c.articles = J.art === '' ? null : +J.art;
+      var c = counting ? countItems(res.pages) : {}, covers = [J.month]; c.articles = J.art === '' ? null : +J.art; if (counting) c.reader = 'ix-print-parse (the Allocator page reader)';
       if (/^\d{4}-\d{2}$/.test(J.thru) && J.thru > J.month) { var m = J.month; while (m < J.thru && covers.length < 12) { m = ymAdd(m, 1); covers.push(m); } }
       J.step = 'Saving…'; J.done = 1; paintView();
-      return call('/vl/prospects/publishers/' + P.id + '/reads', { read: { titleId: J.tid, month: J.month, covers: covers, label: '', pages: res.n, source: J.pdf ? 'PDF ' + J.pdfName + (J.imgs.length ? ' + capture' : '') : J.imgs.length ? 'capture' : 'typed', counts: c, items: res.pages } }).then(function (j) {
+      var items = res.pages.map(function (pg) { return { page: pg.page, kind: pg.read && pg.read.pageKind, blocks: ((pg.read && pg.read.blocks) || []).map(function (b) { return { kind: b.kind, title: b.title, advertiser: b.advertiser, adSize: b.adSize, house: b.house, itemCount: b.itemCount, textAdCount: b.textAdCount, textAdCategory: b.textAdCategory, containsAds: b.containsAds, announcesEvent: b.announcesEvent }; }), agents: pg.agents || [] }; });
+      return call('/vl/prospects/publishers/' + P.id + '/reads', { read: { titleId: J.tid, month: J.month, covers: covers, label: '', pages: res.n, source: J.pdf ? 'PDF ' + J.pdfName + (J.imgs.length ? ' + capture' : '') : J.imgs.length ? 'capture' : 'typed', counts: c, items: items } }).then(function (j) {
         S.reads[P.id] = (S.reads[P.id] || []).filter(function (r) { return !(r.titleId === J.tid && r.month === J.month); }); S.reads[P.id].push(j.read);
         cadWork(P).pick = j.read.id; S.rd = null;
-        note(counting ? 'Counted ' + res.n + ' pages: ' + sumO(c.ads) + ' ads, ' + c.re.listings + ' real estate listings, ' + c.events + ' events.' : 'Issue added.');
+        note(counting ? 'Read ' + res.n + ' pages: ' + sumO(c.ads) + ' ads, ' + sumO(c.textAds) + ' text ads, ' + c.re.listings + ' real estate listings, ' + c.events + ' events.' : 'Issue added.');
       });
     }).catch(function (e) { J.busy = false; note('Could not add the issue: ' + esc((e && e.message) || e) + '.', true); }).then(function () { paintView(); });
   }

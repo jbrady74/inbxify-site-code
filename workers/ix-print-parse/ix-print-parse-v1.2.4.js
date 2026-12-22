@@ -1,6 +1,16 @@
-// ix-print-parse-v1.2.3.js
+// ix-print-parse-v1.2.4.js
 /* ════════════════════════════════════════════════════════════════
-   ix-print-parse v1.2.3 · Cloudflare Worker
+   ix-print-parse v1.2.4 · Cloudflare Worker
+
+   ── v1.2.4 (22 Dec 2026, Quill Prospecting) · ONE READER · TEXT ADS · ADS INSIDE ADS ──
+   Ruled (Jeff, 22 Dec): one page reader for the Allocator and Quill's prospect Content tab. Two new facts on
+   /read-page blocks, both additive (callers that do not read them are unaffected):
+     · directory blocks: textAdCount = the separate businesses listed (a dining guide, a camps guide, a services
+       list), each a short paid-style listing; textAdCategory = the heading printed over it ("Dining Guide",
+       "Summer Camps"). 0 and "" for a contributors' list or a list that is not of businesses.
+     · ad blocks: containsAds = the number of separate businesses advertised inside one ad that holds several
+       mini-ads (a shopping centre and its stores, a "shop local" page). 0 for an ordinary ad. The ad itself is
+       still one ad of its size.
 
    ── v1.2.3 (3 Dec 2026, ASF Rethink C2) · IS THERE A PHOTO? ──
    Ruled (Jeff, 3 Dec): the Drafts tab says whether an event or listing has a picture on the print page
@@ -210,7 +220,7 @@
        a missing year; anything unclear is flagged, not guessed.
    ════════════════════════════════════════════════════════════════ */
 
-const VERSION = '1.2.3';
+const VERSION = '1.2.4';
 const PAGE_MAX_TOKENS = 2500;
 const STITCH_MAX_TOKENS = 32000;
 const EXTRACT_MAX_TOKENS = 16000;
@@ -240,6 +250,9 @@ Shape:
       "house": boolean,
       "showsListings": boolean,
       "itemCount": number,
+      "textAdCount": number,
+      "textAdCategory": string,
+      "containsAds": number,
       "note": string
     }
   ]
@@ -266,6 +279,9 @@ Rules:
 - house: for ad blocks only. true ONLY when the ad promotes this magazine itself or the company that publishes it (the magazine and publisher named on the page or above): selling advertising space ("place your ad here", rate sheets), subscriptions, "follow us" for the magazine, "send us your news", the publisher's own services. false for any other organisation's ad, including a library, town, school, church or charity promoting itself or its own anniversary. false for every non-ad block.
 - showsListings: for ad blocks only. true when the ad shows one or more individual properties, each with a street address, in any status (sold, for sale, just listed, under contract, for rent). false for ads with only market statistics, charts, team photos or "call us". false for every non-ad block.
 - itemCount: for event-listings and re-listings, the number of entries. For an ad with showsListings true, the number of properties shown. 0 otherwise.
+- textAdCount: for directory blocks only. The number of separate businesses listed in it (each entry a business name with an address, phone or website, as in a dining guide, a camps guide or a services list). 0 for a list of contributors or people, and 0 for every other block.
+- textAdCategory: for directory blocks with textAdCount above 0, the heading printed over the list, as printed, in title case ("Dining Guide", "Summer Camps & Activities"). Empty string otherwise.
+- containsAds: for ad blocks only. When one ad holds several separate businesses' own mini-ads (a shopping centre with its stores, a "shop local" page of merchants), the number of those businesses. 0 for an ordinary ad and for every other block.
 - directory: a list of contributors or businesses with short descriptions. letter: a letter from the editor or publisher. contents: a table of contents.
 - note: one short sentence only when something is uncertain. Otherwise empty string.`;
 
@@ -660,6 +676,9 @@ function checkPage(r) {
     b.house = isAd && bool(b.house);
     b.showsListings = isAd && bool(b.showsListings);
     b.itemCount = (b.kind === 'event-listings' || b.kind === 're-listings' || b.showsListings) ? toNum(b.itemCount) : 0;
+    b.textAdCount = b.kind === 'directory' ? toNum(b.textAdCount) : 0;            /* v1.2.4 */
+    b.textAdCategory = b.textAdCount ? String(b.textAdCategory || '').slice(0, 80) : '';
+    b.containsAds = isAd ? toNum(b.containsAds) : 0;
     return b;
   });
   if (r.printedPageNumber != null && typeof r.printedPageNumber !== 'number') {
