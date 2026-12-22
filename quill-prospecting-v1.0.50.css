@@ -1,5 +1,5 @@
-/* quill-prospecting-v1.0.49.css
-   v1.0.49 (22 Dec 2026): table heads may wrap; companion to js v1.0.48 (one reader).
+/* quill-prospecting-v1.0.50.css
+   v1.0.50 (22 Dec 2026): the prospects list on ix-table (js v1.0.49); forms above the table; the floating ⋯ menu.
    v1.0.48 (22 Dec 2026): Create publisher record card (js v1.0.46).
    v1.0.47 (20 Dec 2026): Content tab rebuilt (js v1.0.45): print issue facts table, weekly and biweekly side by side.
    v1.0.46 (20 Dec 2026): Content tab (issue reads per print title, month grid, title assumptions); assigned plan number.
@@ -841,3 +841,13 @@
 .qpr .qpr-cmsok{margin-left:12px;font:600 10px var(--ps-caps);letter-spacing:1px;color:#2E7D4F;text-transform:uppercase}
 .qpr .qpr-mkx{grid-template-columns:minmax(0,1fr) 220px 0 170px}
 .qpr table.qpr-ctbl thead th{white-space:normal;line-height:1.25}
+/* v1.0.50: the prospects list on ix-table (js v1.0.49) */
+.qpr .qpr-plist{position:relative}
+.qpr .qpr-plist tr.qpr-prow{cursor:pointer}
+.qpr .qpr-plist .ix-table th{white-space:nowrap;overflow:visible;text-overflow:clip}
+.qpr .qpr-plist .qpr-go{font-size:20px;color:var(--ix-text-light);line-height:1}
+.qpr .qpr-menufloat{position:absolute;z-index:30;right:0;top:0;width:auto;min-width:240px}
+.qpr .qpr-menufloat button{white-space:nowrap;overflow:visible;text-overflow:clip}
+.qpr .qpr-pform{margin:0 0 14px}
+.qpr .qpr-pformr{display:flex;align-items:center;gap:12px}
+.qpr .qpr-pformr .qpr-in{width:300px;height:32px}

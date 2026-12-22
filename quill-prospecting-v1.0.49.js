@@ -1,4 +1,15 @@
-// quill-prospecting-v1.0.48.js
+// quill-prospecting-v1.0.49.js
+// v1.0.49 (22 Dec 2026): THE PROSPECTS LIST ON IX-TABLE. Jeff, 22 Dec: "Headers should never be truncated. we need
+//   alignment between Headers and the values. delete the subtext in Assigned Post Hygiene column. And what does that
+//   header even mean. Is it doing double duty? … if we have an ix-table series … then use it."
+//   · The list is now an IxTable (ix-table v1.1.0, already on the page): header and value share one column class, so
+//     numbers and their headers both sit right; widths are declared once; every header shows in full.
+//   · Columns: Publisher · Footprint · Print titles · Scenarios · Emails in plan · Before hygiene · ⋯ · ›.
+//     "Assigned · Post-hygiene (plan)" did double duty (which towns, and which count). It is now "Emails in plan": the
+//     post-hygiene emails in the towns assigned to newsletters. Where the number comes from (linked print titles, or
+//     the scenario) is the cell's tooltip, not a line under it. "Before hygiene" is the same towns before the cut.
+//   · Add prospect and Edit name and website are a small form card above the table (they no longer sit inside a row).
+//   · The ⋯ menu opens beside its button, outside the table's scroll box, so it is never clipped.
 // v1.0.48 (22 Dec 2026): ONE READER. Needs ix-print-parse v1.2.4 and its address on the page
 //   (QUILL_CONFIG.printParseWorker, else TA_CONFIG.printParseWorker, else the Assumption "Page reader address").
 //   Jeff, 22 Dec: "we should use only one reader". The Content tab's Count from a PDF and Capture from screen no longer
@@ -515,7 +526,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.48.js', VERSION = '1.0.48';
+  var FILE = 'quill-prospecting-v1.0.49.js', VERSION = '1.0.49';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -689,7 +700,7 @@
   function paintView() {
     var v = $('qpr-view'); if (!v) return;
     if (S.el) S.el.classList.toggle('qpr-inpros', S.sub === 'prospects' && !!(S.openPub && pubById(S.openPub)));   // v1.0.27
-    if (S.sub === 'prospects') { v.innerHTML = vProspects(); paintStatus(); var vid = $('qpr-rdvid'); if (vid && S.rd && S.rd.cap && vid.srcObject !== S.rd.cap) vid.srcObject = S.rd.cap; return; }   // v1.0.44: the capture preview
+    if (S.sub === 'prospects') { v.innerHTML = vProspects(); if (!(S.openPub && pubById(S.openPub))) mountProspects(); paintStatus(); var vid = $('qpr-rdvid'); if (vid && S.rd && S.rd.cap && vid.srcObject !== S.rd.cap) vid.srcObject = S.rd.cap; return; }   // v1.0.44: the capture preview
     if (S.sub === 'faqs') { v.innerHTML = vFaqs(); return; }
     if (S.sub === 'assume') { v.innerHTML = vAssume(); return; }                                           // v1.0.40                                              // v1.0.26
     if (S.sub === 'groups') { v.innerHTML = vGroups(); if (S.openGroup) drawSugg(); return; }   // v1.0.8
@@ -997,25 +1008,49 @@
   function fpGroup(P) { return P && P.footprintId ? groupById(P.footprintId) : null; }
   function vProspects() {
     var OP = S.openPub && pubById(S.openPub); if (OP) return vProspect(OP);                          // v1.0.16
-    var addRow = S.pAdd ? '<tr class="qpf-r qpr-form"><td>' + fin('qpr-npname', '', 'Publisher name') + '</td><td>' + fin('qpr-npweb', '', 'Website (optional)') + '</td>' +
-      '<td colspan="6" class="qpr-formacts"><button type="button" class="qpf-btn" data-p-save>Save</button><a class="qpr-lk" data-p-cx>Cancel</a></td></tr>' : '';
-    var body = S.pubs.map(function (P) {
-      var G = fpGroup(P), nsc = P.footprintId ? S.scens.filter(function (x) { return x.groupId === P.footprintId; }).length : 0;
-      var editing = S.pEdit === P.id;
-      return '<tr class="qpf-r" data-pub="' + esc(P.id) + '">' +
-        (editing ? '<td>' + fin('qpr-pename', P.name, 'Publisher name') + '</td><td>' + fin('qpr-peweb', P.website, 'Website') + '</td>' +
-            '<td colspan="4" class="qpr-formacts"><button type="button" class="qpf-btn" data-pe-save="' + esc(P.id) + '">Save</button><a class="qpr-lk" data-pe-cx>Cancel</a></td>'
-          : '<td class="qpr-b qpr-gname">' + esc(P.name) + '</td><td>' + (G ? esc(G.name) : (P.footprintId ? '<span class="qpr-bad">group deleted</span>' : '<span class="m">Not chosen</span>')) + '</td>' +
-            (function () { var pl = planFor(P); return '<td class="n qpr-b">' + (pl ? fmt(pl.act) + '<span class="qpr-plsrc">' + esc(pl.from) + '</span>' : (G ? '<span class="m">not assigned</span>' : '')) + '</td><td class="n m">' + (pl ? preV(pl.a, pl.pre) : '') + '</td>'; })() + '<td class="n">' + (nsc || '') + '</td><td class="n">' + (P.titles.length || '') + '</td>') +
-        '<td class="qpr-mcell"><button type="button" class="qpr-mbtn" data-menu="' + esc(P.id) + '" aria-label="More for this publisher">⋯</button>' +
-          (S.menu === P.id ? '<div class="qpr-menu"><button type="button" data-pedit="' + esc(P.id) + '">Edit name and website</button><button type="button" data-pnote="' + esc(P.id) + '">' + (P.notes ? 'Edit note' : 'Add note') + '</button>' + (P.profile && P.profile.cms ? '' : '<button type="button" data-pmake="' + esc(P.id) + '">Create publisher record</button>') + '<button type="button" class="red" data-del-pub="' + esc(P.id) + '">Delete prospect</button></div>' : '') +
-        '</td><td class="chev"><i></i></td></tr>';
-    }).join('');
+    var EP = S.pEdit && pubById(S.pEdit), form = '';                                                  // v1.0.49: forms above the table
+    if (S.pAdd) form = '<div class="qpr-ovcard qpr-pform"><div class="qpr-povh"><span>Add prospect</span></div><div class="qpr-pformr">' + fin('qpr-npname', '', 'Publisher name') + fin('qpr-npweb', '', 'Website (optional)') +
+      '<button type="button" class="qpf-btn" data-p-save>Save</button><a class="qpr-lk" data-p-cx>Cancel</a></div></div>';
+    else if (EP) form = '<div class="qpr-ovcard qpr-pform"><div class="qpr-povh"><span>Edit name and website</span></div><div class="qpr-pformr">' + fin('qpr-pename', EP.name, 'Publisher name') + fin('qpr-peweb', EP.website, 'Website') +
+      '<button type="button" class="qpf-btn" data-pe-save="' + esc(EP.id) + '">Save</button><a class="qpr-lk" data-pe-cx>Cancel</a></div></div>';
     return '<div class="qpf-tool"><span class="qpf-lab">Publishers you are pursuing. Open one to set its footprint, build scenarios and settle its print titles.</span><span class="sp"></span>' +
-      '<button type="button" class="qpf-btn" data-p-add ' + (S.error ? 'disabled' : '') + '>Add prospect</button></div>' +
-      '<div class="qpf-tbl"><table class="qpf-t">' + colg([0, 220, 200, 120, 110, 80, 44, 36]) +
-      '<thead><tr class="qpf-h"><th>Publisher</th><th>Footprint</th><th class="n">Assigned · ' + POST + '</th><th class="n">' + PRE + '</th><th class="n">Scenarios</th><th class="n">Print titles</th><th></th><th class="chev"></th></tr></thead>' +
-      '<tbody>' + addRow + (body || (S.pAdd ? '' : msg(8, S.loading ? W.reading : 'No prospects yet. Use Add prospect.'))) + '</tbody></table></div>';
+      '<button type="button" class="qpf-btn" data-p-add ' + (S.error || S.pAdd ? 'disabled' : '') + '>Add prospect</button></div>' + form +
+      '<div class="qpr-plist" id="qpr-plist"><div id="qpr-ptable"></div>' + (S.menu && pubById(S.menu) ? pubMenu(pubById(S.menu)) : '') + '</div>';
+  }
+  function pubMenu(P) {
+    return '<div class="qpr-menu qpr-menufloat" id="qpr-pmenu"><button type="button" data-pedit="' + esc(P.id) + '">Edit name and website</button><button type="button" data-pnote="' + esc(P.id) + '">' + (P.notes ? 'Edit note' : 'Add note') + '</button>' +
+      '<button type="button" data-mine="' + esc(P.id) + '">Fill from website</button>' + (P.profile && P.profile.cms ? '' : '<button type="button" data-pmake="' + esc(P.id) + '">Create publisher record</button>') +
+      '<button type="button" class="red" data-del-pub="' + esc(P.id) + '">Delete prospect</button></div>';
+  }
+  function mountProspects() {                                                                       // v1.0.49: the list as an IxTable
+    var host = $('qpr-ptable'); if (!host) return;
+    if (!window.IxTable) { host.innerHTML = '<div class="qpr-scmsg">The table component (ix-table) did not load.</div>'; return; }
+    var rows = S.pubs.map(function (P) {
+      var G = fpGroup(P), pl = planFor(P), nsc = P.footprintId ? S.scens.filter(function (x) { return x.groupId === P.footprintId; }).length : 0;
+      return { id: P.id, name: P.name, fp: G ? G.name : (P.footprintId ? 'group deleted' : 'Not chosen'), titles: P.titles.length, scen: nsc,
+        plan: pl ? pl.act : null, planFrom: pl ? pl.from : (G ? 'No towns assigned to newsletters yet' : ''), pre: pl ? pl.pre : null, preA: pl ? pl.a : null };
+    });
+    if (S.ptab) { try { S.ptab.destroy(); } catch (e) {} }
+    S.ptab = window.IxTable.create(host, {
+      id: 'qpr-prospects', zebra: true, pageSize: 0, minWidth: 980, noun: ['prospect', 'prospects'],
+      columns: [
+        { key: 'name', label: 'Publisher', w: 300, type: 'strong' },
+        { key: 'fp', label: 'Footprint', w: 260, type: 'text' },
+        { key: 'titles', label: 'Print titles', w: 120, type: 'number', text: function (r) { return r.titles ? String(r.titles) : '—'; } },
+        { key: 'scen', label: 'Scenarios', w: 110, type: 'number', text: function (r) { return r.scen ? String(r.scen) : '—'; } },
+        { key: 'plan', label: 'Emails in plan', w: 150, type: 'number', text: function (r) { return r.plan != null ? fmt(r.plan) : '—'; }, title: function (r) { return r.plan != null ? 'Post-hygiene emails in the towns assigned to newsletters · from ' + r.planFrom : r.planFrom; } },
+        { key: 'pre', label: 'Before hygiene', w: 150, type: 'number', text: function (r) { return r.plan != null ? String(preV(r.preA, r.pre)).replace(/<[^>]+>/g, '') : '—'; }, title: function () { return 'The same towns before the hygiene cut'; } },
+        { key: 'more', label: '', w: 48, fixed: true, type: 'action', html: function (r) { return '<button type="button" class="qpr-mbtn" data-menu="' + esc(r.id) + '" aria-label="More for this prospect">⋯</button>'; } },
+        { key: 'go', label: '', w: 40, fixed: true, type: 'action', html: function (r) { return '<span class="qpr-go" aria-hidden="true">›</span>'; } }
+      ],
+      rows: rows,
+      words: { empty: S.loading ? 'Reading…' : 'No prospects yet. Use Add prospect.', noMatch: 'No prospects.' },
+      onRender: function (root) {
+        Array.prototype.forEach.call(root.querySelectorAll('tr[data-ixtb-row]'), function (tr) { tr.setAttribute('data-pub', tr.getAttribute('data-ixtb-row')); tr.classList.add('qpr-prow'); });
+        var m = $('qpr-pmenu'), b = S.menu && root.querySelector('[data-menu="' + S.menu + '"]'), box = $('qpr-plist');
+        if (m && b && box) { var rb = b.getBoundingClientRect(), rr = box.getBoundingClientRect(); m.style.top = (rb.bottom - rr.top + 4) + 'px'; m.style.right = (rr.right - rb.right) + 'px'; }
+      }
+    });
   }
   function scSource(T) {                                                                            // v1.0.17
     var sc = scenById(T.scenarioId); if (!sc) return { gone: 'scenario deleted' };
