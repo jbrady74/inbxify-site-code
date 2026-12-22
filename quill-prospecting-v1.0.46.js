@@ -1,4 +1,13 @@
-// quill-prospecting-v1.0.45.js
+// quill-prospecting-v1.0.46.js
+// v1.0.46 (22 Dec 2026): CREATE PUBLISHER RECORD, built. Needs ix-prospect v1.0.21 with the WEBFLOW_TOKEN secret.
+//   Jeff, 22 Dec: "let's build it now". Rulings: publisher only (no titles for now); the record goes live at once.
+//   · ⋯ → Create publisher record opens a card on Overview listing exactly what goes into PUBLISHERS: the tile's
+//     PUBLISHERS fields plus the slug and the inbxify relationship email (a shared Assumption, typed once). Business
+//     phone, business email and the relationship email are required by the collection; a missing one is named and
+//     Create stays off until it is there (fill it on the tile, or type the email on the card).
+//   · Create live in PUBLISHERS writes it. If PUBLISHERS already has that name, nothing is written: the card lists the
+//     match with Link to this one.
+//   · Once made (or linked) the tile shows "Publisher record: <name> · live since <date>" and the menu item is gone.
 // v1.0.45 (20 Dec 2026): CONTENT TAB REBUILT FROM A BLANK PAGE (v1.0.44's version is withdrawn). Needs ix-prospect v1.0.19 +
 //   schema v1.0.12. Jeff, 20 Dec, the agreed spec and nothing else:
 //   1 · PRINT ISSUE FACTS, one row per print issue: Articles (typed by Jeff, his judgment); Ads counted by size (full,
@@ -488,7 +497,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.45.js', VERSION = '1.0.45';
+  var FILE = 'quill-prospecting-v1.0.46.js', VERSION = '1.0.46';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -548,7 +557,7 @@
         : { headers: { Authorization: 'Bearer ' + tok }, cache: 'no-store' })
         .then(function (r) { return r.json().catch(function () { return null; }).then(function (j) {
           if (!j) throw new Error('ix-prospect answered HTTP ' + r.status + ', not JSON.');
-          if (!r.ok || j.ok === false) throw new Error(j.error || ('ix-prospect HTTP ' + r.status));
+          if (!r.ok || j.ok === false) { var er = new Error(j.error || ('ix-prospect HTTP ' + r.status)); if (j.existing) er.existing = j.existing; throw er; }   // v1.0.46: existing PUBLISHERS matches
           return j;
         }); });
     }).catch(function (e) {
@@ -981,7 +990,7 @@
           : '<td class="qpr-b qpr-gname">' + esc(P.name) + '</td><td>' + (G ? esc(G.name) : (P.footprintId ? '<span class="qpr-bad">group deleted</span>' : '<span class="m">Not chosen</span>')) + '</td>' +
             (function () { var pl = planFor(P); return '<td class="n qpr-b">' + (pl ? fmt(pl.act) + '<span class="qpr-plsrc">' + esc(pl.from) + '</span>' : (G ? '<span class="m">not assigned</span>' : '')) + '</td><td class="n m">' + (pl ? preV(pl.a, pl.pre) : '') + '</td>'; })() + '<td class="n">' + (nsc || '') + '</td><td class="n">' + (P.titles.length || '') + '</td>') +
         '<td class="qpr-mcell"><button type="button" class="qpr-mbtn" data-menu="' + esc(P.id) + '" aria-label="More for this publisher">⋯</button>' +
-          (S.menu === P.id ? '<div class="qpr-menu"><button type="button" data-pedit="' + esc(P.id) + '">Edit name and website</button><button type="button" data-pnote="' + esc(P.id) + '">' + (P.notes ? 'Edit note' : 'Add note') + '</button><button type="button" class="qpr-idea" data-pmake="' + esc(P.id) + '" title="Not built yet: turns this prospect into a publisher on inbxify when it signs."><i></i>Create publisher record</button><button type="button" class="red" data-del-pub="' + esc(P.id) + '">Delete prospect</button></div>' : '') +
+          (S.menu === P.id ? '<div class="qpr-menu"><button type="button" data-pedit="' + esc(P.id) + '">Edit name and website</button><button type="button" data-pnote="' + esc(P.id) + '">' + (P.notes ? 'Edit note' : 'Add note') + '</button>' + (P.profile && P.profile.cms ? '' : '<button type="button" data-pmake="' + esc(P.id) + '">Create publisher record</button>') + '<button type="button" class="red" data-del-pub="' + esc(P.id) + '">Delete prospect</button></div>' : '') +
         '</td><td class="chev"><i></i></td></tr>';
     }).join('');
     return '<div class="qpf-tool"><span class="qpf-lab">Publishers you are pursuing. Open one to set its footprint, build scenarios and settle its print titles.</span><span class="sp"></span>' +
@@ -1054,7 +1063,7 @@
           '<button type="button" class="qpf-btn" data-pe-save="' + esc(P.id) + '">Save</button><a class="qpr-lk" data-pe-cx>Cancel</a></div>'
         : '<h2>' + esc(P.name) + '</h2>') +
       '<span class="qpr-mwrap"><button type="button" class="qpr-mbtn" data-menu="' + esc(P.id) + '" aria-label="More for this prospect">⋯</button>' +
-        (S.menu === P.id ? '<div class="qpr-menu"><button type="button" data-pedit="' + esc(P.id) + '">Edit name and website</button><button type="button" data-pnote="' + esc(P.id) + '">' + (P.notes ? 'Edit note' : 'Add note') + '</button><button type="button" data-mine="' + esc(P.id) + '">Fill from website</button><button type="button" class="qpr-idea" data-pmake="' + esc(P.id) + '" title="Not built yet: turns this prospect into a publisher on inbxify when it signs."><i></i>Create publisher record</button><button type="button" class="red" data-del-pub="' + esc(P.id) + '">Delete prospect</button></div>' : '') +
+        (S.menu === P.id ? '<div class="qpr-menu"><button type="button" data-pedit="' + esc(P.id) + '">Edit name and website</button><button type="button" data-pnote="' + esc(P.id) + '">' + (P.notes ? 'Edit note' : 'Add note') + '</button><button type="button" data-mine="' + esc(P.id) + '">Fill from website</button>' + (P.profile && P.profile.cms ? '' : '<button type="button" data-pmake="' + esc(P.id) + '">Create publisher record</button>') + '<button type="button" class="red" data-del-pub="' + esc(P.id) + '">Delete prospect</button></div>' : '') +
       '</span></div>';
     var facts = [];
     if (P.website) facts.push('<a class="qpr-site" href="' + esc(/^https?:/i.test(P.website) ? P.website : 'https://' + P.website) + '" target="_blank" rel="noopener">' + esc(siteLabel(P.website)) + '</a>');
@@ -1088,6 +1097,7 @@
     { k: 'titleFiller', label: 'Words ignored when matching title names', kind: 'list', def: ['the', 'a', 'an', 'magazine', 'magazines', 'mag', 'inside', 'of', 'and', 'news', 'newsletter', 'edition', 'monthly'], used: 'Fill from website, Import, Media kits, Issue history', why: '“Suburban Essex” matches “Suburban Essex Magazine”.' },
     { k: 'mineMaxPages', label: 'Website pages read', kind: 'num', unit: 'pages', def: 8, used: 'Fill from website', why: 'Pages naming a print title first, then contact, about and the like.' },
     { k: 'mineMaxPdfs', label: 'Website PDFs read', kind: 'num', unit: 'PDFs', def: 4, used: 'Fill from website', why: 'Media kits, flyers and coverage maps on the publisher’s own site.' },
+    { k: 'relationEmail', label: 'inbxify relationship email', kind: 'text', def: '', used: 'Create publisher record', why: 'Goes into PUBLISHERS inbxify-relationship-email for every new publisher.' },
     { k: 'aiModel', label: 'AI model', kind: 'text', def: 'claude-sonnet-4-6', used: 'Fill from website, Import, Media kits, Issue history', why: 'The model the Anthropic proxy is asked to use.' },
     { k: 'preHygieneCut', label: 'Pre-hygiene cut', kind: 'worker', used: 'Groups, Footprint (ix-prospect /vl/meta)', why: 'The share taken off pre-hygiene to estimate post-hygiene when a list has no post-hygiene figure. Lives in the Worker: change it there.' }
   ];
@@ -1140,12 +1150,47 @@
       cancel: { label: 'Cancel changes', act: 'cancel' }, save: { label: 'Save publisher', act: 'save' } });
   }
   function paintPubRail(P) { var r = $('qpr-prail'); if (r) r.innerHTML = pubRail(P); }
+  // v1.0.46: Create publisher record — what goes into PUBLISHERS, then write it live
+  var MK_FIELDS = [['name', 'Publisher name', 'name'], ['contactName', 'Contact name', 'contact-name'], ['phone', 'Business phone', 'business-phone', 1], ['email', 'Business email', 'business-email', 1],
+    ['website', 'Website', 'member-s-website'], ['scheduler', 'Online scheduler', 'online-scheduler'], ['logo', 'Publisher logo', 'publisher-logo-ulc-link'], ['instagram', 'Instagram', 'instagram'], ['facebook', 'Facebook', 'facebook'],
+    ['linkedin', 'LinkedIn', 'linkedin'], ['x', 'X Twitter', 'x-twitter'], ['youtube', 'You Tube', 'you-tube'], ['tiktok', 'TikTok', 'tiktok']];   // HC-P-QPR4-1 (same list as PUB_FIELDS)
+  function mkSlug(v) { return String(v || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80); }
+  function mkCard(P) {
+    var K = S.mk; if (!K || K.pid !== P.id || (P.profile && P.profile.cms)) return '';
+    var v = pubSaved(P).pub, mail = /^[^@\s]+@[^@\s]+\.[^@\s]+$/, miss = [];
+    if (!v.phone) miss.push('Business phone'); if (!mail.test(v.email || '')) miss.push('Business email'); if (!mail.test(K.rel)) miss.push('inbxify relationship email');
+    var h = '<div class="qpr-ovcard qpr-mk"><div class="qpr-povh"><span>Create publisher record · goes live in PUBLISHERS</span><a class="qpr-lk" data-mk-cx>Cancel</a></div>' +
+      '<div class="qpr-mkg">' + MK_FIELDS.map(function (f) { var val = v[f[0]] || '', bad = f[3] && (f[0] === 'email' ? !mail.test(val) : !val);
+        return '<div class="qpr-mkr' + (bad ? ' bad' : '') + '"><span class="qpr-pfl">' + esc(f[1]) + '</span><span class="qpr-mkv">' + (val ? esc(val) : (f[3] ? 'required' : '<span class="m">—</span>')) + '</span></div>'; }).join('') +
+      '<div class="qpr-mkr"><span class="qpr-pfl">Slug</span><span class="qpr-mkv">' + esc(mkSlug(v.name)) + '</span></div>' +
+      '<div class="qpr-mkr' + (mail.test(K.rel) ? '' : ' bad') + '"><span class="qpr-pfl">inbxify relationship email</span><span class="qpr-mkv"><input class="qpr-in' + (K.rel !== (A('relationEmail') || '') ? ' set' : '') + '" id="qpr-mkrel" value="' + esc(K.rel) + '" placeholder="required"></span></div></div>';
+    if (K.existing && K.existing.length) h += '<div class="qpr-pconf"><div class="qpr-pubk">PUBLISHERS already has</div>' + K.existing.map(function (x) { return '<div class="qpr-pcr qpr-mkx"><span class="qpr-pcl">' + esc(x.name) + '</span><span class="m">' + esc(x.slug) + '</span><span></span><span class="qpr-pca"><button type="button" class="qpf-btn ghost" data-mk-link="' + esc(x.id) + '">Link to this one</button></span></div>'; }).join('') + '<div class="qpr-pubsrc">Nothing was written. Link to the existing record, or change the publisher name on the tile and try again.</div></div>';
+    h += '<div class="qpr-impact">' + (K.busy ? '<span class="qpr-impbusy"><span class="qpr-prog"><i></i></span> Writing to Webflow…</span>' : '<button type="button" class="qpf-btn" data-mk-go' + (miss.length ? ' disabled' : '') + '>Create live in PUBLISHERS</button>') +
+      (miss.length ? '<span class="qpr-mkmiss">Needed first: ' + esc(miss.join(', ')) + (miss.length && miss.indexOf('inbxify relationship email') < 0 || miss.length > 1 ? '. Fill the publisher fields with Edit on the tile below.' : '.') + '</span>' : '') + '</div>' +
+      '<div class="qpr-pubsrc">Writes the publisher only; titles are made in Onboarding. Unsaved edits on the tile are not included: save them first.</div></div>';
+    return h;
+  }
+  function mkRun(P, linkTo) {
+    var K = S.mk, v = pubSaved(P).pub; K.busy = true; K.existing = null; paintView();
+    var fields = {}; MK_FIELDS.forEach(function (f) { fields[f[0]] = v[f[0]] || ''; }); fields.relationEmail = K.rel;
+    call('/vl/cms/publisher', linkTo ? { prospectId: P.id, linkTo: linkTo } : { prospectId: P.id, fields: fields }).then(function (j) {
+      P.profile = j.profile; S.mk = null; S.pw = null; note(j.linked ? 'Linked to ' + esc(j.item.name) + ' in PUBLISHERS.' : 'Made ' + esc(j.item.name) + ' in PUBLISHERS, live.' + (j.selfId === false ? ' Its own id field could not be written; fill it in Webflow.' : ''));
+    }).catch(function (e) { K.busy = false; if (e && e.existing) K.existing = e.existing; note((e && e.existing ? '' : 'Not made: ') + esc((e && e.message) || e) + (e && e.existing ? '' : '.'), true); }).then(function () { paintView(); });
+  }
+  function mkClick(t) {
+    var P = pubById(S.openPub); if (!P || !S.mk) return false;
+    if (t.closest('[data-mk-cx]')) { S.mk = null; paintView(); return true; }
+    if (t.closest('[data-mk-go]')) { mkRun(P); return true; }
+    var l = t.closest('[data-mk-link]'); if (l) { mkRun(P, l.getAttribute('data-mk-link')); return true; }
+    return false;
+  }
   function pubPanel(P) {
     var pf = P.profile || {}, M = S.mine && S.mine.pid === P.id ? S.mine : null;
     if (M) return mineReview(P, M);
     var W = S.pw && S.pw.pid === P.id ? S.pw : null, base = pubSaved(P), cur = W || base, ed = W && W.edit, shot = W && W.shot;
     var link = function (u, t) { return '<a class="qpr-lk" href="' + esc(/^https?:/i.test(u) ? u : 'https://' + u) + '" target="_blank" rel="noopener">' + esc(t || siteLabel(u)) + '</a>'; };
-    var h = '<div class="qpr-pubp' + (W && pubDirty(P) ? ' op' : '') + '"><div class="qpr-povh"><span>Publisher</span><span class="qpr-pubacts">' +
+    var cms = pf.cms;
+    var h = '<div class="qpr-pubp' + (W && pubDirty(P) ? ' op' : '') + '"><div class="qpr-povh"><span>Publisher' + (cms ? ' <span class="qpr-cmsok">Publisher record: ' + esc(cms.name) + (cms.linked ? ' · linked ' : ' · live since ') + esc(String(cms.at || '').slice(0, 10)) + '</span>' : '') + '</span><span class="qpr-pubacts">' +
       (shot ? '' : '<a class="qpr-lk" data-pshot>Read a screenshot</a>') +
       (P.website ? '<a class="qpr-lk" data-mine="' + esc(P.id) + '">' + (pf.source ? 'Fill again from website' : 'Fill from website') + '</a>' : '') +
       (ed ? '<a class="qpr-lk" data-pedit-cx>Cancel</a>' : '<a class="qpr-lk" data-pedit2>Edit</a>') + '</span></div>';
@@ -1184,7 +1229,7 @@
     h += driveRow(P, pf) +
       (pf.source ? '<div class="qpr-pubsrc">Website read ' + esc(siteLabel((pf.source && pf.source.url) || P.website)) + (P.profileAt ? ' on ' + esc(String(P.profileAt).slice(0, 10)) : '') + (pf.notes ? ' · ' + esc(pf.notes) : '') + '</div>' : '') +
       (pf.pubAt ? '<div class="qpr-pubsrc">Publisher fields last saved ' + esc(String(pf.pubAt).slice(0, 10)) + (pf.pubFrom ? ' (' + esc(pf.pubFrom) + ')' : '') + '.</div>' : '') + '</div>';
-    return h + '<div class="qpr-railslot" id="qpr-prail">' + pubRail(P) + '</div>';
+    return mkCard(P) + h + '<div class="qpr-railslot" id="qpr-prail">' + pubRail(P) + '</div>';
   }
   function pshotAdd(files) { imgsToB64(files, function (im) { if (S.pw && S.pw.shot) { S.pw.shot.imgs.push(im); paintView(); } }); }
   function imgsToB64(files, cb) {
@@ -1775,7 +1820,7 @@
   function focusSoon(id) { setTimeout(function () { var i = $(id); if (i) i.focus(); }, 0); }
   function prospectsClick(t) {
     var pt = t.closest('[data-ptab]'); if (pt) { S.pTab = pt.getAttribute('data-ptab'); S.note = ''; paintView(); paintStatus(); return true; }   // v1.0.27
-    if (t.closest('[data-pmake]')) { S.menu = ''; note('Create publisher record is not built yet: what it creates is still to be settled.'); paintView(); return true; }   // v1.0.25
+    var pmk = t.closest('[data-pmake]'); if (pmk) { S.menu = ''; S.openPub = pmk.getAttribute('data-pmake'); S.pTab = 'ov'; S.mk = { pid: S.openPub, rel: A('relationEmail') || '', busy: false, existing: null }; paintView(); return true; }   // v1.0.46
     var pn = t.closest('[data-pnote]'); if (pn) {                                                       // v1.0.21
       var pnid = pn.getAttribute('data-pnote'), Pn = pubById(pnid); if (!Pn) return true;
       if (S.openPub !== pnid) { S.openPub = pnid; S.fpStage = null; S.scOpen = {}; }
@@ -2671,7 +2716,7 @@
     var sg = t.closest('[data-sg]'); if (sg) { addFromSugg(+sg.getAttribute('data-sg')); return; }
     var gm = t.closest('[data-grm]'); if (gm) { removePick(gm); return; }
     if (S.menu && !t.closest('.qpr-menu')) { S.menu = ''; paintView(); return; }
-    if (S.sub === 'prospects' && S.openPub && (mineClick(t) || pubClick(t) || readClick(t) || intelClick(t) || covClick(t) || scenariosClick(t))) return;   // v1.0.35: miner   // v1.0.34: coverage first                              // v1.0.16
+    if (S.sub === 'prospects' && S.openPub && (mineClick(t) || mkClick(t) || pubClick(t) || readClick(t) || intelClick(t) || covClick(t) || scenariosClick(t))) return;   // v1.0.35: miner   // v1.0.34: coverage first                              // v1.0.16
     if (S.sub === 'faqs' && faqsClick(t)) return;
     if (S.sub === 'assume' && assumeClick(t)) return;                                                 // v1.0.40                                                     // v1.0.26
     if (S.sub === 'prospects' && prospectsClick(t)) return;
@@ -2741,6 +2786,8 @@
     }
     if (e.target.getAttribute && e.target.getAttribute('data-as')) { assumeInput(e.target); return; }   // v1.0.40
     if (e.target.id === 'qpr-ihtxt' && S.ih) { S.ih.text = e.target.value; return; }
+    if (e.target.id === 'qpr-mkrel' && S.mk) { S.mk.rel = e.target.value.trim(); e.target.classList.toggle('set', S.mk.rel !== (A('relationEmail') || ''));
+      clearTimeout(S.mkT); S.mkT = setTimeout(function () { var pos = e.target.selectionStart; paintView(); var n = $('qpr-mkrel'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} } }, 600); return; }   // v1.0.46
     var caA = e.target.getAttribute && e.target.getAttribute('data-cart'), Pc = pubById(S.openPub);   // v1.0.45: Content typed numbers
     if (Pc && (caA || e.target.id === 'qpr-cper')) { var Wc = cadWork(Pc); if (caA) Wc.art[caA] = e.target.value; else Wc.perSend = e.target.value; e.target.classList.add('set');
       clearTimeout(S.cT); S.cT = setTimeout(function () { var a = document.activeElement, id = a && (a.getAttribute('data-cart') || a.id), pos = a && a.selectionStart; paintView(); var n = id && (document.querySelector('[data-cart="' + id + '"]') || $(id)); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} } }, 500); return; }
