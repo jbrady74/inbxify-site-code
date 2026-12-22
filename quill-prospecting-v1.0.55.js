@@ -1,4 +1,15 @@
-// quill-prospecting-v1.0.54.js
+// quill-prospecting-v1.0.55.js
+// v1.0.55 (22 Dec 2026): PRINT COVERAGE FROM THE WEBSITE, AND HOUSE TABLES. Jeff, 22 Dec: "the Print Titles page did not
+//   keep the assignments I made… now I WANT AI TO MINE THE WEBSITE FOR THIS… AND I NEED BETTER TABLE ALIGNMENT".
+//   · Print titles tab, Print coverage band: "Assign from the website". Quill reads the publisher's site and media kits
+//     (the Fill from website reader, nothing about the publisher is changed), takes the towns each print title serves,
+//     and ticks every footprint line in those towns: by town name, by a zip the site gives, or, for towns still not
+//     found, by an AI zip lookup (named in the note as "check these"). Ticks are ADDED to what is there; nothing is
+//     saved until Save coverage on the gold rail. Titles the site lists that are not print titles here are named.
+//   · A print title whose saved zips are not lines of the current footprint (the footprint was rebuilt or changed)
+//     says so under its chip: "N saved zips not in this footprint", so saved work is never silently invisible.
+//   · The Overview's Print titles table and the Print coverage table are drawn in the house ix-table markup
+//     (ix-table-v1.1.0.css): one cell box for header and value, numbers right-aligned on both, fixed column widths.
 // v1.0.54 (22 Dec 2026): THE PUBLISHER RECORD DOT SEES EVERY PUBLISHERS ROW. Jeff, 22 Dec: "Bergen and connection both
 //   have publisher records, and it's still showing red… we have a fail", and the column "should also be called
 //   Publisher Record". The dot only knew records Quill made or linked. Quill now reads every PUBLISHERS row
@@ -559,7 +570,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.54.js', VERSION = '1.0.54';
+  var FILE = 'quill-prospecting-v1.0.55.js', VERSION = '1.0.55';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -1451,11 +1462,12 @@
       '<div class="qpr-mineact">' + (newT.length ? '<label class="qpr-chk"><input type="checkbox" id="qpr-minet" checked> Also add ' + newT.length + (newT.length === 1 ? ' print title' : ' print titles') + ': ' + esc(newT.map(function (t) { return t.name; }).join(', ')) + '</label>' : '') +
       '<button type="button" class="qpf-btn" data-mine-save="' + esc(P.id) + '">Save details</button><a class="qpr-lk" data-mine-cx>Cancel</a></div></div>';
   }
-  function mineRun(P) {
+  function mineRun(P, opts) {                                                                         // v1.0.55: opts.cov = towns for Print coverage only
     if (!P.website) { note('Add the website first: ⋯ Edit name and website.', true); return; }
     if (!aiProxyReady()) return;
     var start = /^https?:/i.test(P.website) ? P.website : 'https://' + P.website, host = hostOf(start);
-    S.mine = { pid: P.id, busy: true, step: 'Reading ' + siteLabel(start) + '…', pages: [] }; S.pTab = 'ov'; paintView();
+    var cov = opts && opts.cov;
+    S.mine = { pid: P.id, busy: true, step: 'Reading ' + siteLabel(start) + '…', pages: [] }; if (!cov) S.pTab = 'ov'; else S.covMine = 'Reading the website…'; paintView();
     var pages = [];
     call('/vl/fetch-page', { url: start }).then(function (home) {
       pages.push(home);
@@ -1494,6 +1506,7 @@
     }).then(function (pf) {
       pf.emails = (pf.emails || []).filter(Boolean).slice(0, 20); pf.contacts = (pf.contacts || []).filter(function (c) { return c && (c.name || c.email); }).slice(0, 30);
       pf.titles = (pf.titles || []).filter(function (t) { return t && t.name; }).slice(0, 60);
+      if (cov) { S.mine = null; S.covMine = 'Matching towns…'; paintView(); return covFromSite(P, pf); }   // v1.0.55
       pf.backIssues = (pf.backIssues || []).filter(function (b) { return b && /^https?:/i.test(b.url || ''); }).slice(0, 80);
       pf.source = { url: start, pages: S.mine.pages, at: new Date().toISOString() };
       if (P.profile) ['driveFolder', 'intel', 'titleIntel', 'kits', 'issues', 'pubAt', 'pubFrom'].forEach(function (k) { if (P.profile[k]) pf[k] = P.profile[k]; });   // v1.0.38: keep what was added by hand
@@ -1502,7 +1515,7 @@
         instagram: so.instagram, facebook: so.facebook, linkedin: so.linkedin, x: so.x, youtube: so.youtube, tiktok: so.tiktok }, address: pf.address, contacts: pf.contacts };
       S.mine.busy = false; S.mine.prop = pf; note('Read ' + S.mine.pages.length + (S.mine.pages.length === 1 ? ' page' : ' pages') + '. Check the details, then Save details.');
     }).catch(function (e) { S.mine = null; note('Could not fill from the website: ' + esc((e && e.message) || e) + '.', true); })
-      .then(function () { paintView(); });
+      .then(function () { S.covMine = ''; paintView(); });
   }
   function mineClick(t) {
     var mn = t.closest('[data-mine]'); if (mn) { S.menu = ''; var Pm = pubById(mn.getAttribute('data-mine')); if (Pm) mineRun(Pm); return true; }
@@ -1534,15 +1547,23 @@
     }
     return false;
   }
+  function ixStatic(cols, rows, cls) {                                                               // v1.0.55: house ix-table markup, drawn once
+    var tot = cols.reduce(function (a, c) { return a + (c.w || 100); }, 0);
+    return '<div class="ix-table-wrap ix-own qpr-ixs' + (cls ? ' ' + cls : '') + '"><div class="ix-table-box ix-table--zebra"><div class="ixtb-scroll"><table class="ix-table"><colgroup>' +
+      cols.map(function (c) { return '<col style="width:' + ((c.w || 100) / tot * 100).toFixed(3) + '%">'; }).join('') + '</colgroup><thead><tr>' +
+      cols.map(function (c) { return '<th class="ixtb-h' + (c.num ? ' ixtb-num' : '') + '">' + esc(c.label) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+      rows.map(function (r) { return '<tr' + (r.cls ? ' class="' + r.cls + '"' : '') + '>' + r.cells.map(function (h, i) { return '<td class="ixtb-c' + (cols[i].num ? ' ixtb-num' : '') + (r.tdc && r.tdc[i] ? ' ' + r.tdc[i] : '') + '">' + h + '</td>'; }).join('') + '</tr>'; }).join('') +
+      '</tbody></table></div></div></div>';
+  }
   function prospectOverview(P, G) {                                                                  // v1.0.38: name and print titles only
     var ti = (P.profile && P.profile.titleIntel) || {};
     var rows = P.titles.map(function (T) {
       var x = ti[T.id] || {}, site = siteTitle(P, T), towns = x.towns || (site && site.towns && site.towns.join(', ')) || '', freq = x.frequency || (site && site.frequency) || '';
       var cov = (T.coverage || []).length && G ? covTotals(G, T.coverage) : null;
-      return '<tr><td class="qpr-b">' + esc(T.name) + '</td><td>' + esc(freq) + '</td><td class="n">' + (x.circulation ? esc(x.circulation) : '<span class="m">—</span>') + '</td><td class="qpr-ovtowns">' + (towns ? esc(towns) : '<span class="m">—</span>') + '</td><td class="n">' + (cov ? fmt(cov.act) + ' <span class="m">· ' + cov.zips + (cov.zips === 1 ? ' zip' : ' zips') + '</span>' : '<span class="m">no coverage yet</span>') + '</td></tr>';
-    }).join('');
+      return { cells: ['<b>' + esc(T.name) + '</b>', freq ? esc(freq) : '<span class="m">—</span>', x.circulation ? esc(x.circulation) : '<span class="m">—</span>', towns ? esc(towns) : '<span class="m">—</span>', (cov ? fmt(cov.act) + ' <span class="m">· ' + cov.zips + (cov.zips === 1 ? ' zip' : ' zips') + '</span>' : '<span class="m">no coverage yet</span>')] };
+    });
     return pubPanel(P) + '<div class="qpr-ovcard"><div class="qpr-povh"><span>Print titles</span>' + (!G && P.titles.length ? '<a class="qpr-lk" data-fbgo="' + esc(P.id) + '">Build footprint from these towns</a> · ' : '') + '<a class="qpr-lk" data-ptab="pt">Print titles</a></div>' +   // v1.0.39: publisher details first
-      (P.titles.length ? '<table class="qpr-sct qpr-sclist qpr-ovtbl"><thead><tr><th>Print title</th><th>Frequency</th><th class="n">Circulation</th><th>Towns</th><th class="n">Coverage (post-hygiene)</th></tr></thead><tbody>' + rows + '</tbody></table>'
+      (P.titles.length ? ixStatic([{ label: 'Print title', w: 200 }, { label: 'Frequency', w: 110 }, { label: 'Circulation', w: 110, num: true }, { label: 'Towns', w: 360 }, { label: 'Coverage (post-hygiene)', w: 190, num: true }], rows, 'qpr-ovix')
         : '<div class="qpr-povs">No print titles yet. Add them on the Print titles tab, from a screenshot of the publisher’s titles page or by typing them.</div>') + '</div>';
   }
   function siteTitle(P, T) { var l = (P.profile && P.profile.titles) || []; return titleMatch(T.name, l.map(function (x) { return { name: x.name, towns: x.towns, frequency: x.frequency }; })); }
@@ -2306,15 +2327,39 @@
   // ── v1.0.34: footprint lines and print coverage ─────────
   // v1.0.52: build the footprint from the print titles' towns
   function fbNorm(t) { return String(t || '').toLowerCase().replace(/&/g, ' and ').replace(/\b(township|twp|borough|boro|city of|village of|town of)\b/g, ' ').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
-  function fbTownsOf(P, T) { var x = (((P.profile || {}).titleIntel) || {})[T.id] || {}, site = siteTitle(P, T), raw = x.towns || (site && site.towns && site.towns.join(', ')) || '', out = [], seen = {};
+  function fbTownsOf(P, T, given) { var x = (((P.profile || {}).titleIntel) || {})[T.id] || {}, site = siteTitle(P, T), raw = given != null ? given : (x.towns || (site && site.towns && site.towns.join(', ')) || ''), out = [], seen = {};
     raw.replace(/\(([^)]*)\)/g, function (m, inner) { raw += ',' + inner; return ''; });
     raw.replace(/\([^)]*\)/g, '').split(/[,;\n\/]| and /).forEach(function (t) { t = t.trim(); var k = fbNorm(t); if (k && !seen[k]) { seen[k] = 1; out.push(t); } }); return out; }
+  function covFromSite(P, pf) {                                                                       // v1.0.55
+    var G = fpGroup(P); if (!G) { note('Choose a footprint first (Footprint tab).', true); return; }
+    var rows = (G.picks || []).map(function (p) { return [p.z, p.t || '', p.r || '', p.a]; });
+    var site = pf.titles.map(function (x) { return { name: x.name, towns: x.towns || [] }; }), used = {};
+    var townsOf = function (T) { var m = titleMatch(T.name, site); if (!m) return ''; used[m.name] = 1; return (m.towns || []).join(', '); };
+    var plan = fbPlan(P, rows, townsOf);
+    return fbLookup(P, plan).then(function () {
+      var C = covWork(P), added = 0, tent = [], miss = [], none = [];
+      plan.titles.forEach(function (x) {
+        var have = {}; (C.map[x.T.id] || []).forEach(function (k) { have[k] = 1; });
+        x.found.forEach(function (e) { if (e.how === 'lookup') tent.push(e.t + ' (' + x.T.name + ')'); e.rows.forEach(function (r) { var k = r[0] + '|' + (r[1] || ''); if (!have[k]) { have[k] = 1; added++; } }); });
+        if (!x.found.length && !x.missing.length) none.push(x.T.name);
+        x.missing.forEach(function (t) { miss.push(t + ' (' + x.T.name + ')'); });
+        C.map[x.T.id] = Object.keys(have);
+      });
+      var extra = site.filter(function (x) { return !used[x.name]; }).map(function (x) { return x.name; });
+      note('From the website: <b>' + added + '</b> ' + (added === 1 ? 'line' : 'lines') + ' ticked. Check them, then Save coverage.' +
+        (tent.length ? ' Matched by a zip lookup, check these: ' + esc(tent.join(', ')) + '.' : '') +
+        (miss.length ? ' Not in the footprint: ' + esc(miss.join(', ')) + '.' : '') +
+        (none.length ? ' The site gives no towns for ' + esc(none.join(', ')) + '.' : '') +
+        (extra.length ? ' The site also lists ' + esc(extra.join(', ')) + ' (not a print title here; + Add print title to add it).' : ''));
+      S.covMine = ''; paintView();
+    });
+  }
   function fbLists() { return S.lists.filter(function (L) { return L.complete !== false; }).slice().sort(function (a, b) { return String(b.date || '').localeCompare(String(a.date || '')); }); }
-  function fbPlan(P, rows) {                                                                         // v1.0.53: entries with rows; picks are built at Make
+  function fbPlan(P, rows, townsFn) {                                                                         // v1.0.53: entries with rows; picks are built at Make
     var idx = {}, byZip = {}; rows.forEach(function (r) { var k = fbNorm(townShown(r)); if (k) (idx[k] = idx[k] || []).push(r); (byZip[r[0]] = byZip[r[0]] || []).push(r); });
     return { byZip: byZip, titles: P.titles.map(function (T) {
       var found = [], missing = [];
-      fbTownsOf(P, T).forEach(function (t) {
+      fbTownsOf(P, T, townsFn ? townsFn(T) : null).forEach(function (t) {
         var zm = t.match(/^\s*(\d{5})\s*$/), rs = zm ? byZip[zm[1]] : idx[fbNorm(t)];
         if (rs) found.push({ t: t, rows: rs, how: zm ? 'zip' : 'name', on: true }); else missing.push(t);
       });
@@ -2426,22 +2471,25 @@
       var ch = ids.slice().sort().join(',') !== was.slice().sort().join(',');
       if (ids.length > 1) shared++; if (!ids.length) none++;
       var pills = ids.length ? ids.map(function (x) { return '<span class="qpr-tpill">' + esc(byId[x].name) + '</span>'; }).join('') : '<span class="qpr-tpill none">No print title</span>';
-      return '<tr' + (ids.length > 1 ? ' class="qpr-shr"' : '') + '><td class="qpr-b">' + esc(L.t || 'No town') + '</td><td>' + esc(L.zip) + (L.r ? ' · ' + L.r + (L.r === 1 ? ' route' : ' routes') : '') + '</td><td class="n qpr-b">' + fmt(L.act) + '</td>' +
-        '<td class="qpr-asgc' + (ch ? ' ch' : '') + '"><button type="button" class="qpr-asg" data-covasg="' + esc(L.key) + '" aria-label="Print titles for ' + esc(L.t) + '">' + pills + '<i class="car"></i></button></td></tr>';
-    }).join('');
+      return { cls: ids.length > 1 ? 'qpr-shr' : '', tdc: ['', '', '', 'qpr-asgc' + (ch ? ' ch' : '')], cells: ['<b>' + esc(L.t || 'No town') + '</b>', esc(L.zip) + (L.r ? ' · ' + L.r + (L.r === 1 ? ' route' : ' routes') : ''), '<b>' + fmt(L.act) + '</b>',
+        '<button type="button" class="qpr-asg" data-covasg="' + esc(L.key) + '" aria-label="Print titles for ' + esc(L.t) + '">' + pills + '<i class="car"></i></button>'] };
+    });
     var chips = list.map(function (t) {
       var tt = G ? covTotals(G, C.map[t.id]) : { act: 0, zips: 0 }, ch = t.isNew || (C.map[t.id] || []).slice().sort().join(',') !== ((t.saved && t.saved.coverage) || []).slice().sort().join(',');
       var ctl = S.tEdit === t.id
         ? '<input class="qpr-in qpr-fin qpr-covren" id="qpr-tename" value="' + esc(t.name) + '"><span class="qpr-covrenact"><button type="button" class="qpf-btn" data-covren-save="' + esc(t.id) + '">Save</button><a class="qpr-lk" data-te-cx>Cancel</a></span>'
         : '<button type="button" class="qpr-nlhead' + (ch ? ' set' : '') + '" data-covt="' + esc(t.id) + '"><span class="t">' + esc(t.name) + '</span><i class="car"></i></button>';
-      return '<div class="qpr-nlchip">' + ctl + '<div class="qpr-nlct"><b>' + fmt(tt.act) + '</b> post-hygiene · ' + tt.zips + (tt.zips === 1 ? ' zip' : ' zips') + '</div></div>';
+      var lk = {}; lines.forEach(function (L) { lk[L.key] = 1; }); var gone = (C.map[t.id] || []).filter(function (k) { return !lk[k]; });   // v1.0.55
+      return '<div class="qpr-nlchip">' + ctl + '<div class="qpr-nlct"><b>' + fmt(tt.act) + '</b> post-hygiene · ' + tt.zips + (tt.zips === 1 ? ' zip' : ' zips') + '</div>' +
+        (G && gone.length ? '<div class="qpr-nlct qpr-bad" title="' + esc(gone.map(function (k) { return k.replace('|', ' '); }).join(', ')) + '">' + gone.length + ' saved ' + (gone.length === 1 ? 'zip' : 'zips') + ' not in this footprint</div>' : '') + '</div>';
     }).join('') + '<div class="qpr-nlchip add">' + (S.covAdd ? '<input class="qpr-in qpr-covren" id="qpr-covnew" placeholder="Print title name"><span class="qpr-covrenact"><button type="button" class="qpf-btn" data-covadd-go>Add</button><a class="qpr-lk" data-covadd-cx>Cancel</a></span>'
       : '<button type="button" class="qpf-btn ghost" data-covadd>+ Add print title</button>') + '</div>';
     h += '<div class="qpr-scc op' + (dirty ? ' dirty' : '') + '"><div class="qpr-covh"><span class="qpr-covht">Print coverage</span><span class="qpf-lab">Which footprint zips each of ' + esc(P.name) + '’s print magazines covers today. A zip can be in several (amber); settle those by routes later.</span>' +
+      (G && P.website ? '<span class="sp"></span><button type="button" class="qpf-btn ghost" data-covmine' + (S.covMine ? ' disabled' : '') + '>' + (S.covMine ? esc(S.covMine) : 'Assign from the website') + '</button>' : '') +   // v1.0.55
       '</div>' +
       '<div class="qpr-nlchips">' + chips + '</div>' +
       (shared ? '<div class="qpr-scvbar"><span class="qpr-shnote"><i></i>' + shared + (shared === 1 ? ' line is' : ' lines are') + ' covered by more than one print title.</span></div>' : '') +
-      (G ? '<div class="qpr-scwrap"><table class="qpr-sct qpr-sclist"><thead><tr><th class="qpr-sct-town">Town</th><th class="qpr-sct-zip">Zip · routes</th><th class="n qpr-sct-av">Post-hygiene</th><th class="qpr-sct-asg">Print titles</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      (G ? ixStatic([{ label: 'Town', w: 190 }, { label: 'Zip · routes', w: 130 }, { label: 'Post-hygiene', w: 120, num: true }, { label: 'Print titles', w: 560 }], rows, 'qpr-covix') +
       '<div class="qpr-scnone">' + (none ? '<b>' + none + '</b> ' + (none === 1 ? 'line is' : 'lines are') + ' in no print title. ' : 'Every line is in a print title. ') + 'Footprint total ' + fmt(G.actual) + ' post-hygiene.</div>'
         : '<div class="qpr-scnone">Choose a footprint (Footprint tab) to tick which zips each print title covers.</div>') + '</div>' +
       (dirty && window.IxSaveRail ? window.IxSaveRail.html({ key: 'cov', attr: 'data-crail', note: 'Save keeps the print titles and the zips each covers.',   // v1.0.39: the gold rail, only while changed
@@ -2464,6 +2512,7 @@
   }
   function covClick(t) {
     var P = pubById(S.openPub); if (!P) return false;
+    if (t.closest('[data-covmine]')) { if (!S.covMine) mineRun(P, { cov: true }); return true; }      // v1.0.55
     var ca = t.closest('[data-covasg]'); if (ca) { openCovMenu(ca, 'asg'); return true; }
     var ct = t.closest('[data-covt]'); if (ct) { openCovMenu(ct, 't'); return true; }
     var tk = t.closest('[data-covtick]'); if (tk) {

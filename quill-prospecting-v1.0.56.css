@@ -1,5 +1,5 @@
-/* quill-prospecting-v1.0.55.css
-   v1.0.55 (22 Dec 2026): version step for js v1.0.54 (Publisher Record dot). No style change.
+/* quill-prospecting-v1.0.56.css
+   v1.0.56 (22 Dec 2026): house tables on Overview Print titles and Print coverage; Assign from the website (js v1.0.55).
    v1.0.48 (22 Dec 2026): Create publisher record card (js v1.0.46).
    v1.0.47 (20 Dec 2026): Content tab rebuilt (js v1.0.45): print issue facts table, weekly and biweekly side by side.
    v1.0.46 (20 Dec 2026): Content tab (issue reads per print title, month grid, title assumptions); assigned plan number.
@@ -868,3 +868,16 @@
 .qpr .qpr-fb table td{vertical-align:top}
 /* v1.0.54: tentative zip-lookup matches (js v1.0.53) */
 .qpr .qpr-fb .qpr-fbt{display:inline-flex;align-items:center;gap:4px;background:#FFF4DC;border:1px solid #E2B65A;border-radius:4px;padding:1px 6px;margin:1px 0}
+/* v1.0.56 (js v1.0.55): house ix-table markup for the Overview Print titles table and the Print coverage table */
+.qpr .qpr-ixs{margin:0}
+.qpr .qpr-ixs .ix-table td.ixtb-c{white-space:normal;vertical-align:middle}
+.qpr .qpr-ovix .ix-table td.ixtb-c{vertical-align:top}
+.qpr .qpr-covix .ix-table-box{border-left:0;border-right:0;border-radius:0}
+.qpr .qpr-covix tr.qpr-shr td{background:#FDF8EE}
+.qpr .qpr-covix tr.qpr-shr td:first-child{box-shadow:inset 3px 0 0 #D9A441}
+.qpr .qpr-covix td.qpr-asgc{position:relative;overflow:visible;padding-top:3px;padding-bottom:3px}
+.qpr .qpr-covix td.qpr-asgc.ch{box-shadow:inset 0 0 0 2px var(--ix-changed-border,#C4A35A)}
+.qpr .qpr-covix .ixtb-scroll{overflow:visible}
+.qpr .qpr-covh .sp{flex:0 0 auto}
+.qpr .qpr-nlct.qpr-bad{color:#B3261E}
+.qpr .qpr-ovix .ix-table th:nth-child(4),.qpr .qpr-ovix .ix-table td:nth-child(4){padding-left:28px}
