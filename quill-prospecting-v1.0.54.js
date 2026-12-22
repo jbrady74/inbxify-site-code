@@ -1,4 +1,11 @@
-// quill-prospecting-v1.0.53.js
+// quill-prospecting-v1.0.54.js
+// v1.0.54 (22 Dec 2026): THE PUBLISHER RECORD DOT SEES EVERY PUBLISHERS ROW. Jeff, 22 Dec: "Bergen and connection both
+//   have publisher records, and it's still showing red… we have a fail", and the column "should also be called
+//   Publisher Record". The dot only knew records Quill made or linked. Quill now reads every PUBLISHERS row
+//   (ix-prospect v1.0.23, GET /vl/cms/publishers) and matches a prospect by name (case, punctuation, "the", "test" and
+//   plural s ignored) or by website. Green = a record exists (the tooltip names it and how it matched); red = none.
+//   A matched prospect no longer offers Create publisher record. If the list cannot be read (older Worker, no
+//   WEBFLOW_TOKEN) the dot falls back to Quill's own records. Column renamed Publisher Record.
 // v1.0.53 (22 Dec 2026): TENTATIVE MATCHES BY ZIP. Jeff, 22 Dec: "Can it also lookup and match tentatively on zip
 //   codes?" Build footprint from print titles now matches three ways: by town name (as before); by zip, when a title's
 //   towns include a 5-digit zip; and, for towns still not found, the AI looks up each town's zips (state from the
@@ -552,7 +559,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.53.js', VERSION = '1.0.53';
+  var FILE = 'quill-prospecting-v1.0.54.js', VERSION = '1.0.54';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -627,7 +634,19 @@
       .then(function (a) { S.meta = { vendors: a[0].vendors || [], audiences: a[0].audiences || [], preCut: a[0].preCut == null ? 0.25 : a[0].preCut };
         S.lists = a[1].lists || []; S.groups = a[2].groups || []; S.rt = a[3].map || {}; S.pubs = a[4].publishers || []; S.scens = a[5].scenarios || []; S.faqMissing = a[6].faqs == null; S.faqs = a[6].faqs || []; S.assume = a[7].value || {}; S.assumeMissing = !!a[7].missing; S.assumeAt = a[7].updatedAt || ''; })
       .catch(function (e) { S.error = (e && e.message) || String(e); })
-      .then(function () { S.loading = false; paint(); });
+      .then(function () { S.loading = false; paint();
+        call('/vl/cms/publishers').then(function (j) { S.cmsPubs = j.publishers || []; }, function () { S.cmsPubs = null; }).then(function () { if (!S.openPub) paintView(); });   // v1.0.54
+      });
+  }
+  function recKey(v) { return String(v || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').split(' ').filter(function (w) { return w && ['the', 'inc', 'llc', 'co', 'test', 'demo'].indexOf(w) < 0; })
+    .map(function (w) { return w.length > 3 && /s$/.test(w) && !/ss$/.test(w) ? w.slice(0, -1) : w; }).join(''); }
+  function recHost(u) { var h = String(u || '').toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0]; return /\./.test(h) ? h : ''; }
+  function pubRecord(P) {                                                                             // v1.0.54: { name, how } or null
+    var c = P.profile && P.profile.cms; if (c && c.publisherId) return { name: c.name || '', how: c.linked ? 'linked in Quill' : 'made in Quill' };
+    var L = S.cmsPubs || [], k = recKey(P.name), h = recHost(P.website), m;
+    m = L.filter(function (x) { return k && recKey(x.name) === k; })[0]; if (m) return { name: m.name, how: 'matched by name' };
+    m = L.filter(function (x) { return h && recHost(x.website) === h; })[0]; if (m) return { name: m.name, how: 'matched by website' };
+    return null;
   }
   function loadRows(id) {
     if (S.rows[id]) return Promise.resolve(S.rows[id]);
@@ -1045,7 +1064,7 @@
   }
   function pubMenu(P) {
     return '<div class="qpr-menu qpr-menufloat" id="qpr-pmenu"><button type="button" data-pedit="' + esc(P.id) + '">Edit name and website</button><button type="button" data-pnote="' + esc(P.id) + '">' + (P.notes ? 'Edit note' : 'Add note') + '</button>' +
-      '<button type="button" data-mine="' + esc(P.id) + '">Fill from website</button>' + (P.profile && P.profile.cms ? '' : '<button type="button" data-pmake="' + esc(P.id) + '">Create publisher record</button>') +
+      '<button type="button" data-mine="' + esc(P.id) + '">Fill from website</button>' + (pubRecord(P) ? '' : '<button type="button" data-pmake="' + esc(P.id) + '">Create publisher record</button>') +
       '<button type="button" class="red" data-del-pub="' + esc(P.id) + '">Delete prospect</button></div>';
   }
   function mountProspects() {                                                                       // v1.0.49: the list as an IxTable
@@ -1053,7 +1072,8 @@
     if (!window.IxTable) { host.innerHTML = '<div class="qpr-scmsg">The table component (ix-table) did not load.</div>'; return; }
     var rows = S.pubs.map(function (P) {
       var G = fpGroup(P), pl = planFor(P), nsc = P.footprintId ? S.scens.filter(function (x) { return x.groupId === P.footprintId; }).length : 0;
-      return { id: P.id, name: P.name, rec: !!(P.profile && P.profile.cms), fp: G ? G.name : (P.footprintId ? 'group deleted' : 'Not chosen'), titles: P.titles.length, scen: nsc,
+      var rc = pubRecord(P);
+      return { id: P.id, name: P.name, rec: !!rc, recT: rc ? 'Publisher record: ' + rc.name + ' (' + rc.how + ')' : (S.cmsPubs ? 'No publisher record' : 'No publisher record made in Quill (the PUBLISHERS list could not be read)'), fp: G ? G.name : (P.footprintId ? 'group deleted' : 'Not chosen'), titles: P.titles.length, scen: nsc,
         plan: pl ? pl.act : null, planFrom: pl ? pl.from : (G ? 'No towns assigned to newsletters yet' : ''), pre: pl ? pl.pre : null, preA: pl ? pl.a : null };
     });
     if (S.ptab) { try { S.ptab.destroy(); } catch (e) {} }
@@ -1061,7 +1081,7 @@
       id: 'qpr-prospects', zebra: true, pageSize: 0, minWidth: 980, noun: ['prospect', 'prospects'],
       columns: [
         { key: 'name', label: 'Publisher', w: 300, type: 'strong' },
-        { key: 'rec', label: 'Record', w: 90, type: 'text', html: function (r) { return '<span class="qpr-recdot ' + (r.rec ? 'on' : 'off') + '" title="' + (r.rec ? 'PUBLISHERS record exists' : 'No PUBLISHERS record yet') + '"></span>'; } },
+        { key: 'rec', label: 'Publisher Record', w: 150, type: 'text', html: function (r) { return '<span class="qpr-recdot ' + (r.rec ? 'on' : 'off') + '" title="' + esc(r.recT) + '"></span>'; } },
         { key: 'fp', label: 'Footprint', w: 240, type: 'text', html: function (r) { return r.fp === 'Not chosen' ? 'Not chosen · <a class="qpr-lk" data-fbgo="' + esc(r.id) + '">Build</a>' : esc(r.fp); } },
         { key: 'titles', label: 'Print titles', w: 120, type: 'number', text: function (r) { return r.titles ? String(r.titles) : '—'; } },
         { key: 'scen', label: 'Scenarios', w: 110, type: 'number', text: function (r) { return r.scen ? String(r.scen) : '—'; } },
@@ -1143,7 +1163,7 @@
           '<button type="button" class="qpf-btn" data-pe-save="' + esc(P.id) + '">Save</button><a class="qpr-lk" data-pe-cx>Cancel</a></div>'
         : '<h2>' + esc(P.name) + '</h2>') +
       '<span class="qpr-mwrap"><button type="button" class="qpr-mbtn" data-menu="' + esc(P.id) + '" aria-label="More for this prospect">⋯</button>' +
-        (S.menu === P.id ? '<div class="qpr-menu"><button type="button" data-pedit="' + esc(P.id) + '">Edit name and website</button><button type="button" data-pnote="' + esc(P.id) + '">' + (P.notes ? 'Edit note' : 'Add note') + '</button><button type="button" data-mine="' + esc(P.id) + '">Fill from website</button>' + (P.profile && P.profile.cms ? '' : '<button type="button" data-pmake="' + esc(P.id) + '">Create publisher record</button>') + '<button type="button" class="red" data-del-pub="' + esc(P.id) + '">Delete prospect</button></div>' : '') +
+        (S.menu === P.id ? '<div class="qpr-menu"><button type="button" data-pedit="' + esc(P.id) + '">Edit name and website</button><button type="button" data-pnote="' + esc(P.id) + '">' + (P.notes ? 'Edit note' : 'Add note') + '</button><button type="button" data-mine="' + esc(P.id) + '">Fill from website</button>' + (pubRecord(P) ? '' : '<button type="button" data-pmake="' + esc(P.id) + '">Create publisher record</button>') + '<button type="button" class="red" data-del-pub="' + esc(P.id) + '">Delete prospect</button></div>' : '') +
       '</span></div>';
     var facts = [];
     if (P.website) facts.push('<a class="qpr-site" href="' + esc(/^https?:/i.test(P.website) ? P.website : 'https://' + P.website) + '" target="_blank" rel="noopener">' + esc(siteLabel(P.website)) + '</a>');
