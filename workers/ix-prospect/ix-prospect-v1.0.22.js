@@ -1,4 +1,13 @@
-// ix-prospect-v1.0.21.js
+// ix-prospect-v1.0.22.js
+// v1.0.22 (22 Dec 2026): DELETE PROSPECT ALSO DELETES THE CMS RECORD QUILL MADE. Jeff, 22 Dec: "if we're going to delete a
+//   prospect, we need to remove those records. Any CMS records we created."
+//   · POST /vl/prospects/publishers/<id>/delete: when the prospect's profile has cms.publisherId and Quill created it
+//     (not linked), the PUBLISHERS row is deleted from Webflow (live and staged) before the prospect goes. A row that
+//     was only linked to an existing publisher stays.
+//   · Refused (409, nothing deleted) when the row is in use: a TITLES-ADMIN row points at it, or it has portal members
+//     (Portal Member IDs or (Self) Memberstack ID filled). A row already gone from Webflow is not an error.
+//   · Answers { deleted, cms: 'deleted' | 'kept-linked' | 'already-gone' | null }.
+//   · TITLES-ADMIN collection id: IX_CONFIG.collections.titlesAdmin, else 64e905038caaa2edd76842bb (HC-P-QPR5-1).
 // v1.0.21 (22 Dec 2026): CREATE PUBLISHER RECORD. Jeff, 22 Dec: "let's build it now" — the prospect's publisher fields go
 //   into the PUBLISHERS collection. Rulings: publisher only (no titles for now); the record goes LIVE at once.
 //   · POST /vl/cms/publisher { prospectId, fields, linkTo? }  staff.
@@ -224,7 +233,7 @@
 //   HARDCODING (provisional): HC-P-QPR1-1 the allowed origin default; HC-P-QPR1-2 the 25% pre-hygiene cut default;
 //   HC-P-QPR1-3 the 2,000-rows-per-call and 20-rows-per-statement limits (D1's 100 bound values per statement).
 
-const VERSION = '1.0.21';
+const VERSION = '1.0.22';
 const MAX_ROWS_PER_CALL = 2000;   // HC-P-QPR1-3
 const ROWS_PER_STMT = 20;         // HC-P-QPR1-3 (4 values a row; D1 allows 100 per statement)
 
@@ -270,7 +279,7 @@ export default {
         if (p[3] === 'done' && M === 'POST') return out(await finishList(db, id));
         if (p[3] === 'delete' && M === 'POST') return out(await deleteList(db, id));
       }
-      if (p[1] === 'prospects') return out(await prospects(db, M, p, request, who));   // v1.0.7
+      if (p[1] === 'prospects') return out(await prospects(db, M, p, request, who, env, cfg));   // v1.0.7
       if (p[1] === 'scenarios') return out(await scenarios(db, M, p, request, who));   // v1.0.8
       if (p[1] === 'faqs') return out(await faqs(db, M, p, request, who));   // v1.0.12
       if (p[1] === 'settings') return out(await settings(db, M, p, request, who));   // v1.0.18
@@ -542,7 +551,7 @@ async function coverageOf(db, ids) {                                            
 }
 const TITLE_SQL = 'SELECT t.*, s.scenario_id, s.newsletter_id FROM prospect_titles t LEFT JOIN prospect_title_sources s ON s.title_id = t.id';   // v1.0.10
 
-async function prospects(db, M, p, request, who) {
+async function prospects(db, M, p, request, who, env, cfg) {
   const kind = p[2], id = p[3], verb = p[4];
   if (!kind && M === 'GET') {
     const pubs = (await db.prepare('SELECT p.*, f.group_id AS footprint_id, pp.data AS profile_data, pp.updated_at AS profile_at FROM prospect_publishers p LEFT JOIN prospect_footprints f ON f.publisher_id = p.id LEFT JOIN prospect_profiles pp ON pp.publisher_id = p.id ORDER BY p.name COLLATE NOCASE').all()).results || [];
@@ -641,9 +650,10 @@ async function prospects(db, M, p, request, who) {
       return { ok: true, publisher: pubOut(r) };
     }
     if (verb === 'delete') {
+      const cmsDone = await cmsDeleteFor(db, env, cfg, id);                                         // v1.0.22: before any local delete
       await db.prepare('DELETE FROM prospect_issue_reads WHERE publisher_id = ?').bind(id).run();   // v1.0.19
       await db.batch([db.prepare('DELETE FROM prospect_title_sources WHERE title_id IN (SELECT id FROM prospect_titles WHERE publisher_id = ?)').bind(id), db.prepare('DELETE FROM prospect_title_coverage WHERE title_id IN (SELECT id FROM prospect_titles WHERE publisher_id = ?)').bind(id), db.prepare('DELETE FROM prospect_titles WHERE publisher_id = ?').bind(id), db.prepare('DELETE FROM prospect_footprints WHERE publisher_id = ?').bind(id), db.prepare('DELETE FROM prospect_publishers WHERE id = ?').bind(id)]);
-      return { ok: true, deleted: id };
+      return { ok: true, deleted: id, cms: cmsDone };
     }
   }
   if (kind === 'titles') {
@@ -737,6 +747,25 @@ function asUrl(v, host) {
   if (/^https?:\/\//i.test(v)) return v.slice(0, 500);
   if (host && /^@?[A-Za-z0-9_.]+$/.test(v) && !/\./.test(v.replace(/^@/, ''))) return 'https://' + host + '/' + v.replace(/^@/, '');
   return ('https://' + v.replace(/^\/+/, '')).slice(0, 500);
+}
+async function cmsDeleteFor(db, env, cfg, pid) {                                                    // v1.0.22
+  const row = await db.prepare('SELECT data FROM prospect_profiles WHERE publisher_id = ?').bind(pid).first();
+  let prof = {}; try { prof = row && row.data ? JSON.parse(row.data) : {}; } catch (e) { prof = {}; }
+  const cms = prof.cms; if (!cms || !cms.publisherId) return null;
+  if (cms.linked) return 'kept-linked';
+  if (!env.WEBFLOW_TOKEN) throw httpErr(500, 'This prospect has a PUBLISHERS record Quill made (' + cms.name + '); set WEBFLOW_TOKEN on ix-prospect so it can be deleted too.');
+  const col = cfg.publishersCollection, wid = cms.publisherId;
+  let item = null;
+  try { item = await wf(env, 'GET', '/collections/' + col + '/items/' + wid); } catch (e) { if (/ 404/.test(e.message)) return 'already-gone'; throw e; }
+  const d = (item && item.fieldData) || {};
+  if (String(d['portal-member-ids'] || '').trim() || String(d['self-memberstack-id'] || '').trim()) throw httpErr(409, cms.name + ' has portal members in PUBLISHERS; take them off first. Nothing was deleted.');
+  for (let off = 0; off < 2000; off += 100) { const j = await wf(env, 'GET', '/collections/' + cfg.titlesAdminCollection + '/items?limit=100&offset=' + off);
+    const used = (j.items || []).filter(x => (x.fieldData || {})['associated-client'] === wid);
+    if (used.length) throw httpErr(409, cms.name + ' is used by ' + used.length + ' title(s) in TITLES-ADMIN (' + used.map(x => (x.fieldData || {}).name).join(', ') + '). Nothing was deleted.');
+    if (!j.items || j.items.length < 100) break; }
+  try { await wf(env, 'DELETE', '/collections/' + col + '/items/' + wid + '/live'); } catch (e) { if (!/ 404/.test(e.message)) throw e; }
+  try { await wf(env, 'DELETE', '/collections/' + col + '/items/' + wid); } catch (e) { if (!/ 404/.test(e.message)) throw e; }
+  return 'deleted';
 }
 async function cmsPublisher(db, env, cfg, b, who) {
   if (!env.WEBFLOW_TOKEN) throw httpErr(500, 'Set the WEBFLOW_TOKEN secret on ix-prospect first (a Webflow token with CMS read and write).');
@@ -904,7 +933,8 @@ function config(env) {
   const pc = Number(c.preCut);
   const preCut = pc >= 0 && pc < 1 ? pc : 0.25;   // HC-P-QPR1-2
   const col = (c.collections && c.collections.publishers) || '64e905038caaa2edd76842ba';   // HC-P-QPR5-1
-  return { allowedOrigins, preCut, publishersCollection: String(col) };
+  const tcol = (c.collections && c.collections.titlesAdmin) || '64e905038caaa2edd76842bb';   // HC-P-QPR5-1
+  return { allowedOrigins, preCut, publishersCollection: String(col), titlesAdminCollection: String(tcol) };
 }
 
 // v1.0.13: read a public web page for Quill's coverage import. Nothing is stored.
