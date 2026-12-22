@@ -1,4 +1,8 @@
-// quill-prospecting-v1.0.46.js
+// quill-prospecting-v1.0.47.js
+// v1.0.47 (22 Dec 2026): DELETE PROSPECT ALSO DELETES THE PUBLISHERS RECORD QUILL MADE. Needs ix-prospect v1.0.22. Jeff,
+//   22 Dec: "if we're going to delete a prospect, we need to remove those records. Any CMS records we created." The
+//   confirm says so by name; a record that was only linked stays and the confirm says that too. When Webflow refuses
+//   (the record has titles or portal members) nothing is deleted and the reason shows.
 // v1.0.46 (22 Dec 2026): CREATE PUBLISHER RECORD, built. Needs ix-prospect v1.0.21 with the WEBFLOW_TOKEN secret.
 //   Jeff, 22 Dec: "let's build it now". Rulings: publisher only (no titles for now); the record goes live at once.
 //   · ⋯ → Create publisher record opens a card on Overview listing exactly what goes into PUBLISHERS: the tile's
@@ -497,7 +501,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.46.js', VERSION = '1.0.46';
+  var FILE = 'quill-prospecting-v1.0.47.js', VERSION = '1.0.47';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -1920,10 +1924,13 @@
     var gg = t.closest('[data-gotogroup]'); if (gg) { S.menu = ''; S.openGroup = gg.getAttribute('data-gotogroup'); showSub('groups'); return true; }
     var dpg = t.closest('[data-del-pub-go]'); if (dpg) {
       var dpid = dpg.getAttribute('data-del-pub-go'); dpg.disabled = true; dpg.textContent = 'Deleting…';
-      pcall('/vl/prospects/publishers/' + dpid + '/delete', {}, function () { S.pubs = S.pubs.filter(function (P) { return P.id !== dpid; }); S.menu = ''; S.openPub = ''; note('Publisher deleted. Its groups are untouched.'); paintView(); });
+      call('/vl/prospects/publishers/' + dpid + '/delete', {}).then(function (j) { S.pubs = S.pubs.filter(function (P) { return P.id !== dpid; }); S.menu = ''; S.openPub = '';
+        note('Prospect deleted' + (j.cms === 'deleted' ? ', and its PUBLISHERS record' : j.cms === 'kept-linked' ? '; the PUBLISHERS record it was linked to stays' : '') + '. Groups are untouched.'); paintView(); })
+        .catch(function (e) { dpg.disabled = false; dpg.textContent = 'Delete'; note('Nothing was deleted: ' + esc((e && e.message) || e), true); });
       return true;
     }
-    var dp = t.closest('[data-del-pub]'); if (dp) { confirmIn(dp, 'Delete this prospect and its print titles? Groups stay.', 'data-del-pub-go', dp.getAttribute('data-del-pub')); return true; }
+    var dp = t.closest('[data-del-pub]'); if (dp) { var dP = pubById(dp.getAttribute('data-del-pub')), dc = dP && dP.profile && dP.profile.cms;   // v1.0.47
+      confirmIn(dp, 'Delete this prospect and its print titles?' + (dc ? (dc.linked ? ' The PUBLISHERS record it is linked to (' + dc.name + ') stays.' : ' This also deletes ' + dc.name + ' from PUBLISHERS in Webflow.') : '') + ' Groups stay.', 'data-del-pub-go', dp.getAttribute('data-del-pub')); return true; }
     var dtg = t.closest('[data-del-title-go]'); if (dtg) {
       var dtid = dtg.getAttribute('data-del-title-go'); dtg.disabled = true; dtg.textContent = 'Removing…';
       pcall('/vl/prospects/titles/' + dtid + '/delete', {}, function () { S.pubs.forEach(function (P) { P.titles = P.titles.filter(function (T) { return T.id !== dtid; }); }); S.menu = ''; note('Print title removed. Its group is untouched.'); paintView(); });
