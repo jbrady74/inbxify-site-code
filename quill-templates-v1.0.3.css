@@ -1,5 +1,7 @@
-/* quill-templates-v1.0.1.css
-   INBXIFY — Quill · Templates tab (Assumptions). Companion to quill-templates-v1.0.1.js.
+/* quill-templates-v1.0.3.css
+   INBXIFY — Quill · Templates tab (Decks, Assumptions). Companion to quill-templates-v1.0.3.js.
+   v1.0.3 (23 Dec 2026): the closed sub-tab is --ix-text-mid (it measured 3.4:1; the Checks ask for 4.5:1). v1.0.2 was never merged.
+   v1.0.2 (23 Dec 2026): the Decks sub-tab, four equal cards with the same lines at the same heights.
    v1.0.1 (23 Dec 2026): the small words are --ix-text-mid. The Portal shell lightens --ix-text-light to 3.67:1 on white, under
    the 4.5:1 the Checks ask for. The unbuilt Decks tab is --ix-text-faint, the token made for that. v1.0.0 was never merged.
    v1.0.0 (23 Dec 2026, 🪶 QUILL - Proposal Deck S1). Jeff, 23 Dec: a light page, large fonts, big boxes, big numbers.
@@ -7,7 +9,7 @@
    them. Fixed sizes: every box 60 px high, every label line 20 px, five equal columns (seven for My costs), so the same
    setting lines up across the cards. A box's Cancel sits in the gap under it, so it moves nothing and hides no number. Load after quill-performance-v1.2.8.css. */
 
-.qtp .qpf-tab.unb:not(.on){color:var(--ix-text-faint);opacity:1}
+.qtp .qpf-tab:not(.on){color:var(--ix-text-mid)}
 .qtp .qtp-row{display:grid;gap:var(--ix-sp-16)}
 .qtp .qtp-five{grid-template-columns:repeat(5,minmax(0,1fr))}
 .qtp .qtp-seven{grid-template-columns:repeat(7,minmax(0,1fr))}
@@ -63,3 +65,30 @@
 @keyframes qtp-spin{to{transform:rotate(360deg)}}
 @keyframes qtp-bar{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
 @media (prefers-reduced-motion:reduce){.qtp .qtp-spin,.qtp .qtp-bar::after{animation-duration:3s}}
+
+/* ── the decks ── */
+.qtp .qtp-four{grid-template-columns:repeat(4,minmax(0,1fr))}
+.qtp .qtp-dbar{display:flex;align-items:center;height:28px;margin-bottom:var(--ix-sp-12)}
+.qtp .qtp-dbar .sp{flex:1}
+.qtp .qtp-dbar .qpf-btn{width:120px}
+.qtp .qtp-a{font:var(--ix-fs-14)/20px var(--ix-font-body);color:var(--ix-text-dark);text-decoration:underline;white-space:nowrap}
+.qtp .qtp-dtop{display:flex;align-items:center;justify-content:space-between;height:40px}
+.qtp .qtp-v{height:22px;padding:0 10px;border-radius:11px;font:700 var(--ix-fs-12)/22px var(--ix-font-body);color:var(--ix-text-invert);background:var(--ix-blue-deep)}
+.qtp .qtp-v2{background:var(--ix-ok)}
+.qtp .qtp-v3{background:var(--ix-salmon-ink)}
+.qtp .qtp-v4{background:var(--ix-copied-ink)}
+.qtp .qtp-v5{background:var(--ix-sent)}
+.qtp .qtp-v6{background:var(--ix-kind-revenue)}
+.qtp .qtp-dno{font:600 var(--ix-fs-34)/40px var(--ix-font-display);color:var(--ix-text-mid)}
+.qtp .qtp-deck h2{height:30px;margin:0 0 var(--ix-sp-12)!important;font:600 var(--ix-fs-section)/30px var(--ix-font-display)!important;color:var(--ix-text-dark);white-space:nowrap}
+.qtp .qtp-st{box-sizing:border-box;width:110px;height:26px;text-align:center;border:1px solid var(--ix-hair);border-radius:var(--ix-radius-sm);font:600 var(--ix-fs-13)/24px var(--ix-font-body);color:var(--ix-text-mid)}
+.qtp .qtp-st.approved{border-color:var(--ix-ok);color:var(--ix-ok)}
+.qtp .qtp-dv{height:22px;margin-top:var(--ix-sp-12);font:600 var(--ix-fs-14)/22px var(--ix-font-body);color:var(--ix-text-dark);white-space:nowrap}
+.qtp .qtp-dn{height:44px;margin-top:var(--ix-sp-4);font:var(--ix-fs-14)/22px var(--ix-font-body);color:var(--ix-text-mid)}
+.qtp .qtp-dgo{height:80px;margin-top:var(--ix-sp-16);text-align:center}
+.qtp .qtp-get{display:block;height:44px;margin-bottom:var(--ix-sp-12);background:var(--ix-text-dark);border-radius:var(--ix-radius);font:600 var(--ix-fs-15)/44px var(--ix-font-body);color:var(--ix-text-invert);text-decoration:none}
+.qtp .qtp-get:focus-visible,.qtp .qtp-a:focus-visible{outline:2px solid var(--ix-text-dark);outline-offset:2px}
+.qtp .qtp-line{height:44px}
+.qtp .qtp-line input{height:40px;font:var(--ix-fs-14)/40px var(--ix-font-body)!important}
+.qtp .qtp-dsw{padding:0 3px}
+.qtp .qtp-dsw button[data-sw]{flex:1;width:auto;height:34px;font:600 var(--ix-fs-14)/34px var(--ix-font-body)}
