@@ -1,0 +1,1 @@
+CREATE TABLE IF NOT EXISTS prospect_footprint_addons (publisher_id TEXT NOT NULL, group_id TEXT NOT NULL, position INTEGER NOT NULL DEFAULT 1, added_at TEXT NOT NULL, added_by TEXT, PRIMARY KEY (publisher_id, group_id));

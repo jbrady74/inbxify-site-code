@@ -1,4 +1,19 @@
-// quill-prospecting-v1.0.64.js
+// quill-prospecting-v1.0.65.js
+// v1.0.65 (23 Dec 2026): ADD-ON FOOTPRINTS (needs ix-prospect v1.0.25 and schema v1.0.14). Jeff's rulings via Quill
+//   Controller C1, 23 Dec:
+//   1. A publisher has one main footprint plus any number of add-on footprints, each its own group from its own vendor
+//      list, kept separate. Footprint tab: the main footprint, then "Add-on footprints": each with its list, routes,
+//      zips and post-hygiene, and Remove (asks in place); "Attach a saved group" (gold border while chosen, Attach,
+//      Cancel). The main footprint cannot also be an add-on.
+//   2. Add-ons replace; they never add places. In the Scenarios tick table each add-on route sits under its zip,
+//      marked with the add-on's name. Ticking any route of a zip into a newsletter takes that zip's whole-zip line out
+//      of THAT newsletter, and the zip's row says so ("6 routes from Wyckoff breakout replace the whole zip in Wyckoff
+//      Living"); ticking the whole zip back in takes that newsletter's routes of the zip out. Other newsletters keep
+//      the whole zip. A route sits in at most one newsletter per scenario's newsletter, as lines do.
+//   3. Totals count only what is placed: the chosen routes, never routes and the whole zip together. An unticked
+//      route is not "Not placed"; a whole zip whose routes are placed elsewhere is not "Not placed" either.
+//   · A route whose zip is not in the main footprint shows greyed under "Not in the main footprint", untickable.
+//   · The prospects table's Available Emails (Post) stays the main footprint. Print coverage uses the main footprint.
 // v1.0.64 (23 Dec 2026): PROSPECTS TABLE COUNTS THE FOOTPRINT. Jeff, 23 Dec: "Change the source from Scenario to the
 //   Footprint or whatever is above a Scenario. Change its name to 'Available Emails (Post)'". The column is now the
 //   footprint group's post-hygiene emails (all its lines), and "Before hygiene" the same footprint before the cut.
@@ -620,7 +635,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.64.js', VERSION = '1.0.64';
+  var FILE = 'quill-prospecting-v1.0.65.js', VERSION = '1.0.65';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -1173,7 +1188,7 @@
     var sc = scenById(T.scenarioId); if (!sc) return { gone: 'scenario deleted' };
     var nl = (sc.data.newsletters || []).filter(function (n) { return n.id === T.newsletterId; })[0];
     var G = groupById(sc.groupId); if (!nl) return { sc: sc, gone: 'newsletter removed' }; if (!G) return { sc: sc, gone: 'footprint group deleted' };
-    var lines = scenLines(G).filter(function (L) { return asgHas(sc.data, L.key, nl.id); }), z = {}, a = 0, act = 0;
+    var lines = scenLinesAll(G).filter(function (L) { return L.inMain !== false && asgHas(sc.data, L.key, nl.id); }), z = {}, a = 0, act = 0;   // v1.0.65
     lines.forEach(function (L) { z[L.zip] = 1; a += L.a; act += L.act; });
     var same = S.scens.filter(function (x) { return x.groupId === sc.groupId; }), idx = same.indexOf(sc);
     return { sc: sc, nl: nl, lines: lines, z: Object.keys(z).length, a: a, act: act, pre: G.pre, letter: scLetter(idx < 0 ? 0 : idx) };
@@ -1683,7 +1698,7 @@
     var G = fpGroup(P); if (!G) return null;
     var linked = P.titles.map(function (T) { return T.scenarioId ? scSource(T) : null; }).filter(function (x) { return x && !x.gone; });
     if (linked.length) { var a = 0, act = 0; linked.forEach(function (x) { a += x.a; act += x.act; }); return { a: a, act: act, pre: G.pre, from: linked.length + (linked.length === 1 ? ' print title' : ' print titles') }; }
-    var lines = scenLines(G), best = null;
+    var lines = scenLinesAll(G), best = null;                                                     // v1.0.65
     S.scens.filter(function (x) { return x.groupId === G.id; }).forEach(function (sc, i) { var t = scenTotals(lines, sc.data), a = 0, act = 0;
       Object.keys(t.by).forEach(function (k) { a += t.by[k].a; act += t.by[k].act; }); if (act && (!best || act > best.act)) best = { a: a, act: act, pre: G.pre, from: 'Scenario ' + scLetter(i) + ' · ' + sc.name }; });
     if (best) return best;
@@ -2089,7 +2104,7 @@
       html += '<div class="qpr-step1"><span class="qpr-step1t">Footprint</span><select class="qpr-sel' + (staged ? ' set' : '') + '" id="qpr-fp">' + gopts + '</select>' +
         (staged ? '<button type="button" class="qpf-btn" data-fp-save>Save</button><a class="qpr-lk" data-fp-cx>Cancel</a>'
                 : '<span class="qpf-lab">' + (G ? '<b>' + fmt(G.actual) + '</b> post-hygiene · ' + preV(G.avails, G.pre) + ' pre-hygiene · <a class="qpr-lk" data-gotogroup="' + esc(G.id) + '">Change zips in Groups</a>' : (S.groups.length ? 'Pick the group that holds this publisher’s zips, then Save.' : 'No groups yet: build one in <a class="qpr-lk" data-sub="find">Find zips</a>.')) + '</span>') + '</div>';
-      if (G && !staged) html += footprintLines(G);
+      if (G && !staged) html += aoCard(P, G) + footprintLines(G);                                     // v1.0.65: add-ons
       if (!G && !staged) html += fbCard(P);                                                         // v1.0.52
       return html + '</div>';
     }
@@ -2103,6 +2118,7 @@
   function prospectsClick(t) {
     if (fbClick(t)) return true;                                                                     // v1.0.52
     if (S.pTab === 'notes' && attClick(t, pubById(S.openPub))) return true;                          // v1.0.62
+    if (S.pTab === 'fp' && aoClick(t, pubById(S.openPub))) return true;                              // v1.0.65
     var pt = t.closest('[data-ptab]'); if (pt) { S.pTab = pt.getAttribute('data-ptab'); S.note = ''; paintView(); paintStatus(); return true; }   // v1.0.27
     var pmk = t.closest('[data-pmake]'); if (pmk) { S.menu = ''; S.openPub = pmk.getAttribute('data-pmake'); S.pTab = 'ov'; S.mk = { pid: S.openPub, rel: A('relationEmail') || '', busy: false, existing: null }; paintView(); return true; }   // v1.0.46
     var pn = t.closest('[data-pnote]'); if (pn) {                                                       // v1.0.21
@@ -2143,7 +2159,7 @@
       if (scAnyDirty()) { note('Save or discard the changes in this prospect’s scenarios first.', true); return true; }
       var fpid = S.openPub; fps.disabled = true; fps.textContent = 'Saving…';
       pcall('/vl/prospects/publishers/' + fpid + '/footprint', { groupId: S.fpStage }, function (j) {
-        var P = pubById(fpid); P.footprintId = j.publisher.footprintId; S.fpStage = null; S.scOpen = {};
+        var P = pubById(fpid); P.footprintId = j.publisher.footprintId; if (j.publisher.addOns) P.addOns = j.publisher.addOns; S.fpStage = null; S.scOpen = {};
         var G = fpGroup(P); note(G ? 'Footprint for <b>' + esc(P.name) + '</b>: ' + esc(G.name) + ', ' + fmt(G.actual) + ' post-hygiene.' : 'Footprint cleared.'); paintView();
       }).then(function () { fps.disabled = false; });
       return true;
@@ -2232,20 +2248,46 @@
   function scenLines(G) {
     return byTown(G.picks || [], G.pre).map(function (x) { return { key: x.zip + '|' + x.t, t: x.t, zip: x.zip, r: x.r, n: x.n, a: x.a, act: x.act }; });
   }
+  // v1.0.65: add-on footprints
+  function aoGroups(P) { return ((P && P.addOns) || []).map(groupById).filter(Boolean); }
+  function pubOfGroup(G) { var P = pubById(S.openPub); if (P && P.footprintId === G.id) return P; return S.pubs.filter(function (x) { return x.footprintId === G.id; })[0] || null; }
+  function scenLinesAll(G) {                                                                          // the main lines, each zip's add-on routes under it
+    var main = scenLines(G), aos = aoGroups(pubOfGroup(G)); S.aoIx = null; if (!aos.length) return main;
+    var mz = {}, ix = { main: {}, routes: {}, zipOf: {}, isRoute: {} }; main.forEach(function (L) { (mz[L.zip] = mz[L.zip] || []).push(L); (ix.main[L.zip] = ix.main[L.zip] || []).push(L.key); ix.zipOf[L.key] = L.zip; });
+    var routes = {}, outside = [];
+    aos.forEach(function (A) { (A.picks || []).forEach(function (p) {
+      var act = actualOf(p.a, A.pre), L = { key: 'ao|' + A.id + '|' + p.z + '|' + (p.r || ''), t: (mz[p.z] && mz[p.z][0].t) || p.t || '', zip: p.z, route: p.r || '', r: 0, n: 1, a: !!A.pre === !!G.pre ? p.a : (G.pre ? Math.round(act / (1 - S.meta.preCut)) : act), act: act, ao: { id: A.id, name: A.name }, inMain: !!mz[p.z] };
+      if (L.inMain) { (routes[p.z] = routes[p.z] || []).push(L); (ix.routes[p.z] = ix.routes[p.z] || []).push(L.key); ix.zipOf[L.key] = p.z; ix.isRoute[L.key] = A.name; } else outside.push(L); }); });
+    Object.keys(routes).forEach(function (z) { routes[z].sort(function (a, b) { return a.route.localeCompare(b.route); }); });
+    var out = []; main.forEach(function (L, i) { out.push(L); var nx = main[i + 1]; if ((!nx || nx.zip !== L.zip) && routes[L.zip]) out = out.concat(routes[L.zip]); });
+    outside.sort(function (a, b) { return (a.t + a.zip + a.route).localeCompare(b.t + b.zip + b.route); });
+    S.aoIx = ix; return out.concat(outside);
+  }
+  function aoRemove(d, key, id) { var c = asg(d, key), i = c.indexOf(id); if (i < 0) return; c.splice(i, 1); if (!c.length) delete d.assign[key]; else d.assign[key] = c.length === 1 ? c[0] : c; }
+  function aoEnforce(d, key, added) {                                                                 // a route in a newsletter takes the whole zip out of it, and back
+    var ix = S.aoIx; if (!ix || !added.length) return; var z = ix.zipOf[key]; if (!z) return;
+    var other = ix.isRoute[key] ? (ix.main[z] || []) : (ix.routes[z] || []);
+    other.forEach(function (k2) { added.forEach(function (id) { aoRemove(d, k2, id); }); });
+  }
   function asg(d, key) { var v = ((d && d.assign) || {})[key]; return !v ? [] : (Array.isArray(v) ? v.slice() : [v]); }   // v1.0.32: one id or several
   function asgHas(d, key, id) { return asg(d, key).indexOf(id) >= 0; }
   function asgSet(d, key, ids) {
     var order = (d.newsletters || []).map(function (n) { return n.id; }), seen = {};
     ids = ids.filter(function (x) { if (seen[x] || order.indexOf(x) < 0) return false; seen[x] = 1; return true; }).sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); });
+    var prev = asg(d, key), added = ids.filter(function (x) { return prev.indexOf(x) < 0; });          // v1.0.65
     if (!ids.length) delete d.assign[key]; else d.assign[key] = ids.length === 1 ? ids[0] : ids;
+    aoEnforce(d, key, added);
   }
   function asgToggle(d, key, id) { var c = asg(d, key), i = c.indexOf(id); if (i >= 0) c.splice(i, 1); else c.push(id); asgSet(d, key, c); }
   function scenTotals(lines, data) {
     var out = {}, none = { lines: 0, a: 0, act: 0 }, shared = { lines: 0, a: 0, act: 0 }, placed = 0;
     (data.newsletters || []).forEach(function (n) { out[n.id] = { lines: 0, zips: {}, r: 0, a: 0, act: 0 }; });
+    var repl = {}, routed = {};                                                                       // v1.0.65: zips whose routes are placed, per newsletter
+    lines.forEach(function (L) { if (L.ao && L.inMain) asg(data, L.key).forEach(function (x) { (repl[x] = repl[x] || {})[L.zip] = 1; routed[L.zip] = 1; }); });
     lines.forEach(function (L) {
-      var ids = asg(data, L.key).filter(function (x) { return out[x]; });
-      if (!ids.length) { none.lines++; none.a += L.a; none.act += L.act; return; }
+      if (L.ao && !L.inMain) return;
+      var ids = asg(data, L.key).filter(function (x) { return out[x] && (L.ao || !(repl[x] && repl[x][L.zip])); });
+      if (!ids.length) { if (!L.ao && !routed[L.zip]) { none.lines++; none.a += L.a; none.act += L.act; } return; }
       ids.forEach(function (x) { var o = out[x]; o.lines++; o.zips[L.zip] = 1; o.r += L.r; o.a += L.a; o.act += L.act; });
       placed += L.a; if (ids.length > 1) { shared.lines++; shared.a += L.a * (ids.length - 1); shared.act += L.act * (ids.length - 1); }
     });
@@ -2309,9 +2351,15 @@
         return '<th class="qpr-sct-nl"><button type="button" class="qpr-nlhead' + (ch ? ' set' : '') + '" data-sc="' + esc(k) + '" data-nlpick="' + esc(n.id) + '" aria-label="Newsletter ' + esc(n.name) + ': change or remove">' +
           '<span class="t">' + esc(n.name || 'Unnamed') + '</span><i class="car"></i></button></th>'; }).join('') +
       '<th class="qpr-sct-add"><button type="button" class="qpf-btn ghost" data-nl-add="' + esc(k) + '">+ Newsletter</button></th></tr>';
+    var outHead = false;
     var body = lines.map(function (L) {
       var cur = D.assign[L.key] || '', was = saved.assign[L.key] || '';
-      return '<tr' + (asg(D, L.key).length > 1 ? ' class="qpr-shr"' : '') + '><td class="qpr-b">' + esc(L.t || 'No town') + '</td><td>' + esc(L.zip) + (L.r ? ' · ' + L.r + (L.r === 1 ? ' route' : ' routes') : '') + '</td><td class="n qpr-b">' + fmt(L.act) + '</td>' +
+      if (L.ao && !L.inMain) { var hh = outHead ? '' : '<tr class="qpr-aoouth"><td colspan="' + (4 + nls.length) + '">Not in the main footprint · add-on routes only replace zips that are already there</td></tr>'; outHead = true;   // v1.0.65
+        return hh + '<tr class="qpr-aoout"><td>' + esc(L.t || 'No town') + ' <span class="qpr-aotag">' + esc(L.ao.name) + '</span></td><td>' + esc(L.zip) + (L.route ? ' · ' + esc(L.route) : '') + '</td><td class="n">' + fmt(L.act) + '</td>' + nls.map(function () { return '<td class="qpr-cell"></td>'; }).join('') + '<td></td></tr>'; }
+      if (L.ao) return '<tr class="qpr-aor' + (asg(D, L.key).length > 1 ? ' qpr-shr' : '') + '"><td><span class="qpr-aorl">↳ Route ' + esc(L.route || '—') + '</span> <span class="qpr-aotag">' + esc(L.ao.name) + '</span></td><td>' + esc(L.zip) + (L.route ? ' · ' + esc(L.route) : '') + '</td><td class="n">' + fmt(L.act) + '</td>' +
+        nls.map(function (n) { var on = asgHas(D, L.key, n.id), wason = asgHas(saved, L.key, n.id), ch = on !== wason;
+          return '<td class="qpr-cell' + (ch ? ' ch' : '') + '"><button type="button" class="qpr-tick' + (on ? ' on' : '') + '" data-sc="' + esc(k) + '" data-cell="' + esc(L.key) + '" data-to="' + esc(n.id) + '" aria-pressed="' + on + '" aria-label="' + esc(L.t + ' route ' + L.route + ' in ' + n.name) + '"></button></td>'; }).join('') + '<td></td></tr>';
+      return '<tr' + (asg(D, L.key).length > 1 ? ' class="qpr-shr"' : '') + '><td class="qpr-b">' + esc(L.t || 'No town') + aoReplNote(L, lines, D, nls) + '</td><td>' + esc(L.zip) + (L.r ? ' · ' + L.r + (L.r === 1 ? ' route' : ' routes') : '') + '</td><td class="n qpr-b">' + fmt(L.act) + '</td>' +
         nls.map(function (n) { var on = asgHas(D, L.key, n.id), wason = asgHas(saved, L.key, n.id), ch = on !== wason;
           return '<td class="qpr-cell' + (ch ? ' ch' : '') + '"><button type="button" class="qpr-tick' + (on ? ' on' : '') + '" data-sc="' + esc(k) + '" data-cell="' + esc(L.key) + '" data-to="' + esc(n.id) + '" aria-pressed="' + on + '" aria-label="' + esc(L.t + ' in ' + n.name) + '"></button></td>'; }).join('') + '<td></td></tr>';
     }).join('');
@@ -2323,6 +2371,12 @@
       '<div class="qpr-scnone">' + (T.none.lines ? '<b>' + T.none.lines + '</b> ' + (T.none.lines === 1 ? 'line is' : 'lines are') + ' in no newsletter: ' + fmt(T.none.act) + ' post-hygiene.' : 'Every line is in a newsletter.') + ' Footprint total ' + fmt(G.actual) + ' post-hygiene.</div></div>';
   }
 
+  function aoReplNote(L, lines, D, nls) {                                                             // v1.0.65: "6 routes from X replace the whole zip in Y"
+    if (L.ao || !S.aoIx || !(S.aoIx.routes[L.zip] || []).length) return '';
+    var bits = []; nls.forEach(function (n) { var rs = lines.filter(function (R) { return R.ao && R.inMain && R.zip === L.zip && asgHas(D, R.key, n.id); });
+      if (rs.length) { var names = {}; rs.forEach(function (R) { names[R.ao.name] = 1; }); bits.push(rs.length + (rs.length === 1 ? ' route' : ' routes') + ' from ' + Object.keys(names).join(', ') + ' replace the whole zip in ' + (n.name || 'Unnamed')); } });
+    return bits.length ? '<div class="qpr-aonote">' + esc(L.t + ' ' + L.zip) + ': ' + esc(bits.join('; ')) + '</div>' : '';
+  }
   function nlChip(k, n, saved, T, G) {                                                               // v1.0.32: a newsletter in List view
     var sn = saved.newsletters.filter(function (x) { return x.id === n.id; })[0], ch = !sn || sn.name !== n.name, o = T.by[n.id], z = Object.keys(o.zips).length;
     var ctl = S.nlEdit === k + '|' + n.id
@@ -2335,9 +2389,10 @@
     var chips = '<div class="qpr-nlchips">' + nls.map(function (n) { return nlChip(k, n, saved, T, G); }).join('') +
       '<div class="qpr-nlchip add"><button type="button" class="qpf-btn ghost" data-nl-add="' + esc(k) + '">+ Newsletter</button></div></div>';
     var body = lines.map(function (L) {
+      if (L.ao && !L.inMain) return '<tr class="qpr-aoout"><td>' + esc(L.t || 'No town') + ' <span class="qpr-aotag">' + esc(L.ao.name) + '</span></td><td>' + esc(L.zip) + (L.route ? ' · ' + esc(L.route) : '') + '</td><td class="n">' + fmt(L.act) + '</td><td class="m">Not in the main footprint</td></tr>';   // v1.0.65
       var ids = asg(D, L.key), was = asg(saved, L.key), ch = !!scenById(k) && ids.slice().sort().join(',') !== was.slice().sort().join(',');   // a new scenario is all new: no per-row gold
       var pills = ids.length ? ids.map(function (x) { return '<span class="qpr-tpill">' + esc((byId[x] || {}).name || 'Unnamed') + '</span>'; }).join('') : '<span class="qpr-tpill none">Not placed</span>';
-      return '<tr' + (ids.length > 1 ? ' class="qpr-shr"' : '') + '><td class="qpr-b">' + esc(L.t || 'No town') + '</td><td>' + esc(L.zip) + (L.r ? ' · ' + L.r + (L.r === 1 ? ' route' : ' routes') : '') + '</td><td class="n qpr-b">' + fmt(L.act) + '</td>' +
+      return '<tr class="' + (L.ao ? 'qpr-aor' : '') + (ids.length > 1 ? ' qpr-shr' : '') + '"><td class="' + (L.ao ? '' : 'qpr-b') + '">' + (L.ao ? '<span class="qpr-aorl">↳ Route ' + esc(L.route || '—') + '</span> <span class="qpr-aotag">' + esc(L.ao.name) + '</span>' : esc(L.t || 'No town') + aoReplNote(L, lines, D, nls)) + '</td><td>' + esc(L.zip) + (L.ao ? (L.route ? ' · ' + esc(L.route) : '') : (L.r ? ' · ' + L.r + (L.r === 1 ? ' route' : ' routes') : '')) + '</td><td class="n' + (L.ao ? '' : ' qpr-b') + '">' + fmt(L.act) + '</td>' +
         '<td class="qpr-asgc' + (ch ? ' ch' : '') + '"><button type="button" class="qpr-asg" data-sc="' + esc(k) + '" data-asg="' + esc(L.key) + '" aria-label="Print titles for ' + esc(L.t) + '">' + pills + '<i class="car"></i></button></td></tr>';
     }).join('');
     return '<div class="qpr-scc op' + (dirty ? ' dirty' : '') + '" id="qpr-scc-' + esc(k) + '">' + head + vbar + chips +
@@ -2546,6 +2601,35 @@
     return false;
   }
   function items0(B) { var n = B.plan.titles.filter(function (x) { return x.keys.length; }).length; return n + (n === 1 ? ' print title' : ' print titles'); }
+  function aoCard(P, G) {                                                                             // v1.0.65
+    var aos = aoGroups(P), mainZ = {}; (G.picks || []).forEach(function (p) { mainZ[p.z] = 1; });
+    var avail = S.groups.filter(function (x) { return x.id !== G.id && (P.addOns || []).indexOf(x.id) < 0; });
+    var rows = aos.map(function (A) {
+      var z = {}, out = {}, rt = 0; (A.picks || []).forEach(function (p) { z[p.z] = 1; if (!mainZ[p.z]) out[p.z] = 1; if (p.r) rt++; });
+      var rm = S.aoRm === A.id ? '<span class="qpr-attrm">Remove this add-on? <a class="qpr-lk red" data-ao-rm-go="' + esc(A.id) + '">Yes</a> · <a class="qpr-lk" data-ao-rm-cx>Cancel</a></span>' : '<a class="qpr-lk red" data-ao-rm="' + esc(A.id) + '">Remove</a>';
+      return { cells: ['<b>' + esc(A.name) + '</b>', esc([A.vendor, A.audience, A.listDate ? day(A.listDate) : ''].filter(Boolean).join(' · ')), String(Object.keys(z).length), String(rt), '<b>' + fmt(A.actual) + '</b>',
+        Object.keys(out).length ? '<span class="qpr-bad">' + Object.keys(out).length + ' not in the main footprint</span>' : '<span class="m">all in the main footprint</span>', rm] };
+    });
+    var st = S.aoStage && S.aoStage.pid === P.id ? S.aoStage.g : '';
+    var add = avail.length ? '<div class="qpr-aoadd"><span class="qpf-lab">Attach a saved group as an add-on</span><select class="qpr-sel' + (st ? ' set' : '') + '" id="qpr-aosel"><option value="">Choose a group…</option>' +
+      avail.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === st ? ' selected' : '') + '>' + esc(x.name + ' · ' + fmt(x.actual) + ' post-hygiene') + '</option>'; }).join('') + '</select>' +
+      (st ? '<button type="button" class="qpf-btn" data-ao-attach' + (S.aoBusy ? ' disabled' : '') + '>' + (S.aoBusy ? 'Attaching…' : 'Attach') + '</button><a class="qpr-lk" data-ao-cx>Cancel</a>' : '') + '</div>' : '<div class="qpf-lab">Save a group from another list (Vendors · Groups) to attach it as an add-on.</div>';
+    return '<div class="qpr-ovcard qpr-aocard"><div class="qpr-povh"><span>Add-on footprints</span></div><div class="qpr-povs">Special lists (for example carrier-route breakouts) kept separate from the main footprint. Their routes replace a zip\'s whole-zip line in the newsletters you tick them into; they never add new places.</div>' +
+      (rows.length ? ixStatic([{ label: 'Add-on' }, { label: 'List' }, { label: 'Zips', num: true }, { label: 'Routes', num: true }, { label: 'Post-hygiene', num: true }, { label: 'Zips' }, { label: '' }], rows, 'qpr-aoix') : '<div class="m">No add-ons yet.</div>') + add + '</div>';
+  }
+  function aoClick(t, P) {
+    if (!P) return false;
+    if (t.closest('[data-ao-cx]')) { S.aoStage = null; paintView(); return true; }
+    var r = t.closest('[data-ao-rm]'); if (r) { S.aoRm = r.getAttribute('data-ao-rm'); paintView(); return true; }
+    if (t.closest('[data-ao-rm-cx]')) { S.aoRm = ''; paintView(); return true; }
+    var rg = t.closest('[data-ao-rm-go]'); if (rg) { var gid = rg.getAttribute('data-ao-rm-go'); S.aoRm = ''; S.aoBusy = true; paintView();
+      pcall('/vl/prospects/publishers/' + P.id + '/addons', { groupId: gid, remove: true }, function (j) { P.addOns = j.publisher.addOns || []; note('Add-on removed from <b>' + esc(P.name) + '</b>. Routes from it that were ticked in scenarios no longer count.'); }).then(function () { S.aoBusy = false; paintView(); });
+      return true; }
+    if (t.closest('[data-ao-attach]')) { var g = S.aoStage && S.aoStage.g; if (!g) return true; S.aoBusy = true; paintView();
+      pcall('/vl/prospects/publishers/' + P.id + '/addons', { groupId: g }, function (j) { P.addOns = j.publisher.addOns || []; S.aoStage = null; var A = groupById(g); note('<b>' + esc(A ? A.name : 'The group') + '</b> is now an add-on of ' + esc(P.name) + '. Its routes show under their zips in Scenarios.'); }).then(function () { S.aoBusy = false; paintView(); });
+      return true; }
+    return false;
+  }
   function footprintLines(G) {
     var lines = scenLines(G);
     return '<div class="qpr-fptbl">' + ixStatic([{ label: 'Town' }, { label: 'Zip · routes' }, { label: 'Post-hygiene (plan)', num: true }, { label: 'Pre-hygiene', num: true }],   // v1.0.56
@@ -2740,7 +2824,7 @@
 
   function scenSection(G) {                                                // v1.0.16: step 2 on a prospect's page
     S.scGroup = G.id;
-    var lines = scenLines(G), keys = scKeys();
+    var lines = scenLinesAll(G), keys = scKeys();                                                   // v1.0.65
     var html = '<div class="qpr-schd"><span class="qpr-step1t">Scenarios</span><span class="qpf-lab">' + (keys.length ? 'Ways of splitting the footprint into newsletters. Open a row to tick lines in or out.' : 'None yet. Add one to split the footprint into newsletters.') + '</span><span class="sp"></span>' +
       (keys.length > 1 ? '<a class="qpr-lk" data-sc-all="1">Open all</a><a class="qpr-lk" data-sc-all="0">Close all</a>' : '') + '</div>';
     html += keys.map(function (k, i) { return scCard(k, G, lines, i); }).join('');
@@ -3229,6 +3313,7 @@
     if (tgs) { var T0 = titleById(tgs); if (T0 && t.value !== (T0.groupId || '')) S.tg[tgs] = t.value; else delete S.tg[tgs]; paintView(); return; }
     if (t.id === 'qpr-tgroup') { t.classList.toggle('set', !!t.value); S.fv['qpr-tgroup'] = t.value; return; }
     if (t.id === 'qpr-mksc') { S.mkSc = t.value; paintView(); return; }                              // v1.0.17
+    if (t.id === 'qpr-aosel') { var Pz = pubById(S.openPub); S.aoStage = t.value && Pz ? { pid: Pz.id, g: t.value } : null; paintView(); return; }   // v1.0.65
     if (t.id === 'qpr-fp') {                                                                        // v1.0.16: stage the footprint
       var P0 = pubById(S.openPub); S.fpStage = (P0 && t.value === (P0.footprintId || '')) ? null : t.value; paintView(); return;
     }
