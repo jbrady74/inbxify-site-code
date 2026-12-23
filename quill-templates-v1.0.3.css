@@ -1,5 +1,6 @@
-/* quill-templates-v1.0.2.css
-   INBXIFY — Quill · Templates tab (Decks, Assumptions). Companion to quill-templates-v1.0.2.js.
+/* quill-templates-v1.0.3.css
+   INBXIFY — Quill · Templates tab (Decks, Assumptions). Companion to quill-templates-v1.0.3.js.
+   v1.0.3 (23 Dec 2026): the closed sub-tab is --ix-text-mid (it measured 3.4:1; the Checks ask for 4.5:1). v1.0.2 was never merged.
    v1.0.2 (23 Dec 2026): the Decks sub-tab, four equal cards with the same lines at the same heights.
    v1.0.1 (23 Dec 2026): the small words are --ix-text-mid. The Portal shell lightens --ix-text-light to 3.67:1 on white, under
    the 4.5:1 the Checks ask for. The unbuilt Decks tab is --ix-text-faint, the token made for that. v1.0.0 was never merged.
@@ -8,6 +9,7 @@
    them. Fixed sizes: every box 60 px high, every label line 20 px, five equal columns (seven for My costs), so the same
    setting lines up across the cards. A box's Cancel sits in the gap under it, so it moves nothing and hides no number. Load after quill-performance-v1.2.8.css. */
 
+.qtp .qpf-tab:not(.on){color:var(--ix-text-mid)}
 .qtp .qtp-row{display:grid;gap:var(--ix-sp-16)}
 .qtp .qtp-five{grid-template-columns:repeat(5,minmax(0,1fr))}
 .qtp .qtp-seven{grid-template-columns:repeat(7,minmax(0,1fr))}
