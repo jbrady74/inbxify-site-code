@@ -1,5 +1,5 @@
-/* quill-prospecting-v1.0.62.css
-   v1.0.62 (22 Dec 2026): version step for js v1.0.61 (Print titles off the Publisher tile). No style change.
+/* quill-prospecting-v1.0.63.css
+   v1.0.63 (23 Dec 2026): attachments on the Notes tab (js v1.0.62).
    v1.0.48 (22 Dec 2026): Create publisher record card (js v1.0.46).
    v1.0.47 (20 Dec 2026): Content tab rebuilt (js v1.0.45): print issue facts table, weekly and biweekly side by side.
    v1.0.46 (20 Dec 2026): Content tab (issue reads per print title, month grid, title assumptions); assigned plan number.
@@ -950,3 +950,14 @@
 .qpr .qpr-covchart .bv{text-anchor:start}
 .qpr .qpr-covchart .bn{font-size:10px;text-anchor:start;font-style:italic}
 .qpr .qpr-covchart .zb{fill:#FAF8F3}
+/* v1.0.63 (js v1.0.62): attachments on the Notes tab */
+.qpr .qpr-att{margin-top:18px;border:1px solid var(--ps-rule);background:#fff;padding:16px 18px}
+.qpr .qpr-atth{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.qpr .qpr-attdrop{display:block;border:1.5px dashed var(--ps-rule);border-radius:6px;padding:14px 16px;text-align:center;color:var(--ps-ink);cursor:pointer;background:#FBFAF6;margin-bottom:12px}
+.qpr .qpr-attdrop:hover{border-color:var(--ps-muted)}
+.qpr .qpr-attlist{display:flex;flex-direction:column}
+.qpr .qpr-attrow{padding:10px 0;border-top:1px solid #EEE9DF}
+.qpr .qpr-attn{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.qpr .qpr-attn > a.red,.qpr .qpr-attrm{margin-left:auto}
+.qpr .qpr-atttx{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.45 var(--ps-sans);margin:6px 0 4px;color:var(--ps-ink);background:#FBFAF6;padding:8px 10px;border-radius:4px}
+.qpr .qpr-attnone{padding:4px 0}
