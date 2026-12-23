@@ -1,4 +1,11 @@
-// quill-prospecting-v1.0.55.js
+// quill-prospecting-v1.0.56.js
+// v1.0.56 (22 Dec 2026): TABLES FIT THEIR CONTENT. Jeff, 22 Dec, on the Footprint lines table: "FIX THIS ALIGNMENT AND
+//   CHANGE YOUR TABLE DESIGN RULES TO PROHIBIT… MASSIVELY OVERSIZED COLUMNS AND CUTOFF HEADERS". The table stretched to
+//   the card, so its last column swallowed the spare width while Post-hygiene (plan) was cut off. Now:
+//   · ixStatic tables (Footprint lines, Print coverage, Overview Print titles) size each column to its content: no
+//     percentage widths, the table is as wide as it needs to be, never wider. Headers never wrap or cut.
+//   · The other list tables in Prospecting (.qpr-sclist) follow the same rule in CSS.
+//   · Number columns: header and values right-aligned together.
 // v1.0.55 (22 Dec 2026): PRINT COVERAGE FROM THE WEBSITE, AND HOUSE TABLES. Jeff, 22 Dec: "the Print Titles page did not
 //   keep the assignments I made… now I WANT AI TO MINE THE WEBSITE FOR THIS… AND I NEED BETTER TABLE ALIGNMENT".
 //   · Print titles tab, Print coverage band: "Assign from the website". Quill reads the publisher's site and media kits
@@ -570,7 +577,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.55.js', VERSION = '1.0.55';
+  var FILE = 'quill-prospecting-v1.0.56.js', VERSION = '1.0.56';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -1548,9 +1555,7 @@
     return false;
   }
   function ixStatic(cols, rows, cls) {                                                               // v1.0.55: house ix-table markup, drawn once
-    var tot = cols.reduce(function (a, c) { return a + (c.w || 100); }, 0);
-    return '<div class="ix-table-wrap ix-own qpr-ixs' + (cls ? ' ' + cls : '') + '"><div class="ix-table-box ix-table--zebra"><div class="ixtb-scroll"><table class="ix-table"><colgroup>' +
-      cols.map(function (c) { return '<col style="width:' + ((c.w || 100) / tot * 100).toFixed(3) + '%">'; }).join('') + '</colgroup><thead><tr>' +
+    return '<div class="ix-table-wrap ix-own qpr-ixs' + (cls ? ' ' + cls : '') + '"><div class="ix-table-box ix-table--zebra"><div class="ixtb-scroll"><table class="ix-table"><thead><tr>' +   // v1.0.56: no % widths; columns fit their content
       cols.map(function (c) { return '<th class="ixtb-h' + (c.num ? ' ixtb-num' : '') + '">' + esc(c.label) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       rows.map(function (r) { return '<tr' + (r.cls ? ' class="' + r.cls + '"' : '') + '>' + r.cells.map(function (h, i) { return '<td class="ixtb-c' + (cols[i].num ? ' ixtb-num' : '') + (r.tdc && r.tdc[i] ? ' ' + r.tdc[i] : '') + '">' + h + '</td>'; }).join('') + '</tr>'; }).join('') +
       '</tbody></table></div></div></div>';
@@ -2434,9 +2439,9 @@
   function items0(B) { var n = B.plan.titles.filter(function (x) { return x.keys.length; }).length; return n + (n === 1 ? ' print title' : ' print titles'); }
   function footprintLines(G) {
     var lines = scenLines(G);
-    return '<div class="qpf-tbl qpr-fptbl"><table class="qpr-sct qpr-sclist"><thead><tr><th class="qpr-sct-town">Town</th><th class="qpr-sct-zip">Zip · routes</th><th class="n qpr-sct-av">' + POST + '</th><th class="n">' + PRE + '</th></tr></thead><tbody>' +
-      lines.map(function (L) { return '<tr><td class="qpr-b">' + esc(L.t || 'No town') + '</td><td>' + esc(L.zip) + (L.r ? ' · ' + L.r + (L.r === 1 ? ' route' : ' routes') : '') + '</td><td class="n qpr-b">' + fmt(L.act) + '</td><td class="n m">' + preV(L.a, G.pre) + '</td></tr>'; }).join('') +
-      '</tbody></table></div><div class="qpr-scnone">' + lines.length + (lines.length === 1 ? ' line' : ' lines') + ' · ' + fmt(G.actual) + ' post-hygiene. Zips are added or removed in Groups.</div>';
+    return '<div class="qpr-fptbl">' + ixStatic([{ label: 'Town' }, { label: 'Zip · routes' }, { label: 'Post-hygiene (plan)', num: true }, { label: 'Pre-hygiene', num: true }],   // v1.0.56
+      lines.map(function (L) { return { cells: ['<b>' + esc(L.t || 'No town') + '</b>', esc(L.zip) + (L.r ? ' · ' + L.r + (L.r === 1 ? ' route' : ' routes') : ''), '<b>' + fmt(L.act) + '</b>', '<span class="m">' + preV(L.a, G.pre) + '</span>'] }; }), 'qpr-fpix') +
+      '</div><div class="qpr-scnone">' + lines.length + (lines.length === 1 ? ' line' : ' lines') + ' · ' + fmt(G.actual) + ' post-hygiene. Zips are added or removed in Groups.</div>';
   }
   function covSavedMap(P) { var m = {}; P.titles.forEach(function (T) { m[T.id] = (T.coverage || []).slice(); }); return m; }
   function covWork(P) {
