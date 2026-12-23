@@ -1,4 +1,36 @@
-// quill-prospecting-v1.0.55.js
+// quill-prospecting-v1.0.60.js
+// v1.0.60 (22 Dec 2026): THE CHART IS TRANSPOSED. Jeff, 22 Dec: "MAYBE THE BETTER WAY IS TO TRANSPOSE IT SO IT CAN
+//   SCROLL UP AND DOWN INFINITELY". Print titles now run down the left, one row each (largest email avails first),
+//   with two horizontal bars side by side: print circulation (grey, "circ. unknown" when blank) and post-hygiene email
+//   avails (blue), each with its value at the bar's end. The 5K, 8K and 10K dashed lines run top to bottom, labelled
+//   above the first row. Any number of titles: the chart just gets taller; nothing scrolls sideways.
+// v1.0.59 (22 Dec 2026): PRINT CIRCULATION BESIDE EMAIL AVAILS. Jeff, 22 Dec: "IT SHOULD BE A SIDE-BY-SIDE BAR (NOT
+//   STACKED) EACH SHOWING PRINT CIRC (IF KNOWN) VS EMAIL AVAIL". Each print title now has two bars side by side:
+//   print circulation (the title's Circulation on Intel / Overview; no bar and "circ. not known" when blank) and
+//   post-hygiene email avails. Both carry their value; one shared scale; a legend names the two. The dashed 5K, 8K and
+//   10K lines and the largest-first order stay on email avails.
+// v1.0.58 (22 Dec 2026): THE CHART HOLDS 30 TITLES. Jeff, 22 Dec: "DOES THAT DESIGN WORK WITH 30 TITLES? WE DO NOT NEED
+//   DIAGONAL LABELS - TWO LINE HORIZONTAL CENTER JUSTIFIED IS GOOD". It did not: 30 bars left 36px each. Now the bars
+//   run in rows of at most 12 (still largest first, row after row), every row on the same scale and the same bar
+//   width, so a bar in row 2 compares with one in row 1. Labels are horizontal, centred under the bar, on up to two
+//   lines (a longer name ends in …; the full name is in the bar's tooltip).
+// v1.0.57 (22 Dec 2026): PRINT COVERAGE IS ORGANIZED BY PRINT TITLE. Jeff, 22 Dec: "THE LOWER TABLE SHOULD BE
+//   ORGANIZED BY TITLE - NOT TOWN… WITH THE PILLS BEING THE TOWN NAME AND ZIP". The row-per-town table and the chip grid
+//   above it are replaced by ONE table, a row per print title: Print title (its menu: rename, clear, remove) · Zips ·
+//   Post-hygiene · Towns, one pill per line ("Berkeley Heights 07922", amber when another title has it too, × takes
+//   it off) and "+ Add" to tick more footprint lines from a menu (lines in no title first). A last row lists the lines
+//   in no print title; clicking one picks its titles. "+ Add print title" sits under the table. Same save rail.
+//   · A BAR CHART above the table (Jeff, 22 Dec: "EACH TITLE IS ON X-AXIS AND THE EMAIL AVAILS ON Y… DOTTED LINES AT
+//     5, 8 AND 10K, LABELED… EACH BAR HAS ITS VALUE SHOWN"): one bar per print title, post-hygiene emails of its
+//     ticked zips (unsaved ticks included), the value above each bar, dashed lines at 5K, 8K and 10K with labels.
+//   · Bars and table rows run from the largest avails to the smallest ("NOT ALPHABETICAL"); lines in no title last.
+// v1.0.56 (22 Dec 2026): TABLES FIT THEIR CONTENT. Jeff, 22 Dec, on the Footprint lines table: "FIX THIS ALIGNMENT AND
+//   CHANGE YOUR TABLE DESIGN RULES TO PROHIBIT… MASSIVELY OVERSIZED COLUMNS AND CUTOFF HEADERS". The table stretched to
+//   the card, so its last column swallowed the spare width while Post-hygiene (plan) was cut off. Now:
+//   · ixStatic tables (Footprint lines, Print coverage, Overview Print titles) size each column to its content: no
+//     percentage widths, the table is as wide as it needs to be, never wider. Headers never wrap or cut.
+//   · The other list tables in Prospecting (.qpr-sclist) follow the same rule in CSS.
+//   · Number columns: header and values right-aligned together.
 // v1.0.55 (22 Dec 2026): PRINT COVERAGE FROM THE WEBSITE, AND HOUSE TABLES. Jeff, 22 Dec: "the Print Titles page did not
 //   keep the assignments I made… now I WANT AI TO MINE THE WEBSITE FOR THIS… AND I NEED BETTER TABLE ALIGNMENT".
 //   · Print titles tab, Print coverage band: "Assign from the website". Quill reads the publisher's site and media kits
@@ -570,7 +602,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.55.js', VERSION = '1.0.55';
+  var FILE = 'quill-prospecting-v1.0.60.js', VERSION = '1.0.60';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -1548,9 +1580,7 @@
     return false;
   }
   function ixStatic(cols, rows, cls) {                                                               // v1.0.55: house ix-table markup, drawn once
-    var tot = cols.reduce(function (a, c) { return a + (c.w || 100); }, 0);
-    return '<div class="ix-table-wrap ix-own qpr-ixs' + (cls ? ' ' + cls : '') + '"><div class="ix-table-box ix-table--zebra"><div class="ixtb-scroll"><table class="ix-table"><colgroup>' +
-      cols.map(function (c) { return '<col style="width:' + ((c.w || 100) / tot * 100).toFixed(3) + '%">'; }).join('') + '</colgroup><thead><tr>' +
+    return '<div class="ix-table-wrap ix-own qpr-ixs' + (cls ? ' ' + cls : '') + '"><div class="ix-table-box ix-table--zebra"><div class="ixtb-scroll"><table class="ix-table"><thead><tr>' +   // v1.0.56: no % widths; columns fit their content
       cols.map(function (c) { return '<th class="ixtb-h' + (c.num ? ' ixtb-num' : '') + '">' + esc(c.label) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       rows.map(function (r) { return '<tr' + (r.cls ? ' class="' + r.cls + '"' : '') + '>' + r.cells.map(function (h, i) { return '<td class="ixtb-c' + (cols[i].num ? ' ixtb-num' : '') + (r.tdc && r.tdc[i] ? ' ' + r.tdc[i] : '') + '">' + h + '</td>'; }).join('') + '</tr>'; }).join('') +
       '</tbody></table></div></div></div>';
@@ -2434,9 +2464,9 @@
   function items0(B) { var n = B.plan.titles.filter(function (x) { return x.keys.length; }).length; return n + (n === 1 ? ' print title' : ' print titles'); }
   function footprintLines(G) {
     var lines = scenLines(G);
-    return '<div class="qpf-tbl qpr-fptbl"><table class="qpr-sct qpr-sclist"><thead><tr><th class="qpr-sct-town">Town</th><th class="qpr-sct-zip">Zip · routes</th><th class="n qpr-sct-av">' + POST + '</th><th class="n">' + PRE + '</th></tr></thead><tbody>' +
-      lines.map(function (L) { return '<tr><td class="qpr-b">' + esc(L.t || 'No town') + '</td><td>' + esc(L.zip) + (L.r ? ' · ' + L.r + (L.r === 1 ? ' route' : ' routes') : '') + '</td><td class="n qpr-b">' + fmt(L.act) + '</td><td class="n m">' + preV(L.a, G.pre) + '</td></tr>'; }).join('') +
-      '</tbody></table></div><div class="qpr-scnone">' + lines.length + (lines.length === 1 ? ' line' : ' lines') + ' · ' + fmt(G.actual) + ' post-hygiene. Zips are added or removed in Groups.</div>';
+    return '<div class="qpr-fptbl">' + ixStatic([{ label: 'Town' }, { label: 'Zip · routes' }, { label: 'Post-hygiene (plan)', num: true }, { label: 'Pre-hygiene', num: true }],   // v1.0.56
+      lines.map(function (L) { return { cells: ['<b>' + esc(L.t || 'No town') + '</b>', esc(L.zip) + (L.r ? ' · ' + L.r + (L.r === 1 ? ' route' : ' routes') : ''), '<b>' + fmt(L.act) + '</b>', '<span class="m">' + preV(L.a, G.pre) + '</span>'] }; }), 'qpr-fpix') +
+      '</div><div class="qpr-scnone">' + lines.length + (lines.length === 1 ? ' line' : ' lines') + ' · ' + fmt(G.actual) + ' post-hygiene. Zips are added or removed in Groups.</div>';
   }
   function covSavedMap(P) { var m = {}; P.titles.forEach(function (T) { m[T.id] = (T.coverage || []).slice(); }); return m; }
   function covWork(P) {
@@ -2484,22 +2514,81 @@
         (G && gone.length ? '<div class="qpr-nlct qpr-bad" title="' + esc(gone.map(function (k) { return k.replace('|', ' '); }).join(', ')) + '">' + gone.length + ' saved ' + (gone.length === 1 ? 'zip' : 'zips') + ' not in this footprint</div>' : '') + '</div>';
     }).join('') + '<div class="qpr-nlchip add">' + (S.covAdd ? '<input class="qpr-in qpr-covren" id="qpr-covnew" placeholder="Print title name"><span class="qpr-covrenact"><button type="button" class="qpf-btn" data-covadd-go>Add</button><a class="qpr-lk" data-covadd-cx>Cancel</a></span>'
       : '<button type="button" class="qpf-btn ghost" data-covadd>+ Add print title</button>') + '</div>';
+    // v1.0.57: one row per print title, towns as pills
+    var lineBy = {}, holders = {}; lines.forEach(function (L) { lineBy[L.key] = L; holders[L.key] = list.filter(function (t) { return covHas(C, t.id, L.key); }).length; });
+    var pillOf = function (L, tid) { return '<span class="qpr-tpill qpr-lpill' + (holders[L.key] > 1 ? ' shr' : '') + '" title="' + esc(fmt(L.act)) + ' post-hygiene' + (L.r ? ' · ' + L.r + (L.r === 1 ? ' route' : ' routes') : '') + '">' + esc((L.t || 'No town') + ' ' + L.zip) +
+      (tid ? '<button type="button" class="x" data-covrm="' + esc(tid + '|' + L.key) + '" aria-label="Take ' + esc(L.t) + ' off">×</button>' : '') + '</span>'; };
+    var actOf = {}; list.forEach(function (t) { actOf[t.id] = G ? covTotals(G, C.map[t.id]).act : 0; });   // largest avails first (Jeff, 22 Dec)
+    var ord = list.slice().sort(function (a, b) { return actOf[b.id] - actOf[a.id] || a.name.localeCompare(b.name); });
+    var trows = ord.map(function (t) {
+      var keys = (C.map[t.id] || []).filter(function (k) { return lineBy[k]; }).sort(function (a, b) { return (lineBy[a].t + lineBy[a].zip).localeCompare(lineBy[b].t + lineBy[b].zip); });
+      var tt = G ? covTotals(G, C.map[t.id]) : { act: 0, zips: 0 }, ch = t.isNew || (C.map[t.id] || []).slice().sort().join(',') !== ((t.saved && t.saved.coverage) || []).slice().sort().join(',');
+      var gone = (C.map[t.id] || []).filter(function (k) { return !lineBy[k]; });
+      var nameCell = S.tEdit === t.id
+        ? '<input class="qpr-in qpr-fin qpr-covren" id="qpr-tename" value="' + esc(t.name) + '"><span class="qpr-covrenact"><button type="button" class="qpf-btn" data-covren-save="' + esc(t.id) + '">Save</button><a class="qpr-lk" data-te-cx>Cancel</a></span>'
+        : '<button type="button" class="qpr-tname" data-covt="' + esc(t.id) + '"><b>' + esc(t.name) + '</b><i class="car"></i></button>' + (G && gone.length ? '<div class="qpr-bad qpr-gone" title="' + esc(gone.map(function (k) { return k.replace('|', ' '); }).join(', ')) + '">' + gone.length + ' saved ' + (gone.length === 1 ? 'zip' : 'zips') + ' not in this footprint</div>' : '');
+      return { tdc: ['qpr-tcell', '', '', 'qpr-asgc' + (ch ? ' ch' : '')], cells: [nameCell, String(tt.zips), '<b>' + fmt(tt.act) + '</b>',
+        '<div class="qpr-pills">' + keys.map(function (k) { return pillOf(lineBy[k], t.id); }).join('') + (G ? '<button type="button" class="qpr-addl" data-covaddl="' + esc(t.id) + '">+ Add</button>' : '') + '</div>'] };
+    });
+    var free = lines.filter(function (L) { return !holders[L.key]; });
+    if (G && free.length) trows.push({ cls: 'qpr-freer', tdc: ['qpr-tcell', '', '', 'qpr-asgc'], cells: ['<span class="m">In no print title</span>', String(free.length), '<b>' + fmt(free.reduce(function (a, L) { return a + L.act; }, 0)) + '</b>',
+      '<div class="qpr-pills">' + free.map(function (L) { return '<button type="button" class="qpr-tpill qpr-lpill none" data-covasg="' + esc(L.key) + '">' + esc((L.t || 'No town') + ' ' + L.zip) + '</button>'; }).join('') + '</div>'] });
+    var tiC = (P.profile && P.profile.titleIntel) || {};
+    var chart = G && list.length ? covChart(ord.map(function (t) { return { name: t.name, v: actOf[t.id], c: circNum((tiC[t.id] || {}).circulation) }; })) : '';
+    var addT = '<div class="qpr-covaddt">' + (S.covAdd ? '<input class="qpr-in qpr-covren" id="qpr-covnew" placeholder="Print title name"><span class="qpr-covrenact"><button type="button" class="qpf-btn" data-covadd-go>Add</button><a class="qpr-lk" data-covadd-cx>Cancel</a></span>'
+      : '<button type="button" class="qpf-btn ghost" data-covadd>+ Add print title</button>') + '</div>';
     h += '<div class="qpr-scc op' + (dirty ? ' dirty' : '') + '"><div class="qpr-covh"><span class="qpr-covht">Print coverage</span><span class="qpf-lab">Which footprint zips each of ' + esc(P.name) + '’s print magazines covers today. A zip can be in several (amber); settle those by routes later.</span>' +
       (G && P.website ? '<span class="sp"></span><button type="button" class="qpf-btn ghost" data-covmine' + (S.covMine ? ' disabled' : '') + '>' + (S.covMine ? esc(S.covMine) : 'Assign from the website') + '</button>' : '') +   // v1.0.55
       '</div>' +
-      '<div class="qpr-nlchips">' + chips + '</div>' +
+
       (shared ? '<div class="qpr-scvbar"><span class="qpr-shnote"><i></i>' + shared + (shared === 1 ? ' line is' : ' lines are') + ' covered by more than one print title.</span></div>' : '') +
-      (G ? ixStatic([{ label: 'Town', w: 190 }, { label: 'Zip · routes', w: 130 }, { label: 'Post-hygiene', w: 120, num: true }, { label: 'Print titles', w: 560 }], rows, 'qpr-covix') +
+      chart + (G ? ixStatic([{ label: 'Print title' }, { label: 'Zips', num: true }, { label: 'Post-hygiene', num: true }, { label: 'Towns (town and zip)' }], trows, 'qpr-covix') + addT +
       '<div class="qpr-scnone">' + (none ? '<b>' + none + '</b> ' + (none === 1 ? 'line is' : 'lines are') + ' in no print title. ' : 'Every line is in a print title. ') + 'Footprint total ' + fmt(G.actual) + ' post-hygiene.</div>'
-        : '<div class="qpr-scnone">Choose a footprint (Footprint tab) to tick which zips each print title covers.</div>') + '</div>' +
+        : ixStatic([{ label: 'Print title' }], list.map(function (t) { return { cells: ['<b>' + esc(t.name) + '</b>'] }; }), 'qpr-covix') + addT + '<div class="qpr-scnone">Choose a footprint (Footprint tab) to tick which zips each print title covers.</div>') + '</div>' +
       (dirty && window.IxSaveRail ? window.IxSaveRail.html({ key: 'cov', attr: 'data-crail', note: 'Save keeps the print titles and the zips each covers.',   // v1.0.39: the gold rail, only while changed
         cancel: { label: 'Cancel changes', act: 'cancel' }, save: { label: 'Save coverage', act: 'save' } }) : '');
     return h;
   }
+  function circNum(v) {                                                                               // v1.0.59: "32,000", "32K", "about 12,500 copies" -> number, or null
+    var m = String(v == null ? '' : v).replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*([kK])?/); if (!m) return null; var n = parseFloat(m[1]) * (m[2] ? 1000 : 1); return n > 0 ? Math.round(n) : null; }
+  function covWrap(name, max) {                                                                      // v1.0.58: two centred lines, … past that
+    var w = String(name).split(/\s+/), l1 = '', l2 = '', i = 0;
+    while (i < w.length && (l1 + (l1 ? ' ' : '') + w[i]).length <= max) { l1 += (l1 ? ' ' : '') + w[i]; i++; }
+    if (!l1) { l1 = w[0].slice(0, max - 1) + '…'; i = 1; }
+    while (i < w.length && (l2 + (l2 ? ' ' : '') + w[i]).length <= max) { l2 += (l2 ? ' ' : '') + w[i]; i++; }
+    if (i < w.length) l2 = (l2 ? l2 : w[i]).slice(0, max - 1).replace(/\s+$/, '') + '…';
+    return [l1, l2];
+  }
+  function covChart(bars) {                                                                          // v1.0.60: titles down the left, bars across
+    var refs = [5000, 8000, 10000], max = Math.max.apply(null, bars.map(function (b) { return Math.max(b.v, b.c || 0); }).concat([11000])) * 1.1;
+    var labW = 240, padR = 56, W = 1040, plotW = W - labW - padR, top = 34, rowH = 40, bh = 14, H = top + rowH * bars.length + 24;
+    var x = function (v) { return labW + v / max * plotW; };
+    var k = function (v) { return v >= 1000 ? (Math.round(v / 100) / 10).toString().replace(/\.0$/, '') + 'K' : String(v); };
+    var step = max > 60000 ? 20000 : max > 30000 ? 10000 : 5000, g = '', bot = top + rowH * bars.length;
+    for (var tv = 0; tv <= max; tv += step) { if (refs.indexOf(tv) < 0) g += '<line x1="' + x(tv) + '" x2="' + x(tv) + '" y1="' + top + '" y2="' + bot + '" class="gl"/>'; g += '<text x="' + x(tv) + '" y="' + (bot + 16) + '" class="xa">' + k(tv) + '</text>'; }
+    bars.forEach(function (b, i) { if (i % 2) g += '<rect x="0" y="' + (top + i * rowH) + '" width="' + W + '" height="' + rowH + '" class="zb"/>'; });
+    refs.forEach(function (v) { g += '<line x1="' + x(v) + '" x2="' + x(v) + '" y1="' + (top - 8) + '" y2="' + bot + '" class="rl r' + v + '"/><text x="' + x(v) + '" y="' + (top - 14) + '" class="rlt">' + k(v) + '</text>'; });
+    bars.forEach(function (b, i) {
+      var y0 = top + i * rowH + (rowH - bh * 2 - 3) / 2, yc = y0, ye = y0 + bh + 3, L = covWrap(b.name, 30);
+      g += '<text x="' + (labW - 12) + '" y="' + (top + i * rowH + rowH / 2 + (L[1] ? -2 : 4)) + '" class="yl"><tspan x="' + (labW - 12) + '">' + esc(L[0]) + '</tspan>' + (L[1] ? '<tspan x="' + (labW - 12) + '" dy="13">' + esc(L[1]) + '</tspan>' : '') + '<title>' + esc(b.name) + '</title></text>';
+      if (b.c) g += '<rect x="' + labW + '" y="' + yc + '" width="' + (x(b.c) - labW) + '" height="' + bh + '" class="bar bc"><title>' + esc(b.name) + ' print circulation: ' + fmt(b.c) + '</title></rect><text x="' + (x(b.c) + 6) + '" y="' + (yc + bh - 3) + '" class="bv">' + k(b.c) + '</text>';
+      else g += '<text x="' + (labW + 6) + '" y="' + (yc + bh - 3) + '" class="bn">circ. unknown</text>';
+      g += '<rect x="' + labW + '" y="' + ye + '" width="' + Math.max(0, x(b.v) - labW) + '" height="' + bh + '" class="bar be"><title>' + esc(b.name) + ' post-hygiene emails: ' + fmt(b.v) + '</title></rect><text x="' + (x(b.v) + 6) + '" y="' + (ye + bh - 3) + '" class="bv">' + (b.v >= 1000 ? k(b.v) : fmt(b.v)) + '</text>';
+    });
+    g += '<line x1="' + labW + '" x2="' + labW + '" y1="' + top + '" y2="' + bot + '" class="ax"/>';
+    return '<div class="qpr-covchart"><div class="qpr-covcht">Print circulation vs email avails per print title<span class="lg"><i class="sw bc"></i>Print circulation<i class="sw be"></i>Post-hygiene email avails</span><span>Largest email avails first · dashed lines at 5K, 8K and 10K</span></div>' +
+      '<svg viewBox="0 0 ' + W + ' ' + H + '" style="max-width:' + W + 'px" role="img" aria-label="Print circulation and email avails per print title">' + g + '</svg></div>';
+  }
   function openCovMenu(btn, kind) {                                                                   // kind 'asg' (a line) or 't' (a title)
     var box = btn.closest('td') || btn.closest('.qpr-nlchip'), old = box.querySelector('.qpr-nlmenu'); closeNlMenus(); if (old) return;
     var P = pubById(S.openPub); if (!P) return; var C = covWork(P), m = document.createElement('div');
-    if (kind === 'asg') {
+    if (kind === 'addl') {                                                                             // v1.0.57: tick lines for one title
+      var at = btn.getAttribute('data-covaddl'), G0 = fpGroup(P), ls = G0 ? scenLines(G0) : [], who = function (k) { return covList(P).filter(function (x) { return x.id !== at && covHas(C, x.id, k); }).map(function (x) { return x.name; }); };
+      ls.sort(function (a, b) { var wa = who(a.key).length ? 1 : 0, wb = who(b.key).length ? 1 : 0; return wa - wb || (a.t + a.zip).localeCompare(b.t + b.zip); });
+      m.className = 'qpr-menu qpr-nlmenu qpr-asgmenu qpr-addmenu'; m.setAttribute('data-tid', at);
+      m.innerHTML = '<div class="qpr-nlmh">Towns for ' + esc((covList(P).filter(function (x) { return x.id === at; })[0] || {}).name || '') + '</div>' + ls.map(function (L) { var on = covHas(C, at, L.key), w = who(L.key);
+        return '<button type="button" class="qpr-asgt' + (on ? ' on' : '') + '" data-covpick="' + esc(L.key) + '"><i></i>' + esc((L.t || 'No town') + ' ' + L.zip) + (w.length ? ' <span class="m">· ' + esc(w.join(', ')) + '</span>' : '') + '</button>'; }).join('');
+    } else if (kind === 'asg') {
       var key = btn.getAttribute('data-covasg'); m.className = 'qpr-menu qpr-nlmenu qpr-asgmenu'; m.setAttribute('data-key', key);
       m.innerHTML = '<div class="qpr-nlmh">Covered by</div>' + covList(P).map(function (t) { var on = covHas(C, t.id, key);
         return '<button type="button" class="qpr-asgt' + (on ? ' on' : '') + '" data-covtick="' + esc(t.id) + '"><i></i>' + esc(t.name) + '</button>'; }).join('') +
@@ -2513,6 +2602,10 @@
   function covClick(t) {
     var P = pubById(S.openPub); if (!P) return false;
     if (t.closest('[data-covmine]')) { if (!S.covMine) mineRun(P, { cov: true }); return true; }      // v1.0.55
+    var cad = t.closest('[data-covaddl]'); if (cad) { openCovMenu(cad, 'addl'); return true; }          // v1.0.57
+    var cpk = t.closest('[data-covpick]'); if (cpk) { var tidp = cpk.closest('.qpr-nlmenu').getAttribute('data-tid'); covToggle(covWork(P), tidp, cpk.getAttribute('data-covpick')); paintView();
+      var nb2 = S.el.querySelector('[data-covaddl="' + tidp.replace(/"/g, '\\"') + '"]'); if (nb2) openCovMenu(nb2, 'addl'); return true; }
+    var crm = t.closest('[data-covrm]'); if (crm) { var q = crm.getAttribute('data-covrm'), ix = q.indexOf('|'); covToggle(covWork(P), q.slice(0, ix), q.slice(ix + 1)); paintView(); return true; }
     var ca = t.closest('[data-covasg]'); if (ca) { openCovMenu(ca, 'asg'); return true; }
     var ct = t.closest('[data-covt]'); if (ct) { openCovMenu(ct, 't'); return true; }
     var tk = t.closest('[data-covtick]'); if (tk) {

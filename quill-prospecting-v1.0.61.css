@@ -1,5 +1,5 @@
-/* quill-prospecting-v1.0.56.css
-   v1.0.56 (22 Dec 2026): house tables on Overview Print titles and Print coverage; Assign from the website (js v1.0.55).
+/* quill-prospecting-v1.0.61.css
+   v1.0.61 (22 Dec 2026): chart transposed, titles down the left (js v1.0.60).
    v1.0.48 (22 Dec 2026): Create publisher record card (js v1.0.46).
    v1.0.47 (20 Dec 2026): Content tab rebuilt (js v1.0.45): print issue facts table, weekly and biweekly side by side.
    v1.0.46 (20 Dec 2026): Content tab (issue reads per print title, month grid, title assumptions); assigned plan number.
@@ -881,3 +881,72 @@
 .qpr .qpr-covh .sp{flex:0 0 auto}
 .qpr .qpr-nlct.qpr-bad{color:#B3261E}
 .qpr .qpr-ovix .ix-table th:nth-child(4),.qpr .qpr-ovix .ix-table td:nth-child(4){padding-left:28px}
+/* v1.0.57 (js v1.0.56): TABLES FIT THEIR CONTENT. No column wider than its widest value or header; no header cut;
+   number headers and values right-aligned together. The table is as wide as its columns, never stretched to the card. */
+.qpr .qpr-ixs .ix-table-box{display:inline-block;max-width:100%}
+.qpr .qpr-ixs table.ix-table{width:auto!important;min-width:0!important;table-layout:auto!important}
+.qpr .qpr-ixs .ix-table th.ixtb-h{white-space:nowrap!important;overflow:visible!important;text-overflow:clip!important;padding:0 16px!important}
+.qpr .qpr-ixs .ix-table td.ixtb-c{padding:0 16px!important}
+.qpr .qpr-ixs .ix-table th.ixtb-num,.qpr .qpr-ixs .ix-table td.ixtb-num{text-align:right!important;font-variant-numeric:tabular-nums}
+.qpr .qpr-ixs .ix-table td.ixtb-num:not(:last-child),.qpr .qpr-ixs .ix-table th.ixtb-num:not(:last-child){padding-right:28px!important}
+.qpr .qpr-fpix .ix-table td.ixtb-c{white-space:nowrap}
+.qpr .qpr-covix .ix-table-box{display:block}
+.qpr .qpr-covix .ix-table td.qpr-asgc{min-width:360px}
+.qpr .qpr-ovix .ix-table td:nth-child(4){max-width:520px}
+.qpr .qpr-fptbl{border:0;background:transparent}
+.qpr table.qpr-sct.qpr-sclist:not(.qpr-astbl){min-width:0!important;width:auto}
+.qpr table.qpr-sct th{white-space:nowrap;overflow:visible;text-overflow:clip}
+.qpr table.qpr-sct th.n,.qpr table.qpr-sct td.n{text-align:right}
+/* v1.0.58 (js v1.0.57): Print coverage, one row per print title, town-and-zip pills */
+.qpr .qpr-covix .ix-table td.qpr-tcell{white-space:nowrap;vertical-align:top;padding-top:10px!important;padding-bottom:10px!important}
+.qpr .qpr-covix .ix-table td.ixtb-num{vertical-align:top;padding-top:10px!important}
+.qpr .qpr-covix .ix-table td.qpr-asgc{white-space:normal;min-width:520px;padding-top:6px!important;padding-bottom:6px!important}
+.qpr .qpr-tname{display:inline-flex;align-items:center;gap:8px;padding:0;border:0;background:transparent;cursor:pointer;font:inherit;color:inherit}
+.qpr .qpr-tname .car{width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin-top:-3px;opacity:.6}
+.qpr .qpr-gone{font-size:12px;margin-top:2px}
+.qpr .qpr-pills{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.qpr .qpr-lpill{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.qpr .qpr-lpill.shr{background:#F6E7C6}
+.qpr .qpr-lpill .x{border:0;background:transparent;padding:0 0 0 2px;cursor:pointer;font-size:14px;line-height:1;color:var(--ps-muted)}
+.qpr .qpr-lpill .x:hover{color:#B3261E}
+.qpr button.qpr-lpill.none{border:1px dashed var(--ps-rule);background:transparent;cursor:pointer}
+.qpr .qpr-addl{border:1px dashed var(--ps-rule);background:transparent;border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer;color:var(--ps-blue,#2B4BD6)}
+.qpr .qpr-covix tr.qpr-freer td{background:#FBFAF6}
+.qpr .qpr-covaddt{padding:12px 16px}
+.qpr .qpr-addmenu{max-height:none;width:360px}
+/* v1.0.58: avails bar chart over Print coverage */
+.qpr .qpr-covchart{padding:16px 16px 4px;border-bottom:1px solid var(--ps-rule);background:#fff}
+.qpr .qpr-covcht{font:600 11px var(--ps-caps);letter-spacing:1px;text-transform:uppercase;color:var(--ps-muted);margin-bottom:6px}
+.qpr .qpr-covcht span{margin-left:12px;text-transform:none;letter-spacing:0;font:12px var(--ps-sans)}
+.qpr .qpr-covchart svg{display:block;width:100%;height:auto;font-family:var(--ps-sans)}
+.qpr .qpr-covchart .gl{stroke:#EEE9DF;stroke-width:1}
+.qpr .qpr-covchart .ax{stroke:#B9B2A3;stroke-width:1}
+.qpr .qpr-covchart .ya{font-size:11px;fill:#8A8476;text-anchor:end}
+.qpr .qpr-covchart .bar.b0{fill:#C9C2B3}
+.qpr .qpr-covchart .bar.b5{fill:#9DB4D8}
+.qpr .qpr-covchart .bar.b8{fill:#5F86C4}
+.qpr .qpr-covchart .bar.b10{fill:#2B4B8C}
+.qpr .qpr-covchart .bv{font-size:11px;font-weight:600;fill:#2A2722;text-anchor:middle}
+.qpr .qpr-covchart .xl{font-size:11px;fill:#3D3A33;text-anchor:middle}
+.qpr .qpr-covchart .rl{stroke-width:1.2;stroke-dasharray:5 4}
+.qpr .qpr-covchart .rl.r5000{stroke:#C77B30}
+.qpr .qpr-covchart .rl.r8000{stroke:#B3261E}
+.qpr .qpr-covchart .rl.r10000{stroke:#2E8B57}
+.qpr .qpr-covchart .rlt{font-size:11px;font-weight:600;fill:#3D3A33}
+.qpr .qpr-covchart svg + svg{margin-top:14px}
+.qpr .qpr-covchart .bv,.qpr .qpr-covchart .rlt{paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round}
+/* v1.0.60 (js v1.0.59): side-by-side bars, print circulation vs email avails */
+.qpr .qpr-covchart .bar.bc{fill:#C9C2B3}
+.qpr .qpr-covchart .bar.be{fill:#2B4B8C}
+.qpr .qpr-covchart .bn{font-size:9px;fill:#8A8476;text-anchor:middle}
+.qpr .qpr-covcht .lg{display:inline-flex;align-items:center;gap:6px;color:var(--ps-ink)}
+.qpr .qpr-covcht .sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-left:8px}
+.qpr .qpr-covcht .sw.bc{background:#C9C2B3}
+.qpr .qpr-covcht .sw.be{background:#2B4B8C}
+/* v1.0.61 (js v1.0.60): the chart transposed, titles down the left */
+.qpr .qpr-covchart .yl{font-size:12px;fill:#2A2722;text-anchor:end}
+.qpr .qpr-covchart .xa{font-size:11px;fill:#8A8476;text-anchor:middle}
+.qpr .qpr-covchart .rlt{text-anchor:middle}
+.qpr .qpr-covchart .bv{text-anchor:start}
+.qpr .qpr-covchart .bn{font-size:10px;text-anchor:start;font-style:italic}
+.qpr .qpr-covchart .zb{fill:#FAF8F3}
