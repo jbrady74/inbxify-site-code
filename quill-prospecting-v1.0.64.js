@@ -1,4 +1,12 @@
-// quill-prospecting-v1.0.62.js
+// quill-prospecting-v1.0.64.js
+// v1.0.64 (23 Dec 2026): PROSPECTS TABLE COUNTS THE FOOTPRINT. Jeff, 23 Dec: "Change the source from Scenario to the
+//   Footprint or whatever is above a Scenario. Change its name to 'Available Emails (Post)'". The column is now the
+//   footprint group's post-hygiene emails (all its lines), and "Before hygiene" the same footprint before the cut.
+//   No footprint: "—". (The prospect page's own header still shows the assigned plan.)
+// v1.0.63 (23 Dec 2026): EMAILS IN PLAN FROM PRINT COVERAGE. Jeff, 23 Dec: "why is Emails in Plan showing 0 for renna,
+//   when we have Print Title assignments". The plan only counted print titles linked to scenarios, or a scenario's
+//   towns; Renna has neither. Now, when neither exists, the plan is the print titles' saved coverage: every footprint
+//   line ticked to at least one print title, a shared line counted once. The tooltip says "from print coverage".
 // v1.0.62 (23 Dec 2026): ATTACHMENTS ON THE NOTE. Jeff, 23 Dec (voice): "on the note, I want to be able to either add
 //   an attachment or paste something in for saving" (R2 storage chosen; needs ix-prospect v1.0.24 with FILES bound and
 //   schema v1.0.13). The Notes tab gains Attachments under the note: drop a file, choose one (any type, up to 25 MB),
@@ -612,7 +620,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.62.js', VERSION = '1.0.62';
+  var FILE = 'quill-prospecting-v1.0.64.js', VERSION = '1.0.64';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -1136,7 +1144,7 @@
       var G = fpGroup(P), pl = planFor(P), nsc = P.footprintId ? S.scens.filter(function (x) { return x.groupId === P.footprintId; }).length : 0;
       var rc = pubRecord(P);
       return { id: P.id, name: P.name, rec: !!rc, recT: rc ? 'Publisher record: ' + rc.name + ' (' + rc.how + ')' : (S.cmsPubs ? 'No publisher record' : 'No publisher record made in Quill (the PUBLISHERS list could not be read)'), fp: G ? G.name : (P.footprintId ? 'group deleted' : 'Not chosen'), titles: P.titles.length, scen: nsc,
-        plan: pl ? pl.act : null, planFrom: pl ? pl.from : (G ? 'No towns assigned to newsletters yet' : ''), pre: pl ? pl.pre : null, preA: pl ? pl.a : null };
+        plan: G ? G.actual : null, planFrom: G ? 'footprint ' + G.name : '', pre: G ? G.pre : null, preA: G ? G.avails : null };   // v1.0.64: the footprint, not a scenario
     });
     if (S.ptab) { try { S.ptab.destroy(); } catch (e) {} }
     S.ptab = window.IxTable.create(host, {
@@ -1147,8 +1155,8 @@
         { key: 'fp', label: 'Footprint', w: 240, type: 'text', html: function (r) { return r.fp === 'Not chosen' ? 'Not chosen · <a class="qpr-lk" data-fbgo="' + esc(r.id) + '">Build</a>' : esc(r.fp); } },
         { key: 'titles', label: 'Print titles', w: 120, type: 'number', text: function (r) { return r.titles ? String(r.titles) : '—'; } },
         { key: 'scen', label: 'Scenarios', w: 110, type: 'number', text: function (r) { return r.scen ? String(r.scen) : '—'; } },
-        { key: 'plan', label: 'Emails in plan', w: 150, type: 'number', text: function (r) { return r.plan != null ? fmt(r.plan) : '—'; }, title: function (r) { return r.plan != null ? 'Post-hygiene emails in the towns assigned to newsletters · from ' + r.planFrom : r.planFrom; } },
-        { key: 'pre', label: 'Before hygiene', w: 150, type: 'number', text: function (r) { return r.plan != null ? String(preV(r.preA, r.pre)).replace(/<[^>]+>/g, '') : '—'; }, title: function () { return 'The same towns before the hygiene cut'; } },
+        { key: 'plan', label: 'Available Emails (Post)', w: 190, type: 'number', text: function (r) { return r.plan != null ? fmt(r.plan) : '—'; }, title: function (r) { return r.plan != null ? 'Post-hygiene emails in the ' + r.planFrom : 'No footprint yet'; } },
+        { key: 'pre', label: 'Before hygiene', w: 150, type: 'number', text: function (r) { return r.plan != null ? String(preV(r.preA, r.pre)).replace(/<[^>]+>/g, '') : '—'; }, title: function () { return 'The same footprint before the hygiene cut'; } },
         { key: 'more', label: '', w: 48, fixed: true, type: 'action', html: function (r) { return '<button type="button" class="qpr-mbtn" data-menu="' + esc(r.id) + '" aria-label="More for this prospect">⋯</button>'; } },
         { key: 'go', label: '', w: 40, fixed: true, type: 'action', html: function (r) { return '<span class="qpr-go" aria-hidden="true">›</span>'; } }
       ],
@@ -1678,7 +1686,9 @@
     var lines = scenLines(G), best = null;
     S.scens.filter(function (x) { return x.groupId === G.id; }).forEach(function (sc, i) { var t = scenTotals(lines, sc.data), a = 0, act = 0;
       Object.keys(t.by).forEach(function (k) { a += t.by[k].a; act += t.by[k].act; }); if (act && (!best || act > best.act)) best = { a: a, act: act, pre: G.pre, from: 'Scenario ' + scLetter(i) + ' · ' + sc.name }; });
-    return best;
+    if (best) return best;
+    var keys = {}; P.titles.forEach(function (T) { (T.coverage || []).forEach(function (k) { keys[k] = 1; }); });   // v1.0.63: print coverage
+    var ct = covTotals(G, Object.keys(keys)); return ct.n ? { a: ct.a, act: ct.act, pre: G.pre, from: 'print coverage (' + P.titles.filter(function (T) { return (T.coverage || []).length; }).length + ' print titles)' } : null;
   }
   // ── v1.0.45: Content — print issue facts, then weekly and biweekly side by side ──
   var AD_SIZES = [['full', 'Full'], ['half', 'Half'], ['third', 'Third'], ['quarter', 'Quarter'], ['eighth', 'Eighth'], ['strip', 'Strip'], ['smaller', 'Other']];   // HC-P-QPR4-2: the Allocator's sizes (ix-print-parse AD_SIZES) + Other
