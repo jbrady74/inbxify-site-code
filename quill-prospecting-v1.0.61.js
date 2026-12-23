@@ -1,4 +1,6 @@
-// quill-prospecting-v1.0.60.js
+// quill-prospecting-v1.0.61.js
+// v1.0.61 (22 Dec 2026): Jeff, 22 Dec: "Remove the print titles on this tile". The Publisher tile on Overview no longer
+//   lists the print titles the website gave (the Print titles card below it and the Print titles tab show them).
 // v1.0.60 (22 Dec 2026): THE CHART IS TRANSPOSED. Jeff, 22 Dec: "MAYBE THE BETTER WAY IS TO TRANSPOSE IT SO IT CAN
 //   SCROLL UP AND DOWN INFINITELY". Print titles now run down the left, one row each (largest email avails first),
 //   with two horizontal bars side by side: print circulation (grey, "circ. unknown" when blank) and post-hygiene email
@@ -602,7 +604,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.60.js', VERSION = '1.0.60';
+  var FILE = 'quill-prospecting-v1.0.61.js', VERSION = '1.0.61';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -1355,7 +1357,6 @@
       row('People', cur.contacts.map(function (c, i) { var nw = W && !bc[String(c.name || c.email).toLowerCase()];
         return '<span class="qpr-pperson' + (nw ? ' set' : '') + '">' + esc(c.name || '') + (c.role ? ' <span class="m">' + esc(c.role) + '</span>' : '') + (c.email ? ' · ' + esc(c.email) : '') + (c.phone ? ' · ' + esc(c.phone) : '') +
           (ed || nw ? ' <a class="qpr-lk red" data-pcx="' + i + '" title="Take this person off">×</a>' : '') + '</span>'; }).join('')) +
-      row('Print titles', (pf.titles || []).map(function (t) { return '<b>' + esc(t.name) + '</b>' + (t.frequency ? ' <span class="m">' + esc(t.frequency) + '</span>' : '') + ((t.towns || []).length ? ' · ' + esc(t.towns.join(', ')) : ''); }).join('<br>')) +
       row('Back issues', (pf.backIssues || []).map(function (b) { return (b.title ? esc(b.title) + ': ' : '') + link(b.url, siteLabel(b.url) + (b.kind === 'pdf' ? ' (PDF)' : '')); }).join('<br>')) +
       '</div>';
     var tk = W ? Object.keys(W.ti) : [];
