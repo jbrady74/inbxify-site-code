@@ -1,4 +1,12 @@
-// quill-prospecting-v1.0.65.js
+// quill-prospecting-v1.0.66.js
+// v1.0.66 (23 Dec 2026): ADD-ON ROUTES STAND ON THEIR OWN; NO MORE RED OVALS. Jeff, 23 Dec (voice), on attaching the
+//   Wyckoff breakout to Bergen Neighbors (all 5 of its zips are outside the main footprint): "Let add-on routes stand on
+//   their own." A route whose zip is not in the main footprint is now tickable as its own place: it counts in a
+//   newsletter only when ticked, never as "Not placed", and replaces nothing. Routes in a main-footprint zip still
+//   replace that zip's whole-zip line in the newsletter they are ticked into (v1.0.65). The Add-on footprints card says
+//   "outside the main footprint · count on their own" in plain ink, and its headers read In main footprint and Remove.
+//   And: "fix that red oval thing with the remove… a design that's overriding it". The class "red" on Quill's red links
+//   and menu items collides with the site's own Webflow class "red" (a red pill). Prospecting now uses qpr-danger.
 // v1.0.65 (23 Dec 2026): ADD-ON FOOTPRINTS (needs ix-prospect v1.0.25 and schema v1.0.14). Jeff's rulings via Quill
 //   Controller C1, 23 Dec:
 //   1. A publisher has one main footprint plus any number of add-on footprints, each its own group from its own vendor
@@ -635,7 +643,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.65.js', VERSION = '1.0.65';
+  var FILE = 'quill-prospecting-v1.0.66.js', VERSION = '1.0.66';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -846,7 +854,7 @@
         '<td>' + esc(L.states.join(', ')) + '</td><td class="n qpr-b">' + fmt(L.zips) + '</td><td class="n">' + fmt(L.rows) + '</td><td class="n qpr-b">' + fmt(actualOf(L.total, L.pre)) + '</td><td class="n m">' + preV(L.total, L.pre) + '</td>' +
         '<td class="m">' + esc(L.file) + '</td><td>' + day(L.uploaded) + '</td>' +
         '<td class="qpr-mcell"><button type="button" class="qpr-mbtn" data-menu="' + esc(L.id) + '" aria-label="More for this list">⋯</button>' +   // v1.0.9
-          (S.menu === L.id ? '<div class="qpr-menu"><button type="button" data-use="' + esc(L.id) + '">Find zips in this list</button><button type="button" class="red" data-del-list="' + esc(L.id) + '">Delete list</button></div>' : '') +
+          (S.menu === L.id ? '<div class="qpr-menu"><button type="button" data-use="' + esc(L.id) + '">Find zips in this list</button><button type="button" class="qpr-danger" data-del-list="' + esc(L.id) + '">Delete list</button></div>' : '') +
         '</td><td class="chev"><i></i></td></tr>' +
         (op ? '<tr class="qpr-open"><td colspan="13"><div class="qpr-sub">' +
           '<div><h4>Columns matched on upload</h4>' + (L.map ? L.map.split(' · ').map(function (m) { return '<div>' + esc(m) + '</div>'; }).join('') : '<div class="m">Not recorded</div>') + '</div>' +
@@ -880,7 +888,7 @@
         '<td>' + esc(G.vendor + ' · ' + G.audience + ' · ' + day(G.listDate)) + '</td><td class="n">' + Object.keys(zips).length + '</td>' +
         '<td class="n">' + picks.filter(function (p) { return p.r; }).length + '</td><td class="n qpr-b">' + fmt(G.actual) + '</td><td class="n m">' + preV(G.avails, G.pre) + '</td>' +
         '<td>' + day(G.saved) + '</td><td class="qpr-mcell"><button type="button" class="qpr-mbtn" data-menu="' + esc(G.id) + '" aria-label="More for this group">⋯</button>' +
-          (S.menu === G.id ? '<div class="qpr-menu"><button type="button" data-rename="' + esc(G.id) + '">Rename group</button><button type="button" data-gnote="' + esc(G.id) + '">' + (G.note ? 'Edit note' : 'Add note') + '</button><button type="button" data-copy="' + esc(G.id) + '">Copy as text</button><button type="button" class="red" data-del-group="' + esc(G.id) + '">Delete group</button></div>' : '') +
+          (S.menu === G.id ? '<div class="qpr-menu"><button type="button" data-rename="' + esc(G.id) + '">Rename group</button><button type="button" data-gnote="' + esc(G.id) + '">' + (G.note ? 'Edit note' : 'Add note') + '</button><button type="button" data-copy="' + esc(G.id) + '">Copy as text</button><button type="button" class="qpr-danger" data-del-group="' + esc(G.id) + '">Delete group</button></div>' : '') +
         '</td><td class="chev"><i></i></td></tr>' +
         (op ? '<tr class="qpr-open"><td colspan="9">' + groupNoteBlock(G) + '<div class="qpr-gadd"><input data-gadd="' + esc(G.id) + '" value="' + esc(S.gq[G.id] || '') + '" placeholder="Add to this group: type a zip or town (07624, Demarest)" autocomplete="off"><span class="qpf-lab">Click a row below to add it.</span></div>' +
           '<div class="qpr-sugg" id="qpr-sugg"></div></td></tr>' +
@@ -1150,7 +1158,7 @@
   function pubMenu(P) {
     return '<div class="qpr-menu qpr-menufloat" id="qpr-pmenu"><button type="button" data-pedit="' + esc(P.id) + '">Edit name and website</button><button type="button" data-pnote="' + esc(P.id) + '">' + (P.notes ? 'Edit note' : 'Add note') + '</button>' +
       '<button type="button" data-mine="' + esc(P.id) + '">Fill from website</button>' + (pubRecord(P) ? '' : '<button type="button" data-pmake="' + esc(P.id) + '">Create publisher record</button>') +
-      '<button type="button" class="red" data-del-pub="' + esc(P.id) + '">Delete prospect</button></div>';
+      '<button type="button" class="qpr-danger" data-del-pub="' + esc(P.id) + '">Delete prospect</button></div>';
   }
   function mountProspects() {                                                                       // v1.0.49: the list as an IxTable
     var host = $('qpr-ptable'); if (!host) return;
@@ -1188,7 +1196,7 @@
     var sc = scenById(T.scenarioId); if (!sc) return { gone: 'scenario deleted' };
     var nl = (sc.data.newsletters || []).filter(function (n) { return n.id === T.newsletterId; })[0];
     var G = groupById(sc.groupId); if (!nl) return { sc: sc, gone: 'newsletter removed' }; if (!G) return { sc: sc, gone: 'footprint group deleted' };
-    var lines = scenLinesAll(G).filter(function (L) { return L.inMain !== false && asgHas(sc.data, L.key, nl.id); }), z = {}, a = 0, act = 0;   // v1.0.65
+    var lines = scenLinesAll(G).filter(function (L) { return asgHas(sc.data, L.key, nl.id); }), z = {}, a = 0, act = 0;   // v1.0.65
     lines.forEach(function (L) { z[L.zip] = 1; a += L.a; act += L.act; });
     var same = S.scens.filter(function (x) { return x.groupId === sc.groupId; }), idx = same.indexOf(sc);
     return { sc: sc, nl: nl, lines: lines, z: Object.keys(z).length, a: a, act: act, pre: G.pre, letter: scLetter(idx < 0 ? 0 : idx) };
@@ -1201,7 +1209,7 @@
       '<td class="qpr-gcell">' + (src.sc ? '<span class="qpr-from">From Scenario ' + (src.letter || '') + ' · ' + esc(src.sc.name) + '</span>' : '') + (src.gone ? ' <span class="qpr-bad">' + src.gone + '</span>' : '') + '</td>' +
       '<td class="n">' + (ok ? src.z : '') + '</td><td class="n qpr-b">' + (ok ? fmt(src.act) : '') + '</td><td class="n m">' + (ok ? preV(src.a, src.pre) : '') + '</td>' +
       '<td class="qpr-mcell"><button type="button" class="qpr-mbtn" data-menu="' + esc(T.id) + '" aria-label="More for this title">⋯</button>' +
-        (S.menu === T.id ? '<div class="qpr-menu"><button type="button" data-tren="' + esc(T.id) + '">Rename print title</button><button type="button" class="red" data-del-title="' + esc(T.id) + '">Remove print title</button></div>' : '') +
+        (S.menu === T.id ? '<div class="qpr-menu"><button type="button" data-tren="' + esc(T.id) + '">Rename print title</button><button type="button" class="qpr-danger" data-del-title="' + esc(T.id) + '">Remove print title</button></div>' : '') +
       '</td><td class="chev">' + (ok ? '<i></i>' : '') + '</td></tr>';
     if (tOp) r += src.lines.map(function (L) {
       return '<tr class="qpf-sub qpr-pk"><td>' + esc(L.t || 'No town') + '</td><td>' + esc(L.zip) + (L.r ? ' · ' + L.r + (L.r === 1 ? ' route' : ' routes') : '') + '</td><td></td><td class="n qpr-b">' + fmt(L.act) + '</td><td class="n m">' + preV(L.a, src.pre) + '</td><td></td><td></td></tr>';
@@ -1220,7 +1228,7 @@
             (staged ? '<a class="qpr-lk" data-tg-save="' + esc(T.id) + '">Save</a><a class="qpr-lk" data-tg-cx="' + esc(T.id) + '">Cancel</a>' : (gone ? '<span class="qpr-bad">group deleted</span>' : '')) + '</td>' +
           '<td class="n">' + (g ? g.z : '') + '</td><td class="n qpr-b">' + (g ? fmt(g.act) : '') + '</td><td class="n m">' + (g ? preV(g.a, g.pre) : '') + '</td>' +
           '<td class="qpr-mcell"><button type="button" class="qpr-mbtn" data-menu="' + esc(T.id) + '" aria-label="More for this title">⋯</button>' +
-            (S.menu === T.id ? '<div class="qpr-menu"><button type="button" data-tren="' + esc(T.id) + '">Rename print title</button>' + (g ? '<button type="button" data-gotogroup="' + esc(T.groupId) + '">Open its group</button>' : '') + '<button type="button" class="red" data-del-title="' + esc(T.id) + '">Remove print title</button></div>' : '') +
+            (S.menu === T.id ? '<div class="qpr-menu"><button type="button" data-tren="' + esc(T.id) + '">Rename print title</button>' + (g ? '<button type="button" data-gotogroup="' + esc(T.groupId) + '">Open its group</button>' : '') + '<button type="button" class="qpr-danger" data-del-title="' + esc(T.id) + '">Remove print title</button></div>' : '') +
           '</td><td class="chev">' + (g ? '<i></i>' : '') + '</td></tr>';
         if (tOp) {
           var G = groupById(T.groupId);
@@ -1248,7 +1256,7 @@
           '<button type="button" class="qpf-btn" data-pe-save="' + esc(P.id) + '">Save</button><a class="qpr-lk" data-pe-cx>Cancel</a></div>'
         : '<h2>' + esc(P.name) + '</h2>') +
       '<span class="qpr-mwrap"><button type="button" class="qpr-mbtn" data-menu="' + esc(P.id) + '" aria-label="More for this prospect">⋯</button>' +
-        (S.menu === P.id ? '<div class="qpr-menu"><button type="button" data-pedit="' + esc(P.id) + '">Edit name and website</button><button type="button" data-pnote="' + esc(P.id) + '">' + (P.notes ? 'Edit note' : 'Add note') + '</button><button type="button" data-mine="' + esc(P.id) + '">Fill from website</button>' + (pubRecord(P) ? '' : '<button type="button" data-pmake="' + esc(P.id) + '">Create publisher record</button>') + '<button type="button" class="red" data-del-pub="' + esc(P.id) + '">Delete prospect</button></div>' : '') +
+        (S.menu === P.id ? '<div class="qpr-menu"><button type="button" data-pedit="' + esc(P.id) + '">Edit name and website</button><button type="button" data-pnote="' + esc(P.id) + '">' + (P.notes ? 'Edit note' : 'Add note') + '</button><button type="button" data-mine="' + esc(P.id) + '">Fill from website</button>' + (pubRecord(P) ? '' : '<button type="button" data-pmake="' + esc(P.id) + '">Create publisher record</button>') + '<button type="button" class="qpr-danger" data-del-pub="' + esc(P.id) + '">Delete prospect</button></div>' : '') +
       '</span></div>';
     var facts = [];
     if (P.website) facts.push('<a class="qpr-site" href="' + esc(/^https?:/i.test(P.website) ? P.website : 'https://' + P.website) + '" target="_blank" rel="noopener">' + esc(siteLabel(P.website)) + '</a>');
@@ -1273,7 +1281,7 @@
     else if (!A.files.length) h += '<div class="m qpr-attnone">Nothing attached yet.</div>';
     else h += '<div class="qpr-attlist">' + A.files.map(function (f) {
       var meta = '<span class="m">' + (f.kind === 'text' ? 'pasted text · ' + fmt(f.size) + ' characters' : attSize(f.size)) + ' · ' + esc(day(f.at)) + (f.by ? ' · ' + esc(f.by) : '') + '</span>';
-      var rm = S.attRm === f.id ? '<span class="qpr-attrm">Remove? <a class="qpr-lk red" data-attrm-go="' + esc(f.id) + '">Yes</a> · <a class="qpr-lk" data-attrm-cx>Cancel</a></span>' : '<a class="qpr-lk red" data-attrm="' + esc(f.id) + '">Remove</a>';
+      var rm = S.attRm === f.id ? '<span class="qpr-attrm">Remove? <a class="qpr-lk qpr-danger" data-attrm-go="' + esc(f.id) + '">Yes</a> · <a class="qpr-lk" data-attrm-cx>Cancel</a></span>' : '<a class="qpr-lk qpr-danger" data-attrm="' + esc(f.id) + '">Remove</a>';
       if (f.kind === 'text') { var open = S.attOpen === f.id, long = (f.text || '').length > 400;
         return '<div class="qpr-attrow txt"><div class="qpr-attn"><b>' + esc(f.name) + '</b> ' + meta + rm + '</div><pre class="qpr-atttx' + (open || !long ? ' open' : '') + '">' + esc(open || !long ? f.text : f.text.slice(0, 400) + '…') + '</pre>' +
           (long ? '<a class="qpr-lk" data-attshow="' + esc(f.id) + '">' + (open ? 'Show less' : 'Show all') + '</a>' : '') + '</div>'; }
@@ -1451,7 +1459,7 @@
       row('Address', ed ? '<input class="qpr-in qpr-pfin qpr-pfaddr' + (W.address !== base.address ? ' set' : '') + '" data-pf="address" value="' + esc(cur.address) + '">' : esc(cur.address), W && cur.address !== base.address) +
       row('People', cur.contacts.map(function (c, i) { var nw = W && !bc[String(c.name || c.email).toLowerCase()];
         return '<span class="qpr-pperson' + (nw ? ' set' : '') + '">' + esc(c.name || '') + (c.role ? ' <span class="m">' + esc(c.role) + '</span>' : '') + (c.email ? ' · ' + esc(c.email) : '') + (c.phone ? ' · ' + esc(c.phone) : '') +
-          (ed || nw ? ' <a class="qpr-lk red" data-pcx="' + i + '" title="Take this person off">×</a>' : '') + '</span>'; }).join('')) +
+          (ed || nw ? ' <a class="qpr-lk qpr-danger" data-pcx="' + i + '" title="Take this person off">×</a>' : '') + '</span>'; }).join('')) +
       row('Back issues', (pf.backIssues || []).map(function (b) { return (b.title ? esc(b.title) + ': ' : '') + link(b.url, siteLabel(b.url) + (b.kind === 'pdf' ? ' (PDF)' : '')); }).join('<br>')) +
       '</div>';
     var tk = W ? Object.keys(W.ti) : [];
@@ -1739,7 +1747,7 @@
             '<td class="n">' + issueWeeks(r) + '</td>' +
             '<td class="n"><input class="qpr-in qpr-cnum' + (ch ? ' set' : '') + '" type="number" min="0" data-cart="' + esc(r.id) + '" value="' + esc(a) + '" placeholder="type"></td>' +
             '<td class="n" data-rd-row="' + esc(r.id) + '">' + (c.ads ? sumO(c.ads) : '—') + '</td><td class="n">' + (c.textAds ? sumO(c.textAds) : '—') + '</td><td class="n">' + (c.re ? c.re.listings : '—') + '</td><td class="n">' + (c.re ? c.re.agents : '—') + '</td><td class="n">' + (c.events != null ? c.events : '—') + '</td>' +
-            '<td class="qpr-cact"><a class="qpr-lk" data-rd-row="' + esc(r.id) + '">' + (op ? 'Hide' : 'Details') + '</a> <a class="qpr-lk red" data-rd-del="' + esc(r.id) + '">Delete</a></td></tr>';
+            '<td class="qpr-cact"><a class="qpr-lk" data-rd-row="' + esc(r.id) + '">' + (op ? 'Hide' : 'Details') + '</a> <a class="qpr-lk qpr-danger" data-rd-del="' + esc(r.id) + '">Delete</a></td></tr>';
           if (op) row += '<tr class="qpr-cdet"><td colspan="10">' +
             cntEdit(r) +
             (c.adList && c.adList.length ? '<span class="qpr-tav"><i>Advertisers</i>' + c.adList.length + ': ' + esc(c.adList.join(', ')) + '</span>' : '') +
@@ -1989,7 +1997,7 @@
         if (S.iedit === it.id) return intelForm(it, cats);
         var ch = savedIds[it.id] !== JSON.stringify(it);
         return '<div class="qpr-iitem' + (ch ? ' set' : '') + '"><div class="qpr-iihd">' + (it.cat ? '<span class="qpr-icatp">' + esc(it.cat) + '</span>' : '') + (it.src ? '<span class="m">' + esc(it.src) + '</span>' : '') + (it.at ? '<span class="m">' + esc(String(it.at).slice(0, 10)) + '</span>' : '') +
-          '<span class="qpr-iiact"><a class="qpr-lk" data-iedit="' + esc(it.id) + '">Edit</a><a class="qpr-lk red" data-idel="' + esc(it.id) + '">Delete</a></span></div><div class="qpr-iitx">' + esc(it.text) + '</div></div>';
+          '<span class="qpr-iiact"><a class="qpr-lk" data-iedit="' + esc(it.id) + '">Edit</a><a class="qpr-lk qpr-danger" data-idel="' + esc(it.id) + '">Delete</a></span></div><div class="qpr-iitx">' + esc(it.text) + '</div></div>';
       }).join('') : (S.iadd ? '' : '<div class="qpr-povs">Nothing yet. Add what you learn: prices they charge, circulation, who decides, what they think of digital.</div>')) + '</div>';
     return h + '<div class="qpr-railslot" id="qpr-irail">' + (dirty ? intelRail(P) : '') + '</div>';
   }
@@ -2285,7 +2293,6 @@
     var repl = {}, routed = {};                                                                       // v1.0.65: zips whose routes are placed, per newsletter
     lines.forEach(function (L) { if (L.ao && L.inMain) asg(data, L.key).forEach(function (x) { (repl[x] = repl[x] || {})[L.zip] = 1; routed[L.zip] = 1; }); });
     lines.forEach(function (L) {
-      if (L.ao && !L.inMain) return;
       var ids = asg(data, L.key).filter(function (x) { return out[x] && (L.ao || !(repl[x] && repl[x][L.zip])); });
       if (!ids.length) { if (!L.ao && !routed[L.zip]) { none.lines++; none.a += L.a; none.act += L.act; } return; }
       ids.forEach(function (x) { var o = out[x]; o.lines++; o.zips[L.zip] = 1; o.r += L.r; o.a += L.a; o.act += L.act; });
@@ -2336,7 +2343,7 @@
       '<span class="qpr-mwrap"><button type="button" class="qpr-mbtn" data-menu="' + esc(mk) + '" aria-label="More for this scenario">⋯</button>' +
         (S.menu === mk ? '<div class="qpr-menu">' + (isNew ? '' : '<button type="button" data-sc-ren="' + esc(k) + '">Rename scenario</button>') +
           '<button type="button" data-sc-dup="' + esc(k) + '">Duplicate scenario</button>' +
-          (isNew ? '' : '<button type="button" class="red" data-del-scen="' + esc(k) + '">Delete scenario</button>') + '</div>' : '') + '</span>' +
+          (isNew ? '' : '<button type="button" class="qpr-danger" data-del-scen="' + esc(k) + '">Delete scenario</button>') + '</div>' : '') + '</span>' +
       '<span class="qpr-scchev' + (open ? ' op' : '') + '"><i></i></span></div>';
     if (!open) return '<div class="qpr-scc' + (dirty ? ' dirty' : '') + '" id="qpr-scc-' + esc(k) + '">' + head + '</div>';
     var nls = D.newsletters, tnames = scTitleNames(G);                                                // v1.0.30
@@ -2354,9 +2361,9 @@
     var outHead = false;
     var body = lines.map(function (L) {
       var cur = D.assign[L.key] || '', was = saved.assign[L.key] || '';
-      if (L.ao && !L.inMain) { var hh = outHead ? '' : '<tr class="qpr-aoouth"><td colspan="' + (4 + nls.length) + '">Not in the main footprint · add-on routes only replace zips that are already there</td></tr>'; outHead = true;   // v1.0.65
-        return hh + '<tr class="qpr-aoout"><td>' + esc(L.t || 'No town') + ' <span class="qpr-aotag">' + esc(L.ao.name) + '</span></td><td>' + esc(L.zip) + (L.route ? ' · ' + esc(L.route) : '') + '</td><td class="n">' + fmt(L.act) + '</td>' + nls.map(function () { return '<td class="qpr-cell"></td>'; }).join('') + '<td></td></tr>'; }
-      if (L.ao) return '<tr class="qpr-aor' + (asg(D, L.key).length > 1 ? ' qpr-shr' : '') + '"><td><span class="qpr-aorl">↳ Route ' + esc(L.route || '—') + '</span> <span class="qpr-aotag">' + esc(L.ao.name) + '</span></td><td>' + esc(L.zip) + (L.route ? ' · ' + esc(L.route) : '') + '</td><td class="n">' + fmt(L.act) + '</td>' +
+      var hh = '';
+      if (L.ao && !L.inMain && !outHead) { hh = '<tr class="qpr-aoouth"><td colspan="' + (4 + nls.length) + '">Add-on routes outside the main footprint · each counts on its own when ticked</td></tr>'; outHead = true; }   // v1.0.66
+      if (L.ao) return hh + '<tr class="qpr-aor' + (asg(D, L.key).length > 1 ? ' qpr-shr' : '') + '"><td><span class="qpr-aorl">' + (L.inMain ? '↳ Route ' : esc(L.t || 'No town') + ' · route ') + esc(L.route || '—') + '</span> <span class="qpr-aotag">' + esc(L.ao.name) + '</span></td><td>' + esc(L.zip) + (L.route ? ' · ' + esc(L.route) : '') + '</td><td class="n">' + fmt(L.act) + '</td>' +
         nls.map(function (n) { var on = asgHas(D, L.key, n.id), wason = asgHas(saved, L.key, n.id), ch = on !== wason;
           return '<td class="qpr-cell' + (ch ? ' ch' : '') + '"><button type="button" class="qpr-tick' + (on ? ' on' : '') + '" data-sc="' + esc(k) + '" data-cell="' + esc(L.key) + '" data-to="' + esc(n.id) + '" aria-pressed="' + on + '" aria-label="' + esc(L.t + ' route ' + L.route + ' in ' + n.name) + '"></button></td>'; }).join('') + '<td></td></tr>';
       return '<tr' + (asg(D, L.key).length > 1 ? ' class="qpr-shr"' : '') + '><td class="qpr-b">' + esc(L.t || 'No town') + aoReplNote(L, lines, D, nls) + '</td><td>' + esc(L.zip) + (L.r ? ' · ' + L.r + (L.r === 1 ? ' route' : ' routes') : '') + '</td><td class="n qpr-b">' + fmt(L.act) + '</td>' +
@@ -2389,10 +2396,9 @@
     var chips = '<div class="qpr-nlchips">' + nls.map(function (n) { return nlChip(k, n, saved, T, G); }).join('') +
       '<div class="qpr-nlchip add"><button type="button" class="qpf-btn ghost" data-nl-add="' + esc(k) + '">+ Newsletter</button></div></div>';
     var body = lines.map(function (L) {
-      if (L.ao && !L.inMain) return '<tr class="qpr-aoout"><td>' + esc(L.t || 'No town') + ' <span class="qpr-aotag">' + esc(L.ao.name) + '</span></td><td>' + esc(L.zip) + (L.route ? ' · ' + esc(L.route) : '') + '</td><td class="n">' + fmt(L.act) + '</td><td class="m">Not in the main footprint</td></tr>';   // v1.0.65
       var ids = asg(D, L.key), was = asg(saved, L.key), ch = !!scenById(k) && ids.slice().sort().join(',') !== was.slice().sort().join(',');   // a new scenario is all new: no per-row gold
       var pills = ids.length ? ids.map(function (x) { return '<span class="qpr-tpill">' + esc((byId[x] || {}).name || 'Unnamed') + '</span>'; }).join('') : '<span class="qpr-tpill none">Not placed</span>';
-      return '<tr class="' + (L.ao ? 'qpr-aor' : '') + (ids.length > 1 ? ' qpr-shr' : '') + '"><td class="' + (L.ao ? '' : 'qpr-b') + '">' + (L.ao ? '<span class="qpr-aorl">↳ Route ' + esc(L.route || '—') + '</span> <span class="qpr-aotag">' + esc(L.ao.name) + '</span>' : esc(L.t || 'No town') + aoReplNote(L, lines, D, nls)) + '</td><td>' + esc(L.zip) + (L.ao ? (L.route ? ' · ' + esc(L.route) : '') : (L.r ? ' · ' + L.r + (L.r === 1 ? ' route' : ' routes') : '')) + '</td><td class="n' + (L.ao ? '' : ' qpr-b') + '">' + fmt(L.act) + '</td>' +
+      return '<tr class="' + (L.ao ? 'qpr-aor' : '') + (ids.length > 1 ? ' qpr-shr' : '') + '"><td class="' + (L.ao ? '' : 'qpr-b') + '">' + (L.ao ? '<span class="qpr-aorl">' + (L.inMain ? '↳ Route ' : esc(L.t || 'No town') + ' · route ') + esc(L.route || '—') + '</span> <span class="qpr-aotag">' + esc(L.ao.name) + '</span>' : esc(L.t || 'No town') + aoReplNote(L, lines, D, nls)) + '</td><td>' + esc(L.zip) + (L.ao ? (L.route ? ' · ' + esc(L.route) : '') : (L.r ? ' · ' + L.r + (L.r === 1 ? ' route' : ' routes') : '')) + '</td><td class="n' + (L.ao ? '' : ' qpr-b') + '">' + fmt(L.act) + '</td>' +
         '<td class="qpr-asgc' + (ch ? ' ch' : '') + '"><button type="button" class="qpr-asg" data-sc="' + esc(k) + '" data-asg="' + esc(L.key) + '" aria-label="Print titles for ' + esc(L.t) + '">' + pills + '<i class="car"></i></button></td></tr>';
     }).join('');
     return '<div class="qpr-scc op' + (dirty ? ' dirty' : '') + '" id="qpr-scc-' + esc(k) + '">' + head + vbar + chips +
@@ -2606,16 +2612,16 @@
     var avail = S.groups.filter(function (x) { return x.id !== G.id && (P.addOns || []).indexOf(x.id) < 0; });
     var rows = aos.map(function (A) {
       var z = {}, out = {}, rt = 0; (A.picks || []).forEach(function (p) { z[p.z] = 1; if (!mainZ[p.z]) out[p.z] = 1; if (p.r) rt++; });
-      var rm = S.aoRm === A.id ? '<span class="qpr-attrm">Remove this add-on? <a class="qpr-lk red" data-ao-rm-go="' + esc(A.id) + '">Yes</a> · <a class="qpr-lk" data-ao-rm-cx>Cancel</a></span>' : '<a class="qpr-lk red" data-ao-rm="' + esc(A.id) + '">Remove</a>';
+      var rm = S.aoRm === A.id ? '<span class="qpr-attrm">Remove this add-on? <a class="qpr-lk qpr-danger" data-ao-rm-go="' + esc(A.id) + '">Yes</a> · <a class="qpr-lk" data-ao-rm-cx>Cancel</a></span>' : '<a class="qpr-lk qpr-danger" data-ao-rm="' + esc(A.id) + '">Remove</a>';
       return { cells: ['<b>' + esc(A.name) + '</b>', esc([A.vendor, A.audience, A.listDate ? day(A.listDate) : ''].filter(Boolean).join(' · ')), String(Object.keys(z).length), String(rt), '<b>' + fmt(A.actual) + '</b>',
-        Object.keys(out).length ? '<span class="qpr-bad">' + Object.keys(out).length + ' not in the main footprint</span>' : '<span class="m">all in the main footprint</span>', rm] };
+        Object.keys(z).length - Object.keys(out).length + ' of ' + Object.keys(z).length + (Object.keys(out).length ? '<span class="m"> · ' + Object.keys(out).length + ' outside, count on their own</span>' : ''), rm] };
     });
     var st = S.aoStage && S.aoStage.pid === P.id ? S.aoStage.g : '';
     var add = avail.length ? '<div class="qpr-aoadd"><span class="qpf-lab">Attach a saved group as an add-on</span><select class="qpr-sel' + (st ? ' set' : '') + '" id="qpr-aosel"><option value="">Choose a group…</option>' +
       avail.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === st ? ' selected' : '') + '>' + esc(x.name + ' · ' + fmt(x.actual) + ' post-hygiene') + '</option>'; }).join('') + '</select>' +
       (st ? '<button type="button" class="qpf-btn" data-ao-attach' + (S.aoBusy ? ' disabled' : '') + '>' + (S.aoBusy ? 'Attaching…' : 'Attach') + '</button><a class="qpr-lk" data-ao-cx>Cancel</a>' : '') + '</div>' : '<div class="qpf-lab">Save a group from another list (Vendors · Groups) to attach it as an add-on.</div>';
-    return '<div class="qpr-ovcard qpr-aocard"><div class="qpr-povh"><span>Add-on footprints</span></div><div class="qpr-povs">Special lists (for example carrier-route breakouts) kept separate from the main footprint. Their routes replace a zip\'s whole-zip line in the newsletters you tick them into; they never add new places.</div>' +
-      (rows.length ? ixStatic([{ label: 'Add-on' }, { label: 'List' }, { label: 'Zips', num: true }, { label: 'Routes', num: true }, { label: 'Post-hygiene', num: true }, { label: 'Zips' }, { label: '' }], rows, 'qpr-aoix') : '<div class="m">No add-ons yet.</div>') + add + '</div>';
+    return '<div class="qpr-ovcard qpr-aocard"><div class="qpr-povh"><span>Add-on footprints</span></div><div class="qpr-povs">Special lists (for example carrier-route breakouts) kept separate from the main footprint. A route in a zip of the main footprint replaces that zip\'s whole-zip line in the newsletters you tick it into; a route anywhere else counts on its own.</div>' +
+      (rows.length ? ixStatic([{ label: 'Add-on' }, { label: 'List' }, { label: 'Zips', num: true }, { label: 'Routes', num: true }, { label: 'Post-hygiene', num: true }, { label: 'In main footprint' }, { label: 'Remove' }], rows, 'qpr-aoix') : '<div class="m">No add-ons yet.</div>') + add + '</div>';
   }
   function aoClick(t, P) {
     if (!P) return false;
@@ -2763,7 +2769,7 @@
         (covList(P).length ? '' : '<div class="qpr-nlmh">No print titles yet: use + Add print title.</div>');
     } else {
       var tid = btn.getAttribute('data-covt'); m.className = 'qpr-menu qpr-nlmenu'; m.setAttribute('data-tid', tid);
-      m.innerHTML = '<button type="button" data-covren="' + esc(tid) + '">Rename print title</button><button type="button" data-covclear="' + esc(tid) + '">Clear its zips</button><button type="button" class="red" data-covdel="' + esc(tid) + '">Remove print title</button>';
+      m.innerHTML = '<button type="button" data-covren="' + esc(tid) + '">Rename print title</button><button type="button" data-covclear="' + esc(tid) + '">Clear its zips</button><button type="button" class="qpr-danger" data-covdel="' + esc(tid) + '">Remove print title</button>';
     }
     box.appendChild(m);
   }
@@ -2849,7 +2855,7 @@
     m.innerHTML = (names.length ? '<div class="qpr-nlmh">Print titles</div>' + names.map(function (nm) { var u = used[nm.toLowerCase()];
       return '<button type="button" data-nlset="' + esc(nm) + '"' + (u ? ' class="u"' : '') + '>' + esc(nm) + (u ? ' <i>in use</i>' : '') + '</button>'; }).join('') + '<div class="qpr-nlsep"></div>' : '') +
       '<button type="button" data-nltype="' + esc(nlid) + '" data-sc="' + esc(k) + '">Type a name</button>' +
-      '<button type="button" class="red" data-nl-x="' + esc(nlid) + '" data-sc="' + esc(k) + '">Remove this newsletter</button>';
+      '<button type="button" class="qpr-danger" data-nl-x="' + esc(nlid) + '" data-sc="' + esc(k) + '">Remove this newsletter</button>';
     m.setAttribute('data-sc', k); m.setAttribute('data-nl', nlid); th.appendChild(m);
   }
   function scFocusName(k) { focusSoon('qpr-scn-' + k); }
@@ -3163,7 +3169,7 @@
           (S.menu === f.id ? '<div class="qpr-menu"><button type="button" data-fqedit="' + esc(f.id) + '">Edit</button>' +
             (i > 0 ? '<button type="button" data-fqmove="' + esc(f.id) + '" data-dir="up">Move up</button>' : '') +
             (i < S.faqs.length - 1 ? '<button type="button" data-fqmove="' + esc(f.id) + '" data-dir="down">Move down</button>' : '') +
-            '<button type="button" class="red" data-del-faq="' + esc(f.id) + '">Delete FAQ</button></div>' : '') + '</span></div></div>';
+            '<button type="button" class="qpr-danger" data-del-faq="' + esc(f.id) + '">Delete FAQ</button></div>' : '') + '</span></div></div>';
     }).join('');
     if (editing && editing.id === 'new') list += faqEditCard();
     if (!list) list = '<div class="qpr-scmsg">' + (S.loading ? esc(W.reading) : 'No FAQs yet. Use Add FAQ.') + '</div>';
