@@ -1,4 +1,12 @@
-// quill-prospecting-v1.0.61.js
+// quill-prospecting-v1.0.62.js
+// v1.0.62 (23 Dec 2026): ATTACHMENTS ON THE NOTE. Jeff, 23 Dec (voice): "on the note, I want to be able to either add
+//   an attachment or paste something in for saving" (R2 storage chosen; needs ix-prospect v1.0.24 with FILES bound and
+//   schema v1.0.13). The Notes tab gains Attachments under the note: drop a file, choose one (any type, up to 25 MB),
+//   or paste (⌘V) a picture or text anywhere on the tab outside the note box. Each item shows its name, size, date and
+//   who added it; a file opens in a new tab on click; pasted text shows in place (Show all for long text). Remove asks
+//   once in place (Remove? Yes · Cancel). Saving happens on drop or paste; nothing waits for a Save button.
+//   Also: the Publisher tile no longer shows "For print titles (saved to Intel)" (Jeff, 23 Dec: "I thought that was
+//   supposed to go away"); those values still save to Intel and show there.
 // v1.0.61 (22 Dec 2026): Jeff, 22 Dec: "Remove the print titles on this tile". The Publisher tile on Overview no longer
 //   lists the print titles the website gave (the Print titles card below it and the Print titles tab show them).
 // v1.0.60 (22 Dec 2026): THE CHART IS TRANSPOSED. Jeff, 22 Dec: "MAYBE THE BETTER WAY IS TO TRANSPOSE IT SO IT CAN
@@ -604,7 +612,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.61.js', VERSION = '1.0.61';
+  var FILE = 'quill-prospecting-v1.0.62.js', VERSION = '1.0.62';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -723,7 +731,16 @@
       Array.prototype.forEach.call((e.clipboardData && e.clipboardData.items) || [], function (it) { if (it.kind === 'file' && /^image\//.test(it.type)) fs.push(it.getAsFile()); });
       if (fs.length) { e.preventDefault(); if (ps) pshotAdd(fs); else if (ih) ihAddFiles(fs); else impAddFiles(fs); }   // v1.0.42: publisher screenshot first   // v1.0.40: issue history too
     });
-    panel.addEventListener('dragover', function (e) { if (e.target.closest && e.target.closest('#qpr-impdrop, #qpr-ihdrop, #qpr-pshotdrop')) e.preventDefault(); });
+    panel.addEventListener('paste', function (e) {                                                    // v1.0.62: paste onto the Notes tab
+      if (S.pTab !== 'notes' || !S.openPub || S.imp.open || (S.ih && S.ih.open) || (S.pw && S.pw.shot)) return;
+      var tg = e.target; if (tg && (tg.tagName === 'TEXTAREA' || tg.tagName === 'INPUT' || tg.isContentEditable)) return;
+      var P = pubById(S.openPub); if (!P) return; var items = [], cd = e.clipboardData || {};
+      Array.prototype.forEach.call(cd.items || [], function (it) { if (it.kind === 'file') { var f = it.getAsFile(); if (f) items.push({ file: f }); } });
+      if (!items.length) { var tx = cd.getData && cd.getData('text/plain'); if (tx && tx.trim()) items.push({ text: tx }); }
+      if (items.length) { e.preventDefault(); attUpload(P, items); }
+    });
+    panel.addEventListener('dragover', function (e) { if (e.target.closest && e.target.closest('#qpr-impdrop, #qpr-ihdrop, #qpr-pshotdrop, #qpr-attdrop')) e.preventDefault(); });
+    panel.addEventListener('drop', function (e) { if (S.pTab === 'notes' && e.target.closest && e.target.closest('#qpr-attdrop')) { e.preventDefault(); var P = pubById(S.openPub); if (P) attUpload(P, Array.prototype.map.call(e.dataTransfer.files || [], function (f) { return { file: f }; })); } });   // v1.0.62
     panel.addEventListener('drop', function (e) { if (S.pw && S.pw.shot && e.target.closest && e.target.closest('#qpr-pshotdrop')) { e.preventDefault(); pshotAdd(e.dataTransfer.files); } });   // v1.0.42
     panel.addEventListener('drop', function (e) { if (S.ih && S.ih.open && e.target.closest && e.target.closest('#qpr-ihdrop')) { e.preventDefault(); ihAddFiles(e.dataTransfer.files); } });
     panel.addEventListener('drop', function (e) { if (S.imp.open && e.target.closest && e.target.closest('#qpr-impdrop')) { e.preventDefault(); impAddFiles(e.dataTransfer.files); } });
@@ -1219,6 +1236,61 @@
     h += '<div class="qpr-pfacts">' + facts.map(function (f) { return '<span>' + f + '</span>'; }).join('<span class="dot">·</span>') + '</div>';
     return h;
   }
+  // v1.0.62: attachments and pasted things on the note (ix-prospect v1.0.24, R2)
+  function attLoad(P) { S.att = S.att || {}; if (S.att[P.id] && S.att[P.id].files) return; S.att[P.id] = { files: null, busy: '' };
+    call('/vl/prospects/publishers/' + P.id + '/files').then(function (j) { S.att[P.id].files = j.files || []; }, function (e) { S.att[P.id].files = []; S.att[P.id].err = (e && e.message) || String(e); }).then(function () { paintView(); }); }
+  function attSize(n) { return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n >= 1024 ? Math.round(n / 1024) + ' KB' : n + ' B'; }
+  function attBlock(P) { return attachBlock(P); }
+  function attachBlock(P) {
+    attLoad(P); var A = S.att[P.id];
+    var h = '<div class="qpr-att"><div class="qpr-atth"><span class="qpr-pnl">Attachments</span>' + (A.busy ? '<span class="qpr-impbusy"><span class="qpr-prog"><i></i></span> ' + esc(A.busy) + '</span>' : '') + '</div>' +
+      '<label class="qpr-attdrop" id="qpr-attdrop"><input type="file" id="qpr-attfile" multiple hidden>Drop a file here, paste a picture or text (⌘V), or <span class="qpr-lk">choose a file</span><span class="m"> · up to 25 MB each</span></label>';
+    if (A.err) h += '<div class="qpr-bad">' + esc(A.err) + '</div>';
+    if (!A.files) h += '<div class="m">Loading…</div>';
+    else if (!A.files.length) h += '<div class="m qpr-attnone">Nothing attached yet.</div>';
+    else h += '<div class="qpr-attlist">' + A.files.map(function (f) {
+      var meta = '<span class="m">' + (f.kind === 'text' ? 'pasted text · ' + fmt(f.size) + ' characters' : attSize(f.size)) + ' · ' + esc(day(f.at)) + (f.by ? ' · ' + esc(f.by) : '') + '</span>';
+      var rm = S.attRm === f.id ? '<span class="qpr-attrm">Remove? <a class="qpr-lk red" data-attrm-go="' + esc(f.id) + '">Yes</a> · <a class="qpr-lk" data-attrm-cx>Cancel</a></span>' : '<a class="qpr-lk red" data-attrm="' + esc(f.id) + '">Remove</a>';
+      if (f.kind === 'text') { var open = S.attOpen === f.id, long = (f.text || '').length > 400;
+        return '<div class="qpr-attrow txt"><div class="qpr-attn"><b>' + esc(f.name) + '</b> ' + meta + rm + '</div><pre class="qpr-atttx' + (open || !long ? ' open' : '') + '">' + esc(open || !long ? f.text : f.text.slice(0, 400) + '…') + '</pre>' +
+          (long ? '<a class="qpr-lk" data-attshow="' + esc(f.id) + '">' + (open ? 'Show less' : 'Show all') + '</a>' : '') + '</div>'; }
+      return '<div class="qpr-attrow"><div class="qpr-attn"><a class="qpr-lk qpr-attopen" data-attopen="' + esc(f.id) + '"><b>' + esc(f.name) + '</b></a> ' + meta + rm + '</div></div>';
+    }).join('') + '</div>';
+    return h + '</div>';
+  }
+  function attUpload(P, items) {                                                                      // items: [{ file } | { text }]
+    var A = S.att[P.id]; if (!A || !items.length) return;
+    var big = items.filter(function (x) { return x.file && x.file.size > 25 * 1024 * 1024; }); if (big.length) { note(esc(big.map(function (x) { return x.file.name; }).join(', ')) + ': files can be up to 25 MB.', true); items = items.filter(function (x) { return big.indexOf(x) < 0; }); if (!items.length) return; }
+    var n = 0; A.busy = 'Saving ' + items.length + (items.length === 1 ? ' item…' : ' items…'); paintView();
+    token().then(function (tok) {
+      return items.reduce(function (pr, x) { return pr.then(function () {
+        var isT = x.text != null, name = isT ? '' : (x.file.name || ('Pasted picture ' + new Date().toLocaleString())),
+          u = CFG.url + '/vl/prospects/publishers/' + P.id + '/files?kind=' + (isT ? 'text' : 'file') + (name ? '&name=' + encodeURIComponent(name) : '');
+        return fetch(u, { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': isT ? 'text/plain' : (x.file.type || 'application/octet-stream') }, body: isT ? x.text : x.file })
+          .then(function (r) { return r.json().then(function (j) { if (!r.ok || !j.ok) throw new Error(j.error || ('HTTP ' + r.status)); A.files.unshift(j.file); n++; }); });
+      }); }, Promise.resolve());
+    }).then(function () { note('Saved ' + n + (n === 1 ? ' attachment' : ' attachments') + ' to <b>' + esc(P.name) + '</b>.'); },
+      function (e) { note('Could not save: ' + esc((e && e.message) || e) + (n ? ' (' + n + ' saved before this)' : '') + '.', true); })
+      .then(function () { A.busy = ''; paintView(); });
+  }
+  function attOpen(fid) {
+    var w = window.open('', '_blank'); if (w) w.document.write('<p style="font:14px sans-serif">Opening…</p>');
+    token().then(function (tok) { return fetch(CFG.url + '/vl/files/' + fid + '/raw', { headers: { Authorization: 'Bearer ' + tok }, cache: 'no-store' }); })
+      .then(function (r) { if (!r.ok) return r.json().then(function (j) { throw new Error(j.error || ('HTTP ' + r.status)); }); return r.blob(); })
+      .then(function (b) { var url = URL.createObjectURL(b); if (w) w.location.href = url; else window.location.href = url; })
+      .catch(function (e) { if (w) w.close(); note('Could not open it: ' + esc((e && e.message) || e) + '.', true); });
+  }
+  function attClick(t, P) {
+    if (!P) return false;
+    var ao = t.closest('[data-attopen]'); if (ao) { attOpen(ao.getAttribute('data-attopen')); return true; }
+    var as = t.closest('[data-attshow]'); if (as) { var id = as.getAttribute('data-attshow'); S.attOpen = S.attOpen === id ? '' : id; paintView(); return true; }
+    var ar = t.closest('[data-attrm]'); if (ar) { S.attRm = ar.getAttribute('data-attrm'); paintView(); return true; }
+    if (t.closest('[data-attrm-cx]')) { S.attRm = ''; paintView(); return true; }
+    var ag = t.closest('[data-attrm-go]'); if (ag) { var fid = ag.getAttribute('data-attrm-go'), A = S.att[P.id]; S.attRm = ''; A.busy = 'Removing…'; paintView();
+      call('/vl/files/' + fid + '/delete', {}).then(function () { A.files = A.files.filter(function (f) { return f.id !== fid; }); }, function (e) { note('Could not remove it: ' + esc((e && e.message) || e) + '.', true); }).then(function () { A.busy = ''; paintView(); });
+      return true; }
+    return false;
+  }
   function pubNoteBlock(P) {                                                                          // v1.0.22
     if (S.pNote === P.id) {
       var ch = S.pNoteDraft !== (P.notes || '');
@@ -1360,7 +1432,7 @@
       row('Back issues', (pf.backIssues || []).map(function (b) { return (b.title ? esc(b.title) + ': ' : '') + link(b.url, siteLabel(b.url) + (b.kind === 'pdf' ? ' (PDF)' : '')); }).join('<br>')) +
       '</div>';
     var tk = W ? Object.keys(W.ti) : [];
-    if (tk.length) h += '<div class="qpr-pti"><div class="qpr-pubk">For print titles (saved to Intel)</div>' + tk.map(function (id) { var T = P.titles.filter(function (x) { return x.id === id; })[0], r = W.ti[id];
+    if (false && tk.length) h += '<div class="qpr-pti"><div class="qpr-pubk">For print titles (saved to Intel)</div>' + tk.map(function (id) { var T = P.titles.filter(function (x) { return x.id === id; })[0], r = W.ti[id];
       return '<div class="qpr-ptir set"><b>' + esc(T ? T.name : id) + '</b>' + ['circulation', 'frequency', 'towns', 'notes'].filter(function (f) { return r[f]; }).map(function (f) { return '<span><i>' + f + '</i> ' + esc(r[f]) + '</span>'; }).join('') + '</div>'; }).join('') + '</div>';
     if (W && W.conf.length) h += '<div class="qpr-pconf"><div class="qpr-pubk">To decide · ' + W.conf.length + (W.conf.length === 1 ? ' disagreement' : ' disagreements') + '</div>' +
       W.conf.map(function (c, i) {
@@ -2000,7 +2072,7 @@
     if (S.pTab === 'intel') return html + vIntel(P) + '</div>';
     if (S.pTab === 'content') return html + vContent(P) + '</div>';
     if (S.pTab === 'prop') return html + '<div class="qpr-scmsg">Proposals is not built yet.</div></div>';
-    if (S.pTab === 'notes') return html + pubNoteBlock(P) + '</div>';
+    if (S.pTab === 'notes') return html + pubNoteBlock(P) + attachBlock(P) + '</div>';                   // v1.0.62
     if (S.pTab === 'comm') return html + '<div class="qpr-scmsg">Communication History is not built yet.</div></div>';
     if (S.pTab === 'pt') return html + vPrintTitles(P, staged ? null : G) + '</div>';
     if (S.pTab === 'fp') {
@@ -2020,6 +2092,7 @@
   function focusSoon(id) { setTimeout(function () { var i = $(id); if (i) i.focus(); }, 0); }
   function prospectsClick(t) {
     if (fbClick(t)) return true;                                                                     // v1.0.52
+    if (S.pTab === 'notes' && attClick(t, pubById(S.openPub))) return true;                          // v1.0.62
     var pt = t.closest('[data-ptab]'); if (pt) { S.pTab = pt.getAttribute('data-ptab'); S.note = ''; paintView(); paintStatus(); return true; }   // v1.0.27
     var pmk = t.closest('[data-pmake]'); if (pmk) { S.menu = ''; S.openPub = pmk.getAttribute('data-pmake'); S.pTab = 'ov'; S.mk = { pid: S.openPub, rel: A('relationEmail') || '', busy: false, existing: null }; paintView(); return true; }   // v1.0.46
     var pn = t.closest('[data-pnote]'); if (pn) {                                                       // v1.0.21
@@ -3135,6 +3208,7 @@
     if (row && !t.matches('input') && !t.closest('td.qpr-town')) { var cb = row.querySelector('[data-pick]'); cb.checked = !cb.checked; togglePick(cb.getAttribute('data-pick'), cb.checked); row.classList.toggle('qpr-picked', cb.checked); drawPick(); }
   }
   function onChange(e) {
+    if (e.target && e.target.id === 'qpr-attfile') { var Pa = pubById(S.openPub); if (Pa) attUpload(Pa, Array.prototype.map.call(e.target.files || [], function (f) { return { file: f }; })); e.target.value = ''; return; }   // v1.0.62
     var t = e.target;
     if (readChange(e)) return;                                                                          // v1.0.44
     if (t.id === 'qpr-flist') { switchList(t.value); drawFind(); return; }

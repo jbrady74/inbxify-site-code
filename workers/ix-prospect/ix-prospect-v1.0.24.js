@@ -1,4 +1,15 @@
-// ix-prospect-v1.0.23.js
+// ix-prospect-v1.0.24.js
+// v1.0.24 (23 Dec 2026): ATTACHMENTS ON A PROSPECT'S NOTE. Jeff, 23 Dec (voice): "on the note, I want to be able to
+//   either add an attachment or paste something in for saving", and chose Cloudflare R2 storage.
+//   · Needs an R2 bucket bound to this Worker as FILES (Jeff makes it once; /health shows files:true). Schema v1.0.13
+//     adds prospect_files. Files up to 25 MB live in R2 under prospects/<publisherId>/<fileId>; pasted text lives in
+//     D1 (up to 200,000 characters).
+//   · GET  /vl/prospects/publishers/<id>/files                 { files: [{ id, name, mime, size, kind, text?, at, by }] }
+//   · POST /vl/prospects/publishers/<id>/files?name=&kind=file  raw body = the file's bytes, Content-Type = its type
+//   · POST /vl/prospects/publishers/<id>/files?kind=text&name=  raw body = the pasted text (text/plain)
+//   · GET  /vl/files/<fileId>/raw                              the file itself (staff login, same origins)
+//   · POST /vl/files/<fileId>/delete                           removes it from R2 and D1
+//   · Deleting a prospect deletes its attachments too.
 // v1.0.23 (22 Dec 2026): LIST THE PUBLISHERS RECORDS. Jeff, 22 Dec: Bergen and Connection "both have publisher records,
 //   and it's still showing red." Quill's Publisher Record dot only knew records Quill itself made or linked.
 //   · GET /vl/cms/publishers (staff) -> { publishers: [{ id, name, slug, website }] }, every PUBLISHERS row (live or
@@ -239,7 +250,7 @@
 //   HARDCODING (provisional): HC-P-QPR1-1 the allowed origin default; HC-P-QPR1-2 the 25% pre-hygiene cut default;
 //   HC-P-QPR1-3 the 2,000-rows-per-call and 20-rows-per-statement limits (D1's 100 bound values per statement).
 
-const VERSION = '1.0.23';
+const VERSION = '1.0.24';
 const MAX_ROWS_PER_CALL = 2000;   // HC-P-QPR1-3
 const ROWS_PER_STMT = 20;         // HC-P-QPR1-3 (4 values a row; D1 allows 100 per statement)
 
@@ -258,7 +269,7 @@ export default {
     if (url.pathname === '/health') {                                                     // v1.0.1: zipTowns
       let zipTowns = null;
       try { const z = env.DB ? await env.DB.prepare('SELECT COUNT(*) AS n FROM zip_towns').first() : null; zipTowns = z ? z.n : null; } catch (e) { zipTowns = 'zip_towns table missing'; }
-      return out({ ok: true, worker: 'ix-prospect', version: VERSION, db: !!env.DB, members: !!env.MEMBERS, webflow: !!env.WEBFLOW_TOKEN, zipTowns });
+      return out({ ok: true, worker: 'ix-prospect', version: VERSION, db: !!env.DB, members: !!env.MEMBERS, webflow: !!env.WEBFLOW_TOKEN, files: !!env.FILES, zipTowns });
     }
     if (!url.pathname.startsWith('/vl/')) return out({ ok: false, error: 'Unknown route.' }, 404);
     if (!okO) return out({ ok: false, error: 'This origin may not call ix-prospect.' }, 403);
@@ -285,6 +296,13 @@ export default {
         if (p[3] === 'done' && M === 'POST') return out(await finishList(db, id));
         if (p[3] === 'delete' && M === 'POST') return out(await deleteList(db, id));
       }
+      if (p[1] === 'prospects' && p[2] === 'publishers' && p[4] === 'files') return out(await noteFiles(db, env, M, p[3], url, request, who));   // v1.0.24
+      if (p[1] === 'files' && p[3] === 'raw' && M === 'GET') {                                         // v1.0.24: stream the file
+        const f = await fileRow(db, p[2]); if (!env.FILES) throw httpErr(500, 'Bind an R2 bucket to ix-prospect as FILES first.');
+        const obj = f.r2_key ? await env.FILES.get(f.r2_key) : null; if (!obj) throw httpErr(404, 'That file is gone.');
+        return new Response(obj.body, { headers: Object.assign({ 'Content-Type': f.mime || 'application/octet-stream', 'Content-Disposition': 'inline; filename="' + String(f.name || 'file').replace(/["\r\n]/g, '') + '"', 'Cache-Control': 'private, no-store' }, cors) });
+      }
+      if (p[1] === 'files' && p[3] === 'delete' && M === 'POST') return out(await deleteFile(db, env, p[2]));   // v1.0.24
       if (p[1] === 'prospects') return out(await prospects(db, M, p, request, who, env, cfg));   // v1.0.7
       if (p[1] === 'scenarios') return out(await scenarios(db, M, p, request, who));   // v1.0.8
       if (p[1] === 'faqs') return out(await faqs(db, M, p, request, who));   // v1.0.12
@@ -658,6 +676,7 @@ async function prospects(db, M, p, request, who, env, cfg) {
     }
     if (verb === 'delete') {
       const cmsDone = await cmsDeleteFor(db, env, cfg, id);                                         // v1.0.22: before any local delete
+      await deleteFilesFor(db, env, id);                                                              // v1.0.24
       await db.prepare('DELETE FROM prospect_issue_reads WHERE publisher_id = ?').bind(id).run();   // v1.0.19
       await db.batch([db.prepare('DELETE FROM prospect_title_sources WHERE title_id IN (SELECT id FROM prospect_titles WHERE publisher_id = ?)').bind(id), db.prepare('DELETE FROM prospect_title_coverage WHERE title_id IN (SELECT id FROM prospect_titles WHERE publisher_id = ?)').bind(id), db.prepare('DELETE FROM prospect_titles WHERE publisher_id = ?').bind(id), db.prepare('DELETE FROM prospect_footprints WHERE publisher_id = ?').bind(id), db.prepare('DELETE FROM prospect_publishers WHERE id = ?').bind(id)]);
       return { ok: true, deleted: id, cms: cmsDone };
@@ -754,6 +773,42 @@ function asUrl(v, host) {
   if (/^https?:\/\//i.test(v)) return v.slice(0, 500);
   if (host && /^@?[A-Za-z0-9_.]+$/.test(v) && !/\./.test(v.replace(/^@/, ''))) return 'https://' + host + '/' + v.replace(/^@/, '');
   return ('https://' + v.replace(/^\/+/, '')).slice(0, 500);
+}
+const FILE_MAX = 25 * 1024 * 1024, TEXT_MAX = 200000;                                             // v1.0.24
+async function fileRow(db, fid) {
+  if (!/^F[0-9a-z]{6,40}$/.test(fid || '')) throw httpErr(400, 'That is not a file id.');
+  const f = await db.prepare('SELECT * FROM prospect_files WHERE id = ?').bind(fid).first(); if (!f) throw httpErr(404, 'That file is gone.'); return f;
+}
+function fileOut(r) { return { id: r.id, name: r.name, mime: r.mime || '', size: r.size || 0, kind: r.kind, text: r.kind === 'text' ? (r.text || '') : undefined, at: r.created_at, by: r.created_by || '' }; }
+async function noteFiles(db, env, M, pid, url, request, who) {
+  const pub = await db.prepare('SELECT id FROM prospect_publishers WHERE id = ?').bind(pid || '').first(); if (!pub) throw httpErr(404, 'That prospect is gone.');
+  if (M === 'GET') return { ok: true, files: ((await db.prepare('SELECT * FROM prospect_files WHERE publisher_id = ? ORDER BY created_at DESC').bind(pid).all()).results || []).map(fileOut) };
+  if (M !== 'POST') throw httpErr(404, 'Unknown route.');
+  const kind = url.searchParams.get('kind') === 'text' ? 'text' : 'file', now = new Date().toISOString(), fid = 'F' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  let name = str(url.searchParams.get('name'), 200);
+  if (kind === 'text') {
+    const text = (await request.text()).slice(0, TEXT_MAX); if (!text.trim()) throw httpErr(400, 'Nothing was pasted.');
+    if (!name) name = text.trim().split('\n')[0].slice(0, 80);
+    await db.prepare('INSERT INTO prospect_files (id, publisher_id, name, mime, size, kind, text, r2_key, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(fid, pid, name, 'text/plain', text.length, 'text', text, '', now, who).run();
+  } else {
+    if (!env.FILES) throw httpErr(500, 'Bind an R2 bucket to ix-prospect as FILES first (Cloudflare: Worker, Settings, Bindings).');
+    const buf = await request.arrayBuffer(); if (!buf.byteLength) throw httpErr(400, 'The file is empty.'); if (buf.byteLength > FILE_MAX) throw httpErr(413, 'Files can be up to 25 MB.');
+    const mime = str(request.headers.get('Content-Type') || 'application/octet-stream', 120), key = 'prospects/' + pid + '/' + fid;
+    await env.FILES.put(key, buf, { httpMetadata: { contentType: mime } });
+    await db.prepare('INSERT INTO prospect_files (id, publisher_id, name, mime, size, kind, text, r2_key, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(fid, pid, name || 'Attachment', mime, buf.byteLength, 'file', '', key, now, who).run();
+  }
+  return { ok: true, file: fileOut(await db.prepare('SELECT * FROM prospect_files WHERE id = ?').bind(fid).first()) };
+}
+async function deleteFile(db, env, fid) {
+  const f = await fileRow(db, fid);
+  if (f.r2_key && env.FILES) await env.FILES.delete(f.r2_key);
+  await db.prepare('DELETE FROM prospect_files WHERE id = ?').bind(fid).run();
+  return { ok: true, deleted: fid };
+}
+async function deleteFilesFor(db, env, pid) {                                                        // v1.0.24: with the prospect
+  let rows = []; try { rows = (await db.prepare('SELECT id, r2_key FROM prospect_files WHERE publisher_id = ?').bind(pid).all()).results || []; } catch (e) { return; }
+  if (env.FILES) { const keys = rows.map(r => r.r2_key).filter(Boolean); for (let i = 0; i < keys.length; i += 500) await env.FILES.delete(keys.slice(i, i + 500)); }
+  await db.prepare('DELETE FROM prospect_files WHERE publisher_id = ?').bind(pid).run();
 }
 async function cmsDeleteFor(db, env, cfg, pid) {                                                    // v1.0.22
   const row = await db.prepare('SELECT data FROM prospect_profiles WHERE publisher_id = ?').bind(pid).first();
