@@ -1,4 +1,9 @@
-// quill-prospecting-v1.0.58.js
+// quill-prospecting-v1.0.59.js
+// v1.0.59 (22 Dec 2026): PRINT CIRCULATION BESIDE EMAIL AVAILS. Jeff, 22 Dec: "IT SHOULD BE A SIDE-BY-SIDE BAR (NOT
+//   STACKED) EACH SHOWING PRINT CIRC (IF KNOWN) VS EMAIL AVAIL". Each print title now has two bars side by side:
+//   print circulation (the title's Circulation on Intel / Overview; no bar and "circ. not known" when blank) and
+//   post-hygiene email avails. Both carry their value; one shared scale; a legend names the two. The dashed 5K, 8K and
+//   10K lines and the largest-first order stay on email avails.
 // v1.0.58 (22 Dec 2026): THE CHART HOLDS 30 TITLES. Jeff, 22 Dec: "DOES THAT DESIGN WORK WITH 30 TITLES? WE DO NOT NEED
 //   DIAGONAL LABELS - TWO LINE HORIZONTAL CENTER JUSTIFIED IS GOOD". It did not: 30 bars left 36px each. Now the bars
 //   run in rows of at most 12 (still largest first, row after row), every row on the same scale and the same bar
@@ -592,7 +597,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.58.js', VERSION = '1.0.58';
+  var FILE = 'quill-prospecting-v1.0.59.js', VERSION = '1.0.59';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -2523,7 +2528,8 @@
     var free = lines.filter(function (L) { return !holders[L.key]; });
     if (G && free.length) trows.push({ cls: 'qpr-freer', tdc: ['qpr-tcell', '', '', 'qpr-asgc'], cells: ['<span class="m">In no print title</span>', String(free.length), '<b>' + fmt(free.reduce(function (a, L) { return a + L.act; }, 0)) + '</b>',
       '<div class="qpr-pills">' + free.map(function (L) { return '<button type="button" class="qpr-tpill qpr-lpill none" data-covasg="' + esc(L.key) + '">' + esc((L.t || 'No town') + ' ' + L.zip) + '</button>'; }).join('') + '</div>'] });
-    var chart = G && list.length ? covChart(ord.map(function (t) { return { name: t.name, v: actOf[t.id] }; })) : '';
+    var tiC = (P.profile && P.profile.titleIntel) || {};
+    var chart = G && list.length ? covChart(ord.map(function (t) { return { name: t.name, v: actOf[t.id], c: circNum((tiC[t.id] || {}).circulation) }; })) : '';
     var addT = '<div class="qpr-covaddt">' + (S.covAdd ? '<input class="qpr-in qpr-covren" id="qpr-covnew" placeholder="Print title name"><span class="qpr-covrenact"><button type="button" class="qpf-btn" data-covadd-go>Add</button><a class="qpr-lk" data-covadd-cx>Cancel</a></span>'
       : '<button type="button" class="qpf-btn ghost" data-covadd>+ Add print title</button>') + '</div>';
     h += '<div class="qpr-scc op' + (dirty ? ' dirty' : '') + '"><div class="qpr-covh"><span class="qpr-covht">Print coverage</span><span class="qpf-lab">Which footprint zips each of ' + esc(P.name) + '’s print magazines covers today. A zip can be in several (amber); settle those by routes later.</span>' +
@@ -2538,6 +2544,8 @@
         cancel: { label: 'Cancel changes', act: 'cancel' }, save: { label: 'Save coverage', act: 'save' } }) : '');
     return h;
   }
+  function circNum(v) {                                                                               // v1.0.59: "32,000", "32K", "about 12,500 copies" -> number, or null
+    var m = String(v == null ? '' : v).replace(/,/g, '').match(/(\d+(?:\.\d+)?)\s*([kK])?/); if (!m) return null; var n = parseFloat(m[1]) * (m[2] ? 1000 : 1); return n > 0 ? Math.round(n) : null; }
   function covWrap(name, max) {                                                                      // v1.0.58: two centred lines, … past that
     var w = String(name).split(/\s+/), l1 = '', l2 = '', i = 0;
     while (i < w.length && (l1 + (l1 ? ' ' : '') + w[i]).length <= max) { l1 += (l1 ? ' ' : '') + w[i]; i++; }
@@ -2547,23 +2555,26 @@
     return [l1, l2];
   }
   function covChart(bars) {                                                                          // titles on x, post-hygiene emails on y
-    var refs = [5000, 8000, 10000], PER = 12, max = Math.max.apply(null, bars.map(function (b) { return b.v; }).concat([11000])) * 1.08;
-    var slot = 104, padL = 56, padR = 64, top = 26, ph = 220, lab = 44, bw = 56, W = padL + slot * PER + padR, H = top + ph + lab;
+    var refs = [5000, 8000, 10000], PER = 12, max = Math.max.apply(null, bars.map(function (b) { return Math.max(b.v, b.c || 0); }).concat([11000])) * 1.08;
+    var slot = 104, padL = 56, padR = 64, top = 26, ph = 220, lab = 44, bw = 40, gap = 4, W = padL + slot * PER + padR, H = top + ph + lab;
     var y = function (v) { return top + ph - v / max * ph; };
     var k = function (v) { return v >= 1000 ? (Math.round(v / 100) / 10).toString().replace(/\.0$/, '') + 'K' : String(v); };
     var rowsOf = []; for (var i = 0; i < bars.length; i += PER) rowsOf.push(bars.slice(i, i + PER));
     var panel = function (row) {
       var g = '', end = padL + slot * row.length;
-      [0, 5000, 10000, 15000, 20000, 25000, 30000, 40000, 50000].filter(function (v) { return v <= max; }).forEach(function (v) { if (refs.indexOf(v) < 0) g += '<line x1="' + padL + '" x2="' + end + '" y1="' + y(v) + '" y2="' + y(v) + '" class="gl"/>'; g += '<text x="' + (padL - 8) + '" y="' + (y(v) + 4) + '" class="ya">' + k(v) + '</text>'; });
+      var step = max > 60000 ? 20000 : max > 30000 ? 10000 : 5000, ticks = []; for (var tv = 0; tv <= max; tv += step) ticks.push(tv);
+      ticks.filter(function (v) { return v <= max; }).forEach(function (v) { if (refs.indexOf(v) < 0) g += '<line x1="' + padL + '" x2="' + end + '" y1="' + y(v) + '" y2="' + y(v) + '" class="gl"/>'; g += '<text x="' + (padL - 8) + '" y="' + (y(v) + 4) + '" class="ya">' + k(v) + '</text>'; });
       refs.forEach(function (v) { g += '<line x1="' + padL + '" x2="' + end + '" y1="' + y(v) + '" y2="' + y(v) + '" class="rl r' + v + '"/><text x="' + (end + 6) + '" y="' + (y(v) + 4) + '" class="rlt">' + k(v) + '</text>'; });
-      row.forEach(function (b, j) { var cx = padL + j * slot + slot / 2, x = cx - bw / 2, yy = y(b.v), cls = b.v >= 10000 ? 'b10' : b.v >= 8000 ? 'b8' : b.v >= 5000 ? 'b5' : 'b0', L = covWrap(b.name, 17);
-        g += '<rect x="' + x + '" y="' + yy + '" width="' + bw + '" height="' + (top + ph - yy) + '" class="bar ' + cls + '"><title>' + esc(b.name) + ': ' + fmt(b.v) + '</title></rect>' +
-          '<text x="' + cx + '" y="' + (yy - 6) + '" class="bv">' + (b.v >= 1000 ? k(b.v) : fmt(b.v)) + '</text>' +
+      row.forEach(function (b, j) { var cx = padL + j * slot + slot / 2, xc = cx - gap / 2 - bw, xe = cx + gap / 2, yy = y(b.v), L = covWrap(b.name, 17);
+        if (b.c) { var yc = y(b.c); g += '<rect x="' + xc + '" y="' + yc + '" width="' + bw + '" height="' + (top + ph - yc) + '" class="bar bc"><title>' + esc(b.name) + ' print circulation: ' + fmt(b.c) + '</title></rect><text x="' + (xc + bw / 2) + '" y="' + (yc - 6) + '" class="bv">' + k(b.c) + '</text>'; }
+        else g += '<text x="' + (xc + bw / 2) + '" y="' + (top + ph - 17) + '" class="bn"><tspan x="' + (xc + bw / 2) + '">circ.</tspan><tspan x="' + (xc + bw / 2) + '" dy="11">unknown</tspan></text>';
+        g += '<rect x="' + xe + '" y="' + yy + '" width="' + bw + '" height="' + (top + ph - yy) + '" class="bar be"><title>' + esc(b.name) + ' post-hygiene emails: ' + fmt(b.v) + '</title></rect>' +
+          '<text x="' + (xe + bw / 2) + '" y="' + (yy - 6) + '" class="bv">' + (b.v >= 1000 ? k(b.v) : fmt(b.v)) + '</text>' +
           '<text x="' + cx + '" y="' + (top + ph + 16) + '" class="xl"><tspan x="' + cx + '">' + esc(L[0]) + '</tspan>' + (L[1] ? '<tspan x="' + cx + '" dy="14">' + esc(L[1]) + '</tspan>' : '') + '<title>' + esc(b.name) + '</title></text>'; });
       g += '<line x1="' + padL + '" x2="' + end + '" y1="' + (top + ph) + '" y2="' + (top + ph) + '" class="ax"/>';
       return '<svg viewBox="0 0 ' + W + ' ' + H + '" style="max-width:' + W + 'px" role="img" aria-label="Post-hygiene emails per print title">' + g + '</svg>';
     };
-    return '<div class="qpr-covchart"><div class="qpr-covcht">Post-hygiene emails per print title<span>Largest first · dashed lines at 5K, 8K and 10K' + (rowsOf.length > 1 ? ' · every row on the same scale' : '') + '</span></div>' + rowsOf.map(panel).join('') + '</div>';
+    return '<div class="qpr-covchart"><div class="qpr-covcht">Print circulation vs email avails per print title<span class="lg"><i class="sw bc"></i>Print circulation<i class="sw be"></i>Post-hygiene email avails</span><span>Largest email avails first · dashed lines at 5K, 8K and 10K emails' + (rowsOf.length > 1 ? ' · every row on the same scale' : '') + '</span></div>' + rowsOf.map(panel).join('') + '</div>';
   }
   function openCovMenu(btn, kind) {                                                                   // kind 'asg' (a line) or 't' (a title)
     var box = btn.closest('td') || btn.closest('.qpr-nlchip'), old = box.querySelector('.qpr-nlmenu'); closeNlMenus(); if (old) return;
