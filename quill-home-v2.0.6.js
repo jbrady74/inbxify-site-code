@@ -1,8 +1,12 @@
-// quill-home-v2.0.5.js
+// quill-home-v2.0.6.js
 // ============================================================
-// quill-home-v2.0.5.js
+// quill-home-v2.0.6.js
 // INBXIFY — Quill platform home
 //
+// v2.0.6 (23 Dec 2026) — THE HEADER SHOWS INBXIFY LOGO v1.8 (bolder wordmark; the plane is unchanged).
+//   Only the inbxifyLogo address changes. It names the exact commit that added inbxify-logo-v1_8, not @main, because
+//   jsDelivr can keep an old copy of @main for hours and would answer "not found" for the new folder.
+//   Companion CSS unchanged: quill-home-v2.0.1.css. HARDCODING: none new (HC-P-QP2-2, the logo default, has a new value).
 // v2.0.5 (2 Dec 2026, Quill Prospecting S1) — A CLICK THAT OPENS A PAGE SHOWS IT WAS TAKEN.
 //   Jeff (1 Dec): when a title tile or a publisher is clicked, the tile fades and the system's spinner turns inside it
 //   until the next page loads, so he can see the click landed. No new spinner: it is the ring used for loading tabs and
@@ -323,7 +327,7 @@
     ],
     place: 'Quill',
     role: 'Staff workspace',
-    inbxifyLogo: 'https://cdn.jsdelivr.net/gh/jbrady74/inbxify-site-code@main/inbxify-logo-v1_7/inbxify-logo-v1_7.svg',
+    inbxifyLogo: 'https://cdn.jsdelivr.net/gh/jbrady74/inbxify-site-code@3b93912d00a700f769bb8a295e4dcd49beb22b39/inbxify-logo-v1_8/inbxify-logo-v1_8.svg',
     signedOutPath: '/',
 
     // CMS field slugs, used ONLY by stage 2. Webflow API records
@@ -1226,7 +1230,7 @@
     if (!window.IxInfo || !window.IxInfo.badge) return '';
     var t = tabByKey(key), i = INFO[key] || {};
     return window.IxInfo.badge({
-      file: 'quill-home-v2.0.5.js', version: '2.0.5', title: 'Quill · ' + t.name,
+      file: 'quill-home-v2.0.6.js', version: '2.0.6', title: 'Quill · ' + t.name,
       blurb: i.blurb || (t.blurb ? t.blurb + ' Not built yet.' : ''),
       scenarios: i.scenarios || [], heading: 'Pathways',
       companions: 'quill-home-v2.0.1.css · ps-shell-v1.0.3.css · ix-tokens v1.0.6 · ix-info v1.0.2'
