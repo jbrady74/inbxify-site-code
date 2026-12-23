@@ -2,7 +2,10 @@
    INBXIFY — Site-Wide Head Code
    Repo: jbrady74/inbxify-site-code
    File: head.css
-   Version: 2.3 — May 2026
+   Version: 2.4 — 23 December 2026
+
+   CHANGES FROM 2.3:
+   - [NEW] Section 9: The inbxify logo, everywhere (one address, one size).
 
    CHANGES FROM 2.2:
    - [NEW] Section 8: Article Body — Inline Image Sizing & Alignment.
@@ -684,4 +687,69 @@ body.nav-open .inbx-nav-panel .w-dyn-item:nth-child(8) a { animation-delay: 0.36
 .article-body-rte figure,
 .article-body-rte figure div {
   margin-bottom: 0;
+}
+
+/* ================================================
+   SECTION 9 — THE INBXIFY LOGO, EVERYWHERE  (23 Dec 2026)
+
+   One logo, one size, on every page. The two addresses below never
+   change: they always hold the newest inbxify-logo-vX_Y folder in the
+   repo (tools/build-logo.mjs). To change the logo, add a new folder
+   and merge. Do not touch this section.
+
+   SIZE: letters 26px tall, the size on the /sign-in page (Jeff, 23 Dec).
+   The whole mark, plane and trail included, is 65px tall, about 263px wide.
+   Phones: 44px tall, so it clears the menu button.
+   Swaps the picture only (content), so the old files stay as the
+   fallback in a browser that cannot do it. Transparent throughout.
+   HARDCODING (provisional): HC-P-LOGO-2 the two addresses and the sizes;
+   HC-P-LOGO-3 the picture ids of the old logos in Webflow and Uploadcare.
+   ================================================ */
+:root {
+  --inbx-logo: url("https://jbrady74.github.io/inbxify-site-code/logo/inbxify-logo.svg");
+  --inbx-logo-white: url("https://jbrady74.github.io/inbxify-site-code/logo/inbxify-logo-white.svg");
+  --inbx-logo-h: 65px;
+}
+@media (max-width: 767px) { :root { --inbx-logo-h: 44px; } }
+
+/* every inbxify logo picture on the site */
+html body img.ibx-logo,
+html body img.inbxify-logo,
+html body img.qp-mark,
+html body .ps-powered img,
+html body .ps-rv-powered img,
+html body .ixaf-powered img,
+html body img[src*="69e190773bf9db950518e817"],
+html body img[src*="69ab8fdb5fa1e4d2d9d51bf9"],
+html body img[src*="d7b5642b-80b9-4740-a890-9a95d56189ba"] {
+  content: var(--inbx-logo) !important;
+  height: var(--inbx-logo-h) !important;
+  min-height: var(--inbx-logo-h) !important; /* the /sign-in picture carries its own height */
+  width: auto !important;
+  max-width: none !important;
+  object-fit: contain !important;
+  background: transparent !important;
+}
+/* white, on blue grounds */
+html body .ibx-footer img.ibx-logo,
+html body .ibx-nav-2.blue img.ibx-logo,
+html body img[src*="69e278864df6907c29e27db7"] { content: var(--inbx-logo-white) !important; }
+
+/* TA Studio's bar and Quill's plate set their own smaller sizes */
+html body.ix-topbar-on .ix-topbar img.inbxify-logo,
+html body #quill-home-mount img.qp-mark { height: var(--inbx-logo-h) !important; }
+html body #quill-home-mount .ps-plate { height: auto !important; }
+
+/* the public header is shorter than the logo on phones */
+@media (max-width: 767px) { html body .ibx-nav-2 { height: 56px !important; } }
+
+/* /portal-login writes the name as text: show the logo in its place */
+html body .ps-login .ps-login-mark {
+  display: block !important;
+  width: calc(var(--inbx-logo-h) * 4.0447) !important;
+  max-width: 100% !important;
+  padding-top: var(--inbx-logo-h) !important;
+  font-size: 0 !important;
+  line-height: 0 !important;
+  background: var(--inbx-logo) center top / auto var(--inbx-logo-h) no-repeat !important;
 }
