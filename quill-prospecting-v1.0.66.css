@@ -1,5 +1,5 @@
-/* quill-prospecting-v1.0.65.css
-   v1.0.65 (23 Dec 2026): version step for js v1.0.64 (Available Emails (Post) from the footprint). No style change.
+/* quill-prospecting-v1.0.66.css
+   v1.0.66 (23 Dec 2026): add-on footprints (js v1.0.65).
    v1.0.48 (22 Dec 2026): Create publisher record card (js v1.0.46).
    v1.0.47 (20 Dec 2026): Content tab rebuilt (js v1.0.45): print issue facts table, weekly and biweekly side by side.
    v1.0.46 (20 Dec 2026): Content tab (issue reads per print title, month grid, title assumptions); assigned plan number.
@@ -961,3 +961,14 @@
 .qpr .qpr-attn > a.red,.qpr .qpr-attrm{margin-left:auto}
 .qpr .qpr-atttx{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.45 var(--ps-sans);margin:6px 0 4px;color:var(--ps-ink);background:#FBFAF6;padding:8px 10px;border-radius:4px}
 .qpr .qpr-attnone{padding:4px 0}
+/* v1.0.66 (js v1.0.65): add-on footprints */
+.qpr .qpr-aocard{margin-bottom:16px}
+.qpr .qpr-aoadd{display:flex;align-items:center;gap:10px;margin-top:12px}
+.qpr .qpr-aotag{display:inline-block;font:600 10px var(--ps-caps);letter-spacing:.8px;text-transform:uppercase;background:#E9EEF8;color:#2B4B8C;border-radius:3px;padding:1px 6px;vertical-align:1px}
+.qpr .qpr-sct tr.qpr-aor td{background:#F7F9FD;font-size:13px}
+.qpr .qpr-aorl{color:var(--ps-muted)}
+.qpr .qpr-aonote{font:12px var(--ps-sans);color:#2B4B8C;margin-top:3px;white-space:normal}
+.qpr .qpr-sct tr.qpr-aoouth td{background:#F3F1EC;color:var(--ps-muted);font:600 11px var(--ps-caps);letter-spacing:.8px;text-transform:uppercase;padding:8px 12px}
+.qpr .qpr-sct tr.qpr-aoout td{color:#A8A296;background:#FAF9F6}
+.qpr .qpr-sct tr.qpr-aor td:first-child,.qpr .qpr-sct tr.qpr-aoout td:first-child{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+.qpr .qpr-sct tr.qpr-aor .qpr-aotag,.qpr .qpr-sct tr.qpr-aoout .qpr-aotag{margin-left:4px}

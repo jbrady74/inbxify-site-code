@@ -1,4 +1,15 @@
-// ix-prospect-v1.0.24.js
+// ix-prospect-v1.0.25.js
+// v1.0.25 (23 Dec 2026): ADD-ON FOOTPRINTS. Jeff, 23 Dec (via Quill Controller C1): "a publisher has one main
+//   footprint plus any number of add-on footprints. Each add-on is its own group from its own vendor list". The
+//   case: Bergen Neighbors' main footprint is the main Stirista NJ list; "Wyckoff - Breakout - Carrier Routes NJ" is
+//   an add-on whose routes replace whole zips in a newsletter.
+//   · Schema v1.0.14 adds prospect_footprint_addons (publisher_id, group_id, position, added_at, added_by). The main
+//     footprint stays in prospect_footprints, unchanged.
+//   · Every publisher row now carries addOns: [groupId, …] (in the order attached).
+//   · POST /vl/prospects/publishers/<id>/addons { groupId, remove? } attaches a saved group as an add-on, or with
+//     remove:true takes it off. The main footprint cannot also be an add-on. -> { publisher }
+//   · Deleting a prospect drops its add-on rows (the groups themselves stay).
+//   Older schema (no table yet): addOns comes back [] and attaching answers 500 "run schema v1.0.14".
 // v1.0.24 (23 Dec 2026): ATTACHMENTS ON A PROSPECT'S NOTE. Jeff, 23 Dec (voice): "on the note, I want to be able to
 //   either add an attachment or paste something in for saving", and chose Cloudflare R2 storage.
 //   · Needs an R2 bucket bound to this Worker as FILES (Jeff makes it once; /health shows files:true). Schema v1.0.13
@@ -250,7 +261,7 @@
 //   HARDCODING (provisional): HC-P-QPR1-1 the allowed origin default; HC-P-QPR1-2 the 25% pre-hygiene cut default;
 //   HC-P-QPR1-3 the 2,000-rows-per-call and 20-rows-per-statement limits (D1's 100 bound values per statement).
 
-const VERSION = '1.0.24';
+const VERSION = '1.0.25';
 const MAX_ROWS_PER_CALL = 2000;   // HC-P-QPR1-3
 const ROWS_PER_STMT = 20;         // HC-P-QPR1-3 (4 values a row; D1 allows 100 per statement)
 
@@ -563,7 +574,14 @@ async function deleteGroup(db, id) {
 
 function newId(prefix) { return prefix + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 function pubOut(r) { let pf = null; if (r.profile_data) { try { pf = JSON.parse(r.profile_data); } catch (e) { pf = null; } }   // v1.0.16: profile
-  return { id: r.id, name: r.name, website: r.website || '', notes: r.notes || '', footprintId: r.footprint_id || '', created: r.created_at, profile: pf, profileAt: r.profile_at || '', titles: [] }; }
+  return { id: r.id, name: r.name, website: r.website || '', notes: r.notes || '', footprintId: r.footprint_id || '', addOns: [], created: r.created_at, profile: pf, profileAt: r.profile_at || '', titles: [] }; }
+async function addOnsOf(db, ids) {                                                                    // v1.0.25: { publisherId: [groupId, …] }
+  const out = {}; if (!ids.length) return out;
+  try { ((await db.prepare('SELECT publisher_id, group_id FROM prospect_footprint_addons ORDER BY position, added_at').all()).results || []).forEach(r => { (out[r.publisher_id] = out[r.publisher_id] || []).push(r.group_id); }); }
+  catch (e) { /* schema v1.0.14 not run yet */ }
+  return out;
+}
+async function pubWithAddOns(db, r) { const o = pubOut(r); o.addOns = (await addOnsOf(db, [o.id]))[o.id] || []; return o; }
 function titleOut(r, cov) { return { id: r.id, publisherId: r.publisher_id, name: r.name, groupId: r.group_id || '', scenarioId: r.scenario_id || '', newsletterId: r.newsletter_id || '', notes: r.notes || '', created: r.created_at, coverage: (cov && cov[r.id]) || [] }; }
 async function coverageOf(db, ids) {                                                                  // v1.0.15
   const out = {}; if (!ids.length) return out;
@@ -583,6 +601,7 @@ async function prospects(db, M, p, request, who, env, cfg) {
     const titles = (await db.prepare(TITLE_SQL + ' ORDER BY t.name COLLATE NOCASE').all()).results || [];
     const by = {}; const list = pubs.map(r => (by[r.id] = pubOut(r)));
     const cov = await coverageOf(db, titles.map(t => t.id));                                         // v1.0.15
+    const aos = await addOnsOf(db, list.map(x => x.id)); list.forEach(x => { x.addOns = aos[x.id] || []; });   // v1.0.25
     titles.forEach(t => { if (by[t.publisher_id]) by[t.publisher_id].titles.push(titleOut(t, cov)); });
     return { ok: true, publishers: list };
   }
@@ -672,11 +691,31 @@ async function prospects(db, M, p, request, who, env, cfg) {
       } else await db.prepare('DELETE FROM prospect_footprints WHERE publisher_id = ?').bind(id).run();
       const r = await db.prepare('SELECT p.*, f.group_id AS footprint_id FROM prospect_publishers p LEFT JOIN prospect_footprints f ON f.publisher_id = p.id WHERE p.id = ?').bind(id).first();
       if ((r.footprint_id || '') !== g) throw httpErr(500, 'The footprint was not saved.');
-      return { ok: true, publisher: pubOut(r) };
+      if (g) { try { await db.prepare('DELETE FROM prospect_footprint_addons WHERE publisher_id = ? AND group_id = ?').bind(id, g).run(); } catch (e) {} }   // v1.0.25: a main is never also an add-on
+      return { ok: true, publisher: await pubWithAddOns(db, r) };
+    }
+    if (verb === 'addons') {                                                                           // v1.0.25
+      const g = str(b.groupId, 60); if (!g) throw httpErr(400, 'Choose the group.');
+      if (!(await db.prepare('SELECT id FROM prospect_publishers WHERE id = ?').bind(id).first())) throw httpErr(404, 'No such publisher.');
+      try {
+        if (b.remove) await db.prepare('DELETE FROM prospect_footprint_addons WHERE publisher_id = ? AND group_id = ?').bind(id, g).run();
+        else {
+          if (!(await db.prepare('SELECT id FROM zip_groups WHERE id = ?').bind(g).first())) throw httpErr(400, 'That group is not there.');
+          const main = await db.prepare('SELECT group_id FROM prospect_footprints WHERE publisher_id = ?').bind(id).first();
+          if (main && main.group_id === g) throw httpErr(400, 'That group is the main footprint.');
+          const pos = await db.prepare('SELECT COALESCE(MAX(position), 0) + 1 AS n FROM prospect_footprint_addons WHERE publisher_id = ?').bind(id).first();
+          await db.prepare('INSERT INTO prospect_footprint_addons (publisher_id, group_id, position, added_at, added_by) VALUES (?, ?, ?, ?, ?) ON CONFLICT(publisher_id, group_id) DO NOTHING').bind(id, g, (pos && pos.n) || 1, now, who).run();
+        }
+      } catch (e) { if (e.status) throw e; throw httpErr(500, 'Run ix-prospect schema v1.0.14 first (' + e.message + ').'); }
+      const r = await db.prepare('SELECT p.*, f.group_id AS footprint_id FROM prospect_publishers p LEFT JOIN prospect_footprints f ON f.publisher_id = p.id WHERE p.id = ?').bind(id).first();
+      const o = await pubWithAddOns(db, r);
+      if (!b.remove && o.addOns.indexOf(g) < 0) throw httpErr(500, 'The add-on was not saved.');
+      return { ok: true, publisher: o };
     }
     if (verb === 'delete') {
       const cmsDone = await cmsDeleteFor(db, env, cfg, id);                                         // v1.0.22: before any local delete
       await deleteFilesFor(db, env, id);                                                              // v1.0.24
+      try { await db.prepare('DELETE FROM prospect_footprint_addons WHERE publisher_id = ?').bind(id).run(); } catch (e) {}   // v1.0.25
       await db.prepare('DELETE FROM prospect_issue_reads WHERE publisher_id = ?').bind(id).run();   // v1.0.19
       await db.batch([db.prepare('DELETE FROM prospect_title_sources WHERE title_id IN (SELECT id FROM prospect_titles WHERE publisher_id = ?)').bind(id), db.prepare('DELETE FROM prospect_title_coverage WHERE title_id IN (SELECT id FROM prospect_titles WHERE publisher_id = ?)').bind(id), db.prepare('DELETE FROM prospect_titles WHERE publisher_id = ?').bind(id), db.prepare('DELETE FROM prospect_footprints WHERE publisher_id = ?').bind(id), db.prepare('DELETE FROM prospect_publishers WHERE id = ?').bind(id)]);
       return { ok: true, deleted: id, cms: cmsDone };
