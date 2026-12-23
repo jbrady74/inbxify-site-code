@@ -1,7 +1,8 @@
-// quill-templates-v1.0.0.js
+// quill-templates-v1.0.1.js
 // ============================================================
 // INBXIFY — Quill · Templates tab (Assumptions; Decks not built yet)
 //
+// v1.0.1 (23 Dec 2026): pairs quill-templates-v1.0.1.css (darker small words); nothing else changes. v1.0.0 was never merged.
 // v1.0.0 (23 Dec 2026, 🪶 QUILL - Proposal Deck S1, step 1) — THE PRICING ASSUMPTIONS (Model 700 moves into Quill).
 //   Jeff, 23 Dec: Model 700 is the one source of truth for publisher pricing and the Excel workbook is retired. One set
 //   applies to every client; per-deal overrides come later. A light page with large type, big boxes and big numbers.
@@ -22,14 +23,14 @@
 //       a phase's month = platform + title x titles + send x issues, plus the per-ad fee where it is on:
 //         perAd x (the smaller of ads and maxAds, less included) x issues; issues = titles x sends
 //       onboarding = feePerTitle x titles, once; no platform, title or send fee until Ramp 1
-//   Companion CSS: quill-templates-v1.0.0.css. Uses quill-performance's .qpf title row and sub-tabs, ix-save-rail, ix-info.
+//   Companion CSS: quill-templates-v1.0.1.css. Uses quill-performance's .qpf title row and sub-tabs, ix-save-rail, ix-info.
 //   HARDCODING (provisional): HC-P-QPD1-1 DEFAULTS; HC-P-QPD1-2 the ix-prospect address default (QUILL_CONFIG.prospectUrl
 //   overrides); HC-P-QPD1-3 the words (W and the field labels); HC-P-QPD1-4 the limits on each box; HC-P-QPD1-5 the two
 //   setting names; HC-P-QPD1-6 three ramps, by name.
 
 (function () {
   'use strict';
-  var FILE = 'quill-templates-v1.0.0.js', VERSION = '1.0.0';
+  var FILE = 'quill-templates-v1.0.1.js', VERSION = '1.0.1';
   var QC = window.QUILL_CONFIG || {};
   var CFG = { url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, '') };   // HC-P-QPD1-2
   var KEYS = { pricing: 'pricing', costs: 'pricing-costs' };                                                    // HC-P-QPD1-5
@@ -127,7 +128,7 @@
         { name: 'ix-prospect GET /vl/settings/pricing-costs', note: 'my costs, internal only (staff login)' },
         { name: 'ix-prospect POST /vl/settings/…', note: 'Save, one call for each of the two that changed' } ],
       heading: 'Pathways',
-      companions: 'quill-templates-v1.0.0.css · quill-home v2.0.5 · quill-performance v1.2.8 CSS (title row, sub-tabs) · ix-save-rail v1.0.3 · ix-info v1.0.2 · no Make scenario'
+      companions: 'quill-templates-v1.0.1.css · quill-home v2.0.5 · quill-performance v1.2.8 CSS (title row, sub-tabs) · ix-save-rail v1.0.3 · ix-info v1.0.2 · no Make scenario'
     });
   }
 
