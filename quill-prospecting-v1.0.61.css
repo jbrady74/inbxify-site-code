@@ -1,5 +1,5 @@
-/* quill-prospecting-v1.0.60.css
-   v1.0.60 (22 Dec 2026): print circulation vs email avails bars (js v1.0.59).
+/* quill-prospecting-v1.0.61.css
+   v1.0.61 (22 Dec 2026): chart transposed, titles down the left (js v1.0.60).
    v1.0.48 (22 Dec 2026): Create publisher record card (js v1.0.46).
    v1.0.47 (20 Dec 2026): Content tab rebuilt (js v1.0.45): print issue facts table, weekly and biweekly side by side.
    v1.0.46 (20 Dec 2026): Content tab (issue reads per print title, month grid, title assumptions); assigned plan number.
@@ -943,3 +943,10 @@
 .qpr .qpr-covcht .sw{display:inline-block;width:12px;height:12px;border-radius:2px;margin-left:8px}
 .qpr .qpr-covcht .sw.bc{background:#C9C2B3}
 .qpr .qpr-covcht .sw.be{background:#2B4B8C}
+/* v1.0.61 (js v1.0.60): the chart transposed, titles down the left */
+.qpr .qpr-covchart .yl{font-size:12px;fill:#2A2722;text-anchor:end}
+.qpr .qpr-covchart .xa{font-size:11px;fill:#8A8476;text-anchor:middle}
+.qpr .qpr-covchart .rlt{text-anchor:middle}
+.qpr .qpr-covchart .bv{text-anchor:start}
+.qpr .qpr-covchart .bn{font-size:10px;text-anchor:start;font-style:italic}
+.qpr .qpr-covchart .zb{fill:#FAF8F3}

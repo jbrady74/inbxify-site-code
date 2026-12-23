@@ -1,4 +1,9 @@
-// quill-prospecting-v1.0.59.js
+// quill-prospecting-v1.0.60.js
+// v1.0.60 (22 Dec 2026): THE CHART IS TRANSPOSED. Jeff, 22 Dec: "MAYBE THE BETTER WAY IS TO TRANSPOSE IT SO IT CAN
+//   SCROLL UP AND DOWN INFINITELY". Print titles now run down the left, one row each (largest email avails first),
+//   with two horizontal bars side by side: print circulation (grey, "circ. unknown" when blank) and post-hygiene email
+//   avails (blue), each with its value at the bar's end. The 5K, 8K and 10K dashed lines run top to bottom, labelled
+//   above the first row. Any number of titles: the chart just gets taller; nothing scrolls sideways.
 // v1.0.59 (22 Dec 2026): PRINT CIRCULATION BESIDE EMAIL AVAILS. Jeff, 22 Dec: "IT SHOULD BE A SIDE-BY-SIDE BAR (NOT
 //   STACKED) EACH SHOWING PRINT CIRC (IF KNOWN) VS EMAIL AVAIL". Each print title now has two bars side by side:
 //   print circulation (the title's Circulation on Intel / Overview; no bar and "circ. not known" when blank) and
@@ -597,7 +602,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.59.js', VERSION = '1.0.59';
+  var FILE = 'quill-prospecting-v1.0.60.js', VERSION = '1.0.60';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -2554,27 +2559,25 @@
     if (i < w.length) l2 = (l2 ? l2 : w[i]).slice(0, max - 1).replace(/\s+$/, '') + '…';
     return [l1, l2];
   }
-  function covChart(bars) {                                                                          // titles on x, post-hygiene emails on y
-    var refs = [5000, 8000, 10000], PER = 12, max = Math.max.apply(null, bars.map(function (b) { return Math.max(b.v, b.c || 0); }).concat([11000])) * 1.08;
-    var slot = 104, padL = 56, padR = 64, top = 26, ph = 220, lab = 44, bw = 40, gap = 4, W = padL + slot * PER + padR, H = top + ph + lab;
-    var y = function (v) { return top + ph - v / max * ph; };
+  function covChart(bars) {                                                                          // v1.0.60: titles down the left, bars across
+    var refs = [5000, 8000, 10000], max = Math.max.apply(null, bars.map(function (b) { return Math.max(b.v, b.c || 0); }).concat([11000])) * 1.1;
+    var labW = 240, padR = 56, W = 1040, plotW = W - labW - padR, top = 34, rowH = 40, bh = 14, H = top + rowH * bars.length + 24;
+    var x = function (v) { return labW + v / max * plotW; };
     var k = function (v) { return v >= 1000 ? (Math.round(v / 100) / 10).toString().replace(/\.0$/, '') + 'K' : String(v); };
-    var rowsOf = []; for (var i = 0; i < bars.length; i += PER) rowsOf.push(bars.slice(i, i + PER));
-    var panel = function (row) {
-      var g = '', end = padL + slot * row.length;
-      var step = max > 60000 ? 20000 : max > 30000 ? 10000 : 5000, ticks = []; for (var tv = 0; tv <= max; tv += step) ticks.push(tv);
-      ticks.filter(function (v) { return v <= max; }).forEach(function (v) { if (refs.indexOf(v) < 0) g += '<line x1="' + padL + '" x2="' + end + '" y1="' + y(v) + '" y2="' + y(v) + '" class="gl"/>'; g += '<text x="' + (padL - 8) + '" y="' + (y(v) + 4) + '" class="ya">' + k(v) + '</text>'; });
-      refs.forEach(function (v) { g += '<line x1="' + padL + '" x2="' + end + '" y1="' + y(v) + '" y2="' + y(v) + '" class="rl r' + v + '"/><text x="' + (end + 6) + '" y="' + (y(v) + 4) + '" class="rlt">' + k(v) + '</text>'; });
-      row.forEach(function (b, j) { var cx = padL + j * slot + slot / 2, xc = cx - gap / 2 - bw, xe = cx + gap / 2, yy = y(b.v), L = covWrap(b.name, 17);
-        if (b.c) { var yc = y(b.c); g += '<rect x="' + xc + '" y="' + yc + '" width="' + bw + '" height="' + (top + ph - yc) + '" class="bar bc"><title>' + esc(b.name) + ' print circulation: ' + fmt(b.c) + '</title></rect><text x="' + (xc + bw / 2) + '" y="' + (yc - 6) + '" class="bv">' + k(b.c) + '</text>'; }
-        else g += '<text x="' + (xc + bw / 2) + '" y="' + (top + ph - 17) + '" class="bn"><tspan x="' + (xc + bw / 2) + '">circ.</tspan><tspan x="' + (xc + bw / 2) + '" dy="11">unknown</tspan></text>';
-        g += '<rect x="' + xe + '" y="' + yy + '" width="' + bw + '" height="' + (top + ph - yy) + '" class="bar be"><title>' + esc(b.name) + ' post-hygiene emails: ' + fmt(b.v) + '</title></rect>' +
-          '<text x="' + (xe + bw / 2) + '" y="' + (yy - 6) + '" class="bv">' + (b.v >= 1000 ? k(b.v) : fmt(b.v)) + '</text>' +
-          '<text x="' + cx + '" y="' + (top + ph + 16) + '" class="xl"><tspan x="' + cx + '">' + esc(L[0]) + '</tspan>' + (L[1] ? '<tspan x="' + cx + '" dy="14">' + esc(L[1]) + '</tspan>' : '') + '<title>' + esc(b.name) + '</title></text>'; });
-      g += '<line x1="' + padL + '" x2="' + end + '" y1="' + (top + ph) + '" y2="' + (top + ph) + '" class="ax"/>';
-      return '<svg viewBox="0 0 ' + W + ' ' + H + '" style="max-width:' + W + 'px" role="img" aria-label="Post-hygiene emails per print title">' + g + '</svg>';
-    };
-    return '<div class="qpr-covchart"><div class="qpr-covcht">Print circulation vs email avails per print title<span class="lg"><i class="sw bc"></i>Print circulation<i class="sw be"></i>Post-hygiene email avails</span><span>Largest email avails first · dashed lines at 5K, 8K and 10K emails' + (rowsOf.length > 1 ? ' · every row on the same scale' : '') + '</span></div>' + rowsOf.map(panel).join('') + '</div>';
+    var step = max > 60000 ? 20000 : max > 30000 ? 10000 : 5000, g = '', bot = top + rowH * bars.length;
+    for (var tv = 0; tv <= max; tv += step) { if (refs.indexOf(tv) < 0) g += '<line x1="' + x(tv) + '" x2="' + x(tv) + '" y1="' + top + '" y2="' + bot + '" class="gl"/>'; g += '<text x="' + x(tv) + '" y="' + (bot + 16) + '" class="xa">' + k(tv) + '</text>'; }
+    bars.forEach(function (b, i) { if (i % 2) g += '<rect x="0" y="' + (top + i * rowH) + '" width="' + W + '" height="' + rowH + '" class="zb"/>'; });
+    refs.forEach(function (v) { g += '<line x1="' + x(v) + '" x2="' + x(v) + '" y1="' + (top - 8) + '" y2="' + bot + '" class="rl r' + v + '"/><text x="' + x(v) + '" y="' + (top - 14) + '" class="rlt">' + k(v) + '</text>'; });
+    bars.forEach(function (b, i) {
+      var y0 = top + i * rowH + (rowH - bh * 2 - 3) / 2, yc = y0, ye = y0 + bh + 3, L = covWrap(b.name, 30);
+      g += '<text x="' + (labW - 12) + '" y="' + (top + i * rowH + rowH / 2 + (L[1] ? -2 : 4)) + '" class="yl"><tspan x="' + (labW - 12) + '">' + esc(L[0]) + '</tspan>' + (L[1] ? '<tspan x="' + (labW - 12) + '" dy="13">' + esc(L[1]) + '</tspan>' : '') + '<title>' + esc(b.name) + '</title></text>';
+      if (b.c) g += '<rect x="' + labW + '" y="' + yc + '" width="' + (x(b.c) - labW) + '" height="' + bh + '" class="bar bc"><title>' + esc(b.name) + ' print circulation: ' + fmt(b.c) + '</title></rect><text x="' + (x(b.c) + 6) + '" y="' + (yc + bh - 3) + '" class="bv">' + k(b.c) + '</text>';
+      else g += '<text x="' + (labW + 6) + '" y="' + (yc + bh - 3) + '" class="bn">circ. unknown</text>';
+      g += '<rect x="' + labW + '" y="' + ye + '" width="' + Math.max(0, x(b.v) - labW) + '" height="' + bh + '" class="bar be"><title>' + esc(b.name) + ' post-hygiene emails: ' + fmt(b.v) + '</title></rect><text x="' + (x(b.v) + 6) + '" y="' + (ye + bh - 3) + '" class="bv">' + (b.v >= 1000 ? k(b.v) : fmt(b.v)) + '</text>';
+    });
+    g += '<line x1="' + labW + '" x2="' + labW + '" y1="' + top + '" y2="' + bot + '" class="ax"/>';
+    return '<div class="qpr-covchart"><div class="qpr-covcht">Print circulation vs email avails per print title<span class="lg"><i class="sw bc"></i>Print circulation<i class="sw be"></i>Post-hygiene email avails</span><span>Largest email avails first · dashed lines at 5K, 8K and 10K</span></div>' +
+      '<svg viewBox="0 0 ' + W + ' ' + H + '" style="max-width:' + W + 'px" role="img" aria-label="Print circulation and email avails per print title">' + g + '</svg></div>';
   }
   function openCovMenu(btn, kind) {                                                                   // kind 'asg' (a line) or 't' (a title)
     var box = btn.closest('td') || btn.closest('.qpr-nlchip'), old = box.querySelector('.qpr-nlmenu'); closeNlMenus(); if (old) return;
