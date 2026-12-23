@@ -1,6 +1,11 @@
-// ix-print-parse-v1.2.4.js
+// ix-print-parse-v1.2.5.js
 /* ════════════════════════════════════════════════════════════════
-   ix-print-parse v1.2.4 · Cloudflare Worker
+   ix-print-parse v1.2.5 · Cloudflare Worker
+
+   ── v1.2.5 (23 Dec 2026, Quill Prospecting) · BUSY PAGES FIT ──
+   Reading Renna's Warren Monthly September 2026, page 8 (a full page of small items) stopped with "the reply was cut
+   off at the output limit (2500 tokens)", and the whole issue failed. /read-page's output limit rises from 2,500 to
+   8,000 tokens, enough for a page of 60+ blocks. Nothing else changes: same prompt, same reply shape.
 
    ── v1.2.4 (22 Dec 2026, Quill Prospecting) · ONE READER · TEXT ADS · ADS INSIDE ADS ──
    Ruled (Jeff, 22 Dec): one page reader for the Allocator and Quill's prospect Content tab. Two new facts on
@@ -220,8 +225,8 @@
        a missing year; anything unclear is flagged, not guessed.
    ════════════════════════════════════════════════════════════════ */
 
-const VERSION = '1.2.4';
-const PAGE_MAX_TOKENS = 2500;
+const VERSION = '1.2.5';
+const PAGE_MAX_TOKENS = 8000;                                    // v1.2.5: was 2500, too small for busy pages
 const STITCH_MAX_TOKENS = 32000;
 const EXTRACT_MAX_TOKENS = 16000;
 const API_URL = 'https://api.anthropic.com/v1/messages';
