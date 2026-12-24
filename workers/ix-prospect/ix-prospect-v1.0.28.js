@@ -1,4 +1,10 @@
-// ix-prospect-v1.0.27.js
+// ix-prospect-v1.0.28.js
+// v1.0.28 (24 Dec 2026): EACH ISSUE KEEPS ITS PDF (🪶 QUILL - Prospect Issue Review S1). Jeff, 24 Dec: "we should see the pdf viewer
+//   without having to press another button". No schema change; uses the FILES R2 bucket (v1.0.24).
+//   · POST /vl/prospects/publishers/<id>/reads/<rid>/pdf   raw body = the PDF, up to 95 MB, streamed to R2 -> { pdf: true }
+//   · GET  /vl/prospects/publishers/<id>/reads/<rid>/pdf   the PDF
+//   · Kept by print title and month (prospects/<publisher>/issues/<title>/<month>.pdf), so reading an issue again keeps it.
+//   · The list of reads says pdf: true or false. Deleting a read, or the prospect, deletes its PDFs.
 // v1.0.27 (24 Dec 2026): REVIEW AND CONFIRM AN ISSUE (🪶 QUILL - Prospect Issue Review S1). Needs ix-prospect-schema-v1.0.15.
 //   · POST /vl/prospects/publishers/<id>/reads/<rid>/save { counts?, pieces?, confirm?, updatedAt? } -> { read }
 //     changes that row in place. pieces = the tiles as Jeff left them (up to 400 kB). confirm true stamps who and when,
@@ -278,7 +284,7 @@
 //   HARDCODING (provisional): HC-P-QPR1-1 the allowed origin default; HC-P-QPR1-2 the 25% pre-hygiene cut default;
 //   HC-P-QPR1-3 the 2,000-rows-per-call and 20-rows-per-statement limits (D1's 100 bound values per statement).
 
-const VERSION = '1.0.27';
+const VERSION = '1.0.28';
 const MAX_ROWS_PER_CALL = 2000;   // HC-P-QPR1-3
 const ROWS_PER_STMT = 20;         // HC-P-QPR1-3 (4 values a row; D1 allows 100 per statement)
 
@@ -331,7 +337,10 @@ export default {
         return new Response(obj.body, { headers: Object.assign({ 'Content-Type': f.mime || 'application/octet-stream', 'Content-Disposition': 'inline; filename="' + String(f.name || 'file').replace(/["\r\n]/g, '') + '"', 'Cache-Control': 'private, no-store' }, cors) });
       }
       if (p[1] === 'files' && p[3] === 'delete' && M === 'POST') return out(await deleteFile(db, env, p[2]));   // v1.0.24
-      if (p[1] === 'prospects') return out(await prospects(db, M, p, request, who, env, cfg));   // v1.0.7
+      if (p[1] === 'prospects') {                                                                       // v1.0.7
+        const a = await prospects(db, M, p, request, who, env, cfg);
+        return a && a.stream ? new Response(a.stream, { headers: Object.assign({ 'Content-Type': a.mime, 'Cache-Control': 'private, no-store' }, cors) }) : out(a);   // v1.0.28: a PDF
+      }
       if (p[1] === 'scenarios') return out(await scenarios(db, M, p, request, who));   // v1.0.8
       if (p[1] === 'faqs') return out(await faqs(db, M, p, request, who));   // v1.0.12
       if (p[1] === 'settings') return out(await settings(db, M, p, request, who));   // v1.0.18
@@ -622,7 +631,7 @@ async function prospects(db, M, p, request, who, env, cfg) {
     titles.forEach(t => { if (by[t.publisher_id]) by[t.publisher_id].titles.push(titleOut(t, cov)); });
     return { ok: true, publishers: list };
   }
-  if (kind === 'publishers' && verb === 'reads') return await issueReads(db, M, id, p[5], p[6], request, who);   // v1.0.19
+  if (kind === 'publishers' && verb === 'reads') return await issueReads(db, M, id, p[5], p[6], request, who, env);   // v1.0.19
   if (M !== 'POST') throw httpErr(404, 'Unknown route.');
   const b = await body(request), now = new Date().toISOString();
   if (kind === 'publishers') {
@@ -801,18 +810,36 @@ function readCounts(v) {
   if (c.length > 20000) throw httpErr(400, 'The counts are too long.');
   return c;
 }
-async function issueReads(db, M, pid, rid, act, request, who) {
+const PDF_MAX = 95 * 1024 * 1024;
+const issueDir = pid => 'prospects/' + pid + '/issues/';
+const issueKey = r => issueDir(r.publisher_id) + r.title_id + '/' + r.month + '.pdf';
+async function issuePdfs(env, pid) {                                                                  // v1.0.28: the keys kept for one prospect
+  const keys = []; if (!env.FILES) return keys;
+  for (let cursor; ;) { const l = await env.FILES.list({ prefix: issueDir(pid), cursor }); l.objects.forEach(o => keys.push(o.key)); if (!l.truncated) return keys; cursor = l.cursor; }
+}
+async function issueReads(db, M, pid, rid, act, request, who, env) {
   if (!/^P[0-9a-z]{4,40}$/.test(pid || '')) throw httpErr(400, 'That is not a publisher id.');
   if (!(await db.prepare('SELECT id FROM prospect_publishers WHERE id = ?').bind(pid).first())) throw httpErr(404, 'That prospect is not there.');
   const one = id => db.prepare('SELECT * FROM prospect_issue_reads WHERE id = ? AND publisher_id = ?').bind(id, pid).first();
   if (M === 'GET' && !rid) {
     const q = cols => db.prepare('SELECT ' + cols + ' FROM prospect_issue_reads WHERE publisher_id = ? ORDER BY title_id, month').bind(pid).all();
     let res; try { res = await q(READ_COLS_27); } catch (e) { if (!noColumn(e)) throw e; res = await q(READ_COLS + ', LENGTH(items) AS items_len'); }   // before schema v1.0.15
-    return { ok: true, reads: (res.results || []).map(r => readOut(r, false)) };
+    const kept = new Set(await issuePdfs(env, pid));
+    return { ok: true, reads: (res.results || []).map(r => Object.assign(readOut(r, false), { pdf: kept.has(issueDir(pid) + r.title_id + '/' + r.month + '.pdf') })) };
+  }
+  if (rid && act === 'pdf') {                                                                        // v1.0.28
+    const r = await one(rid); if (!r) throw httpErr(404, 'That read is not there.');
+    if (!env.FILES) throw httpErr(500, 'Bind an R2 bucket to ix-prospect as FILES first.');
+    if (M === 'GET') { const o = await env.FILES.get(issueKey(r)); if (!o) throw httpErr(404, 'No PDF is kept for this issue.'); return { stream: o.body, size: o.size, mime: 'application/pdf' }; }
+    if (M !== 'POST') throw httpErr(405, 'Use GET or POST.');
+    const size = Number(request.headers.get('Content-Length')) || 0; if (size > PDF_MAX) throw httpErr(413, 'A PDF can be up to 95 MB.');
+    if (!/^application\/pdf/.test(request.headers.get('Content-Type') || '') || !request.body) throw httpErr(400, 'Send the PDF itself.');
+    await env.FILES.put(issueKey(r), request.body, { httpMetadata: { contentType: 'application/pdf' } });
+    return { ok: true, pdf: true };
   }
   if (M === 'GET') { const r = await one(rid); if (!r) throw httpErr(404, 'That read is not there.'); return { ok: true, read: readOut(r, true) }; }
   if (M !== 'POST') throw httpErr(405, 'Use GET or POST.');
-  if (rid && act === 'delete') { await db.prepare('DELETE FROM prospect_issue_reads WHERE id = ? AND publisher_id = ?').bind(rid, pid).run(); return { ok: true, deleted: rid }; }
+  if (rid && act === 'delete') { const r = await one(rid); if (r && env.FILES) await env.FILES.delete(issueKey(r)); await db.prepare('DELETE FROM prospect_issue_reads WHERE id = ? AND publisher_id = ?').bind(rid, pid).run(); return { ok: true, deleted: rid }; }
   const b = await body(request), now = new Date().toISOString();
   if (rid && act === 'save') {                                                                       // v1.0.27
     const r = await one(rid); if (!r) throw httpErr(404, 'That read is not there. It may have been read again or deleted.');
@@ -905,7 +932,7 @@ async function deleteFile(db, env, fid) {
 }
 async function deleteFilesFor(db, env, pid) {                                                        // v1.0.24: with the prospect
   let rows = []; try { rows = (await db.prepare('SELECT id, r2_key FROM prospect_files WHERE publisher_id = ?').bind(pid).all()).results || []; } catch (e) { return; }
-  if (env.FILES) { const keys = rows.map(r => r.r2_key).filter(Boolean); for (let i = 0; i < keys.length; i += 500) await env.FILES.delete(keys.slice(i, i + 500)); }
+  if (env.FILES) { const keys = rows.map(r => r.r2_key).filter(Boolean).concat(await issuePdfs(env, pid)); for (let i = 0; i < keys.length; i += 500) await env.FILES.delete(keys.slice(i, i + 500)); }
   await db.prepare('DELETE FROM prospect_files WHERE publisher_id = ?').bind(pid).run();
   await db.prepare('DELETE FROM prospect_settings WHERE k = ?').bind('decks-' + pid).run();                         // v1.0.26
 }
