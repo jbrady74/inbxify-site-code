@@ -1,5 +1,5 @@
-/* quill-prospecting-v1.0.66.css
-   v1.0.66 (23 Dec 2026): add-on footprints (js v1.0.65).
+/* quill-prospecting-v1.0.67.css
+   v1.0.67 (23 Dec 2026): qpr-danger for red links; add-on routes stand on their own (js v1.0.66).
    v1.0.48 (22 Dec 2026): Create publisher record card (js v1.0.46).
    v1.0.47 (20 Dec 2026): Content tab rebuilt (js v1.0.45): print issue facts table, weekly and biweekly side by side.
    v1.0.46 (20 Dec 2026): Content tab (issue reads per print title, month grid, title assumptions); assigned plan number.
@@ -89,7 +89,7 @@
 
 /* links (Portal blue, small sans) */
 .qpr a.qpr-lk,.qpr a.qpr-lk:visited{color:var(--ps-blue-text)!important;text-decoration:none!important;cursor:pointer;font:400 12px var(--ps-sans)!important;letter-spacing:0!important}
-.qpr a.qpr-lk.red{color:var(--ps-red-deep)!important}
+.qpr a.qpr-lk.qpr-danger{color:var(--ps-red-deep)!important}
 .qpr a.qpr-lk.light{color:var(--ps-ground)!important;opacity:.85}
 
 /* inputs */
@@ -220,7 +220,7 @@
 .qpr .qpr-menu{position:absolute;right:0;top:100%;z-index:30;width:170px;background:#fff;border:1px solid var(--ps-rule);box-shadow:0 10px 24px rgba(34,37,43,.16);padding:4px 0;text-align:left}
 .qpr .qpr-menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:8px 14px;font:13px var(--ps-sans);color:var(--ps-ink);cursor:pointer}
 .qpr .qpr-menu button:hover{background:var(--ps-row-hover)}
-.qpr .qpr-menu button.red{color:var(--ps-red-deep)}
+.qpr .qpr-menu button.qpr-danger{color:var(--ps-red-deep)}
 .qpr .qpf-t td.qpr-gname{overflow:visible}
 
 /* v1.0.10: list rows use the ⋯ menu; the opened row has two columns */
@@ -707,7 +707,7 @@
 .qpr .qpr-iihd .m{color:var(--ps-ink-2)}
 .qpr .qpr-icatp{font:600 10px/1.6 var(--ps-caps);letter-spacing:1px;text-transform:uppercase;padding:1px 8px;background:#EEF0FA;border-radius:8px}
 .qpr .qpr-iiact{margin-left:auto;display:flex;gap:12px}
-.qpr .qpr-iiact .red{color:#B3261E!important}
+.qpr .qpr-iiact .qpr-danger{color:#B3261E!important}
 .qpr .qpr-iitx{font-size:13px;line-height:1.5;white-space:pre-wrap;margin-top:4px}
 .qpr .qpr-iform{display:grid;grid-template-columns:220px 1fr;gap:8px 12px;padding:10px 0;border-top:1px solid var(--ps-rule-soft)}
 .qpr .qpr-iform textarea{grid-column:1 / -1;font:inherit;font-size:13px;padding:8px}
@@ -958,7 +958,7 @@
 .qpr .qpr-attlist{display:flex;flex-direction:column}
 .qpr .qpr-attrow{padding:10px 0;border-top:1px solid #EEE9DF}
 .qpr .qpr-attn{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
-.qpr .qpr-attn > a.red,.qpr .qpr-attrm{margin-left:auto}
+.qpr .qpr-attn > a.qpr-danger,.qpr .qpr-attrm{margin-left:auto}
 .qpr .qpr-atttx{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.45 var(--ps-sans);margin:6px 0 4px;color:var(--ps-ink);background:#FBFAF6;padding:8px 10px;border-radius:4px}
 .qpr .qpr-attnone{padding:4px 0}
 /* v1.0.66 (js v1.0.65): add-on footprints */
@@ -972,3 +972,6 @@
 .qpr .qpr-sct tr.qpr-aoout td{color:#A8A296;background:#FAF9F6}
 .qpr .qpr-sct tr.qpr-aor td:first-child,.qpr .qpr-sct tr.qpr-aoout td:first-child{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
 .qpr .qpr-sct tr.qpr-aor .qpr-aotag,.qpr .qpr-sct tr.qpr-aoout .qpr-aotag{margin-left:4px}
+/* v1.0.67 (js v1.0.66): qpr-danger replaces "red" (the Webflow site has its own .red pill); keep it plain text */
+.qpr .qpr-danger{background:transparent!important;border-radius:0!important;padding:0;box-shadow:none!important;height:auto;width:auto;display:inline}
+.qpr .qpr-menu button.qpr-danger{display:block;width:100%;padding:8px 14px}
