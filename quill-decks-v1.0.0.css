@@ -1,0 +1,59 @@
+/* quill-decks-v1.0.0.css
+   INBXIFY — Quill · the Decks tab on a prospect. Companion to quill-decks-v1.0.0.js (23 Dec 2026).
+   Token values only. One row a deck, every row the same height and the same columns, so the flags line up. */
+.qdk{padding-top:var(--ix-sp-8)}
+.qdk-say{display:flex;align-items:center;gap:var(--ix-sp-8);min-height:28px;font:600 var(--ix-fs-14)/20px var(--ix-font-body);color:var(--ix-text-dark)}
+.qdk-say.bad{color:var(--ix-danger)}
+.qdk-say .sp{flex:1}
+.qdk-r{background:var(--ix-surface);border:1px solid var(--ix-border);margin-bottom:var(--ix-sp-12)}
+.qdk-g{display:grid;grid-template-columns:32px minmax(0,1.25fr) minmax(0,1.15fr) minmax(0,.9fr) minmax(0,.9fr) minmax(0,1fr);gap:var(--ix-sp-16);align-items:center;height:122px;padding:0 var(--ix-sp-16);box-sizing:border-box}
+.qdk-no{font:600 var(--ix-fs-34)/40px var(--ix-font-display);color:var(--ix-text-mid)}
+.qdk-nm b{font:600 var(--ix-fs-21)/26px var(--ix-font-display);color:var(--ix-text-dark)}
+.qdk-nm i,.qdk-fl i{display:block;margin-top:var(--ix-sp-4);font:normal var(--ix-fs-13)/18px var(--ix-font-body);color:var(--ix-text-mid)}
+.qdk-v{display:inline-block;height:20px;margin-left:var(--ix-sp-8);padding:0 9px;border-radius:10px;vertical-align:3px;font:700 var(--ix-fs-12)/20px var(--ix-font-body);color:var(--ix-text-invert);background:var(--ix-blue-deep)}
+.qdk-v2{background:var(--ix-ok)}
+.qdk-v3{background:var(--ix-salmon-ink)}
+.qdk-v4{background:var(--ix-copied-ink)}
+.qdk-v5{background:var(--ix-sent)}
+.qdk-v6{background:var(--ix-kind-revenue)}
+.qdk-fl{box-sizing:border-box;height:88px;padding:10px 14px;border:2px solid var(--ix-hair);border-radius:var(--ix-radius);overflow:hidden}
+.qdk-fl b{display:block;font:700 var(--ix-fs-18)/24px var(--ix-font-body);color:var(--ix-text-mid);white-space:nowrap}
+.qdk-fl i{margin-top:2px}
+.qdk-fl.bad{background:var(--ix-danger);border-color:var(--ix-danger)}
+.qdk-fl.ok{background:var(--ix-ok);border-color:var(--ix-ok)}
+.qdk-fl.shown{background:var(--ix-text-dark);border-color:var(--ix-text-dark)}
+.qdk-fl.bad b,.qdk-fl.bad i,.qdk-fl.ok b,.qdk-fl.ok i,.qdk-fl.shown b,.qdk-fl.shown i{color:var(--ix-text-invert)}
+.qdk-q{position:relative}
+.qdk-q>span{display:block;height:20px;margin-bottom:var(--ix-sp-4);font:600 var(--ix-fs-14)/20px var(--ix-font-body);color:var(--ix-text-dark);white-space:nowrap}
+.qdk-bx{box-sizing:border-box;height:44px;padding:0 10px;background:var(--ix-cream-warm);border:2px solid var(--ix-border);border-radius:var(--ix-radius)}
+.qdk-bx.need{background:var(--ix-surface);border-color:var(--ix-danger)}
+.qdk-bx.set{background:var(--ix-surface);border-color:var(--ix-changed-border);box-shadow:0 0 0 3px var(--ix-changed-shadow)}
+.qdk-bx input{all:unset;box-sizing:border-box;width:100%;height:40px;font:var(--ix-fs-14)/40px var(--ix-font-body);color:var(--ix-text-dark)}
+.qdk-bx input::placeholder{color:var(--ix-text-mid);opacity:1}
+.qdk-bx input[disabled]{color:var(--ix-text-mid)}
+.qdk-bx:focus-within{outline:2px solid var(--ix-text-dark);outline-offset:1px}
+.qdk-x{all:unset;position:absolute;right:0;top:100%;margin-top:3px;font:var(--ix-fs-small)/14px var(--ix-font-body);color:var(--ix-text-mid);text-decoration:underline;cursor:pointer}
+.qdk-ac{text-align:center}
+.qdk-b{all:unset;box-sizing:border-box;display:block;width:100%;height:42px;text-align:center;border:1px solid var(--ix-text-dark);border-radius:var(--ix-radius);font:600 var(--ix-fs-15)/40px var(--ix-font-body);background:var(--ix-text-dark);color:var(--ix-text-invert);cursor:pointer;white-space:nowrap}
+.qdk-b.out{background:var(--ix-surface);color:var(--ix-text-dark)}
+.qdk-b[disabled]{background:var(--ix-cream-deep);border-color:var(--ix-border);color:var(--ix-text-mid);cursor:default}
+.qdk-ls{display:flex;justify-content:center;gap:var(--ix-sp-16);height:20px;margin-top:var(--ix-sp-8)}
+.qdk-l{all:unset;font:var(--ix-fs-13)/20px var(--ix-font-body);color:var(--ix-text-dark);text-decoration:underline;cursor:pointer;white-space:nowrap}
+.qdk-l input,.qdk-file input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.qdk-l.off,.qdk-l[disabled]{color:var(--ix-text-mid);cursor:default}
+.qdk-b:focus-visible,.qdk-l:focus-visible,.qdk-x:focus-visible,.qdk-l:focus-within,.qdk-file:focus-within,.qdk-add button:focus-visible{outline:2px solid var(--ix-text-dark);outline-offset:2px}
+.qdk-sure{font:600 var(--ix-fs-14)/20px var(--ix-font-body);color:var(--ix-text-dark)}
+.qdk-sure .qdk-b{margin:var(--ix-sp-4) 0}
+.qdk-old{border-top:1px solid var(--ix-border);padding:var(--ix-sp-8) var(--ix-sp-16);font:var(--ix-fs-13)/24px var(--ix-font-body);color:var(--ix-text-mid)}
+.qdk-old summary{cursor:pointer}
+.qdk-add{box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:var(--ix-sp-16);height:60px;border:2px dashed var(--ix-hair);margin-bottom:var(--ix-sp-24)}
+.qdk-add>button:first-child{all:unset;box-sizing:border-box;width:100%;height:56px;text-align:center;font:600 var(--ix-fs-15)/56px var(--ix-font-body);color:var(--ix-text-dark);cursor:pointer}
+.qdk-add #qdk-newname{box-sizing:border-box;width:320px;height:40px;padding:0 12px;border:2px solid var(--ix-changed-border);border-radius:var(--ix-radius);font:var(--ix-fs-14)/36px var(--ix-font-body);color:var(--ix-text-dark);background:var(--ix-surface)}
+.qdk-file{height:40px;padding:0 var(--ix-sp-16);border-radius:var(--ix-radius);background:var(--ix-text-dark);font:600 var(--ix-fs-14)/40px var(--ix-font-body);color:var(--ix-text-invert);cursor:pointer}
+.qdk-file.off{background:var(--ix-cream-deep);color:var(--ix-text-mid);cursor:default}
+.qdk-again{margin-top:var(--ix-sp-12)}
+.qdk-load{display:flex;flex-direction:column;align-items:center;gap:var(--ix-sp-16);padding:100px 0;font:var(--ix-fs-18)/1.4 var(--ix-font-body);color:var(--ix-text-mid)}
+.qdk-spin{width:48px;height:48px;box-sizing:border-box;border:4px solid var(--ix-border);border-top-color:var(--ix-text-dark);border-radius:50%;animation:qdk-spin .9s linear infinite}
+.qdk-spin.sm{width:18px;height:18px;border-width:2px}
+@keyframes qdk-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.qdk-spin{animation-duration:3s}}

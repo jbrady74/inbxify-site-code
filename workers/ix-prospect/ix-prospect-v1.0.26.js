@@ -1,4 +1,10 @@
-// ix-prospect-v1.0.25.js
+// ix-prospect-v1.0.26.js
+// v1.0.26 (23 Dec 2026): DECK FILES. Jeff, 23 Dec: decks are kept in Quill, for the templates and for every prospect.
+//   · POST /vl/prospects/publishers/<id>/files?kind=deck&name=  stores a PowerPoint for that prospect. It is kept out of
+//     the note's attachments: GET …/files leaves decks out, GET …/files?kind=deck answers only them.
+//   · <id> may be @templates: the deck templates, which belong to no prospect. Decks only.
+//   · Deleting a prospect also deletes its deck list (settings key decks-<id>); its files already went.
+//   · No schema change (kind is a text column). Needs the FILES R2 bucket, as v1.0.24.
 // v1.0.25 (23 Dec 2026): ADD-ON FOOTPRINTS. Jeff, 23 Dec (via Quill Controller C1): "a publisher has one main
 //   footprint plus any number of add-on footprints. Each add-on is its own group from its own vendor list". The
 //   case: Bergen Neighbors' main footprint is the main Stirista NJ list; "Wyckoff - Breakout - Carrier Routes NJ" is
@@ -261,7 +267,7 @@
 //   HARDCODING (provisional): HC-P-QPR1-1 the allowed origin default; HC-P-QPR1-2 the 25% pre-hygiene cut default;
 //   HC-P-QPR1-3 the 2,000-rows-per-call and 20-rows-per-statement limits (D1's 100 bound values per statement).
 
-const VERSION = '1.0.25';
+const VERSION = '1.0.26';
 const MAX_ROWS_PER_CALL = 2000;   // HC-P-QPR1-3
 const ROWS_PER_STMT = 20;         // HC-P-QPR1-3 (4 values a row; D1 allows 100 per statement)
 
@@ -820,8 +826,10 @@ async function fileRow(db, fid) {
 }
 function fileOut(r) { return { id: r.id, name: r.name, mime: r.mime || '', size: r.size || 0, kind: r.kind, text: r.kind === 'text' ? (r.text || '') : undefined, at: r.created_at, by: r.created_by || '' }; }
 async function noteFiles(db, env, M, pid, url, request, who) {
-  const pub = await db.prepare('SELECT id FROM prospect_publishers WHERE id = ?').bind(pid || '').first(); if (!pub) throw httpErr(404, 'That prospect is gone.');
-  if (M === 'GET') return { ok: true, files: ((await db.prepare('SELECT * FROM prospect_files WHERE publisher_id = ? ORDER BY created_at DESC').bind(pid).all()).results || []).map(fileOut) };
+  const wantDeck = url.searchParams.get('kind') === 'deck', tpl = decodeURIComponent(pid || '') === '@templates';     // v1.0.26
+  if (tpl) { pid = '@templates'; if (!wantDeck) throw httpErr(400, 'Only decks are kept there.'); }
+  const pub = tpl || await db.prepare('SELECT id FROM prospect_publishers WHERE id = ?').bind(pid || '').first(); if (!pub) throw httpErr(404, 'That prospect is gone.');
+  if (M === 'GET') return { ok: true, files: ((await db.prepare('SELECT * FROM prospect_files WHERE publisher_id = ? AND kind ' + (wantDeck ? '=' : '<>') + " 'deck' ORDER BY created_at DESC").bind(pid).all()).results || []).map(fileOut) };
   if (M !== 'POST') throw httpErr(404, 'Unknown route.');
   const kind = url.searchParams.get('kind') === 'text' ? 'text' : 'file', now = new Date().toISOString(), fid = 'F' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   let name = str(url.searchParams.get('name'), 200);
@@ -832,9 +840,9 @@ async function noteFiles(db, env, M, pid, url, request, who) {
   } else {
     if (!env.FILES) throw httpErr(500, 'Bind an R2 bucket to ix-prospect as FILES first (Cloudflare: Worker, Settings, Bindings).');
     const buf = await request.arrayBuffer(); if (!buf.byteLength) throw httpErr(400, 'The file is empty.'); if (buf.byteLength > FILE_MAX) throw httpErr(413, 'Files can be up to 25 MB.');
-    const mime = str(request.headers.get('Content-Type') || 'application/octet-stream', 120), key = 'prospects/' + pid + '/' + fid;
+    const mime = str(request.headers.get('Content-Type') || 'application/octet-stream', 120), key = 'prospects/' + pid.replace('@', '_') + '/' + fid;
     await env.FILES.put(key, buf, { httpMetadata: { contentType: mime } });
-    await db.prepare('INSERT INTO prospect_files (id, publisher_id, name, mime, size, kind, text, r2_key, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(fid, pid, name || 'Attachment', mime, buf.byteLength, 'file', '', key, now, who).run();
+    await db.prepare('INSERT INTO prospect_files (id, publisher_id, name, mime, size, kind, text, r2_key, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').bind(fid, pid, name || 'Attachment', mime, buf.byteLength, wantDeck ? 'deck' : 'file', '', key, now, who).run();
   }
   return { ok: true, file: fileOut(await db.prepare('SELECT * FROM prospect_files WHERE id = ?').bind(fid).first()) };
 }
@@ -848,6 +856,7 @@ async function deleteFilesFor(db, env, pid) {                                   
   let rows = []; try { rows = (await db.prepare('SELECT id, r2_key FROM prospect_files WHERE publisher_id = ?').bind(pid).all()).results || []; } catch (e) { return; }
   if (env.FILES) { const keys = rows.map(r => r.r2_key).filter(Boolean); for (let i = 0; i < keys.length; i += 500) await env.FILES.delete(keys.slice(i, i + 500)); }
   await db.prepare('DELETE FROM prospect_files WHERE publisher_id = ?').bind(pid).run();
+  await db.prepare('DELETE FROM prospect_settings WHERE k = ?').bind('decks-' + pid).run();                         // v1.0.26
 }
 async function cmsDeleteFor(db, env, cfg, pid) {                                                    // v1.0.22
   const row = await db.prepare('SELECT data FROM prospect_profiles WHERE publisher_id = ?').bind(pid).first();

@@ -1,5 +1,6 @@
-/* quill-templates-v1.0.3.css
-   INBXIFY — Quill · Templates tab (Decks, Assumptions). Companion to quill-templates-v1.0.3.js.
+/* quill-templates-v1.0.4.css
+   INBXIFY — Quill · Templates tab (Decks, Assumptions). Companion to quill-templates-v1.0.4.js.
+   v1.0.4 (23 Dec 2026): Save new version, and the earlier versions' pills.
    v1.0.3 (23 Dec 2026): the closed sub-tab is --ix-text-mid (it measured 3.4:1; the Checks ask for 4.5:1). v1.0.2 was never merged.
    v1.0.2 (23 Dec 2026): the Decks sub-tab, four equal cards with the same lines at the same heights.
    v1.0.1 (23 Dec 2026): the small words are --ix-text-mid. The Portal shell lightens --ix-text-light to 3.67:1 on white, under
@@ -92,3 +93,14 @@
 .qtp .qtp-line input{height:40px;font:var(--ix-fs-14)/40px var(--ix-font-body)!important}
 .qtp .qtp-dsw{padding:0 3px}
 .qtp .qtp-dsw button[data-sw]{flex:1;width:auto;height:34px;font:600 var(--ix-fs-14)/34px var(--ix-font-body)}
+.qtp button.qtp-get{all:unset;box-sizing:border-box;display:block;width:100%;height:44px;margin-bottom:var(--ix-sp-12);text-align:center;background:var(--ix-text-dark);border-radius:var(--ix-radius);font:600 var(--ix-fs-15)/44px var(--ix-font-body);color:var(--ix-text-invert);cursor:pointer}
+.qtp button.qtp-get:focus-visible{outline:2px solid var(--ix-text-dark);outline-offset:2px}
+.qtp .qtp-nofile{box-sizing:border-box;height:44px;margin-bottom:var(--ix-sp-12);border:1px dashed var(--ix-hair);border-radius:var(--ix-radius);font:var(--ix-fs-14)/42px var(--ix-font-body);color:var(--ix-text-mid)}
+.qtp .qtp-dls{display:flex;justify-content:center;gap:var(--ix-sp-16)}
+.qtp label.qtp-a{margin:0;font-weight:400;cursor:pointer}
+.qtp label.qtp-a input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.qtp label.qtp-a:focus-within{outline:2px solid var(--ix-text-dark);outline-offset:2px}
+.qtp .qtp-upm{padding-top:var(--ix-sp-12);font:600 var(--ix-fs-14)/24px var(--ix-font-body);color:var(--ix-text-dark)}
+.qtp .qtp-upm .qtp-bar{display:block;width:100%;margin:0 0 var(--ix-sp-8)}
+.qtp .qtp-past{display:flex;align-items:center;gap:var(--ix-sp-8);height:24px;font:var(--ix-fs-13)/22px var(--ix-font-body);color:var(--ix-text-mid);overflow:hidden}
+.qtp .qtp-past .qtp-v{border:0;cursor:pointer}

@@ -1,4 +1,6 @@
-// quill-prospecting-v1.0.66.js
+// quill-prospecting-v1.0.67.js
+// v1.0.67 (23 Dec 2026, written by 🪶 QUILL - Proposal Deck S1): THE PROPOSALS TAB IS NOW DECKS. Jeff approved the picture, 23 Dec.
+//   Only the hook is here: the tab's name, its unsaved dot, and QuillDecks.html(P). Everything on it is quill-decks-v1.0.0.js.
 // v1.0.66 (23 Dec 2026): ADD-ON ROUTES STAND ON THEIR OWN; NO MORE RED OVALS. Jeff, 23 Dec (voice), on attaching the
 //   Wyckoff breakout to Bergen Neighbors (all 5 of its zips are outside the main footprint): "Let add-on routes stand on
 //   their own." A route whose zip is not in the main footprint is now tickable as its own place: it counts in a
@@ -643,7 +645,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.66.js', VERSION = '1.0.66';
+  var FILE = 'quill-prospecting-v1.0.67.js', VERSION = '1.0.67';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -2097,14 +2099,14 @@
     var G = fpGroup(P), staged = S.fpStage !== null, sel = staged ? S.fpStage : (P.footprintId || '');
     var gopts = '<option value="">' + (sel ? 'No footprint' : 'Choose a group') + '</option>' + S.groups.map(function (g) { return '<option value="' + esc(g.id) + '"' + (g.id === sel ? ' selected' : '') + '>' + esc(g.name) + ' · ' + fmt(g.actual) + ' post-hygiene</option>'; }).join('');
     var html = prospectHead(P, G);                                                                    // v1.0.22
-    var PT = [['ov', 'Overview'], ['pt', 'Print titles'], ['content', 'Content'], ['intel', 'Intel'], ['fp', 'Footprint'], ['sc', 'Scenarios'], ['prop', 'Proposals'], ['notes', 'Notes'], ['comm', 'Communication History']];   // v1.0.38
+    var PT = [['ov', 'Overview'], ['pt', 'Print titles'], ['content', 'Content'], ['intel', 'Intel'], ['fp', 'Footprint'], ['sc', 'Scenarios'], ['prop', 'Decks'], ['notes', 'Notes'], ['comm', 'Communication History']];   // v1.0.38
     html += '<div class="qpf-tabs qpr-ptabs" role="tablist">' + PT.map(function (x) {
-      var dot = (x[0] === 'pt' && covDirty(P)) || (x[0] === 'intel' && intelDirty(P)) || (x[0] === 'ov' && pubDirty(P)) || (x[0] === 'content' && cadDirty(P));
+      var dot = (x[0] === 'pt' && covDirty(P)) || (x[0] === 'intel' && intelDirty(P)) || (x[0] === 'ov' && pubDirty(P)) || (x[0] === 'content' && cadDirty(P)) || (x[0] === 'prop' && !!window.QuillDecks && window.QuillDecks.dirty(P.id));
       return '<button type="button" class="qpf-tab' + (S.pTab === x[0] ? ' on' : '') + '" data-ptab="' + x[0] + '">' + x[1] + (dot ? ' ·' : '') + '</button>'; }).join('') + '</div>';
     if (S.pTab === 'ov') return html + prospectOverview(P, G) + '</div>';
     if (S.pTab === 'intel') return html + vIntel(P) + '</div>';
     if (S.pTab === 'content') return html + vContent(P) + '</div>';
-    if (S.pTab === 'prop') return html + '<div class="qpr-scmsg">Proposals is not built yet.</div></div>';
+    if (S.pTab === 'prop') return html + (window.QuillDecks ? window.QuillDecks.html(P) : '<div class="qpr-scmsg">The Decks file (quill-decks) is not loaded on this page.</div>') + '</div>';
     if (S.pTab === 'notes') return html + pubNoteBlock(P) + attachBlock(P) + '</div>';                   // v1.0.62
     if (S.pTab === 'comm') return html + '<div class="qpr-scmsg">Communication History is not built yet.</div></div>';
     if (S.pTab === 'pt') return html + vPrintTitles(P, staged ? null : G) + '</div>';
