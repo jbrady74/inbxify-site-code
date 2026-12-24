@@ -1,4 +1,6 @@
-// quill-prospecting-v1.0.68.js
+// quill-prospecting-v1.0.69.js
+// v1.0.69 (24 Dec 2026, written by 🪶 QUILL - Proposal Deck S1): the Notes tab also shows the sales step notes, tagged Sales steps
+//   (QuillSales.html(P, 'notes')), between its own note and the attachments. Only the hook is here.
 // v1.0.68 (24 Dec 2026, written by 🪶 QUILL - Proposal Deck S1): SALES STEPS, AND INTEL IN THE STANDARD NOTES STYLE. Jeff, 24 Dec (voice).
 //   · A Sales steps tab, second after Overview, in place of Communication History (never built). Only the hook is here:
 //     the tab, its unsaved dot, and QuillSales.html(P). Everything on it is quill-sales-v1.0.0.js.
@@ -650,7 +652,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.68.js', VERSION = '1.0.68';
+  var FILE = 'quill-prospecting-v1.0.69.js', VERSION = '1.0.69';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -2112,7 +2114,7 @@
     if (S.pTab === 'intel') return html + vIntel(P) + '</div>';
     if (S.pTab === 'content') return html + vContent(P) + '</div>';
     if (S.pTab === 'prop') return html + (window.QuillDecks ? window.QuillDecks.html(P) : '<div class="qpr-scmsg">The Decks file (quill-decks) is not loaded on this page.</div>') + '</div>';
-    if (S.pTab === 'notes') return html + pubNoteBlock(P) + attachBlock(P) + '</div>';                   // v1.0.62
+    if (S.pTab === 'notes') return html + pubNoteBlock(P) + (window.QuillSales ? window.QuillSales.html(P, 'notes') : '') + attachBlock(P) + '</div>';                   // v1.0.62
     if (S.pTab === 'sales') return html + (window.QuillSales ? window.QuillSales.html(P) : '<div class="qpr-scmsg">The Sales steps file (quill-sales) is not loaded on this page.</div>') + '</div>';
     if (S.pTab === 'pt') return html + vPrintTitles(P, staged ? null : G) + '</div>';
     if (S.pTab === 'fp') {

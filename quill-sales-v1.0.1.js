@@ -1,7 +1,11 @@
-// quill-sales-v1.0.0.js
+// quill-sales-v1.0.1.js
 // ============================================================
 // INBXIFY — Quill · SALES STEPS: where each prospect stands, start to contract signing
 //
+// v1.0.1 (24 Dec 2026): SALES STEP NOTES ON THE NOTES TAB TOO. Jeff, 24 Dec (voice): the Notes tab serves other purposes and stays;
+//   a sales step note is repeated there, marked as part of Sales steps. QuillSales.html(P, 'notes') shows every note, and
+//   every done step he wrote a detail on, by date, each with a Sales steps tag. The same record in both places, never a copy:
+//   editing or deleting it in one changes the other.
 // v1.0.0 (24 Dec 2026, 🪶 QUILL - Proposal Deck S1). Jeff, 24 Dec (voice), on the approved picture:
 //   · A standard set of steps guides every prospect from start to contract signing. The ten steps and their order are his.
 //   · ORDER. What is done reads by the date it was done, even when it happened out of turn. What is not done keeps the
@@ -100,38 +104,40 @@
   }
 
   // ── painting ─────────────────────────────────────────────
-  function html(P) { var s = S[P.id]; if (!s) s = load(P); else { s.P = P; if (s.base && !s.busy && !s.fresh) { s.fresh = 1; again(s); } } return '<div id="qsl" class="qsl" data-qsl-p="' + esc(P.id) + '">' + inner(s) + '</div>'; }
+  function html(P, view) { var s = S[P.id]; if (!s) s = load(P); s.view = view || ''; s.P = P; if (s.base) { if (s.base && !s.busy && !s.fresh) { s.fresh = 1; again(s); } } return '<div id="qsl" class="qsl' + (s.view ? ' notes' : '') + '" data-qsl-p="' + esc(P.id) + '">' + inner(s) + '</div>'; }
   function again(s) {                            // back on this tab: a deck may have been presented meanwhile
     Promise.all([setting('decks-' + s.P.id), setting('sales-steps')]).then(function (a) { var x = JSON.stringify([s.decks, list]); s.decks = shownDecks(a[0].value); takeList(a[1]); if (JSON.stringify([s.decks, list]) !== x) paint(s); }, function () {}).then(function () { setTimeout(function () { s.fresh = 0; }, 1500); });
   }
+  function dot(s) { var t = document.querySelector('[data-ptab="sales"]'); if (t) t.textContent = t.textContent.replace(/ ·$/, '') + (dirty(s.P.id) ? ' ·' : ''); }   // the tab's unsaved dot
   function paint(s) {
     var e = document.getElementById('qsl'); if (!e || e.getAttribute('data-qsl-p') !== s.P.id) return;
-    var f = document.activeElement, fid = f && e.contains(f) && f.id, at = fid && f.selectionStart; e.innerHTML = inner(s); grow(e);
+    var f = document.activeElement, fid = f && e.contains(f) && f.id, at = fid && f.selectionStart; e.innerHTML = inner(s); grow(e); dot(s);
     if (fid && (f = document.getElementById(fid))) { f.focus(); try { if (at != null) f.setSelectionRange(at, at); } catch (x) {} }
   }
   function grow(e) { e.querySelectorAll('textarea.ixtl-in').forEach(function (t) { t.style.height = 'auto'; t.style.height = Math.max(96, t.scrollHeight + 2) + 'px'; }); }
   function btn(act, id, label, off, cls) { return '<button type="button" class="' + (cls || 'ixtl-a') + '" data-qsl="' + act + '"' + (id ? ' data-id="' + esc(id) + '"' : '') + (off ? ' disabled' : '') + '>' + esc(label) + '</button>'; }
   function box(id, f, type, v, set, bad, label, ph, off) { return '<input class="ixtl-in' + (set ? ' set' : '') + (bad ? ' bad' : '') + (type === 'date' ? ' d' : ' w') + '" id="qsl-' + esc(id.replace(':', '-')) + '-' + f + '" type="' + type + '" data-qsl-in="' + f + '" data-id="' + esc(id) + '"' + (type === 'date' ? (id[0] !== 'n' ? ' max="' + today() + '"' : '') : ' maxlength="160"') + ' aria-label="' + esc(label) + '" placeholder="' + esc(ph || '') + '" value="' + esc(v) + '"' + (off ? ' disabled' : '') + '>'; }
   function entries(s) {
-    var off = !!s.busy, done = [], todo = [], seen = {}, nx = 0;
+    var N = s.view === 'notes', fil = N ? '' : s.filter, tag = N ? '<span class="qsl-tag">Sales steps</span>' : '', off = !!s.busy, done = [], todo = [], seen = {}, nx = 0;
     list.forEach(function (st, n) { seen[st.id] = 1; var d = doneOf(s, st); (d ? done : todo).push({ st: st, n: n, d: d }); });
     Object.keys(s.base.steps).forEach(function (k, n) { if (!seen[k]) done.push({ st: { id: k, name: s.base.steps[k].name || 'A step no longer on the list' }, n: 1000 + n, d: { date: s.base.steps[k].date, detail: s.base.steps[k].detail, mine: true }, gone: true }); });
     var rows = [];
-    if (s.filter !== 'n') done.forEach(function (x) {
+    if (fil !== 'n') done.forEach(function (x) {
+      if (N && !(x.d.mine && (x.d.detail || s.open['s:' + x.st.id]))) return;
       var id = 's:' + x.st.id, w = s.work.steps[x.st.id], b = s.base.steps[x.st.id], o = x.d.mine && s.open[id], sure = s.sure === id;
-      rows.push({ sort: [x.d.date, 0, x.n], id: id, kind: 'done', date: x.d.date, title: x.st.name, sub: o ? '' : x.d.detail, pill: x.d.deck && x.d.deck.ver ? '<span class="qsl-v qsl-v' + x.d.deck.c + '">V' + esc(x.d.deck.ver) + '</span>' : '',
+      rows.push({ sort: [x.d.date, 0, x.n], id: id, kind: 'done', date: x.d.date, title: x.st.name, sub: o || N ? '' : x.d.detail, text: o || !N ? '' : x.d.detail, pill: N ? tag : x.d.deck && x.d.deck.ver ? '<span class="qsl-v qsl-v' + x.d.deck.c + '">V' + esc(x.d.deck.ver) + '</span>' : '',
         set: o && (w.date !== b.date || w.detail !== b.detail),
         form: o ? '<div class="ixtl-do">' + box(id, 'date', 'date', w.date, w.date !== b.date, !okDate(w.date) || w.date > today(), 'Date done: ' + x.st.name, '', off) + box(id, 'detail', 'text', w.detail, w.detail !== b.detail, false, 'Detail: ' + x.st.name, 'Detail (optional)', off) + '</div>' : '',
         acts: sure ? '<span class="qsl-q">Not done?</span>' + btn('undone-yes', id, 'Yes', off) + btn('no', '', 'Cancel', off) : o ? btn('undone', id, 'Not done', off) + btn('close', id, 'Cancel', off) : x.d.mine ? btn('edit', id, 'Edit', off) : '<span class="qsl-q">From Decks</span>' });
     });
-    if (s.filter !== 's') s.work.notes.forEach(function (n, x) {
+    if (fil !== 's') s.work.notes.forEach(function (n, x) {
       var id = 'n:' + n.id, b = was(s, n.id), o = s.open[id];
-      rows.push({ sort: [b ? b.date : n.first, 1, b ? x : 9999], id: id, kind: 'note', date: b ? b.date : o ? '' : n.date, title: b ? 'Note' : 'New note', text: o ? '' : n.text, set: o && (!b ? real(n) : n.date !== b.date || n.text !== b.text),
+      rows.push({ sort: [b ? b.date : n.first, 1, b ? x : 9999], id: id, kind: 'note', date: b ? b.date : o ? '' : n.date, title: b ? 'Note' : 'New note', pill: tag, text: o ? '' : n.text, set: o && (!b ? real(n) : n.date !== b.date || n.text !== b.text),
         form: o ? '<div class="ixtl-do">' + box(id, 'date', 'date', n.date, b ? n.date !== b.date : n.date !== n.first, !okDate(n.date), 'Date of the note', '', off) + '</div><div class="ixtl-do"><textarea class="ixtl-in' + ((b ? n.text !== b.text : real(n)) ? ' set' : '') + '" id="qsl-n-' + esc(n.id) + '-text" data-qsl-in="text" data-id="' + esc(id) + '" maxlength="4000" aria-label="Note" placeholder="What happened, what they said, what to do."' + (off ? ' disabled' : '') + '>' + esc(n.text) + '</textarea></div>' : '',
         acts: s.sure === id ? '<span class="qsl-q">Delete it?</span>' + btn('del-yes', id, 'Yes', off) + btn('no', '', 'Cancel', off) : o ? btn('close', id, 'Cancel', off) : btn('edit', id, 'Edit', off) + btn('del', id, 'Delete', off) });
     });
     rows.sort(function (a, b) { for (var i = 0; i < 3; i++) if (a.sort[i] !== b.sort[i]) return a.sort[i] < b.sort[i] ? -1 : 1; return 0; });
-    if (s.filter !== 'n') todo.forEach(function (x) {
+    if (!N && fil !== 'n') todo.forEach(function (x) {
       var id = 't:' + x.st.id, next = !nx++, d = s.doing[x.st.id], o = next || d; d = d || { date: today(), detail: '' }; var bad = !okDate(d.date) || d.date > today();
       rows.push({ id: id, kind: next ? 'next' : 'later', mark: String(x.n + 1), tag: next ? 'NEXT STEP' : '', title: x.st.name,
         form: o ? '<div class="ixtl-do">' + box(id, 'date', 'date', d.date, d.date !== today(), bad, 'Date done: ' + x.st.name, '', off) + box(id, 'detail', 'text', d.detail, !!d.detail, false, 'Detail: ' + x.st.name, 'Add a detail (optional)', off) + btn('done', id, 'Mark done', off || bad, 'ixtl-b') + '</div>' : '',
@@ -142,9 +148,11 @@
   function inner(s) {
     if (s.err) return '<div class="ps-unbuilt"><p><b>The sales steps could not be read.</b> ' + esc(s.err) + '</p><p>' + btn('reload', '', 'Read again', false, 'ixtl-b out') + '</p></div>';
     if (!s.base) return '<div class="qsl-load"><span class="qsl-spin"></span>Reading the sales steps…</div>';
-    var x = entries(s), notes = s.base.notes.length, badge = window.IxInfo && window.IxInfo.badge ? window.IxInfo.badge({ file: 'quill-sales-v1.0.0.js', version: '1.0.0', title: 'Quill · Sales steps', blurb: 'The standard steps to a signed contract, and this prospect’s notes, in date order. A deck marked as presented checks off its own step. Change the list of steps on Templates › Sales steps.',
-      scenarios: [{ name: 'ix-prospect /vl/settings/sales-…', note: 'done dates and notes' }, { name: 'ix-prospect /vl/settings/sales-steps', note: 'the list of steps' }, { name: 'ix-prospect /vl/settings/decks-…', note: 'which decks were presented (read only)' }], heading: 'Pathways', companions: 'quill-sales-v1.0.0.css · ix-timeline v1.0.0 · ix-save-rail v1.0.3 · no Make scenario' }) : '';
+    var x = entries(s), notes = s.base.notes.length, badge = window.IxInfo && window.IxInfo.badge ? window.IxInfo.badge({ file: 'quill-sales-v1.0.1.js', version: '1.0.1', title: 'Quill · Sales steps', blurb: 'The standard steps to a signed contract, and this prospect’s notes, in date order. A deck marked as presented checks off its own step. Change the list of steps on Templates › Sales steps.',
+      scenarios: [{ name: 'ix-prospect /vl/settings/sales-…', note: 'done dates and notes' }, { name: 'ix-prospect /vl/settings/sales-steps', note: 'the list of steps' }, { name: 'ix-prospect /vl/settings/decks-…', note: 'which decks were presented (read only)' }], heading: 'Pathways', companions: 'quill-sales-v1.0.1.css · ix-timeline v1.0.0 · ix-save-rail v1.0.3 · no Make scenario' }) : '';
     var pill = function (k, l, n) { return '<button type="button" class="ixtl-pill' + (s.filter === k ? ' on' : '') + '" data-qsl="filter" data-id="' + k + '" aria-pressed="' + (s.filter === k) + '">' + l + ' (' + n + ')</button>'; };
+    if (s.view === 'notes') return '<div class="qsl-top"><h3>From Sales steps</h3>' + badge + '<span class="qsl-say' + (s.bad ? ' bad' : '') + '" role="status">' + (s.busy ? '<span class="qsl-spin sm"></span>' + esc(s.busy) : esc(s.msg)) + '</span></div>' +
+      (x.rows.length ? window.IxTimeline.html(x.rows) : '<p class="qsl-none">No sales step notes yet. The notes you add on Sales steps show here too.</p>') + '<div id="qsl-rail">' + rail(s) + '</div>';
     return '<div class="qsl-top"><h3>' + (x.next ? 'Next: ' + esc(x.next) : 'All steps done') + '</h3>' + badge + '<span class="sp"></span><span class="qsl-of">' + x.done + ' of ' + list.length + ' steps done</span><span class="qsl-seg" aria-hidden="true">' + x.bars.map(function (c) { return '<i class="' + c + '"></i>'; }).join('') + '</span></div>' +
       '<div class="ixtl-bar">' + pill('', 'Everything', list.length + notes) + pill('s', 'Steps', list.length) + pill('n', 'Notes', notes) + '<span class="qsl-say' + (s.bad ? ' bad' : '') + '" role="status">' + (s.busy ? '<span class="qsl-spin sm"></span>' + esc(s.busy) : esc(s.msg)) + '</span><span class="sp"></span>' + btn('add', '', 'Add a note', !!s.busy, 'ixtl-b out') + '</div>' +
       (x.rows.length ? window.IxTimeline.html(x.rows) : '<p class="qsl-none">No notes yet.</p>') + '<div id="qsl-rail">' + rail(s) + '</div>';
@@ -183,7 +191,7 @@
     w[f] = v; c.toggle('set', v !== b[f]); if (f === 'date') c.toggle('bad', !okDate(v) || (id[0] !== 'n' && v > today()));
     if (f === 'text') { e.target.style.height = 'auto'; e.target.style.height = Math.max(96, e.target.scrollHeight + 2) + 'px'; }
     if (id[0] === 't') { b = e.target.closest('.ixtl-do').querySelector('[data-qsl=done]'); b.disabled = !okDate(w.date) || w.date > today(); e.target.closest('li').querySelector('[data-qsl=undo]').classList.remove('qsl-hid'); }
-    else document.getElementById('qsl-rail').innerHTML = rail(s);
+    else { document.getElementById('qsl-rail').innerHTML = rail(s); dot(s); }
   }, true);
 
   // ── the list of steps (Templates › Sales steps) ──────────
@@ -228,5 +236,5 @@
   }, true);
 
   window.addEventListener('beforeunload', function (e) { if (eDirty() || Object.keys(S).some(function (p) { return dirty(p) || S[p].busy; })) { e.preventDefault(); e.returnValue = ''; } });
-  window.QuillSales = { html: html, dirty: dirty, editor: editor, VERSION: '1.0.0' };
+  window.QuillSales = { html: html, dirty: dirty, editor: editor, VERSION: '1.0.1' };
 })();
