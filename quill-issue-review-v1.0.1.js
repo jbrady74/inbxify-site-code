@@ -1,7 +1,8 @@
-// quill-issue-review-v1.0.0.js
+// quill-issue-review-v1.0.1.js
 // ============================================================
 // INBXIFY — Quill · PROSPECT ISSUE REVIEW: check what the reader found in a print issue, then confirm it
 //
+// v1.0.1 (24 Dec 2026): pairs quill-issue-review-v1.0.1.css (tokens only); no other change. v1.0.0 was never merged.
 // v1.0.0 (24 Dec 2026, 🪶 QUILL - Prospect Issue Review S1). Rulings PR-1 to PR-7, Jeff, 24 Dec (voice). Opens from the Prospecting
 //   Content tab (Review on an issue's row). Looks like the Intake Review (ta-print-review); that file is not used or changed.
 //   · PAGES down the left, the chosen page's PICTURE in the middle when the PDF is at hand, its PIECES on the right, one tile
@@ -15,14 +16,14 @@
 //   · SAVE keeps the work without confirming. CONFIRM saves, stamps who and when, and goes back to the list. Changes to a
 //     confirmed issue are saved with it still confirmed. Nothing is allocated and nothing goes to the CMS (PR-2).
 //   STORAGE: ix-prospect v1.0.27, …/reads/<id>/save (one row per issue).
-//   USED BY quill-prospecting v1.0.70, which hands over its Worker call, messages and paint (QuillIssueReview.host).
-//   NEEDS ix-save-rail v1.0.3, quill-issue-review-v1.0.0.css, ps-shell tokens.
+//   USED BY quill-prospecting v1.0.71, which hands over its Worker call, messages and paint (QuillIssueReview.host).
+//   NEEDS ix-save-rail v1.0.3, quill-issue-review-v1.0.1.css, ps-shell tokens.
 //   HARDCODING (provisional): HC-P-PR-1 KINDS; HC-P-PR-3 the joining rule; HC-P-PR-4 PAGE_WORDS, the reader's page types in
 //     plain words; HC-P-PR-5 picture widths. Ad sizes come from the host and the read (HC-P-PR-2).
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.0', H = {}, D = {}, openId = '', backY = 0, listTop = 0;   // D: read id -> { P, r, items, base, work, page, … }
+  var VERSION = '1.0.1', H = {}, D = {}, openId = '', backY = 0, listTop = 0;   // D: read id -> { P, r, items, base, work, page, … }
   var KINDS = [['article', 'Article'], ['ad', 'Ad'], ['textad', 'Text ads'], ['listing', 'Listings'], ['agent', 'Agent'], ['event', 'Events'], ['house', 'House ad'], ['other', 'Other']];   // HC-P-PR-1
   var COUNTED = { textad: 1, listing: 1, event: 1 };                                      // kinds whose tile holds a number
   var PAGE_WORDS = { cover: 'Cover', contents: 'Contents', masthead: 'Masthead', editorial: 'Editorial', mixed: 'Editorial and ads', 'ads-only': 'Ads' };   // HC-P-PR-4
