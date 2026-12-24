@@ -1,7 +1,9 @@
-// quill-model-v1.0.0.js
+// quill-model-v1.0.1.js
 // ============================================================
 // INBXIFY — Quill · MODEL 700 ON A PROSPECT
 //
+// v1.0.1 (24 Dec 2026): THE OPEN PANEL WAS DRAWN AS AN OVAL. The Webflow site has its own class "open" (a centred row, corners 50%),
+//   as it has "red". Every state here now has this file's own prefix: qmd-open, qmd-own, qmd-set, qmd-bad.
 // v1.0.0 (24 Dec 2026, 🪶 QUILL - Proposal Deck S1). Jeff, 24 Dec (voice): "I need Model 700 in each of the prospects' records
 //   because Model 700 will have different values" for Renna, Connections and Vicinity.
 //   · One closed line at the top of a prospect's Decks tab; it says how many numbers are this prospect's own. Open shows all.
@@ -13,7 +15,7 @@
 //   · Sentences on the pricing deck that these numbers would make untrue are listed on the panel (IxModel700.checks).
 //   · My costs are never read here.
 //   STORAGE: ix-prospect /vl/settings/model-<prospect id> = { own: { 'ramp1.send': 250, … } }; the standard is key 'pricing'.
-//   USED BY quill-decks v1.2.0. Companions: quill-model-v1.0.0.css, ix-model700-v1.0.3.js.
+//   USED BY quill-decks v1.2.0. Companions: quill-model-v1.0.1.css, ix-model700-v1.0.3.js.
 //   HARDCODING (provisional): HC-P-QPD1-20 the rows, words and limits (ROWS).
 // ============================================================
 (function () {
@@ -68,7 +70,7 @@
     var n = Object.keys(m.base).filter(function (k) { return stdOf(m, k) !== undefined; }).length, need = ['newsletters', 'inboxes'].filter(function (k) { return m.base[k] === undefined; });
     var say = n ? n + (n === 1 ? ' number' : ' numbers') + ' of its own. The rest are standard.' : 'All standard numbers.';
     if (need.length) say += ' ' + (need.length === 2 ? 'Newsletters and inboxes are' : need[0] === 'inboxes' ? 'Inboxes a send is' : 'Newsletters is') + ' still blank.';
-    var h = '<section class="qmd' + (m.open ? ' open' : '') + '"><div class="qmd-top"><h3>Model 700</h3><span>' + esc(say) + '</span><button type="button" data-qmd="open" aria-expanded="' + m.open + '">' + (m.open ? 'Close' : 'Open') + '<i aria-hidden="true"></i></button></div>';
+    var h = '<section class="qmd' + (m.open ? ' qmd-open' : '') + '"><div class="qmd-top"><h3>Model 700</h3><span>' + esc(say) + '</span><button type="button" data-qmd="open" aria-expanded="' + m.open + '">' + (m.open ? 'Close' : 'Open') + '<i aria-hidden="true"></i></button></div>';
     if (!m.open) return h + '</section>';
     var w = X().checks(X().merge(m.std, m.work));
     h += '<p>Every deck for ' + esc(name) + ' takes its numbers from here.</p>' + ROWS.map(function (r) { return '<div class="qmd-r"><b>' + esc(r.n) + (r.p ? '<i>' + when(m, r.p) + '</i>' : '') + '</b>' + r.f.map(function (x) { return box(m, x, busy); }).join('') + '</div>'; }).join('');
@@ -80,7 +82,7 @@
     if (!x.k) return '<div class="qmd-f"><span>' + esc(x.l) + '</span><div class="qmd-t">' + esc(x.text) + '</div></div>';
     var std = stdOf(m, x.k), set = m.bad[x.k] || own(m, x.k) !== own(m, x.k, 'base'), mine = std !== undefined && own(m, x.k) !== undefined, pre = x.t === 'money' ? '$' : x.t === 'mult' ? '×' : '';
     var under = set ? '<button type="button" data-qmd="undo" data-k="' + x.k + '">Cancel</button>' : mine ? 'Standard ' + pre + show(x, std) + ' <button type="button" data-qmd="std" data-k="' + x.k + '">Use it</button>' : std === undefined && val(m, x.k) === undefined ? 'Not known yet' : '';
-    return '<div class="qmd-f"><span>' + esc(x.l) + '</span><label class="qmd-b' + (m.bad[x.k] ? ' bad' : set ? ' set' : mine ? ' own' : '') + '">' + (pre ? '<em>' + pre + '</em>' : '') + '<input data-qmd-in="' + x.k + '" inputmode="decimal" autocomplete="off" aria-label="' + esc(x.l) + '" value="' + esc(m.txt[x.k] !== undefined ? m.txt[x.k] : show(x, val(m, x.k))) + '"' + (busy ? ' disabled' : '') + '></label><small>' + under + '</small></div>';
+    return '<div class="qmd-f"><span>' + esc(x.l) + '</span><label class="qmd-b' + (m.bad[x.k] ? ' qmd-bad' : set ? ' qmd-set' : mine ? ' qmd-own' : '') + '">' + (pre ? '<em>' + pre + '</em>' : '') + '<input data-qmd-in="' + x.k + '" inputmode="decimal" autocomplete="off" aria-label="' + esc(x.l) + '" value="' + esc(m.txt[x.k] !== undefined ? m.txt[x.k] : show(x, val(m, x.k))) + '"' + (busy ? ' disabled' : '') + '></label><small>' + under + '</small></div>';
   }
 
   // ── events: each answers true when the panel must be drawn again ─────
@@ -99,5 +101,5 @@
   }
   function tidy(pid, k, el) { var m = M[pid]; if (!m || m.bad[k]) return; delete m.txt[k]; el.value = show(F[k], val(m, k)); }
 
-  window.QuillModel = { use: function (fn) { setting = fn; }, load: load, fetchCodes: fetchCodes, saved: saved, count: count, wrong: wrong, cancel: cancel, save: save, html: html, click: click, input: input, tidy: tidy, VERSION: '1.0.0' };
+  window.QuillModel = { use: function (fn) { setting = fn; }, load: load, fetchCodes: fetchCodes, saved: saved, count: count, wrong: wrong, cancel: cancel, save: save, html: html, click: click, input: input, tidy: tidy, VERSION: '1.0.1' };
 })();

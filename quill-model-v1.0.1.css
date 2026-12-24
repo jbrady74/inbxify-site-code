@@ -1,14 +1,15 @@
-/* quill-model-v1.0.0.css
-   INBXIFY — Quill · Model 700 on a prospect. Companion to quill-model-v1.0.0.js (24 Dec 2026).
+/* quill-model-v1.0.1.css
+   INBXIFY — Quill · Model 700 on a prospect. Companion to quill-model-v1.0.1.js (24 Dec 2026).
+   v1.0.1: states are qmd-open, qmd-own, qmd-set, qmd-bad; the Webflow site has its own .open.
    Token values only. One row a stage, five equal boxes a row, every row the same height, so a setting lines up down the page. */
 .qmd{box-sizing:border-box;margin-bottom:var(--ix-sp-16);padding:0 var(--ix-sp-16);background:var(--ix-surface);border:1px solid var(--ix-border)}
-.qmd.open{padding-bottom:var(--ix-sp-16)}
+.qmd.qmd-open{padding-bottom:var(--ix-sp-16)}
 .qmd-top{display:flex;align-items:center;gap:var(--ix-sp-16);height:60px}
 .qmd-top h3{margin:0!important;font:600 var(--ix-fs-21)/28px var(--ix-font-display)!important;color:var(--ix-text-dark);white-space:nowrap}
 .qmd-top span{flex:1;font:var(--ix-fs-14)/20px var(--ix-font-body);color:var(--ix-text-mid)}
 .qmd-top button{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:var(--ix-sp-8);width:110px;height:40px;border:1px solid var(--ix-text-dark);border-radius:var(--ix-radius);font:600 var(--ix-fs-14)/38px var(--ix-font-body);color:var(--ix-text-dark);cursor:pointer}
 .qmd-top i{width:7px;height:7px;margin-top:-4px;border:solid var(--ix-text-dark);border-width:0 2px 2px 0;transform:rotate(45deg)}
-.qmd.open .qmd-top i{margin-top:4px;transform:rotate(225deg)}
+.qmd.qmd-open .qmd-top i{margin-top:4px;transform:rotate(225deg)}
 .qmd p{margin:0;padding-bottom:var(--ix-sp-12);font:var(--ix-fs-14)/20px var(--ix-font-body);color:var(--ix-text-mid)}
 .qmd-r{display:grid;grid-template-columns:150px repeat(5,minmax(0,1fr));gap:var(--ix-sp-16);height:94px;padding-top:var(--ix-sp-8);border-top:1px solid var(--ix-border);box-sizing:border-box}
 .qmd-r>b{padding-top:28px;font:600 var(--ix-fs-16)/22px var(--ix-font-body);color:var(--ix-text-dark)}
@@ -18,9 +19,9 @@
 .qmd-b{box-sizing:border-box;display:flex;align-items:center;height:40px;margin:0;padding:0 10px;background:var(--ix-cream-warm);border:2px solid var(--ix-border);border-radius:var(--ix-radius);cursor:text}
 .qmd-b em{margin-right:2px;font:normal 600 var(--ix-fs-16)/36px var(--ix-font-body);color:var(--ix-text-mid)}
 .qmd-b input{all:unset;box-sizing:border-box;flex:1 1 0;width:0;min-width:0;height:36px;font:600 var(--ix-fs-18)/36px var(--ix-font-body);font-variant-numeric:tabular-nums;color:var(--ix-text-dark)}
-.qmd-b.own{background:var(--ix-surface);border-color:var(--ix-blue-deep)}
-.qmd-b.set{background:var(--ix-surface);border-color:var(--ix-changed-border);box-shadow:0 0 0 3px var(--ix-changed-shadow)}
-.qmd-b.bad{background:var(--ix-surface);border-color:var(--ix-danger)}
+.qmd-b.qmd-own{background:var(--ix-surface);border-color:var(--ix-blue-deep)}
+.qmd-b.qmd-set{background:var(--ix-surface);border-color:var(--ix-changed-border);box-shadow:0 0 0 3px var(--ix-changed-shadow)}
+.qmd-b.qmd-bad{background:var(--ix-surface);border-color:var(--ix-danger)}
 .qmd-b:focus-within{outline:2px solid var(--ix-text-dark);outline-offset:1px}
 .qmd-t{height:40px;font:600 var(--ix-fs-18)/40px var(--ix-font-body);color:var(--ix-text-mid)}
 .qmd-f small{display:block;height:18px;margin-top:4px;font:var(--ix-fs-12)/18px var(--ix-font-body);color:var(--ix-text-mid);white-space:nowrap}
