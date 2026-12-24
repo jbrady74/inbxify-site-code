@@ -1,5 +1,6 @@
-/* quill-templates-v1.0.7.css
-   INBXIFY — Quill · Templates tab (Decks, Assumptions). Companion to quill-templates-v1.0.7.js.
+/* quill-templates-v1.0.8.css
+   INBXIFY — Quill · Templates tab (Decks, Assumptions). Companion to quill-templates-v1.0.8.js.
+   v1.0.8 (24 Dec 2026): six columns for Ad prices and sends.
    v1.0.6 (24 Dec 2026): the draft part of each card, and the line that adds a template.
    v1.0.5 (24 Dec 2026): Add to prospects.
    v1.0.4 (23 Dec 2026): Save new version, and the earlier versions' pills.
@@ -15,6 +16,7 @@
 .qtp .qpf-tab:not(.on){color:var(--ix-text-mid)}
 .qtp .qtp-row{display:grid;gap:var(--ix-sp-16)}
 .qtp .qtp-five{grid-template-columns:repeat(5,minmax(0,1fr))}
+.qtp .qtp-six{grid-template-columns:repeat(6,minmax(0,1fr))}
 .qtp .qtp-seven{grid-template-columns:repeat(7,minmax(0,1fr))}
 .qtp .qtp-card{background:var(--ix-surface);border:1px solid var(--ix-border);padding:var(--ix-sp-16) var(--ix-sp-16) var(--ix-sp-24);min-width:0}
 .qtp .qtp-wide{margin-top:var(--ix-sp-16)}
