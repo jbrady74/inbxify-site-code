@@ -1,4 +1,5 @@
-/* quill-prospecting-v1.0.69.css
+/* quill-prospecting-v1.0.70.css
+   v1.0.70 (24 Dec 2026): Content tab: the Review column, the row chevron, the no-confirmed line, the replace question (js v1.0.70).
    v1.0.69 (24 Dec 2026): the Intel text box grows with its words; its size is a token. v1.0.68 was never merged.
    v1.0.68 (24 Dec 2026): Intel items are ix-timeline's; their old rules are gone.
    v1.0.67 (23 Dec 2026): qpr-danger for red links; add-on routes stand on their own (js v1.0.66).
@@ -967,3 +968,24 @@
 /* v1.0.67 (js v1.0.66): qpr-danger replaces "red" (the Webflow site has its own .red pill); keep it plain text */
 .qpr .qpr-danger{background:transparent!important;border-radius:0!important;padding:0;box-shadow:none!important;height:auto;width:auto;display:inline}
 .qpr .qpr-menu button.qpr-danger{display:block;width:100%;padding:8px 14px}
+/* v1.0.70: Content tab, print issues reviewed and confirmed */
+.qpr .qpr-cst{display:inline-block;width:92px;box-sizing:border-box;text-align:center;font:600 11px/20px var(--ps-sans);border:1px solid var(--ps-rule);border-radius:10px;color:var(--ps-muted);background:var(--ps-paper)}
+.qpr .qpr-cst.ok{color:var(--ps-green);background:var(--ps-green-pale);border-color:var(--ps-green)}
+.qpr .qpr-cchev button{all:unset;cursor:pointer;display:flex;width:28px;height:28px;align-items:center;justify-content:center}
+.qpr .qpr-cchev button:focus-visible{outline:2px solid var(--ps-blue)}
+.qpr .qpr-cchev i{width:7px;height:7px;border-right:2px solid var(--ps-muted);border-bottom:2px solid var(--ps-muted);transform:translateY(-2px) rotate(45deg)}
+.qpr tr.op .qpr-cchev i{transform:translateY(2px) rotate(225deg)}
+.qpr .qpr-cnone{margin-bottom:12px}
+.qpr .qpr-rdover{font-size:13px;color:var(--ps-ink);margin-right:12px}
+/* the issues table: every column sized to its header and values, the spare width shared in proportion, headers over their values */
+.qpr table.qpr-ctbl{table-layout:fixed;width:100%}
+.qpr table.qpr-ctbl th:nth-child(1){width:150px}.qpr table.qpr-ctbl th:nth-child(2){width:96px}.qpr table.qpr-ctbl th:nth-child(3){width:70px}
+.qpr table.qpr-ctbl th:nth-child(4){width:116px}.qpr table.qpr-ctbl th:nth-child(5){width:96px}.qpr table.qpr-ctbl th:nth-child(6){width:62px}
+.qpr table.qpr-ctbl th:nth-child(7){width:88px}.qpr table.qpr-ctbl th:nth-child(8){width:110px}.qpr table.qpr-ctbl th:nth-child(9){width:80px}
+.qpr table.qpr-ctbl th:nth-child(10){width:76px}.qpr table.qpr-ctbl th:nth-child(11){width:176px}.qpr table.qpr-ctbl th:nth-child(12){width:44px}
+.qpr table.qpr-ctbl thead th,.qpr table.qpr-ctbl tbody tr.qpr-crow td{text-align:left;border-right:0;min-width:0}
+.qpr table.qpr-ctbl thead th.n,.qpr table.qpr-ctbl tbody tr.qpr-crow td.n,.qpr table.qpr-ctbl tbody tr.qpr-crow td.qpr-cact{text-align:right}
+.qpr table.qpr-ctbl thead th.n:nth-child(3),.qpr table.qpr-ctbl tbody tr.qpr-crow td.n:nth-child(3){padding-right:20px}
+.qpr table.qpr-ctbl thead tr th:nth-last-child(-n+2){background:#F4F1EA}
+.qpr table.qpr-ctbl tbody tr.qpr-crow td:first-child{overflow:hidden;text-overflow:ellipsis}
+.qpr:has(.ix-save-rail) .qpr-toast{bottom:92px}

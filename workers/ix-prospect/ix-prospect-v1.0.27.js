@@ -1,4 +1,15 @@
-// ix-prospect-v1.0.26.js
+// ix-prospect-v1.0.27.js
+// v1.0.27 (24 Dec 2026): REVIEW AND CONFIRM AN ISSUE (🪶 QUILL - Prospect Issue Review S1). Needs ix-prospect-schema-v1.0.15.
+//   · POST /vl/prospects/publishers/<id>/reads/<rid>/save { counts?, pieces?, confirm?, updatedAt? } -> { read }
+//     changes that row in place. pieces = the tiles as Jeff left them (up to 400 kB). confirm true stamps who and when,
+//     false takes the stamp off, absent leaves it. updatedAt = the value last read; a newer save answers 409.
+//   · Reads now carry confirmedAt/By, updatedAt/By, reviewed (tiles were saved) and detail (page detail is there); one
+//     read also carries pieces. No back-fill runs here: Quill makes the tiles from items the first time an issue is opened.
+//   · FIXED: POST …/reads with counts but no items replaced the row and lost its page detail (every typed count saved on
+//     the Content tab did this). Without items the row's facts now change in place and its detail stays.
+//   · Reading a confirmed issue again answers 409 unless { replace: true }.
+//   · Before the schema is run the list still answers (nothing confirmed); save says which schema to run.
+// v1.0.26 follows.
 // v1.0.26 (23 Dec 2026): DECK FILES. Jeff, 23 Dec: decks are kept in Quill, for the templates and for every prospect.
 //   · POST /vl/prospects/publishers/<id>/files?kind=deck&name=  stores a PowerPoint for that prospect. It is kept out of
 //     the note's attachments: GET …/files leaves decks out, GET …/files?kind=deck answers only them.
@@ -267,7 +278,7 @@
 //   HARDCODING (provisional): HC-P-QPR1-1 the allowed origin default; HC-P-QPR1-2 the 25% pre-hygiene cut default;
 //   HC-P-QPR1-3 the 2,000-rows-per-call and 20-rows-per-statement limits (D1's 100 bound values per statement).
 
-const VERSION = '1.0.26';
+const VERSION = '1.0.27';
 const MAX_ROWS_PER_CALL = 2000;   // HC-P-QPR1-3
 const ROWS_PER_STMT = 20;         // HC-P-QPR1-3 (4 values a row; D1 allows 100 per statement)
 
@@ -773,34 +784,74 @@ async function prospects(db, M, p, request, who, env, cfg) {
 function faqOut(r) { return { id: r.id, question: r.question, answer: r.answer, position: r.position, updated: r.updated_at, updatedBy: r.updated_by || '' }; }
 function faqText(v, max) { return String(v == null ? '' : v).replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').trim().slice(0, max); }
 async function faqList(db) { return ((await db.prepare('SELECT * FROM faqs ORDER BY position, created_at').all()).results || []).map(faqOut); }
-// ---- issue reads (v1.0.19) ---------------------------------------------------------------------------------------
-function readOut(r, withItems) {
+// ---- issue reads (v1.0.19; reviewed and confirmed since v1.0.27) ---------------------------------------------------
+const READ_COLS = 'id, title_id, month, covers, label, pages, source, counts, created_at, created_by';
+const READ_COLS_27 = READ_COLS + ', confirmed_at, confirmed_by, updated_at, updated_by, LENGTH(items) AS items_len, (pieces IS NOT NULL) AS reviewed';
+const noColumn = e => /no such column|has no column/i.test(String((e && e.message) || e));
+function readOut(r, full) {
   const j = (v, d) => { try { return JSON.parse(v); } catch (e) { return d; } };
-  const o = { id: r.id, titleId: r.title_id, month: r.month, covers: j(r.covers, [r.month]), label: r.label || '', pages: r.pages, source: r.source || '', counts: j(r.counts, {}), at: r.created_at, by: r.created_by || '' };
-  if (withItems) o.items = j(r.items, []);
+  const o = { id: r.id, titleId: r.title_id, month: r.month, covers: j(r.covers, [r.month]), label: r.label || '', pages: r.pages, source: r.source || '', counts: j(r.counts, {}), at: r.created_at, by: r.created_by || '',
+    confirmedAt: r.confirmed_at || '', confirmedBy: r.confirmed_by || '', updatedAt: r.updated_at || '', updatedBy: r.updated_by || '',
+    detail: (r.items_len != null ? r.items_len : String(r.items || '').length) > 2, reviewed: r.reviewed != null ? !!r.reviewed : !!r.pieces };
+  if (full) { o.items = j(r.items, []); o.pieces = r.pieces ? j(r.pieces, null) : null; }
   return o;
+}
+function readCounts(v) {
+  const c = JSON.stringify(v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+  if (c.length > 20000) throw httpErr(400, 'The counts are too long.');
+  return c;
 }
 async function issueReads(db, M, pid, rid, act, request, who) {
   if (!/^P[0-9a-z]{4,40}$/.test(pid || '')) throw httpErr(400, 'That is not a publisher id.');
   if (!(await db.prepare('SELECT id FROM prospect_publishers WHERE id = ?').bind(pid).first())) throw httpErr(404, 'That prospect is not there.');
-  if (M === 'GET' && !rid) return { ok: true, reads: ((await db.prepare('SELECT id, title_id, month, covers, label, pages, source, counts, created_at, created_by FROM prospect_issue_reads WHERE publisher_id = ? ORDER BY title_id, month').bind(pid).all()).results || []).map(r => readOut(r, false)) };
-  if (M === 'GET') { const r = await db.prepare('SELECT * FROM prospect_issue_reads WHERE id = ? AND publisher_id = ?').bind(rid, pid).first(); if (!r) throw httpErr(404, 'That read is not there.'); return { ok: true, read: readOut(r, true) }; }
+  const one = id => db.prepare('SELECT * FROM prospect_issue_reads WHERE id = ? AND publisher_id = ?').bind(id, pid).first();
+  if (M === 'GET' && !rid) {
+    const q = cols => db.prepare('SELECT ' + cols + ' FROM prospect_issue_reads WHERE publisher_id = ? ORDER BY title_id, month').bind(pid).all();
+    let res; try { res = await q(READ_COLS_27); } catch (e) { if (!noColumn(e)) throw e; res = await q(READ_COLS + ', LENGTH(items) AS items_len'); }   // before schema v1.0.15
+    return { ok: true, reads: (res.results || []).map(r => readOut(r, false)) };
+  }
+  if (M === 'GET') { const r = await one(rid); if (!r) throw httpErr(404, 'That read is not there.'); return { ok: true, read: readOut(r, true) }; }
   if (M !== 'POST') throw httpErr(405, 'Use GET or POST.');
   if (rid && act === 'delete') { await db.prepare('DELETE FROM prospect_issue_reads WHERE id = ? AND publisher_id = ?').bind(rid, pid).run(); return { ok: true, deleted: rid }; }
+  const b = await body(request), now = new Date().toISOString();
+  if (rid && act === 'save') {                                                                       // v1.0.27
+    const r = await one(rid); if (!r) throw httpErr(404, 'That read is not there. It may have been read again or deleted.');
+    if (!('updated_at' in r)) throw httpErr(409, 'The database needs ix-prospect-schema-v1.0.15 first.');
+    const was = r.updated_at || '';
+    if (b.updatedAt !== undefined && String(b.updatedAt || '') !== was) throw httpErr(409, 'This issue was saved in another window after you opened it. Reload the page to see it.');
+    const set = ['updated_at = ?', 'updated_by = ?'], v = [now, who];
+    if (b.counts !== undefined) { set.push('counts = ?'); v.push(readCounts(b.counts)); }
+    if (b.pieces !== undefined) {
+      if (!Array.isArray(b.pieces) || b.pieces.some(x => !x || typeof x !== 'object' || !x.id || !x.k || !Array.isArray(x.parts))) throw httpErr(400, 'The pieces are not a list of tiles.');
+      const pc = JSON.stringify(b.pieces); if (pc.length > 400000) throw httpErr(400, 'The tiles are too long (over 400 kB).');
+      set.push('pieces = ?'); v.push(pc);
+    }
+    if (b.confirm === true) { set.push('confirmed_at = ?', 'confirmed_by = ?'); v.push(now, who); }
+    if (b.confirm === false) set.push('confirmed_at = NULL', 'confirmed_by = NULL');
+    const w = await db.prepare('UPDATE prospect_issue_reads SET ' + set.join(', ') + " WHERE id = ? AND publisher_id = ? AND COALESCE(updated_at, '') = ?").bind(...v, rid, pid, was).run();
+    if (w.meta && w.meta.changes === 0) throw httpErr(409, 'This issue was saved in another window at the same moment. Reload the page to see it.');
+    return { ok: true, read: readOut(await one(rid), true) };
+  }
   if (rid) throw httpErr(404, 'Unknown route.');
-  const b = await body(request), r = b.read || {}, now = new Date().toISOString();
+  const r = b.read || {};
   const tid = str(r.titleId, 60), month = str(r.month, 7);
   if (!(await db.prepare('SELECT id FROM prospect_titles WHERE id = ? AND publisher_id = ?').bind(tid, pid).first())) throw httpErr(400, 'That print title is not this publisher\'s.');
   if (!/^\d{4}-\d{2}$/.test(month)) throw httpErr(400, 'Give the issue month as YYYY-MM.');
   const covers = [...new Set([month].concat(Array.isArray(r.covers) ? r.covers : []).map(m => str(m, 7)).filter(m => /^\d{4}-\d{2}$/.test(m)))].sort().slice(0, 12);
-  const counts = JSON.stringify(r.counts && typeof r.counts === 'object' ? r.counts : {}), items = JSON.stringify(Array.isArray(r.items) ? r.items : []);
-  if (counts.length > 20000) throw httpErr(400, 'The counts are too long.');
+  const counts = readCounts(r.counts), pages = Math.max(0, Math.min(999, parseInt(r.pages, 10) || 0));
+  const old = await db.prepare('SELECT * FROM prospect_issue_reads WHERE publisher_id = ? AND title_id = ? AND month = ?').bind(pid, tid, month).first();
+  if (old && !Array.isArray(r.items)) {                                                              // v1.0.27: counts alone never cost the page detail
+    await db.prepare('UPDATE prospect_issue_reads SET covers = ?, label = ?, pages = ?, source = ?, counts = ? WHERE id = ?').bind(JSON.stringify(covers), str(r.label, 60), pages, str(r.source, 200), counts, old.id).run();
+    return { ok: true, read: readOut(await one(old.id), false) };
+  }
+  if (old && old.confirmed_at && b.replace !== true) throw httpErr(409, 'That issue is here already and confirmed. Reading it again would replace the confirmed tiles.');
+  const items = JSON.stringify(Array.isArray(r.items) ? r.items : []);
   if (items.length > 200000) throw httpErr(400, 'The page detail is too long (over 200 kB).');
   const nid = newId('R');
   await db.batch([db.prepare('DELETE FROM prospect_issue_reads WHERE publisher_id = ? AND title_id = ? AND month = ?').bind(pid, tid, month),
     db.prepare('INSERT INTO prospect_issue_reads (id, publisher_id, title_id, month, covers, label, pages, source, counts, items, created_at, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(nid, pid, tid, month, JSON.stringify(covers), str(r.label, 60), Math.max(0, Math.min(999, parseInt(r.pages, 10) || 0)), str(r.source, 200), counts, items, now, who)]);
-  return { ok: true, read: readOut(await db.prepare('SELECT * FROM prospect_issue_reads WHERE id = ?').bind(nid).first(), false) };
+      .bind(nid, pid, tid, month, JSON.stringify(covers), str(r.label, 60), pages, str(r.source, 200), counts, items, now, who)]);
+  return { ok: true, read: readOut(await one(nid), false) };
 }
 
 // ---- create publisher record (v1.0.21) ----------------------------------------------------------------------------
