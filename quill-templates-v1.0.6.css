@@ -1,5 +1,6 @@
-/* quill-templates-v1.0.5.css
-   INBXIFY — Quill · Templates tab (Decks, Assumptions). Companion to quill-templates-v1.0.5.js.
+/* quill-templates-v1.0.6.css
+   INBXIFY — Quill · Templates tab (Decks, Assumptions). Companion to quill-templates-v1.0.6.js.
+   v1.0.6 (24 Dec 2026): the draft part of each card, and the line that adds a template.
    v1.0.5 (24 Dec 2026): Add to prospects.
    v1.0.4 (23 Dec 2026): Save new version, and the earlier versions' pills.
    v1.0.3 (23 Dec 2026): the closed sub-tab is --ix-text-mid (it measured 3.4:1; the Checks ask for 4.5:1). v1.0.2 was never merged.
@@ -84,7 +85,7 @@
 .qtp .qtp-dno{font:600 var(--ix-fs-34)/40px var(--ix-font-display);color:var(--ix-text-mid)}
 .qtp .qtp-deck h2{height:30px;margin:0 0 var(--ix-sp-12)!important;font:600 var(--ix-fs-section)/30px var(--ix-font-display)!important;color:var(--ix-text-dark);white-space:nowrap}
 .qtp .qtp-st{box-sizing:border-box;width:110px;height:26px;text-align:center;border:1px solid var(--ix-hair);border-radius:var(--ix-radius-sm);font:600 var(--ix-fs-13)/24px var(--ix-font-body);color:var(--ix-text-mid)}
-.qtp .qtp-st.approved{border-color:var(--ix-ok);color:var(--ix-ok)}
+.qtp .qtp-st.released{border-color:var(--ix-ok);color:var(--ix-ok)}
 .qtp .qtp-dv{height:22px;margin-top:var(--ix-sp-12);font:600 var(--ix-fs-14)/22px var(--ix-font-body);color:var(--ix-text-dark);white-space:nowrap}
 .qtp .qtp-dn{height:44px;margin-top:var(--ix-sp-4);font:var(--ix-fs-14)/22px var(--ix-font-body);color:var(--ix-text-mid)}
 .qtp .qtp-dgo{height:80px;margin-top:var(--ix-sp-16);text-align:center}
@@ -92,8 +93,6 @@
 .qtp .qtp-get:focus-visible,.qtp .qtp-a:focus-visible{outline:2px solid var(--ix-text-dark);outline-offset:2px}
 .qtp .qtp-line{height:44px}
 .qtp .qtp-line input{height:40px;font:var(--ix-fs-14)/40px var(--ix-font-body)!important}
-.qtp .qtp-dsw{padding:0 3px}
-.qtp .qtp-dsw button[data-sw]{flex:1;width:auto;height:34px;font:600 var(--ix-fs-14)/34px var(--ix-font-body)}
 .qtp button.qtp-get{all:unset;box-sizing:border-box;display:block;width:100%;height:44px;margin-bottom:var(--ix-sp-12);text-align:center;background:var(--ix-text-dark);border-radius:var(--ix-radius);font:600 var(--ix-fs-15)/44px var(--ix-font-body);color:var(--ix-text-invert);cursor:pointer}
 .qtp button.qtp-get:focus-visible{outline:2px solid var(--ix-text-dark);outline-offset:2px}
 .qtp .qtp-nofile{box-sizing:border-box;height:44px;margin-bottom:var(--ix-sp-12);border:1px dashed var(--ix-hair);border-radius:var(--ix-radius);font:var(--ix-fs-14)/42px var(--ix-font-body);color:var(--ix-text-mid)}
@@ -107,3 +106,24 @@
 .qtp .qtp-past .qtp-v{border:0;cursor:pointer}
 .qtp button.qtp-ab{all:unset;font:var(--ix-fs-14)/20px var(--ix-font-body);color:var(--ix-text-dark);text-decoration:underline;white-space:nowrap;cursor:pointer}
 .qtp button.qtp-ab:focus-visible{outline:2px solid var(--ix-text-dark);outline-offset:2px}
+.qtp .qtp-dbar .qpf-btn + .qpf-btn{margin-left:var(--ix-sp-8)}
+.qtp .qtp-dbar .qpf-btn:disabled{color:var(--ix-text-mid);border-color:var(--ix-border);cursor:default}
+.qtp .qtp-draft{height:176px;margin:var(--ix-sp-16) calc(-1 * var(--ix-sp-16)) calc(-1 * var(--ix-sp-24));padding:var(--ix-sp-12) var(--ix-sp-16) var(--ix-sp-12);background:var(--ix-cream-warm);border-top:1px solid var(--ix-border);text-align:center}
+.qtp .qtp-draft.on{box-shadow:inset 0 0 0 2px var(--ix-changed-border)}
+.qtp .qtp-dt{display:flex;align-items:center;gap:var(--ix-sp-8);height:24px;font:var(--ix-fs-15)/24px var(--ix-font-body);color:var(--ix-text-dark)}
+.qtp .qtp-ds{height:22px;margin:2px 0 var(--ix-sp-8);text-align:left;font:var(--ix-fs-13)/22px var(--ix-font-body);color:var(--ix-text-mid);white-space:nowrap}
+.qtp .qtp-ds.bad{font-weight:700;color:var(--ix-danger)}
+.qtp .qtp-vd{height:20px;line-height:20px;background:var(--ix-surface);border:1px dashed var(--ix-text-dark);color:var(--ix-text-dark)}
+.qtp .qtp-draft .qtp-get:disabled{background:var(--ix-cream-deep);color:var(--ix-text-mid);cursor:default}
+.qtp .qtp-pick{all:unset;box-sizing:border-box;position:relative;display:block;width:100%;height:44px;margin-bottom:var(--ix-sp-12);text-align:center;background:var(--ix-surface);border:1px solid var(--ix-text-dark);border-radius:var(--ix-radius);font:600 var(--ix-fs-15)/42px var(--ix-font-body);color:var(--ix-text-dark);cursor:pointer}
+.qtp .qtp-pick input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.qtp .qtp-pick:focus-within,.qtp .qtp-pick:focus-visible{outline:2px solid var(--ix-text-dark);outline-offset:2px}
+.qtp .qtp-pick.off{border-color:var(--ix-border);color:var(--ix-text-mid);cursor:default}
+.qtp .qtp-draft .qtp-dls{height:20px}
+.qtp .qtp-draft .qtp-past{margin-top:var(--ix-sp-4)}
+.qtp .qtp-new{display:flex;align-items:center;gap:var(--ix-sp-16);margin-bottom:var(--ix-sp-16);padding:var(--ix-sp-16)}
+.qtp .qtp-new b{font:600 var(--ix-fs-15)/24px var(--ix-font-body);color:var(--ix-text-dark)}
+.qtp .qtp-new .qtp-box{width:280px}
+.qtp .qtp-new .qtp-pick{width:220px;margin:0}
+.qtp .qtp-new > span{font:var(--ix-fs-13)/20px var(--ix-font-body);color:var(--ix-text-mid)}
+.qtp .qtp-new .qtp-upm{width:220px;padding:0}

@@ -1,5 +1,5 @@
-/* quill-decks-v1.1.1.css
-   INBXIFY — Quill · the Decks tab on a prospect. Companion to quill-decks-v1.1.1.js (23 Dec 2026; v1.1.0 24 Dec: version numbers, the list of prospects).
+/* quill-decks-v1.1.2.css
+   INBXIFY — Quill · the Decks tab on a prospect. Companion to quill-decks-v1.1.2.js (23 Dec 2026; v1.1.0 24 Dec: version numbers, the list of prospects).
    Token values only. One row a deck, every row the same height and the same columns, so the flags line up. */
 .qdk{padding-top:var(--ix-sp-8)}
 .qdk-say{display:flex;align-items:center;gap:var(--ix-sp-8);min-height:28px;font:600 var(--ix-fs-14)/20px var(--ix-font-body);color:var(--ix-text-dark)}
