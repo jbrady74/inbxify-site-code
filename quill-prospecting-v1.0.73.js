@@ -1,4 +1,11 @@
-// quill-prospecting-v1.0.72.js
+// quill-prospecting-v1.0.73.js
+// v1.0.73 (24 Dec 2026, written by 🪶 QUILL - Prospect Issue Review S1): QUILL GETS THE MISSING PDFs ITSELF. Jeff, 24 Dec (voice): "So you
+//   need me to go get the 12 Warren PDFs. That was the whole point of you getting them." When the Content tab opens and issues
+//   have no PDF, Quill looks for each by the file name it was read from: first in the prospect's back-issue links, then on the
+//   publisher's website (home page, its publication pages, the title's own page), gets it through /vl/fetch-file (up to 8 MB)
+//   and keeps it with the issue. Once each time the page is loaded. The drop band shows only for what it could not get.
+//   Same Worker (ix-prospect v1.0.28) and CSS (v1.0.72). HC-P-PR-7: PDF_HUB_RE, the words of a page that leads to issues, and
+//   PDF_PAGES, the most pages read in one search (40).
 // v1.0.72 (24 Dec 2026, written by 🪶 QUILL - Prospect Issue Review S1): THE REVIEW IS A SURFACE OF ITS OWN, AND THE PDF IS KEPT. Jeff,
 //   24 Dec, on v1.0.71: "just data and fields puked on the page… we should see the pdf viewer without having to press another
 //   button". Needs ix-prospect v1.0.28; the surface is quill-issue-review-v1.1.0.js.
@@ -670,7 +677,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.72.js', VERSION = '1.0.72';
+  var FILE = 'quill-prospecting-v1.0.73.js', VERSION = '1.0.73';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -832,7 +839,7 @@
         { name: 'ix-prospect POST /vl/lists …/rows …/done', note: 'upload: the list, its rows 2,000 at a time, then the totals' },
         { name: 'ix-members /whoami', note: 'ix-prospect checks the login is staff' } ],
       heading: 'Pathways',
-      companions: 'quill-prospecting-v1.0.72.css · quill-issue-review v1.1.0 · quill-sales v1.0.1 · quill-decks v1.1.3 · ix-prospect v1.0.28 · ix-print-parse v1.2.6 · quill-home v2.0.6 · quill-performance-v1.2.8.css (tabs, table) · ix-save-rail v1.0.3 · ps-shell-v1.0.3.css · ix-info v1.0.2'
+      companions: 'quill-prospecting-v1.0.72.css · quill-issue-review v1.1.1 · quill-sales v1.0.1 · quill-decks v1.1.3 · ix-prospect v1.0.28 · ix-print-parse v1.2.6 · quill-home v2.0.6 · quill-performance-v1.2.8.css (tabs, table) · ix-save-rail v1.0.3 · ps-shell-v1.0.3.css · ix-info v1.0.2'
     });
   }
 
@@ -1748,7 +1755,7 @@
   function loadReads(P) {
     if (!S.reads) S.reads = {}; if (S.reads[P.id] || S.readsBusy === P.id) return;
     S.readsBusy = P.id;
-    call('/vl/prospects/publishers/' + P.id + '/reads').then(function (j) { S.reads[P.id] = j.reads || []; })
+    call('/vl/prospects/publishers/' + P.id + '/reads').then(function (j) { S.reads[P.id] = j.reads || []; setTimeout(function () { pdfAuto(P); }, 0); })
       .catch(function (e) { S.reads[P.id] = []; S.readsErr = (e && e.message) || String(e); })
       .then(function () { S.readsBusy = ''; paintView(); });
   }
@@ -1761,7 +1768,7 @@
   function confirmed(r) { return !!r.confirmedAt; }                                                   // v1.0.71 (PR-6)
   function reviewHost() {                                                                            // what quill-issue-review borrows from here
     window.QuillIssueReview.host({ call: call, note: note, paint: paintView, pdfjs: loadPdfJs, sizes: AD_SIZES, month: ymLabel,
-      title: function (P, id) { var T = P.titles.filter(function (x) { return x.id === id; })[0]; return T ? T.name : '?'; }, saved: putRead, pdfGet: pdfGet, pdfPut: pdfPut });
+      title: function (P, id) { var T = P.titles.filter(function (x) { return x.id === id; })[0]; return T ? T.name : '?'; }, saved: putRead, pdfGet: pdfGet, pdfPut: pdfPut, pdfComing: function (rid) { return !!(S.pdfUp && S.pdfUp.wait && S.pdfUp.wait[rid]); } });
   }
   function putRead(P, read) { var L = (S.reads && S.reads[P.id]) || []; S.reads[P.id] = L.map(function (r) { return r.id === read.id ? Object.assign({}, read, { items: undefined, pieces: undefined, pdf: r.pdf || read.pdf }) : r; }); }
   // v1.0.72: an issue's PDF, kept in ix-prospect
@@ -1782,10 +1789,58 @@
     var next = function () { var j = jobs[n]; if (!j) return Promise.resolve(); U.n = n + 1; paintView(); return pdfPut(P, j[0], j[1]).catch(function (e) { bad.push(j[1].name + ' (' + ((e && e.message) || e) + ')'); }).then(function () { n++; return next(); }); };
     next().then(function () { S.pdfUp = null; var ok = jobs.length - bad.length; note((ok ? 'Kept ' + ok + (ok === 1 ? ' PDF' : ' PDFs') + ' with ' + (ok === 1 ? 'its issue.' : 'their issues.') : '') + (lost.length ? ' No issue fits ' + esc(lost.join(', ')) + '. Open that issue and drop its PDF there.' : '') + (bad.length ? ' Not kept: ' + esc(bad.join(', ')) + '.' : ''), !!(lost.length || bad.length)); paintView(); });
   }
-  function pdfBand(P, R) {
+  // v1.0.73: the missing PDFs, from the publisher's own website
+  var PDF_HUB_RE = /publication|issue|archive|edition|magazine|newspaper|read.?online/i, PDF_PAGES = 40;   // HC-P-PR-7
+  function pdfName(r) { return ((r.source || '').match(/^PDF (.+?\.pdf)( \+ capture)?$/i) || [])[1] || ''; }
+  function fileOf(u) { try { return decodeURIComponent(new URL(u).pathname.split('/').pop() || '').toLowerCase(); } catch (e) { return ''; } }
+  function pdfFind(P, list) {                                                                        // -> { read id: address }
+    var got = {}, want = {}, read = 0, seen = {}; list.forEach(function (r) { want[pdfName(r).toLowerCase()] = r; });
+    var take = function (u) { var r = want[fileOf(u)]; if (r && !got[r.id]) got[r.id] = u; }, left = function () { return list.filter(function (r) { return !got[r.id]; }); };
+    ((P.profile || {}).backIssues || []).forEach(function (b) { take(b.url || ''); });
+    if (!left().length || !P.website) return Promise.resolve(got);
+    var start = /^https?:/i.test(P.website) ? P.website : 'https://' + P.website, host = hostOf(start), queue = [[start, 0]]; seen[start] = 1;
+    var step = function () {
+      if (!queue.length || read >= PDF_PAGES || !left().length) return Promise.resolve(got);
+      queue.sort(function (a, b) { return b[1] - a[1]; }); var u = queue.shift()[0]; read++;
+      return call('/vl/fetch-page', { url: u }).catch(function () { return { links: [] }; }).then(function (pg) {
+        var names = {}; left().forEach(function (r) { names[r.titleId] = 1; }); var known = P.titles.filter(function (T) { return names[T.id]; }).map(function (T) { return titleWords(T.name); }).filter(function (w) { return w.length; });
+        (pg.links || []).forEach(function (L) {
+          var h = String(L.href || '').split('#')[0]; if (/\.pdf(\?|$)/i.test(h)) return take(h);
+          if (seen[h] || hostOf(h) !== host || /\.(jpe?g|png|gif|zip)(\?|$)/i.test(h)) return;
+          var w = titleWords(L.text + ' ' + fileOf(h).replace(/[-_]/g, ' ')), rank = known.some(function (k) { return k.every(function (x) { return w.indexOf(x) >= 0; }); }) ? 2 : PDF_HUB_RE.test(L.text + ' ' + h) ? 1 : 0;
+          if (rank) { seen[h] = 1; queue.push([h, rank]); }
+        });
+        return step();
+      });
+    };
+    return step();
+  }
+  function pdfFetch(u, name) {
+    return call('/vl/fetch-file', { url: u }).then(function (j) { var b = atob(j.base64), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return new File([a], name, { type: 'application/pdf' }); });
+  }
+  function pdfAuto(P) {
+    S.pdfTried = S.pdfTried || {}; if (S.pdfTried[P.id] || S.pdfUp) return;
+    var list = (readsOf(P) || []).filter(function (r) { return r.pdf === false && pdfName(r); }).sort(function (a, b) { return a.month < b.month ? 1 : -1; }); if (!list.length) return;
+    S.pdfTried[P.id] = 1; var U = S.pdfUp = { pid: P.id, n: 0, of: list.length, look: true, wait: {} }, ok = 0, bad = []; list.forEach(function (r) { U.wait[r.id] = 1; }); bandPaint(P);
+    var off = function (r, good) { delete U.wait[r.id]; window.QuillIssueReview.kept(r.id, good); };
+    pdfFind(P, list).then(function (got) {
+      U.look = false; list.forEach(function (r) { if (!got[r.id]) off(r, false); }); var jobs = list.filter(function (r) { return got[r.id]; }); U.of = jobs.length;
+      var next = function (i) {
+        var r = jobs[i]; if (!r) return; U.n = i + 1; bandPaint(P);
+        return pdfFetch(got[r.id], pdfName(r)).then(function (f) { return pdfPut(P, r, f); }).then(function () { ok++; off(r); }, function (e) { bad.push(pdfName(r) + ' (' + ((e && e.message) || e) + ')'); off(r, false); }).then(function () { return next(i + 1); });
+      };
+      return next(0);
+    }).catch(function (e) { bad.push((e && e.message) || String(e)); }).then(function () {
+      S.pdfUp = null; bandPaint(P); if (ok || bad.length) note((ok ? 'Got ' + ok + (ok === 1 ? ' PDF' : ' PDFs') + ' from the publisher’s website and kept ' + (ok === 1 ? 'it with its issue.' : 'each with its issue.') : '') + (bad.length ? ' Not kept: ' + esc(bad.join(', ')) + '.' : ''), !!bad.length);
+    });
+  }
+  function bandPaint(P) { var e = $('qpr-pbandw'); if (e && S.openPub === P.id) e.innerHTML = pdfBandIn(P, readsOf(P) || []); }
+  function pdfBand(P, R) { return '<div id="qpr-pbandw">' + pdfBandIn(P, R) + '</div>'; }
+  function pdfBandIn(P, R) {
     var n = R.filter(function (r) { return !r.pdf && /^PDF /.test(r.source || ''); }).length, U = S.pdfUp && S.pdfUp.pid === P.id ? S.pdfUp : null; if (!n && !U) return '';
-    if (U) return '<div class="qpr-pband"><b>Keeping PDF ' + U.n + ' of ' + U.of + '…</b><span class="qpr-pbar"><i style="width:' + Math.round(U.n / Math.max(1, U.of) * 100) + '%"></i></span><span>Stay on this page until it finishes.</span></div>';
-    return '<label class="qpr-pband" id="qpr-pdfdrop"><b>' + (n === 1 ? '1 issue has no PDF to show' : n + ' issues have no PDF to show') + '</b><span>Drop ' + (n === 1 ? 'its PDF' : 'their PDFs') + ' here, all together, or click to choose them. Each goes to its own issue by its file name. You do this once.</span><input type="file" accept="application/pdf" multiple id="qpr-pdfs" hidden></label>';
+    if (U && U.look) return '<div class="qpr-pband"><b>Finding the PDFs of ' + U.of + (U.of === 1 ? ' issue…' : ' issues…') + '</b><span>On the publisher’s website. You can open an issue meanwhile.</span></div>';
+    if (U) return '<div class="qpr-pband"><b>' + (U.wait ? 'Getting' : 'Keeping') + ' PDF ' + U.n + ' of ' + U.of + '…</b><span class="qpr-pbar"><i style="width:' + Math.round(U.n / Math.max(1, U.of) * 100) + '%"></i></span><span>Stay on this page until it finishes.</span></div>';
+    return '<label class="qpr-pband" id="qpr-pdfdrop"><b>' + (n === 1 ? '1 issue has no PDF to show' : n + ' issues have no PDF to show') + '</b><span>Quill did not find ' + (n === 1 ? 'it' : 'them') + ' on the publisher’s website. Drop ' + (n === 1 ? 'its PDF' : 'their PDFs') + ' here, all together, or click to choose them. Each goes to its own issue by its file name. You do this once.</span><input type="file" accept="application/pdf" multiple id="qpr-pdfs" hidden></label>';
   }
   function vContent(P) {
     if (!window.QuillIssueReview) return '<div class="qpr-scmsg">The issue review file (quill-issue-review) is not loaded on this page.</div>';

@@ -1,7 +1,9 @@
-// quill-issue-review-v1.1.0.js
+// quill-issue-review-v1.1.1.js
 // ============================================================
 // INBXIFY — Quill · PROSPECT ISSUE REVIEW: check what the reader found in a print issue, then confirm it
 //
+// v1.1.1 (24 Dec 2026): while Quill is getting this issue's PDF from the publisher's website, the page's place says so, and the
+//   pages appear when it comes (quill-prospecting v1.0.73). Pairs quill-issue-review-v1.1.0.css.
 // v1.1.0 (24 Dec 2026, 🪶 QUILL - Prospect Issue Review S1): THE INTAKE REVIEW'S SURFACE. Jeff, 24 Dec: "Why doesn't it look the same as
 //   the allocator? That presentation seems a lot better… we should see the pdf viewer without having to press another button."
 //   · Laid out as the Allocator's Intake Review (ta-print-review, not used or changed): Pages or List, checked progress and
@@ -20,14 +22,14 @@
 //   · COUNTS are the tiles' sums, except where a count was typed by hand: the typed one wins, says so, and can be dropped.
 //   · SAVE keeps the work without confirming. CONFIRM saves, stamps who and when, and goes back to the list. Changes to a
 //     confirmed issue are saved with it still confirmed. Nothing is allocated and nothing goes to the CMS (PR-2).
-//   USED BY quill-prospecting v1.0.72, which hands over its Worker calls, messages and paint (QuillIssueReview.host).
+//   USED BY quill-prospecting v1.0.73, which hands over its Worker calls, messages and paint (QuillIssueReview.host).
 //   NEEDS ix-save-rail v1.0.3, quill-issue-review-v1.1.0.css, ps-shell and ix tokens.
 //   HARDCODING (provisional): HC-P-PR-1 KINDS; HC-P-PR-3 the joining rule; HC-P-PR-5 picture widths. Ad sizes come from the
 //     host and the read (HC-P-PR-2). HC-P-PR-4 (page types in words) now holds only OTHER_WORDS.
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.1.0', H = {}, D = {}, openId = '', backY = 0, listTop = 0;   // D: read id -> { P, r, items, base, work, page, … }
+  var VERSION = '1.1.1', H = {}, D = {}, openId = '', backY = 0, listTop = 0;   // D: read id -> { P, r, items, base, work, page, … }
   var KINDS = [['article', 'Article'], ['ad', 'Ad'], ['textad', 'Text ads'], ['listing', 'Listings'], ['agent', 'Agent'], ['event', 'Events'], ['house', 'House ad'], ['other', 'Other']];   // HC-P-PR-1
   var COUNTED = { textad: 1, listing: 1, event: 1 };                                      // kinds whose tile holds a number
   var OTHER_WORDS = { letter: 'Letter', contents: 'Contents page', directory: 'Directory' };
@@ -234,7 +236,8 @@
     var h = '<div class="qir-pn">' + nav(d.pages[i - 1], '‹', 'Previous page') + '<span>Page ' + d.page + ' of ' + d.pages.length + '</span>' + nav(d.pages[i + 1], '›', 'Next page') + '</div>' + (isDone(d, d.page) ? '<div class="qir-pdone">✓ Page ' + d.page + ' checked</div>' : '');
     if (d.picMsg) h += '<div class="qir-pwarn">' + esc(d.picMsg) + ' <a class="qpr-lk" data-qir="otherpdf">Use another PDF</a></div>';
     if (s) return h + '<button type="button" class="qir-big" data-qir="zoom" title="Show larger"><img alt="Page ' + d.page + '" src="' + s + '"></button><span class="qir-hint">Arrow keys turn pages · click the page to zoom</span>' + fileIn();
-    if (P || d.fetching) return h + '<div class="qir-sheet"><i class="qir-spin"></i>' + (d.fetching ? 'Getting the PDF…' : 'Drawing page ' + d.page + '…') + '</div>' + fileIn();
+    var coming = !P && !d.fetching && H.pdfComing && H.pdfComing(d.r.id);
+    if (P || d.fetching || coming) return h + '<div class="qir-sheet"><i class="qir-spin"></i>' + (coming ? 'Getting this issue’s PDF from the publisher’s website…' : d.fetching ? 'Getting the PDF…' : 'Drawing page ' + d.page + '…') + '</div>' + fileIn();
     return h + '<label class="qir-sheet qir-drop" for="qir-pdf"><b>This issue’s PDF is not kept yet</b><span>Drop it here, or click to choose it. It is kept with the issue, so you do this once.</span></label>' + fileIn();
   }
   function fileIn() { return '<input type="file" accept="application/pdf" id="qir-pdf" hidden>'; }
@@ -408,5 +411,8 @@
   document.addEventListener('scroll', function (e) { if (e.target && e.target.id === 'qir-pages') listTop = e.target.scrollTop; }, true);
   window.addEventListener('beforeunload', function (e) { if (dirty() || Object.keys(D).some(function (k) { return D[k].busy; })) { e.preventDefault(); e.returnValue = ''; } });
 
-  window.QuillIssueReview = { VERSION: VERSION, host: function (h) { H = h; }, open: open, isOpen: isOpen, html: html, after: after, dirty: dirty, counts: counts, fromRead: fromRead, typedOf: typedOf, forget: function (rid) { delete D[rid]; if (openId === rid) openId = ''; }, kept: function (rid) { if (D[rid]) D[rid].r.pdf = true; } };
+  window.QuillIssueReview = { VERSION: VERSION, host: function (h) { H = h; }, open: open, isOpen: isOpen, html: html, after: after, dirty: dirty, counts: counts, fromRead: fromRead, typedOf: typedOf, forget: function (rid) { delete D[rid]; if (openId === rid) openId = ''; }, kept: function (rid, ok) {                                                              // its PDF is kept now (ok), or could not be had
+      var d = D[rid]; if (!d) return; if (ok !== false) d.r.pdf = true; if (openId !== rid || d.pics || d.fetching) return;
+      if (d.r.pdf) stored(d); if (d.work) fill('qir-pic', pic(d));
+    } };
 })();
