@@ -1,0 +1,56 @@
+/* quill-print-revenue-v1.0.0.css
+   v1.0.0 (24 Dec 2026, 🪶 QUILL - Prospect Issue Review S1): pairs quill-print-revenue-v1.0.0.js. Tables are ix-table's markup with columns
+   that fit their content. Every colour and font size is a ps-shell or ix token. */
+.qpr .qrv{color:var(--ps-ink);font:var(--ix-fs-body) var(--ps-sans);padding-bottom:84px}
+.qpr .qrv-top{margin:4px 0 16px}
+.qpr .qrv-seg{display:inline-flex;padding:2px;border:1px solid var(--ps-ink);border-radius:999px}
+.qpr .qrv-seg button{all:unset;box-sizing:border-box;width:96px;height:28px;text-align:center;border-radius:999px;font:600 var(--ix-fs-small)/28px var(--ps-sans);color:var(--ps-ink);cursor:pointer}
+.qpr .qrv-seg button.on{background:var(--ps-ink);color:var(--ps-paper)}
+.qpr .qrv button:focus-visible{outline:2px solid var(--ps-blue);outline-offset:2px}
+
+.qpr .qrv-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:16px}
+.qpr .qrv-tile{box-sizing:border-box;min-height:112px;padding:14px 16px;display:flex;flex-direction:column;gap:4px;border:1px solid var(--ps-rule);background:var(--ps-paper)}
+.qpr .qrv-tile span{font-size:var(--ix-fs-small);color:var(--ps-muted)}
+.qpr .qrv-tile b{font:400 var(--ix-fs-32)/1.2 var(--ps-serif);font-variant-numeric:tabular-nums}
+.qpr .qrv-tile small{font-size:var(--ix-fs-small);color:var(--ps-muted)}
+
+.qpr .qrv-bandin{display:flex;flex-direction:column;gap:6px;margin-bottom:16px;padding:12px 16px;border:1px solid var(--ps-rule);background:var(--ps-ground-2)}
+.qpr .qrv-bandin.bad{border-color:var(--ps-coral);background:var(--ps-red-pale)}
+.qpr .qrv-bt{display:flex;align-items:center;gap:16px}
+.qpr .qrv-bt>span:first-child{flex:1}
+.qpr .qrv-bar{flex:1;height:6px;border-radius:3px;background:var(--ps-rule);overflow:hidden}
+.qpr .qrv-bar i{display:block;height:6px;background:var(--ps-green)}
+
+.qpr .qrv-h{display:flex;align-items:baseline;gap:14px;margin:24px 0 10px}
+.qpr .qrv-h h3{margin:0;font:400 var(--ix-fs-section)/1.2 var(--ps-serif);color:var(--ps-ink)}
+.qpr .qrv-h span{flex:1;color:var(--ps-muted)}
+
+.qpr .qrv-t .ix-table-box{display:inline-block;max-width:100%}
+.qpr .qrv-t table.ix-table{width:auto!important;min-width:0!important;table-layout:auto!important}
+.qpr .qrv-t .ix-table th.ixtb-h{padding:0 16px!important;overflow:visible!important;text-overflow:clip!important}
+.qpr .qrv-t .ix-table td.ixtb-c{height:44px;padding:0 16px!important;white-space:nowrap}
+.qpr .qrv-t .ix-table .ixtb-num{text-align:right!important;font-variant-numeric:tabular-nums}
+.qpr .qrv-t .ix-table td.ixtb-c small{display:block;font-size:var(--ix-fs-label);color:var(--ps-muted)}
+.qpr .qrv-t tr.ixtb-row{cursor:pointer}
+.qpr .qrv-t .qrv-go{width:140px;box-sizing:border-box}
+.qpr .qrv-t .ix-table td.ixtb-cv{width:48px}
+.qpr .qrv-chev{all:unset;width:32px;height:32px;line-height:28px;text-align:center;cursor:pointer}
+.qpr .qrv-t tr.qrv-det>td{padding:14px 16px 18px!important;white-space:normal;background:var(--ps-row-open)!important}
+.qpr .qrv-t .qpr-sel{width:220px}
+.qpr .qrv-t .nm{width:170px}
+.qpr .qrv-t .dm{width:180px}
+.qpr .qrv-t .pr{width:62px;text-align:right}
+.qpr .qrv-t.card .ix-table th.ixtb-h{padding:0 6px!important}
+.qpr .qrv-t.card .ix-table td.ixtb-c{padding:0 6px!important}
+
+.qpr .qrv-joins{display:flex;flex-direction:column;gap:6px;margin-top:12px}
+.qpr .qrv-joins span{align-self:flex-start;padding:4px 10px;border:1px solid var(--ps-rule);background:var(--ps-paper)}
+.qpr .qrv-joins span.set{border:2px solid var(--ix-changed-border);padding:3px 9px}
+
+.qpr .qrv-from{display:flex;align-items:flex-end;gap:14px;margin-bottom:18px}
+.qpr .qrv-from label{display:flex;flex-direction:column;gap:4px;font-size:var(--ix-fs-small);color:var(--ps-muted)}
+.qpr .qrv-from input{width:110px}
+.qpr .qrv-from>span{display:flex;align-items:center;gap:8px;min-height:30px;color:var(--ps-muted)}
+.qpr .qrv-two{display:flex;gap:48px}
+.qpr .qrv-img{margin-top:24px}
+.qpr .qrv-img img{display:block;width:100%;max-width:1000px;border:1px solid var(--ps-rule)}

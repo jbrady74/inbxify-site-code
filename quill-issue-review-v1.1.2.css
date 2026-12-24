@@ -1,4 +1,5 @@
-/* quill-issue-review-v1.1.1.css
+/* quill-issue-review-v1.1.2.css
+   v1.1.2 (24 Dec 2026): more than eight size chips (a rate card's) sit five to a row, all one width (js v1.1.3).
    v1.1.1 (24 Dec 2026): the review's own zoom pop-up is gone (ix-lightbox v1.2.0 does it; js v1.1.2).
    v1.1.0 (24 Dec 2026, 🪶 QUILL - Prospect Issue Review S1): pairs quill-issue-review-v1.1.0.js. The Allocator's Intake Review surface
    (ta-print-review-v1.3.6.css: sizes, three panes that scroll by themselves, gold ring on the page in hand, green wash and
@@ -90,6 +91,7 @@
 .qpr .qir-f .qpr-in.set{padding:0 11px}
 .qpr .qir-card>a.qpr-lk{align-self:flex-start}
 .qpr .qir-chips{display:flex;gap:6px}
+.qpr .qir-chips.many{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
 .qpr .qir-chips button{all:unset;box-sizing:border-box;flex:1 1 auto;height:32px;padding:0 4px;text-align:center;white-space:nowrap;border:1px solid var(--ps-rule);border-radius:3px;background:var(--ps-paper);font:500 var(--ix-fs-small)/30px var(--ps-sans);cursor:pointer}
 .qpr .qir-chips button:hover{background:var(--ps-row-hover);border-color:var(--ps-muted)}
 .qpr .qir-chips button.on{background:var(--ps-ink);border-color:var(--ps-ink);color:var(--ps-paper)}

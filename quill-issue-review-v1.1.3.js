@@ -1,7 +1,12 @@
-// quill-issue-review-v1.1.2.js
+// quill-issue-review-v1.1.3.js
 // ============================================================
 // INBXIFY — Quill · PROSPECT ISSUE REVIEW: check what the reader found in a print issue, then confirm it
 //
+// v1.1.3 (24 Dec 2026): AD SIZES FROM THE PUBLISHER'S OWN RATE CARD. Jeff, 24 Dec (voice): "things that you say are quarters seem
+//   actually more like more than that." With a rate card saved (quill-print-revenue v1.0.0), an ad's size chips are the card's sizes and
+//   special places, its card says what was measured, and an ad between two sizes, or that could not be measured, is flagged (Look)
+//   until its page is checked or a size is chosen. The counts now also carry each ad (counts.adRows: advertiser, size, page), which
+//   is what the revenue sums read. Without a card nothing changes. Pairs quill-issue-review-v1.1.2.css.
 // v1.1.2 (24 Dec 2026): THE ZOOM IS THE ALLOCATOR'S VIEWER. Jeff, 24 Dec: "Click to zoom opens a new modal but is NOT zoomed enough!"
 //   A click on the page opens ix-lightbox v1.2.0 (new on Quill) as wide as the window, at the spot clicked, with 150, 200 and
 //   300%, drag to move and page turning; closing it leaves the review on the page last shown. Pages are drawn sharper for it
@@ -26,14 +31,14 @@
 //   · COUNTS are the tiles' sums, except where a count was typed by hand: the typed one wins, says so, and can be dropped.
 //   · SAVE keeps the work without confirming. CONFIRM saves, stamps who and when, and goes back to the list. Changes to a
 //     confirmed issue are saved with it still confirmed. Nothing is allocated and nothing goes to the CMS (PR-2).
-//   USED BY quill-prospecting v1.0.73, which hands over its Worker calls, messages and paint (QuillIssueReview.host).
-//   NEEDS ix-save-rail v1.0.3, ix-lightbox v1.2.0, quill-issue-review-v1.1.1.css, ps-shell and ix tokens.
+//   USED BY quill-prospecting v1.0.74 and quill-print-revenue v1.0.0, which hands over its Worker calls, messages and paint (QuillIssueReview.host).
+//   NEEDS ix-save-rail v1.0.3, ix-lightbox v1.2.0, quill-issue-review-v1.1.2.css, ps-shell and ix tokens.
 //   HARDCODING (provisional): HC-P-PR-1 KINDS; HC-P-PR-3 the joining rule; HC-P-PR-5 picture widths. Ad sizes come from the
 //     host and the read (HC-P-PR-2). HC-P-PR-4 (page types in words) now holds only OTHER_WORDS.
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.1.2', H = {}, D = {}, openId = '', backY = 0, listTop = 0;   // D: read id -> { P, r, items, base, work, page, … }
+  var VERSION = '1.1.3', H = {}, D = {}, openId = '', backY = 0, listTop = 0;   // D: read id -> { P, r, items, base, work, page, … }
   var KINDS = [['article', 'Article'], ['ad', 'Ad'], ['textad', 'Text ads'], ['listing', 'Listings'], ['agent', 'Agent'], ['event', 'Events'], ['house', 'House ad'], ['other', 'Other']];   // HC-P-PR-1
   var COUNTED = { textad: 1, listing: 1, event: 1 };                                      // kinds whose tile holds a number
   var OTHER_WORDS = { letter: 'Letter', contents: 'Contents page', directory: 'Directory' };
@@ -83,7 +88,7 @@
           if (to) { to[0].parts.push({ i: id, p: g.page, w: to[1] }); if (x.ev) to[0].ev = 1; return; }
           arts.push(x);
         } else if (b.kind === 'ad') {
-          x.k = b.house ? 'house' : 'ad'; x.t = b.advertiser || b.title || ''; x.z = b.adSize || 'smaller';
+          x.k = b.house ? 'house' : 'ad'; x.t = b.advertiser || b.title || ''; x.z = b.adSize || 'smaller'; if (b.m) x.m = b.m; if (b.q) x.q = b.q;
           if (b.itemCount && !b.house) x.n = +b.itemCount; if (b.containsAds > 1) x.ins = +b.containsAds;
         } else if (b.kind === 'directory' && b.textAdCount) { x.k = 'textad'; x.t = b.textAdCategory || b.title || 'Directory'; x.n = +b.textAdCount; }
         else if (b.kind === 'event-listings') { x.k = 'event'; x.n = +b.itemCount || 0; }
@@ -107,13 +112,14 @@
 
   // ── counts, from the tiles ───────────────────────────────
   function sizes() { return (H.sizes || [['smaller', 'Other']]).slice(); }
+  function sizesFor(d) { return ((H.sizesOf && H.sizesOf(d.P)) || sizes()).slice(); }       // the publisher's rate card, or the reader's names
   function sum(list) {
-    var c = { articles: 0, ads: {}, adList: [], house: 0, textAds: {}, inside: [], re: { listings: 0, agents: 0 }, agentList: [], events: 0, eventPieces: 0, eventPieceList: [] }, adv = {}, ag = {};
+    var c = { articles: 0, ads: {}, adRows: [], adList: [], house: 0, textAds: {}, inside: [], re: { listings: 0, agents: 0 }, agentList: [], events: 0, eventPieces: 0, eventPieceList: [] }, adv = {}, ag = {};
     sizes().forEach(function (z) { c.ads[z[0]] = 0; });
     list.forEach(function (x) {
       if (x.x) return; var t = String(x.t || '').trim();
       if (x.k === 'article') { if (!x.loose) c.articles++; }
-      else if (x.k === 'ad') { var z = x.z || 'smaller'; c.ads[z] = (c.ads[z] || 0) + 1; if (t) adv[t.toLowerCase()] = t; c.re.listings += +x.n || 0; if (x.ins > 1) c.inside.push({ name: t || 'Ad on page ' + x.parts[0].p, n: x.ins }); }
+      else if (x.k === 'ad') { var z = x.z || 'smaller'; c.ads[z] = (c.ads[z] || 0) + 1; c.adRows.push(Object.assign({ a: t.slice(0, 80), z: z, p: x.parts[0].p }, x.q ? { q: x.q } : {})); if (t) adv[t.toLowerCase()] = t; c.re.listings += +x.n || 0; if (x.ins > 1) c.inside.push({ name: t || 'Ad on page ' + x.parts[0].p, n: x.ins }); }
       else if (x.k === 'house') c.house++;
       else if (x.k === 'textad') { var k = t || 'Directory'; c.textAds[k] = (c.textAds[k] || 0) + (+x.n || 0); }
       else if (x.k === 'listing') c.re.listings += +x.n || 0;
@@ -122,7 +128,7 @@
       if (x.ev && (x.k === 'article' || x.k === 'ad')) { c.eventPieces++; if (t) c.eventPieceList.push(t); }
     });
     var vals = function (o) { return Object.keys(o).map(function (k) { return o[k]; }); };
-    c.adList = vals(adv).slice(0, 200); c.agentList = vals(ag).slice(0, 200); c.re.agents = vals(ag).length; c.eventPieceList = c.eventPieceList.slice(0, 60);
+    c.adRows = c.adRows.slice(0, 120); c.adList = vals(adv).slice(0, 200); c.agentList = vals(ag).slice(0, 200); c.re.agents = vals(ag).length; c.eventPieceList = c.eventPieceList.slice(0, 60);
     return c;
   }
   function get(c, path) { var k = path.split('.'); return k.length > 1 ? (c[k[0]] || {})[k[1]] : c[k[0]]; }
@@ -184,6 +190,7 @@
   function missing(d) { return d.work.tiles.filter(must).map(function (x) { return { label: 'Page ' + x.parts[0].p + ': ' + must(x), act: 'page', v: x.parts[0].p, ok: false }; }); }
   function doubt(x) {                                                                     // why a tile deserves a look, or ''
     if (x.x) return ''; if (must(x)) return must(x).charAt(0).toUpperCase() + must(x).slice(1);
+    if (x.k === 'ad' && x.q) return x.q === 2 ? 'Its size could not be measured: choose it' : 'Its size is between two on the rate card: check it';
     if (x.k === 'article' && x.parts.some(function (p) { return p.w === 'order'; })) return 'Its later page was joined because it comes next, not by a printed line';
     if (x.k !== 'other' && x.k !== 'event' && x.k !== 'listing' && !String(x.t || '').trim()) return 'No name was read';
     if ((x.k === 'event' || x.k === 'listing') && !x.n) return 'No entries were counted'; return '';
@@ -209,12 +216,13 @@
       (dirtyOne(d) ? '<a class="qpr-lk" data-qir="cancel">Cancel changes</a>' : c ? '<a class="qpr-lk" data-qir="unconfirm">Undo confirm</a>' : '') + '</span></div><div class="qir-sum">' + strip(d) + '</div>';
   }
   function day(s) { var x = new Date(s); return isNaN(x) ? '' : x.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); }
-  function groups() { return [['Articles', ['articles'], 1], ['Ads', sizes().map(function (z) { return 'ads.' + z[0]; })], ['Text ads', ['textAds']], ['Listings', ['re.listings'], 1], ['Agents', ['re.agents'], 1], ['Events', ['events'], 1], ['House ads', ['house'], 1]]; }
+  function groups() { return [['Articles', ['articles'], 1], ['Ads', ['ads']], ['Text ads', ['textAds']], ['Listings', ['re.listings'], 1], ['Agents', ['re.agents'], 1], ['Events', ['events'], 1], ['House ads', ['house'], 1]]; }
+  function typedIn(d, g) { return Object.keys(d.work.typed).filter(function (k) { return g[1].some(function (p) { return k === p || k.indexOf(p + '.') === 0; }); }); }
   function total(c, ps) { return ps.reduce(function (t, p) { var v = get(c, p); return t + (v && typeof v === 'object' ? Object.keys(v).reduce(function (a, k) { return a + (+v[k] || 0); }, 0) : +v || 0); }, 0); }
   function strip(d) {
     var raw = sum(d.work.tiles), eff = counts(d.work.tiles, d.work.typed), saved = counts(d.base.tiles, d.base.typed);
     return groups().map(function (g, n) {
-      var v = total(eff, g[1]), first = total(d.first, g[1]), typed = g[1].some(function (p) { return d.work.typed[p] != null; }), ch = v !== total(saved, g[1]) ? ' set' : '';
+      var v = total(eff, g[1]), first = total(d.first, g[1]), typed = typedIn(d, g).length, ch = v !== total(saved, g[1]) ? ' set' : '';
       return '<div class="qir-c' + ch + '"><span>' + g[0] + '</span>' + (g[2] ? '<input type="number" min="0" max="999" data-qir-in="typed" data-v="' + n + '" value="' + v + '" aria-label="' + g[0] + ', type to correct" title="Counted from the pieces. Type a number to correct it by hand.">' : '<b>' + v + '</b>') +
         '<small>' + (typed ? 'typed · <a class="qpr-lk" data-qir="untype" data-v="' + n + '" title="Go back to what the pieces add up to">use ' + total(raw, g[1]) + '</a>' : v !== first ? 'reader: ' + first : '') + '</small></div>';
     }).join('');
@@ -254,14 +262,14 @@
       '<div class="qir-check"><button type="button" class="' + (done ? 'on' : '') + '" data-qir="check">' + (done ? '✓ Page ' + d.page + ' checked · undo' : 'Mark page ' + d.page + ' checked') + '</button><span>' + (done ? '' : 'Takes you to the next page not yet checked.') + '</span></div>';
   }
   function kindName(k) { return (KINDS.filter(function (o) { return o[0] === k; })[0] || [k, k])[1]; }
-  function sizeName(z) { return (sizes().filter(function (o) { return o[0] === z; })[0] || [z, z])[1]; }
+  function sizeName(d, z) { return (sizesFor(d).concat(sizes()).filter(function (o) { return o[0] === z; })[0] || [z, z])[1]; }
   function chips(d, x, f, l) {
-    var b = was(d, x.id); return '<div class="qir-chips" role="group" aria-label="' + (f === 'k' ? 'Kind' : 'Ad size') + '">' + l.map(function (o) {
+    var b = was(d, x.id); return '<div class="qir-chips' + (l.length > 8 ? ' many' : '') + '" role="group" aria-label="' + (f === 'k' ? 'Kind' : 'Ad size') + '">' + l.map(function (o) {
       var on = (x[f] || '') === o[0]; return '<button type="button" class="' + (on ? 'on' : '') + (on && b && (b[f] || '') !== o[0] ? ' set' : '') + '" aria-pressed="' + on + '" data-qir="chip" data-f="' + f + '" data-id="' + esc(x.id) + '" data-v="' + esc(o[0]) + '"' + (x.x ? ' disabled' : '') + '>' + esc(o[1]) + '</button>'; }).join('') + '</div>';
   }
   function card(d, x) {
     var b = was(d, x.id), id = esc(x.id), ch = changed(d, x), off = x.x ? ' disabled' : '', set = function (f) { return b && (b[f] == null ? '' : b[f]) !== (x[f] == null ? '' : x[f]) ? ' set' : ''; }, why = isDone(d, d.page) && !must(x) ? '' : doubt(x);
-    var struct = !b || x.x || JSON.stringify(b.parts) !== JSON.stringify(x.parts) || !!b.loose !== !!x.loose, z = sizes(); if (x.z && !z.some(function (s) { return s[0] === x.z; })) z.push([x.z, x.z]);
+    var struct = !b || x.x || JSON.stringify(b.parts) !== JSON.stringify(x.parts) || !!b.loose !== !!x.loose, z = sizesFor(d); if (x.z && !z.some(function (s) { return s[0] === x.z; })) z.push([x.z, sizeName(d, x.z)]);
     var field = function (f, lab, num) { return '<label class="qir-f"><span>' + lab + '</span><input class="qpr-in' + set(f) + '"' + (num ? ' type="number" min="0" max="999"' : ' maxlength="200"') + ' data-qir-in="' + f + '" data-id="' + id + '" value="' + esc(x[f] == null ? '' : x[f]) + '"' + off + '></label>'; };
     var name = { ad: 'Advertiser', house: 'What it promotes', agent: 'Agent or team', textad: 'Heading over the list', event: 'Heading over the list', listing: 'Heading over the list' }[x.k] || 'Title', n = { ad: 'Homes shown in it', textad: 'Businesses listed', event: 'Events listed', listing: 'Homes listed' }[x.k];
     return '<div class="qir-card' + (struct ? ' set' : '') + (x.x ? ' gone' : '') + '" data-card="' + id + '"><div class="qir-ct"><span class="qir-kind">' + (x.by ? 'Added · ' : '') + esc(kindName(x.k)) + (x.parts[0].p < d.page ? ' (continued)' : '') + ' · ' + pp(x) + '</span>' +
@@ -271,7 +279,7 @@
   }
   function noteOf(x) {
     if (x.x) return 'removed when you save'; var o = [];
-    if (x.s && x.k === 'other') o.push(esc(x.s).toLowerCase()); if (x.ins > 1 && x.k === 'ad') o.push('holds ' + x.ins + ' businesses, counts once'); if (x.ev && (x.k === 'ad' || x.k === 'article')) o.push('announces an event'); if (x.k === 'other') o.push('not counted');
+    if (x.s && x.k === 'other') o.push(esc(x.s).toLowerCase()); if (x.m && x.k === 'ad') o.push('measured ' + x.m[0] + ' × ' + x.m[1] + ' in'); if (x.ins > 1 && x.k === 'ad') o.push('holds ' + x.ins + ' businesses, counts once'); if (x.ev && (x.k === 'ad' || x.k === 'article')) o.push('announces an event'); if (x.k === 'other') o.push('not counted');
     return o.join(' · ');
   }
   function joins(d, x) {
@@ -285,7 +293,7 @@
   function list(d) {
     var l = d.work.tiles.filter(function (x) { return d.show === 'all' || (d.show === 'article' ? x.k === 'article' : x.k === 'ad' || x.k === 'house' || x.k === 'textad'); }).slice().sort(function (a, b) { return a.parts[0].p - b.parts[0].p; });
     return '<div class="qir-lr qir-lh"><span>Page</span><span>Title or advertiser</span><span>Kind</span><span>Size</span><span class="n">Count</span><span>Flag</span></div>' + l.map(function (x) {
-      return '<button type="button" class="qir-lr' + (changed(d, x) ? ' set' : '') + (x.x ? ' gone' : '') + '" data-qir="page" data-v="' + x.parts[0].p + '" title="Open page ' + x.parts[0].p + '"><span>' + pagesOf(x).join(', ') + '</span><b>' + esc(x.t || '—') + '</b><span>' + esc(kindName(x.k)) + '</span><span>' + (x.k === 'ad' && x.z ? esc(sizeName(x.z)) : '') + '</span><span class="n">' + (x.n == null ? '' : x.n) + '</span><span>' + (doubt(x) && !isDone(d, x.parts[0].p) ? '<i class="qir-flag">Look</i>' : '') + '</span></button>'; }).join('') + (l.length ? '' : '<div class="qir-none">Nothing of that kind in this issue.</div>');
+      return '<button type="button" class="qir-lr' + (changed(d, x) ? ' set' : '') + (x.x ? ' gone' : '') + '" data-qir="page" data-v="' + x.parts[0].p + '" title="Open page ' + x.parts[0].p + '"><span>' + pagesOf(x).join(', ') + '</span><b>' + esc(x.t || '—') + '</b><span>' + esc(kindName(x.k)) + '</span><span>' + (x.k === 'ad' && x.z ? esc(sizeName(d, x.z)) : '') + '</span><span class="n">' + (x.n == null ? '' : x.n) + '</span><span>' + (doubt(x) && !isDone(d, x.parts[0].p) ? '<i class="qir-flag">Look</i>' : '') + '</span></button>'; }).join('') + (l.length ? '' : '<div class="qir-none">Nothing of that kind in this issue.</div>');
   }
   function rail(d) {
     var c = !!d.r.confirmedAt, dy = dirtyOne(d), miss = missing(d), left = d.pages.filter(function (n) { return !isDone(d, n); }).length; if (!window.IxSaveRail || (c && !dy)) return '';
@@ -388,9 +396,9 @@
       if (isDone(d, d.page)) d.work.done = d.work.done.filter(function (n) { return n !== d.page; });
       else { d.work.done.push(d.page); var left = d.pages.filter(function (n) { return !isDone(d, n); }), to = left.filter(function (n) { return n > d.page; })[0] || left[0]; if (to) return go(d, to); }
     }
-    else if (a === 'chip') { if (b.getAttribute('data-f') === 'k') setKind(d, x, v); else x.z = v; }
+    else if (a === 'chip') { if (b.getAttribute('data-f') === 'k') setKind(d, x, v); else { x.z = v; delete x.q; } }
     else if (a === 'homes') x.n = 1;
-    else if (a === 'untype') groups()[+v][1].forEach(function (p) { delete d.work.typed[p]; });
+    else if (a === 'untype') typedIn(d, groups()[+v]).forEach(function (p) { delete d.work.typed[p]; });
     else if (a === 'add') { id = 'h' + Date.now().toString(36); d.work.tiles.push({ id: id, k: 'article', t: '', by: 'hand', parts: [{ i: id, p: d.page }] }); }
     else if (a === 'remove') { if (was(d, id) || !x.by) x.x = 1; else d.work.tiles = d.work.tiles.filter(function (y) { return y !== x; }); }
     else if (a === 'undo') undo(d, id); else if (a === 'join') d.joining = id; else if (a === 'nojoin') d.joining = ''; else if (a === 'own') delete x.loose; else if (a === 'split') split(d, x, +v); else return;
@@ -419,7 +427,7 @@
   document.addEventListener('scroll', function (e) { if (e.target && e.target.id === 'qir-pages') listTop = e.target.scrollTop; }, true);
   window.addEventListener('beforeunload', function (e) { if (dirty() || Object.keys(D).some(function (k) { return D[k].busy; })) { e.preventDefault(); e.returnValue = ''; } });
 
-  window.QuillIssueReview = { VERSION: VERSION, host: function (h) { H = h; }, open: open, isOpen: isOpen, html: html, after: after, dirty: dirty, counts: counts, fromRead: fromRead, typedOf: typedOf, forget: function (rid) { delete D[rid]; if (openId === rid) openId = ''; }, kept: function (rid, ok) {                                                              // its PDF is kept now (ok), or could not be had
+  window.QuillIssueReview = { VERSION: VERSION, host: function (h) { H = h; }, open: open, isOpen: isOpen, html: html, after: after, dirty: dirty, counts: counts, fromRead: fromRead, typedOf: typedOf, refresh: function (P, read) { var d = D[read.id]; if (!d || !d.work || dirtyOne(d)) return; d.P = P; take(d, read); if (cur() === d) redraw(d); }, forget: function (rid) { delete D[rid]; if (openId === rid) openId = ''; }, kept: function (rid, ok) {                                                              // its PDF is kept now (ok), or could not be had
       var d = D[rid]; if (!d) return; if (ok !== false) d.r.pdf = true; if (openId !== rid || d.pics || d.fetching) return;
       if (d.r.pdf) stored(d); if (d.work) fill('qir-pic', pic(d));
     } };
