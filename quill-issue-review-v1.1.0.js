@@ -260,7 +260,7 @@
     return '<div class="qir-card' + (struct ? ' set' : '') + (x.x ? ' gone' : '') + '" data-card="' + id + '"><div class="qir-ct"><span class="qir-kind">' + (x.by ? 'Added · ' : '') + esc(kindName(x.k)) + (x.parts[0].p < d.page ? ' (continued)' : '') + ' · ' + pp(x) + '</span>' +
       (why ? '<span class="qir-flag" title="' + esc(why) + '">Look</span>' : '') + '<span class="qir-note">' + noteOf(x) + '</span><span class="qir-sp"></span>' +
       '<a class="qpr-lk" data-qir="undo" data-id="' + id + '"' + (ch ? '' : ' hidden') + '>' + (x.x ? 'Put back' : 'Cancel') + '</a>' + (x.x ? '' : '<a class="qpr-lk" data-qir="remove" data-id="' + id + '">Remove</a>') + '</div>' +
-      '<div class="qir-fs">' + field('t', name) + (n && (x.k !== 'ad' || x.n != null) ? field('n', n, true) : '') + '</div>' + chips(d, x, 'k', KINDS) + (x.k === 'ad' ? chips(d, x, 'z', z) + (x.n == null && !x.x ? '<a class="qpr-lk" data-qir="homes" data-id="' + id + '">This ad shows homes</a>' : '') : '') + (x.x ? '' : joins(d, x)) + '</div>';
+      '<div class="qir-fs">' + field('t', name) + (n && (x.k !== 'ad' || x.n != null) ? field('n', n, true) : '') + '</div>' + chips(d, x, 'k', KINDS) + (x.k === 'ad' ? chips(d, x, 'z', z) + (x.n == null && !x.x ? '<a class="qpr-lk" data-qir="homes" data-id="' + id + '">Add homes shown in it</a>' : '') : '') + (x.x ? '' : joins(d, x)) + '</div>';
   }
   function noteOf(x) {
     if (x.x) return 'removed when you save'; var o = [];
