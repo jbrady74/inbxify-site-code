@@ -1,7 +1,18 @@
-// quill-templates-v1.0.5.js
+// quill-templates-v1.0.7.js
 // ============================================================
 // INBXIFY — Quill · Templates tab (Decks and Assumptions)
 //
+// v1.0.7 (24 Dec 2026): THE SALES STEPS SUB-TAB. Only the hook; the list and its editor are quill-sales v1.0.0.
+// v1.0.6 (24 Dec 2026): DRAFTS, RELEASE, AND NEW TEMPLATES. Jeff, 24 Dec (voice), his use cases: create a template he can keep
+//   working on, "not yet proliferated until I say I'm ready"; edit one into a new version and send it to the prospects he picks.
+//   · Every card has two parts at the same height: what is RELEASED (prospects' decks are made from it) and the DRAFT.
+//   · Every file saved is a draft. Save it again as often as he likes: the earlier drafts stay, numbered. Nothing reaches a prospect.
+//   · RELEASE makes the draft the next version (V1.0, V2.0) and opens the list of prospects, all ticked. It needs [Publisher name].
+//   · DISCARD drops a draft; on an added template that was never released, the card goes too.
+//   · ADD TEMPLATE: a name and a PowerPoint. Its card follows the four; once released it is a row on every prospect.
+//   · The Approved / Draft switch is gone: released or not is the state. In Quill the number is counted, so Edit asks for a link
+//     and a number only while a deck is still in Drive.
+//   · Storage: same key, decks. A deck gains draft { fid, file, date, ok, n, past }; an added one has a key x… and a name.
 // v1.0.5 (24 Dec 2026): ASK ABOUT THE PROSPECTS. Jeff, 24 Dec (voice): saving a new version asks whether every prospect gets a copy,
 //   with yes as the default. After a save the list of prospects opens under the cards, all ticked (QuillDecks.offer, quill-decks
 //   v1.1.0). "Add to prospects" on a card opens it again. Pills read V1.0, V2.0; a prospect's edits count up from there.
@@ -10,7 +21,7 @@
 //     and moves the card to the next number. The first file stored keeps the number the card has (it is the same deck).
 //   · Earlier versions stay, as pills under the buttons; a click downloads one. A prospect's decks are made from the stored
 //     file (quill-decks), so a template that is only a Drive link cannot be used there yet.
-// v1.0.3 (23 Dec 2026): pairs quill-templates-v1.0.5.css (a darker closed sub-tab). v1.0.2 was never merged.
+// v1.0.3 (23 Dec 2026): pairs quill-templates-v1.0.7.css (a darker closed sub-tab). v1.0.2 was never merged.
 // v1.0.2 (23 Dec 2026, 🪶 QUILL - Proposal Deck S1): THE DECKS SUB-TAB. Jeff, 23 Dec: a place in Quill for the current,
 //   official templates, each a PowerPoint to download or a link to where it is stored. Opens first.
 //   · Four equal cards in cadence order. Each: name, state (Approved, Draft, No deck yet), version, date, a note, Download, Open.
@@ -44,14 +55,14 @@
 //       a phase's month = platform + title x titles + send x issues, plus the per-ad fee where it is on:
 //         perAd x (the smaller of ads and maxAds, less included) x issues; issues = titles x sends
 //       onboarding = feePerTitle x titles, once; no platform, title or send fee until Ramp 1
-//   Companion CSS: quill-templates-v1.0.5.css. Uses quill-performance's .qpf title row and sub-tabs, ix-save-rail, ix-info.
+//   Companion CSS: quill-templates-v1.0.7.css. Uses quill-performance's .qpf title row and sub-tabs, ix-save-rail, ix-info.
 //   HARDCODING (provisional): HC-P-QPD1-1 DEFAULTS; HC-P-QPD1-2 the ix-prospect address default (QUILL_CONFIG.prospectUrl
 //   overrides); HC-P-QPD1-3 the words (W and the field labels); HC-P-QPD1-4 the limits on each box; HC-P-QPD1-5 the
 //   setting names; HC-P-QPD1-6 three ramps, by name.
 
 (function () {
   'use strict';
-  var FILE = 'quill-templates-v1.0.5.js', VERSION = '1.0.5';
+  var FILE = 'quill-templates-v1.0.7.js', VERSION = '1.0.7';
   var QC = window.QUILL_CONFIG || {};
   var CFG = { url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, '') };   // HC-P-QPD1-2
   var KEYS = { pricing: 'pricing', costs: 'pricing-costs', decks: 'decks' };                                                    // HC-P-QPD1-5
@@ -74,16 +85,18 @@
       onboarding:   { url: '', version: '', date: '', state: 'draft', note: '' }
     }
   };
-  Object.keys(DEFAULTS.decks).forEach(function (k) { DEFAULTS.decks[k].fid = ''; DEFAULTS.decks[k].file = ''; DEFAULTS.decks[k].past = []; });   // v1.0.4
+  Object.keys(DEFAULTS.decks).forEach(function (k) { DEFAULTS.decks[k].fid = ''; DEFAULTS.decks[k].file = ''; DEFAULTS.decks[k].past = []; DEFAULTS.decks[k].draft = null; });   // v1.0.4
   var DECKS = [{ k: 'introduction', n: 1, name: 'Introduction to inbxify' }, { k: 'followup', n: 2, name: 'Follow-up' },   // HC-P-QPD1-11
     { k: 'proposal', n: 3, name: 'Proposal' }, { k: 'onboarding', n: 4, name: 'Onboarding' }];
-  var DFIELDS = [{ k: 'url', l: 'Google Drive link', max: 300 }, { k: 'version', l: 'Version number', max: 2 }, { k: 'note', l: 'Note', max: 60 }];
+  function decks() { return DECKS.concat(Object.keys(D.base || {}).filter(function (k) { return D.base[k].name; }).map(function (k, i) { return { k: k, n: DECKS.length + i + 1, name: D.base[k].name, own: true }; })); }
+  function deck(k) { return decks().filter(function (d) { return d.k === k; })[0]; }
+  function dFields(d) { return [{ k: 'note', l: 'Note', max: 60 }].concat(d.own ? [{ k: 'name', l: 'Name', max: 28 }] : [], D.base[d.k].fid || d.own ? [] : [{ k: 'url', l: 'Google Drive link', max: 300 }, { k: 'version', l: 'Version number', max: 2 }]); }
   var FOLDER = 'https://drive.google.com/drive/folders/14D99_yELq6r3A_YHM60Ps4puo8jSIte3';                      // HC-P-QPD1-10
 
   // ── words (HC-P-QPD1-3) ──────────────────────────────────
   var W = {
     title: 'Templates',
-    readingDecks: 'Reading the decks…', states: { approved: 'Approved', draft: 'Draft', none: 'No deck yet' },
+    readingDecks: 'Reading the decks…', states: { released: 'Released', drive: 'In Drive only', none: 'Not released' },
     reading: 'Reading the pricing assumptions…',
     noLogin: 'Not logged in: sign in to Quill again.',
     costs: 'My costs', costsTag: 'Internal only. Never on a client deck.',
@@ -132,12 +145,14 @@
       '<div class="qpf-tabs" role="tablist">' +
         '<button type="button" class="qpf-tab" data-sub="decks">Decks</button>' +
         '<button type="button" class="qpf-tab" data-sub="assumptions">Assumptions</button>' +
+        '<button type="button" class="qpf-tab" data-sub="steps">Sales steps</button>' +
       '</div>' +
       '<section data-view="decks" hidden><div id="qtp-decks"></div><div id="qtp-offer"></div><div id="qtp-drail"></div></section>' +
-      '<section data-view="assumptions" hidden><div id="qtp-body"></div><div id="qtp-rail"></div></section>';
+      '<section data-view="assumptions" hidden><div id="qtp-body"></div><div id="qtp-rail"></div></section>' +
+      '<section data-view="steps" hidden><div id="qtp-steps"></div></section>';
     panel.addEventListener('click', onClick);
     panel.addEventListener('input', onInput);
-    panel.addEventListener('change', function (e) { var k = e.target.getAttribute('data-dfile'); if (k && e.target.files.length) { var f = e.target.files[0]; e.target.value = ''; dUpload(k, f); } });
+    panel.addEventListener('change', function (e) { var k = e.target.getAttribute('data-dfile'); if (k && e.target.files.length) { var f = e.target.files[0]; e.target.value = ''; if (k === '+') dUpload('x' + Date.now().toString(36), f, D.add.trim()); else dUpload(k, f); } });
     panel.addEventListener('focusin', function (e) { if (e.target.matches('[data-in]')) e.target.select(); });
     panel.addEventListener('focusout', function (e) { if (e.target.matches('[data-in]')) tidy(e.target); });
     window.addEventListener('beforeunload', function (e) { if ((S.base && changed().length) || (D.base && dChanged().length)) { e.preventDefault(); e.returnValue = ''; } });
@@ -148,6 +163,7 @@
   function showSub(k) {
     S.el.querySelectorAll('[data-sub]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-sub') === k); });
     S.el.querySelectorAll('[data-view]').forEach(function (v) { v.hidden = v.getAttribute('data-view') !== k; });
+    if (k === 'steps') { if (window.QuillSales) window.QuillSales.editor($('qtp-steps')); else $('qtp-steps').textContent = 'The Sales steps file (quill-sales) is not loaded on this page.'; }
   }
 
   function infoBadge() {
@@ -156,14 +172,14 @@
       file: FILE, version: VERSION, title: 'Quill · Templates',
       blurb: 'Assumptions: the one set of pricing settings for every publisher (Model 700). Onboarding, the three ramps, steady state, ' +
         'ad prices and my costs. My costs are kept apart from the rest, so a client deck cannot read them. Decks: the current PowerPoint ' +
-        'templates. The files are kept in Quill (until first stored, in Google Drive), with their version, note and state.',
+        'templates. The files are kept in Quill (until first stored, in Google Drive), with their version and note. A draft reaches no prospect until you release it.',
       scenarios: [
         { name: 'ix-prospect GET /vl/settings/pricing', note: 'the settings a deck may read (staff login)' },
         { name: 'ix-prospect GET /vl/settings/pricing-costs', note: 'my costs, internal only (staff login)' },
         { name: 'ix-prospect GET /vl/settings/decks', note: 'the deck links and versions (staff login)' },
         { name: 'ix-prospect POST /vl/settings/…', note: 'Save, one call for each set that changed' } ],
       heading: 'Pathways',
-      companions: 'quill-templates-v1.0.5.css · quill-home v2.0.6 · quill-performance v1.2.8 CSS (title row, sub-tabs) · ix-save-rail v1.0.3 · ix-info v1.0.2 · no Make scenario'
+      companions: 'quill-templates-v1.0.7.css · quill-home v2.0.6 · quill-performance v1.2.8 CSS (title row, sub-tabs) · ix-save-rail v1.0.3 · ix-info v1.0.2 · no Make scenario'
     });
   }
 
@@ -331,9 +347,12 @@
 
   // ── the decks ────────────────────────────────────────────
   // base = saved (or DEFAULTS), work = on screen, edit = the fields are open
-  var D = { base: null, work: null, at: '', edit: false, saving: false, msg: '', done: false };
+  var D = { base: null, work: null, at: '', add: null, sure: '', edit: false, saving: false, msg: '', done: false };
 
-  function dTake(j) { D.at = j.updatedAt || ''; D.base = fillIn(DEFAULTS.decks, j.value || {}); D.work = copy(D.base); }
+  function dTake(j) {
+    var v = window.QuillDecks ? window.QuillDecks.tpls(j.value) : (j.value || {}); D.at = j.updatedAt || ''; D.base = fillIn(DEFAULTS.decks, v);
+    Object.keys(v).forEach(function (k) { if (!DEFAULTS.decks[k] && v[k] && v[k].name) D.base[k] = v[k]; }); D.work = copy(D.base);
+  }
   function dLoad() {
     D.base = null; $('qtp-drail').innerHTML = '';
     $('qtp-decks').innerHTML = '<div class="qtp-load"><span class="qtp-spin"></span>' + esc(W.readingDecks) + '</div>';
@@ -349,65 +368,82 @@
   function day(iso) { var m = /^(\d{4})-(\d\d)-(\d\d)/.exec(iso || ''); return m ? ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m[2] - 1] + ' ' + Number(m[3]) + ', ' + m[1] : ''; }
   function today() { var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); }
   function dDiff(id) { var a = id.split('.'); return String(D.work[a[0]][a[1]]).trim() !== D.base[a[0]][a[1]]; }
-  function dChanged() { var o = []; DECKS.forEach(function (d) { ['url', 'version', 'note', 'state'].forEach(function (k) { if (dDiff(d.k + '.' + k)) o.push(d.k + '.' + k); }); }); return o; }
+  function dChanged() { var o = []; decks().forEach(function (d) { dFields(d).forEach(function (f) { if (dDiff(d.k + '.' + f.k)) o.push(d.k + '.' + f.k); }); }); return o; }
+  function nameBad(n, k) { n = String(n).trim().toLowerCase(); return !n || decks().some(function (d) { return d.k !== k && d.name.toLowerCase() === n; }); }
   function dBad() {                             // a link that is not Drive's; a file with no whole version number from 1 to 99
-    var o = []; DECKS.forEach(function (d) {
-      var w = D.work[d.k], u = String(w.url).trim(), v = String(w.version).trim();
-      if (u && !drive(u)) o.push(d.k + '.url'); if ((u || v || w.fid) && !/^[1-9]\d?$/.test(v)) o.push(d.k + '.version');
+    var o = []; decks().forEach(function (d) {
+      var w = D.work[d.k]; if (d.own && nameBad(w.name, d.k)) o.push(d.k + '.name'); if (w.fid || d.own) return; var u = String(w.url).trim(), v = String(w.version).trim();
+      if (u && !drive(u)) o.push(d.k + '.url'); if ((u || v) && !/^[1-9]\d?$/.test(v)) o.push(d.k + '.version');
     }); return o;
   }
 
   function dPaint() {
     $('qtp-decks').innerHTML =
       '<div class="qtp-dbar"><a class="qtp-a" href="' + FOLDER + '" target="_blank" rel="noopener">All template files in Google Drive ↗</a><span class="sp"></span>' +
-        '<button type="button" class="qpf-btn ghost" data-deck="edit">' + (D.edit ? 'Stop editing' : 'Edit') + '</button></div>' +
-      '<div class="qtp-row qtp-four">' + DECKS.map(function (d) { return '<div class="qtp-card qtp-deck">' + dHead(d) + (D.edit ? dForm(d) : dRead(d)) + '</div>'; }).join('') + '</div>';
+        '<button type="button" class="qpf-btn ghost" data-deck="add"' + (D.edit || D.up || D.add !== null ? ' disabled' : '') + '>Add template</button>' +
+        '<button type="button" class="qpf-btn ghost" data-deck="edit"' + (D.up || D.add !== null ? ' disabled' : '') + '>' + (D.edit ? 'Stop editing' : 'Edit') + '</button></div>' + dAdd() +
+      '<div class="qtp-row qtp-four">' + decks().map(function (d) { return '<div class="qtp-card qtp-deck" data-card="' + esc(d.k) + '">' + dHead(d) + (D.edit ? dForm(d) : dRead(d) + dDraft(d)) + '</div>'; }).join('') + '</div>';
     dMarks(); dRail();
   }
-  function dOffer(k, saved) { if (window.QuillDecks && window.QuillDecks.offer) window.QuillDecks.offer($('qtp-offer'), k, DECKS.filter(function (d) { return d.k === k; })[0].name, D.base[k], saved); }
+  function dAdd() {
+    if (D.add === null) return '';
+    if (D.up) return '<div class="qtp-card qtp-new"><div class="qtp-upm"><span class="qtp-bar"></span>Saving into Quill…</div></div>';
+    return '<div class="qtp-card qtp-new"><b>New template</b><label class="qtp-box qtp-line' + (D.add ? ' set' : '') + '"><input id="qtp-newname" maxlength="28" autocomplete="off" placeholder="Name of the template" aria-label="Name of the new template" value="' + esc(D.add) + '"></label>' +
+      '<label class="qtp-pick' + (nameBad(D.add) ? ' off' : '') + '">Choose the PowerPoint<input type="file" accept=".pptx" data-dfile="+"' + (nameBad(D.add) ? ' disabled' : '') + '></label><button type="button" class="qtp-ab" data-deck="add-no">Cancel</button><span>It is saved as a draft. No prospect gets it until you release it.</span></div>';
+  }
+  function dOffer(k, saved) { if (window.QuillDecks && window.QuillDecks.offer) window.QuillDecks.offer($('qtp-offer'), k, deck(k).name, D.base[k], saved); }
   function dHead(d) { return '<div class="qtp-dtop"><span class="qtp-dno">' + d.n + '</span>' + pill(D.base[d.k]) + '</div><h2>' + esc(d.name) + '</h2>'; }
   function pill(v) { var n = Number(v.version); return (v.fid || drive(v.url)) && n >= 1 ? '<span class="qtp-v qtp-v' + ((n - 1) % 6 + 1) + '" title="Template version ' + n + '">V' + n + '.0</span>' : ''; }
-  function dRead(d) {
-    var v = D.base[d.k], f = drive(v.url), any = v.fid || f, st = any ? (W.states[v.state] ? v.state : 'draft') : 'none', bits = [];
-    if (any && v.date) bits.push('Updated ' + day(v.date));
-    return '<div class="qtp-st ' + st + '">' + esc(W.states[st]) + '</div><div class="qtp-dv">' + esc(bits.join(' · ')) + '</div><div class="qtp-dn">' + esc(v.note) + '</div>' +
-      '<div class="qtp-dgo">' + (D.up ? (D.up === d.k ? '<div class="qtp-upm"><span class="qtp-bar"></span>Saving into Quill…</div>' : '') :
+  function next(v) { return v.fid ? Number(v.version) + 1 : Number(v.version) || 1; }                          // the number the draft gets when released
+  function dRead(d) {                           // the released part
+    var v = D.base[d.k], f = drive(v.url), st = v.fid ? 'released' : f ? 'drive' : 'none';
+    return '<div class="qtp-st ' + st + '">' + esc(W.states[st]) + '</div><div class="qtp-dv">' + esc((v.fid || f) && v.date ? 'Updated ' + day(v.date) : '') + '</div><div class="qtp-dn">' + esc(v.note) + '</div>' +
+      '<div class="qtp-dgo">' +
         (v.fid ? '<button type="button" class="qtp-get" data-dget="' + d.k + '" aria-label="Download ' + esc(d.name) + ' as PowerPoint">Download PowerPoint</button>'
-          : f ? '<a class="qtp-get" href="' + esc(f.get) + '" target="_blank" rel="noopener" aria-label="Download ' + esc(d.name) + ' as PowerPoint">Download PowerPoint</a>' : '<div class="qtp-nofile">No file yet</div>') +
-        '<div class="qtp-dls"><label class="qtp-a">' + (v.fid ? 'Save new version' : 'Store it in Quill') + '<input type="file" accept=".pptx" data-dfile="' + d.k + '" aria-label="' + esc((v.fid ? 'Save new version of ' : 'Store in Quill: ') + d.name) + '"></label>' +
-        (v.fid ? '<button type="button" class="qtp-a qtp-ab" data-doffer="' + d.k + '">Add to prospects</button>' : '') +
-        (!v.fid && f ? '<a class="qtp-a" href="' + esc(f.open) + '" target="_blank" rel="noopener" aria-label="Open ' + esc(d.name) + ' in Google Drive">Open in Drive ↗</a>' : '') + '</div>') + '</div>' +
+          : f ? '<a class="qtp-get" href="' + esc(f.get) + '" target="_blank" rel="noopener" aria-label="Download ' + esc(d.name) + ' as PowerPoint">Download PowerPoint</a>' : '<div class="qtp-nofile">Nothing released yet</div>') +
+        '<div class="qtp-dls">' + (v.fid ? '<button type="button" class="qtp-a qtp-ab" data-doffer="' + d.k + '">Add to prospects</button>' : f ? '<a class="qtp-a" href="' + esc(f.open) + '" target="_blank" rel="noopener" aria-label="Open ' + esc(d.name) + ' in Google Drive">Open in Drive ↗</a>' : '') + '</div></div>' +
       '<div class="qtp-past">' + (v.past.length ? 'Earlier ' + v.past.map(function (p, i) { return '<button type="button" data-dpast="' + d.k + '" data-i="' + i + '" class="qtp-v qtp-v' + ((Number(p.version) - 1) % 6 + 1) + '" title="Download version ' + esc(p.version) + ', saved ' + esc(day(p.date)) + '">V' + esc(p.version) + '.0</button>'; }).join('') : '') + '</div>';
+  }
+  function dDraft(d) {                          // the part he works on; nothing here reaches a prospect
+    var v = D.base[d.k], w = v.draft, k = d.k, off = D.up ? ' disabled' : '';
+    var file = function (l, cls) { return '<label class="' + cls + (D.up ? ' off' : '') + '">' + l + '<input type="file" accept=".pptx" data-dfile="' + k + '" aria-label="' + esc(l + ': ' + d.name) + '"' + off + '></label>'; };
+    if (D.up === k) return '<div class="qtp-draft"><div class="qtp-upm"><span class="qtp-bar"></span>' + esc(D.upSay) + '</div></div>';
+    if (!w) return '<div class="qtp-draft"><div class="qtp-dt"><b>No draft</b></div><div class="qtp-ds">' + (v.fid ? 'Download it, edit it, save it here.' : 'Save a PowerPoint here to start.') + '</div>' + file('Save a draft', 'qtp-pick') + '<div class="qtp-dls"></div><div class="qtp-past"></div></div>';
+    var n = next(v);
+    if (D.sure === k) return '<div class="qtp-draft"><div class="qtp-dt"><b>Discard this draft?</b></div><div class="qtp-ds">' + (d.own && !v.fid ? 'The card goes too.' : v.fid ? 'V' + v.version + '.0 stays as it is.' : 'The card stays, empty.') + '</div><button type="button" class="qtp-pick" data-dact="drop-yes" data-k="' + k + '">Yes, discard it</button><div class="qtp-dls"><button type="button" class="qtp-ab" data-dact="drop-no" data-k="' + k + '">Cancel</button></div><div class="qtp-past"></div></div>';
+    return '<div class="qtp-draft on"><div class="qtp-dt"><b>Draft of</b><span class="qtp-v qtp-vd">V' + n + '.0</span></div>' +
+      '<div class="qtp-ds' + (w.ok ? '' : ' bad') + '">' + (w.ok ? 'Saved ' + esc(day(w.date)) + '. No prospect has it.' : 'Needs [Publisher name] on it first.') + '</div>' +
+      '<button type="button" class="qtp-get" data-dact="release" data-k="' + k + '"' + (w.ok ? off : ' disabled') + '>Release V' + n + '.0</button>' +
+      '<div class="qtp-dls"><button type="button" class="qtp-ab" data-dact="get" data-k="' + k + '"' + off + '>Download</button>' + file('Save again', 'qtp-a') + '<button type="button" class="qtp-ab" data-dact="drop" data-k="' + k + '"' + off + '>Discard</button></div>' +
+      '<div class="qtp-past">' + (w.past.length ? 'Earlier drafts ' + w.past.slice(0, 5).map(function (p, i) { return '<button type="button" class="qtp-ab" data-dact="get" data-k="' + k + '" data-i="' + i + '" title="Download draft ' + p.n + ', saved ' + esc(day(p.date)) + '">' + p.n + '</button>'; }).join('') : '') + '</div></div>';
   }
   function dForm(d) {
     var v = D.work[d.k];
-    return DFIELDS.map(function (f) {
+    return dFields(d).map(function (f) {
       var id = d.k + '.' + f.k;
       return '<div class="qtp-f"><span class="qtp-l"><b>' + esc(f.l) + '</b></span><label class="qtp-box qtp-line" data-dbox="' + id + '"><input data-din="' + id + '" maxlength="' + f.max + '" autocomplete="off" aria-label="' + esc(d.name + ' ' + f.l) + '" value="' + esc(v[f.k]) + '"></label>' + dUndoBtn(id) + '</div>';
-    }).join('') + '<div class="qtp-f"><span class="qtp-l"><b>State</b></span><div class="qtp-box qtp-line qtp-sw qtp-dsw" data-dbox="' + d.k + '.state" role="group" aria-label="' + esc(d.name) + ' state">' +
-      ['approved', 'draft'].map(function (s) { return '<button type="button" data-sw data-dst="' + d.k + '" data-v="' + s + '">' + esc(W.states[s]) + '</button>'; }).join('') + '</div>' + dUndoBtn(d.k + '.state') + '</div>';
+    }).join('');
   }
   function dUndoBtn(id) { return '<button type="button" class="qtp-x" data-dundo="' + id + '" hidden>Cancel</button>'; }
   function dMarks() {
     if (!D.edit) return; var bad = dBad();
     S.el.querySelectorAll('[data-dbox]').forEach(function (b) { var id = b.getAttribute('data-dbox'); b.classList.toggle('set', dDiff(id)); b.classList.toggle('bad', bad.indexOf(id) >= 0); });
     S.el.querySelectorAll('[data-dundo]').forEach(function (b) { b.hidden = !dDiff(b.getAttribute('data-dundo')); });
-    S.el.querySelectorAll('[data-dst]').forEach(function (b) { var on = D.work[b.getAttribute('data-dst')].state === b.getAttribute('data-v'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   }
   function dRail() {
     var slot = $('qtp-drail'), n = D.base ? dChanged().length : 0, bad = D.base ? dBad() : []; if (!slot || !window.IxSaveRail) return;
     if (D.done) { slot.innerHTML = window.IxSaveRail.html({ key: 'qtpd', attr: 'data-deck', note: '<b class="qtp-done">✓ Decks saved.</b>' }); return; }
     if (!n && !D.msg) { slot.innerHTML = ''; return; }
     slot.innerHTML = window.IxSaveRail.html({ key: 'qtpd', attr: 'data-deck',
-      note: D.saving ? '<b>Saving…</b><span class="qtp-bar"></span>' : D.msg ? '<b>' + esc(D.msg) + '</b>' : bad.length ? '<b>' + (/url$/.test(bad[0]) ? 'The link outlined in red is not a Google Drive file link.' : 'The version outlined in red needs a whole number, such as 2.') + '</b>' : '<b>' + n + (n === 1 ? ' change' : ' changes') + '</b> to the decks.',
+      note: D.saving ? '<b>Saving…</b><span class="qtp-bar"></span>' : D.msg ? '<b>' + esc(D.msg) + '</b>' : bad.length ? '<b>' + (/name$/.test(bad[0]) ? 'The name outlined in red is empty or already used.' : /url$/.test(bad[0]) ? 'The link outlined in red is not a Google Drive file link.' : 'The version outlined in red needs a whole number, such as 2.') + '</b>' : '<b>' + n + (n === 1 ? ' change' : ' changes') + '</b> to the decks.',
       cancel: { label: 'Cancel changes', act: 'cancel', disabled: D.saving }, save: { label: 'Save decks', act: 'save', disabled: D.saving || !!bad.length || !n } });
   }
   function dSave() {
     if (D.saving || dBad().length || !dChanged().length) return;
     var out = copy(D.work);
-    DECKS.forEach(function (d) {
-      var v = out[d.k]; ['url', 'version', 'note'].forEach(function (k) { v[k] = String(v[k]).trim(); });
-      if (!v.url) v.date = ''; else if (dDiff(d.k + '.url') || dDiff(d.k + '.version')) v.date = today();
+    decks().forEach(function (d) {
+      var v = out[d.k]; dFields(d).forEach(function (f) { v[f.k] = String(v[f.k]).trim(); });
+      if (v.fid || d.own) return; if (!v.url) v.date = ''; else if (dDiff(d.k + '.url') || dDiff(d.k + '.version')) v.date = today();
     });
     D.saving = true; D.msg = ''; dRail(); dLock(true);
     call(KEYS.decks).then(function (now) {
@@ -418,57 +454,90 @@
       dTake(back); D.saving = false; D.edit = false; D.done = true; dPaint(); setTimeout(function () { D.done = false; dRail(); }, 4000);
     }).catch(function (e) { D.saving = false; D.msg = 'Decks not saved. ' + msgOf(e); dLock(false); dRail(); });
   }
-  function dUpload(k, file) {                   // v1.0.4: a PowerPoint from his computer becomes this template's file
-    if (D.up || D.saving) return; var QD = window.QuillDecks;
-    if (!QD) { D.msg = 'The Decks file (quill-decks) is not loaded on this page.'; dRail(); return; }
-    if (file.size > 25 * 1024 * 1024) { D.msg = 'Decks can be up to 25 MB.'; dRail(); return; }
-    D.up = k; D.msg = ''; D.done = false; dPaint();
-    QD.look(file).then(function () { return QD.put('@templates', file.name, file); }).then(function (r) {
-      return call(KEYS.decks).then(function (now) {
-        if ((now.updatedAt || '') !== D.at) throw new Error('Another window saved the decks after this page was read. Reload the page to see them.');
-        var out = copy(D.base), v = out[k];
-        if (v.fid) { v.past.unshift({ version: v.version, fid: v.fid, file: v.file, date: v.date }); v.version = String(Number(v.version) + 1); }
-        else if (!v.version) v.version = '1';
-        v.fid = r.file.id; v.file = r.file.name; v.url = ''; v.date = today();
-        return call(KEYS.decks, out).then(function () { return call(KEYS.decks); }).then(function (back) {
-          if (JSON.stringify(back.value) !== JSON.stringify(out)) throw new Error('It did not read back the same as it was sent. Reload the page and check it.');
-          dTake(back); if (window.QuillDecks.forget) window.QuillDecks.forget();
-        });
+  function dWrite(change) {                     // one change to the saved decks, onto the newest copy, read back
+    return call(KEYS.decks).then(function (now) {
+      if ((now.updatedAt || '') !== D.at) throw new Error('Another window saved the decks after this page was read. Reload the page to see them.');
+      var out = copy(D.base); change(out);
+      return call(KEYS.decks, out).then(function () { return call(KEYS.decks); }).then(function (back) {
+        if (JSON.stringify(back.value) !== JSON.stringify(out)) throw new Error('It did not read back the same as it was sent. Reload the page and check it.');
+        dTake(back); if (window.QuillDecks.forget) window.QuillDecks.forget();
       });
-    }).then(function () { D.up = ''; dPaint(); dOffer(k, true); })
-      .catch(function (e) { D.up = ''; D.msg = 'Not saved. ' + msgOf(e); dPaint(); });
+    });
   }
+  function dBusy(k, say, fn, failed) {
+    if (D.up || D.saving) return;
+    if (!window.QuillDecks) { D.msg = 'The Decks file (quill-decks) is not loaded on this page.'; dRail(); return; }
+    D.up = k; D.upSay = say; D.msg = ''; D.done = false; D.sure = ''; dPaint();
+    fn(window.QuillDecks).then(function (then) { D.up = ''; dPaint(); if (then) then(); }, function (e) { D.up = ''; D.msg = failed + ' ' + msgOf(e); dPaint(); });
+  }
+  function dUpload(k, file, name) {             // a PowerPoint from his computer becomes the draft; name: a new template
+    if (file.size > 25 * 1024 * 1024) { D.msg = 'Decks can be up to 25 MB.'; dRail(); return; }
+    dBusy(k, 'Saving into Quill…', function (QD) {
+      return QD.put('@templates', file.name, file).then(function (r) {
+        var ok = r.deck.check().tags.indexOf('[Publisher name]') >= 0;
+        return dWrite(function (out) {
+          if (name) out[k] = { name: name, url: '', version: '', date: '', state: 'approved', note: '', fid: '', file: '', past: [], draft: null };
+          var v = out[k], w = v.draft; v.draft = { fid: r.file.id, file: r.file.name, date: today(), ok: ok, n: w ? w.n + 1 : 1, past: w ? [{ fid: w.fid, date: w.date, n: w.n }].concat(w.past) : [] };
+        });
+      }).then(function () { D.add = null; if (name) return function () { var c = S.el.querySelector('[data-card="' + k + '"]'); if (c) c.scrollIntoView({ block: 'nearest' }); }; });
+    }, 'Not saved.');
+  }
+  function dRelease(k) {                        // the draft becomes the version prospects' decks are made from
+    var w = D.base[k].draft;
+    dBusy(k, 'Releasing…', function (QD) {
+      return QD.get(w.fid).then(QD.look).then(function (ok) {
+        if (!ok) throw new Error(QD.NOTAG);
+        return dWrite(function (out) {
+          var v = out[k], n = next(v); if (v.fid) v.past.unshift({ version: v.version, fid: v.fid, file: v.file, date: v.date });
+          v.version = String(n); v.fid = w.fid; v.file = w.file; v.url = ''; v.date = today(); v.state = 'approved'; v.draft = null;
+        });
+      }).then(function () { return function () { dOffer(k, true); }; });
+    }, 'Not released.');
+  }
+  function dDrop(k) { dBusy(k, 'Discarding…', function () { return dWrite(function (out) { if (deck(k).own && !out[k].fid) delete out[k]; else out[k].draft = null; }).then(function () {}); }, 'Not discarded.'); }
   function dDown(fid, name, version) { window.QuillDecks.down(fid, window.QuillDecks.fileName(name + ' V' + version + '.0')).catch(function (e) { D.msg = 'Could not download it. ' + msgOf(e); dRail(); }); }
   function dLock(on) { S.el.querySelectorAll('#qtp-decks input, #qtp-decks button').forEach(function (b) { b.disabled = on; }); }
   function dClick(t) {                          // true when the click was for the decks
     var b;
     if ((b = t.closest('[data-deck]'))) {
       var a = b.getAttribute('data-deck');
+      if (a === 'add-no') { D.add = null; D.msg = ''; dPaint(); return true; }
       if (a === 'reload') dLoad();
       else if (a === 'save') dSave();
       else if (D.saving || !D.base) return true;
       else if (a === 'cancel') { D.work = copy(D.base); D.msg = ''; dPaint(); }
+      else if (a === 'add') { D.add = ''; D.done = false; dPaint(); $('qtp-newname').focus(); }
       else if (a === 'edit') {
         if (D.edit && dChanged().length) { D.msg = 'Save or cancel the changes first.'; dRail(); return true; }
         D.edit = !D.edit; D.done = false; D.msg = ''; dPaint();
       }
       return true;
     }
+    if ((b = t.closest('[data-dact]'))) {
+      var act = b.getAttribute('data-dact'), dk = b.getAttribute('data-k'), dw = D.base[dk].draft, di = b.getAttribute('data-i'), src0 = di === null ? dw : dw.past[Number(di)];
+      if (act === 'get') window.QuillDecks.down(src0.fid, window.QuillDecks.fileName('inbxify ' + deck(dk).name + ' V' + next(D.base[dk]) + '.0 draft ' + src0.n)).catch(function (e) { D.msg = 'Could not download it. ' + msgOf(e); dRail(); });
+      else if (act === 'release') dRelease(dk);
+      else if (act === 'drop-yes') dDrop(dk);
+      else { D.sure = act === 'drop' ? dk : ''; dPaint(); }
+      return true;
+    }
     if ((b = t.closest('[data-doffer]'))) { dOffer(b.getAttribute('data-doffer')); return true; }
     if ((b = t.closest('[data-dget],[data-dpast]'))) {
       var gk = b.getAttribute('data-dget') || b.getAttribute('data-dpast'), src = b.hasAttribute('data-dpast') ? D.base[gk].past[Number(b.getAttribute('data-i'))] : D.base[gk];
-      dDown(src.fid, 'inbxify ' + DECKS.filter(function (d) { return d.k === gk; })[0].name, src.version); return true;
+      dDown(src.fid, 'inbxify ' + deck(gk).name, src.version); return true;
     }
     if ((b = t.closest('[data-dundo]'))) {
       var id = b.getAttribute('data-dundo'), p = id.split('.'), el = S.el.querySelector('[data-din="' + id + '"]');
       D.work[p[0]][p[1]] = D.base[p[0]][p[1]]; if (el) el.value = D.base[p[0]][p[1]]; D.msg = ''; dMarks(); dRail(); return true;
     }
-    if ((b = t.closest('[data-dst]'))) { D.work[b.getAttribute('data-dst')].state = b.getAttribute('data-v'); D.msg = ''; dMarks(); dRail(); return true; }
     return false;
   }
 
   // ── events ───────────────────────────────────────────────
   function onInput(e) {
+    if (e.target.id === 'qtp-newname') {
+      D.add = e.target.value; var bad0 = nameBad(D.add), pk = S.el.querySelector('.qtp-new .qtp-pick'); e.target.parentNode.classList.toggle('set', !!D.add); pk.classList.toggle('off', bad0); pk.querySelector('input').disabled = bad0; return;
+    }
     var did = e.target.getAttribute && e.target.getAttribute('data-din');
     if (did) { var dp = did.split('.'); D.work[dp[0]][dp[1]] = e.target.value; D.msg = ''; dMarks(); dRail(); return; }
     var id = e.target.getAttribute && e.target.getAttribute('data-in'); if (!id || S.saving) return;

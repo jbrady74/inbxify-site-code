@@ -1,0 +1,44 @@
+/* ix-timeline-v1.0.0.css
+   INBXIFY · the standard notes and tracking list. Companion to ix-timeline-v1.0.0.js, which describes the parts.
+   Token values only. Fixed columns: date 104, line 36, words, actions 190. 20 px above and below every entry. */
+ol.ixtl{list-style:none;margin:0;padding:0;font-family:var(--ix-font-body);color:var(--ix-text-dark)}
+.ixtl .ixtl-e{position:relative;display:grid;grid-template-columns:104px 36px minmax(0,1fr) 190px;margin:0;padding:20px 0}
+.ixtl .ixtl-e::before{content:'';position:absolute;left:112px;top:0;bottom:0;width:2px;background:var(--ix-border)}
+.ixtl .ixtl-e.first::before{top:32px}
+.ixtl .ixtl-e.last::before{bottom:auto;height:32px}
+.ixtl .ixtl-e.first.last::before{display:none}
+.ixtl .ixtl-e + .ixtl-e::after{content:'';position:absolute;left:140px;right:0;top:0;height:1px;background:var(--ix-border)}
+.ixtl .ixtl-e.next::after,.ixtl .ixtl-e.next + .ixtl-e::after{display:none}
+.ixtl .ixtl-d{padding-right:16px;text-align:right;font:700 var(--ix-fs-15)/24px var(--ix-font-body);color:var(--ix-text-dark)}
+.ixtl .ixtl-d small{display:block;font:var(--ix-fs-13)/18px var(--ix-font-body);color:var(--ix-text-mid)}
+.ixtl .ixtl-m i{position:relative;z-index:1;display:block;box-sizing:border-box;width:24px;height:24px;margin-left:-3px;border:2px solid var(--ix-hair);border-radius:50%;background:var(--ix-surface);text-align:center;font:normal 700 var(--ix-fs-12)/20px var(--ix-font-body);color:var(--ix-text-mid)}
+.ixtl .done .ixtl-m i{background:var(--ix-ok);border-color:var(--ix-ok);color:var(--ix-text-invert)}
+.ixtl .next .ixtl-m i{background:var(--ix-text-dark);border-color:var(--ix-text-dark);color:var(--ix-text-invert)}
+.ixtl .note .ixtl-m i{width:14px;height:14px;margin:5px 0 0 2px;border:0;background:var(--ix-changed-border)}
+.ixtl .ixtl-t{margin-bottom:4px;font:700 var(--ix-fs-12)/18px var(--ix-font-body);letter-spacing:.08em;color:var(--ix-text-dark)}
+.ixtl h4{margin:0!important;font:700 var(--ix-fs-18)/24px var(--ix-font-body)!important;color:var(--ix-text-dark);overflow-wrap:anywhere}
+.ixtl .later h4{font-weight:600!important;color:var(--ix-text-mid)}
+.ixtl .ixtl-s{margin-top:2px;font:var(--ix-fs-14)/22px var(--ix-font-body);color:var(--ix-text-mid);overflow-wrap:anywhere}
+.ixtl .ixtl-x{max-width:760px;margin-top:8px;padding-left:16px;border-left:3px solid var(--ix-border);font:var(--ix-fs-15)/24px var(--ix-font-body);color:var(--ix-text-dark);white-space:pre-wrap;overflow-wrap:anywhere}
+.ixtl .set .ixtl-x{border-left-color:var(--ix-changed-border)}
+.ixtl .ixtl-as{display:flex;justify-content:flex-end;align-items:flex-start;gap:var(--ix-sp-16)}
+.ixtl .ixtl-e.next{margin:8px 0;background:var(--ix-cream-warm);border-radius:var(--ix-radius);box-shadow:0 0 0 2px var(--ix-text-dark)}
+.ixtl .ixtl-e.next .ixtl-as{padding-right:var(--ix-sp-16)}
+
+button.ixtl-a,label.ixtl-a{all:unset;font:var(--ix-fs-13)/24px var(--ix-font-body);color:var(--ix-text-dark);text-decoration:underline;white-space:nowrap;cursor:pointer}
+button.ixtl-a:disabled{color:var(--ix-text-mid);cursor:default}
+button.ixtl-b{all:unset;box-sizing:border-box;flex:none;height:40px;padding:0 20px;border:1px solid var(--ix-text-dark);border-radius:var(--ix-radius);background:var(--ix-text-dark);font:600 var(--ix-fs-14)/38px var(--ix-font-body);color:var(--ix-text-invert);white-space:nowrap;cursor:pointer}
+button.ixtl-b.out{background:var(--ix-surface);color:var(--ix-text-dark)}
+button.ixtl-b:disabled{border-color:var(--ix-border);background:var(--ix-cream-deep);color:var(--ix-text-mid);cursor:default}
+button.ixtl-a:focus-visible,button.ixtl-b:focus-visible,button.ixtl-pill:focus-visible{outline:2px solid var(--ix-text-dark);outline-offset:2px}
+.ixtl-do{display:flex;align-items:center;flex-wrap:wrap;gap:var(--ix-sp-12);margin-top:14px}
+input.ixtl-in,select.ixtl-in,textarea.ixtl-in{box-sizing:border-box;height:40px;margin:0;padding:0 var(--ix-sp-12);border:1px solid var(--ix-hair);border-radius:var(--ix-radius);background:var(--ix-surface);font:var(--ix-fs-14)/22px var(--ix-font-body);color:var(--ix-text-dark)}
+textarea.ixtl-in{display:block;width:100%;max-width:760px;height:auto;min-height:96px;padding:var(--ix-sp-8) var(--ix-sp-12);font-size:var(--ix-fs-15);line-height:24px;resize:none;overflow:hidden}
+.ixtl-in:focus{outline:none;border-color:var(--ix-text-dark);box-shadow:0 0 0 1px var(--ix-text-dark)}
+.ixtl-in.set{border-color:var(--ix-changed-border);box-shadow:0 0 0 3px var(--ix-changed-shadow)}
+.ixtl-in.bad{border-color:var(--ix-danger);box-shadow:none}
+.ixtl-in::placeholder{color:var(--ix-text-mid);opacity:1}
+.ixtl-bar{display:flex;align-items:center;flex-wrap:wrap;gap:var(--ix-sp-8);margin-bottom:var(--ix-sp-8)}
+.ixtl-bar .sp{flex:1}
+button.ixtl-pill{all:unset;box-sizing:border-box;height:30px;padding:0 14px;border:1px solid var(--ix-hair);border-radius:15px;background:var(--ix-surface);font:600 var(--ix-fs-13)/28px var(--ix-font-body);color:var(--ix-text-dark);white-space:nowrap;cursor:pointer}
+button.ixtl-pill.on{background:var(--ix-text-dark);border-color:var(--ix-text-dark);color:var(--ix-text-invert)}
