@@ -1,7 +1,12 @@
-// quill-templates-v1.0.7.js
+// quill-templates-v1.0.8.js
 // ============================================================
 // INBXIFY — Quill · Templates tab (Decks and Assumptions)
 //
+// v1.0.8 (24 Dec 2026): THE ASSUMPTIONS ARE NOW THE STANDARD MODEL 700 v0.32. Jeff, 24 Dec: ad fee stops at the 10th ad, Ramp 3
+//   is 5 ads, steady state climbs from 6 ads to a target of 12, and each prospect has its own Model 700 (quill-model).
+//   · The numbers and their starting values live in ix-model700 v1.0.3 (STANDARD), shared with the decks. A set saved here before
+//     this version is brought up to the two new numbers (Ramp 3 ads, Max charged) when it is read.
+//   · New boxes: Paid over, Target ads, Climb months, Room for. "Title fee" is "Newsletter fee", as on the decks.
 // v1.0.7 (24 Dec 2026): THE SALES STEPS SUB-TAB. Only the hook; the list and its editor are quill-sales v1.0.0.
 // v1.0.6 (24 Dec 2026): DRAFTS, RELEASE, AND NEW TEMPLATES. Jeff, 24 Dec (voice), his use cases: create a template he can keep
 //   working on, "not yet proliferated until I say I'm ready"; edit one into a new version and send it to the prospects he picks.
@@ -55,28 +60,21 @@
 //       a phase's month = platform + title x titles + send x issues, plus the per-ad fee where it is on:
 //         perAd x (the smaller of ads and maxAds, less included) x issues; issues = titles x sends
 //       onboarding = feePerTitle x titles, once; no platform, title or send fee until Ramp 1
-//   Companion CSS: quill-templates-v1.0.7.css. Uses quill-performance's .qpf title row and sub-tabs, ix-save-rail, ix-info.
+//   Companion CSS: quill-templates-v1.0.8.css. Uses quill-performance's .qpf title row and sub-tabs, ix-save-rail, ix-info.
 //   HARDCODING (provisional): HC-P-QPD1-1 DEFAULTS; HC-P-QPD1-2 the ix-prospect address default (QUILL_CONFIG.prospectUrl
 //   overrides); HC-P-QPD1-3 the words (W and the field labels); HC-P-QPD1-4 the limits on each box; HC-P-QPD1-5 the
 //   setting names; HC-P-QPD1-6 three ramps, by name.
 
 (function () {
   'use strict';
-  var FILE = 'quill-templates-v1.0.7.js', VERSION = '1.0.7';
+  var FILE = 'quill-templates-v1.0.8.js', VERSION = '1.0.8';
   var QC = window.QUILL_CONFIG || {};
   var CFG = { url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, '') };   // HC-P-QPD1-2
   var KEYS = { pricing: 'pricing', costs: 'pricing-costs', decks: 'decks' };                                                    // HC-P-QPD1-5
 
-  // ── Model 700 v0.16, the starting values (HC-P-QPD1-1) ───
+  // ── the starting values. Pricing is in ix-model700 (HC-P-QPD1-1) ───
   var DEFAULTS = {
-    pricing: {
-      onboarding: { months: 3, feePerTitle: 1000, seedSize: 10000, seedSends: [0, 1, 2] },
-      ramp1:  { months: 4, ads: 3, send: 215, platform: 1500, title: 500, perAdOn: false },
-      ramp2:  { months: 5, ads: 4, send: 315, platform: 1500, title: 500, perAdOn: false },
-      ramp3:  { months: 6, ads: 6, send: 415, platform: 1500, title: 500, perAdOn: false },
-      steady: { ads: 6, send: 415, platform: 1500, title: 500, perAd: 40, included: 3, maxAds: 12 },
-      adPrices: { cpm: 25, roundTo: 10, splashMult: 1.5, splashes: 1, sends: 4 }
-    },
+    pricing: window.IxModel700 ? window.IxModel700.STANDARD : {},
     costs: { emailCpm: 20, laborRate: 40, burdenPct: 30, hours: 2, socialCpm: 12.5, socialMin: 50, other: 0 },
     decks: {                                                                                                   // HC-P-QPD1-9
       introduction: { url: 'https://drive.google.com/file/d/12c8htL2T_lr5VzAWvpY7yblq8PJaOBuM/view', version: '1', date: '2026-12-23', state: 'approved', note: 'Type over the names in [brackets] on the cover.' },
@@ -109,20 +107,20 @@
   function N(k, l, u, min, max) { return { k: k, l: l, u: u, t: 'num', min: min, max: max }; }
   function ramp(p) {
     return [I(p + '.months', 'Length', 'months', 0, 36), N(p + '.ads', 'Ads', 'an issue', 0, 15), M(p + '.send', 'Send fee', 'an issue'),
-      M(p + '.platform', 'Platform fee', 'a month'), M(p + '.title', 'Title fee', 'a month each'), { k: p + '.perAdOn', l: 'Per-ad fee', u: '', t: 'sw' }];
+      M(p + '.platform', 'Platform fee', 'a month'), M(p + '.title', 'Newsletter fee', 'a month'), { k: p + '.perAdOn', l: 'Per-ad fee', u: '', t: 'sw' }];
   }
   var PHASES = [                                                                                               // HC-P-QPD1-6
-    { key: 'onboarding', name: 'Onboarding', f: [I('onboarding.months', 'Length', 'months', 1, 6), M('onboarding.feePerTitle', 'Onboarding fee', 'a title, once'),
+    { key: 'onboarding', name: 'Onboarding', f: [I('onboarding.months', 'Length', 'months', 1, 6), M('onboarding.feePerTitle', 'Onboarding fee', 'a newsletter'), I('onboarding.payMonths', 'Paid over', 'months', 1, 36),
       I('onboarding.seedSize', 'Seeding size', 'emails a send', 0, 1000000), { k: 'onboarding.seedSends', l: 'Seeding sends', u: 'a title', t: 'seed', min: 0, max: 31 }] },
     { key: 'ramp1', name: 'Ramp 1', f: ramp('ramp1') },
     { key: 'ramp2', name: 'Ramp 2', f: ramp('ramp2') },
     { key: 'ramp3', name: 'Ramp 3', f: ramp('ramp3') },
     { key: 'steady', name: 'Steady state', f: [{ t: 'text', l: 'Length', u: '', v: 'Ongoing' }, N('steady.ads', 'Ads', 'an issue', 0, 15), M('steady.send', 'Send fee', 'an issue'),
-      M('steady.platform', 'Platform fee', 'a month'), M('steady.title', 'Title fee', 'a month each'), M('steady.perAd', 'Per-ad fee', 'an ad'),
-      { t: 'pair', f: [I('steady.included', 'Included', '', 0, 15), I('steady.maxAds', 'Max charged', '', 0, 15)] }] }
+      M('steady.platform', 'Platform fee', 'a month'), M('steady.title', 'Newsletter fee', 'a month'), M('steady.perAd', 'Per-ad fee', 'an ad'),
+      { t: 'pair', f: [I('steady.included', 'Included', '', 0, 15), I('steady.maxAds', 'Max charged', '', 0, 15)] }, { t: 'pair', f: [I('steady.targetAds', 'Target ads', '', 1, 15), I('steady.climbMonths', 'Climb months', '', 0, 36)] }] }
   ];
-  var PRICES = [M('adPrices.cpm', 'Banner price', 'per 1,000 sent'), { k: 'adPrices.roundTo', l: 'Round banner down', u: 'to the nearest', t: 'money', min: 0.01, max: 1000 },
-    { k: 'adPrices.splashMult', l: 'Splash price', u: 'times the banner', t: 'mult', min: 0, max: 20 }, I('adPrices.splashes', 'Splashes', 'an issue', 0, 5), I('adPrices.sends', 'Sends', 'a title, a month', 1, 31)];
+  var PRICES = [M('adPrices.cpm', 'Banner price', 'per 1,000 sent'), { k: 'adPrices.roundTo', l: 'Round down', u: 'to the nearest', t: 'money', min: 0.01, max: 1000 },
+    { k: 'adPrices.splashMult', l: 'Splash price', u: 'times the banner', t: 'mult', min: 0, max: 20 }, I('adPrices.splashes', 'Splashes', 'an issue', 0, 5), I('adPrices.sends', 'Sends', 'a month, each', 1, 31), I('adPrices.capacity', 'Room for', 'ads an issue', 1, 40)];
   var COSTS = [M('emailCpm', 'Email', 'per 1,000'), M('laborRate', 'Labor', 'an hour'), { k: 'burdenPct', l: 'Burden', u: 'on labor', t: 'pct', min: 0, max: 200 },
     N('hours', 'Hours', 'a newsletter', 0, 100), M('socialCpm', 'Social', 'per 1,000'), M('socialMin', 'Social minimum', 'a send'), M('other', 'Other', 'an issue')];
 
@@ -170,7 +168,7 @@
     if (!window.IxInfo || !window.IxInfo.badge) return '';
     return window.IxInfo.badge({
       file: FILE, version: VERSION, title: 'Quill · Templates',
-      blurb: 'Assumptions: the one set of pricing settings for every publisher (Model 700). Onboarding, the three ramps, steady state, ' +
+      blurb: 'Assumptions: the standard Model 700, where every prospect starts. A prospect’s own numbers are on its Decks tab. Onboarding, the three ramps, steady state, ' +
         'ad prices and my costs. My costs are kept apart from the rest, so a client deck cannot read them. Decks: the current PowerPoint ' +
         'templates. The files are kept in Quill (until first stored, in Google Drive), with their version and note. A draft reaches no prospect until you release it.',
       scenarios: [
@@ -179,7 +177,7 @@
         { name: 'ix-prospect GET /vl/settings/decks', note: 'the deck links and versions (staff login)' },
         { name: 'ix-prospect POST /vl/settings/…', note: 'Save, one call for each set that changed' } ],
       heading: 'Pathways',
-      companions: 'quill-templates-v1.0.7.css · quill-home v2.0.6 · quill-performance v1.2.8 CSS (title row, sub-tabs) · ix-save-rail v1.0.3 · ix-info v1.0.2 · no Make scenario'
+      companions: 'quill-templates-v1.0.8.css · ix-model700 v1.0.3 · quill-home v2.0.6 · quill-performance v1.2.8 CSS (title row, sub-tabs) · ix-save-rail v1.0.3 · ix-info v1.0.2 · no Make scenario'
     });
   }
 
@@ -207,10 +205,11 @@
 
   function take(set, j) {                       // a reply becomes the saved state of that set
     S.never[set] = !j.value; S.at[set] = j.updatedAt || '';
-    S.base[set] = fillIn(DEFAULTS[set], j.value || {});
+    S.base[set] = set === 'pricing' ? window.IxModel700.standard(j.value) : fillIn(DEFAULTS[set], j.value || {});
   }
   function load() {
     S.error = ''; S.base = null;
+    if (!window.IxModel700) { $('qtp-body').innerHTML = '<div class="ps-unbuilt"><p>The Model 700 file (ix-model700) is not loaded on this page.</p></div>'; return; }
     $('qtp-body').innerHTML = '<div class="qtp-load"><span class="qtp-spin"></span>' + esc(W.reading) + '</div>'; $('qtp-rail').innerHTML = '';
     return Promise.all([call(KEYS.pricing), call(KEYS.costs)]).then(function (a) {
       S.base = {}; take('pricing', a[0]); take('costs', a[1]);
@@ -281,7 +280,7 @@
       '<div class="qtp-row qtp-five">' + PHASES.map(function (p) {
         return '<div class="qtp-card"><div class="qtp-head"><h2>' + esc(p.name) + '</h2><span data-when="' + p.key + '"></span></div>' + p.f.map(box).join('') + '</div>';
       }).join('') + '</div>' +
-      '<div class="qtp-card qtp-wide"><div class="qtp-head"><h2>' + esc(W.prices) + '</h2></div><div class="qtp-row qtp-five">' + PRICES.map(box).join('') + '</div></div>' +
+      '<div class="qtp-card qtp-wide"><div class="qtp-head"><h2>' + esc(W.prices) + '</h2></div><div class="qtp-row qtp-six">' + PRICES.map(box).join('') + '</div></div>' +
       '<div class="qtp-card qtp-wide qtp-costs"><div class="qtp-head"><h2>' + esc(W.costs) + '</h2><span>' + esc(W.costsTag) + '</span></div><div class="qtp-row qtp-seven">' + COSTS.map(box).join('') + '</div></div>';
     marks(); rail();
   }
@@ -336,8 +335,8 @@
     if (S.saving) note = '<b>Saving…</b><span class="qtp-bar"></span>';
     else if (S.msg) note = '<b>' + esc(S.msg) + '</b>';
     else if (bad.length) note = '<b>' + (S.raw[bad[0]] === undefined ? 'Max charged cannot be lower than Included.' : bad.length === 1 ? '1 box outlined in red needs a number that fits.' : bad.length + ' boxes outlined in red need a number that fits.') + '</b>';
-    else if (ch.length) note = '<b>' + ch.length + (ch.length === 1 ? ' change' : ' changes') + '</b> to the assumptions for every client.';
-    else note = 'Nothing is saved yet. These are the Model 700 v0.16 numbers.';
+    else if (ch.length) note = '<b>' + ch.length + (ch.length === 1 ? ' change' : ' changes') + '</b> to the standard numbers. A prospect keeps any number of its own.';
+    else note = 'Nothing is saved yet. These are the Model 700 v0.32 numbers.';
     o.note = note;
     if (ch.length) o.cancel = { label: 'Cancel changes', act: 'cancel', disabled: S.saving };
     o.save = { label: ch.length || !never ? 'Save assumptions' : 'Save these numbers', act: 'save', disabled: S.saving || !!bad.length };
