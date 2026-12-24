@@ -1,4 +1,11 @@
-// quill-prospecting-v1.0.71.js
+// quill-prospecting-v1.0.72.js
+// v1.0.72 (24 Dec 2026, written by 🪶 QUILL - Prospect Issue Review S1): THE REVIEW IS A SURFACE OF ITS OWN, AND THE PDF IS KEPT. Jeff,
+//   24 Dec, on v1.0.71: "just data and fields puked on the page… we should see the pdf viewer without having to press another
+//   button". Needs ix-prospect v1.0.28; the surface is quill-issue-review-v1.1.0.js.
+//   · A click anywhere on an issue's row opens its review, which takes the whole panel (the prospect's name and tabs step aside).
+//   · The row of raw count fields is gone. Counts are corrected on the review: its tiles, or typed in its header.
+//   · A read keeps its PDF. Issues without one are listed in a band: drop all their PDFs at once; each is matched by the file
+//     name it was read from, or else by the year and month in its name when one issue fits.
 // v1.0.71 (24 Dec 2026; v1.0.70 was never merged; written by 🪶 QUILL - Prospect Issue Review S1): PRINT ISSUES ARE REVIEWED AND CONFIRMED. Jeff, 24 Dec (voice),
 //   PR-1 to PR-7. Needs ix-prospect v1.0.27 with schema v1.0.15; new reads place jumps best with ix-print-parse v1.2.6.
 //   · Content tab: each issue says Confirmed or Unconfirmed and opens its review (Review). Only the hooks are here: the
@@ -663,7 +670,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.71.js', VERSION = '1.0.71';
+  var FILE = 'quill-prospecting-v1.0.72.js', VERSION = '1.0.72';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -790,10 +797,11 @@
       if (!items.length) { var tx = cd.getData && cd.getData('text/plain'); if (tx && tx.trim()) items.push({ text: tx }); }
       if (items.length) { e.preventDefault(); attUpload(P, items); }
     });
-    panel.addEventListener('dragover', function (e) { if (e.target.closest && e.target.closest('#qpr-impdrop, #qpr-ihdrop, #qpr-pshotdrop, #qpr-attdrop')) e.preventDefault(); });
+    panel.addEventListener('dragover', function (e) { if (e.target.closest && e.target.closest('#qpr-impdrop, #qpr-ihdrop, #qpr-pshotdrop, #qpr-attdrop, #qpr-pdfdrop')) e.preventDefault(); });
     panel.addEventListener('drop', function (e) { if (S.pTab === 'notes' && e.target.closest && e.target.closest('#qpr-attdrop')) { e.preventDefault(); var P = pubById(S.openPub); if (P) attUpload(P, Array.prototype.map.call(e.dataTransfer.files || [], function (f) { return { file: f }; })); } });   // v1.0.62
     panel.addEventListener('drop', function (e) { if (S.pw && S.pw.shot && e.target.closest && e.target.closest('#qpr-pshotdrop')) { e.preventDefault(); pshotAdd(e.dataTransfer.files); } });   // v1.0.42
     panel.addEventListener('drop', function (e) { if (S.ih && S.ih.open && e.target.closest && e.target.closest('#qpr-ihdrop')) { e.preventDefault(); ihAddFiles(e.dataTransfer.files); } });
+    panel.addEventListener('drop', function (e) { var P = pubById(S.openPub); if (P && e.target.closest && e.target.closest('#qpr-pdfdrop')) { e.preventDefault(); pdfDrop(P, e.dataTransfer.files); } });   // v1.0.72
     panel.addEventListener('drop', function (e) { if (S.imp.open && e.target.closest && e.target.closest('#qpr-impdrop')) { e.preventDefault(); impAddFiles(e.dataTransfer.files); } });
     wireImp();
     showSub('prospects');
@@ -824,7 +832,7 @@
         { name: 'ix-prospect POST /vl/lists …/rows …/done', note: 'upload: the list, its rows 2,000 at a time, then the totals' },
         { name: 'ix-members /whoami', note: 'ix-prospect checks the login is staff' } ],
       heading: 'Pathways',
-      companions: 'quill-prospecting-v1.0.71.css · quill-issue-review v1.0.1 · quill-sales v1.0.1 · quill-decks v1.1.3 · ix-prospect v1.0.27 · ix-print-parse v1.2.6 · quill-home v2.0.6 · quill-performance-v1.2.8.css (tabs, table) · ix-save-rail v1.0.3 · ps-shell-v1.0.3.css · ix-info v1.0.2'
+      companions: 'quill-prospecting-v1.0.72.css · quill-issue-review v1.1.0 · quill-sales v1.0.1 · quill-decks v1.1.3 · ix-prospect v1.0.28 · ix-print-parse v1.2.6 · quill-home v2.0.6 · quill-performance-v1.2.8.css (tabs, table) · ix-save-rail v1.0.3 · ps-shell-v1.0.3.css · ix-info v1.0.2'
     });
   }
 
@@ -1746,19 +1754,42 @@
   }
   function sumO(o) { return Object.keys(o || {}).reduce(function (t, k) { return t + (+o[k] || 0); }, 0); }
   function issueWeeks(r) { return Math.round((r.covers || [r.month]).length * (+A('weeksPerMonth') || 4.33) * 10) / 10; }
-  function cadWork(P) { var c = ((P.profile || {}).cadence) || {}; if (!S.cw || S.cw.pid !== P.id) S.cw = { pid: P.id, art: {}, cnt: {}, perSend: c.perSend != null ? String(c.perSend) : '', pick: '' }; return S.cw; }
+  function cadWork(P) { var c = ((P.profile || {}).cadence) || {}; if (!S.cw || S.cw.pid !== P.id) S.cw = { pid: P.id, perSend: c.perSend != null ? String(c.perSend) : '', pick: '' }; return S.cw; }
   function cadDirty(P) { var W = S.cw; if (!W || W.pid !== P.id) return false; var c = ((P.profile || {}).cadence) || {};
-    return Object.keys(W.art).length > 0 || Object.keys(W.cnt || {}).length > 0 || W.perSend !== (c.perSend != null ? String(c.perSend) : ''); }
-  function artOf(r) { var W = S.cw; return W && W.art[r.id] != null ? W.art[r.id] : (r.counts && r.counts.articles != null && typeof r.counts.articles !== 'object' ? String(r.counts.articles) : ''); }
+    return W.perSend !== (c.perSend != null ? String(c.perSend) : ''); }
+  function artOf(r) { return r.counts && r.counts.articles != null && typeof r.counts.articles !== 'object' ? String(r.counts.articles) : ''; }
   function confirmed(r) { return !!r.confirmedAt; }                                                   // v1.0.71 (PR-6)
   function reviewHost() {                                                                            // what quill-issue-review borrows from here
     window.QuillIssueReview.host({ call: call, note: note, paint: paintView, pdfjs: loadPdfJs, sizes: AD_SIZES, month: ymLabel,
-      title: function (P, id) { var T = P.titles.filter(function (x) { return x.id === id; })[0]; return T ? T.name : '?'; }, saved: function (P, read) { putRead(P, read); } });
+      title: function (P, id) { var T = P.titles.filter(function (x) { return x.id === id; })[0]; return T ? T.name : '?'; }, saved: putRead, pdfGet: pdfGet, pdfPut: pdfPut });
   }
-  function putRead(P, read) { var L = (S.reads && S.reads[P.id]) || []; S.reads[P.id] = L.map(function (r) { return r.id === read.id ? read : r; }); }
+  function putRead(P, read) { var L = (S.reads && S.reads[P.id]) || []; S.reads[P.id] = L.map(function (r) { return r.id === read.id ? Object.assign({}, read, { items: undefined, pieces: undefined, pdf: r.pdf || read.pdf }) : r; }); }
+  // v1.0.72: an issue's PDF, kept in ix-prospect
+  function pdfCall(path, opt) {
+    return token().then(function (tok) { if (!tok) throw new Error(W.noLogin); opt = opt || {}; return fetch(CFG.url + path, { method: opt.body ? 'POST' : 'GET', cache: 'no-store', body: opt.body, headers: Object.assign({ Authorization: 'Bearer ' + tok }, opt.body ? { 'Content-Type': 'application/pdf' } : {}) }); })
+      .then(function (r) { if (r.ok) return r; return r.json().catch(function () { return {}; }).then(function (j) { throw new Error(/Unknown route/.test(j.error || '') ? 'the ix-prospect Worker needs v1.0.28' : j.error || 'ix-prospect HTTP ' + r.status); }); });
+  }
+  function pdfGet(path) { return pdfCall(path).then(function (r) { return r.arrayBuffer(); }); }
+  function pdfPut(P, r, file) { return pdfCall('/vl/prospects/publishers/' + P.id + '/reads/' + r.id + '/pdf', { body: file }).then(function () { S.reads[P.id] = (S.reads[P.id] || []).map(function (x) { return x.id === r.id ? Object.assign({}, x, { pdf: true }) : x; }); window.QuillIssueReview.kept(r.id); }); }
+  function pdfMatch(list, name) {                                                                    // the issue a file belongs to, or null
+    var n = String(name).toLowerCase(), l = list.filter(function (r) { return (r.source || '').replace(/ \+ capture$/, '').toLowerCase() === 'pdf ' + n; }); if (l.length === 1) return l[0];
+    var m = n.match(/(20\d\d)[-_. ]?(0[1-9]|1[0-2])(?!\d)/); l = m ? (l.length ? l : list).filter(function (r) { return r.month === m[1] + '-' + m[2]; }) : []; return l.length === 1 ? l[0] : null;
+  }
+  function pdfDrop(P, files) {
+    if (S.pdfUp) return; var list = (readsOf(P) || []).filter(function (r) { return !r.pdf; }), jobs = [], lost = [];
+    Array.prototype.forEach.call(files || [], function (f) { var r = pdfMatch(list, f.name); if (r) { list.splice(list.indexOf(r), 1); jobs.push([r, f]); } else lost.push(f.name); });
+    var n = 0, bad = [], U = S.pdfUp = { pid: P.id, n: 0, of: jobs.length };
+    var next = function () { var j = jobs[n]; if (!j) return Promise.resolve(); U.n = n + 1; paintView(); return pdfPut(P, j[0], j[1]).catch(function (e) { bad.push(j[1].name + ' (' + ((e && e.message) || e) + ')'); }).then(function () { n++; return next(); }); };
+    next().then(function () { S.pdfUp = null; var ok = jobs.length - bad.length; note((ok ? 'Kept ' + ok + (ok === 1 ? ' PDF' : ' PDFs') + ' with ' + (ok === 1 ? 'its issue.' : 'their issues.') : '') + (lost.length ? ' No issue fits ' + esc(lost.join(', ')) + '. Open that issue and drop its PDF there.' : '') + (bad.length ? ' Not kept: ' + esc(bad.join(', ')) + '.' : ''), !!(lost.length || bad.length)); paintView(); });
+  }
+  function pdfBand(P, R) {
+    var n = R.filter(function (r) { return !r.pdf && /^PDF /.test(r.source || ''); }).length, U = S.pdfUp && S.pdfUp.pid === P.id ? S.pdfUp : null; if (!n && !U) return '';
+    if (U) return '<div class="qpr-pband"><b>Keeping PDF ' + U.n + ' of ' + U.of + '…</b><span class="qpr-pbar"><i style="width:' + Math.round(U.n / Math.max(1, U.of) * 100) + '%"></i></span><span>Stay on this page until it finishes.</span></div>';
+    return '<label class="qpr-pband" id="qpr-pdfdrop"><b>' + (n === 1 ? '1 issue has no PDF to show' : n + ' issues have no PDF to show') + '</b><span>Drop ' + (n === 1 ? 'its PDF' : 'their PDFs') + ' here, all together, or click to choose them. Each goes to its own issue by its file name. You do this once.</span><input type="file" accept="application/pdf" multiple id="qpr-pdfs" hidden></label>';
+  }
   function vContent(P) {
     if (!window.QuillIssueReview) return '<div class="qpr-scmsg">The issue review file (quill-issue-review) is not loaded on this page.</div>';
-    reviewHost(); if (window.QuillIssueReview.isOpen(P)) return window.QuillIssueReview.html(P);
+    reviewHost();
     loadReads(P);
     var R = readsOf(P), J = S.rd && S.rd.pid === P.id ? S.rd : null, W = cadWork(P);
     var h = '<div class="qpr-intelbar"><span class="qpf-lab">1 · Print issue facts</span>' + (J ? '' : '<a class="qpr-lk" data-rd-open>Add an issue</a>') + '</div>';
@@ -1768,26 +1799,13 @@
     var list = R.slice().sort(function (a, b) { return tname(a.titleId).localeCompare(tname(b.titleId)) || (a.month < b.month ? -1 : 1); });
     if (!list.length) h += '<div class="qpr-povs">No print issues yet. Use Add an issue.</div>';
     else {
-      h += '<div class="qpr-scwrap"><table class="qpr-sct qpr-ctbl"><thead><tr><th>Print title</th><th>Issue</th><th class="n">Weeks</th><th>Review</th><th class="n">Articles</th><th class="n">Ads</th><th class="n">Text ads</th><th class="n">Real estate listings</th><th class="n">Agents</th><th class="n">Events</th><th></th><th></th></tr></thead><tbody>' +
+      h += pdfBand(P, R) + '<div class="qpr-scwrap"><table class="qpr-sct qpr-ctbl"><thead><tr><th>Print title</th><th>Issue</th><th class="n">Weeks</th><th>Review</th><th class="n">Articles</th><th class="n">Ads</th><th class="n">Text ads</th><th class="n">Real estate listings</th><th class="n">Agents</th><th class="n">Events</th><th></th></tr></thead><tbody>' +
         list.map(function (r) {
-          var c = r.counts || {}, op = S.rdOpen === r.id, a = artOf(r), ch = W.art[r.id] != null && W.art[r.id] !== (c.articles != null && typeof c.articles !== 'object' ? String(c.articles) : '');
-          var row = '<tr class="qpr-crow' + (op ? ' op' : '') + (W.pick === r.id ? ' pk' : '') + '"><td class="qpr-b" title="' + esc(tname(r.titleId)) + '" data-rd-row="' + esc(r.id) + '">' + esc(tname(r.titleId)) + '</td><td data-rd-row="' + esc(r.id) + '">' + esc(r.label || ymLabel(r.month)) + ((r.covers || []).length > 1 ? ' <span class="m">(' + r.covers.length + ' months)</span>' : '') + '</td>' +
-            '<td class="n">' + issueWeeks(r) + '</td>' +
-            '<td><span class="qpr-cst' + (confirmed(r) ? ' ok' : '') + '">' + (confirmed(r) ? 'Confirmed' : 'Unconfirmed') + '</span></td>' +
-            '<td class="n"><input class="qpr-in qpr-cnum' + (ch ? ' set' : '') + '" type="number" min="0" data-cart="' + esc(r.id) + '" value="' + esc(a) + '" placeholder="type"></td>' +
-            '<td class="n" data-rd-row="' + esc(r.id) + '">' + (c.ads ? sumO(c.ads) : '—') + '</td><td class="n">' + (c.textAds ? sumO(c.textAds) : '—') + '</td><td class="n">' + (c.re ? c.re.listings : '—') + '</td><td class="n">' + (c.re ? c.re.agents : '—') + '</td><td class="n">' + (c.events != null ? c.events : '—') + '</td>' +
-            '<td class="qpr-cact"><a class="qpr-lk" data-rd-review="' + esc(r.id) + '">' + (window.QuillIssueReview.dirty(P.id, r.id) ? 'Review (unsaved)' : 'Review') + '</a> <a class="qpr-lk qpr-danger" data-rd-del="' + esc(r.id) + '">Delete</a></td>' +
-            '<td class="qpr-cchev"><button type="button" data-rd-row="' + esc(r.id) + '" aria-expanded="' + op + '" aria-label="' + (op ? 'Hide the counts' : 'Show the counts') + '"><i></i></button></td></tr>';
-          if (op) row += '<tr class="qpr-cdet"><td colspan="12">' +
-            cntEdit(r) +
-            (c.adList && c.adList.length ? '<span class="qpr-tav"><i>Advertisers</i>' + c.adList.length + ': ' + esc(c.adList.join(', ')) + '</span>' : '') +
-            (c.inside && c.inside.length ? '<span class="qpr-tav"><i>Ads holding other ads</i>' + c.inside.map(function (x) { return esc(x.name) + ' (' + x.n + ' businesses)'; }).join(', ') + '</span>' : '') +
-            (c.eventPieceList && c.eventPieceList.length ? '<span class="qpr-tav"><i>Event announcements</i>' + esc(c.eventPieceList.join(', ')) + '</span>' : '') +
-            (c.edited ? '<span class="qpr-tav"><i>Corrected by hand</i>' + esc(c.edited.by || r.updatedBy || '') + ' · ' + esc(String(c.edited.at || '').slice(0, 10)) + '</span>' : '') +
-            (c.reader ? '<span class="qpr-tav"><i>Read by</i>' + esc(c.reader) + '</span>' : '') +
-            (c.agentList && c.agentList.length ? '<span class="qpr-tav"><i>Agents</i>' + esc(c.agentList.join(', ')) + '</span>' : '') +
-            '<span class="qpr-tav"><i>Source</i>' + esc(r.source || 'typed') + (r.pages ? ', ' + r.pages + ' pages' : '') + '</span></td></tr>';
-          return row;
+          var c = r.counts || {}, a = artOf(r), num = function (v) { return '<td class="n">' + (v == null || v === '' ? '—' : v) + '</td>'; };
+          return '<tr class="qpr-crow' + (W.pick === r.id ? ' pk' : '') + '" data-rd-review="' + esc(r.id) + '"><td class="qpr-b" title="' + esc(tname(r.titleId)) + '">' + esc(tname(r.titleId)) + '</td><td>' + esc(r.label || ymLabel(r.month)) + ((r.covers || []).length > 1 ? ' <span class="m">(' + r.covers.length + ' months)</span>' : '') + '</td>' + num(issueWeeks(r)) +
+            '<td><span class="qpr-cst' + (confirmed(r) ? ' ok' : '') + '">' + (confirmed(r) ? 'Confirmed' : window.QuillIssueReview.dirty(P.id, r.id) ? 'Unsaved' : 'Unconfirmed') + '</span></td>' +
+            num(a) + num(c.ads ? sumO(c.ads) : null) + num(c.textAds ? sumO(c.textAds) : null) + num(c.re ? c.re.listings : null) + num(c.re ? c.re.agents : null) + num(c.events) +
+            '<td class="qpr-cact"><button type="button" class="qpf-btn ghost">' + (confirmed(r) ? 'Open' : 'Review') + '</button><a class="qpr-lk qpr-danger" data-rd-del="' + esc(r.id) + '">Delete</a></td></tr>';
         }).join('') + '</tbody></table></div>';
     }
     // 2 · weekly and biweekly
@@ -1801,7 +1819,7 @@
       '<label>Current-issue articles per send<input class="qpr-in qpr-cnum' + (W.perSend !== (c0.perSend != null ? String(c0.perSend) : '') ? ' set' : '') + '" type="number" min="0" id="qpr-cper" value="' + esc(W.perSend) + '"></label></div>';
     h += '<div class="qpr-cadg">' + CAD.map(function (cd) {
       var sends = Math.max(1, Math.round(wk * 7 / cd[2] * 10) / 10), need = Math.round(per * sends * 10) / 10, fits = art ? Math.floor(art / sends * 10) / 10 : 0;
-      var verdict = !art ? 'Type the issue’s articles above.' : !per ? 'Set articles per send.' : need <= art ? 'Enough: uses ' + need + ' of ' + art + ' articles.' : 'Short by ' + Math.round((need - art) * 10) / 10 + ' articles.';
+      var verdict = !art ? 'This issue has no articles counted.' : !per ? 'Set articles per send.' : need <= art ? 'Enough: uses ' + need + ' of ' + art + ' articles.' : 'Short by ' + Math.round((need - art) * 10) / 10 + ' articles.';
       return '<div class="qpr-cadc"><div class="qpr-povh"><span>' + cd[1] + '</span></div>' +
         '<div class="qpr-cadr"><span>Sends from this issue</span><b>' + sends + '</b></div>' +
         '<div class="qpr-cadr"><span>Current-issue articles per send</span><b>' + (per || '—') + '</b></div>' +
@@ -1813,38 +1831,12 @@
     }).join('') + '</div>';
     return h + cadRail(P);
   }
-  // v1.0.50: every count as a field
-  var CNT_FIELDS = AD_SIZES.map(function (z) { return ['ads.' + z[0], z[1] + ' page' + (z[0] === 'smaller' ? ' (other size)' : '')]; }).map(function (x) { if (x[0] === 'ads.smaller') x[1] = 'Other size'; if (x[0] === 'ads.strip') x[1] = 'Strip'; return x; })
-    .concat([['re.listings', 'Real estate listings'], ['re.agents', 'Agents'], ['events', 'Calendar events'], ['eventPieces', 'Event announcements'], ['house', 'House ads']]);
-  function cntGet(c, path) { var k = path.split('.'), v = k.length > 1 ? (c[k[0]] || {})[k[1]] : c[k[0]]; return v == null ? '' : String(v); }
-  function taText(o) { return Object.keys(o || {}).map(function (k) { return k + ': ' + o[k]; }).join('\n'); }
-  function taParse(t) { var o = {}; String(t || '').split(/\n|;/).forEach(function (ln) { var m = ln.match(/^\s*(.+?)\s*[:=]\s*(\d+)\s*$/) || ln.match(/^\s*(.+?)\s+(\d+)\s*$/); if (m) o[m[1]] = (o[m[1]] || 0) + +m[2]; }); return o; }
-  function cntEdit(r) {
-    var c = r.counts || {}, W = S.cw || { cnt: {} }, E = (W.cnt || {})[r.id] || {};
-    var f = function (path, lab) { var saved = cntGet(c, path), v = E[path] != null ? E[path] : saved;
-      return '<label class="qpr-cef"><span>' + esc(lab) + '</span><input class="qpr-in qpr-cnum' + (E[path] != null && E[path] !== saved ? ' set' : '') + '" type="number" min="0" data-ccnt="' + esc(r.id) + '|' + path + '" value="' + esc(v) + '"></label>'; };
-    var taSaved = taText(c.textAds), taV = E.textAds != null ? E.textAds : taSaved;
-    return '<div class="qpr-cedit"><div class="qpr-pubk">Counts · type to correct</div><div class="qpr-ceg">' +
-      CNT_FIELDS.slice(0, AD_SIZES.length).map(function (x) { return f(x[0], x[1]); }).join('') + '</div><div class="qpr-ceg">' +
-      CNT_FIELDS.slice(AD_SIZES.length).map(function (x) { return f(x[0], x[1]); }).join('') +
-      '<label class="qpr-cef qpr-cet"><span>Text ads by category (one per line, Category: number)</span><textarea class="qpr-in' + (E.textAds != null && E.textAds !== taSaved ? ' set' : '') + '" data-ccnt="' + esc(r.id) + '|textAds" rows="3">' + esc(taV) + '</textarea></label></div></div>';
-  }
-  function cntEdits(id) {                                                                            // v1.0.71: what was typed for one issue; '' = back to the tiles
-    var W = S.cw, E = (W.cnt || {})[id] || {}, o = {}, num = function (v) { return v === '' ? '' : Math.max(0, parseInt(v, 10) || 0); };
-    if (W.art[id] != null) o.articles = num(W.art[id]);
-    Object.keys(E).forEach(function (p) { o[p] = p === 'textAds' ? (E[p].trim() ? taParse(E[p]) : '') : num(E[p]); }); return o;
-  }
   function cadRail(P) {
     if (!window.IxSaveRail || !cadDirty(P)) return '<div class="qpr-railslot" id="qpr-crail"></div>';
-    return '<div class="qpr-railslot" id="qpr-crail">' + window.IxSaveRail.html({ key: 'cad', attr: 'data-crail2', note: 'Save keeps the typed counts, articles and articles per send for ' + esc(P.name) + '.', cancel: { label: 'Cancel changes', act: 'cancel' }, save: { label: 'Save', act: 'save' } }) + '</div>';
+    return '<div class="qpr-railslot" id="qpr-crail">' + window.IxSaveRail.html({ key: 'cad', attr: 'data-crail2', note: 'Save keeps the articles per send for ' + esc(P.name) + '.', cancel: { label: 'Cancel changes', act: 'cancel' }, save: { label: 'Save', act: 'save' } }) + '</div>';
   }
   function cadSave(P, btn) {
-    var W = S.cw, R = readsOf(P) || [], jobs = [];
-    var ids = {}; Object.keys(W.art).concat(Object.keys(W.cnt || {})).forEach(function (k) { ids[k] = 1; });   // v1.0.50: counts too
-    Object.keys(ids).forEach(function (id) { var r = R.filter(function (x) { return x.id === id; })[0]; if (!r) return;
-      var edits = cntEdits(id), at = '/vl/prospects/publishers/' + P.id + '/reads/' + r.id, QI = window.QuillIssueReview;
-      jobs.push(function () { return call(at).then(function (j) { return call(at + '/save', { counts: QI.correct(j.read, edits, S.me && (S.me.email || S.me.name)), updatedAt: j.read.updatedAt }); })   // v1.0.71: the page detail stays
-        .then(function (j) { putRead(P, j.read); QI.saved(j.read); }); }); });
+    var W = S.cw, jobs = [];
     var c0 = ((P.profile || {}).cadence) || {};
     if (W.perSend !== (c0.perSend != null ? String(c0.perSend) : '')) jobs.push(function () { var full = JSON.parse(JSON.stringify(P.profile || {})); full.cadence = Object.assign({}, c0, { perSend: W.perSend === '' ? null : +W.perSend });
       return call('/vl/prospects/publishers/' + P.id + '/profile', { profile: full }).then(function (j) { P.profile = j.profile; }); });
@@ -1930,9 +1922,12 @@
       J.step = 'Saving…'; J.done = 1; paintView();
       return call('/vl/prospects/publishers/' + P.id + '/reads', { read: { titleId: J.tid, month: J.month, covers: covers, label: '', pages: res.n, source: J.pdf ? 'PDF ' + J.pdfName + (J.imgs.length ? ' + capture' : '') : J.imgs.length ? 'capture' : 'typed', counts: c, items: items }, replace: !!here }).then(function (j) {
         S.reads[P.id] = (S.reads[P.id] || []).filter(function (r) { return !(r.titleId === J.tid && r.month === J.month); }); S.reads[P.id].push(j.read);
+        if (J.pdf) { J.step = 'Keeping the PDF…'; paintView(); }
+        return (J.pdf ? pdfPut(P, j.read, J.pdf).catch(function (e) { return (e && e.message) || String(e); }) : Promise.resolve()).then(function (why) {
         cadWork(P).pick = j.read.id; S.rd = null;
         if (counting) QI.open(P, j.read, { pdf: J.pdf, imgs: J.imgs.slice() });                       // v1.0.71: straight into the review, with its pictures
-        note(counting ? 'Read ' + res.n + ' pages: ' + sumO(c.ads) + ' ads, ' + sumO(c.textAds) + ' text ads, ' + c.re.listings + ' real estate listings, ' + c.events + ' events. Check the tiles, then confirm the issue.' : 'Issue added.');
+        note(counting ? 'Read ' + res.n + ' pages: ' + sumO(c.ads) + ' ads, ' + sumO(c.textAds) + ' text ads, ' + c.re.listings + ' real estate listings, ' + c.events + ' events. Check the pages, then confirm the issue.' + (why ? ' Its PDF was not kept: ' + esc(why) + '.' : '') : 'Issue added.', !!why);
+        });
       });
     }).catch(function (e) { J.busy = false; note('Could not add the issue: ' + esc((e && e.message) || e) + '.', true); }).then(function () { paintView(); });
   }
@@ -1950,13 +1945,12 @@
     S.rd.imgs.push({ mime: 'image/jpeg', base64: c.toDataURL('image/jpeg', 0.82).split(',')[1] }); paintView();
   }
   function readClick(t) {
-    var P = pubById(S.openPub); if (!P) return false;
+    var P = pubById(S.openPub); if (!P) return false; if (t.closest('#qpr-pdfdrop')) return true;
     if (t.closest('[data-rd-open]')) { S.rd = { pid: P.id, tid: P.titles.length === 1 ? P.titles[0].id : '', month: '', thru: '', art: '', pdf: null, pdfName: '', imgs: [], cap: null, busy: false }; paintView(); return true; }
-    var rv = t.closest('[data-rd-review]'); if (rv) { var R0 = (readsOf(P) || []).filter(function (r) { return r.id === rv.getAttribute('data-rd-review'); })[0]; if (R0) window.QuillIssueReview.open(P, R0); return true; }   // v1.0.71
-    var ro = t.closest('[data-rd-row]'); if (ro) { var id = ro.getAttribute('data-rd-row'); S.rdOpen = S.rdOpen === id ? '' : id; paintView(); return true; }
     var cr = t.closest('[data-crail2]'), ca = cr && cr.getAttribute('data-crail2');
     if (ca === 'cancel') { var pk = S.cw && S.cw.pick; S.cw = null; cadWork(P).pick = pk || ''; paintView(); return true; }
     if (ca === 'save') { cadSave(P, cr); return true; }
+    if (!t.closest('[data-rd-del]')) {var rv = t.closest('[data-rd-review]'); if (rv) { var R0 = (readsOf(P) || []).filter(function (r) { return r.id === rv.getAttribute('data-rd-review'); })[0]; if (R0) window.QuillIssueReview.open(P, R0); return true; } }
     if (!S.rd && !t.closest('[data-rd-del]')) return false;
     if (t.closest('[data-rd-cx]')) { readStop(); S.rd = null; paintView(); return true; }
     if (t.closest('[data-rd-cap]')) { readCap(); return true; }
@@ -1973,6 +1967,7 @@
   function readChange(e) {
     var P0 = pubById(S.openPub);
     if (P0 && e.target.id === 'qpr-cpick') { cadWork(P0).pick = e.target.value; paintView(); return true; }
+    if (P0 && e.target.id === 'qpr-pdfs') { pdfDrop(P0, e.target.files); return true; }
     if (!S.rd) return false; var id = e.target.id, J = S.rd;
     if (id === 'qpr-rdpdf') { var f = e.target.files[0]; if (f) { J.pdf = f; J.pdfName = f.name; J.pdfPages = 0; loadPdfJs().then(function (lib) { return f.arrayBuffer().then(function (b) { return lib.getDocument({ data: b }).promise; }); }).then(function (doc) { if (S.rd === J) { J.pdfPages = doc.numPages; paintView(); } }).catch(function () {}); paintView(); } return true; }
     var map = { 'qpr-rdt': 'tid', 'qpr-rdm': 'month', 'qpr-rdu': 'thru', 'qpr-rda': 'art' }; if (!map[id]) return false;
@@ -2114,6 +2109,7 @@
   function vProspect(P) {                                                                             // v1.0.16
     var G = fpGroup(P), staged = S.fpStage !== null, sel = staged ? S.fpStage : (P.footprintId || '');
     var gopts = '<option value="">' + (sel ? 'No footprint' : 'Choose a group') + '</option>' + S.groups.map(function (g) { return '<option value="' + esc(g.id) + '"' + (g.id === sel ? ' selected' : '') + '>' + esc(g.name) + ' · ' + fmt(g.actual) + ' post-hygiene</option>'; }).join('');
+    if (S.pTab === 'content' && window.QuillIssueReview && window.QuillIssueReview.isOpen(P)) { reviewHost(); return window.QuillIssueReview.html(P); }   // v1.0.72: the review is its own surface
     var html = prospectHead(P, G);                                                                    // v1.0.22
     var PT = [['ov', 'Overview'], ['sales', 'Sales steps'], ['pt', 'Print titles'], ['content', 'Content'], ['intel', 'Intel'], ['fp', 'Footprint'], ['sc', 'Scenarios'], ['prop', 'Decks'], ['notes', 'Notes']];   // v1.0.38
     html += '<div class="qpf-tabs qpr-ptabs" role="tablist">' + PT.map(function (x) {
@@ -3361,11 +3357,8 @@
     if (e.target.id === 'qpr-ihtxt' && S.ih) { S.ih.text = e.target.value; return; }
     if (e.target.id === 'qpr-mkrel' && S.mk) { S.mk.rel = e.target.value.trim(); e.target.classList.toggle('set', S.mk.rel !== (A('relationEmail') || ''));
       clearTimeout(S.mkT); S.mkT = setTimeout(function () { var pos = e.target.selectionStart; paintView(); var n = $('qpr-mkrel'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} } }, 600); return; }   // v1.0.46
-    var caA = e.target.getAttribute && e.target.getAttribute('data-cart'), Pc = pubById(S.openPub);   // v1.0.45: Content typed numbers
-    var ccA = e.target.getAttribute && e.target.getAttribute('data-ccnt');                               // v1.0.50: typed counts
-    if (Pc && ccA) { var Wk = cadWork(Pc), bits = ccA.split('|'); Wk.cnt[bits[0]] = Wk.cnt[bits[0]] || {}; Wk.cnt[bits[0]][bits[1]] = e.target.value; e.target.classList.add('set'); var cr = $('qpr-crail'); if (cr) cr.outerHTML = cadRail(Pc); return; }
-    if (Pc && (caA || e.target.id === 'qpr-cper')) { var Wc = cadWork(Pc); if (caA) Wc.art[caA] = e.target.value; else Wc.perSend = e.target.value; e.target.classList.add('set');
-      clearTimeout(S.cT); S.cT = setTimeout(function () { var a = document.activeElement, id = a && (a.getAttribute('data-cart') || a.id), pos = a && a.selectionStart; paintView(); var n = id && (document.querySelector('[data-cart="' + id + '"]') || $(id)); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) {} } }, 500); return; }
+    var Pc = pubById(S.openPub); if (Pc && e.target.id === 'qpr-cper') { cadWork(Pc).perSend = e.target.value; e.target.classList.add('set');   // v1.0.45: articles per send
+      clearTimeout(S.cT); S.cT = setTimeout(function () { var a = document.activeElement, on = a && a.id === 'qpr-cper'; paintView(); var n = on && $('qpr-cper'); if (n) n.focus(); }, 500); return; }
     var pfA = e.target.getAttribute && e.target.getAttribute('data-pf'); if (pfA && S.pw) {             // v1.0.42: publisher fields
       var Pp = pubById(S.openPub); if (!Pp) return; var bp = pubSaved(Pp), v = e.target.value.slice(0, 300);
       if (pfA === 'address') { S.pw.address = v; e.target.classList.toggle('set', v !== bp.address); } else { S.pw.pub[pfA] = v; e.target.classList.toggle('set', v !== bp.pub[pfA]); }

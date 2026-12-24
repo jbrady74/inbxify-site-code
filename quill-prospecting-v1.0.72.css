@@ -1,4 +1,6 @@
-/* quill-prospecting-v1.0.71.css
+/* quill-prospecting-v1.0.72.css
+   v1.0.72 (24 Dec 2026): Content tab: rows open the review, the band that takes the issues' PDFs; the count fields and the
+     chevron are gone (js v1.0.72).
    v1.0.71 (24 Dec 2026; v1.0.70 was never merged): Content tab: the Review column, the row chevron, the no-confirmed line, the replace question (js v1.0.71).
    v1.0.69 (24 Dec 2026): the Intel text box grows with its words; its size is a token. v1.0.68 was never merged.
    v1.0.68 (24 Dec 2026): Intel items are ix-timeline's; their old rules are gone.
@@ -806,8 +808,6 @@
 .qpr .qpr-cnum.set{border:2px solid var(--ix-changed-border,#C4A35A)}
 .qpr .qpr-cact{text-align:right;white-space:nowrap}
 .qpr .qpr-cact .qpr-lk{margin-left:12px}
-.qpr table.qpr-ctbl tr.qpr-cdet td{background:#FBF9F4;padding:10px 14px;height:auto;white-space:normal}
-.qpr tr.qpr-cdet .qpr-tav{display:block;margin:2px 0}
 .qpr .qpr-cad2{margin-top:28px}
 .qpr .qpr-cadin{display:flex;gap:20px;margin:4px 0 14px}
 .qpr .qpr-cadin label{display:flex;flex-direction:column;gap:4px;font:600 10px var(--ps-caps);letter-spacing:1px;text-transform:uppercase;color:var(--ps-muted)}
@@ -845,12 +845,6 @@
 .qpr .qpr-pformr{display:flex;align-items:center;gap:12px}
 .qpr .qpr-pformr .qpr-in{width:300px;height:32px}
 /* v1.0.51: typed counts on an opened issue row (js v1.0.50) */
-.qpr .qpr-cedit{margin:2px 0 10px}
-.qpr .qpr-ceg{display:flex;flex-wrap:wrap;gap:10px 14px;margin:6px 0}
-.qpr .qpr-cef{display:flex;flex-direction:column;gap:3px;font:600 10px var(--ps-caps);letter-spacing:1px;text-transform:uppercase;color:var(--ps-muted)}
-.qpr .qpr-cef .qpr-cnum{width:86px;height:28px;font:13px var(--ps-sans);text-transform:none;letter-spacing:0;color:var(--ps-ink)}
-.qpr .qpr-cet textarea{width:320px;font:13px var(--ps-sans);text-transform:none;letter-spacing:0;color:var(--ps-ink);padding:6px 8px;box-sizing:border-box}
-.qpr .qpr-cet textarea.set{border:2px solid var(--ix-changed-border,#C4A35A)}
 /* v1.0.52: Record dot on the prospects table (js v1.0.51) */
 .qpr .qpr-recdot{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:middle}
 .qpr .qpr-recdot.on{background:#2E8B57}
@@ -971,21 +965,26 @@
 /* v1.0.71: Content tab, print issues reviewed and confirmed */
 .qpr .qpr-cst{display:inline-block;width:92px;box-sizing:border-box;text-align:center;font:600 11px/20px var(--ps-sans);border:1px solid var(--ps-rule);border-radius:10px;color:var(--ps-muted);background:var(--ps-paper)}
 .qpr .qpr-cst.ok{color:var(--ps-green);background:var(--ps-green-pale);border-color:var(--ps-green)}
-.qpr .qpr-cchev button{all:unset;cursor:pointer;display:flex;width:28px;height:28px;align-items:center;justify-content:center}
-.qpr .qpr-cchev button:focus-visible{outline:2px solid var(--ps-blue)}
-.qpr .qpr-cchev i{width:7px;height:7px;border-right:2px solid var(--ps-muted);border-bottom:2px solid var(--ps-muted);transform:translateY(-2px) rotate(45deg)}
-.qpr tr.op .qpr-cchev i{transform:translateY(2px) rotate(225deg)}
 .qpr .qpr-cnone{margin-bottom:12px}
 .qpr .qpr-rdover{font-size:var(--ix-fs-body);color:var(--ps-ink);margin-right:12px}
 /* the issues table: every column sized to its header and values, the spare width shared in proportion, headers over their values */
 .qpr table.qpr-ctbl{table-layout:fixed;width:100%}
-.qpr table.qpr-ctbl th:nth-child(1){width:150px}.qpr table.qpr-ctbl th:nth-child(2){width:96px}.qpr table.qpr-ctbl th:nth-child(3){width:70px}
-.qpr table.qpr-ctbl th:nth-child(4){width:116px}.qpr table.qpr-ctbl th:nth-child(5){width:96px}.qpr table.qpr-ctbl th:nth-child(6){width:62px}
+.qpr table.qpr-ctbl th:nth-child(1){width:170px}.qpr table.qpr-ctbl th:nth-child(2){width:96px}.qpr table.qpr-ctbl th:nth-child(3){width:70px}
+.qpr table.qpr-ctbl th:nth-child(4){width:116px}.qpr table.qpr-ctbl th:nth-child(5){width:84px}.qpr table.qpr-ctbl th:nth-child(6){width:62px}
 .qpr table.qpr-ctbl th:nth-child(7){width:88px}.qpr table.qpr-ctbl th:nth-child(8){width:110px}.qpr table.qpr-ctbl th:nth-child(9){width:80px}
-.qpr table.qpr-ctbl th:nth-child(10){width:76px}.qpr table.qpr-ctbl th:nth-child(11){width:176px}.qpr table.qpr-ctbl th:nth-child(12){width:44px}
+.qpr table.qpr-ctbl th:nth-child(10){width:76px}.qpr table.qpr-ctbl th:nth-child(11){width:186px}
 .qpr table.qpr-ctbl thead th,.qpr table.qpr-ctbl tbody tr.qpr-crow td{text-align:left;border-right:0;min-width:0}
 .qpr table.qpr-ctbl thead th.n,.qpr table.qpr-ctbl tbody tr.qpr-crow td.n,.qpr table.qpr-ctbl tbody tr.qpr-crow td.qpr-cact{text-align:right}
 .qpr table.qpr-ctbl thead th.n:nth-child(3),.qpr table.qpr-ctbl tbody tr.qpr-crow td.n:nth-child(3){padding-right:20px}
 .qpr table.qpr-ctbl thead tr th,.qpr table.qpr-ctbl thead tr th:nth-last-child(-n+2){background:var(--ps-ground-2)}
 .qpr table.qpr-ctbl tbody tr.qpr-crow td:first-child{overflow:hidden;text-overflow:ellipsis}
 .qpr:has(.ix-save-rail) .qpr-toast{bottom:92px}
+.qpr table.qpr-ctbl tbody tr.qpr-crow{cursor:pointer}
+.qpr table.qpr-ctbl tbody tr.qpr-crow td{height:46px}
+.qpr table.qpr-ctbl tbody tr.qpr-crow td.qpr-cact{overflow:visible}
+.qpr .qpr-cact .qpf-btn{width:88px;height:30px;padding:0}
+.qpr .qpr-pband{display:flex;align-items:center;gap:14px;min-height:64px;box-sizing:border-box;margin-bottom:16px;padding:12px 20px;border:2px dashed var(--ps-rule);background:var(--ps-ground);cursor:pointer;color:var(--ps-ink-2)}
+.qpr label.qpr-pband:hover{border-color:var(--ps-blue)}
+.qpr .qpr-pband b{flex:none;font:400 var(--ix-fs-section) var(--ps-serif);color:var(--ps-ink)}
+.qpr .qpr-pbar{flex:none;width:200px;height:6px;border-radius:3px;background:var(--ps-rule-soft);overflow:hidden}
+.qpr .qpr-pbar i{display:block;height:6px;background:var(--ps-green)}
