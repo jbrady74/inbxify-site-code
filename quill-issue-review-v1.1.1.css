@@ -1,4 +1,5 @@
-/* quill-issue-review-v1.1.0.css
+/* quill-issue-review-v1.1.1.css
+   v1.1.1 (24 Dec 2026): the review's own zoom pop-up is gone (ix-lightbox v1.2.0 does it; js v1.1.2).
    v1.1.0 (24 Dec 2026, 🪶 QUILL - Prospect Issue Review S1): pairs quill-issue-review-v1.1.0.js. The Allocator's Intake Review surface
    (ta-print-review-v1.3.6.css: sizes, three panes that scroll by themselves, gold ring on the page in hand, green wash and
    tick on a checked page) drawn in the Portal look. Every colour and font size is a ps-shell or ix token. */
@@ -121,6 +122,3 @@
 .qpr .qir-spin{display:block;width:40px;height:40px;box-sizing:border-box;border:3px solid var(--ps-rule);border-top-color:var(--ps-ink);border-radius:50%;animation:qirSpin .8s linear infinite}
 @keyframes qirSpin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.qpr .qir-spin{animation-duration:3s}}
-.qir-zoom{position:fixed;inset:0;z-index:100000;overflow:auto;background:var(--ix-teal-deep);text-align:center;padding:24px;cursor:zoom-out}
-.qir-zoom img{max-width:min(1400px,100%);background:var(--ix-surface)}
-.qir-zoom button{position:fixed;top:16px;right:24px;height:36px;padding:0 16px;border:1px solid var(--ix-border);border-radius:3px;background:var(--ix-surface);color:var(--ix-text-dark);font:600 var(--ix-fs-body) var(--ix-font-body);cursor:pointer}
