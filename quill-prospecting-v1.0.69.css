@@ -1,4 +1,5 @@
-/* quill-prospecting-v1.0.68.css
+/* quill-prospecting-v1.0.69.css
+   v1.0.69 (24 Dec 2026): the Intel text box grows with its words; its size is a token. v1.0.68 was never merged.
    v1.0.68 (24 Dec 2026): Intel items are ix-timeline's; their old rules are gone.
    v1.0.67 (23 Dec 2026): qpr-danger for red links; add-on routes stand on their own (js v1.0.66).
    v1.0.48 (22 Dec 2026): Create publisher record card (js v1.0.46).
@@ -700,7 +701,7 @@
 .qpr .qpr-intelbar .qpr-scact{display:flex;align-items:center;gap:14px}
 .qpr .qpr-kit{font-size:13px;padding:3px 0}
 .qpr .qpr-iform{display:grid;grid-template-columns:220px 1fr;gap:8px 12px;padding:10px 0;border-top:1px solid var(--ps-rule-soft)}
-.qpr .qpr-iform textarea{grid-column:1 / -1;font:inherit;font-size:14px;line-height:22px;padding:8px;height:auto;min-height:96px;field-sizing:content;resize:none}
+.qpr .qpr-iform textarea{grid-column:1 / -1;font:inherit;font-size:var(--ix-fs-14);line-height:22px;padding:8px;height:auto;min-height:96px;field-sizing:content;resize:none}
 .qpr .ixtl .qpr-iform{border-top:0}
 .qpr .qpr-ifact{grid-column:1 / -1;display:flex;gap:14px;align-items:center}
 
