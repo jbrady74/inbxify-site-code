@@ -1,7 +1,11 @@
-// quill-issue-review-v1.1.1.js
+// quill-issue-review-v1.1.2.js
 // ============================================================
 // INBXIFY — Quill · PROSPECT ISSUE REVIEW: check what the reader found in a print issue, then confirm it
 //
+// v1.1.2 (24 Dec 2026): THE ZOOM IS THE ALLOCATOR'S VIEWER. Jeff, 24 Dec: "Click to zoom opens a new modal but is NOT zoomed enough!"
+//   A click on the page opens ix-lightbox v1.2.0 (new on Quill) as wide as the window, at the spot clicked, with 150, 200 and
+//   300%, drag to move and page turning; closing it leaves the review on the page last shown. Pages are drawn sharper for it
+//   (HC-P-PR-5: ZOOM, 2600 px). The review's own pop-up is gone. Pairs quill-issue-review-v1.1.1.css.
 // v1.1.1 (24 Dec 2026): while Quill is getting this issue's PDF from the publisher's website, the page's place says so, and the
 //   pages appear when it comes (quill-prospecting v1.0.73). Pairs quill-issue-review-v1.1.0.css.
 // v1.1.0 (24 Dec 2026, 🪶 QUILL - Prospect Issue Review S1): THE INTAKE REVIEW'S SURFACE. Jeff, 24 Dec: "Why doesn't it look the same as
@@ -23,18 +27,18 @@
 //   · SAVE keeps the work without confirming. CONFIRM saves, stamps who and when, and goes back to the list. Changes to a
 //     confirmed issue are saved with it still confirmed. Nothing is allocated and nothing goes to the CMS (PR-2).
 //   USED BY quill-prospecting v1.0.73, which hands over its Worker calls, messages and paint (QuillIssueReview.host).
-//   NEEDS ix-save-rail v1.0.3, quill-issue-review-v1.1.0.css, ps-shell and ix tokens.
+//   NEEDS ix-save-rail v1.0.3, ix-lightbox v1.2.0, quill-issue-review-v1.1.1.css, ps-shell and ix tokens.
 //   HARDCODING (provisional): HC-P-PR-1 KINDS; HC-P-PR-3 the joining rule; HC-P-PR-5 picture widths. Ad sizes come from the
 //     host and the read (HC-P-PR-2). HC-P-PR-4 (page types in words) now holds only OTHER_WORDS.
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.1.1', H = {}, D = {}, openId = '', backY = 0, listTop = 0;   // D: read id -> { P, r, items, base, work, page, … }
+  var VERSION = '1.1.2', H = {}, D = {}, openId = '', backY = 0, listTop = 0;   // D: read id -> { P, r, items, base, work, page, … }
   var KINDS = [['article', 'Article'], ['ad', 'Ad'], ['textad', 'Text ads'], ['listing', 'Listings'], ['agent', 'Agent'], ['event', 'Events'], ['house', 'House ad'], ['other', 'Other']];   // HC-P-PR-1
   var COUNTED = { textad: 1, listing: 1, event: 1 };                                      // kinds whose tile holds a number
   var OTHER_WORDS = { letter: 'Letter', contents: 'Contents page', directory: 'Directory' };
   var JOIN_WORDS = { printed: 'joined by the printed page number', headline: 'joined by the headline', order: 'joined by page order', hand: 'joined by you' };
-  var THUMB = 180, BIG = 1400;                                                            // HC-P-PR-5
+  var THUMB = 180, BIG = 1400, ZOOM = 2600;                                                            // HC-P-PR-5
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function copy(o) { return JSON.parse(JSON.stringify(o)); }
@@ -332,10 +336,14 @@
     var P = d.pics; if (!P || !P.doc || !n || P.big[n] || n > P.doc.numPages) return Promise.resolve();
     return draw(P, n, BIG).then(function (s) { P.big[n] = s; if (cur() === d && d.page === n && d.pics === P) fill('qir-pic', pic(d)); });
   }
-  function zoom(d) {
-    var o = document.createElement('div'); o.className = 'qir-zoom'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'Page ' + d.page); o.innerHTML = '<img alt="Page ' + d.page + '" src="' + d.pics.big[d.page] + '"><button type="button">Close</button>';
-    var end = function () { o.remove(); document.removeEventListener('keydown', key); }, key = function (e) { if (e.key === 'Escape') end(); };
-    o.addEventListener('click', end); document.addEventListener('keydown', key); document.body.appendChild(o); o.lastChild.focus();
+  function zoom(d, e, b) {                                                                // the page, large, at the spot clicked
+    var P = d.pics, L = window.InbxLightbox; if (!P || !L || !L.openPages) return; var g = b.getBoundingClientRect(), key = e.detail === 0;   // detail 0: opened from the keyboard
+    L.openPages({
+      count: d.pages.length, start: d.pages.indexOf(d.page) + 1, fit: 'width', wide: true, focus: key ? null : { x: (e.clientX - g.left) / g.width, y: (e.clientY - g.top) / g.height },
+      getSrc: function (i) { var n = d.pages[i - 1]; if (P.doc && n <= P.doc.numPages) return draw(P, n, ZOOM); if (P.big[n]) return P.big[n]; throw new Error('the PDF has no page ' + n); },
+      caption: function (i) { return label(d) + ' · page ' + d.pages[i - 1] + ' of ' + d.pages.length; },
+      onClose: function (i) { var n = d.pages[i - 1]; if (n && n !== d.page && cur() === d) go(d, n); }
+    });
   }
 
   // ── saving ───────────────────────────────────────────────
@@ -373,7 +381,7 @@
     var a = b.getAttribute('data-qir'), id = b.getAttribute('data-id'), v = b.getAttribute('data-v'), x = id && d.work && tile(d, id);
     if (a === 'back') return close(); if (a === 'again') return open(d.P, d.r);
     if (!d.work || d.busy) return;
-    if (a === 'page') return go(d, +v); if (a === 'zoom') return zoom(d); if (a === 'save') return save(d); if (a === 'confirm') return save(d, true); if (a === 'unconfirm') return unconfirm(d);
+    if (a === 'page') return go(d, +v); if (a === 'zoom') return zoom(d, e, b); if (a === 'save') return save(d); if (a === 'confirm') return save(d, true); if (a === 'unconfirm') return unconfirm(d);
     if (a === 'view' || a === 'show') { d[a] = v; return H.paint(); } if (a === 'otherpdf') return $('qir-pdf').click();
     if (a === 'cancel') { d.work = copy(d.base); d.joining = ''; }
     else if (a === 'check') {
@@ -404,7 +412,7 @@
     var u = t.closest('.qir-card').querySelector('[data-qir="undo"]'); if (u) u.hidden = !changed(d, x); around(d);
   }, true);
   document.addEventListener('keydown', function (e) {
-    var d = cur(), t = e.target; if (!d || !d.work || d.view !== 'pages' || !$('qir') || e.metaKey || e.ctrlKey || e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) || document.querySelector('.qir-zoom')) return;
+    var d = cur(), t = e.target; if (!d || !d.work || d.view !== 'pages' || !$('qir') || e.metaKey || e.ctrlKey || e.altKey || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)) return;
     e.preventDefault(); turn(d, e.key === 'ArrowLeft' ? -1 : 1);
   });
   ['dragover', 'drop'].forEach(function (n) { document.addEventListener(n, function (e) { var d = cur(); if (!d || !d.work || !(e.target.closest && e.target.closest('#qir-pic'))) return; e.preventDefault(); e.stopPropagation(); if (n === 'drop' && e.dataTransfer.files[0]) keep(d, e.dataTransfer.files[0]); }, true); });
