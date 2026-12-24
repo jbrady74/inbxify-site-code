@@ -1,7 +1,8 @@
-// quill-templates-v1.0.6.js
+// quill-templates-v1.0.7.js
 // ============================================================
 // INBXIFY — Quill · Templates tab (Decks and Assumptions)
 //
+// v1.0.7 (24 Dec 2026): THE SALES STEPS SUB-TAB. Only the hook; the list and its editor are quill-sales v1.0.0.
 // v1.0.6 (24 Dec 2026): DRAFTS, RELEASE, AND NEW TEMPLATES. Jeff, 24 Dec (voice), his use cases: create a template he can keep
 //   working on, "not yet proliferated until I say I'm ready"; edit one into a new version and send it to the prospects he picks.
 //   · Every card has two parts at the same height: what is RELEASED (prospects' decks are made from it) and the DRAFT.
@@ -20,7 +21,7 @@
 //     and moves the card to the next number. The first file stored keeps the number the card has (it is the same deck).
 //   · Earlier versions stay, as pills under the buttons; a click downloads one. A prospect's decks are made from the stored
 //     file (quill-decks), so a template that is only a Drive link cannot be used there yet.
-// v1.0.3 (23 Dec 2026): pairs quill-templates-v1.0.6.css (a darker closed sub-tab). v1.0.2 was never merged.
+// v1.0.3 (23 Dec 2026): pairs quill-templates-v1.0.7.css (a darker closed sub-tab). v1.0.2 was never merged.
 // v1.0.2 (23 Dec 2026, 🪶 QUILL - Proposal Deck S1): THE DECKS SUB-TAB. Jeff, 23 Dec: a place in Quill for the current,
 //   official templates, each a PowerPoint to download or a link to where it is stored. Opens first.
 //   · Four equal cards in cadence order. Each: name, state (Approved, Draft, No deck yet), version, date, a note, Download, Open.
@@ -54,14 +55,14 @@
 //       a phase's month = platform + title x titles + send x issues, plus the per-ad fee where it is on:
 //         perAd x (the smaller of ads and maxAds, less included) x issues; issues = titles x sends
 //       onboarding = feePerTitle x titles, once; no platform, title or send fee until Ramp 1
-//   Companion CSS: quill-templates-v1.0.6.css. Uses quill-performance's .qpf title row and sub-tabs, ix-save-rail, ix-info.
+//   Companion CSS: quill-templates-v1.0.7.css. Uses quill-performance's .qpf title row and sub-tabs, ix-save-rail, ix-info.
 //   HARDCODING (provisional): HC-P-QPD1-1 DEFAULTS; HC-P-QPD1-2 the ix-prospect address default (QUILL_CONFIG.prospectUrl
 //   overrides); HC-P-QPD1-3 the words (W and the field labels); HC-P-QPD1-4 the limits on each box; HC-P-QPD1-5 the
 //   setting names; HC-P-QPD1-6 three ramps, by name.
 
 (function () {
   'use strict';
-  var FILE = 'quill-templates-v1.0.6.js', VERSION = '1.0.6';
+  var FILE = 'quill-templates-v1.0.7.js', VERSION = '1.0.7';
   var QC = window.QUILL_CONFIG || {};
   var CFG = { url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, '') };   // HC-P-QPD1-2
   var KEYS = { pricing: 'pricing', costs: 'pricing-costs', decks: 'decks' };                                                    // HC-P-QPD1-5
@@ -144,9 +145,11 @@
       '<div class="qpf-tabs" role="tablist">' +
         '<button type="button" class="qpf-tab" data-sub="decks">Decks</button>' +
         '<button type="button" class="qpf-tab" data-sub="assumptions">Assumptions</button>' +
+        '<button type="button" class="qpf-tab" data-sub="steps">Sales steps</button>' +
       '</div>' +
       '<section data-view="decks" hidden><div id="qtp-decks"></div><div id="qtp-offer"></div><div id="qtp-drail"></div></section>' +
-      '<section data-view="assumptions" hidden><div id="qtp-body"></div><div id="qtp-rail"></div></section>';
+      '<section data-view="assumptions" hidden><div id="qtp-body"></div><div id="qtp-rail"></div></section>' +
+      '<section data-view="steps" hidden><div id="qtp-steps"></div></section>';
     panel.addEventListener('click', onClick);
     panel.addEventListener('input', onInput);
     panel.addEventListener('change', function (e) { var k = e.target.getAttribute('data-dfile'); if (k && e.target.files.length) { var f = e.target.files[0]; e.target.value = ''; if (k === '+') dUpload('x' + Date.now().toString(36), f, D.add.trim()); else dUpload(k, f); } });
@@ -160,6 +163,7 @@
   function showSub(k) {
     S.el.querySelectorAll('[data-sub]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-sub') === k); });
     S.el.querySelectorAll('[data-view]').forEach(function (v) { v.hidden = v.getAttribute('data-view') !== k; });
+    if (k === 'steps') { if (window.QuillSales) window.QuillSales.editor($('qtp-steps')); else $('qtp-steps').textContent = 'The Sales steps file (quill-sales) is not loaded on this page.'; }
   }
 
   function infoBadge() {
@@ -175,7 +179,7 @@
         { name: 'ix-prospect GET /vl/settings/decks', note: 'the deck links and versions (staff login)' },
         { name: 'ix-prospect POST /vl/settings/…', note: 'Save, one call for each set that changed' } ],
       heading: 'Pathways',
-      companions: 'quill-templates-v1.0.6.css · quill-home v2.0.6 · quill-performance v1.2.8 CSS (title row, sub-tabs) · ix-save-rail v1.0.3 · ix-info v1.0.2 · no Make scenario'
+      companions: 'quill-templates-v1.0.7.css · quill-home v2.0.6 · quill-performance v1.2.8 CSS (title row, sub-tabs) · ix-save-rail v1.0.3 · ix-info v1.0.2 · no Make scenario'
     });
   }
 

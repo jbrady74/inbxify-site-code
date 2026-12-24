@@ -1,7 +1,9 @@
-// quill-decks-v1.1.2.js
+// quill-decks-v1.1.3.js
 // ============================================================
 // INBXIFY — Quill · THE DECKS TAB ON A PROSPECT, and the deck files both tabs share
 //
+// v1.1.3 (24 Dec 2026): a presented file keeps its own date and who saw it, so Sales steps (quill-sales) still reads them after a
+//   new copy is made.
 // v1.1.2 (24 Dec 2026). Jeff, 24 Dec (voice): a template can be worked on without reaching anyone until he releases it, and he can
 //   add new templates (quill-templates v1.0.6). Here: a template he added is a row on every prospect once it is released; a draft
 //   is never used to make a deck; tpls() reads the saved templates for both tabs. [Publisher name] is asked for at release.
@@ -34,7 +36,7 @@
 //   STORAGE (ix-prospect v1.0.26). Files: prospect files, kind=deck (private R2, staff login). The list: settings key
 //     decks-<prospect id>. Templates: files of '@templates' and settings key decks (quill-templates writes those).
 //   USED BY quill-prospecting (the tab) and quill-templates (QuillDecks.put / get / down).
-//   Companions: quill-decks-v1.1.2.css, ix-pptx-v1.0.0.js, ix-save-rail, ix-info.
+//   Companions: quill-decks-v1.1.3.css, ix-pptx-v1.0.0.js, ix-save-rail, ix-info.
 //   HARDCODING (provisional): HC-P-QPD1-14 the four standard decks and their lines (ROWS); HC-P-QPD1-15 the cover line
 //   "Prepared for … · …"; HC-P-QPD1-16 the words (W).
 // ============================================================
@@ -240,8 +242,8 @@
   function inner(s) {
     if (s.err) return '<div class="ps-unbuilt"><p><b>The decks could not be read.</b> ' + esc(s.err) + '</p><p class="qdk-again"><button type="button" class="qpf-btn" data-qdk="reload">Read again</button></p></div>';
     if (!s.base) return '<div class="qdk-load"><span class="qdk-spin"></span>Reading the decks…</div>';
-    var badge = window.IxInfo && window.IxInfo.badge ? window.IxInfo.badge({ file: 'quill-decks-v1.1.2.js', version: '1.1.2', title: 'Quill · Prospect decks', blurb: 'Every deck for this prospect: made from the templates in Quill, finished with who and when, saved back after editing in PowerPoint.',
-      scenarios: [{ name: 'ix-prospect /vl/settings/decks-…', note: 'the list' }, { name: 'ix-prospect /vl/prospects/publishers/…/files?kind=deck', note: 'the files' }], heading: 'Pathways', companions: 'quill-decks-v1.1.2.css · ix-pptx-v1.0.0 · ix-prospect v1.0.26 · no Make scenario' }) : '';
+    var badge = window.IxInfo && window.IxInfo.badge ? window.IxInfo.badge({ file: 'quill-decks-v1.1.3.js', version: '1.1.3', title: 'Quill · Prospect decks', blurb: 'Every deck for this prospect: made from the templates in Quill, finished with who and when, saved back after editing in PowerPoint.',
+      scenarios: [{ name: 'ix-prospect /vl/settings/decks-…', note: 'the list' }, { name: 'ix-prospect /vl/prospects/publishers/…/files?kind=deck', note: 'the files' }], heading: 'Pathways', companions: 'quill-decks-v1.1.3.css · ix-pptx-v1.0.0 · ix-prospect v1.0.26 · no Make scenario' }) : '';
     var h = '<div class="qdk-say' + (s.bad ? ' bad' : '') + '" role="status">' + (s.busy ? '<span class="qdk-spin sm"></span>' + esc(s.busy) : esc(s.msg)) + '<span class="sp"></span>' + badge + '</div>';
     h += '<datalist id="qdk-people">' + people(s.P).map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>';
     h += (function () { var n = 0, last = ''; return s.work.items.map(function (i) { var same = i.base === last; last = i.base; return line(s, i, same ? '' : ++n); }).join(''); })();
@@ -303,7 +305,7 @@
       else if (a === 'add-no') s.add = null;
       else if (a === 'shown') s.sure = k;
       else if (a === 'shown-no') s.sure = '';
-      else if (a === 'shown-yes') return change(s, k, 'Locking…', function (v, x) { x.shown = true; x.files[0].shown = true; }, i.name + ' is locked as presented.');
+      else if (a === 'shown-yes') return change(s, k, 'Locking…', function (v, x) { x.shown = true; x.files[0].shown = true; x.files[0].on = x.date; x.files[0].to = x.who; }, i.name + ' is locked as presented.');
       else if (a === 'again') { s.keep = k; return change(s, k, 'Making a new copy…', function (v, x) { x.files.unshift({ fid: x.files[0].fid, name: x.files[0].name, at: new Date().toISOString(), what: 'New copy', shown: false, m: x.files[0].m }); x.shown = false; x.done = false; x.date = ''; }, 'A new copy of ' + i.name + ' is ready to edit. The presented one is kept.'); }
       paint(s);
     }
@@ -321,5 +323,5 @@
   }, true);
   window.addEventListener('beforeunload', function (e) { if (Object.keys(S).some(function (p) { return dirty(p) || S[p].busy; }) || (O && O.busy)) { e.preventDefault(); e.returnValue = ''; } });
 
-  window.QuillDecks = { html: html, dirty: dirty, put: put, get: get, down: down, fileName: fileName, forget: forget, offer: offer, look: look, VERSION: '1.1.2', tpls: tpls, NOTAG: NOTAG };
+  window.QuillDecks = { html: html, dirty: dirty, put: put, get: get, down: down, fileName: fileName, forget: forget, offer: offer, look: look, VERSION: '1.1.3', tpls: tpls, NOTAG: NOTAG };
 })();

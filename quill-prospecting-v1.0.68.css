@@ -1,4 +1,5 @@
-/* quill-prospecting-v1.0.67.css
+/* quill-prospecting-v1.0.68.css
+   v1.0.68 (24 Dec 2026): Intel items are ix-timeline's; their old rules are gone.
    v1.0.67 (23 Dec 2026): qpr-danger for red links; add-on routes stand on their own (js v1.0.66).
    v1.0.48 (22 Dec 2026): Create publisher record card (js v1.0.46).
    v1.0.47 (20 Dec 2026): Content tab rebuilt (js v1.0.45): print issue facts table, weekly and biweekly side by side.
@@ -698,19 +699,9 @@
 .qpr .qpr-intelbar .qpf-lab{flex:1;white-space:normal}
 .qpr .qpr-intelbar .qpr-scact{display:flex;align-items:center;gap:14px}
 .qpr .qpr-kit{font-size:13px;padding:3px 0}
-.qpr .qpr-icats{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
-.qpr a.qpr-icat{font:600 12px var(--ps-sans)!important;color:var(--ps-ink-2)!important;padding:3px 10px;border:1px solid var(--ps-rule);border-radius:12px;cursor:pointer;text-decoration:none}
-.qpr a.qpr-icat.on{background:var(--ps-ink);color:#fff!important;border-color:var(--ps-ink)}
-.qpr .qpr-iitem{border-top:1px solid var(--ps-rule-soft);padding:10px 0}
-.qpr .qpr-iitem.set{border-left:3px solid var(--ix-changed-border,#C4A35A);padding-left:10px}
-.qpr .qpr-iihd{display:flex;align-items:center;gap:10px;font-size:12px}
-.qpr .qpr-iihd .m{color:var(--ps-ink-2)}
-.qpr .qpr-icatp{font:600 10px/1.6 var(--ps-caps);letter-spacing:1px;text-transform:uppercase;padding:1px 8px;background:#EEF0FA;border-radius:8px}
-.qpr .qpr-iiact{margin-left:auto;display:flex;gap:12px}
-.qpr .qpr-iiact .qpr-danger{color:#B3261E!important}
-.qpr .qpr-iitx{font-size:13px;line-height:1.5;white-space:pre-wrap;margin-top:4px}
 .qpr .qpr-iform{display:grid;grid-template-columns:220px 1fr;gap:8px 12px;padding:10px 0;border-top:1px solid var(--ps-rule-soft)}
-.qpr .qpr-iform textarea{grid-column:1 / -1;font:inherit;font-size:13px;padding:8px}
+.qpr .qpr-iform textarea{grid-column:1 / -1;font:inherit;font-size:14px;line-height:22px;padding:8px;height:auto;min-height:96px;field-sizing:content;resize:none}
+.qpr .ixtl .qpr-iform{border-top:0}
 .qpr .qpr-ifact{grid-column:1 / -1;display:flex;gap:14px;align-items:center}
 
 /* v1.0.41: Assumptions */

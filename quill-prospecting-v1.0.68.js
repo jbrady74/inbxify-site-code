@@ -1,4 +1,9 @@
-// quill-prospecting-v1.0.67.js
+// quill-prospecting-v1.0.68.js
+// v1.0.68 (24 Dec 2026, written by 🪶 QUILL - Proposal Deck S1): SALES STEPS, AND INTEL IN THE STANDARD NOTES STYLE. Jeff, 24 Dec (voice).
+//   · A Sales steps tab, second after Overview, in place of Communication History (never built). Only the hook is here:
+//     the tab, its unsaved dot, and QuillSales.html(P). Everything on it is quill-sales-v1.0.0.js.
+//   · Intel items are drawn by ix-timeline-v1.0.0.js: bold date, bold category, source, the words indented. Nothing about how
+//     they are added, edited, filtered or saved changed.
 // v1.0.67 (23 Dec 2026, written by 🪶 QUILL - Proposal Deck S1): THE PROPOSALS TAB IS NOW DECKS. Jeff approved the picture, 23 Dec.
 //   Only the hook is here: the tab's name, its unsaved dot, and QuillDecks.html(P). Everything on it is quill-decks-v1.0.0.js.
 // v1.0.66 (23 Dec 2026): ADD-ON ROUTES STAND ON THEIR OWN; NO MORE RED OVALS. Jeff, 23 Dec (voice), on attaching the
@@ -645,7 +650,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.67.js', VERSION = '1.0.67';
+  var FILE = 'quill-prospecting-v1.0.68.js', VERSION = '1.0.68';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -1992,15 +1997,15 @@
     var cats = []; W.intel.forEach(function (it) { if (it.cat && cats.indexOf(it.cat) < 0) cats.push(it.cat); });
     var shown = W.intel.filter(function (it) { return !S.ifil || it.cat === S.ifil; });
     var savedIds = {}; (saved.intel || []).forEach(function (it) { savedIds[it.id] = JSON.stringify(it); });
-    h += '<div class="qpr-ovcard"><div class="qpr-povh"><span>Intel</span>' + (S.iadd ? '' : '<a class="qpr-lk" data-intel-add>+ Add intel</a>') + '</div>' +
-      (cats.length ? '<div class="qpr-icats"><a class="qpr-icat' + (S.ifil ? '' : ' on') + '" data-ifil="">All (' + W.intel.length + ')</a>' + cats.map(function (c) { var n = W.intel.filter(function (it) { return it.cat === c; }).length; return '<a class="qpr-icat' + (S.ifil === c ? ' on' : '') + '" data-ifil="' + esc(c) + '">' + esc(c) + ' (' + n + ')</a>'; }).join('') + '</div>' : '') +
+    h += '<div class="qpr-ovcard"><div class="qpr-povh"><span>Intel</span></div>' +
+      '<div class="ixtl-bar">' + (cats.length ? '<button type="button" class="ixtl-pill' + (S.ifil ? '' : ' on') + '" data-ifil="">All (' + W.intel.length + ')</button>' + cats.map(function (c) { var n = W.intel.filter(function (it) { return it.cat === c; }).length; return '<button type="button" class="ixtl-pill' + (S.ifil === c ? ' on' : '') + '" data-ifil="' + esc(c) + '">' + esc(c) + ' (' + n + ')</button>'; }).join('') : '') +
+        '<span class="sp"></span>' + (S.iadd ? '' : '<button type="button" class="ixtl-b out" data-intel-add>Add intel</button>') + '</div>' +
       (S.iadd ? intelForm(null, cats) : '') +
-      (shown.length ? shown.map(function (it) {
-        if (S.iedit === it.id) return intelForm(it, cats);
-        var ch = savedIds[it.id] !== JSON.stringify(it);
-        return '<div class="qpr-iitem' + (ch ? ' set' : '') + '"><div class="qpr-iihd">' + (it.cat ? '<span class="qpr-icatp">' + esc(it.cat) + '</span>' : '') + (it.src ? '<span class="m">' + esc(it.src) + '</span>' : '') + (it.at ? '<span class="m">' + esc(String(it.at).slice(0, 10)) + '</span>' : '') +
-          '<span class="qpr-iiact"><a class="qpr-lk" data-iedit="' + esc(it.id) + '">Edit</a><a class="qpr-lk qpr-danger" data-idel="' + esc(it.id) + '">Delete</a></span></div><div class="qpr-iitx">' + esc(it.text) + '</div></div>';
-      }).join('') : (S.iadd ? '' : '<div class="qpr-povs">Nothing yet. Add what you learn: prices they charge, circulation, who decides, what they think of digital.</div>')) + '</div>';
+      (shown.length ? window.IxTimeline.html(shown.map(function (it) {                                       // v1.0.68: the standard notes style
+        var ed = S.iedit === it.id;
+        return { id: it.id, kind: 'note', date: String(it.at || '').slice(0, 10), noDate: 'No date', title: it.cat || 'Other', sub: ed ? '' : it.src, text: ed ? '' : it.text, set: savedIds[it.id] !== JSON.stringify(it), form: ed ? intelForm(it, cats) : '',
+          acts: ed ? '' : '<button type="button" class="ixtl-a" data-iedit="' + esc(it.id) + '">Edit</button><button type="button" class="ixtl-a" data-idel="' + esc(it.id) + '">Delete</button>' };
+      })) : (S.iadd ? '' : '<div class="qpr-povs">Nothing yet. Add what you learn: prices they charge, circulation, who decides, what they think of digital.</div>')) + '</div>';
     return h + '<div class="qpr-railslot" id="qpr-irail">' + (dirty ? intelRail(P) : '') + '</div>';
   }
   function intelRail(P) {                                                                             // v1.0.39: the house gold rail, only while changed
@@ -2099,16 +2104,16 @@
     var G = fpGroup(P), staged = S.fpStage !== null, sel = staged ? S.fpStage : (P.footprintId || '');
     var gopts = '<option value="">' + (sel ? 'No footprint' : 'Choose a group') + '</option>' + S.groups.map(function (g) { return '<option value="' + esc(g.id) + '"' + (g.id === sel ? ' selected' : '') + '>' + esc(g.name) + ' · ' + fmt(g.actual) + ' post-hygiene</option>'; }).join('');
     var html = prospectHead(P, G);                                                                    // v1.0.22
-    var PT = [['ov', 'Overview'], ['pt', 'Print titles'], ['content', 'Content'], ['intel', 'Intel'], ['fp', 'Footprint'], ['sc', 'Scenarios'], ['prop', 'Decks'], ['notes', 'Notes'], ['comm', 'Communication History']];   // v1.0.38
+    var PT = [['ov', 'Overview'], ['sales', 'Sales steps'], ['pt', 'Print titles'], ['content', 'Content'], ['intel', 'Intel'], ['fp', 'Footprint'], ['sc', 'Scenarios'], ['prop', 'Decks'], ['notes', 'Notes']];   // v1.0.38
     html += '<div class="qpf-tabs qpr-ptabs" role="tablist">' + PT.map(function (x) {
-      var dot = (x[0] === 'pt' && covDirty(P)) || (x[0] === 'intel' && intelDirty(P)) || (x[0] === 'ov' && pubDirty(P)) || (x[0] === 'content' && cadDirty(P)) || (x[0] === 'prop' && !!window.QuillDecks && window.QuillDecks.dirty(P.id));
+      var dot = (x[0] === 'pt' && covDirty(P)) || (x[0] === 'intel' && intelDirty(P)) || (x[0] === 'ov' && pubDirty(P)) || (x[0] === 'content' && cadDirty(P)) || (x[0] === 'sales' && !!window.QuillSales && window.QuillSales.dirty(P.id)) || (x[0] === 'prop' && !!window.QuillDecks && window.QuillDecks.dirty(P.id));
       return '<button type="button" class="qpf-tab' + (S.pTab === x[0] ? ' on' : '') + '" data-ptab="' + x[0] + '">' + x[1] + (dot ? ' ·' : '') + '</button>'; }).join('') + '</div>';
     if (S.pTab === 'ov') return html + prospectOverview(P, G) + '</div>';
     if (S.pTab === 'intel') return html + vIntel(P) + '</div>';
     if (S.pTab === 'content') return html + vContent(P) + '</div>';
     if (S.pTab === 'prop') return html + (window.QuillDecks ? window.QuillDecks.html(P) : '<div class="qpr-scmsg">The Decks file (quill-decks) is not loaded on this page.</div>') + '</div>';
     if (S.pTab === 'notes') return html + pubNoteBlock(P) + attachBlock(P) + '</div>';                   // v1.0.62
-    if (S.pTab === 'comm') return html + '<div class="qpr-scmsg">Communication History is not built yet.</div></div>';
+    if (S.pTab === 'sales') return html + (window.QuillSales ? window.QuillSales.html(P) : '<div class="qpr-scmsg">The Sales steps file (quill-sales) is not loaded on this page.</div>') + '</div>';
     if (S.pTab === 'pt') return html + vPrintTitles(P, staged ? null : G) + '</div>';
     if (S.pTab === 'fp') {
       html += '<div class="qpr-step1"><span class="qpr-step1t">Footprint</span><select class="qpr-sel' + (staged ? ' set' : '') + '" id="qpr-fp">' + gopts + '</select>' +
