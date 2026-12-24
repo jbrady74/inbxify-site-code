@@ -1,7 +1,18 @@
-// quill-decks-v1.0.0.js
+// quill-decks-v1.1.0.js
 // ============================================================
 // INBXIFY — Quill · THE DECKS TAB ON A PROSPECT, and the deck files both tabs share
 //
+// v1.1.0 (24 Dec 2026, 🪶 QUILL - Proposal Deck S1). Jeff, 24 Dec (voice):
+//   · NUMBERS. A deck made from template 1 is 1.0. Each edit saved back for that prospect makes it 1.1, 1.2 … 1.100. Finish deck
+//     does not change the number (only who and when). Files saved before this are numbered the same way when read.
+//   · A NEW TEMPLATE VERSION IS ADDED BESIDE THE OLD ONE, never over it: he may have done something special in one of them.
+//     The prospect gets a second row (item key introduction-v2, base introduction), newest first. Who carries over; the date
+//     too, unless the old deck was presented.
+//   · ASKED, WITH YES AS THE DEFAULT. Saving a template version on Templates › Decks opens a list of every prospect, all ticked
+//     (QuillDecks.offer). One that already has that version is skipped, so it can be run again. A row here also offers "Add V2.0".
+//   · Downloads are named for the prospect, the deck and its number.
+//   · GUARD. A template must hold [Publisher name]. A client's finished deck saved as a template by mistake would otherwise put
+//     that client's name on every prospect's cover. Checked when a template is saved (look) and again when a deck is made.
 // v1.0.0 (23 Dec 2026, 🪶 QUILL - Proposal Deck S1). Jeff, 23 Dec (voice), on the approved picture:
 //   · Every prospect has a place for each deck, there or not: Introduction, Follow-up, Proposal, Onboarding, and more he adds.
 //   · Decks are filled in ahead, about 99% ready. Two answers wait for a meeting: who he is presenting to, and the date.
@@ -17,7 +28,7 @@
 //   STORAGE (ix-prospect v1.0.26). Files: prospect files, kind=deck (private R2, staff login). The list: settings key
 //     decks-<prospect id>. Templates: files of '@templates' and settings key decks (quill-templates writes those).
 //   USED BY quill-prospecting (the tab) and quill-templates (QuillDecks.put / get / down).
-//   Companions: quill-decks-v1.0.0.css, ix-pptx-v1.0.0.js, ix-save-rail, ix-info.
+//   Companions: quill-decks-v1.1.0.css, ix-pptx-v1.0.0.js, ix-save-rail, ix-info.
 //   HARDCODING (provisional): HC-P-QPD1-14 the four standard decks and their lines (ROWS); HC-P-QPD1-15 the cover line
 //   "Prepared for … · …"; HC-P-QPD1-16 the words (W).
 // ============================================================
@@ -45,18 +56,29 @@
         return { file: j.file, deck: d }; });
     });
   }
+  var TAG = '[Publisher name]', NOTAG = 'That file has no ' + TAG + ' on it, so it looks like a client’s own deck, not a template. Put ' + TAG + ' where the client’s name goes, then save it again.';
+  function look(file) { return file.arrayBuffer().then(function (b) { return window.IxPptx.open(b); }).then(function (d) { if (d.check().tags.indexOf(TAG) < 0) throw new Error(NOTAG); }); }
   function get(fid) { return send('/vl/files/' + fid + '/raw', {}, true); }
   function give(blob, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000); }
   function down(fid, name) { return get(fid).then(function (b) { give(new Blob([b], { type: window.IxPptx.MIME }), name); }); }
   function fileName(s) { return String(s).replace(/[^\w .()-]+/g, ' ').replace(/\s+/g, ' ').trim() + '.pptx'; }
-  function pill(v) { v = Number(v); return v >= 1 ? '<span class="qdk-v qdk-v' + ((v - 1) % 6 + 1) + '" title="Made from template version ' + v + '">V' + v + '</span>' : ''; }
+  function num(i, m) { return (i.v || 1) + '.' + (m === undefined ? (i.files.length ? i.files[0].m : 0) : m); }
+  function pill(i, m) { return '<span class="qdk-v ' + (i.v ? 'qdk-v' + ((i.v - 1) % 6 + 1) : 'own') + '" title="' + (i.v ? 'Made from template version ' + i.v : 'Not from a template') + '">V' + num(i, m) + '</span>'; }
+  function dlName(P, i, f) { return fileName(P.name + ' ' + i.name + ' V' + num(i, f.m) + (f.what === 'Finished' && i.date && f === i.files[0] ? ' ' + day(i.date).replace(',', '') : '')); }
 
   // ── state ────────────────────────────────────────────────
   // an item: { k, name, sub, own, v, who, date, open: ['[tag]', …] left in the file, done, shown, files: [{ fid, name, at, what, shown }] }
   function copy(o) { return JSON.parse(JSON.stringify(o)); }
+  function blank(r) { return { k: r.k, base: r.k, name: r.name, sub: r.sub, own: false, v: 0, who: '', date: '', open: [], done: false, shown: false, files: [] }; }
   function norm(v) {
     var have = {}, items = ((v && v.items) || []); items.forEach(function (i) { have[i.k] = i; });
-    return { items: ROWS.map(function (r) { return Object.assign({ k: r.k, name: r.name, sub: r.sub, own: false, v: 0, who: '', date: '', open: [], done: false, shown: false, files: [] }, have[r.k] || {}); }).concat(items.filter(function (i) { return i.own; })) };
+    var out = []; ROWS.forEach(function (r) {                // a deck's rows, newest template version first (v1.1.0)
+      var all = [Object.assign(blank(r), have[r.k] || {})].concat(items.filter(function (i) { return i.base === r.k && i.k !== r.k; }));
+      all.sort(function (a, b) { return b.v - a.v; }); out = out.concat(all);
+    });
+    out = out.concat(items.filter(function (i) { return i.own; }));
+    out.forEach(function (i) { var m = 0; for (var x = i.files.length - 1; x >= 0; x--) { if (i.files[x].m === undefined) i.files[x].m = i.files[x].what === 'Saved back' ? m + 1 : m; m = i.files[x].m; } });
+    return { items: out };
   }
   function load(P) {
     var s = S[P.id] = { P: P, base: null, work: null, at: '', tpl: {}, busy: '', msg: '', err: '', add: null, sure: '' };
@@ -79,10 +101,13 @@
       if ((now.updatedAt || '') !== s.at) throw new Error('Another window saved this prospect’s decks after this page was read. Reload the page to see them.');
       var v = norm(now.value); change(v); return setting(key, v).then(function () { return setting(key); }).then(function (back) {
         if (JSON.stringify(back.value) !== JSON.stringify(v)) throw new Error('It did not read back the same as it was sent. Reload the page and check it.');
-        var keep = s.work; take(s, back);
-        keep.items.forEach(function (i) { var w = item(s, i.k); if (w && s.keep !== i.k) { w.who = i.who; w.date = i.date; } }); s.keep = '';
+        absorb(s, back);
       });
     });
+  }
+  function absorb(s, back) {                     // the saved list is now this; answers typed but not saved stay on screen
+    var keep = s.work, was = s.base; take(s, back);
+    keep.items.forEach(function (i) { var w = item(s, i.k), b = was.items.filter(function (x) { return x.k === i.k; })[0]; if (w && b && s.keep !== i.k) ['who', 'date'].forEach(function (f) { if (i[f] !== b[f]) w[f] = i[f]; }); }); s.keep = '';
   }
   function run(s, words, fn) {
     if (s.busy) return; s.busy = words; s.msg = ''; s.bad = false; s.sure = ''; paint(s);
@@ -91,17 +116,30 @@
 
   // ── what the buttons do ──────────────────────────────────
   function make(s, k) {
-    var t = s.tpl[k], i = item(s, k);
+    var i = item(s, k), t = s.tpl[i.base];
     run(s, 'Making the ' + i.name + ' deck…', function () {
-      return get(t.fid).then(window.IxPptx.open).then(function (d) { d.fill({ '[Publisher name]': s.P.name }); d.flag(W.flag); return d.save(); }).then(function (b) {
-        var n = fileName(s.P.name + ' ' + i.name);
-        return put(s.P.id, n, b).then(function (r) { return store(s, function (v) { row(v, k, r, 'Made from template version ' + t.version, { v: Number(t.version) }); }); });
-      }).then(function () { return i.name + ' is made. It needs who and when.'; });
+      return build(s.P, i.base, i.name, t).then(function (r) { return store(s, function (v) { addVersion(v, i.base, r, t); }); })
+        .then(function () { return i.name + ' V' + t.version + '.0 is made. It needs who and when.'; });
     });
+  }
+  function build(P, k, name, t, bytes) {         // the template, filled in for one prospect, flagged and stored
+    return (bytes ? Promise.resolve(bytes) : get(t.fid)).then(function (b) { return window.IxPptx.open(b.slice(0)); }).then(function (d) { if (d.check().tags.indexOf(TAG) < 0) throw new Error('The stored template has no ' + TAG + ' on it, so it may be a client’s own deck. Save a proper template on Templates › Decks first.'); d.fill({ '[Publisher name]': P.name }); d.flag(W.flag); return d.save(); })
+      .then(function (b) { return put(P.id, fileName(P.name + ' ' + name + ' V' + t.version + '.0'), b); });
+  }
+  function hasVersion(v, k, n) { return v.items.some(function (i) { return i.base === k && i.files.length && i.v === n; }); }
+  function addVersion(v, k, r, t) {              // on the deck's empty row, or on a new row beside the ones it has
+    var n = Number(t.version), mine = v.items.filter(function (i) { return i.base === k; }), old = mine.filter(function (i) { return i.files.length; })[0], to = k, more = { v: n };
+    if (hasVersion(v, k, n)) throw new Error('This prospect already has version ' + n + '.');
+    if (old) {
+      to = k + '-v' + n; var b = blank(ROWS.filter(function (x) { return x.k === k; })[0]); b.k = to; v.items.splice(v.items.indexOf(mine[0]), 0, b);
+      more.who = old.who; more.date = old.shown ? '' : old.date;
+    }
+    row(v, to, r, 'Made from template', more); return to;
   }
   function row(v, k, r, what, more) {            // put a stored file on its row and read what is still open in it
     var i = v.items.filter(function (x) { return x.k === k; })[0], c = r.deck.check();
-    i.files.unshift({ fid: r.file.id, name: r.file.name, at: r.file.at, what: what, shown: false }); i.shown = false;
+    var m = i.files.length ? i.files[0].m : 0;
+    i.files.unshift({ fid: r.file.id, name: r.file.name, at: r.file.at, what: what, shown: false, m: what === 'Saved back' ? m + 1 : m }); i.shown = false;
     i.open = c.tags.slice(0, 6); i.done = !c.flag && !c.tags.length && !!c.line(PRE); i.cover = c.line(PRE).slice(0, 160);
     Object.assign(i, more || {}); return i;
   }
@@ -110,7 +148,7 @@
     run(s, 'Finishing the ' + i.name + ' deck…', function () {
       var noLine = false;
       return get(i.files[0].fid).then(window.IxPptx.open).then(function (d) { d.unflag(); noLine = !d.line(PRE, text); return d.save(); }).then(function (b) {
-        var n = fileName(s.P.name + ' ' + i.name + ' ' + day(i.date).replace(',', ''));
+        var n = fileName(s.P.name + ' ' + i.name + ' V' + num(i) + ' ' + day(i.date).replace(',', ''));
         return put(s.P.id, n, b).then(function (r) {
           s.keep = k;
           return store(s, function (v) { var x = row(v, k, r, 'Finished', { who: i.who.trim(), date: i.date }); if (noLine && !x.open.length) x.done = true; }).then(function () { give(b, n); });
@@ -119,17 +157,17 @@
     });
   }
   function back(s, k, f) {
-    var i = item(s, k), first = !i.files.length, t = s.tpl[k];
+    var i = item(s, k), first = !i.files.length, t = s.tpl[i.base];
     if (f.size > 25 * 1024 * 1024) { s.bad = true; s.msg = 'Decks can be up to 25 MB.'; paint(s); return; }
     run(s, 'Saving ' + f.name + '…', function () {
       return put(s.P.id, f.name, f).then(function (r) { return store(s, function (v) { row(v, k, r, first ? 'Added' : 'Saved back', first && t && t.version ? { v: Number(t.version) } : {}); }); })
-        .then(function () { return f.name + (first ? ' is on this prospect.' : ' is saved. It is now the current ' + i.name + ' deck.'); });
+        .then(function () { return f.name + (first ? ' is on this prospect.' : ' is saved as ' + i.name + ' V' + num(item(s, k)) + '.'); });
     });
   }
   function addOwn(s, f) {
     var name = s.add.trim(), k = 'x' + Date.now().toString(36);
     run(s, 'Saving ' + f.name + '…', function () {
-      return put(s.P.id, f.name, f).then(function (r) { return store(s, function (v) { v.items.push({ k: k, name: name, sub: 'Added by hand', own: true, v: 0, who: '', date: '', open: [], done: false, shown: false, files: [] }); row(v, k, r, 'Added'); }); })
+      return put(s.P.id, f.name, f).then(function (r) { return store(s, function (v) { v.items.push({ k: k, base: k, name: name, sub: 'Added by hand', own: true, v: 0, who: '', date: '', open: [], done: false, shown: false, files: [] }); row(v, k, r, 'Added'); }); })
         .then(function () { s.add = null; return name + ' is on this prospect.'; });
     });
   }
@@ -138,35 +176,72 @@
     var w = copy(s.work); run(s, 'Saving…', function () { return store(s, function (v) { v.items.forEach(function (i) { var x = w.items.filter(function (y) { return y.k === i.k; })[0]; if (x) { i.who = x.who.trim(); i.date = x.date; } }); w.items.forEach(function (x) { x.who = x.who.trim(); }); s.work = w; }).then(function () { return 'Saved. Finish deck puts them on the cover.'; }); });
   }
 
+  // ── a new template version, for every prospect ───────────
+  // Templates › Decks calls offer(el, key, name, template). All ticked: he unticks the ones he does not want, or says Not now.
+  var O = null;
+  function forget() { Object.keys(S).forEach(function (p) { var s = S[p]; if (!s.base || !dirty(p)) { if (!s.busy) delete S[p]; } else setting('decks').then(function (j) { s.tpl = j.value || {}; }); }); }
+  function each(list, n, fn) { var i = 0; function next() { return i < list.length ? fn(list[i++]).then(next) : null; } var a = []; while (n--) a.push(Promise.resolve().then(next)); return Promise.all(a); }
+  function offer(el, k, name, t, saved) {
+    O = { el: el, k: k, name: name, t: copy(t), list: null, say: '', busy: false, done: false, saved: !!saved }; var o = O; oPaint(); el.scrollIntoView({ block: 'nearest' });
+    send('/vl/prospects').then(function (j) {
+      var l = (j.publishers || []).map(function (P) { return { P: P, on: true, has: '', skip: false, err: '' }; }).sort(function (a, b) { return a.P.name.localeCompare(b.P.name); });
+      return each(l, 5, function (x) { return setting('decks-' + x.P.id).then(function (v) { var n = norm(v.value), h = n.items.filter(function (i) { return i.base === k && i.files.length; }); x.has = h.map(function (i) { return 'V' + num(i); }).join(', '); x.skip = hasVersion(n, k, Number(t.version)); if (x.skip) x.on = false; }); }).then(function () { o.list = l; });
+    }).catch(function (e) { o.say = 'The prospects could not be read. ' + msg(e); o.list = []; })
+      .then(function () { if (O === o) { oPaint(); el.scrollIntoView({ block: 'nearest' }); } });
+  }
+  function oPaint() {
+    var o = O; if (!o || !o.el) return; var v = 'V' + o.t.version + '.0', on = (o.list || []).filter(function (x) { return x.on; }).length;
+    o.el.innerHTML = '<div class="qdk qdk-of" role="region" aria-label="Add to prospects"><h3>' + (o.done ? esc(o.say) : (o.saved ? 'Saved. ' : '') + 'Add ' + esc(o.name) + ' <span class="qdk-v qdk-v' + ((o.t.version - 1) % 6 + 1) + '">' + v + '</span> to your prospects?') + '</h3>' +
+      (o.list === null ? '<div class="qdk-say"><span class="qdk-spin sm"></span>Reading your prospects…</div>' :
+        '<p>Each one gets its own copy, filled in and marked Not ready. The decks they have now stay exactly as they are.</p>' +
+        '<div class="qdk-ol">' + o.list.map(function (x, n) { return '<label class="' + (x.skip ? 'off' : '') + '"><input type="checkbox" data-qdk-of="' + n + '"' + (x.on ? ' checked' : '') + (x.skip || o.busy || o.done ? ' disabled' : '') + '><b>' + esc(x.P.name) + '</b><i' + (x.err ? ' class="bad"' : '') + '>' + esc(x.err || (x.skip ? 'Already has ' + v : x.has ? 'Has ' + x.has : 'No deck yet')) + '</i></label>'; }).join('') + '</div>' +
+        '<div class="qdk-oa">' + (o.done ? '<button type="button" class="qdk-b out" data-qdk-oa="no">Close</button>' : '<button type="button" class="qdk-b" data-qdk-oa="yes"' + (on && !o.busy ? '' : ' disabled') + '>' + (o.busy ? esc(o.say) : 'Add to ' + on + (on === 1 ? ' prospect' : ' prospects')) + '</button><button type="button" class="qdk-l" data-qdk-oa="no"' + (o.busy ? ' disabled' : '') + '>Not now</button>') + (!o.done && !o.busy && o.say ? '<span class="qdk-say bad">' + esc(o.say) + '</span>' : '') + '</div>') + '</div>';
+  }
+  function oRun() {
+    var o = O, go = o.list.filter(function (x) { return x.on; }), n = 0, ok = 0; o.busy = true; o.say = 'Adding 1 of ' + go.length + '…'; oPaint();
+    get(o.t.fid).then(function (bytes) {
+      return each(go, 1, function (x) {
+        n++; o.say = 'Adding ' + n + ' of ' + go.length + '…'; oPaint(); var key = 'decks-' + x.P.id;
+        return build(x.P, o.k, o.name, o.t, bytes).then(function (r) {
+          return setting(key).then(function (now) { var v = norm(now.value); addVersion(v, o.k, r, o.t); return setting(key, v).then(function () { return setting(key); }).then(function (back) {
+            if (JSON.stringify(back.value) !== JSON.stringify(v)) throw new Error('did not read back the same'); if (S[x.P.id] && S[x.P.id].base) absorb(S[x.P.id], back); }); });
+        }).then(function () { ok++; x.skip = true; x.on = false; }, function (e) { x.err = 'Not added: ' + msg(e); });
+      });
+    }).then(function () { o.done = ok === go.length; o.say = ok + ' of ' + go.length + ' added.' + (o.done ? ' Find them on each prospect’s Decks tab.' : ' The rest are still ticked: try again.'); if (o.done) o.say = o.name + ' V' + o.t.version + '.0 is added to ' + ok + (ok === 1 ? ' prospect.' : ' prospects.'); },
+      function (e) { o.say = 'Nothing was added. ' + msg(e); }).then(function () { o.busy = false; oPaint(); });
+  }
+  document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-qdk-oa]'); if (!b || b.disabled || !O) return; e.stopPropagation(); if (b.getAttribute('data-qdk-oa') === 'yes') oRun(); else { O.el.innerHTML = ''; O = null; } }, true);
+  document.addEventListener('change', function (e) { var n = e.target.getAttribute && e.target.getAttribute('data-qdk-of'); if (n === null || n === undefined || !O) return; O.list[n].on = e.target.checked; O.list[n].err = ''; oPaint(); var x = O.el.querySelector('[data-qdk-of="' + n + '"]'); if (x) x.focus(); }, true);
+
   // ── painting ─────────────────────────────────────────────
   function html(P) { var s = S[P.id] || load(P); s.P = P; return '<div id="qdk" class="qdk" data-qdk-p="' + esc(P.id) + '">' + inner(s) + '</div>'; }
   function paint(s) { var e = document.getElementById('qdk'); if (e && e.getAttribute('data-qdk-p') === s.P.id) e.innerHTML = inner(s); }
   function inner(s) {
     if (s.err) return '<div class="ps-unbuilt"><p><b>The decks could not be read.</b> ' + esc(s.err) + '</p><p class="qdk-again"><button type="button" class="qpf-btn" data-qdk="reload">Read again</button></p></div>';
     if (!s.base) return '<div class="qdk-load"><span class="qdk-spin"></span>Reading the decks…</div>';
-    var badge = window.IxInfo && window.IxInfo.badge ? window.IxInfo.badge({ file: 'quill-decks-v1.0.0.js', version: '1.0.0', title: 'Quill · Prospect decks', blurb: 'Every deck for this prospect: made from the templates in Quill, finished with who and when, saved back after editing in PowerPoint.',
-      scenarios: [{ name: 'ix-prospect /vl/settings/decks-…', note: 'the list' }, { name: 'ix-prospect /vl/prospects/publishers/…/files?kind=deck', note: 'the files' }], heading: 'Pathways', companions: 'quill-decks-v1.0.0.css · ix-pptx-v1.0.0 · ix-prospect v1.0.26 · no Make scenario' }) : '';
+    var badge = window.IxInfo && window.IxInfo.badge ? window.IxInfo.badge({ file: 'quill-decks-v1.1.0.js', version: '1.1.0', title: 'Quill · Prospect decks', blurb: 'Every deck for this prospect: made from the templates in Quill, finished with who and when, saved back after editing in PowerPoint.',
+      scenarios: [{ name: 'ix-prospect /vl/settings/decks-…', note: 'the list' }, { name: 'ix-prospect /vl/prospects/publishers/…/files?kind=deck', note: 'the files' }], heading: 'Pathways', companions: 'quill-decks-v1.1.0.css · ix-pptx-v1.0.0 · ix-prospect v1.0.26 · no Make scenario' }) : '';
     var h = '<div class="qdk-say' + (s.bad ? ' bad' : '') + '" role="status">' + (s.busy ? '<span class="qdk-spin sm"></span>' + esc(s.busy) : esc(s.msg)) + '<span class="sp"></span>' + badge + '</div>';
     h += '<datalist id="qdk-people">' + people(s.P).map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>';
-    h += s.work.items.map(function (i, n) { return line(s, i, n + 1); }).join('');
+    h += (function () { var n = 0, last = ''; return s.work.items.map(function (i) { var same = i.base === last; last = i.base; return line(s, i, same ? '' : ++n); }).join(''); })();
     h += '<div class="qdk-add">' + (s.add === null ? '<button type="button" data-qdk="add">+ Add another deck</button>'
       : '<input id="qdk-newname" maxlength="60" placeholder="Name of the deck" aria-label="Name of the new deck" value="' + esc(s.add) + '"><label class="qdk-file' + (s.add.trim() ? '' : ' off') + '">Choose the PowerPoint<input type="file" accept=".pptx" data-qdk-file="+"' + (s.add.trim() ? '' : ' disabled') + '></label><button type="button" class="qdk-l" data-qdk="add-no">Cancel</button>') + '</div>';
     return h + rail(s);
   }
   function people(P) { var p = P.profile || {}, o = []; [p.contactName].concat((p.contacts || []).map(function (c) { return c && c.name; })).forEach(function (n) { n = String(n || '').trim(); if (n && o.indexOf(n) < 0) o.push(n); }); return o; }
   function state(s, i) {                         // -> [class, word, why]
-    var t = s.tpl[i.k];
-    if (!i.files.length) return ['none', W.none, t && t.fid ? (t.state === 'approved' ? 'The template is ready to use' : 'Its template is still a draft') : i.k === 'onboarding' ? 'No template yet' : 'Its template is not in Quill yet'];
+    var t = s.tpl[i.base];
+    if (!i.files.length) return ['none', W.none, t && t.fid ? (t.state === 'approved' ? 'The template is ready to use' : 'Its template is still a draft') : i.base === 'onboarding' ? 'No template yet' : 'Its template is not in Quill yet'];
     if (i.shown) return ['shown', W.shown, 'Locked · ' + day(i.date || i.files[0].at)];
     var need = (i.who.trim() ? 0 : 1) + (i.date ? 0 : 1);
     if (need) return ['bad', W.no, need === 2 ? '2 answers needed' : i.date ? 'Who are you presenting to?' : 'Presentation date needed'];
     if (diff(s, i.k, 'who') || diff(s, i.k, 'date')) return ['bad', W.no, 'Finish deck to use these answers'];
     if (i.open.length) return ['bad', W.no, 'Still to fill in: ' + i.open[0] + (i.open.length > 1 ? ' and ' + (i.open.length - 1) + ' more' : '')];
     if (!i.done || (i.cover && i.cover !== PRE + i.who + ' · ' + day(i.date, true))) return ['bad', W.no, 'Finish deck to put them on the cover'];
-    return ['ok', W.yes, i.k === 'proposal' ? 'Check the prices first' : 'For ' + i.who];
+    return ['ok', W.yes, i.base === 'proposal' ? 'Check the prices first' : 'For ' + i.who];
   }
   function line(s, i, n) {
-    var st = state(s, i), t = s.tpl[i.k], has = i.files.length, k = esc(i.k), off = s.busy ? ' disabled' : '';
+    var st = state(s, i), t = s.tpl[i.base], has = i.files.length, k = esc(i.k), off = s.busy ? ' disabled' : '';
     var file = function (l, cls) { return '<label class="' + cls + (s.busy ? ' off' : '') + '">' + l + '<input type="file" accept=".pptx" data-qdk-file="' + k + '" aria-label="' + esc(l + ': ' + i.name) + '"' + off + '></label>'; };
     var act;
     if (!has) act = '<button type="button" class="qdk-b out" data-qdk="make" data-k="' + k + '"' + (t && t.fid ? off : ' disabled') + '>Make deck</button><div class="qdk-ls">' + file('Add a file I have', 'qdk-l') + '</div>';
@@ -177,8 +252,8 @@
     if (s.sure === i.k) act = '<div class="qdk-sure">' + (i.shown ? '' : 'Lock it as presented?') + '<button type="button" class="qdk-b" data-qdk="shown-yes" data-k="' + k + '">Yes, lock it</button><button type="button" class="qdk-l" data-qdk="shown-no">Cancel</button></div>';
     var q = function (l, f, inp) { return has ? '<div class="qdk-q"><span>' + l + '</span><div class="qdk-bx' + (diff(s, i.k, f) ? ' set' : !i[f] ? ' need' : '') + '">' + inp + '</div>' + (diff(s, i.k, f) ? '<button type="button" class="qdk-x" data-qdk="undo" data-k="' + k + '" data-w="' + f + '">Cancel</button>' : '') + '</div>' : '<div></div>'; };
     var lock = i.shown || s.busy ? ' disabled' : '';
-    var old = i.files.length > 1 ? '<details class="qdk-old"><summary>Earlier copies (' + (i.files.length - 1) + ')</summary>' + i.files.slice(1).map(function (f, x) { return '<div><button type="button" class="qdk-l" data-qdk="open" data-f="' + (x + 1) + '" data-k="' + k + '">' + esc(f.name) + '</button> ' + esc(f.what + ' · ' + day(f.at) + (f.shown ? ' · Presented' : '')) + '</div>'; }).join('') + '</details>' : '';
-    return '<div class="qdk-r" data-row="' + k + '"><div class="qdk-g"><div class="qdk-no">' + n + '</div><div class="qdk-nm"><b>' + esc(i.name) + '</b>' + pill(i.v) + '<i>' + esc(has ? i.files[0].what + ' · ' + day(i.files[0].at) : i.sub) + '</i></div>' +
+    var old = i.files.length > 1 ? '<details class="qdk-old"><summary>Earlier copies (' + (i.files.length - 1) + ')</summary>' + i.files.slice(1).map(function (f, x) { return '<div><button type="button" class="qdk-l" data-qdk="open" data-f="' + (x + 1) + '" data-k="' + k + '">V' + num(i, f.m) + '</button> ' + esc(f.what + ' · ' + day(f.at) + (f.shown ? ' · Presented' : '')) + '</div>'; }).join('') + '</details>' : '';
+    return '<div class="qdk-r" data-row="' + k + '"><div class="qdk-g"><div class="qdk-no">' + n + '</div><div class="qdk-nm"><b>' + esc(i.name) + '</b>' + (has ? pill(i) : '') + '<i>' + esc(has ? i.files[0].what + ' · ' + day(i.files[0].at) : i.sub) + '</i>' + (has && n !== '' && t && t.fid && !hasVersion(s.work, i.base, Number(t.version)) && Number(t.version) > i.v ? '<button type="button" class="qdk-l" data-qdk="make" data-k="' + k + '"' + off + '>Add V' + esc(t.version) + '.0 beside it</button>' : '') + '</div>' +
       '<div class="qdk-fl ' + st[0] + '"><b>' + st[1] + '</b><i title="' + esc(st[2]) + '">' + esc(st[2]) + '</i></div>' +
       q('Presenting to', 'who', '<input list="qdk-people" maxlength="60" data-qdk-in="who" data-k="' + k + '" placeholder="Choose or type" aria-label="Presenting to, ' + esc(i.name) + '" value="' + esc(i.who) + '"' + lock + '>') +
       q('Presentation date', 'date', '<input type="date" data-qdk-in="date" data-k="' + k + '" aria-label="Presentation date, ' + esc(i.name) + '" value="' + esc(i.date) + '"' + lock + '>') +
@@ -198,7 +273,7 @@
     if (s.busy) return;
     if (a === 'make') make(s, k);
     else if (a === 'finish') finish(s, k);
-    else if (a === 'open') run(s, 'Opening…', function () { var f = i.files[Number(b.getAttribute('data-f'))]; return down(f.fid, f.name).then(function () { return f.name + ' is in your downloads. Edit it, then Save back here.'; }); });
+    else if (a === 'open') run(s, 'Opening…', function () { var f = i.files[Number(b.getAttribute('data-f'))], nm = dlName(s.P, i, f); return down(f.fid, nm).then(function () { return nm + ' is in your downloads. Edit it, then Save back here.'; }); });
     else if (a === 'save') saveAnswers(s);
     else {
       if (a === 'cancel') { s.work = copy(s.base); s.msg = ''; }
@@ -208,7 +283,7 @@
       else if (a === 'shown') s.sure = k;
       else if (a === 'shown-no') s.sure = '';
       else if (a === 'shown-yes') return change(s, k, 'Locking…', function (v, x) { x.shown = true; x.files[0].shown = true; }, i.name + ' is locked as presented.');
-      else if (a === 'again') { s.keep = k; return change(s, k, 'Making a new copy…', function (v, x) { x.files.unshift({ fid: x.files[0].fid, name: x.files[0].name, at: new Date().toISOString(), what: 'New copy', shown: false }); x.shown = false; x.done = false; x.date = ''; }, 'A new copy of ' + i.name + ' is ready to edit. The presented one is kept.'); }
+      else if (a === 'again') { s.keep = k; return change(s, k, 'Making a new copy…', function (v, x) { x.files.unshift({ fid: x.files[0].fid, name: x.files[0].name, at: new Date().toISOString(), what: 'New copy', shown: false, m: x.files[0].m }); x.shown = false; x.done = false; x.date = ''; }, 'A new copy of ' + i.name + ' is ready to edit. The presented one is kept.'); }
       paint(s);
     }
   }, true);
@@ -223,7 +298,7 @@
     var t = e.target, k = t.getAttribute && t.getAttribute('data-qdk-file'), s = k && here(t); if (!s || !t.files.length) return;
     var f = t.files[0]; t.value = ''; if (k === '+') addOwn(s, f); else back(s, k, f);
   }, true);
-  window.addEventListener('beforeunload', function (e) { if (Object.keys(S).some(function (p) { return dirty(p) || S[p].busy; })) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', function (e) { if (Object.keys(S).some(function (p) { return dirty(p) || S[p].busy; }) || (O && O.busy)) { e.preventDefault(); e.returnValue = ''; } });
 
-  window.QuillDecks = { html: html, dirty: dirty, put: put, get: get, down: down, fileName: fileName, forget: function () { S = {}; }, VERSION: '1.0.0' };
+  window.QuillDecks = { html: html, dirty: dirty, put: put, get: get, down: down, fileName: fileName, forget: forget, offer: offer, look: look, VERSION: '1.1.0' };
 })();

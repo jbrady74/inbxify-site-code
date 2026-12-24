@@ -1,5 +1,6 @@
-/* quill-templates-v1.0.4.css
-   INBXIFY — Quill · Templates tab (Decks, Assumptions). Companion to quill-templates-v1.0.4.js.
+/* quill-templates-v1.0.5.css
+   INBXIFY — Quill · Templates tab (Decks, Assumptions). Companion to quill-templates-v1.0.5.js.
+   v1.0.5 (24 Dec 2026): Add to prospects.
    v1.0.4 (23 Dec 2026): Save new version, and the earlier versions' pills.
    v1.0.3 (23 Dec 2026): the closed sub-tab is --ix-text-mid (it measured 3.4:1; the Checks ask for 4.5:1). v1.0.2 was never merged.
    v1.0.2 (23 Dec 2026): the Decks sub-tab, four equal cards with the same lines at the same heights.
@@ -104,3 +105,5 @@
 .qtp .qtp-upm .qtp-bar{display:block;width:100%;margin:0 0 var(--ix-sp-8)}
 .qtp .qtp-past{display:flex;align-items:center;gap:var(--ix-sp-8);height:24px;font:var(--ix-fs-13)/22px var(--ix-font-body);color:var(--ix-text-mid);overflow:hidden}
 .qtp .qtp-past .qtp-v{border:0;cursor:pointer}
+.qtp button.qtp-ab{all:unset;font:var(--ix-fs-14)/20px var(--ix-font-body);color:var(--ix-text-dark);text-decoration:underline;white-space:nowrap;cursor:pointer}
+.qtp button.qtp-ab:focus-visible{outline:2px solid var(--ix-text-dark);outline-offset:2px}
