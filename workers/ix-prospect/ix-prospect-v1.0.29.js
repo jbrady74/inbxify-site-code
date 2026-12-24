@@ -1,4 +1,8 @@
-// ix-prospect-v1.0.28.js
+// ix-prospect-v1.0.29.js
+// v1.0.29 (24 Dec 2026): A PUBLISHER'S PDF OF ANY REAL SIZE (🪶 QUILL - Prospect Issue Review S1, Print revenue). No schema change.
+//   · GET /vl/fetch-pdf?url=   the PDF itself, streamed, up to 95 MB. http(s) only, no private addresses, 30 s to answer.
+//     /vl/fetch-file (8 MB, base64) stays for the media kits.
+//   · A prospect's details may be up to 200 kB (was 40): the rate card and the joined advertisers are kept with them.
 // v1.0.28 (24 Dec 2026): EACH ISSUE KEEPS ITS PDF (🪶 QUILL - Prospect Issue Review S1). Jeff, 24 Dec: "we should see the pdf viewer
 //   without having to press another button". No schema change; uses the FILES R2 bucket (v1.0.24).
 //   · POST /vl/prospects/publishers/<id>/reads/<rid>/pdf   raw body = the PDF, up to 95 MB, streamed to R2 -> { pdf: true }
@@ -284,7 +288,7 @@
 //   HARDCODING (provisional): HC-P-QPR1-1 the allowed origin default; HC-P-QPR1-2 the 25% pre-hygiene cut default;
 //   HC-P-QPR1-3 the 2,000-rows-per-call and 20-rows-per-statement limits (D1's 100 bound values per statement).
 
-const VERSION = '1.0.28';
+const VERSION = '1.0.29';
 const MAX_ROWS_PER_CALL = 2000;   // HC-P-QPR1-3
 const ROWS_PER_STMT = 20;         // HC-P-QPR1-3 (4 values a row; D1 allows 100 per statement)
 
@@ -348,6 +352,7 @@ export default {
       if (p[1] === 'cms' && p[2] === 'publisher' && M === 'POST') return out(await cmsPublisher(db, env, cfg, await body(request), who));   // v1.0.21
       if (p[1] === 'fetch-page' && M === 'POST') return out(await fetchPage(await body(request)));   // v1.0.13
       if (p[1] === 'fetch-file' && M === 'POST') return out(await fetchFile(await body(request)));   // v1.0.17
+      if (p[1] === 'fetch-pdf' && M === 'GET') { const f = await fetchPdf(url.searchParams.get('url')); return new Response(f, { headers: Object.assign({ 'Content-Type': 'application/pdf', 'Cache-Control': 'private, no-store' }, cors) }); }   // v1.0.29
       if (p[1] === 'groups') {
         if (p.length === 2 && M === 'GET') return out(await groups(db));
         if (p.length === 2 && M === 'POST') return out(await createGroup(db, await body(request), who, cfg));
@@ -657,7 +662,7 @@ async function prospects(db, M, p, request, who, env, cfg) {
       if (!(await db.prepare('SELECT id FROM prospect_publishers WHERE id = ?').bind(id).first())) throw httpErr(404, 'That prospect is not there.');
       if (b.profile === null) { await db.prepare('DELETE FROM prospect_profiles WHERE publisher_id = ?').bind(id).run(); return { ok: true, profile: null }; }
       if (!b.profile || typeof b.profile !== 'object' || Array.isArray(b.profile)) throw httpErr(400, 'Send the details as an object.');
-      const js = JSON.stringify(b.profile); if (js.length > 40000) throw httpErr(400, 'The details are too long (over 40 kB).');
+      const js = JSON.stringify(b.profile); if (js.length > 200000) throw httpErr(400, 'The details are too long (over 200 kB).');   // v1.0.29: was 40 kB; the rate card and joined advertisers live here
       await db.prepare('INSERT INTO prospect_profiles (publisher_id, data, updated_at, updated_by) VALUES (?, ?, ?, ?) ON CONFLICT(publisher_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at, updated_by = excluded.updated_by').bind(id, js, now, who).run();
       return { ok: true, profile: b.profile, profileAt: now };
     }
@@ -1132,6 +1137,19 @@ function config(env) {
 }
 
 // v1.0.13: read a public web page for Quill's coverage import. Nothing is stored.
+async function fetchPdf(address) {                                                                    // v1.0.29
+  let u; try { u = new URL(str(address, 2000)); } catch (e) { throw httpErr(400, 'That is not a web address.'); }
+  const h = u.hostname.toLowerCase();
+  if (!/^https?:$/.test(u.protocol) || h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal') || /^(10|127|0)\./.test(h) || /^192\.168\./.test(h) ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(h) || /^169\.254\./.test(h) || h.includes(':')) throw httpErr(400, 'That address cannot be read.');
+  const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 30000);
+  let res; try { res = await fetch(u.toString(), { redirect: 'follow', signal: ac.signal, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; inbxify-quill/1.0)', Accept: 'application/pdf,*/*;q=0.5' } }); }
+  catch (e) { throw httpErr(502, 'The file did not come (' + (e.name === 'AbortError' ? 'over 30 seconds' : e.message) + ').'); } finally { clearTimeout(tm); }
+  if (!res.ok) throw httpErr(502, 'The file answered HTTP ' + res.status + '.');
+  if (/text\/html/i.test(res.headers.get('Content-Type') || '')) throw httpErr(415, 'That is a web page, not a PDF.');
+  if (Number(res.headers.get('Content-Length')) > PDF_MAX) throw httpErr(413, 'The file is larger than 95 MB.');
+  return res.body;
+}
 async function fetchFile(b) {                                                                          // v1.0.17
   let u; try { u = new URL(str(b && b.url, 2000)); } catch (e) { throw httpErr(400, 'That is not a web address.'); }
   if (!/^https?:$/.test(u.protocol)) throw httpErr(400, 'Only http and https addresses can be read.');

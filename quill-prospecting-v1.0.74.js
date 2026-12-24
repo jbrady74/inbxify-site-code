@@ -1,4 +1,13 @@
-// quill-prospecting-v1.0.73.js
+// quill-prospecting-v1.0.74.js
+// v1.0.74 (24 Dec 2026, written by 🪶 QUILL - Prospect Issue Review S1): PRINT REVENUE. Jeff, 24 Dec (voice): "the whole point of doing the
+//   12-month look back is to get an accurate sense of revenue… across all 30, because they get discounts as they go."
+//   · A Print revenue tab after Content. Everything on it is quill-print-revenue-v1.0.0.js; here are the hooks: the tab, its unsaved
+//     dot, and what it borrows (QuillRevenue.host).
+//   · readIssue: one way to read an issue's PDF, used by Add an issue and by the run over every title. With a rate card saved, a
+//     read's ads are measured as it goes, so it is saved with the card's sizes.
+//   · PDFs over 8 MB: a PDF comes through ix-prospect v1.0.29's /vl/fetch-pdf (up to 95 MB), or the older route without it.
+//   · Fill from website no longer drops the articles per send, the rate card or the joined advertisers from the prospect.
+//   · Assumptions: Issues read at once; Model that measures ads.
 // v1.0.73 (24 Dec 2026, written by 🪶 QUILL - Prospect Issue Review S1): QUILL GETS THE MISSING PDFs ITSELF. Jeff, 24 Dec (voice): "So you
 //   need me to go get the 12 Warren PDFs. That was the whole point of you getting them." When the Content tab opens and issues
 //   have no PDF, Quill looks for each by the file name it was read from: first in the prospect's back-issue links, then on the
@@ -677,7 +686,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.73.js', VERSION = '1.0.73';
+  var FILE = 'quill-prospecting-v1.0.74.js', VERSION = '1.0.74';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -839,7 +848,7 @@
         { name: 'ix-prospect POST /vl/lists …/rows …/done', note: 'upload: the list, its rows 2,000 at a time, then the totals' },
         { name: 'ix-members /whoami', note: 'ix-prospect checks the login is staff' } ],
       heading: 'Pathways',
-      companions: 'quill-prospecting-v1.0.72.css · quill-issue-review v1.1.1 · quill-sales v1.0.1 · quill-decks v1.1.3 · ix-prospect v1.0.28 · ix-print-parse v1.2.6 · quill-home v2.0.6 · quill-performance-v1.2.8.css (tabs, table) · ix-save-rail v1.0.3 · ps-shell-v1.0.3.css · ix-info v1.0.2'
+      companions: 'quill-prospecting-v1.0.72.css · quill-issue-review v1.1.3 · quill-print-revenue v1.0.0 · quill-sales v1.0.1 · quill-decks v1.1.3 · ix-prospect v1.0.29 · ix-print-parse v1.2.6 · quill-home v2.0.6 · quill-performance-v1.2.8.css (tabs, table) · ix-save-rail v1.0.3 · ps-shell-v1.0.3.css · ix-info v1.0.2'
     });
   }
 
@@ -1375,6 +1384,8 @@
     { k: 'articlesPerNewsletter', label: 'Articles per weekly newsletter', kind: 'num', unit: 'articles', def: 6, used: 'Issue history, PDF analysis (next)', why: 'Feature articles one weekly newsletter needs; with the period it tells how much an issue must supply.' },
     { k: 'printParseUrl', label: 'Page reader address', kind: 'text', def: '', used: 'Content (count from PDF or capture)', why: 'The ix-print-parse Worker the Allocator uses. Only needed when the page does not already set printParseWorker.' },
     { k: 'readMaxPages', label: 'Most pages read per issue', kind: 'num', unit: 'pages', def: 160, used: 'Content (count from PDF)', why: 'A guard against reading the wrong file.' },
+    { k: 'issuesAtOnce', label: 'Issues read at once', kind: 'num', unit: 'issues', def: 2, used: 'Print revenue', why: 'How many issues the run over every title reads side by side (1 to 4). More is faster, until the AI service pushes back.' },
+    { k: 'measureModel', label: 'Model that measures ads', kind: 'text', def: 'claude-sonnet-5-5', used: 'Print revenue, Content', why: 'Finds each ad’s edges on its page and copies the rate sheet. The same model the Allocator’s ad boxes use.' },
     { k: 'combinedIssues', label: 'Combined issues', kind: 'text', def: 'A combined issue (e.g. Summer, Dec/Jan) covers every month it names; its period runs until the next issue comes out.', used: 'Issue history', why: 'How a skipped or doubled month is read.' },
     { k: 'planningNumber', label: 'Planning number', kind: 'text', def: 'Post-hygiene is the planning number; pre-hygiene is shown beside it in grey.', used: 'Footprint, Print titles, Scenarios', why: 'Every total is on post-hygiene.' },
     { k: 'titleFiller', label: 'Words ignored when matching title names', kind: 'list', def: ['the', 'a', 'an', 'magazine', 'magazines', 'mag', 'inside', 'of', 'and', 'news', 'newsletter', 'edition', 'monthly'], used: 'Fill from website, Import, Media kits, Issue history', why: '“Suburban Essex” matches “Suburban Essex Magazine”.' },
@@ -1680,7 +1691,7 @@
       if (cov) { S.mine = null; S.covMine = 'Matching towns…'; paintView(); return covFromSite(P, pf); }   // v1.0.55
       pf.backIssues = (pf.backIssues || []).filter(function (b) { return b && /^https?:/i.test(b.url || ''); }).slice(0, 80);
       pf.source = { url: start, pages: S.mine.pages, at: new Date().toISOString() };
-      if (P.profile) ['driveFolder', 'intel', 'titleIntel', 'kits', 'issues', 'pubAt', 'pubFrom'].forEach(function (k) { if (P.profile[k]) pf[k] = P.profile[k]; });   // v1.0.38: keep what was added by hand
+      if (P.profile) ['driveFolder', 'intel', 'titleIntel', 'kits', 'issues', 'pubAt', 'pubFrom', 'cadence', 'rateCard', 'adJoins'].forEach(function (k) { if (P.profile[k]) pf[k] = P.profile[k]; });   // v1.0.38: keep what was added by hand
       var so = pf.social || {};                                                                     // v1.0.43: what the site says about the business goes through the merge
       pf.observed = { pub: { name: pf.name, contactName: pf.contactName, phone: pf.phone, email: (pf.emails || [])[0], website: P.website, scheduler: pf.scheduler, logo: pf.logo,
         instagram: so.instagram, facebook: so.facebook, linkedin: so.linkedin, x: so.x, youtube: so.youtube, tiktok: so.tiktok }, address: pf.address, contacts: pf.contacts };
@@ -1767,8 +1778,14 @@
   function artOf(r) { return r.counts && r.counts.articles != null && typeof r.counts.articles !== 'object' ? String(r.counts.articles) : ''; }
   function confirmed(r) { return !!r.confirmedAt; }                                                   // v1.0.71 (PR-6)
   function reviewHost() {                                                                            // what quill-issue-review borrows from here
-    window.QuillIssueReview.host({ call: call, note: note, paint: paintView, pdfjs: loadPdfJs, sizes: AD_SIZES, month: ymLabel,
+    window.QuillIssueReview.host({ call: call, note: note, paint: paintView, pdfjs: loadPdfJs, sizes: AD_SIZES, sizesOf: window.QuillRevenue ? window.QuillRevenue.sizesOf : null, month: ymLabel,
       title: function (P, id) { var T = P.titles.filter(function (x) { return x.id === id; })[0]; return T ? T.name : '?'; }, saved: putRead, pdfGet: pdfGet, pdfPut: pdfPut, pdfComing: function (rid) { return !!(S.pdfUp && S.pdfUp.wait && S.pdfUp.wait[rid]); } });
+  }
+  function revenueHost() {                                                                           // v1.0.74: what quill-print-revenue borrows from here
+    if (!window.QuillRevenue) return; reviewHost();
+    window.QuillRevenue.host({ call: call, note: note, paint: paintView, A: A, month: ymLabel, addMonth: ymAdd, pdfjs: loadPdfJs, pdfGet: pdfGet, pdfFrom: pdfFetch, readsOf: readsOf, saved: putRead, titleWords: titleWords, hostOf: hostOf,
+      current: function () { return S.pTab === 'rev' ? pubById(S.openPub) : null; }, shown: function (P) { return S.sub === 'prospects' && S.openPub === P.id && S.pTab === 'rev' && !!$('qrv'); },
+      readIssue: function (P, T, month, file, say) { return readIssue(P, T, { month: month, covers: [month], pdf: file, name: file.name, imgs: [], step: say }); } });
   }
   function putRead(P, read) { var L = (S.reads && S.reads[P.id]) || []; S.reads[P.id] = L.map(function (r) { return r.id === read.id ? Object.assign({}, read, { items: undefined, pieces: undefined, pdf: r.pdf || read.pdf }) : r; }); }
   // v1.0.72: an issue's PDF, kept in ix-prospect
@@ -1815,8 +1832,11 @@
     };
     return step();
   }
-  function pdfFetch(u, name) {
-    return call('/vl/fetch-file', { url: u }).then(function (j) { var b = atob(j.base64), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return new File([a], name, { type: 'application/pdf' }); });
+  function pdfFetch(u, name) {                                                                       // v1.0.74: streamed, up to 95 MB; the older route when the Worker has no /vl/fetch-pdf
+    return pdfCall('/vl/fetch-pdf?url=' + encodeURIComponent(u)).then(function (r) { return r.arrayBuffer(); }, function (e) {
+      if (!/needs v1/.test((e && e.message) || '')) throw e;
+      return call('/vl/fetch-file', { url: u }).then(function (j) { var b = atob(j.base64), a = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a.buffer; });
+    }).then(function (buf) { var h = new Uint8Array(buf, 0, Math.min(4, buf.byteLength)); if (String.fromCharCode.apply(null, h) !== '%PDF') throw new Error('the website did not send a PDF'); return new File([buf], name, { type: 'application/pdf' }); });
   }
   function pdfAuto(P) {
     S.pdfTried = S.pdfTried || {}; if (S.pdfTried[P.id] || S.pdfUp) return;
@@ -1937,14 +1957,14 @@
       var n = Math.min(doc.numPages, +A('readMaxPages') || 160), out = [], i = 0;
       var next = function () { if (i >= n) return Promise.resolve(out); i++; onStep(i, n);
         return doc.getPage(i).then(function (pg) { var vp0 = pg.getViewport({ scale: 1 }), sc = Math.min(2, 1400 / vp0.width), vp = pg.getViewport({ scale: sc }), c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
-          return pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise.then(function () { out.push({ mime: 'image/jpeg', base64: c.toDataURL('image/jpeg', 0.78).split(',')[1] }); return next(); }); }); };
+          return pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise.then(function () { out.push({ pt: [vp0.width, vp0.height], mime: 'image/jpeg', base64: c.toDataURL('image/jpeg', 0.78).split(',')[1] }); return next(); }); }); };
       return next();
     });
   }
   function readItem(pg) {                                                                            // what is kept of a page; v1.0.71: also its printed number and where its articles jump
     var R = pg.read || {};
     return { page: pg.page, pr: R.printedPageNumber || undefined, kind: R.pageKind, agents: pg.agents || [], blocks: (R.blocks || []).map(function (b) { return { kind: b.kind, title: b.title, advertiser: b.advertiser, adSize: b.adSize, house: b.house, itemCount: b.itemCount,
-      textAdCount: b.textAdCount, textAdCategory: b.textAdCategory, containsAds: b.containsAds, announcesEvent: b.announcesEvent, cont: b.continuesOnNextPage || undefined, on: b.continuedOn || undefined, from: b.continuedFrom || undefined, jt: b.jumpTitle || undefined }; }) };
+      textAdCount: b.textAdCount, textAdCategory: b.textAdCategory, containsAds: b.containsAds, announcesEvent: b.announcesEvent, m: b.m || undefined, q: b.q || undefined, cont: b.continuesOnNextPage || undefined, on: b.continuedOn || undefined, from: b.continuedFrom || undefined, jt: b.jumpTitle || undefined }; }) };
   }
   function fromAds(pages) {                                                                          // an ad that shows homes names its agent when the page's agents could not be read
     var o = []; pages.forEach(function (pg) { if (pg.agents) return; ((pg.read && pg.read.blocks) || []).forEach(function (b) { if (b.kind === 'ad' && !b.house && b.showsListings && b.advertiser) o.push(b.advertiser); }); }); return o;
@@ -1954,37 +1974,41 @@
     var T = P.titles.filter(function (x) { return x.id === J.tid; })[0], counting = !!(J.pdf || J.imgs.length);
     var here = (readsOf(P) || []).filter(function (r) { return r.titleId === J.tid && r.month === J.month; })[0];   // v1.0.71: ask before a read is replaced
     if (here && J.over !== J.tid + J.month) { J.over = J.tid + J.month; paintView(); return; }
+    var covers = [J.month]; if (/^\d{4}-\d{2}$/.test(J.thru) && J.thru > J.month) { var m = J.month; while (m < J.thru && covers.length < 12) { m = ymAdd(m, 1); covers.push(m); } }
     readStop();
     J.busy = true; J.done = 0; J.step = counting ? 'Opening the PDF…' : 'Saving…'; paintView();
-    (J.pdf ? pdfPages(J.pdf, function (i, n) { J.step = 'Turning page ' + i + ' of ' + n + ' into a picture…'; J.done = i / n * 0.2; paintView(); }) : Promise.resolve([])).then(function (fromPdf) {
-      var imgs = fromPdf.concat(J.imgs), base = parserBase(), out = [], i = 0, done = 0;                // v1.0.48: the Allocator's reader
-      if (!base) throw new Error('the page reader address is not set (QUILL_CONFIG.printParseWorker, or the Assumption "Page reader address")');
+    readIssue(P, T, { month: J.month, covers: covers, pdf: J.pdf, name: J.pdfName, imgs: J.imgs.slice(), art: J.art, replace: !!here, step: function (t, f) { J.step = t.charAt(0).toUpperCase() + t.slice(1) + '…'; if (f != null) J.done = f; paintView(); } }).then(function (o) {
+      var c = o.read.counts; cadWork(P).pick = o.read.id; S.rd = null;
+      if (counting) window.QuillIssueReview.open(P, o.read, { pdf: J.pdf, imgs: J.imgs.slice() });    // v1.0.71: straight into the review, with its pictures
+      note(counting ? 'Read ' + o.n + ' pages: ' + sumO(c.ads) + ' ads, ' + sumO(c.textAds) + ' text ads, ' + c.re.listings + ' real estate listings, ' + c.events + ' events. Check the pages, then confirm the issue.' + (o.why ? ' Its PDF was not kept: ' + esc(o.why) + '.' : '') : 'Issue added.', !!o.why);
+    }).catch(function (e) { J.busy = false; note('Could not add the issue: ' + esc((e && e.message) || e) + '.', true); }).then(function () { paintView(); });
+  }
+  function readIssue(P, T, o) {                                                                      // v1.0.74: o = { month, covers, pdf, name, imgs, art, replace, step } -> { read, n, why }
+    var counting = !!(o.pdf || o.imgs.length), step = o.step || function () {}, QR = window.QuillRevenue;
+    return (o.pdf ? pdfPages(o.pdf, function (i, n) { step('turning page ' + i + ' of ' + n + ' into a picture', i / n * 0.2); }) : Promise.resolve([])).then(function (fromPdf) {
+      var imgs = fromPdf.concat(o.imgs), base = parserBase(), out = [], i = 0, done = 0, priced = !!QR && !!QR.sizesOf(P);   // v1.0.48: the Allocator's reader
+      if (counting && !base) throw new Error('the page reader address is not set (QUILL_CONFIG.printParseWorker, or the Assumption "Page reader address")');
       var one = function (k) { var im = imgs[k], pg = { page: k + 1 };
         return parserCall(base, '/read-page', { pdfPage: k + 1, image: im.base64, mediaType: im.mime, titleName: T ? T.name : '' }).then(function (j) {
-          pg.read = j.read || j; var bl = (pg.read.blocks || []);
-          if (!bl.some(function (x) { return x.kind === 're-listings' || x.showsListings; })) return;
-          return parserCall(base, '/extract', { kind: 're-page', pdfPage: k + 1, image: im.base64, mediaType: im.mime, titleName: T ? T.name : '', issueName: J.month, issueYear: +J.month.slice(0, 4), phases: [] })
-            .then(function (x) { pg.agents = (x.items || []).map(function (it) { return it.agentName || it.brokerage; }).filter(Boolean); }, function () { pg.agents = null; });
-        }).then(function () { out[k] = pg; done++; J.step = 'Reading page ' + done + ' of ' + imgs.length + '…'; J.done = 0.2 + 0.8 * done / imgs.length; paintView(); });
+          pg.read = j.read || j; var bl = (pg.read.blocks || []), more = [];
+          if (priced) more.push(QR.measureRead(P, bl, im.base64, im.pt, k + 1, imgs.length));
+          if (bl.some(function (x) { return x.kind === 're-listings' || x.showsListings; })) more.push(parserCall(base, '/extract', { kind: 're-page', pdfPage: k + 1, image: im.base64, mediaType: im.mime, titleName: T ? T.name : '', issueName: o.month, issueYear: +o.month.slice(0, 4), phases: [] })
+            .then(function (x) { pg.agents = (x.items || []).map(function (it) { return it.agentName || it.brokerage; }).filter(Boolean); }, function () { pg.agents = null; }));
+          return Promise.all(more);
+        }).then(function () { out[k] = pg; if (k < fromPdf.length) im.base64 = ''; done++; step('reading page ' + done + ' of ' + imgs.length, 0.2 + 0.8 * done / imgs.length); });
       };
       var lane = function () { if (i >= imgs.length) return Promise.resolve(); var k = i++; return one(k).then(lane); };
-      var batch = function () { return Promise.all([lane(), lane(), lane()]); };
-      return batch().then(function () { return { pages: out, n: imgs.length }; });
+      return Promise.all([lane(), lane(), lane()]).then(function () { return { pages: out, n: imgs.length }; });
     }).then(function (res) {
-      var QI = window.QuillIssueReview, items = res.pages.map(readItem), typed = {}, covers = [J.month]; if (J.art !== '') typed.articles = +J.art;
+      var QI = window.QuillIssueReview, items = res.pages.map(readItem), typed = {}; if (o.art != null && o.art !== '') typed.articles = +o.art;
       var c = QI.counts(counting ? QI.fromRead(items, { agentList: fromAds(res.pages) }) : [], typed); if (counting) c.reader = 'ix-print-parse (the Allocator page reader)';
-      if (/^\d{4}-\d{2}$/.test(J.thru) && J.thru > J.month) { var m = J.month; while (m < J.thru && covers.length < 12) { m = ymAdd(m, 1); covers.push(m); } }
-      J.step = 'Saving…'; J.done = 1; paintView();
-      return call('/vl/prospects/publishers/' + P.id + '/reads', { read: { titleId: J.tid, month: J.month, covers: covers, label: '', pages: res.n, source: J.pdf ? 'PDF ' + J.pdfName + (J.imgs.length ? ' + capture' : '') : J.imgs.length ? 'capture' : 'typed', counts: c, items: items }, replace: !!here }).then(function (j) {
-        S.reads[P.id] = (S.reads[P.id] || []).filter(function (r) { return !(r.titleId === J.tid && r.month === J.month); }); S.reads[P.id].push(j.read);
-        if (J.pdf) { J.step = 'Keeping the PDF…'; paintView(); }
-        return (J.pdf ? pdfPut(P, j.read, J.pdf).catch(function (e) { return (e && e.message) || String(e); }) : Promise.resolve()).then(function (why) {
-        cadWork(P).pick = j.read.id; S.rd = null;
-        if (counting) QI.open(P, j.read, { pdf: J.pdf, imgs: J.imgs.slice() });                       // v1.0.71: straight into the review, with its pictures
-        note(counting ? 'Read ' + res.n + ' pages: ' + sumO(c.ads) + ' ads, ' + sumO(c.textAds) + ' text ads, ' + c.re.listings + ' real estate listings, ' + c.events + ' events. Check the pages, then confirm the issue.' + (why ? ' Its PDF was not kept: ' + esc(why) + '.' : '') : 'Issue added.', !!why);
-        });
+      step('saving', 1);
+      return call('/vl/prospects/publishers/' + P.id + '/reads', { read: { titleId: T.id, month: o.month, covers: o.covers, label: '', pages: res.n, source: o.pdf ? 'PDF ' + o.name + (o.imgs.length ? ' + capture' : '') : o.imgs.length ? 'capture' : 'typed', counts: c, items: items }, replace: !!o.replace }).then(function (j) {
+        S.reads[P.id] = (S.reads[P.id] || []).filter(function (r) { return !(r.titleId === T.id && r.month === o.month); }); S.reads[P.id].push(j.read);
+        if (o.pdf) step('keeping the PDF');
+        return (o.pdf ? pdfPut(P, j.read, o.pdf).then(function () { return ''; }, function (e) { return (e && e.message) || String(e); }) : Promise.resolve('')).then(function (why) { return { read: j.read, n: res.n, why: why }; });
       });
-    }).catch(function (e) { J.busy = false; note('Could not add the issue: ' + esc((e && e.message) || e) + '.', true); }).then(function () { paintView(); });
+    });
   }
   function readCap() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) { note('This browser cannot share a tab. Use Chrome.', true); return; }
@@ -2166,13 +2190,14 @@
     var gopts = '<option value="">' + (sel ? 'No footprint' : 'Choose a group') + '</option>' + S.groups.map(function (g) { return '<option value="' + esc(g.id) + '"' + (g.id === sel ? ' selected' : '') + '>' + esc(g.name) + ' · ' + fmt(g.actual) + ' post-hygiene</option>'; }).join('');
     if (S.pTab === 'content' && window.QuillIssueReview && window.QuillIssueReview.isOpen(P)) { reviewHost(); return window.QuillIssueReview.html(P); }   // v1.0.72: the review is its own surface
     var html = prospectHead(P, G);                                                                    // v1.0.22
-    var PT = [['ov', 'Overview'], ['sales', 'Sales steps'], ['pt', 'Print titles'], ['content', 'Content'], ['intel', 'Intel'], ['fp', 'Footprint'], ['sc', 'Scenarios'], ['prop', 'Decks'], ['notes', 'Notes']];   // v1.0.38
+    var PT = [['ov', 'Overview'], ['sales', 'Sales steps'], ['pt', 'Print titles'], ['content', 'Content'], ['rev', 'Print revenue'], ['intel', 'Intel'], ['fp', 'Footprint'], ['sc', 'Scenarios'], ['prop', 'Decks'], ['notes', 'Notes']];   // v1.0.38
     html += '<div class="qpf-tabs qpr-ptabs" role="tablist">' + PT.map(function (x) {
-      var dot = (x[0] === 'pt' && covDirty(P)) || (x[0] === 'intel' && intelDirty(P)) || (x[0] === 'ov' && pubDirty(P)) || (x[0] === 'content' && (cadDirty(P) || (!!window.QuillIssueReview && window.QuillIssueReview.dirty(P.id)))) || (x[0] === 'sales' && !!window.QuillSales && window.QuillSales.dirty(P.id)) || (x[0] === 'prop' && !!window.QuillDecks && window.QuillDecks.dirty(P.id));
+      var dot = (x[0] === 'pt' && covDirty(P)) || (x[0] === 'intel' && intelDirty(P)) || (x[0] === 'ov' && pubDirty(P)) || (x[0] === 'content' && (cadDirty(P) || (!!window.QuillIssueReview && window.QuillIssueReview.dirty(P.id)))) || (x[0] === 'rev' && !!window.QuillRevenue && window.QuillRevenue.dirty(P.id)) || (x[0] === 'sales' && !!window.QuillSales && window.QuillSales.dirty(P.id)) || (x[0] === 'prop' && !!window.QuillDecks && window.QuillDecks.dirty(P.id));
       return '<button type="button" class="qpf-tab' + (S.pTab === x[0] ? ' on' : '') + '" data-ptab="' + x[0] + '">' + x[1] + (dot ? ' ·' : '') + '</button>'; }).join('') + '</div>';
     if (S.pTab === 'ov') return html + prospectOverview(P, G) + '</div>';
     if (S.pTab === 'intel') return html + vIntel(P) + '</div>';
     if (S.pTab === 'content') return html + vContent(P) + '</div>';
+    if (S.pTab === 'rev') { revenueHost(); loadReads(P); return html + (window.QuillRevenue && window.QuillIssueReview ? window.QuillRevenue.html(P) : '<div class="qpr-scmsg">The Print revenue file (quill-print-revenue) is not loaded on this page.</div>') + '</div>'; }   // v1.0.74
     if (S.pTab === 'prop') return html + (window.QuillDecks ? window.QuillDecks.html(P) : '<div class="qpr-scmsg">The Decks file (quill-decks) is not loaded on this page.</div>') + '</div>';
     if (S.pTab === 'notes') return html + pubNoteBlock(P) + (window.QuillSales ? window.QuillSales.html(P, 'notes') : '') + attachBlock(P) + '</div>';                   // v1.0.62
     if (S.pTab === 'sales') return html + (window.QuillSales ? window.QuillSales.html(P) : '<div class="qpr-scmsg">The Sales steps file (quill-sales) is not loaded on this page.</div>') + '</div>';
