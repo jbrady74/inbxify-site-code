@@ -1,0 +1,88 @@
+/* quill-issue-review-v1.0.1.css
+   v1.0.1 (24 Dec 2026): every colour and font size is a token. v1.0.0 was never merged.
+   v1.0.0 (24 Dec 2026, 🪶 QUILL - Prospect Issue Review S1): pairs quill-issue-review-v1.0.1.js. The Intake Review's layout (pages, page
+   picture, pieces) in the Portal look: every colour is a ps-shell or ix token. Fields and links are quill-prospecting's
+   (.qpr-sel, .qpr-in, .qpr-lk) and buttons quill-performance's (.qpf-btn). The tiles set the page's height; only the page
+   list scrolls by itself, so it stays beside the tiles. */
+.qpr .qir{--g:14px;color:var(--ps-ink);font:13px var(--ps-sans);padding-bottom:90px}
+.qpr .qir-sp{flex:1}
+.qpr .qir a.qpr-lk.qir-back{display:inline-block;margin-bottom:4px}
+.qpr .qir a.qpr-lk[hidden]{display:none}
+.qpr .qir-h{display:flex;align-items:center;gap:14px;min-height:40px;margin-bottom:12px;white-space:nowrap}
+.qpr .qir-h h3{margin:0;font:600 24px/1.2 var(--ps-serif);color:var(--ps-ink);overflow:hidden;text-overflow:ellipsis}
+.qpr .qir-pill{flex:none;width:92px;box-sizing:border-box;text-align:center;font:600 11px/20px var(--ps-sans);border:1px solid var(--ps-rule);border-radius:10px;color:var(--ps-muted);background:var(--ps-paper)}
+.qpr .qir-pill.ok{color:var(--ps-green);background:var(--ps-green-pale);border-color:var(--ps-green)}
+.qpr .qir-meta,.qpr .qir-picmsg{color:var(--ps-muted)}
+.qpr .qir-picmsg.bad{color:var(--ps-red-deep)}
+.qpr .qir-h label.qir-file{flex:none;display:inline-flex;align-items:center;justify-content:center;width:170px;box-sizing:border-box;cursor:pointer}
+
+.qpr .qir-sum{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border:1px solid var(--ps-rule);background:var(--ps-paper);margin-bottom:var(--g)}
+.qpr .qir-c{padding:10px 14px;height:78px;box-sizing:border-box;border-left:1px solid var(--ps-rule-soft);display:flex;flex-direction:column}
+.qpr .qir-c:first-child{border-left:0}
+.qpr .qir-c.set{box-shadow:inset 0 0 0 2px var(--ix-changed-border)}
+.qpr .qir-c span{font:600 11px/1.3 var(--ps-caps);letter-spacing:1px;text-transform:uppercase;color:var(--ps-muted)}
+.qpr .qir-c b{font:600 22px/1.25 var(--ps-sans);font-variant-numeric:tabular-nums}
+.qpr .qir-c small{font:12px/1.3 var(--ps-sans);color:var(--ps-muted);white-space:nowrap}
+.qpr .qir-warn{border:1px solid var(--ps-rule);background:var(--ps-cream);padding:10px 14px;margin-bottom:var(--g);line-height:1.5}
+
+.qpr .qir-body{display:grid;grid-template-columns:200px minmax(0,1fr);gap:var(--g);align-items:start}
+.qpr .qir.has-pics .qir-body{grid-template-columns:224px minmax(300px,34%) minmax(0,1fr)}
+.qpr .qir-pages{position:sticky;top:12px;max-height:calc(100vh - 110px);overflow-y:auto;border:1px solid var(--ps-rule);background:var(--ps-ground-2)}
+.qpr button.qir-pg{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;height:44px;padding:0 10px 0 12px;border-bottom:1px solid var(--ps-rule-soft);cursor:pointer;font:13px var(--ps-sans);color:var(--ps-ink)}
+.qpr .has-pics button.qir-pg{height:78px}
+.qpr button.qir-pg:hover{background:var(--ps-row-open)}
+.qpr button.qir-pg:focus-visible{outline:2px solid var(--ps-blue);outline-offset:-2px}
+.qpr button.qir-pg.on{background:var(--ps-paper);box-shadow:inset 4px 0 0 var(--ps-ink)}
+.qpr .qir-th{flex:none;width:50px;height:66px;background:var(--ps-paper);border:1px solid var(--ps-rule);overflow:hidden;box-sizing:border-box}
+.qpr .qir-th img{display:block;width:100%;height:100%;object-fit:contain}
+.qpr .qir-pt{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35;white-space:nowrap}
+.qpr .qir-pt b{font-weight:600}
+.qpr .qir-pt span{font-size:var(--ix-fs-small);color:var(--ps-muted)}
+.qpr .qir-pn{flex:none;width:24px;text-align:center;font:600 12px/20px var(--ps-sans);color:var(--ps-ink-2);border:2px solid transparent;border-radius:12px}
+.qpr button.qir-pg.set .qir-pn{border-color:var(--ix-changed-border)}
+.qpr .qir-pn.look{color:var(--ps-paper);background:var(--ps-red-deep)}
+
+.qpr .qir-pic{position:sticky;top:12px;background:var(--ps-ground-2);border:1px solid var(--ps-rule);padding:12px;box-sizing:border-box}
+.qpr .qir-pic button{all:unset;display:block;cursor:zoom-in}
+.qpr .qir-pic button:focus-visible{outline:2px solid var(--ps-blue)}
+.qpr .qir-pic img{display:block;margin:0 auto;max-width:100%;max-height:calc(100vh - 136px);background:var(--ps-paper)}
+.qpr .qir-pwait{display:flex;align-items:center;justify-content:center;gap:10px;height:420px;color:var(--ps-muted)}
+
+.qpr .qir-main{min-width:0}
+.qpr .qir-mh{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.qpr .qir-mh h4{margin:0;font:600 18px/1.2 var(--ps-serif);color:var(--ps-ink);white-space:nowrap}
+.qpr .qir-mh .qpf-btn{width:96px;padding:0;height:30px}
+.qpr .qir-mh .qpf-btn:disabled{opacity:.4;cursor:default}
+.qpr .qir-t{display:grid;grid-template-columns:104px 88px 66px minmax(0,1fr) 28px;gap:8px;align-items:center}
+.qpr .qir-t .qpr-sel,.qpr .qir-t .qpr-in{width:100%;min-width:0;height:32px;font-size:var(--ix-fs-body)}
+.qpr .qir-t input[type=number]{text-align:right}
+.qpr .qir-t .need{border-color:var(--ps-red-deep)}
+.qpr .qir-cols{padding:0 13px 6px;font:600 11px/1.3 var(--ps-caps);letter-spacing:1px;text-transform:uppercase;color:var(--ps-muted);white-space:nowrap}
+.qpr .qir-card{border:1px solid var(--ps-rule);background:var(--ps-paper);padding:10px 12px 6px;margin-bottom:8px}
+.qpr .qir-card.set{box-shadow:0 0 0 1px var(--ix-changed-border);border-color:var(--ix-changed-border)}
+.qpr .qir-card.gone .qir-t{opacity:.5}
+.qpr .qir-card.gone .qpr-in,.qpr .qir-card.gone .qpr-sel{text-decoration:line-through}
+.qpr .qir-n{display:flex;align-items:center;gap:14px;height:30px;font-size:var(--ix-fs-small);color:var(--ps-muted);white-space:nowrap}
+.qpr .qir-n>span:first-child{overflow:hidden;text-overflow:ellipsis}
+.qpr .qir-n b{font-weight:600;color:var(--ps-red-deep)}
+.qpr .qir-n .qpr-lk,.qpr .qir-n select{flex:none}
+.qpr .qir-n .qpr-sel{height:26px;font-size:var(--ix-fs-small);width:190px}
+.qpr .qir-n .qir-split{width:96px}
+.qpr button.qir-x{all:unset;box-sizing:border-box;width:28px;height:28px;text-align:center;font:18px/28px var(--ps-sans);color:var(--ps-muted);cursor:pointer}
+.qpr button.qir-x:hover{color:var(--ps-red-deep)}
+.qpr button.qir-x:focus-visible{outline:2px solid var(--ps-blue)}
+.qpr .qir-none{border:1px dashed var(--ps-rule);padding:18px;color:var(--ps-muted);margin-bottom:8px}
+.qpr .qir a.qpr-lk.qir-add{display:inline-block;margin-top:4px;font-size:var(--ix-fs-body)!important}
+
+.qpr .qir-load{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:320px;font-size:var(--ix-fs-row);text-align:center}
+.qpr .qir-load b{font:600 20px var(--ps-serif)}
+.qpr .qir-load span{color:var(--ps-muted)}
+.qpr .qir-spin{display:block;width:26px;height:26px;border:3px solid var(--ps-rule);border-top-color:var(--ps-ink);border-radius:50%;animation:qirSpin .8s linear infinite}
+.qpr .qir-load .qir-spin{width:44px;height:44px}
+@keyframes qirSpin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.qpr .qir-spin{animation-duration:3s}}
+.qir-zoom{position:fixed;inset:0;z-index:100000;overflow:auto;background:var(--ix-teal-deep);text-align:center;padding:24px;cursor:zoom-out}
+.qir-zoom img{max-width:min(1400px,100%);background:var(--ix-surface)}
+.qir-zoom button{position:fixed;top:16px;right:24px;height:36px;padding:0 16px;border:0;border-radius:2px;background:var(--ix-surface);color:var(--ix-text-dark);font:600 var(--ix-fs-body) var(--ix-font-body);cursor:pointer}
+.qpr .qir-t input[type=number]{appearance:textfield;-moz-appearance:textfield}
+.qpr .qir-t input[type=number]::-webkit-inner-spin-button,.qpr .qir-t input[type=number]::-webkit-outer-spin-button{appearance:none;-webkit-appearance:none;margin:0}

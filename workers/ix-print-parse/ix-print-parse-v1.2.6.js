@@ -1,6 +1,14 @@
-// ix-print-parse-v1.2.5.js
+// ix-print-parse-v1.2.6.js
 /* ════════════════════════════════════════════════════════════════
-   ix-print-parse v1.2.5 · Cloudflare Worker
+   ix-print-parse v1.2.6 · Cloudflare Worker
+
+   ── v1.2.6 (24 Dec 2026, Prospect Issue Review S1) · WHERE AN ARTICLE JUMPS ──
+   Ruled (Jeff, 24 Dec, PR-5): an article that jumps to a later page is one tile and counts once. Three facts on
+   /read-page editorial blocks, all additive (callers that do not read them are unaffected):
+     · continuedOn    the page number printed in "continued on page N" at the end of the text on this page, else 0
+     · continuedFrom  the page number printed in "continued from page N", else 0
+     · jumpTitle      the short heading printed over a continuation ("Firehouse"), else ""
+   Nothing else about the prompts, the stitch or the responses changes.
 
    ── v1.2.5 (23 Dec 2026, Quill Prospecting) · BUSY PAGES FIT ──
    Reading Renna's Warren Monthly September 2026, page 8 (a full page of small items) stopped with "the reply was cut
@@ -225,7 +233,7 @@
        a missing year; anything unclear is flagged, not guessed.
    ════════════════════════════════════════════════════════════════ */
 
-const VERSION = '1.2.5';
+const VERSION = '1.2.6';
 const PAGE_MAX_TOKENS = 8000;                                    // v1.2.5: was 2500, too small for busy pages
 const STITCH_MAX_TOKENS = 32000;
 const EXTRACT_MAX_TOKENS = 16000;
@@ -250,6 +258,9 @@ Shape:
       "advertiser": string,
       "editorialPhotoCount": number,
       "continuesOnNextPage": boolean,
+      "continuedOn": number,
+      "continuedFrom": number,
+      "jumpTitle": string,
       "announcesEvent": boolean,
       "adSize": "full" | "half" | "third" | "quarter" | "eighth" | "strip" | "",
       "house": boolean,
@@ -279,6 +290,9 @@ Rules:
 - advertiser: for kind "ad", the business name. Otherwise empty string.
 - editorialPhotoCount: photographs that belong to the editorial block. Do not count ads, logos, headshots inside ads, decorative art, textures or icons. 0 for ads.
 - continuesOnNextPage: true if the editorial text visibly runs on (mid-sentence ending, "CONTINUED", an arrow, or a spread layout).
+- continuedOn: for editorial blocks only. The page number printed in a line such as "continued on page 22" or "see page 22" at the end of the text. 0 when no such line is printed. Never guess.
+- continuedFrom: for editorial blocks only. The page number printed in a line such as "continued from page 3". A block with this line is an editorial-continuation, even when a short heading is printed over it. 0 when no such line is printed.
+- jumpTitle: for an editorial-continuation only. The heading printed over the continued text, as printed, without the "continued from" words. Empty string if none.
 - announcesEvent: for editorial-start and ad blocks only. true when the block announces a specific public event, with a printed date, that readers can attend (a fair, a concert, a ceremony, a festival, a lecture). false for sales, discounts, coupons, opening hours, deadlines, recruitment, or a report of an event that has already happened. false for every other block kind.
 - adSize: for ad blocks only, the ad's approximate share of the page: "full", "half", "third", "quarter", "eighth", or "strip" (a thin band across the page). Empty string for every other block.
 - house: for ad blocks only. true ONLY when the ad promotes this magazine itself or the company that publishes it (the magazine and publisher named on the page or above): selling advertising space ("place your ad here", rate sheets), subscriptions, "follow us" for the magazine, "send us your news", the publisher's own services. false for any other organisation's ad, including a library, town, school, church or charity promoting itself or its own anniversary. false for every non-ad block.
@@ -674,6 +688,10 @@ function checkPage(r) {
     b.advertiser = String(b.advertiser || '');
     b.editorialPhotoCount = toNum(b.editorialPhotoCount);
     b.continuesOnNextPage = bool(b.continuesOnNextPage);
+    const isEd = b.kind === 'editorial-start' || b.kind === 'editorial-continuation';   /* v1.2.6 */
+    b.continuedOn = isEd ? toNum(b.continuedOn) : 0;
+    b.continuedFrom = isEd ? toNum(b.continuedFrom) : 0;
+    b.jumpTitle = isEd ? String(b.jumpTitle || '').slice(0, 160) : '';
     b.announcesEvent = (b.kind === 'editorial-start' || b.kind === 'ad') && bool(b.announcesEvent);
     /* v1.1.1 — ad facts */
     const isAd = b.kind === 'ad';
