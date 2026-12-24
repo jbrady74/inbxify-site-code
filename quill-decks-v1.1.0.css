@@ -1,5 +1,5 @@
-/* quill-decks-v1.0.0.css
-   INBXIFY — Quill · the Decks tab on a prospect. Companion to quill-decks-v1.0.0.js (23 Dec 2026).
+/* quill-decks-v1.1.0.css
+   INBXIFY — Quill · the Decks tab on a prospect. Companion to quill-decks-v1.1.0.js (23 Dec 2026; v1.1.0 24 Dec: version numbers, the list of prospects).
    Token values only. One row a deck, every row the same height and the same columns, so the flags line up. */
 .qdk{padding-top:var(--ix-sp-8)}
 .qdk-say{display:flex;align-items:center;gap:var(--ix-sp-8);min-height:28px;font:600 var(--ix-fs-14)/20px var(--ix-font-body);color:var(--ix-text-dark)}
@@ -57,3 +57,18 @@
 .qdk-spin.sm{width:18px;height:18px;border-width:2px}
 @keyframes qdk-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.qdk-spin{animation-duration:3s}}
+.qdk-v.own{background:var(--ix-text-mid)}
+.qdk-nm .qdk-l{margin-top:2px}
+.qdk-of{margin-top:var(--ix-sp-16);padding:var(--ix-sp-16) var(--ix-sp-24) var(--ix-sp-24);background:var(--ix-surface);border:2px solid var(--ix-text-dark);border-radius:var(--ix-radius)}
+.qdk-of h3{margin:0!important;font:600 var(--ix-fs-21)/32px var(--ix-font-display)!important;color:var(--ix-text-dark)}
+.qdk-of .qdk-v{margin-left:var(--ix-sp-4)}
+.qdk-of p{margin:0 0 var(--ix-sp-12);font:var(--ix-fs-14)/22px var(--ix-font-body);color:var(--ix-text-mid)}
+.qdk-ol{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--ix-sp-8)}
+.qdk-ol label{box-sizing:border-box;display:grid;grid-template-columns:24px minmax(0,1fr);align-items:center;min-height:52px;margin:0;padding:var(--ix-sp-4) 12px;border:1px solid var(--ix-border);border-radius:var(--ix-radius);cursor:pointer}
+.qdk-ol label.off{background:var(--ix-cream-warm);cursor:default}
+.qdk-ol input{grid-row:1/3;width:16px;height:16px;margin:0;accent-color:var(--ix-text-dark)}
+.qdk-ol b{font:600 var(--ix-fs-14)/20px var(--ix-font-body);color:var(--ix-text-dark)}
+.qdk-ol i{font:normal var(--ix-fs-13)/18px var(--ix-font-body);color:var(--ix-text-mid)}
+.qdk-ol i.bad{color:var(--ix-danger)}
+.qdk-oa{display:flex;align-items:center;gap:var(--ix-sp-16);margin-top:var(--ix-sp-16)}
+.qdk-oa .qdk-b{width:240px}
