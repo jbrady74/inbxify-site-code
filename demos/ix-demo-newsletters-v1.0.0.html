@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<!-- demos/ix-demo-newsletters-v1.0.0.html · INBXIFY sales demo, shown to publishers (25 Dec 2026, QUILL - Proposal Deck S1).
+     Invented town, invented stories, drawings only: this repo and the page are public, so no publisher's own material goes here.
+     New version: copy to the next number. The highest one goes live on merge (tools/build-demos.mjs).
+     HC-P-QPD1-21: the three plans (PL), the fewest current stories in a newsletter (MIN), and the sample stories. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>One print issue, one newsletter at a time</title>
+<meta name="description" content="A sample: the email newsletters made from one print issue, up to the next print issue.">
+<meta name="robots" content="noindex">
+<meta name="inbxify:date" content="2026-12-25">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Unbounded:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light;--ink:#1b1f3b;--body:#4a4e69;--blue:#5271ff;--deep:#3350d6;--coral:#f48164;--green:#2e8b57;--mint:#cdeedd;--sand:#f8dfb2;--grey:#b4b7cc;--bg:#fbf8f1}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "DM Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.u{font-family:Unbounded,"DM Sans",sans-serif;font-weight:700;line-height:1.15}
+button{font:inherit;cursor:pointer}button:focus-visible,.strip:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{background:var(--ink);color:#fff;padding:26px clamp(16px,4vw,48px) 22px}
+header h1{font-size:clamp(24px,3.4vw,38px);margin:0 0 8px}header p{margin:0;font-size:18px;max-width:80ch}
+.bar{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center;margin-top:20px}
+.when{margin:-2px 0 10px;font-size:14px;color:var(--body);min-height:42px}.pick{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.pick span{margin-right:4px}
+.pick button{min-height:44px;padding:0 18px;border-radius:8px;border:2px solid #fff6;background:transparent;color:#fff;font-weight:700}
+.pick button[aria-pressed=true]{background:#fff;color:var(--ink);border-color:var(--coral)}
+.nav{margin-left:auto;display:flex;gap:8px}.nav button{min-height:44px;padding:0 18px;border-radius:8px;border:0;background:var(--blue);color:#fff;font-weight:700}
+</style>
+<header><h1>One print issue, one newsletter at a time</h1><p id="lead"></p>
+<div class="bar"><div class="pick" id="pick"><span>Print issue</span></div><div class="nav"><button id="prev">Back</button><button id="next">Next</button></div></div></header>
+<style>
+.strip{display:flex;gap:26px;overflow-x:auto;scroll-snap-type:x proximity;padding:26px clamp(16px,4vw,48px) 30px;scroll-padding-left:clamp(16px,4vw,48px);align-items:flex-start}
+.col{flex:0 0 292px;scroll-snap-align:start}.col>h2{font-size:18px;margin:0 0 4px;display:flex;align-items:center;gap:10px;height:40px}.col>h2 svg{width:58px}
+.paper,.nl{position:relative;background:#fff;box-shadow:0 2px 14px #1b1f3b26;overflow:hidden}
+.paper{padding:16px;border:1px solid #d9d6cc}.paper .m{font-size:21px;text-align:center;border-bottom:3px solid var(--ink);padding-bottom:10px;margin-bottom:12px}
+.paper ul{list-style:none;margin:12px 0 0;padding:0;columns:1}.paper li{font-weight:500;font-size:14px;padding:6px 0;border-top:1px solid #e6e3da}
+.nl .m{background:var(--ink);color:#fff;text-align:center;font-size:15px;padding:12px 6px}
+.pic{display:block;width:100%;height:auto}.nl .l{padding:12px 14px 14px}.l b{display:block;font:700 17px/1.25 "DM Sans",sans-serif;margin-bottom:4px}.l p{margin:0;font-size:14px;color:var(--body)}
+.ad{background:var(--mint);color:#17593a;font-size:13px;font-weight:700;text-align:center;padding:7px;margin:0 14px 10px}.ad.top{background:var(--green);color:#fff;margin:0;padding:10px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 14px 10px}.two .ad{margin:0}
+.s{display:grid;grid-template-columns:84px 1fr;gap:10px;align-items:center;margin:0 14px 10px;font-weight:700;font-size:14px;line-height:1.25}.s small{display:block;font-weight:500;color:var(--body);font-size:13px}
+.arch .pic{filter:grayscale(1)}.arch small{color:var(--deep);font-weight:700}
+.loc{background:#eceef4;margin:0 14px 10px;padding:9px 11px;font-size:14px}.loc b{display:block}
+.smp{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-evenly;align-items:center}.smp i{font:700 34px/1 Unbounded,sans-serif;color:#1b1f3b;opacity:.09;transform:rotate(-24deg);letter-spacing:.06em}
+footer{padding:0 clamp(16px,4vw,48px) 30px;color:var(--body);font-size:14px}
+.c0{--c:#d5e0ff}.c1{--c:#ffd6ca}.c2{--c:#e5d4fa}.c3{--c:#fff0a0}
+.paper li[class]{background:var(--c);border:0;border-radius:5px;margin-bottom:5px;padding:7px 9px;display:flex;justify-content:space-between;gap:10px;align-items:center}.paper li em{flex:none;font-style:normal;font-weight:700;font-size:13px}
+.no{background:var(--c);border-radius:7px;padding:6px 14px}.nl .l{background:var(--c);margin-bottom:10px}.nl .cur{background:var(--c);border-radius:5px;padding:6px}
+</style>
+<main class="strip" id="strip" tabindex="0" aria-label="Newsletters, in the order they go out"></main>
+<footer>Sample town, stories and drawings. A publisher’s own version uses headlines and photos from their print issue.</footer>
+<script>{
+const $=i=>document.getElementById(i);
+const S={ // drawings that stand in for photos, 300 x 168
+bridge:'<rect width="300" height="168" fill="#bfe3ee"/><circle cx="238" cy="38" r="17" fill="#ffd27a"/><path d="M0 92Q70 48 150 84T300 70V168H0z" fill="#5f9e6e"/><path d="M0 128Q150 108 300 130V168H0z" fill="#4f8fc0"/><path d="M40 118Q150 58 260 118" fill="none" stroke="#7a4b2a" stroke-width="9"/><path d="M75 101V82M110 88V68M150 84V62M190 88V68M225 101V82" stroke="#7a4b2a" stroke-width="5"/><path d="M58 98Q150 34 242 98" fill="none" stroke="#7a4b2a" stroke-width="4"/>',
+school:'<rect width="300" height="168" fill="#cfe6f5"/><rect y="128" width="300" height="40" fill="#777b8f"/><rect x="28" y="46" width="150" height="82" fill="#c4583f"/><path d="M80 46l24-26 24 26z" fill="#8f3a28"/><g fill="#fdf3d8"><rect x="42" y="62" width="24" height="24"/><rect x="138" y="62" width="24" height="24"/><rect x="92" y="88" width="24" height="40"/></g><rect x="150" y="92" width="126" height="44" rx="7" fill="#f7b733"/><g fill="#dff1fa"><rect x="160" y="100" width="20" height="15"/><rect x="186" y="100" width="20" height="15"/><rect x="212" y="100" width="20" height="15"/><rect x="242" y="100" width="26" height="15"/></g><circle cx="178" cy="138" r="10" fill="#222"/><circle cx="248" cy="138" r="10" fill="#222"/>',
+cafe:'<rect width="300" height="168" fill="#f3d9bd"/><rect x="50" y="24" width="200" height="124" fill="#7f4b3a"/><rect y="146" width="300" height="22" fill="#b8a896"/><rect x="68" y="74" width="96" height="54" fill="#ffe8a8"/><rect x="184" y="72" width="44" height="74" fill="#3c2a2a"/><path d="M42 48H258L268 72H32z" fill="#e8604c"/><path d="M78 48h36l2 24H70zM150 48h36l6 24h-42zM222 48h36l10 24h-38z" fill="#fff"/><circle cx="96" cy="118" r="9" fill="#c98a3d"/><circle cx="118" cy="118" r="9" fill="#dca55a"/><circle cx="140" cy="118" r="9" fill="#c98a3d"/>',
+team:'<rect width="300" height="168" fill="#a9d7f0"/><rect y="70" width="300" height="98" fill="#5ea85a"/><path d="M0 98H300M0 136H300" stroke="#79bd72" stroke-width="13"/><rect x="198" y="46" width="84" height="46" fill="none" stroke="#fff" stroke-width="5"/><g fill="#5271ff"><rect x="56" y="82" width="26" height="36" rx="8"/><rect x="104" y="76" width="26" height="36" rx="8"/><rect x="152" y="88" width="26" height="36" rx="8"/></g><g fill="#e6b088"><circle cx="69" cy="70" r="11"/><circle cx="165" cy="76" r="11"/></g><circle cx="117" cy="64" r="11" fill="#8a5a3c"/><path d="M62 118v22M76 118v22M110 112v22M124 112v22M158 124v22M172 124v22" stroke="#1b1f3b" stroke-width="7"/><circle cx="206" cy="136" r="10" fill="#fff" stroke="#222" stroke-width="3"/>',
+garden:'<rect width="300" height="168" fill="#fdeec4"/><path d="M0 104Q150 78 300 104V168H0z" fill="#7a5637"/><g stroke="#3f8a4d" stroke-width="6"><path d="M50 142V78M110 142V62M170 142V76M230 142V56"/></g><g fill="#f48164"><circle cx="50" cy="68" r="18"/><circle cx="170" cy="66" r="18"/></g><g fill="#f7b733"><circle cx="110" cy="50" r="22"/><circle cx="230" cy="44" r="22"/></g><g fill="#7a4b2a"><circle cx="50" cy="68" r="7"/><circle cx="110" cy="50" r="9"/><circle cx="170" cy="66" r="7"/><circle cx="230" cy="44" r="9"/></g>',
+library:'<rect width="300" height="168" fill="#e9dff2"/><rect y="30" width="300" height="108" fill="#8a5a3c"/><path d="M0 82H300" stroke="#5e3a26" stroke-width="6"/><g><rect x="16" y="40" width="14" height="39" fill="#5271ff"/><rect x="34" y="46" width="18" height="33" fill="#f48164"/><rect x="58" y="38" width="12" height="41" fill="#2e8b57"/><rect x="76" y="44" width="20" height="35" fill="#f8dfb2"/><rect x="204" y="40" width="16" height="39" fill="#f7b733"/><rect x="226" y="46" width="14" height="33" fill="#5271ff"/><rect x="246" y="38" width="20" height="41" fill="#c4583f"/><rect x="20" y="94" width="20" height="38" fill="#2e8b57"/><rect x="46" y="100" width="13" height="32" fill="#f8dfb2"/><rect x="236" y="96" width="18" height="36" fill="#f48164"/></g><circle cx="150" cy="76" r="20" fill="#e6b088"/><path d="M128 76q4-28 22-26t22 26q-10-16-22-14t-22 14z" fill="#d9d9e0"/><rect x="118" y="98" width="64" height="44" rx="14" fill="#3350d6"/><path d="M114 118l36 9 36-9v26l-36 9-36-9z" fill="#fff"/>',
+market:'<rect width="300" height="168" fill="#c9e8d2"/><rect y="132" width="300" height="36" fill="#b7aa95"/><g><path d="M20 58h110l10 22H10z" fill="#e8604c"/><path d="M168 58h110l10 22H158z" fill="#5271ff"/><path d="M22 80v60M128 80v60M170 80v60M276 80v60" stroke="#6b4a33" stroke-width="5"/><rect x="18" y="106" width="114" height="28" fill="#a8743f"/><rect x="166" y="106" width="114" height="28" fill="#a8743f"/></g><g fill="#e8604c"><circle cx="36" cy="102" r="8"/><circle cx="54" cy="102" r="8"/><circle cx="72" cy="102" r="8"/></g><g fill="#f7b733"><circle cx="96" cy="102" r="8"/><circle cx="114" cy="102" r="8"/><circle cx="184" cy="102" r="8"/></g><g fill="#5ea85a"><circle cx="206" cy="102" r="9"/><circle cx="228" cy="102" r="9"/><circle cx="252" cy="102" r="9"/></g>',
+fire:'<rect width="300" height="168" fill="#d6e4f2"/><rect x="24" y="20" width="252" height="118" fill="#b5533f"/><rect x="52" y="48" width="196" height="90" fill="#3a3f55"/><rect y="138" width="300" height="30" fill="#8a8d9c"/><rect x="66" y="84" width="112" height="46" fill="#e03c31"/><path d="M178 70h40l18 30v30h-58z" fill="#e03c31"/><path d="M188 78h26l12 20h-38z" fill="#dff1fa"/><path d="M66 76h108" stroke="#f0f0f0" stroke-width="7"/><circle cx="98" cy="134" r="13" fill="#222"/><circle cx="206" cy="134" r="13" fill="#222"/><rect x="196" y="62" width="14" height="8" fill="#5271ff"/>',
+music:'<rect width="300" height="168" fill="#27305e"/><path d="M70 0L20 138h110zM230 0l-60 138h110z" fill="#f8dfb2" opacity=".28"/><rect y="134" width="300" height="34" fill="#7f4b3a"/><rect x="138" y="62" width="30" height="50" rx="9" fill="#f48164"/><circle cx="153" cy="48" r="13" fill="#e6b088"/><path d="M146 112v26M160 112v26" stroke="#111" stroke-width="8"/><ellipse cx="172" cy="94" rx="17" ry="13" fill="#c98a3d"/><path d="M184 86l36-20" stroke="#6b4a33" stroke-width="6"/><path d="M114 62v74" stroke="#ccc" stroke-width="4"/><circle cx="114" cy="58" r="7" fill="#ddd"/>',
+house:'<rect width="300" height="168" fill="#bfe0f2"/><rect y="124" width="300" height="44" fill="#6fae63"/><rect x="74" y="66" width="150" height="70" fill="#fdf3d8"/><path d="M58 70L149 18l91 52z" fill="#4d5a80"/><rect x="134" y="92" width="30" height="44" fill="#c4583f"/><g fill="#8fc3de"><rect x="88" y="82" width="30" height="26"/><rect x="180" y="82" width="30" height="26"/></g><circle cx="36" cy="92" r="28" fill="#3f8a4d"/><path d="M36 100v40" stroke="#6b4a33" stroke-width="8"/>'};
+const pic=k=>`<svg class="pic" viewBox="0 0 300 168" aria-hidden="true">${S[k]}</svg>`;
+const plane='<svg viewBox="0 0 116 58" aria-hidden="true"><path d="M2 54Q48 56 70 34" fill="none" stroke="#f48164" stroke-width="2.5" stroke-dasharray="5 4"/><path d="M112 3L60 24l16 7z" fill="#f48164"/><path d="M112 3L76 31l4 18z" fill="#d95f42"/><path d="M112 3L80 49l9-11 13 7z" fill="#f7a08a"/></svg>';
+// current stories, in lead order: the ones most people in town would care about come first
+const A=[['Scouts rebuild the footbridge at Mill Pond','Forty volunteers, three weekends, and one very long beam.','bridge'],['The new elementary wing opens its doors','Take a first look inside the classrooms before the first bell.','school'],['Two brothers bring back the corner bakery','It closed in 2009. The ovens are on again.','cafe'],['Girls soccer is one win from the county title','Eleven seniors, and a coach who played here herself.','team'],['Meet the woman behind the library’s story hour','Thirty years, and she still does all the voices.','library'],['Inside the firehouse on its busiest night','We rode along with the volunteers.','fire'],['Farmers market moves to Main Street','More stalls, more shade, and a new Saturday start.','market'],['A front yard full of sunflowers','How one family turned a lawn into a landmark.','garden'],['The high school band heads to the capital','They have two months to learn the parade route.','music'],['The oldest house in town gets new owners','They found letters in the walls.','house'],['Neighbors restore the park garden','','garden'],['Teen trainers help seniors get online','','library']];
+const V=[['The year the pond froze until April','bridge'],['Grandma Rose’s Sunday sauce','cafe'],['How Main Street got its clock','house'],['The bus driver everyone remembers','school'],['A summer on the bandstand','music'],['The 1978 team, where are they now','team'],['The first farm stand','market'],['A garden for the ages','garden'],['The old firehouse bell','fire'],['Our first library card','library']];
+const E=['Winter concert, Friday 7 pm','Pancake breakfast, Sunday 9 am','Town council, Tuesday 7:30 pm','Book sale, all day Saturday','Skate night at the pond','Blood drive at the firehouse','Art show opening, Thursday','Spring clean-up day','Youth theater, two shows','Open mic at the bakery'],H=['3 new listings on the east side','Open houses this Sunday','A cape on Mill Lane, just listed','4 homes under contract','2 condos near the station'];
+// each plan: stories in print, weeks between print issues, tranches (parts of the list that take turns), and the week each newsletter starts
+const MIN=3,PL=[{b:'Monthly, 9 stories',a:9,w:4,t:1,s:[1,2,3]},{b:'Monthly, 12 stories',a:12,w:4,t:1,s:[1,2,3,4]},{b:'Every 10 weeks, 12 stories',a:12,w:10,t:2,s:[1,3,6,8]}];let k=0;
+const smp='<div class="smp">'+'<i>SAMPLE</i>'.repeat(5)+'</div>',ads='<div class="two"><div class="ad">Ad space</div><div class="ad">Ad space</div></div>';
+function draw(){
+ const Q=PL[k],AR=A.slice(0,Q.a),U=Math.min(Q.w,Math.floor(Q.a/MIN)),big=Q.w>4;
+ $('lead').textContent=`${Q.a} stories in print make ${U} newsletters, each with ${MIN} new stories. `+(Q.t>1?`Each one goes to tranche A, then tranche B a week later.`:U<Q.w?`That is ${U} sends in the ${Q.w} weeks until the next print issue.`:`That is one every week until the next print issue.`);
+ const wk=Array.from({length:U},(_,i)=>AR.filter((_,j)=>j%U===i)); // share the stories out, a new lead in each
+ let h=`<section class="col"><h2>In print</h2><div class="when">Each color shows which newsletter a story goes to</div><div class="paper"><div class="m u">Maple Falls Monthly</div>${pic('bridge')}<ul>${AR.map((a,j)=>`<li class="c${j%U}"><span>${a[0]}</span><em>No. ${j%U+1}</em></li>`).join('')}</ul>${smp}</div></section>`;
+ if(big)h=h.replace('Maple Falls Monthly','Maple Falls Magazine');
+ h+=wk.map((w,i)=>{const L=w[0],past=Math.max(1,4-w.length),st=w.slice(1).map(a=>`<div class="s cur">${pic(a[2])}<div>${a[0]}</div></div>`).join(ads);
+  return `<section class="col c${i}"><h2>${plane}<span class="no">No. ${i+1}</span></h2><div class="when">${Q.t>1?`Week ${Q.s[i]}: tranche A<br>Week ${Q.s[i]+1}: tranche B`:`Week ${Q.s[i]}`}</div><div class="nl"><div class="m u">Maple Falls Now</div><div class="ad top">Splash ad</div><div class="ad top" style="border-top:2px solid #fff">Lead ad</div>${pic(L[2])}<div class="l"><b>${L[0]}</b><p>${L[1]}</p></div>${ads}${st}${st?ads:''}<div class="loc"><b>Events</b>${E[i%E.length]}</div>${ads}<div class="loc"><b>Homes for sale</b>${H[i%H.length]}</div>${ads}${past?`<div class="s arch">${pic(V[i][1])}<div><small>From the Archives</small>${V[i][0]}${past>1?`<small>and ${past-1} more</small>`:''}</div></div>${ads}`:''}${smp}</div></section>`}).join('');
+ h+=`<section class="col"><h2>Next print issue</h2><div class="when">${Q.w} weeks after the last one</div><div class="paper"><div class="m u">${big?'Maple Falls Magazine':'Maple Falls Monthly'}</div>${pic('market')}<ul><li>New stories arrive, and the weeks start again.</li></ul>${smp}</div></section>`;
+ $('strip').innerHTML=h;$('strip').scrollLeft=0;
+ document.querySelectorAll('#pick button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n===k));
+}
+PL.forEach((v,i)=>{const b=document.createElement('button');b.dataset.n=i;b.textContent=v.b;b.onclick=()=>{k=i;draw()};$('pick').append(b)});
+const go=d=>$('strip').scrollBy({left:d*318,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});
+$('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);
+$('strip').addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();go(e.key==='ArrowRight'?1:-1)}});
+draw();
+}</script></body></html>
