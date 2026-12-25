@@ -1,7 +1,10 @@
-// quill-print-revenue-v1.0.0.js
+// quill-print-revenue-v1.0.1.js
 // ============================================================
 // INBXIFY — Quill · PRINT REVENUE: what a prospect's print ads are worth at its own rate card
 //
+// v1.0.1 (25 Dec 2026): THE AI ADDRESS. "Read the rate card" said the AI address is not set: v1.0.0 read TA_CONFIG only, which TA Studio
+//   pages have and Quill does not. It now takes QUILL_CONFIG.anthropicProxy, then TA_CONFIG.anthropicProxy, then the platform's own
+//   proxy (HC-P-PV-7), as Quill does for its other Workers. Nothing to add to the page. Same CSS (v1.0.0).
 // v1.0.0 (24 Dec 2026, 🪶 QUILL - Prospect Issue Review S1). Jeff, 24 Dec (voice): "the whole point of doing the 12-month look back is
 //   to get an accurate sense of revenue. And do it not only within Warren, but across all 30, because they get discounts as they go."
 //   · THE RATE CARD belongs to the publisher (profile.rateCard) and is read from the rate page printed in an issue, checked beside
@@ -14,18 +17,18 @@
 //     first, one month or all. It carries on where it stopped: what is already read is never read again.
 //   · It is an estimate at rate card: what each advertiser paid is not printed. Every read counts, confirmed or not; it says how many.
 //   USED BY quill-prospecting v1.0.74 (QuillRevenue.host). NEEDS quill-issue-review v1.1.3, ix-save-rail v1.0.3, quill-print-revenue-v1.0.0.css,
-//     the anthropic proxy (TA_CONFIG.anthropicProxy) and ix-prospect v1.0.29 for PDFs over 8 MB.
+//     the inbxify-anthropic-proxy Worker and ix-prospect v1.0.29 for PDFs over 8 MB.
 //   HARDCODING (provisional): HC-P-PV-1 NEAR and TIE, how far off a measured size may be; HC-P-PV-2 PAGE_EDGE, the paper around the
 //     printed area when a PDF is not at its true size; HC-P-PV-3 WIDE, the share of the page width that makes a front ad a banner;
 //     HC-P-PV-4 HUB_RE and the pages read in one search; HC-P-PV-5 the two prompts; HC-P-PV-6 CO_RE, company endings ignored in names.
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.0', H = {}, W = {};                                                  // W: publisher id -> what this tab is doing
+  var VERSION = '1.0.1', H = {}, W = {};                                                  // W: publisher id -> what this tab is doing
   var NEAR = 0.12, TIE = 0.04, PAGE_EDGE = 1.07, WIDE = 0.7;                              // HC-P-PV-1, -2, -3
   var HUB_RE = /publication|issue|archive|edition|magazine|newspaper|read.?online/i, HUB_PAGES = 20;   // HC-P-PV-4 (plus one page a title)
   var CO_RE = /\b(inc|llc|llp|ltd|corp|co|company|pc|pa|the|and)\b/g;                     // HC-P-PV-6
-  var TOP = 25;
+  var TOP = 25, AI_URL = 'https://inbxify-anthropic-proxy.jeff-2cd.workers.dev';           // HC-P-PV-7
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function copy(o) { return o == null ? null : JSON.parse(JSON.stringify(o)); }
@@ -83,7 +86,7 @@
     return ok(a, card.page.w) && ok(b, card.page.h) ? [a, b] : [card.page.w * PAGE_EDGE, card.page.h * PAGE_EDGE];
   }
   function ask(content, max, system, model) {                                             // -> the JSON the AI answers with
-    var tries = 0, proxy = (window.TA_CONFIG || {}).anthropicProxy; if (!proxy) return Promise.reject(new Error('the AI address is not set on this page (TA_CONFIG.anthropicProxy)'));
+    var tries = 0, proxy = String((window.QUILL_CONFIG || {}).anthropicProxy || (window.TA_CONFIG || {}).anthropicProxy || AI_URL);
     var again = function (why) { if (++tries > 3) throw new Error(why); return new Promise(function (ok) { setTimeout(ok, 2000 * tries * tries); }).then(go); };
     var go = function () {
       return fetch(proxy, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: H.A(model), max_tokens: max, system: system, messages: [{ role: 'user', content: content }] }) })
