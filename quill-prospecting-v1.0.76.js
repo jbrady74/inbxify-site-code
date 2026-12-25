@@ -1,4 +1,5 @@
-// quill-prospecting-v1.0.75.js
+// quill-prospecting-v1.0.76.js
+// v1.0.76 (25 Dec 2026, 🪶 QUILL - Prospect Issue Review S1): Fill from website keeps adKinds (quill-print-revenue v1.0.6: what each advertiser counts as).
 // v1.0.75 (25 Dec 2026, 🪶 QUILL - Prospect Issue Review S1): a read keeps where each ad sits on its page (bx), for quill-print-revenue v1.0.2.
 // v1.0.74 (24 Dec 2026, written by 🪶 QUILL - Prospect Issue Review S1): PRINT REVENUE. Jeff, 24 Dec (voice): "the whole point of doing the
 //   12-month look back is to get an accurate sense of revenue… across all 30, because they get discounts as they go."
@@ -687,7 +688,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.75.js', VERSION = '1.0.75';
+  var FILE = 'quill-prospecting-v1.0.76.js', VERSION = '1.0.76';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -849,7 +850,7 @@
         { name: 'ix-prospect POST /vl/lists …/rows …/done', note: 'upload: the list, its rows 2,000 at a time, then the totals' },
         { name: 'ix-members /whoami', note: 'ix-prospect checks the login is staff' } ],
       heading: 'Pathways',
-      companions: 'quill-prospecting-v1.0.72.css · quill-issue-review v1.1.4 · quill-print-revenue v1.0.2 · quill-sales v1.0.1 · quill-decks v1.1.3 · ix-prospect v1.0.29 · ix-print-parse v1.2.6 · quill-home v2.0.6 · quill-performance-v1.2.8.css (tabs, table) · ix-save-rail v1.0.3 · ps-shell-v1.0.3.css · ix-info v1.0.2'
+      companions: 'quill-prospecting-v1.0.72.css · quill-issue-review v1.1.6 · quill-print-revenue v1.0.6 · quill-sales v1.0.1 · quill-decks v1.1.3 · ix-prospect v1.0.29 · ix-print-parse v1.2.6 · quill-home v2.0.6 · quill-performance-v1.2.8.css (tabs, table) · ix-save-rail v1.0.3 · ps-shell-v1.0.3.css · ix-info v1.0.2'
     });
   }
 
@@ -1692,7 +1693,7 @@
       if (cov) { S.mine = null; S.covMine = 'Matching towns…'; paintView(); return covFromSite(P, pf); }   // v1.0.55
       pf.backIssues = (pf.backIssues || []).filter(function (b) { return b && /^https?:/i.test(b.url || ''); }).slice(0, 80);
       pf.source = { url: start, pages: S.mine.pages, at: new Date().toISOString() };
-      if (P.profile) ['driveFolder', 'intel', 'titleIntel', 'kits', 'issues', 'pubAt', 'pubFrom', 'cadence', 'rateCard', 'adJoins'].forEach(function (k) { if (P.profile[k]) pf[k] = P.profile[k]; });   // v1.0.38: keep what was added by hand
+      if (P.profile) ['driveFolder', 'intel', 'titleIntel', 'kits', 'issues', 'pubAt', 'pubFrom', 'cadence', 'rateCard', 'adJoins', 'adKinds'].forEach(function (k) { if (P.profile[k]) pf[k] = P.profile[k]; });   // v1.0.38: keep what was added by hand
       var so = pf.social || {};                                                                     // v1.0.43: what the site says about the business goes through the merge
       pf.observed = { pub: { name: pf.name, contactName: pf.contactName, phone: pf.phone, email: (pf.emails || [])[0], website: P.website, scheduler: pf.scheduler, logo: pf.logo,
         instagram: so.instagram, facebook: so.facebook, linkedin: so.linkedin, x: so.x, youtube: so.youtube, tiktok: so.tiktok }, address: pf.address, contacts: pf.contacts };
