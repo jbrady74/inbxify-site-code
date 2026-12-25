@@ -1,7 +1,10 @@
-// quill-issue-review-v1.1.3.js
+// quill-issue-review-v1.1.4.js
 // ============================================================
 // INBXIFY — Quill · PROSPECT ISSUE REVIEW: check what the reader found in a print issue, then confirm it
 //
+// v1.1.4 (25 Dec 2026): a masthead (the publisher's own box) starts as Other, not an article. An ad keeps where it sits on the page (x.b)
+//   and whether its size was chosen by hand (x.h), so measuring again never changes a hand choice. Size chips sit four to a row and a
+//   long name is cut with …, whole on hover. CSS v1.1.3.
 // v1.1.3 (24 Dec 2026): AD SIZES FROM THE PUBLISHER'S OWN RATE CARD. Jeff, 24 Dec (voice): "things that you say are quarters seem
 //   actually more like more than that." With a rate card saved (quill-print-revenue v1.0.0), an ad's size chips are the card's sizes and
 //   special places, its card says what was measured, and an ad between two sizes, or that could not be measured, is flagged (Look)
@@ -32,16 +35,18 @@
 //   · SAVE keeps the work without confirming. CONFIRM saves, stamps who and when, and goes back to the list. Changes to a
 //     confirmed issue are saved with it still confirmed. Nothing is allocated and nothing goes to the CMS (PR-2).
 //   USED BY quill-prospecting v1.0.74 and quill-print-revenue v1.0.0, which hands over its Worker calls, messages and paint (QuillIssueReview.host).
-//   NEEDS ix-save-rail v1.0.3, ix-lightbox v1.2.0, quill-issue-review-v1.1.2.css, ps-shell and ix tokens.
+//   NEEDS ix-save-rail v1.0.3, ix-lightbox v1.2.0, quill-issue-review-v1.1.3.css, ps-shell and ix tokens.
 //   HARDCODING (provisional): HC-P-PR-1 KINDS; HC-P-PR-3 the joining rule; HC-P-PR-5 picture widths. Ad sizes come from the
 //     host and the read (HC-P-PR-2). HC-P-PR-4 (page types in words) now holds only OTHER_WORDS.
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.1.3', H = {}, D = {}, openId = '', backY = 0, listTop = 0;   // D: read id -> { P, r, items, base, work, page, … }
+  var VERSION = '1.1.4', H = {}, D = {}, openId = '', backY = 0, listTop = 0;   // D: read id -> { P, r, items, base, work, page, … }
   var KINDS = [['article', 'Article'], ['ad', 'Ad'], ['textad', 'Text ads'], ['listing', 'Listings'], ['agent', 'Agent'], ['event', 'Events'], ['house', 'House ad'], ['other', 'Other']];   // HC-P-PR-1
   var COUNTED = { textad: 1, listing: 1, event: 1 };                                      // kinds whose tile holds a number
   var OTHER_WORDS = { letter: 'Letter', contents: 'Contents page', directory: 'Directory' };
+  var MAST_RE = /\b(masthead|nameplate|indicia|staff box|publisher.{0,3} (information|statement|box))\b/i;   // HC-P-PR-4
+  function masthead(t) { return MAST_RE.test(t || ''); }
   var JOIN_WORDS = { printed: 'joined by the printed page number', headline: 'joined by the headline', order: 'joined by page order', hand: 'joined by you' };
   var THUMB = 180, BIG = 1400, ZOOM = 2600;                                                            // HC-P-PR-5
 
@@ -80,7 +85,8 @@
       (g.blocks || []).forEach(function (b, n) {
         var id = 'p' + g.page + 'b' + n, x = { id: id, k: 'other', t: b.title || '', parts: [{ i: id, p: g.page }] };
         if (b.announcesEvent) x.ev = 1;
-        if (b.kind === 'editorial-start' || b.kind === 'editorial-continuation') {
+        if (b.kind === 'editorial-start' && masthead(b.title)) x.s = 'Masthead';
+        else if (b.kind === 'editorial-start' || b.kind === 'editorial-continuation') {
           facts[id] = { on: b.on || 0, cont: !!b.cont }; x.k = 'article';
           var jump = /\bcont(inued|'?d)?\b/i.test(b.title || ''), to = null;
           if (b.kind === 'editorial-continuation' || b.from) { to = place(b, g); if (!to) { x.loose = 1; x.t = b.jt || b.title || ''; } }
@@ -88,7 +94,7 @@
           if (to) { to[0].parts.push({ i: id, p: g.page, w: to[1] }); if (x.ev) to[0].ev = 1; return; }
           arts.push(x);
         } else if (b.kind === 'ad') {
-          x.k = b.house ? 'house' : 'ad'; x.t = b.advertiser || b.title || ''; x.z = b.adSize || 'smaller'; if (b.m) x.m = b.m; if (b.q) x.q = b.q;
+          x.k = b.house ? 'house' : 'ad'; x.t = b.advertiser || b.title || ''; x.z = b.adSize || 'smaller'; if (b.m) x.m = b.m; if (b.bx) x.b = b.bx; if (b.q) x.q = b.q;
           if (b.itemCount && !b.house) x.n = +b.itemCount; if (b.containsAds > 1) x.ins = +b.containsAds;
         } else if (b.kind === 'directory' && b.textAdCount) { x.k = 'textad'; x.t = b.textAdCategory || b.title || 'Directory'; x.n = +b.textAdCount; }
         else if (b.kind === 'event-listings') { x.k = 'event'; x.n = +b.itemCount || 0; }
@@ -119,7 +125,7 @@
     list.forEach(function (x) {
       if (x.x) return; var t = String(x.t || '').trim();
       if (x.k === 'article') { if (!x.loose) c.articles++; }
-      else if (x.k === 'ad') { var z = x.z || 'smaller'; c.ads[z] = (c.ads[z] || 0) + 1; c.adRows.push(Object.assign({ a: t.slice(0, 80), z: z, p: x.parts[0].p }, x.q ? { q: x.q } : {})); if (t) adv[t.toLowerCase()] = t; c.re.listings += +x.n || 0; if (x.ins > 1) c.inside.push({ name: t || 'Ad on page ' + x.parts[0].p, n: x.ins }); }
+      else if (x.k === 'ad') { var z = x.z || 'smaller'; c.ads[z] = (c.ads[z] || 0) + 1; c.adRows.push(Object.assign({ a: t.slice(0, 80), z: z, p: x.parts[0].p }, x.q ? { q: x.q } : {}, x.b || x.h ? { b: 1 } : {})); if (t) adv[t.toLowerCase()] = t; c.re.listings += +x.n || 0; if (x.ins > 1) c.inside.push({ name: t || 'Ad on page ' + x.parts[0].p, n: x.ins }); }
       else if (x.k === 'house') c.house++;
       else if (x.k === 'textad') { var k = t || 'Directory'; c.textAds[k] = (c.textAds[k] || 0) + (+x.n || 0); }
       else if (x.k === 'listing') c.re.listings += +x.n || 0;
@@ -265,7 +271,7 @@
   function sizeName(d, z) { return (sizesFor(d).concat(sizes()).filter(function (o) { return o[0] === z; })[0] || [z, z])[1]; }
   function chips(d, x, f, l) {
     var b = was(d, x.id); return '<div class="qir-chips' + (l.length > 8 ? ' many' : '') + '" role="group" aria-label="' + (f === 'k' ? 'Kind' : 'Ad size') + '">' + l.map(function (o) {
-      var on = (x[f] || '') === o[0]; return '<button type="button" class="' + (on ? 'on' : '') + (on && b && (b[f] || '') !== o[0] ? ' set' : '') + '" aria-pressed="' + on + '" data-qir="chip" data-f="' + f + '" data-id="' + esc(x.id) + '" data-v="' + esc(o[0]) + '"' + (x.x ? ' disabled' : '') + '>' + esc(o[1]) + '</button>'; }).join('') + '</div>';
+      var on = (x[f] || '') === o[0]; return '<button type="button" class="' + (on ? 'on' : '') + (on && b && (b[f] || '') !== o[0] ? ' set' : '') + '" aria-pressed="' + on + '" data-qir="chip" data-f="' + f + '" data-id="' + esc(x.id) + '" data-v="' + esc(o[0]) + '"' + (o[1].length > 14 ? '" title="' + esc(o[1]) + '"' : '"').slice(1) + (x.x ? ' disabled' : '') + '>' + esc(o[1]) + '</button>'; }).join('') + '</div>';
   }
   function card(d, x) {
     var b = was(d, x.id), id = esc(x.id), ch = changed(d, x), off = x.x ? ' disabled' : '', set = function (f) { return b && (b[f] == null ? '' : b[f]) !== (x[f] == null ? '' : x[f]) ? ' set' : ''; }, why = isDone(d, d.page) && !must(x) ? '' : doubt(x);
@@ -396,7 +402,7 @@
       if (isDone(d, d.page)) d.work.done = d.work.done.filter(function (n) { return n !== d.page; });
       else { d.work.done.push(d.page); var left = d.pages.filter(function (n) { return !isDone(d, n); }), to = left.filter(function (n) { return n > d.page; })[0] || left[0]; if (to) return go(d, to); }
     }
-    else if (a === 'chip') { if (b.getAttribute('data-f') === 'k') setKind(d, x, v); else { x.z = v; delete x.q; } }
+    else if (a === 'chip') { if (b.getAttribute('data-f') === 'k') setKind(d, x, v); else { x.z = v; x.h = 1; delete x.q; } }
     else if (a === 'homes') x.n = 1;
     else if (a === 'untype') typedIn(d, groups()[+v]).forEach(function (p) { delete d.work.typed[p]; });
     else if (a === 'add') { id = 'h' + Date.now().toString(36); d.work.tiles.push({ id: id, k: 'article', t: '', by: 'hand', parts: [{ i: id, p: d.page }] }); }
@@ -427,7 +433,7 @@
   document.addEventListener('scroll', function (e) { if (e.target && e.target.id === 'qir-pages') listTop = e.target.scrollTop; }, true);
   window.addEventListener('beforeunload', function (e) { if (dirty() || Object.keys(D).some(function (k) { return D[k].busy; })) { e.preventDefault(); e.returnValue = ''; } });
 
-  window.QuillIssueReview = { VERSION: VERSION, host: function (h) { H = h; }, open: open, isOpen: isOpen, html: html, after: after, dirty: dirty, counts: counts, fromRead: fromRead, typedOf: typedOf, refresh: function (P, read) { var d = D[read.id]; if (!d || !d.work || dirtyOne(d)) return; d.P = P; take(d, read); if (cur() === d) redraw(d); }, forget: function (rid) { delete D[rid]; if (openId === rid) openId = ''; }, kept: function (rid, ok) {                                                              // its PDF is kept now (ok), or could not be had
+  window.QuillIssueReview = { VERSION: VERSION, host: function (h) { H = h; }, open: open, isOpen: isOpen, html: html, after: after, dirty: dirty, counts: counts, fromRead: fromRead, typedOf: typedOf, masthead: masthead, refresh: function (P, read) { var d = D[read.id]; if (!d || !d.work || dirtyOne(d)) return; d.P = P; take(d, read); if (cur() === d) redraw(d); }, forget: function (rid) { delete D[rid]; if (openId === rid) openId = ''; }, kept: function (rid, ok) {                                                              // its PDF is kept now (ok), or could not be had
       var d = D[rid]; if (!d) return; if (ok !== false) d.r.pdf = true; if (openId !== rid || d.pics || d.fetching) return;
       if (d.r.pdf) stored(d); if (d.work) fill('qir-pic', pic(d));
     } };

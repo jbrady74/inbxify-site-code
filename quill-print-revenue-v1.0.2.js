@@ -1,7 +1,13 @@
-// quill-print-revenue-v1.0.1.js
+// quill-print-revenue-v1.0.2.js
 // ============================================================
 // INBXIFY — Quill · PRINT REVENUE: what a prospect's print ads are worth at its own rate card
 //
+// v1.0.2 (25 Dec 2026): AD SIZES FROM THE PAGE ITSELF. Jeff, on Warren May 2026 p.2: "I think this is wrong - should be half page". The AI
+//   had put a 10 x 6.8 in ad at 10 x 5.3 and it became 6 units. The AI now only says roughly where an ad is; its size is the rate card
+//   rectangle near there whose four sides have white outside and print inside (edges(), checked on that page). No clear rectangle: the
+//   AI's own measure, flagged (Look). Each ad keeps its box (x.b), so issues measured before are offered for measuring again. A size
+//   chosen by hand is never measured over. Measuring also takes mastheads out of the articles. Special places read "Back page", not
+//   "BACK PAGE". HC-P-PV-8: PPI, INK and CLEAR in edges(). Pairs quill-issue-review v1.1.4 and quill-prospecting v1.0.75.
 // v1.0.1 (25 Dec 2026): THE AI ADDRESS. "Read the rate card" said the AI address is not set: v1.0.0 read TA_CONFIG only, which TA Studio
 //   pages have and Quill does not. It now takes QUILL_CONFIG.anthropicProxy, then TA_CONFIG.anthropicProxy, then the platform's own
 //   proxy (HC-P-PV-7), as Quill does for its other Workers. Nothing to add to the page. Same CSS (v1.0.0).
@@ -16,7 +22,7 @@
 //   · READ EVERY TITLE. Finds the issues of the last 12 months on the publisher's website and reads the missing ones, newest month
 //     first, one month or all. It carries on where it stopped: what is already read is never read again.
 //   · It is an estimate at rate card: what each advertiser paid is not printed. Every read counts, confirmed or not; it says how many.
-//   USED BY quill-prospecting v1.0.74 (QuillRevenue.host). NEEDS quill-issue-review v1.1.3, ix-save-rail v1.0.3, quill-print-revenue-v1.0.0.css,
+//   USED BY quill-prospecting v1.0.75 (QuillRevenue.host). NEEDS quill-issue-review v1.1.4, ix-save-rail v1.0.3, quill-print-revenue-v1.0.0.css,
 //     the inbxify-anthropic-proxy Worker and ix-prospect v1.0.29 for PDFs over 8 MB.
 //   HARDCODING (provisional): HC-P-PV-1 NEAR and TIE, how far off a measured size may be; HC-P-PV-2 PAGE_EDGE, the paper around the
 //     printed area when a PDF is not at its true size; HC-P-PV-3 WIDE, the share of the page width that makes a front ad a banner;
@@ -24,10 +30,11 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.1', H = {}, W = {};                                                  // W: publisher id -> what this tab is doing
+  var VERSION = '1.0.2', H = {}, W = {};                                                  // W: publisher id -> what this tab is doing
   var NEAR = 0.12, TIE = 0.04, PAGE_EDGE = 1.07, WIDE = 0.7;                              // HC-P-PV-1, -2, -3
   var HUB_RE = /publication|issue|archive|edition|magazine|newspaper|read.?online/i, HUB_PAGES = 20;   // HC-P-PV-4 (plus one page a title)
   var CO_RE = /\b(inc|llc|llp|ltd|corp|co|company|pc|pa|the|and)\b/g;                     // HC-P-PV-6
+  var PPI = 40, INK = 215, CLEAR = 0.05;                                                  // HC-P-PV-8
   var TOP = 25, AI_URL = 'https://inbxify-anthropic-proxy.jeff-2cd.workers.dev';           // HC-P-PV-7
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -46,12 +53,13 @@
   function edit(P) { var s = w(P); if (s.card === undefined) s.card = copy(saved(P)); return s.card; }
   function dirty(pid) { var s = W[pid]; if (!s) return false; var P = s.P; return !!P && (s.card !== undefined && JSON.stringify(s.card) !== JSON.stringify(saved(P)) || s.joins !== undefined && JSON.stringify(s.joins) !== JSON.stringify((P.profile && P.profile.adJoins) || {})); }
   function area(x) { return Math.max.apply(null, x.dims.map(function (d) { return d[0] * d[1]; }).concat(0)); }
-  function short(card, x) { return card.units && x.units ? (x.units === card.units ? 'Full' : x.units * 2 === card.units ? 'Half' : x.units + (x.units === 1 ? ' unit' : ' units')) : x.name; }
+  function nice(t) { return /[a-z]/.test(t) ? t : t.charAt(0) + t.slice(1).toLowerCase(); }   // a card printed in capitals reads as words
+  function short(card, x) { return card.units && x.units ? (x.units === card.units ? 'Full' : x.units * 2 === card.units ? 'Half' : x.units + (x.units === 1 ? ' unit' : ' units')) : nice(x.name); }
   function sizesOf(P) {                                                                   // for the review's chips: [[key, words]], or null without a card
     var c = saved(P); if (!c) return null;
-    return c.sizes.map(function (x) { return [x.k, short(c, x)]; }).concat((c.premium || []).map(function (x) { return [x.k, x.name]; }));
+    return c.sizes.map(function (x) { return [x.k, short(c, x)]; }).concat((c.premium || []).map(function (x) { return [x.k, nice(x.name)]; }));
   }
-  function sizeWord(c, k) { var s = c.sizes.filter(function (x) { return x.k === k; })[0], p = !s && (c.premium || []).filter(function (x) { return x.k === k; })[0]; return s ? short(c, s) : p ? p.name : k; }
+  function sizeWord(c, k) { var s = c.sizes.filter(function (x) { return x.k === k; })[0], p = !s && (c.premium || []).filter(function (x) { return x.k === k; })[0]; return s ? short(c, s) : p ? nice(p.name) : k; }
   function num(v) { var n = parseFloat(String(v == null ? '' : v).replace(/[$,\s]/g, '')); return isFinite(n) ? n : null; }
   function clean(o, from) {                                                               // the reader's answer -> a card, or why not
     var used = {}, key = function (pre, t) { var k = pre + String(t).toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 24), b = k, n = 2; while (used[k]) k = b + n++; used[k] = 1; return k; };
@@ -81,6 +89,39 @@
     if (page === 1 && z !== full) { var f = pr.filter(function (x) { return x.place === 'front'; }), sh = wi >= WIDE * pw ? 'wide' : 'box'; hit = f.filter(function (x) { return x.shape === sh; })[0] || (f.length === 1 ? f[0] : null); }
     return hit ? { z: hit.k, off: false } : { z: z, off: !!off };
   }
+  // The ad's true edges, from the page's own pixels. The AI says roughly where the ad is; of all rectangles the rate card allows near
+  // there, the one whose four sides have white outside and print inside is the ad.
+  function edgeMap(ink, W, H, ppi) {                                                       // ink: 1 where printed; ppi: pixels per inch
+    var d = Math.max(2, Math.round(ppi * 0.05)), at = function (x, y) { return x >= 0 && y >= 0 && x < W && y < H ? ink[y * W + x] : 0; };
+    var run = function (horiz, off, n) {                                                   // running count, along a line, of places with print within n pixels of it
+      var L = horiz ? H : W, M = horiz ? W : H, out = []; for (var a = -1; a <= L; a++) { var r = new Int32Array(M + 1); for (var b = 0; b < M; b++) { var hit = 0; for (var k = 0; k < n && !hit; k++) hit = horiz ? at(b, a + off + k) : at(a + off + k, b); r[b + 1] = r[b] + hit; } out.push(r); } return out;
+    };
+    var In = [run(true, 0, d + 1), run(true, -d, d + 1), run(false, 0, d + 1), run(false, -d, d + 1)], Out = [run(true, -d - 1, d), run(true, 2, d), run(false, -d - 1, d), run(false, 2, d)];
+    return { W: W, H: H, ppi: ppi, In: In, Out: Out };
+  }
+  function edges(map, box, shapes) {                                                      // box: the AI's [x, y, w, h] in the map's pixels -> the sizes that fit, best first
+    var W = map.W, H = map.H, ppi = map.ppi, In = map.In, Out = map.Out;
+    var part = function (T, line, a, b) { var r = T[Math.max(0, Math.min(T.length - 1, line + 1))], M = r.length - 1; a = Math.max(0, a); b = Math.min(M, b); return b > a ? (r[b] - r[a]) / (b - a) : 0; };
+    var cx = box[0] + box[2] / 2, cy = box[1] + box[3] / 2, best = {};
+    shapes.forEach(function (s) {
+      var top = null; for (var fw = 0.95; fw <= 1.031; fw += 0.01) for (var fh = 0.94; fh <= 1.041; fh += 0.01) {
+        var w = Math.round(s.w * ppi * fw), h = Math.round(s.h * ppi * fh), x0 = Math.max(-2, Math.round(Math.max(cx - w, box[0] - ppi * 0.6))), x9 = Math.min(W - w + 2, Math.round(Math.min(cx, box[0] + ppi * 0.6))), y0 = Math.max(-2, Math.round(cy - h)), y9 = Math.min(H - h + 2, Math.round(cy));
+        for (var y = y0; y <= y9; y++) for (var x = x0; x <= x9; x++) {
+          var y2 = y + h - 1, x2 = x + w - 1, o1 = part(Out[0], y, x, x + w); if (o1 > 0.25) continue; var o2 = part(Out[1], y2, x, x + w); if (o2 > 0.25) continue; var o3 = part(Out[2], x, y, y + h); if (o3 > 0.25) continue; var o4 = part(Out[3], x2, y, y + h); if (o4 > 0.25) continue;
+          var sc = ((1 - o1) * (1 + part(In[0], y, x, x + w)) + (1 - o2) * (1 + part(In[1], y2, x, x + w)) + (1 - o3) * (1 + part(In[2], x, y, y + h)) + (1 - o4) * (1 + part(In[3], x2, y, y + h))) / 8;
+          var ix = Math.min(x + w, box[0] + box[2]) - Math.max(x, box[0]), iy = Math.min(y + h, box[1] + box[3]) - Math.max(y, box[1]), I = ix > 0 && iy > 0 ? ix * iy : 0, iou = I / (w * h + box[2] * box[3] - I), t = sc + iou * 0.3;
+          if (!top || t > top.t) top = { t: t, side: sc, iou: iou, x: x, y: y, w: w, h: h, k: s.k };
+        }
+      }
+      if (top && (!best[s.k] || top.t > best[s.k].t)) best[s.k] = top;
+    });
+    return Object.keys(best).map(function (k) { return best[k]; }).sort(function (a, b) { return b.t - a.t; });
+  }
+  function pageMap(b64, sz) {                                                             // the page's picture at PPI pixels an inch
+    return new Promise(function (ok, no) { var im = new Image(); im.onload = function () {
+      var W0 = Math.round(sz[0] * PPI), H0 = Math.round(sz[1] * PPI), c = document.createElement('canvas'), g; c.width = W0; c.height = H0; g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W0, H0); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, W0, H0);
+      var d = g.getImageData(0, 0, W0, H0).data, ink = new Uint8Array(W0 * H0); for (var i = 0; i < ink.length; i++) ink[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3 < INK ? 1 : 0; ok(edgeMap(ink, W0, H0, PPI)); }; im.onerror = function () { no(new Error('the page picture could not be opened')); }; im.src = 'data:image/jpeg;base64,' + b64; });
+  }
   function paper(card, pt) {                                                              // the page in inches: the PDF's own size when it is plausible, else the printed area plus its edge
     var a = pt && pt[0] / 72, b = pt && pt[1] / 72, ok = function (v, c) { return v >= c * 0.98 && v <= c * 1.3; };
     return ok(a, card.page.w) && ok(b, card.page.h) ? [a, b] : [card.page.w * PAGE_EDGE, card.page.h * PAGE_EDGE];
@@ -102,22 +143,28 @@
   function measure(P, img, pt, page, last, ads) {
     var card = saved(P); if (!card || !ads.length) return Promise.resolve({});
     return ask([pic(img), { type: 'text', text: 'This is one page of a printed local publication. These paid advertisements were found on it, in reading order:\n' + ads.map(function (a) { return a.i + ': ' + (a.name || 'no name read'); }).join('\n') +
-      '\nFind each one. Give its outer edge as fractions of the image width and height, x and y from the top left. The outer edge is the printed border of the ad, or where its background or artwork ends when it has no border; never include the white gap between ads. Two ads by the same business are two entries: match them in reading order.\n' +
-      'Answer ONLY with JSON: {"ads":[{"i":0,"x":0.0,"y":0.0,"w":0.0,"h":0.0}]}. Leave out an ad that is not on the page.' }], 3000, 'You locate advertisements on printed pages. You answer ONLY with JSON, no prose, no code fences.', 'measureModel').then(function (j) {
-        var out = {}, sz = paper(card, pt); (j.ads || []).forEach(function (b) {
-          var x = +b.x, y = +b.y, bw = +b.w, bh = +b.h; if (![x, y, bw, bh].every(isFinite) || bw < 0.03 || bh < 0.03 || bw > 1.05 || bh > 1.05 || !ads.some(function (a) { return a.i === b.i; })) return;
-          var wi = Math.min(1, bw) * sz[0], hi = Math.min(1, bh) * sz[1], s = snap(card, wi, hi, page, last); out[b.i] = { z: s.z, m: [Math.round(wi * 10) / 10, Math.round(hi * 10) / 10] }; if (s.off) out[b.i].q = 1;
-        }); return out;
+      '\nFind each one. Give its four outer edges as fractions of the image: left and right across the width, top and bottom down the height, 0 at the top left. Look at the top edge and the bottom edge separately. The outer edge is the printed border of the ad, or where its background or artwork ends when it has no border; never include the white gap between ads. Two ads by the same business are two entries: match them in reading order.\n' +
+      'Answer ONLY with JSON: {"ads":[{"i":0,"left":0.0,"top":0.0,"right":0.0,"bottom":0.0}]}. Leave out an ad that is not on the page.' }], 3000, 'You locate advertisements on printed pages. You answer ONLY with JSON, no prose, no code fences.', 'measureModel').then(function (j) {
+        var sz = paper(card, pt); return pageMap(img, sz).then(function (map) {
+          var out = {}, shapes = []; card.sizes.forEach(function (x) { x.dims.forEach(function (d) { shapes.push({ k: x.k, w: d[0], h: d[1] }); }); });
+          (j.ads || []).forEach(function (b) {
+            var x = +b.left, y = +b.top, bw = +b.right - x, bh = +b.bottom - y; if (![x, y, bw, bh].every(isFinite) || bw < 0.03 || bh < 0.03 || bw > 1.05 || bh > 1.05 || !ads.some(function (a) { return a.i === b.i; })) return;
+            var box = [x * map.W, y * map.H, bw * map.W, bh * map.H], l = edges(map, box, shapes), f = l[0], sure = f && f.side >= 0.7 && f.iou >= 0.3, r1 = function (v) { return Math.round(v * 10) / 10; }, s;
+            if (sure) { box = [f.x, f.y, f.w, f.h]; s = snap(card, f.w / PPI, f.h / PPI, page, last); s.off = s.z === f.k ? !!l[1] && f.t - l[1].t < CLEAR : s.off; }
+            else { s = snap(card, Math.min(1, bw) * sz[0], Math.min(1, bh) * sz[1], page, last); if (!/^p-/.test(s.z)) s.off = true; }
+            out[b.i] = { z: s.z, m: [r1(box[2] / PPI), r1(box[3] / PPI)], b: [box[0] / map.W, box[1] / map.H, box[2] / map.W, box[3] / map.H].map(function (v) { return Math.round(v * 1000) / 1000; }) }; if (s.off) out[b.i].q = 1;
+          }); return out;
+        });
       });
   }
   // a page the reader has just read: its ad blocks take their size here, so a new read is saved with it
   function measureRead(P, blocks, img, pt, page, last) {
     var ads = []; (blocks || []).forEach(function (b, i) { if (b.kind === 'ad' && !b.house) ads.push({ i: i, name: b.advertiser || b.title }); });
-    return measure(P, img, pt, page, last, ads).then(function (o) { ads.forEach(function (a) { var b = blocks[a.i], r = o[a.i]; if (r) { b.adSize = r.z; b.m = r.m; if (r.q) b.q = 1; } else if (saved(P)) b.q = 2; }); }, function () { ads.forEach(function (a) { blocks[a.i].q = 2; }); });
+    return measure(P, img, pt, page, last, ads).then(function (o) { ads.forEach(function (a) { var b = blocks[a.i], r = o[a.i]; if (r) { b.adSize = r.z; b.m = r.m; b.bx = r.b; if (r.q) b.q = 1; } else if (saved(P)) b.q = 2; }); }, function () { ads.forEach(function (a) { blocks[a.i].q = 2; }); });
   }
   function onCard(c, k) { return c.sizes.concat(c.premium || []).some(function (x) { return x.k === k; }); }
   function hasAds(r) { var a = (r.counts || {}).ads || {}; return Object.keys(a).some(function (k) { return +a[k] > 0; }); }
-  function unsized(P, r) { var c = saved(P), l = (r.counts || {}).adRows; return !!c && hasAds(r) && (!l || l.some(function (x) { return !onCard(c, x.z) && x.q !== 2; })); }
+  function unsized(P, r) { var c = saved(P), l = (r.counts || {}).adRows; return !!c && hasAds(r) && (!l || l.some(function (x) { return x.q !== 2 && (!x.b || !onCard(c, x.z)); })); }
   function render(doc, n, wide) {
     return doc.getPage(n).then(function (g) { var v0 = g.getViewport({ scale: 1 }), v = g.getViewport({ scale: wide / v0.width }), c = document.createElement('canvas'); c.width = Math.round(v.width); c.height = Math.round(v.height);
       return g.render({ canvasContext: c.getContext('2d'), viewport: v }).promise.then(function () { return { b64: c.toDataURL('image/jpeg', 0.85).split(',')[1], pt: [v0.width, v0.height] }; }); });
@@ -129,11 +176,15 @@
     if (QI.dirty(P.id, r.id)) return Promise.reject(new Error('it has unsaved changes on its review'));
     return H.call(readPath(P, r)).then(function (j) { full = j.read; return openPdf(P, r); }).then(function (d) {
       doc = d; var tiles = full.pieces ? copy(full.pieces) : QI.fromRead(full.items, full.counts), by = {}, last = doc.numPages;
-      tiles.forEach(function (x) { if (x.k !== 'ad' || x.x || onCard(card, x.z)) return; var p = x.parts[0].p; if (p <= last) (by[p] = by[p] || []).push(x); });
+      tiles.forEach(function (x) {
+        if (x.k === 'article' && !x.x && x.parts.length === 1 && QI.masthead(x.t)) { x.k = 'other'; x.s = 'Masthead'; return; }
+        if (x.k !== 'ad' || x.x || x.h || (x.b && onCard(card, x.z))) return; var p = x.parts[0].p;
+        if (x.m && !x.b && onCard(card, x.z) && snap(card, x.m[0], x.m[1], p, last).z !== x.z) { x.h = 1; delete x.q; return; }   // chosen by hand on the review
+        if (p <= last) (by[p] = by[p] || []).push(x); });
       var pages = Object.keys(by).map(Number), i = 0, done = 0, lane = function () {
         var p = pages[i++]; if (p == null) return Promise.resolve();
         return render(doc, p, 1400).then(function (im) { return measure(P, im.b64, im.pt, p, last, by[p].map(function (x, n) { return { i: n, name: x.t }; })); })
-          .then(function (o) { by[p].forEach(function (x, n) { var s = o[n]; if (s) { x.z = s.z; x.m = s.m; if (s.q) x.q = 1; else delete x.q; } else x.q = 2; }); say(++done, pages.length); return lane(); });
+          .then(function (o) { by[p].forEach(function (x, n) { var s = o[n]; if (s) { x.z = s.z; x.m = s.m; x.b = s.b; if (s.q) x.q = 1; else delete x.q; } else x.q = 2; }); say(++done, pages.length); return lane(); });
       };
       return Promise.all([lane(), lane(), lane()]).then(function () {
         var typed = QI.typedOf(full), old = full.counts || {}; Object.keys(typed).forEach(function (k) { if (/^ads\./.test(k)) delete typed[k]; });
@@ -237,7 +288,7 @@
       R.forEach(function (r) {
         var rows = (r.counts || {}).adRows, seen = {}; if (!rows) { var a = (r.counts || {}).ads || {}, t = Object.keys(a).reduce(function (n, k) { return n + (+a[k] || 0); }, 0); M.ads += t; M.unsized += t; M.untried += t; return; }
         rows.forEach(function (x, i) {
-          M.ads++; if (!card || !onCard(card, x.z)) { M.unsized++; if (x.q !== 2) M.untried++; return; } var k = norm(x.a), adv = k ? root(k) : 'no name ' + r.id + i, key = adv + '|' + x.z; seen[key] = (seen[key] || 0) + 1;
+          M.ads++; if (!x.b && x.q !== 2) M.untried++; if (!card || !onCard(card, x.z)) { M.unsized++; return; } var k = norm(x.a), adv = k ? root(k) : 'no name ' + r.id + i, key = adv + '|' + x.z; seen[key] = (seen[key] || 0) + 1;
           var b = buys[key + '|' + seen[key]] = buys[key + '|' + seen[key]] || { adv: adv, z: x.z, titles: [] }; b.titles.push(r.titleId); b.unnamed = !k;
         });
       });
@@ -265,7 +316,7 @@
     var s = w(P), R = s.run; if (R) return '<div class="qrv-bandin"><div class="qrv-bt"><b>' + R.done + ' of ' + plural(R.of, 'issue') + ' done</b><span class="qrv-bar"><i style="width:' + Math.round(R.done / R.of * 100) + '%"></i></span><button type="button" class="qpf-btn ghost" data-qrv="stop"' + (R.stop ? ' disabled' : '') + '>' + (R.stop ? 'Stopping…' : 'Stop') + '</button></div>' +
       Object.keys(R.now).map(function (k) { return '<span>' + esc(R.now[k]) + '</span>'; }).join('') + '<span>Keep this browser tab open. If it stops, press the button again: finished issues are not read twice.</span></div>';
     if (s.finding) return '<div class="qrv-bandin"><b>Looking for the issues of all ' + plural(P.titles.length, 'print title') + ' on the website…</b></div>'; var h = '', z = saved(P) ? toSize(P) : [];
-    if (z.length) h += '<div class="qrv-bandin"><div class="qrv-bt"><span><b>' + plural(z.length, 'issue') + '</b> read before the rate card was here. Quill still has to measure ' + (z.length === 1 ? 'its' : 'their') + ' ads.</span><button type="button" class="qpf-btn" data-qrv="size">Measure the ads in ' + plural(z.length, 'issue') + '</button></div></div>';
+    if (z.length) h += '<div class="qrv-bandin"><div class="qrv-bt"><span><b>' + plural(z.length, 'issue') + '</b> ' + (z.length === 1 ? 'needs its' : 'need their') + ' ads measured. Sizes you chose by hand are kept.</span><button type="button" class="qpf-btn" data-qrv="size">Measure the ads in ' + plural(z.length, 'issue') + '</button></div></div>';
     if (s.bad.length) h += '<div class="qrv-bandin bad"><b>' + plural(s.bad.length, 'issue') + ' not done</b>' + s.bad.slice(0, 12).map(function (b) { return '<span>' + esc(b) + '</span>'; }).join('') + (s.bad.length > 12 ? '<span>and ' + (s.bad.length - 12) + ' more</span>' : '') + '</div>';
     if (s.findErr) h += '<div class="qrv-bandin bad"><b>The publisher’s website could not be read</b><span>' + esc(s.findErr) + '</span></div>'; return h;
   }
@@ -343,5 +394,5 @@
   }, true);
   window.addEventListener('beforeunload', function (e) { if (Object.keys(W).some(function (k) { return W[k].run || dirty(k); })) { e.preventDefault(); e.returnValue = ''; } });
 
-  window.QuillRevenue = { VERSION: VERSION, host: function (h) { H = h; }, html: html, dirty: dirty, busy: function (pid) { return !!(W[pid] && W[pid].run); }, sizesOf: sizesOf, measureRead: measureRead, cost: cost, snap: snap, clean: clean };
+  window.QuillRevenue = { VERSION: VERSION, host: function (h) { H = h; }, html: html, dirty: dirty, busy: function (pid) { return !!(W[pid] && W[pid].run); }, sizesOf: sizesOf, measureRead: measureRead, cost: cost, snap: snap, clean: clean, edgeMap: edgeMap, edges: edges };
 })();
