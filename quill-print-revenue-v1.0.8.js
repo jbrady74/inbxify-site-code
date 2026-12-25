@@ -1,7 +1,18 @@
-// quill-print-revenue-v1.0.7.js
+// quill-print-revenue-v1.0.8.js
 // ============================================================
 // INBXIFY — Quill · PRINT REVENUE: what a prospect's print ads are worth at its own rate card
 //
+// v1.0.8 (25 Dec 2026), from marking May 2026 against the printed Garwood and Summit issues:
+//   · ADS GOT THEIR NEIGHBOUR'S SIZE on new reads. The AI was given an ad's place among the page's blocks (2, 3, 5) as its number and
+//     sometimes answered with its own 1, 2, 3, so every ad took the next one's box and the last had no size. Ads are now numbered 1 to n,
+//     the AI repeats each name, and an answer is matched on the name when the two disagree. Missing or doubled ones are asked again once.
+//   · An ad read as several pieces (Brook Arts Center's shows, A-1's two halves) is one ad: the pieces become "Part of another ad" (Other).
+//   · "Check these sizes" in an opened month: ads whose size differs from the same advertiser's usual size. HC-P-PV-13 (USUAL).
+//   · Every issue is offered for measuring once more (MV 6). Needs quill-issue-review v1.1.7.
+//   A PAGE'S PRICE CAN START IN A MONTH. Renna's sheet says "Back page" up to August 2026 and "Back page / Page 3" from
+//   September 2026 (checked on Garwood May, Aug and Sep, Summit May, Warren Oct), so page 3 was priced $600 in months when it was an
+//   ordinary full page. A special place with a page in its name now has "That page counts from" (premium[].from, YYYY-MM; empty = every
+//   month). Before it, a full page there is priced like any other. The back page itself is not affected. Same CSS (v1.0.1).
 // v1.0.7 (25 Dec 2026): HIGH IS WHAT THE RATE CARD SAYS (Jeff, 25 Dec: "go with what it says on high end and apply the low-end discount as
 //   the bottom of the range"). High: each full page on page 3 or the back page at the card's own price (Renna $600) in every title, and
 //   the rest of the advertiser's full pages at the multi-title price. Low is unchanged: all its full pages as one multi-title buy, nothing
@@ -58,7 +69,7 @@
 //   · READ EVERY TITLE. Finds the issues of the last 12 months on the publisher's website and reads the missing ones, newest month
 //     first, one month or all. It carries on where it stopped: what is already read is never read again.
 //   · It is an estimate at rate card: what each advertiser paid is not printed. Every read counts, confirmed or not; it says how many.
-//   USED BY quill-prospecting v1.0.76 (QuillRevenue.host). NEEDS quill-issue-review v1.1.6, ix-save-rail v1.0.3, quill-print-revenue-v1.0.0.css,
+//   USED BY quill-prospecting v1.0.76 (QuillRevenue.host). NEEDS quill-issue-review v1.1.7, ix-save-rail v1.0.3, quill-print-revenue-v1.0.0.css,
 //     the inbxify-anthropic-proxy Worker and ix-prospect v1.0.29 for PDFs over 8 MB.
 //   HARDCODING (provisional): HC-P-PV-1 NEAR and TIE, how far off a measured size may be; HC-P-PV-2 PAGE_EDGE, the paper around the
 //     printed area when a PDF is not at its true size; HC-P-PV-3 WIDE, the share of the page width that makes a front ad a banner;
@@ -66,12 +77,12 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.7', H = {}, W = {};                                                  // W: publisher id -> what this tab is doing
+  var VERSION = '1.0.8', H = {}, W = {};                                                  // W: publisher id -> what this tab is doing
   var NEAR = 0.12, TIE = 0.04, PAGE_EDGE = 1.07, WIDE = 0.7;                              // HC-P-PV-1, -2, -3
   var HUB_RE = /publication|issue|archive|edition|magazine|newspaper|read.?online/i, HUB_PAGES = 20;   // HC-P-PV-4 (plus one page a title)
   var CO_RE = /\b(inc|llc|llp|ltd|corp|co|company|pc|pa|the|and)\b/g;                     // HC-P-PV-6
   var PPI = 40, INK = 215, CLEAR = 0.05;                                                  // HC-P-PV-8
-  var MV = 5, MIN_IN = 1.2, KINDS = { biz: 'Business', group: 'Community group', own: 'Publisher’s own' }, NAME_CUT = /\s[-–—|:]\s|:\s|\(/;                              // MV: which way an ad was measured; HC-P-PV-9
+  var MV = 6, USUAL = [3, 0.6], MIN_IN = 1.2, KINDS = { biz: 'Business', group: 'Community group', own: 'Publisher’s own' }, NAME_CUT = /\s[-–—|:]\s|:\s|\(/;                              // MV: which way an ad was measured; HC-P-PV-9
   var TOP = 25, AI_URL = 'https://inbxify-anthropic-proxy.jeff-2cd.workers.dev';           // HC-P-PV-7
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -122,8 +133,12 @@
 
   // ── measuring ads ────────────────────────────────────────
   function fullAt(card, page, last) {                                                     // the special place a full page takes here: the last page, or the page its name gives
-    return (card.premium || []).filter(function (x) { return (x.place === 'back' && page === last) || new RegExp('page\\s*' + page + '(?!\\d)', 'i').test(x.name); })[0];
+    return (card.premium || []).filter(function (x) { return (x.place === 'back' && page === last) || onPage(x, page); })[0];
   }
+  function early(card, k, page, month) {                                                  // a named page before the month its price began
+    var x = (card.premium || []).filter(function (p) { return p.k === k; })[0]; return !!x && !!x.from && month < x.from && page > 0 && onPage(x, page);
+  }
+  function onPage(x, page) { return new RegExp('page\\s*' + page + '(?!\\d)', 'i').test(x.name); }
   function noFront(card) { return ((card && card.premium) || []).filter(function (x) { return x.place === 'front' && !(x.dims || []).length; }); }   // front page places with no size
   function fresh(card, v) { return v >= MV || (v === MV - 0.5 && noFront(card).length > 0); }   // measured the present way; MV - 0.5: on page 1, without the front page sizes
   function snap(card, wi, hi, page, last) {
@@ -238,26 +253,37 @@
   }
   function pic(b64) { return { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: b64 } }; }
   // ads: [{ i, name }] on one page -> { i: { z, m: [wide, high], q } }
-  function measure(P, img, pt, page, last, ads) {
+  function measure(P, img, pt, page, last, ads) {                                         // ads: [{ i, name }] -> { i: size } ; a piece of another ad gives { part: 1 }
     var card = saved(P); if (!card || !ads.length) return Promise.resolve({});
-    var sz = paper(card, pt); return pageMap(img, sz).then(function (map) {
-      var N = map.boxes.length; return ask([pic(map.pic), { type: 'text', text: 'This is one page of a printed local publication. These advertisements were found on it, in reading order:\n' + ads.map(function (a) { return a.i + ': ' + (a.name || 'no name read'); }).join('\n') + '\n' +
-        (N ? 'Red boxes numbered 1 to ' + N + ' are drawn on the page. The number is in the box’s top left corner. For each advertisement, read the words inside the boxes and give the number of the box that holds it. Some boxes hold photos or articles: ignore those. Two ads by the same business are two entries: match them in reading order, and never give one box twice. Give 0 when no box goes around that whole ad and nothing else.\n' : 'No boxes could be drawn: give 0 as the box.\n') +
-        'Only when the box is 0, also give the ad’s outer edges as fractions of the image: left and right across the width, top and bottom down the height, 0 at the top left. group is true when the ad is by a town, school, library, church, charity, club or arts group, and false for a business.\n' +
-        'Answer ONLY with JSON: {"ads":[{"i":0,"box":1,"group":false},{"i":1,"box":0,"left":0.0,"top":0.0,"right":0.0,"bottom":0.0,"group":false}]}. Leave out an ad that is not on the page.' }], 3000, 'You match advertisements to numbered boxes on printed pages. You answer ONLY with JSON, no prose, no code fences.', 'measureModel').then(function (j) {
-          var out = {}, used = {}; (j.ads || []).forEach(function (b) {
-            if (!ads.some(function (a) { return a.i === b.i; }) || out[b.i]) return; var B = map.boxes[+b.box - 1];
-            if (B) { out[b.i] = sizeAt(card, map, B, page, last, true); if (used[b.box]) { out[b.i].q = 1; used[b.box].q = 1; } else used[b.box] = out[b.i]; }
-            else { var x = +b.left, y = +b.top, bw = +b.right - x, bh = +b.bottom - y; if (![x, y, bw, bh].every(isFinite) || bw < 0.03 || bh < 0.03 || bw > 1.05 || bh > 1.05) return; out[b.i] = sizeAt(card, map, [x * map.W, y * map.H, bw * map.W, bh * map.H], page, last); }
-            if (b.group === true) out[b.i].c = 1;
-          }); return out;
-        });
-      });
+    var sz = paper(card, pt), key = function (t) { return String(t || '').toLowerCase().replace(/[^a-z0-9]+/g, ''); }; return pageMap(img, sz).then(function (map) {
+      var N = map.boxes.length, out = {}, used = {};
+      var round = function (l, second) {
+        return ask([pic(map.pic), { type: 'text', text: 'This is one page of a printed local publication. These advertisements were found on it:\n' + l.map(function (a, n) { return (n + 1) + ': ' + (a.name || 'no name read'); }).join('\n') + '\n' +
+          (N ? 'Red boxes numbered 1 to ' + N + ' are drawn on the page. The number is in the box’s top left corner. For each advertisement in the list, read the words inside the boxes and give the number of the box that holds it. Some boxes hold photos or articles: ignore those. Two separate ads by the same business have two boxes: match them in reading order. ' +
+            'When several entries are pieces of ONE ad inside one box, give them all that box; the entry naming the advertiser who placed the ad is the ad itself, and the others get "part": true. Otherwise never give one box twice. Give 0 only when no box goes around that whole ad.\n' : 'No boxes could be drawn: give 0 as the box.\n') +
+          (second ? 'These were unclear the first time, so read the boxes with care.\n' : '') +
+          'Only when the box is 0, also give the ad’s outer edges as fractions of the image: left and right across the width, top and bottom down the height, 0 at the top left. group is true when the ad is by a town, school, library, church, charity, club or arts group, and false for a business.\n' +
+          'n is the entry’s number in the list above and name is its name copied from the list. Answer ONLY with JSON: {"ads":[{"n":1,"name":"","box":1,"group":false},{"n":2,"name":"","box":0,"left":0.0,"top":0.0,"right":0.0,"bottom":0.0,"group":false}]}. Give every entry in the list.' }], 3000, 'You match advertisements to numbered boxes on printed pages. You answer ONLY with JSON, no prose, no code fences.', 'measureModel').then(function (j) {
+            var got = {}, by = {}; (j.ads || []).forEach(function (b) {
+              var a = l[+b.n - 1], k = key(b.name); if (k && (!a || key(a.name) !== k)) { var same = l.filter(function (x) { var y = key(x.name); return y === k || (k.length > 5 && y.length > 5 && (y.indexOf(k) === 0 || k.indexOf(y) === 0)); }); if (same.length === 1) a = same[0]; else if (!a || same.length) return; else if (key(a.name).slice(0, 5) !== k.slice(0, 5)) return; }
+              if (!a || got[a.i]) return; got[a.i] = b; if (map.boxes[+b.box - 1]) (by[+b.box] = by[+b.box] || []).push(a.i); });
+            Object.keys(by).forEach(function (n) {                                         // the ads the AI put in one box
+              var l2 = by[n], main = l2.filter(function (i) { return got[i].part !== true; }), clash = main.length > 1 || (used[n] != null && main.length); if (!main.length && used[n] == null) main = [l2[0]];
+              if (clash && !second) { main.forEach(function (i) { delete got[i]; }); l2 = l2.filter(function (i) { return got[i]; }); if (used[n] == null) l2.forEach(function (i) { delete got[i]; }); if (used[n] == null) return; main = []; }
+              l2.forEach(function (i) { if (main.indexOf(i) < 0) { out[i] = { part: 1 }; return; } out[i] = sizeAt(card, map, map.boxes[n - 1], page, last, true); if (clash) { out[i].q = 1; if (out[used[n]]) out[used[n]].q = 1; } used[n] = i; if (got[i].group === true) out[i].c = 1; });
+            });
+            l.forEach(function (a) { var b = got[a.i]; if (!b || out[a.i]) return; var x = +b.left, y = +b.top, bw = +b.right - x, bh = +b.bottom - y; if (![x, y, bw, bh].every(isFinite) || bw < 0.03 || bh < 0.03 || bw > 1.05 || bh > 1.05) return;
+              out[a.i] = sizeAt(card, map, [x * map.W, y * map.H, bw * map.W, bh * map.H], page, last); if (b.group === true) out[a.i].c = 1; });
+            var left = l.filter(function (a) { return !out[a.i]; }); return left.length && !second ? round(left, true) : out;
+          });
+      };
+      return round(ads, false);
+    });
   }
   // a page the reader has just read: its ad blocks take their size here, so a new read is saved with it
   function measureRead(P, blocks, img, pt, page, last) {
     var ads = []; (blocks || []).forEach(function (b, i) { if (b.kind === 'ad' && !b.house) ads.push({ i: i, name: b.advertiser || b.title }); });
-    return measure(P, img, pt, page, last, ads).then(function (o) { ads.forEach(function (a) { var b = blocks[a.i], r = o[a.i]; if (r) { b.adSize = r.z; b.m = r.m; b.bx = r.b.concat([r.v, r.c || 0]); if (r.q) b.q = 1; } else if (saved(P)) b.q = 2; }); }, function () { ads.forEach(function (a) { blocks[a.i].q = 2; }); });
+    return measure(P, img, pt, page, last, ads).then(function (o) { ads.forEach(function (a) { var b = blocks[a.i], r = o[a.i]; if (r && r.part) { b.kind = 'ad-piece'; b.title = b.advertiser || b.title; } else if (r) { b.adSize = r.z; b.m = r.m; b.bx = r.b.concat([r.v, r.c || 0]); if (r.q) b.q = 1; } else if (saved(P)) b.q = 2; }); }, function () { ads.forEach(function (a) { blocks[a.i].q = 2; }); });
   }
   function onCard(c, k) { return c.sizes.concat(c.premium || []).some(function (x) { return x.k === k; }); }
   function hasAds(r) { var a = (r.counts || {}).ads || {}; return Object.keys(a).some(function (k) { return +a[k] > 0; }); }
@@ -281,7 +307,7 @@
       var pages = Object.keys(by).map(Number), i = 0, done = 0, lane = function () {
         var p = pages[i++]; if (p == null) return Promise.resolve();
         return render(doc, p, 1400).then(function (im) { return measure(P, im.b64, im.pt, p, last, by[p].map(function (x, n) { return { i: n, name: x.t }; })); })
-          .then(function (o) { by[p].forEach(function (x, n) { var s = o[n]; if (s) { x.z = s.z; x.m = s.m; x.b = s.b; x.mv = s.v; if (s.c) x.c = 1; else delete x.c; if (s.q) x.q = 1; else delete x.q; } else x.q = 2; }); say(++done, pages.length); return lane(); });
+          .then(function (o) { by[p].forEach(function (x, n) { var s = o[n]; if (s && s.part) { x.k = 'other'; x.s = 'Part of another ad'; delete x.q; } else if (s) { x.z = s.z; x.m = s.m; x.b = s.b; x.mv = s.v; if (s.c) x.c = 1; else delete x.c; if (s.q) x.q = 1; else delete x.q; } else x.q = 2; }); say(++done, pages.length); return lane(); });
       };
       return Promise.all([lane(), lane(), lane()]).then(function () {
         var typed = QI.typedOf(full), old = full.counts || {}; Object.keys(typed).forEach(function (k) { if (/^ads\./.test(k)) delete typed[k]; });
@@ -307,7 +333,7 @@
           'image: which picture holds the rate sheet, from 1; 0 when none does. effective: the date the rates start, as printed. unitsPerPage: how many units make a full page when sizes are sold in units, else 0. page: the full-page ad’s width and height in inches. ' +
           'titles: the column headings, as the number of print titles or towns bought together (1, 3, 6…); [1] when there is one price. sizes: one entry for every ad size, with every printed shape in dims as [width, height] in inches, and prices in the same order as titles (null where none is printed). ' +
           'premium: special places sold by themselves (front page, back page, two-page spread) that are not in the size table; place is front, back, spread or other; shape is "wide" for a strip or banner across the page, "box" for a smaller block, "" otherwise; dims is its printed [width, height] in inches. prepay: offers such as "prepay 6 months, get 1 free".' }]), 6000, 'You copy printed rate sheets into JSON. You answer ONLY with JSON, no prose, no code fences.', 'measureModel')
-          .then(function (j) { var c = +j.image ? clean(j, { read: r.id, issue: name(P, r), page: ps[Math.min(ps.length, +j.image) - 1] }) : null; if (!c) throw new Error('no rate sheet was found on page ' + ps.join(', ') + '. Type the rate page’s number and press Read again'); s.card = c; s.img = im[Math.min(ps.length, +j.image) - 1].b64; H.note('Read the rate card from ' + esc(c.from.issue) + ', page ' + c.from.page + '. Check it against the page below, then Save.'); });
+          .then(function (j) { var c = +j.image ? clean(j, { read: r.id, issue: name(P, r), page: ps[Math.min(ps.length, +j.image) - 1] }) : null; if (!c) throw new Error('no rate sheet was found on page ' + ps.join(', ') + '. Type the rate page’s number and press Read again'); ((saved(P) || {}).premium || []).forEach(function (o) { c.premium.forEach(function (x) { if (o.from && x.k === o.k) x.from = o.from; }); }); s.card = c; s.img = im[Math.min(ps.length, +j.image) - 1].b64; H.note('Read the rate card from ' + esc(c.from.issue) + ', page ' + c.from.page + '. Check it against the page below, then Save.'); });
       }); }).catch(function (e) { H.note('Rate card not read: ' + esc(msg(e)) + '.', true); }).then(function () { if (doc) doc.destroy(); s.busy = ''; paint(P); });
   }
   function cardPic(P) {                                                                   // the page the card came from, shown without asking
@@ -393,22 +419,25 @@
     var root = sameNames(names, joinsOf(P)), said = function (k) { var o = names[k] || {}, l = Object.keys(o).sort(function (a, b) { return o[b] - o[a]; }); return l[0] || k; }, A = {}, V = {}; Object.keys(vote).forEach(function (k) { var r = root(k); V[r] = (V[r] || 0) + vote[k]; });
     var kindOf = function (adv, x) { return kinds[adv] || ((adv in V ? V[adv] >= 0 : x.c) ? 'group' : 'biz'); }; out.root = root; out.said = said; out.names = names;
     ms.forEach(function (m) {
-      var R = reads.filter(function (r) { return r.month === m; }), at = reads.filter(function (r) { return r.month === m || (r.covers || []).indexOf(m) >= 0; }), buys = {}, M = { m: m, read: at.length, ads: 0, unsized: 0, untried: 0, money: 0, low: 0, group: 0, own: 0, lines: [], none: [], rows: [], advs: {} };
+      var R = reads.filter(function (r) { return r.month === m; }), at = reads.filter(function (r) { return r.month === m || (r.covers || []).indexOf(m) >= 0; }), buys = {}, M = { odd: [], m: m, read: at.length, ads: 0, unsized: 0, untried: 0, money: 0, low: 0, group: 0, own: 0, lines: [], none: [], rows: [], advs: {} };
       M.of = Math.max(M.read, s.found && Object.keys(s.found).length ? P.titles.filter(function (T) { return (s.found[T.id] || {})[m] || at.some(function (r) { return r.titleId === T.id; }); }).length : P.titles.length); out.expected += M.of; M.whole = M.read >= M.of;
       R.forEach(function (r) {
         var rows = (r.counts || {}).adRows, seen = {}, ads = [], by = {}; if (!rows) { var a = (r.counts || {}).ads || {}, t = Object.keys(a).reduce(function (n, k) { return n + (+a[k] || 0); }, 0); M.ads += t; M.unsized += t; M.untried += t; return; }
         rows.forEach(function (x, i) {
-          M.ads++; if (!fresh(card, x.b) && x.q !== 2) M.untried++; var k = norm(x.a), adv = k ? root(k) : 'no name ' + r.id + i, kd = kindOf(adv, x), row = { r: r, a: x.a, p: x.p, z: x.z, q: x.q, adv: adv, k: k, kd: kd }; M.rows.push(row);
+          M.ads++; if (!fresh(card, x.b) && x.q !== 2) M.untried++; var k = norm(x.a), adv = k ? root(k) : 'no name ' + r.id + i, kd = kindOf(adv, x), row = { r: r, a: x.a, p: x.p, z: x.z, q: x.q, h: x.b === 9, adv: adv, k: k, kd: kd }; M.rows.push(row);
           if (!card || !onCard(card, x.z)) { row.z = ''; M.unsized++; if (kd !== 'own') M.none.push(row); return; }
           if (k && card.sizes.some(function (z) { return z.k === x.z; })) (by[adv + '|' + x.p] = by[adv + '|' + x.p] || []).push(row); else ads.push(row);
         });
         Object.keys(by).forEach(function (g) { var l = by[g], n = {}; l.forEach(function (x) { n[x.k] = 1; }); if (Object.keys(n).length < 2) { ads = ads.concat(l); return; } M.ads -= l.length - 1; l.forEach(function (x) { x.part = 1; }); ads.push(Object.assign({}, l[0], { z: together(card, l) })); });
         ads.forEach(function (x) {
           if (x.kd === 'own') { M.own++; }
-          var sp = spot(card, x.z), z = sp ? sp.full : x.z, key = x.adv + '|' + z; seen[key] = (seen[key] || 0) + 1; var id = key + '|' + seen[key], b = buys[id] = buys[id] || { adv: x.adv, z: z, titles: [], spots: {}, placed: 0, at: 0, kind: x.kd, unnamed: !x.k };
+          var sp = spot(card, x.z); if (sp && early(card, x.z, x.p, r.month)) { x.z = sp.full; sp = null; }
+          var z = sp ? sp.full : x.z, key = x.adv + '|' + z; seen[key] = (seen[key] || 0) + 1; var id = key + '|' + seen[key], b = buys[id] = buys[id] || { adv: x.adv, z: z, titles: [], spots: {}, placed: 0, at: 0, kind: x.kd, unnamed: !x.k };
           b.titles.push(r.titleId); if (sp) { b.spots[x.z] = (b.spots[x.z] || 0) + 1; b.placed++; b.at += sp.price; }
         });
       });
+      var us = {}; M.rows.forEach(function (x) { if (x.k && x.kd !== 'own' && !x.part && card.sizes.some(function (z) { return z.k === x.z; })) (us[x.adv] = us[x.adv] || []).push(x); });
+      M.odd = []; Object.keys(us).forEach(function (a) { var n = {}, l = us[a]; l.forEach(function (x) { n[x.z] = (n[x.z] || 0) + 1; }); var top = Object.keys(n).sort(function (p, q) { return n[q] - n[p]; })[0]; if (n[top] >= USUAL[0] && n[top] / l.length >= USUAL[1]) l.forEach(function (x) { if (x.z !== top && !x.h) M.odd.push({ x: x, usual: top, of: n[top] }); }); });
       Object.keys(buys).forEach(function (k) {
         var b = buys[k], base = cost(card, b.z, b.titles.length); if (base == null) { M.unsized += b.titles.length; return; } b.price = b.placed ? b.at + (b.titles.length > b.placed ? cost(card, b.z, b.titles.length - b.placed) : 0) : base; b.low = Math.min(base, b.price) * lo; b.name = b.unnamed ? 'No name read' : said(b.adv);
         var a = A[b.adv] = A[b.adv] || { kind: b.kind, key: b.adv, name: b.name, unnamed: b.unnamed, months: {}, most: 0, z: {}, total: 0 }; a.months[m] = 1; a.most = Math.max(a.most, b.titles.length); a.z[b.z] = 1; Object.keys(b.spots).forEach(function (q) { a.z[q] = 1; }); a.total += b.price;
@@ -439,7 +468,7 @@
   }
   function csv(P, m) {                                                                    // one month, every ad, as a file
     var card = saved(P), S = sums(P), M = S.months.filter(function (x) { return x.m === m; })[0]; if (!M) return; var q = function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""').replace(/^([=+\-@])/, "'$1") + '"'; }, ti = {}; P.titles.forEach(function (T) { ti[T.id] = T.name; });
-    var L = [['Print title', 'Page', 'Name read', 'Counts under', 'Counts as', 'Size', 'Note']].concat(M.rows.map(function (x) { return [ti[x.r.titleId], x.p, x.a, x.k ? S.said(x.adv) : '', KINDS[x.kd], x.z ? sizeWord(card, x.z) : 'No size', [x.part ? 'piece of one ad' : '', x.q ? 'Look' : ''].filter(Boolean).join(', ')]; }));
+    var L = [['Print title', 'Page', 'Name read', 'Counts under', 'Counts as', 'Size', 'Note']].concat(M.rows.map(function (x) { return [ti[x.r.titleId], x.p, x.a, x.k ? S.said(x.adv) : '', KINDS[x.kd], x.z ? sizeWord(card, x.z) : 'No size', [x.part ? 'piece of one ad' : '', x.q ? 'Look' : '', M.odd.some(function (o) { return o.x === x; }) ? 'not its usual size' : ''].filter(Boolean).join(', ')]; }));
     L = L.concat([[], ['Advertiser', 'Counts as', 'Size', 'Titles', 'On a named page', 'Low', 'High']], M.lines.map(function (b) { return [b.name, KINDS[b.kind], sizeWord(card, b.z), b.titles.length, Object.keys(b.spots).reduce(function (n, k) { return n + b.spots[k]; }, 0) || '', b.kind === 'group' ? '' : Math.round(b.low), Math.round(b.price)]; }));
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + L.map(function (r) { return r.map(q).join(','); }).join('\r\n')], { type: 'text/csv' })); a.download = (P.name + ' print revenue ' + m).replace(/[^\w .-]+/g, '') + '.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
   }
@@ -485,6 +514,7 @@
             var l = M.lines.filter(function (b) { return (b.kind === 'group') === g[1]; }), v = g[1] ? M.group : M.money; return l.length ? '<div class="qrv-h"><h3>' + g[0] + '</h3><span>' + (g[1] ? usd(v) : range(M.low, v)) + '</span>' + (g[1] ? '' : '<a class="qpr-lk" data-qrv="csv" data-v="' + M.m + '">Download ' + esc(H.month(M.m)) + '</a>') + '</div>' +
               table(th('Advertiser') + th('Size') + th('Titles', 1) + th('One title', 1) + th('This buy', 1), l.map(function (b) { return '<tr>' + td(esc(b.name)) + td(esc(sizeWord(card, b.z)) + Object.keys(b.spots).map(function (k) { return '<small>' + (b.titles.length > 1 ? n0(b.spots[k]) + ' on ' : 'on ') + esc(sizeWord(card, k).toLowerCase()) + ', ' + usd(cost(card, k, 1)) + (b.titles.length > 1 ? ' each' : '') + '</small>'; }).join('')) + td(n0(b.titles.length), 1) + td(usd(cost(card, b.z, 1)), 1) + td('<b>' + usd(b.price) + '</b>', 1) + '</tr>'; }).join(''), 'in') : ''; }).join('') : '<span>No ads with a size and price in this month yet.</span>') +
             (M.own ? '<div class="qrv-foot">' + plural(M.own, 'ad') + ' of ' + esc(P.name) + '’s own, not counted.</div>' : '') +
+            (M.odd.length ? '<div class="qrv-h"><h3>Check these sizes</h3><span>Not the size this advertiser has in its other titles. Correct one on the issue’s review if it is wrong.</span></div>' + table(th('Advertiser') + th('Print title') + th('Page', 1) + th('Size read') + th('Usual size'), M.odd.map(function (o) { var T = P.titles.filter(function (t) { return t.id === o.x.r.titleId; })[0]; return '<tr>' + td(esc(plain(o.x.a))) + td(esc(T ? T.name : '')) + td(o.x.p, 1) + td(esc(sizeWord(card, o.x.z))) + td(esc(sizeWord(card, o.usual)) + '<small>' + plural(o.of, 'title') + '</small>') + '</tr>'; }).join(''), 'in') : '') +
             (M.none.length ? '<div class="qrv-h"><h3>No size yet</h3><span>Not in the totals</span></div>' + table(th('Advertiser') + th('Print title') + th('Page', 1), M.none.map(function (x) { var T = P.titles.filter(function (t) { return t.id === x.r.titleId; })[0]; return '<tr>' + td(esc(x.a || 'No name read')) + td(esc(T ? T.name : '')) + td(x.p, 1) + '</tr>'; }).join(''), 'in') : '') + '</td></tr>' : '');
       }).join(''));
     else if (!s.finding) h += '<div class="qpr-povs">No issues yet, and none were found on the website. Add one on the Content tab.</div>';
@@ -504,9 +534,9 @@
     h += '<div class="qrv-from">' + (l.length ? '<label>Issue<select class="qpr-sel' + (s.fromId ? ' set' : '') + '" data-qrv-in="fromId">' + l.map(function (r) { return '<option value="' + esc(r.id) + '"' + (r.id === s.fromId ? ' selected' : '') + '>' + esc(name(P, r)) + '</option>'; }).join('') + '</select></label><label>Page<input class="qpr-in' + (s.fromPage ? ' set' : '') + '" type="number" min="1" data-qrv-in="fromPage" value="' + esc(s.fromPage || '') + '" placeholder="Quill looks"></label>' +
       '<button type="button" class="qpf-btn' + (c ? ' ghost' : '') + '" data-qrv="card"' + (s.busy ? ' disabled' : '') + '>' + (c ? 'Read it again' : 'Read the rate card') + '</button><span>' + (s.busy ? '<i class="qir-spin"></i>' + esc(s.busy) : c ? 'From ' + esc(c.from.issue) + ', page ' + c.from.page + (c.effective ? '. Rates from ' + esc(c.effective) : '') : 'The rate page is printed in the issue. Quill finds it and copies the sizes and prices.') + '</span>' : '<span>No issue with a PDF is here yet. Add one on the Content tab, then read its rate page.</span>') + '</div>';
     if (!c) return h;
-    var inp = function (path, v, cls, lab) { var ov = o ? at(o, path) : undefined, f = path.slice(-4) === 'dims' ? dimText : function (x) { return x == null ? '' : x; }; return '<input class="qpr-in ' + (cls || '') + (String(f(v)) !== String(o ? f(ov) : f(v)) ? ' set' : '') + '" data-qrv-in="cell" data-v="' + path + '" value="' + esc(f(v)) + '" aria-label="' + esc(lab) + '">'; };
+    var dated = (c.premium || []).some(function (x) { return /page\s*\d/i.test(x.name); }), inp = function (path, v, cls, lab) { var ov = o ? at(o, path) : undefined, f = path.slice(-4) === 'dims' ? dimText : function (x) { return x == null ? '' : x; }; return '<input class="qpr-in ' + (cls || '') + (String(f(v)) !== String(o ? f(ov) : f(v)) ? ' set' : '') + '" data-qrv-in="cell" data-v="' + path + '" value="' + esc(f(v)) + '" aria-label="' + esc(lab) + '">'; };
     h += table(th('Size') + th('Width × height, inches') + c.titles.map(function (t) { return th(t + (t === 1 ? ' title' : ' titles'), 1); }).join(''), c.sizes.map(function (x, i) { return '<tr>' + td(inp('sizes.' + i + '.name', x.name, 'nm', 'Size name')) + td(inp('sizes.' + i + '.dims', x.dims, 'dm', x.name + ' shapes')) + x.prices.map(function (p, j) { return td(inp('sizes.' + i + '.prices.' + j, p, 'pr', x.name + ', ' + c.titles[j] + ' titles'), 1); }).join('') + '</tr>'; }).join(''), 'card');
-    h += '<div class="qrv-two">' + ((c.premium || []).length ? '<div><div class="qrv-h"><h3>Special places</h3><span>One title each, no discount</span></div>' + table(th('Place') + th('Width × height, inches') + th('Price', 1), c.premium.map(function (x, i) { return '<tr>' + td(inp('premium.' + i + '.name', x.name, 'nm', 'Place')) + td(inp('premium.' + i + '.dims', x.dims, 'dm', x.name + ' size')) + td(inp('premium.' + i + '.price', x.price, 'pr', x.name + ' price'), 1) + '</tr>'; }).join('')) + '</div>' : '') +
+    h += '<div class="qrv-two">' + ((c.premium || []).length ? '<div><div class="qrv-h"><h3>Special places</h3><span>One title each, no discount</span></div>' + table(th('Place') + th('Width × height, inches') + th('Price', 1) + (dated ? th('That page counts from') : ''), c.premium.map(function (x, i) { return '<tr>' + td(inp('premium.' + i + '.name', x.name, 'nm', 'Place')) + td(inp('premium.' + i + '.dims', x.dims, 'dm', x.name + ' size')) + td(inp('premium.' + i + '.price', x.price, 'pr', x.name + ' price'), 1) + (dated ? td(/page\s*\d/i.test(x.name) ? inp('premium.' + i + '.from', x.from || '', 'mo', x.name + ' counts from').replace('<input ', '<input type="month" ') : '') : '') + '</tr>'; }).join('')) + '</div>' : '') +
       ((c.prepay || []).length ? '<div><div class="qrv-h"><h3>Prepay offers</h3></div>' + table(th('Months paid', 1) + th('Months free', 1), c.prepay.map(function (x, i) { return '<tr>' + td(inp('prepay.' + i + '.months', x.months, 'pr', 'Months paid'), 1) + td(inp('prepay.' + i + '.free', x.free, 'pr', 'Months free'), 1) + '</tr>'; }).join('')) + '</div>' : '') + '</div>';
     return h + '<div class="qrv-img" id="qrv-img">' + imgHtml(s) + '</div>';
   }
@@ -537,11 +567,11 @@
     else if (f === 'kind') { s.kinds = copy(kindsOf(P)); s.kinds[v] = t.value; t.blur(); H.paint(); }
     else if (f === 'fromId' || f === 'fromPage') { s[f] = t.value; t.classList.toggle('set', !!t.value); }
     else if (f === 'cell') {
-      var c = edit(P), ks = v.split('.'), last = ks.pop(), o = at(c, ks.join('.')); if (/dims$/.test(v)) o[last] = t.value.split(/\s+or\s+|[,;]/i).map(function (x) { var m = x.match(/([\d.]+)\D+([\d.]+)/); return m ? [+m[1], +m[2]] : null; }).filter(Boolean); else o[last] = /name$/.test(v) ? t.value : num(t.value);
-      t.value = /dims$/.test(v) ? dimText(o[last]) : o[last] == null ? '' : o[last]; var ov = saved(P) && at(saved(P), v); t.classList.toggle('set', !saved(P) || JSON.stringify(ov) !== JSON.stringify(o[last])); $('qrv-rail').innerHTML = rail(P);
+      var c = edit(P), ks = v.split('.'), last = ks.pop(), o = at(c, ks.join('.')); if (/dims$/.test(v)) o[last] = t.value.split(/\s+or\s+|[,;]/i).map(function (x) { var m = x.match(/([\d.]+)\D+([\d.]+)/); return m ? [+m[1], +m[2]] : null; }).filter(Boolean); else o[last] = /name$|from$/.test(v) ? t.value : num(t.value);
+      t.value = /dims$/.test(v) ? dimText(o[last]) : o[last] == null ? '' : o[last]; var ov = saved(P) && at(saved(P), v); t.classList.toggle('set', !saved(P) || JSON.stringify(ov || (last === 'from' ? '' : ov)) !== JSON.stringify(o[last])); $('qrv-rail').innerHTML = rail(P);
     }
   }, true);
   window.addEventListener('beforeunload', function (e) { if (Object.keys(W).some(function (k) { return W[k].run || dirty(k); })) { e.preventDefault(); e.returnValue = ''; } });
 
-  window.QuillRevenue = { VERSION: VERSION, host: function (h) { H = h; }, html: html, dirty: dirty, busy: function (pid) { return !!(W[pid] && W[pid].run); }, sizesOf: sizesOf, measureRead: measureRead, cost: cost, snap: snap, clean: clean, edgeMap: edgeMap, edges: edges, locate: locate, sizeAt: sizeAt, boxes: boxes, norm: norm, fresh: fresh, low: low, spot: spot, together: together, sums: sums };
+  window.QuillRevenue = { VERSION: VERSION, host: function (h) { H = h; }, html: html, dirty: dirty, busy: function (pid) { return !!(W[pid] && W[pid].run); }, sizesOf: sizesOf, measureRead: measureRead, cost: cost, snap: snap, clean: clean, edgeMap: edgeMap, edges: edges, locate: locate, sizeAt: sizeAt, boxes: boxes, norm: norm, fresh: fresh, low: low, spot: spot, together: together, sums: sums, measure: measure };
 })();
