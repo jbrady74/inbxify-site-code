@@ -1,0 +1,14 @@
+/* quill-demos-v1.0.0.css
+   INBXIFY — Quill · the demo card on Templates and the demo row on a prospect's Decks tab (25 Dec 2026).
+   Companion to quill-demos-v1.0.0.js. Token values only. */
+.qdm{margin:var(--ix-sp-16) 0 var(--ix-sp-12)}
+.qdm-r{box-sizing:border-box;display:flex;align-items:center;gap:var(--ix-sp-24);min-height:92px;margin-bottom:var(--ix-sp-12);padding:var(--ix-sp-12) var(--ix-sp-16);background:var(--ix-surface);border:1px solid var(--ix-border)}
+.qdm-nm{flex:1;min-width:0}
+.qdm-k{display:block;font:600 var(--ix-fs-13)/18px var(--ix-font-body);color:var(--ix-text-mid)}
+.qdm-nm b{font:600 var(--ix-fs-21)/28px var(--ix-font-display);color:var(--ix-text-dark)}
+.qdm-nm i{display:block;font:normal var(--ix-fs-14)/20px var(--ix-font-body);color:var(--ix-text-mid)}
+.qdm-v{display:inline-block;height:20px;margin-left:var(--ix-sp-8);padding:0 9px;border-radius:10px;vertical-align:3px;font:700 var(--ix-fs-12)/20px var(--ix-font-body);color:var(--ix-text-invert);background:var(--ix-blue-deep)}
+.qdm-ac{flex:none;display:flex;gap:var(--ix-sp-12)}
+.qdm .qdm-b{all:unset;box-sizing:border-box;display:block;width:150px;height:42px;text-align:center;border:1px solid var(--ix-text-dark);border-radius:var(--ix-radius);font:600 var(--ix-fs-15)/40px var(--ix-font-body);background:var(--ix-surface);color:var(--ix-text-dark);cursor:pointer;white-space:nowrap}
+.qdm .qdm-b.dark{background:var(--ix-text-dark);color:var(--ix-text-invert)}
+.qdm .qdm-b:focus-visible{outline:2px solid var(--ix-text-dark);outline-offset:2px}

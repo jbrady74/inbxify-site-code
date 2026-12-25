@@ -1,7 +1,8 @@
-// quill-templates-v1.0.8.js
+// quill-templates-v1.0.9.js
 // ============================================================
 // INBXIFY — Quill · Templates tab (Decks and Assumptions)
 //
+// v1.0.9 (25 Dec 2026): THE DEMO CARD under the decks (quill-demos v1.0.0). Only the hook. Same CSS (v1.0.8).
 // v1.0.8 (24 Dec 2026): THE ASSUMPTIONS ARE NOW THE STANDARD MODEL 700 v0.32. Jeff, 24 Dec: ad fee stops at the 10th ad, Ramp 3
 //   is 5 ads, steady state climbs from 6 ads to a target of 12, and each prospect has its own Model 700 (quill-model).
 //   · The numbers and their starting values live in ix-model700 v1.0.3 (STANDARD), shared with the decks. A set saved here before
@@ -67,7 +68,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-templates-v1.0.8.js', VERSION = '1.0.8';
+  var FILE = 'quill-templates-v1.0.9.js', VERSION = '1.0.9';
   var QC = window.QUILL_CONFIG || {};
   var CFG = { url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, '') };   // HC-P-QPD1-2
   var KEYS = { pricing: 'pricing', costs: 'pricing-costs', decks: 'decks' };                                                    // HC-P-QPD1-5
@@ -177,7 +178,7 @@
         { name: 'ix-prospect GET /vl/settings/decks', note: 'the deck links and versions (staff login)' },
         { name: 'ix-prospect POST /vl/settings/…', note: 'Save, one call for each set that changed' } ],
       heading: 'Pathways',
-      companions: 'quill-templates-v1.0.8.css · ix-model700 v1.0.3 · quill-home v2.0.6 · quill-performance v1.2.8 CSS (title row, sub-tabs) · ix-save-rail v1.0.3 · ix-info v1.0.2 · no Make scenario'
+      companions: 'quill-templates-v1.0.8.css · quill-demos v1.0.0 · ix-model700 v1.0.3 · quill-home v2.0.6 · quill-performance v1.2.8 CSS (title row, sub-tabs) · ix-save-rail v1.0.3 · ix-info v1.0.2 · no Make scenario'
     });
   }
 
@@ -381,7 +382,7 @@
       '<div class="qtp-dbar"><a class="qtp-a" href="' + FOLDER + '" target="_blank" rel="noopener">All template files in Google Drive ↗</a><span class="sp"></span>' +
         '<button type="button" class="qpf-btn ghost" data-deck="add"' + (D.edit || D.up || D.add !== null ? ' disabled' : '') + '>Add template</button>' +
         '<button type="button" class="qpf-btn ghost" data-deck="edit"' + (D.up || D.add !== null ? ' disabled' : '') + '>' + (D.edit ? 'Stop editing' : 'Edit') + '</button></div>' + dAdd() +
-      '<div class="qtp-row qtp-four">' + decks().map(function (d) { return '<div class="qtp-card qtp-deck" data-card="' + esc(d.k) + '">' + dHead(d) + (D.edit ? dForm(d) : dRead(d) + dDraft(d)) + '</div>'; }).join('') + '</div>';
+      '<div class="qtp-row qtp-four">' + decks().map(function (d) { return '<div class="qtp-card qtp-deck" data-card="' + esc(d.k) + '">' + dHead(d) + (D.edit ? dForm(d) : dRead(d) + dDraft(d)) + '</div>'; }).join('') + '</div>' + (window.QuillDemos ? window.QuillDemos.html('card') : '');
     dMarks(); dRail();
   }
   function dAdd() {
