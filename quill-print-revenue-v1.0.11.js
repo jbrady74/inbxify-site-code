@@ -1,7 +1,14 @@
-// quill-print-revenue-v1.0.10.js
+// quill-print-revenue-v1.0.11.js
 // ============================================================
 // INBXIFY — Quill · PRINT REVENUE: what a prospect's print ads are worth at its own rate card
 //
+// v1.0.11 (25 Dec 2026): REAL ESTATE IS NAMED BY AGENT, AND ANY NAME CAN BE CORRECTED. Jeff, 25 Dec, on Coldwell Banker: "the ad is from
+//   different agencies", "The Max V ad is the way to name RE" (Max Vishnev / Compass RE), and on a pair where "neither is part of the suggested name".
+//   · The reader had the agent ("Coldwell Banker Realty - Elizabeth Bataille"); the code cut a name at the dash, so agents became one buyer.
+//   · Match the names first gives every read name one standard form (HC-P-PV-16, the prompt in cleanNames): agent or team / brokerage, and
+//     who placed the ad, not its headline. A name with no word in common with what was read is not taken over: it becomes a question.
+//   · Kept in adKinds: "name:<name as read>" = the name to use. Only names not seen before are asked for. Hand joins and kinds move along.
+//   · On To check a name is a box: type over it, or pick a known name. The question no longer depends on the suggested name being right.
 // v1.0.10 (25 Dec 2026): TO CHECK. Jeff, 25 Dec: "I need to SEE any ads that need adjudication. And you have failed to do that across this
 //   interface." A view of its own between Revenue and Rate card. Every open question shows its ads as pictures, side by side:
 //   · Names: all names counted as one advertiser, one picture a name. "Yes, all the same" or "Different business" on the one that is not.
@@ -94,7 +101,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.10', H = {}, W = {};                                                  // W: publisher id -> what this tab is doing
+  var VERSION = '1.0.11', H = {}, W = {};                                                  // W: publisher id -> what this tab is doing
   var NEAR = 0.12, TIE = 0.04, PAGE_EDGE = 1.07, WIDE = 0.7;                              // HC-P-PV-1, -2, -3
   var HUB_RE = /publication|issue|archive|edition|magazine|newspaper|read.?online/i, HUB_PAGES = 20;   // HC-P-PV-4 (plus one page a title)
   var CO_RE = /\b(inc|llc|llp|ltd|corp|co|company|pc|pa|the|and)\b/g;                     // HC-P-PV-6
@@ -413,10 +420,14 @@
 
   // ── the sums ─────────────────────────────────────────────
   function plain(t) { t = String(t || ''); var s = t.split(NAME_CUT)[0].trim(); return s.length > 2 ? s : t; }   // a name without its tagline
-  function norm(t) { return plain(t).toLowerCase().replace(/&/g, ' and ').replace(/[’'.]/g, '').replace(/[^a-z0-9]+/g, ' ').replace(CO_RE, ' ').replace(/\s+/g, ' ').trim(); }
+  function norm(t) { return normAll(plain(t)); }
+  function rawKey(t) { return 'name:' + String(t || '').toLowerCase().trim(); }
+  function nameOf(P, t) { return kindsOf(P)[rawKey(t)] || plain(t); }                      // the name an ad goes by
+  function keyOf(P, t) { var n = kindsOf(P)[rawKey(t)]; return n ? normAll(n) || norm(t) : norm(t); }
+  function normAll(t) { return String(t || '').toLowerCase().replace(/&/g, ' and ').replace(/[’'.]/g, '').replace(/[^a-z0-9]+/g, ' ').replace(CO_RE, ' ').replace(/\s+/g, ' ').trim(); }
   function sameNames(names, joins) {                                                      // name -> the one it counts under: joined by hand, or the only longer name that starts with it
     var keys = Object.keys(names), to = {}; keys.forEach(function (k) {
-      if (joins[k] && joins[k] !== k) { to[k] = joins[k]; return; } if (k.split(' ').length < 2) return;
+      if (joins[k] && joins[k] !== k && names[joins[k]]) { to[k] = joins[k]; return; } if (k.split(' ').length < 2) return;
       var longer = keys.filter(function (x) { return x !== k && x.indexOf(k + ' ') === 0; }), top = longer.filter(function (x) { return !longer.some(function (y) { return y !== x && y.indexOf(x + ' ') === 0; }); }); if (top.length === 1 && joins[k] !== k) to[k] = top[0];
     });
     return function (k) { var n = 0; while (to[k] && n++ < 9) k = to[k]; return k; };
@@ -428,8 +439,8 @@
     var full = card.sizes[card.sizes.length - 1]; return { full: full.k, price: x.price };
   }
   function sums(P) {
-    var card = saved(P), ms = months(P), s = w(P), kinds = kindsOf(P), lo = low(card), reads = (H.readsOf(P) || []).filter(function (r) { return ms.indexOf(r.month) >= 0; }), names = {}, vote = {}, out = { months: [], advs: [], group: 0, total: 0, lowTotal: 0, none: 0, low: lo, places: {}, at: {}, reads: reads.length, confirmed: reads.filter(function (r) { return r.confirmedAt; }).length, expected: 0 };
-    reads.forEach(function (r, ri) { ((r.counts || {}).adRows || []).forEach(function (x, xi) { var k = norm(x.a); if (k) { names[k] = names[k] || {}; (out.at[k] = out.at[k] || []).push({ r: r, i: xi, p: x.p, z: x.z }); vote[k] = (vote[k] || 0) + (x.c ? 1 : -1); var pl = plain(x.a); names[k][pl] = (names[k][pl] || 0) + 1; (out.places[k] = out.places[k] || []).push((ri + 1) + '.' + x.p); } }); });
+    var card = saved(P), ms = months(P), s = w(P), kinds = kindsOf(P), lo = low(card), reads = (H.readsOf(P) || []).filter(function (r) { return ms.indexOf(r.month) >= 0; }), names = {}, vote = {}, out = { months: [], advs: [], group: 0, total: 0, lowTotal: 0, none: 0, low: lo, places: {}, at: {}, raw: {}, fresh: {}, reads: reads.length, confirmed: reads.filter(function (r) { return r.confirmedAt; }).length, expected: 0 };
+    reads.forEach(function (r, ri) { ((r.counts || {}).adRows || []).forEach(function (x, xi) { var k = keyOf(P, x.a); if (k) { (out.raw[k] = out.raw[k] || {})[x.a] = 1; if (!kinds[rawKey(x.a)]) out.fresh[x.a] = 1; names[k] = names[k] || {}; (out.at[k] = out.at[k] || []).push({ r: r, i: xi, p: x.p, z: x.z }); vote[k] = (vote[k] || 0) + (x.c ? 1 : -1); var pl = nameOf(P, x.a); names[k][pl] = (names[k][pl] || 0) + 1; (out.places[k] = out.places[k] || []).push((ri + 1) + '.' + x.p); } }); });
     var root = sameNames(names, joinsOf(P)), said = function (k) { var o = names[k] || {}, l = Object.keys(o).sort(function (a, b) { return o[b] - o[a]; }); return l[0] || k; }, A = {}, V = {}; Object.keys(vote).forEach(function (k) { var r = root(k); V[r] = (V[r] || 0) + vote[k]; });
     var kindOf = function (adv, x) { return kinds[adv] || ((adv in V ? V[adv] >= 0 : x.c) ? 'group' : 'biz'); }; out.root = root; out.said = said; out.names = names;
     ms.forEach(function (m) {
@@ -438,7 +449,7 @@
       R.forEach(function (r) {
         var rows = (r.counts || {}).adRows, seen = {}, ads = []; if (!rows) { var a = (r.counts || {}).ads || {}, t = Object.keys(a).reduce(function (n, k) { return n + (+a[k] || 0); }, 0); M.ads += t; M.unsized += t; M.untried += t; return; }
         rows.forEach(function (x, i) {
-          M.ads++; if (!fresh(card, x.b) && x.q !== 2) M.untried++; var k = norm(x.a), adv = k ? root(k) : 'no name ' + r.id + i, kd = kindOf(adv, x), row = { r: r, i: i, a: x.a, p: x.p, z: x.z, q: x.q, h: x.b === 9, adv: adv, k: k, kd: kd }; M.rows.push(row);
+          M.ads++; if (!fresh(card, x.b) && x.q !== 2) M.untried++; var k = keyOf(P, x.a), adv = k ? root(k) : 'no name ' + r.id + i, kd = kindOf(adv, x), row = { r: r, i: i, a: x.a, p: x.p, z: x.z, q: x.q, h: x.b === 9, adv: adv, k: k, kd: kd }; M.rows.push(row);
           if (!card || !onCard(card, x.z)) { row.z = ''; M.unsized++; if (kd !== 'own') M.none.push(row); return; }
           ads.push(row);
         });
@@ -464,15 +475,49 @@
   // The AI proposes which names are one advertiser and what kind each is. It fills in the page as unsaved changes; hand choices stay.
   function byHand(P) { var j = joinsOf(P), k = kindsOf(P), o = {}; Object.keys(j).forEach(function (x) { if (k['join:' + x] === 'hand') o[x] = j[x]; }); return o; }
   function shareWord(a, b) { var w1 = a.split(' ').filter(function (x) { return x.length > 3 && !COMMON.test(x); }), w2 = b.split(' '); return w1.some(function (x) { return w2.indexOf(x) >= 0; }); }
+  function cleanNames(P) {                                                                // every name not seen before -> its standard form, as unsaved changes; -> joins to ask about
+    var s = w(P), S = sums(P), raws = Object.keys(S.fresh), known = {}, got = {}, i = 0, SIZE = 70; if (!raws.length) return Promise.resolve({});
+    var k0 = kindsOf(P); Object.keys(k0).forEach(function (k) { if (/^name:/.test(k)) known[k0[k]] = 1; });
+    var tidy = function (t) { return String(t || '').replace(/\s+[-–—|]\s+/g, ' / ').replace(/\s*[:(].*$/, '').replace(/\s+/g, ' ').trim().slice(0, 80); }, low1 = function (t) { return String(t || '').toLowerCase().trim(); };
+    var next = function () {
+      var l = raws.slice(i, i + SIZE); if (!l.length) return Promise.resolve(); s.matching = 'Naming ' + Math.min(raws.length, i + SIZE) + ' of ' + raws.length + '…'; i += SIZE; paint(P);
+      return ask([{ type: 'text', text: 'These advertiser names were read by a machine from print ads. Give each advertiser one standard name.\n' + l.map(function (t, n) { return (n + 1) + ': ' + t; }).join('\n') + '\n' +
+        'Rules:\n1. A business or group: its own name, without taglines, offers, events or descriptions.\n2. Real estate: the agent or team first, then the brokerage: "Jane Smith / Acme Realty". Several agents: "Jane Smith & Ann Lee / Acme Realty". Each agent is a separate advertiser, so never drop the agent. Give the brokerage alone only when no person or team is there. Do the same for a named local agent of an insurance or finance brand.\n' +
+        '3. When the text is an ad’s headline or slogan, give who placed the ad if the text or another name in these lists shows it. If nothing shows it, keep the text.\n4. The same advertiser gets exactly the same name every time. Use only what is written here: do not add or guess.\n5. No dash, colon or brackets in the name.\n' +
+        (Object.keys(known).length ? 'Names already in use. Copy one exactly when it is the same advertiser:\n' + Object.keys(known).join('\n') + '\n' : '') + 'Answer ONLY with JSON, one entry for each line, read being the line copied: {"names":[{"n":1,"read":"","name":""}]}' }], 8000, 'You standardise advertiser names. You answer ONLY with JSON, no prose, no code fences.', 'measureModel').then(function (j) {
+          (j.names || []).forEach(function (x) { var t = l[+x.n - 1], nm = tidy(x.name); if (low1(t) !== low1(x.read)) t = l.filter(function (y) { return low1(y) === low1(x.read); })[0]; if (t && nm && normAll(nm)) { got[t] = nm; known[nm] = 1; } }); return next(); });
+    };
+    return next().then(function () {
+      var ks = copy(k0), js = copy(joinsOf(P)), hand = byHand(P), moved = {}, prop = {}; raws.forEach(function (t) {
+        var o = keyOf(P, t), nm = got[t]; if (!nm) return; var nk = normAll(nm); if (nk !== o && !shareWord(normAll(t), nk) && normAll(t).indexOf(nk) < 0) { prop[o] = nk; nm = plain(t); nk = normAll(nm); }
+        ks[rawKey(t)] = nm; (moved[o] = moved[o] || {})[nk] = 1; if (ks[o] && !ks[nk]) ks[nk] = ks[o]; });
+      var one = function (o) { var l = Object.keys(moved[o] || {}); return l.length === 1 ? l[0] : l.length ? '' : o; };                   // what was joined or kept apart by hand stays so under the new names
+      Object.keys(hand).forEach(function (o) { var a = one(o), b = one(hand[o]); if (!a || !b || (a === o && b === hand[o])) return; delete js[o]; delete ks['join:' + o]; if (a === b && hand[o] !== o) return; js[a] = b; ks['join:' + a] = 'hand'; });
+      s.kinds = ks; s.joins = js; return prop;
+    });
+  }
   function matchNames(P) {
-    var s = w(P), sv = copy(kindsOf(P)), js = byHand(P), old = s.joins; if (s.matching) return; s.joins = js; var S = sums(P); s.joins = old;       // start from the names as read, plus joins made by hand
-    var l = S.advs.filter(function (a) { return !a.unnamed; }); if (!l.length) return; s.matching = true; H.paint();
-    var on = {}, find = {}; Object.keys(S.places).forEach(function (k) { var r = S.root(k); on[r] = (on[r] || []).concat(S.places[k]); }); l.forEach(function (a) { var n = norm(a.name); if (!find[n]) find[n] = a.key; });
-    var key = function (n) { n = norm(n); return find[n] || (on[n] ? n : ''); }, name = function (k) { return S.said(k); }, sys = 'You sort lists of advertisers. You answer ONLY with JSON, no prose, no code fences.';
+    var s = w(P), k1 = s.kinds, j1 = s.joins; if (s.matching) return; s.matching = 'Naming…'; paint(P);
+    cleanNames(P).then(function (prop) { s.matching = ''; return groupNames(P, prop); }).catch(function (e) { s.kinds = k1; s.joins = j1; H.note('Names not matched: ' + esc(msg(e)) + '.', true); }).then(function () { s.matching = ''; paint(P); });
+  }
+  function rename(P, k, t) {                                                              // the name of one advertiser, typed on To check
+    var s = w(P), S = sums(P), nk = normAll(t = String(t || '').replace(/\s+/g, ' ').trim().slice(0, 80)), k0 = (P.profile && P.profile.adKinds) || {}; if (!nk || !S.raw[k]) return;
+    var was = (s.was = s.was || {})[k] || S.said(k), ks = copy(kindsOf(P)), js = copy(joinsOf(P)), ap = s.apart = s.apart || {}, mv = function (o, a) { if (nk !== a && o[a] !== undefined) { if (o[nk] === undefined) o[nk] = o[a]; delete o[a]; } };
+    Object.keys(S.raw[k]).forEach(function (r) { if (t === plain(r) && !k0[rawKey(r)]) delete ks[rawKey(r)]; else ks[rawKey(r)] = t; });
+    if (nk !== k) { Object.keys(js).forEach(function (x) { if (js[x] === k) js[x] = nk; }); mv(js, k); if (ks['join:' + k]) { ks['join:' + nk] = ks['join:' + k]; delete ks['join:' + k]; } if (ks[k] && !ks[nk]) ks[nk] = ks[k];
+      ['maybe:'].forEach(function (p) { mv(ks, p + k); if (ks[p + k]) { ks[p + nk] = ks[p + k]; delete ks[p + k]; } Object.keys(ks).forEach(function (x) { if (x.indexOf(p) === 0 && ks[x] === k) ks[x] = nk; }); });
+      if (ap[k]) { ap[nk] = ap[k]; delete ap[k]; } Object.keys(ap).forEach(function (x) { if (ap[x].root === k) ap[x].root = nk; if (ap[x].was === k) ap[x].was = nk; }); if (js[nk] === nk && ks['join:' + nk] !== 'hand') delete js[nk]; }
+    delete s.was[k]; if (t !== was) s.was[nk] = was; s.kinds = ks; s.joins = js;
+  }
+  function groupNames(P, prop) {
+    var s = w(P), sv = copy(kindsOf(P)), js = byHand(P), old = s.joins; Object.keys(prop).forEach(function (k) { if (!js[k]) js[k] = prop[k]; }); s.joins = js; var S = sums(P); s.joins = old;       // start from the names as read, plus joins made by hand
+    var l = S.advs.filter(function (a) { return !a.unnamed; }); if (!l.length) return; s.matching = 'Matching…'; paint(P);
+    var on = {}, find = {}; Object.keys(S.places).forEach(function (k) { var r = S.root(k); on[r] = (on[r] || []).concat(S.places[k]); }); l.forEach(function (a) { var n = normAll(a.name); if (!find[n]) find[n] = a.key; });
+    var key = function (n) { n = normAll(n); return find[n] || (on[n] ? n : ''); }, name = function (k) { return S.said(k); }, sys = 'You sort lists of advertisers. You answer ONLY with JSON, no prose, no code fences.';
     var met = function (a, b) { return (on[a] || []).some(function (x) { return (on[b] || []).indexOf(x) >= 0; }); };
-    ask([{ type: 'text', text: 'Below are the advertisers found in the print papers of ' + P.name + (P.website ? ' (' + P.website + ')' : '') + '. The names were read from ads by a machine, so one advertiser can appear under several names. After each name: how many ads, and some of the pages it was on, as issue.page.\n' +
+    return ask([{ type: 'text', text: 'Below are the advertisers found in the print papers of ' + P.name + (P.website ? ' (' + P.website + ')' : '') + '. The names were read from ads by a machine, so one advertiser can appear under several names. After each name: how many ads, and some of the pages it was on, as issue.page.\n' +
       l.map(function (a) { var o = on[a.key] || []; return a.name + ' [' + o.length + ' ads; ' + o.slice(0, 8).join(' ') + ']'; }).join('\n') + '\n' +
-      'Give three lists, copying the names exactly.\nsame: groups of names that are ONE advertiser: different wordings or spellings of its name, its tagline, or its ad’s headline read as a name. All names of one casting call or one event are one advertiser. Two names on the same issue.page are two different ads side by side, so they are nearly always two different advertisers: never join them because they appear together. Do NOT join different agents or offices of one real estate brand, different businesses of one trade, or different properties of one owner. When you are not sure, leave them apart.\n' +
+      'Give three lists, copying the names exactly.\nsame: groups of names that are ONE advertiser: different wordings or spellings of its name, its tagline, or its ad’s headline read as a name. All names of one casting call or one event are one advertiser. Two names on the same issue.page are two different ads side by side, so they are nearly always two different advertisers: never join them because they appear together. A real estate name is written agent / brokerage: a different agent is a different advertiser. Do NOT join different agents or offices of one real estate brand, different businesses of one trade, or different properties of one owner. When you are not sure, leave them apart.\n' +
       'community: names that are a town, public department, school, library, church, religious festival, charity, civic or service club, veterans’ or police association, or non-profit arts group.\n' +
       'own: names that are ' + P.name + ' itself, its own products or its own websites. Only when you are sure.\n' +
       'Answer ONLY with JSON: {"same":[["",""]],"community":[""],"own":[""]}' }], 8000, sys, 'measureModel').then(function (j) {
@@ -480,7 +525,7 @@
         (j.same || []).forEach(function (g) { g = (Array.isArray(g) ? g : []).map(key).filter(function (k, x, a) { return k && !used[k] && !js[k] && a.indexOf(k) === x; }); if (g.length < 2) return; g.sort(function (a, b) { return on[b].length - on[a].length; });
           g.slice(1).forEach(function (k) { if (met(k, g[0]) && !shareWord(k, g[0])) { apart++; return; } used[k] = 1; pairs.push([k, g[0]]); }); used[g[0]] = 1; });
         var check = !pairs.length ? Promise.resolve({ wrong: [] }) : ask([{ type: 'text', text: 'Someone proposed that the first name in each line is the same advertiser as the second. The names were read from print ads by a machine.\n' + pairs.map(function (p) { return name(p[0]) + ' = ' + name(p[1]); }).join('\n') + '\n' +
-          'Which lines are wrong or doubtful? A line is right only when both names clearly point to one advertiser: the same business name, spelling or event, or one is plainly the headline or tagline of the other’s ad. Two different business names are wrong, even in one trade. Give the FIRST name of every wrong or doubtful line, copied exactly.\nAnswer ONLY with JSON: {"wrong":[""]}' }], 4000, sys, 'measureModel');
+          'Which lines are wrong or doubtful? A line is right only when both names clearly point to one advertiser: the same business name, spelling or event, or one is plainly the headline or tagline of the other’s ad. Two different business names are wrong, even in one trade, and so are two different agents of one brand. Give the FIRST name of every wrong or doubtful line, copied exactly.\nAnswer ONLY with JSON: {"wrong":[""]}' }], 4000, sys, 'measureModel');
         return check.then(function (c) {
           var bad = {}; (c.wrong || []).forEach(function (n) { bad[key(n)] = 1; }); pairs.forEach(function (p) { if (bad[p[0]]) apart++; else js[p[0]] = p[1]; });
           Object.keys(sv).forEach(function (k) { if (/^maybe:/.test(k)) delete sv[k]; }); pairs.forEach(function (p) { if (bad[p[0]]) sv['maybe:' + p[0]] = p[1]; });
@@ -488,7 +533,7 @@
           [['community', 'group'], ['own', 'own']].forEach(function (t) { (j[t[0]] || []).forEach(function (x) { var k = key(x); if (!k) return; k = top(k); if (!ks[k]) { ks[k] = t[1]; m++; } }); });
           s.joins = js; s.kinds = ks; s.apart = {}; s.seg = 'names'; H.note(plural(n, 'name') + ' joined' + (apart ? ', ' + plural(apart, 'doubtful one') + ' left apart' : '') + ', ' + plural(m, 'advertiser') + ' marked. Save, then look at the ads below.');
         });
-      }).catch(function (e) { H.note('Names not matched: ' + esc(msg(e)) + '.', true); }).then(function () { s.matching = false; paint(P); });
+      });
   }
   function csv(P, m) {                                                                    // one month, every ad, as a file
     var card = saved(P), S = sums(P), M = S.months.filter(function (x) { return x.m === m; })[0]; if (!M) return; var q = function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""').replace(/^([=+\-@])/, "'$1") + '"'; }, ti = {}; P.titles.forEach(function (T) { ti[T.id] = T.name; });
@@ -574,7 +619,7 @@
   function save(P) {
     var s = w(P), first = !saved(P), prof = s.card !== undefined || s.joins !== undefined || s.kinds !== undefined; if (s.saving) return; s.saving = true; var say = function () { var e = $('qrv-rail'); if (e && H.shown(P)) e.innerHTML = rail(P); }; say();
     var go = !prof ? Promise.resolve() : (function () { var full = copy(P.profile || {}); if (s.card !== undefined) full.rateCard = s.card; if (s.joins !== undefined) full.adJoins = s.joins; if (s.kinds !== undefined) full.adKinds = s.kinds;
-      return H.call('/vl/prospects/publishers/' + P.id + '/profile', { profile: full }).then(function (j) { P.profile = j.profile; s.card = s.joins = s.kinds = undefined; s.apart = {}; if (first && saved(P)) s.view = 'rev'; }); })();
+      return H.call('/vl/prospects/publishers/' + P.id + '/profile', { profile: full }).then(function (j) { P.profile = j.profile; s.card = s.joins = s.kinds = undefined; s.apart = {}; s.was = {}; if (first && saved(P)) s.view = 'rev'; }); })();
     go.then(function () {                                                                  // then the sizes, issue by issue
       var by = {}, ids, bad = [], n = 0; Object.keys(s.fix || {}).forEach(function (id) { s.fix[id].rows.forEach(function (x) { (by[x.rid] = by[x.rid] || []).push({ i: x.i, a: x.a, p: x.p, z: s.fix[id].z, id: id }); }); }); ids = Object.keys(by); var why = {};
       return ids.reduce(function (c, rid) { return c.then(function () { s.saving = 'Saving sizes: issue ' + (++n) + ' of ' + ids.length; say(); var r = (H.readsOf(P) || []).filter(function (x) { return x.id === rid; })[0];
@@ -626,6 +671,9 @@
     var k = picKey(x); return '<div class="qrv-ad ' + (cls || '') + '"><b title="' + esc(head) + '">' + esc(head) + '</b><span>' + esc(note) + '</span><button type="button" class="qrv-stage" data-qrv="zoom" data-v="' + esc(k) + '" data-qrv-pic="' + esc(k) + '" aria-label="See ' + esc(head) + ' on its page">' + picIn(P, k) + '</button>' +
       '<span>' + esc(titleOf(P, x.r)) + ' ' + esc(H.month(x.r.month)) + ', page ' + x.p + '</span><span data-qrv-m="' + esc(k) + '">' + picNote(P, k) + '</span><div class="qrv-act">' + (foot || '') + '</div></div>';
   }
+  function nameCard(P, S, k, note, foot, cls) {                                           // the same, with its name in a box
+    var was = (w(P).was || {})[k], t = S.said(k); return adCard(P, pickAd(P, S, k), t, note, foot, cls).replace(/<b title="[^"]*">[\s\S]*?<\/b>/, function () { return '<span class="qrv-nm"><input class="qpr-in' + (was ? ' set' : '') + '" list="qrv-names" data-qrv-in="name" data-v="' + esc(k) + '" value="' + esc(t) + '" aria-label="Name of this advertiser">' + (was ? lk('rename0', k, 'Cancel') : '') + '</span>'; });
+  }
   function btn(act, v, t, ghost) { return '<button type="button" class="qpf-btn' + (ghost ? ' ghost' : '') + '" data-qrv="' + act + '" data-v="' + esc(v) + '">' + t + '</button>'; }
   function qBox(done, title, words, acts, cards) { return '<section class="qrv-q' + (done ? ' done' : '') + '"><div class="qrv-qh"><div><h4>' + title + '</h4><span>' + words + '</span></div><div class="qrv-qa">' + acts + '</div></div><div class="qrv-row">' + cards + '</div></section>'; }
   function tick(t) { return '<span class="qrv-ok">✓ ' + t + '</span>'; }
@@ -638,18 +686,20 @@
       'Quill measured ' + z + '. This advertiser’s other ads are mostly ' + sizeWord(card, G.usual) + '. Is this one really different?';
     var sel = '<select class="qpr-sel' + (fx && fx.z !== G.z ? ' set' : '') + '" data-qrv-in="fix" data-v="' + esc(G.id) + '" aria-label="' + esc(G.name) + ', another size"><option value="">' + (G.z ? 'Another size' : 'Choose its size') + '</option>' + card.sizes.concat(card.premium || []).filter(function (x) { return x.k !== G.z; }).map(function (x) { return '<option value="' + esc(x.k) + '"' + (fx && fx.z === x.k ? ' selected' : '') + '>' + esc(sizeWord(card, x.k)) + '</option>'; }).join('') + '</select>';
     return qBox(!!fx, esc(G.name) + ' <small>' + ti + (n > 1 ? ', one answer for all' : '') + '</small>', esc(words), (fx ? tick(esc(sizeWord(card, fx.z))) + lk('unfix', G.id, 'Cancel') : G.z ? btn('fix', G.id, 'Yes, ' + esc(z)) : '') + sel,
-      show.map(function (x) { return adCard(P, x, plain(x.a) || 'No name read', x.z ? 'Read as ' + sizeWord(card, x.z) : 'No size'); }).join('') + (u ? adCard(P, u, plain(u.a), 'Its usual size: ' + sizeWord(card, G.usual), '', 'usual') : '') + (n > show.length ? '<div class="qrv-more">' + lk('open', G.id, 'Show all ' + n) + '</div>' : ''));
+      show.map(function (x) { return adCard(P, x, nameOf(P, x.a) || 'No name read', x.z ? 'Read as ' + sizeWord(card, x.z) : 'No size'); }).join('') + (u ? adCard(P, u, nameOf(P, u.a), 'Its usual size: ' + sizeWord(card, G.usual), '', 'usual') : '') + (n > show.length ? '<div class="qrv-more">' + lk('open', G.id, 'Show all ' + n) + '</div>' : ''));
   }
   function checkHtml(P) {
     var s = w(P), card = saved(P), S = sums(P), T = todo(P, S), seg = s.seg || (T.nNames || !T.nSizes ? 'names' : 'sizes'), h = '', ap = s.apart || {}, kn = kindsOf(P); s.seg = seg;
-    h += '<div class="qrv-tabs">' + [['names', 'Names', T.nNames], ['sizes', 'Sizes, businesses', T.nSizes], ['group', 'Sizes, community groups', T.nGroup]].map(function (x) { return '<button type="button" class="' + (seg === x[0] ? 'on' : '') + '" aria-pressed="' + (seg === x[0]) + '" data-qrv="seg" data-v="' + x[0] + '">' + x[1] + ' <b>' + x[2] + '</b></button>'; }).join('') + '<button type="button" class="ix-ai-btn" data-qrv="names"' + (s.matching || s.run ? ' disabled' : '') + '>' + (s.matching ? 'Matching…' : 'Match the names') + '</button></div>';
+    h += '<div class="qrv-tabs">' + [['names', 'Names', T.nNames], ['sizes', 'Sizes, businesses', T.nSizes], ['group', 'Sizes, community groups', T.nGroup]].map(function (x) { return '<button type="button" class="' + (seg === x[0] ? 'on' : '') + '" aria-pressed="' + (seg === x[0]) + '" data-qrv="seg" data-v="' + x[0] + '">' + x[1] + ' <b>' + x[2] + '</b></button>'; }).join('') + '<button type="button" class="ix-ai-btn" data-qrv="names"' + (s.matching || s.run ? ' disabled' : '') + '>' + (s.matching ? esc(s.matching) : 'Match the names') + '</button></div>';
     if (seg === 'names') {
-      h += '<div class="qrv-ask"><span>One business read under two names misses its discount. Two businesses joined by mistake get a discount they did not have. Nothing counts until you Save.</span>' + (T.settled ? lk('settled', '', s.settled ? 'Hide the ones you settled' : 'Show the ' + T.settled + ' you settled') : '') + '</div>';
+      var fr = Object.keys(S.fresh).length; if (fr && !s.matching) h += '<div class="qrv-bandin"><div class="qrv-bt"><span><b>' + plural(fr, 'name') + '</b> as read from the ads ' + (fr === 1 ? 'has' : 'have') + ' not been through Match the names yet. Press it first, then answer the questions.</span></div></div>';
+      h += '<datalist id="qrv-names">' + Object.keys(S.names).map(function (k) { return S.said(k); }).sort().map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist>';
+      h += '<div class="qrv-ask"><span>One business read under two names misses its discount. Two businesses joined by mistake get a discount they did not have. A wrong name can be typed over. Real estate goes agent first: Jane Smith / Acme Realty.</span>' + (T.settled ? lk('settled', '', s.settled ? 'Hide the ones you settled' : 'Show the ' + T.settled + ' you settled') : '') + '</div>';
       h += T.pairs.map(function (x) { return qBox(x.ok, 'Is this the same business?', 'Quill was not sure, so it counts them as two.', x.ok ? tick(kn['join:' + x.b] === 'hand' && joinsOf(P)[x.b] !== x.b ? 'Same business' : 'Two businesses') + lk('unpair', x.b, 'Cancel') : btn('pair', x.b, 'Same business') + btn('two', x.b, 'Two businesses', 1),
-        [x.a, x.b].map(function (k) { var a = pickAd(P, S, k); return adCard(P, a, S.said(k), plural(S.at[k].length, 'ad')); }).join('')); }).join('');
+        [x.a, x.b].map(function (k) { return nameCard(P, S, k, plural(S.at[k].length, 'ad')); }).join('')); }).join('');
       h += T.names.map(function (g) {
-        var on = g.keys.filter(function (k) { return !ap[k]; }); return qBox(g.ok, 'Are these all ' + esc(S.said(g.root)) + '?', g.keys.length + 1 + ' names, counted as one business.' + (g.odd ? ' The names do not look alike, so please check this one.' : ''), g.ok ? tick(on.length === g.keys.length ? 'All the same business' : 'Answered') + (g.was ? '' : lk('unsure', g.root, 'Cancel')) : btn('sure', g.root, on.length === g.keys.length ? 'Yes, all the same' : 'The rest are the same'),
-          [g.root].concat(g.keys).map(function (k) { var a = pickAd(P, S, k), root = k === g.root; return adCard(P, a, S.said(k), plural(S.at[k].length, 'ad') + (root ? ', the others count under this name' : ap[k] ? ', counted on its own' : ''), root ? '' : ap[k] ? tick('Different business') + lk('back', k, 'Cancel') : btn('apart', k, 'Different business', 1), ap[k] ? 'out' : ''); }).join(''));
+        var on = g.keys.filter(function (k) { return !ap[k]; }); return qBox(g.ok, 'Are these from the same business?', 'Counted as one now, under the first name.' + (g.odd ? ' The names do not look alike, so please check this one.' : ''), g.ok ? tick(on.length === g.keys.length ? 'All the same business' : 'Answered') + (g.was ? '' : lk('unsure', g.root, 'Cancel')) : btn('sure', g.root, on.length === g.keys.length ? 'Yes, all the same' : 'The rest are the same'),
+          [g.root].concat(g.keys).map(function (k) { var root = k === g.root; return nameCard(P, S, k, plural(S.at[k].length, 'ad') + (root ? ', the name they count under' : ap[k] ? ', counted on its own' : ''), root ? '' : ap[k] ? tick('Different business') + lk('back', k, 'Cancel') : btn('apart', k, 'Different business', 1), ap[k] ? 'out' : ''); }).join(''));
       }).join('') || (T.pairs.length ? '' : '<div class="qpr-povs">No names to check. Press Match the names after new issues are read.</div>');
       return h;
     }
@@ -691,7 +741,7 @@
   function answer(P, a, v) {                                                              // a click on To check
     var s = w(P), S = sums(P), T = todo(P, S), J = function () { s.joins = copy(joinsOf(P)); s.kinds = copy(kindsOf(P)); }, j0 = (P.profile && P.profile.adJoins) || {}, k0 = (P.profile && P.profile.adKinds) || {}; s.apart = s.apart || {}; s.fix = s.fix || {};
     var put = function (k) { if (j0[k]) s.joins[k] = j0[k]; else delete s.joins[k]; if (k0['join:' + k]) s.kinds['join:' + k] = k0['join:' + k]; else delete s.kinds['join:' + k]; };
-    if (a === 'seg') s.seg = v; else if (a === 'settled') s.settled = !s.settled; else if (a === 'open') { s.open = s.open || {}; s.open[v] = 1; }
+    if (a === 'seg') s.seg = v; else if (a === 'settled') s.settled = !s.settled; else if (a === 'rename0') rename(P, v, (s.was || {})[v]); else if (a === 'open') { s.open = s.open || {}; s.open[v] = 1; }
     else if (a === 'fix' || a === 'unfix') { var G = T.sizes.concat(T.group).filter(function (x) { return x.id === v; })[0]; if (!G) return; if (a === 'unfix') delete s.fix[v]; else s.fix[v] = fixOf(G, G.z); }
     else if (a === 'pair' || a === 'two') { J(); s.joins[v] = a === 'pair' ? s.kinds['maybe:' + v] : v; s.kinds['join:' + v] = 'hand'; delete s.kinds['maybe:' + v]; }
     else if (a === 'unpair') { J(); put(v); if (k0['maybe:' + v]) s.kinds['maybe:' + v] = k0['maybe:' + v]; }
@@ -706,13 +756,14 @@
   function here() { var P = $('qrv') && H.current && H.current(); return P || null; }
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-qrv]'), P = b && here(); if (!P || b.disabled) return; e.stopPropagation(); var a = b.getAttribute('data-qrv'), v = b.getAttribute('data-v'), s = w(P);
-    if (a === 'view') { s.view = v; H.paint(); } else if (a === 'zoom') zoom(P, v); else if (/^(seg|settled|open|fix|unfix|pair|two|unpair|apart|back|sure|unsure)$/.test(a)) { if (!s.saving) answer(P, a, v); } else if (a === 'card') cardFrom(P); else if (a === 'month') { s.month = s.month === v ? '' : v; body(P); } else if (a === 'more') { s.all = !s.all; body(P); }
+    if (a === 'view') { s.view = v; H.paint(); } else if (a === 'zoom') zoom(P, v); else if (/^(seg|settled|open|rename0|fix|unfix|pair|two|unpair|apart|back|sure|unsure)$/.test(a)) { if (!s.saving) answer(P, a, v); } else if (a === 'card') cardFrom(P); else if (a === 'month') { s.month = s.month === v ? '' : v; body(P); } else if (a === 'more') { s.all = !s.all; body(P); }
     else if (a === 'read') start(P, readJobs(P, missing(P, v))); else if (a === 'all' && !s.sure) { s.sure = true; body(P); } else if (a === 'all') { s.sure = false; start(P, readJobs(P, months(P).reduce(function (l, m) { return l.concat(missing(P, m)); }, []))); } else if (a === 'size') start(P, sizeJobs(P, toSize(P))); else if (a === 'again') start(P, sizeJobs(P, noSize(P).reads)); else if (a === 'names') matchNames(P); else if (a === 'csv') csv(P, v);
-    else if (a === 'stop') { if (s.run) { s.run.stop = true; band(P); } } else if (a === 'cancel') { s.card = s.joins = s.kinds = undefined; s.fix = {}; s.apart = {}; s.img = ''; H.paint(); } else if (a === 'save') save(P);
+    else if (a === 'stop') { if (s.run) { s.run.stop = true; band(P); } } else if (a === 'cancel') { s.card = s.joins = s.kinds = undefined; s.fix = {}; s.apart = {}; s.was = {}; s.img = ''; H.paint(); } else if (a === 'save') save(P);
   }, true);
   document.addEventListener('change', function (e) {
     var t = e.target, f = t.getAttribute && t.getAttribute('data-qrv-in'), P = f && here(); if (!P) return; e.stopPropagation(); var s = w(P), v = t.getAttribute('data-v');
     if (f === 'fix') { var G = todo(P, sums(P)); G = G.sizes.concat(G.group).filter(function (x) { return x.id === v; })[0]; if (!G || s.saving) return; s.fix = s.fix || {}; if (t.value) s.fix[v] = fixOf(G, t.value); else delete s.fix[v]; t.blur(); again(P); }
+    else if (f === 'name') { if (s.saving || s.matching) return; if (t.value.trim()) rename(P, v, t.value); t.blur(); again(P); }
     else if (f === 'join') { if (!t.value) return; s.joins = copy(joinsOf(P)); s.joins[v] = t.value; s.kinds = copy(kindsOf(P)); s.kinds['join:' + v] = 'hand'; if (s.joins[t.value]) delete s.joins[t.value]; t.blur(); H.paint(); }
     else if (f === 'kind') { s.kinds = copy(kindsOf(P)); s.kinds[v] = t.value; t.blur(); H.paint(); }
     else if (f === 'fromId' || f === 'fromPage') { s[f] = t.value; t.classList.toggle('set', !!t.value); }
@@ -723,5 +774,5 @@
   }, true);
   window.addEventListener('beforeunload', function (e) { if (Object.keys(W).some(function (k) { return W[k].run || dirty(k); })) { e.preventDefault(); e.returnValue = ''; } });
 
-  window.QuillRevenue = { VERSION: VERSION, host: function (h) { H = h; }, html: html, dirty: dirty, busy: function (pid) { return !!(W[pid] && W[pid].run); }, sizesOf: sizesOf, measureRead: measureRead, cost: cost, snap: snap, clean: clean, edgeMap: edgeMap, edges: edges, locate: locate, sizeAt: sizeAt, boxes: boxes, norm: norm, fresh: fresh, low: low, spot: spot, sums: sums, measure: measure };
+  window.QuillRevenue = { VERSION: VERSION, host: function (h) { H = h; }, html: html, dirty: dirty, busy: function (pid) { return !!(W[pid] && W[pid].run); }, sizesOf: sizesOf, measureRead: measureRead, cost: cost, snap: snap, clean: clean, edgeMap: edgeMap, edges: edges, locate: locate, sizeAt: sizeAt, boxes: boxes, norm: norm, nameOf: nameOf, fresh: fresh, low: low, spot: spot, sums: sums, measure: measure };
 })();
