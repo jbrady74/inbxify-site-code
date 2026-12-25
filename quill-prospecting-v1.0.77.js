@@ -1,4 +1,5 @@
-// quill-prospecting-v1.0.76.js
+// quill-prospecting-v1.0.77.js
+// v1.0.77 (25 Dec 2026): the page title and the info badge say Publishers, as the top tab does (quill-home v2.0.7). Words only: the tab key stays "prospecting".
 // v1.0.76 (25 Dec 2026, 🪶 QUILL - Prospect Issue Review S1): Fill from website keeps adKinds (quill-print-revenue v1.0.6: what each advertiser counts as).
 // v1.0.75 (25 Dec 2026, 🪶 QUILL - Prospect Issue Review S1): a read keeps where each ad sits on its page (bx), for quill-print-revenue v1.0.2.
 // v1.0.74 (24 Dec 2026, written by 🪶 QUILL - Prospect Issue Review S1): PRINT REVENUE. Jeff, 24 Dec (voice): "the whole point of doing the
@@ -688,7 +689,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.76.js', VERSION = '1.0.76';
+  var FILE = 'quill-prospecting-v1.0.77.js', VERSION = '1.0.77';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -696,7 +697,7 @@
     send: 2000, page: 100
   };
   var W = {                                                                                                // HC-P-QPR1-7
-    title: 'Prospecting', notBuilt: 'Not built yet.',
+    title: 'Publishers', notBuilt: 'Not built yet.',
     prospects: 'Prospect publishers, their print titles, zip avails, content analysis and cadence ideas, from the Prospecting mockup v0.9.',
     noLogin: 'Not logged in: sign in to Quill again.',
     reading: 'Reading vendor lists…',
@@ -840,7 +841,7 @@
   function infoBadge() {
     if (!window.IxInfo || !window.IxInfo.badge) return '';
     return window.IxInfo.badge({
-      file: FILE, version: VERSION, title: 'Quill · Prospecting',
+      file: FILE, version: VERSION, title: 'Quill · Publishers',
       blurb: 'Vendor lists: each list vendor’s zip file (CSV or Excel) with its vendor, audience, list date and hygiene, shared by ' +
         'every publisher. Find zips searches one list; tick zips and carrier routes and save them as a named group with its ' +
         'totals. A row with no town gets the town for its zip on import. Pre-hygiene counts are cut by ix-prospect’s preCut (25% unless set) for post-hygiene (the planning number). Vendors and ' +
