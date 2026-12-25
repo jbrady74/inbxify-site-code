@@ -1,4 +1,4 @@
-/* quill-print-revenue-v1.0.1.css
+/* quill-print-revenue-v1.0.2.css
    v1.0.0 (24 Dec 2026, 🪶 QUILL - Prospect Issue Review S1): pairs quill-print-revenue-v1.0.0.js. Tables are ix-table's markup with columns
    that fit their content. Every colour and font size is a ps-shell or ix token. */
 .qpr .qrv{color:var(--ps-ink);font:var(--ix-fs-body) var(--ps-sans);padding-bottom:84px}
@@ -43,9 +43,6 @@
 .qpr .qrv-t.card .ix-table th.ixtb-h{padding:0 6px!important}
 .qpr .qrv-t.card .ix-table td.ixtb-c{padding:0 6px!important}
 
-.qpr .qrv-joins{display:flex;flex-direction:column;gap:6px;margin-top:12px}
-.qpr .qrv-joins span{align-self:flex-start;padding:4px 10px;border:1px solid var(--ps-rule);background:var(--ps-paper)}
-.qpr .qrv-joins span.set{border:2px solid var(--ix-changed-border);padding:3px 9px}
 
 .qpr .qrv-from{display:flex;align-items:flex-end;gap:14px;margin-bottom:18px}
 .qpr .qrv-from label{display:flex;flex-direction:column;gap:4px;font-size:var(--ix-fs-small);color:var(--ps-muted)}
@@ -57,3 +54,4 @@
 .qpr .qrv-t .qpr-sel.kd{width:170px}
 .qpr .qrv-foot{margin-top:12px;color:var(--ps-muted)}
 .qpr .qrv-h .qpf-btn{flex:none}
+.qpr .qrv-t tr.qrv-new td:first-child{box-shadow:inset 4px 0 0 var(--ix-changed-border)}
