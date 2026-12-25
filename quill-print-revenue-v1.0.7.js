@@ -1,7 +1,11 @@
-// quill-print-revenue-v1.0.6.js
+// quill-print-revenue-v1.0.7.js
 // ============================================================
 // INBXIFY — Quill · PRINT REVENUE: what a prospect's print ads are worth at its own rate card
 //
+// v1.0.7 (25 Dec 2026): HIGH IS WHAT THE RATE CARD SAYS (Jeff, 25 Dec: "go with what it says on high end and apply the low-end discount as
+//   the bottom of the range"). High: each full page on page 3 or the back page at the card's own price (Renna $600) in every title, and
+//   the rest of the advertiser's full pages at the multi-title price. Low is unchanged: all its full pages as one multi-title buy, nothing
+//   extra for the place, prepaid. Replaces v1.0.6's "$100 a title" on the high end. HC-P-PV-11. Same CSS (v1.0.1).
 // v1.0.6 (25 Dec 2026): MAY FOR ALL 30 TITLES CAME TO $119,140; FOUR CAUSES FIXED.
 //   · A full page on page 3 or the back page is part of the advertiser's full page buy across its titles, plus the card's extra for the
 //     place (Renna $600 - $500 = $100 a title). It was priced as a separate $600 buy in every title. Low leaves the extra out. HC-P-PV-11.
@@ -62,7 +66,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.6', H = {}, W = {};                                                  // W: publisher id -> what this tab is doing
+  var VERSION = '1.0.7', H = {}, W = {};                                                  // W: publisher id -> what this tab is doing
   var NEAR = 0.12, TIE = 0.04, PAGE_EDGE = 1.07, WIDE = 0.7;                              // HC-P-PV-1, -2, -3
   var HUB_RE = /publication|issue|archive|edition|magazine|newspaper|read.?online/i, HUB_PAGES = 20;   // HC-P-PV-4 (plus one page a title)
   var CO_RE = /\b(inc|llc|llp|ltd|corp|co|company|pc|pa|the|and)\b/g;                     // HC-P-PV-6
@@ -374,10 +378,10 @@
     return function (k) { var n = 0; while (to[k] && n++ < 9) k = to[k]; return k; };
   }
   function low(card) { return ((card && card.prepay) || []).reduce(function (t, x) { return Math.min(t, x.months / (x.months + x.free)); }, 1); }   // HC-P-PV-10: the share left when everyone takes the best prepay offer
-  // A full page on a named page (page 3, the back page) is a full page buy with an extra for the place: { full, extra }, else null.
+  // A full page on a named page (page 3, the back page) is, at the low end, one of the advertiser's full pages: { full, price }, else null.
   function spot(card, k) {
     var x = (card.premium || []).filter(function (p) { return p.k === k && (p.place === 'back' || /page\s*\d/i.test(p.name)) && p.place !== 'front' && p.place !== 'spread'; })[0]; if (!x) return null;
-    var full = card.sizes[card.sizes.length - 1]; return { full: full.k, extra: Math.max(0, x.price - (full.prices[0] || 0)) };
+    var full = card.sizes[card.sizes.length - 1]; return { full: full.k, price: x.price };
   }
   function together(card, l) {                                                            // the size of several pieces of one ad, from their areas
     var t = l.reduce(function (n, x) { var z = card.sizes.filter(function (q) { return q.k === x.z; })[0]; return n + (z ? area(z) : 0); }, 0);
@@ -401,12 +405,12 @@
         Object.keys(by).forEach(function (g) { var l = by[g], n = {}; l.forEach(function (x) { n[x.k] = 1; }); if (Object.keys(n).length < 2) { ads = ads.concat(l); return; } M.ads -= l.length - 1; l.forEach(function (x) { x.part = 1; }); ads.push(Object.assign({}, l[0], { z: together(card, l) })); });
         ads.forEach(function (x) {
           if (x.kd === 'own') { M.own++; }
-          var sp = spot(card, x.z), z = sp ? sp.full : x.z, key = x.adv + '|' + z; seen[key] = (seen[key] || 0) + 1; var id = key + '|' + seen[key], b = buys[id] = buys[id] || { adv: x.adv, z: z, titles: [], spots: {}, extra: 0, kind: x.kd, unnamed: !x.k };
-          b.titles.push(r.titleId); if (sp) { b.spots[x.z] = (b.spots[x.z] || 0) + 1; b.extra += sp.extra; }
+          var sp = spot(card, x.z), z = sp ? sp.full : x.z, key = x.adv + '|' + z; seen[key] = (seen[key] || 0) + 1; var id = key + '|' + seen[key], b = buys[id] = buys[id] || { adv: x.adv, z: z, titles: [], spots: {}, placed: 0, at: 0, kind: x.kd, unnamed: !x.k };
+          b.titles.push(r.titleId); if (sp) { b.spots[x.z] = (b.spots[x.z] || 0) + 1; b.placed++; b.at += sp.price; }
         });
       });
       Object.keys(buys).forEach(function (k) {
-        var b = buys[k], base = cost(card, b.z, b.titles.length); if (base == null) { M.unsized += b.titles.length; return; } b.price = base + b.extra; b.low = base * lo; b.name = b.unnamed ? 'No name read' : said(b.adv);
+        var b = buys[k], base = cost(card, b.z, b.titles.length); if (base == null) { M.unsized += b.titles.length; return; } b.price = b.placed ? b.at + (b.titles.length > b.placed ? cost(card, b.z, b.titles.length - b.placed) : 0) : base; b.low = Math.min(base, b.price) * lo; b.name = b.unnamed ? 'No name read' : said(b.adv);
         var a = A[b.adv] = A[b.adv] || { kind: b.kind, key: b.adv, name: b.name, unnamed: b.unnamed, months: {}, most: 0, z: {}, total: 0 }; a.months[m] = 1; a.most = Math.max(a.most, b.titles.length); a.z[b.z] = 1; Object.keys(b.spots).forEach(function (q) { a.z[q] = 1; }); a.total += b.price;
         if (b.kind === 'own') return; M.lines.push(b); M.advs[b.adv] = 1; if (b.kind === 'group') M.group += b.price; else { M.money += b.price; M.low += b.low; }
       });
@@ -473,13 +477,13 @@
       tile('Issues read', n0(S.reads) + ' of ' + n0(S.expected), plural(S.confirmed, 'issue') + ' confirmed by you') + '</div>';
     h += '<div id="qrv-band">' + bandIn(P) + '</div>';
     var miss = S.months.map(function (M) { return missing(P, M.m); }), all = miss.reduce(function (t, l) { return t + l.length; }, 0);
-    if (S.months.length) h += '<div class="qrv-h"><h3>By month</h3><span>High: the rate card, with the discount for several titles and the extra for page 3 or the back page.' + (best ? ' Low: no extra for the place, and every business prepaid (pay ' + best.months + ' months, get ' + best.free + ' free).' : '') + ' What each one really paid is not printed.</span>' + (all && !s.run ? '<a class="qpr-lk" data-qrv="all">' + (s.sure ? 'This has the AI read every page of ' + plural(all, 'issue') + '. Click again to start' : 'Read all ' + plural(all, 'missing issue')) + '</a>' : '') + '</div>' +
+    if (S.months.length) h += '<div class="qrv-h"><h3>By month</h3><span>High: the rate card as printed, with the discount for several titles. Special places have no such discount.' + (best ? ' Low: page 3 and the back page get it too, and every business prepaid (pay ' + best.months + ' months, get ' + best.free + ' free).' : '') + ' What each one really paid is not printed.</span>' + (all && !s.run ? '<a class="qpr-lk" data-qrv="all">' + (s.sure ? 'This has the AI read every page of ' + plural(all, 'issue') + '. Click again to start' : 'Read all ' + plural(all, 'missing issue')) + '</a>' : '') + '</div>' +
       table(th('Month') + th('Titles read', 1) + th('Ads', 1) + th('No size yet', 1) + th('Advertisers', 1) + th('Businesses', 1) + th('Community groups', 1) + th('') + th(''), S.months.map(function (M, i) {
         var o = s.month === M.m, n = miss[i].length; return '<tr class="ixtb-row' + (o ? ' ixtb-open' : '') + '" data-qrv="month" data-v="' + M.m + '">' + td('<b>' + esc(H.month(M.m)) + '</b>') + td(M.read + ' of ' + M.of, 1) + td(n0(M.ads), 1) + td(M.unsized ? n0(M.unsized) : '', 1) + td(card ? n0(M.advs) : '—', 1) +
           td(card && M.money ? '<b>' + range(M.low, M.money) + '</b>' + (M.whole ? '' : '<small>partial</small>') : '—', 1) + td(card && M.group ? usd(M.group) : '—', 1) + td(n ? '<button type="button" class="qpf-btn ghost qrv-go" data-qrv="read" data-v="' + M.m + '"' + off + '>Read ' + plural(n, 'issue') + '</button>' : '') + '<td class="ixtb-cv"><button type="button" class="qrv-chev" aria-label="' + (o ? 'Close' : 'Open') + ' ' + esc(H.month(M.m)) + '" aria-expanded="' + o + '"><span class="ixtb-chev">⌄</span></button></td></tr>' +
           (o ? '<tr class="qrv-det"><td colspan="9">' + (M.lines.length ? [['Businesses', false], ['Community groups', true]].map(function (g) {
             var l = M.lines.filter(function (b) { return (b.kind === 'group') === g[1]; }), v = g[1] ? M.group : M.money; return l.length ? '<div class="qrv-h"><h3>' + g[0] + '</h3><span>' + (g[1] ? usd(v) : range(M.low, v)) + '</span>' + (g[1] ? '' : '<a class="qpr-lk" data-qrv="csv" data-v="' + M.m + '">Download ' + esc(H.month(M.m)) + '</a>') + '</div>' +
-              table(th('Advertiser') + th('Size') + th('Titles', 1) + th('One title', 1) + th('This buy', 1), l.map(function (b) { return '<tr>' + td(esc(b.name)) + td(esc(sizeWord(card, b.z)) + Object.keys(b.spots).map(function (k) { return '<small>' + (b.titles.length > 1 ? n0(b.spots[k]) + ' on ' : 'on ') + esc(sizeWord(card, k).toLowerCase()) + '</small>'; }).join('')) + td(n0(b.titles.length), 1) + td(usd(cost(card, b.z, 1)), 1) + td('<b>' + usd(b.price) + '</b>', 1) + '</tr>'; }).join(''), 'in') : ''; }).join('') : '<span>No ads with a size and price in this month yet.</span>') +
+              table(th('Advertiser') + th('Size') + th('Titles', 1) + th('One title', 1) + th('This buy', 1), l.map(function (b) { return '<tr>' + td(esc(b.name)) + td(esc(sizeWord(card, b.z)) + Object.keys(b.spots).map(function (k) { return '<small>' + (b.titles.length > 1 ? n0(b.spots[k]) + ' on ' : 'on ') + esc(sizeWord(card, k).toLowerCase()) + ', ' + usd(cost(card, k, 1)) + (b.titles.length > 1 ? ' each' : '') + '</small>'; }).join('')) + td(n0(b.titles.length), 1) + td(usd(cost(card, b.z, 1)), 1) + td('<b>' + usd(b.price) + '</b>', 1) + '</tr>'; }).join(''), 'in') : ''; }).join('') : '<span>No ads with a size and price in this month yet.</span>') +
             (M.own ? '<div class="qrv-foot">' + plural(M.own, 'ad') + ' of ' + esc(P.name) + '’s own, not counted.</div>' : '') +
             (M.none.length ? '<div class="qrv-h"><h3>No size yet</h3><span>Not in the totals</span></div>' + table(th('Advertiser') + th('Print title') + th('Page', 1), M.none.map(function (x) { var T = P.titles.filter(function (t) { return t.id === x.r.titleId; })[0]; return '<tr>' + td(esc(x.a || 'No name read')) + td(esc(T ? T.name : '')) + td(x.p, 1) + '</tr>'; }).join(''), 'in') : '') + '</td></tr>' : '');
       }).join(''));
