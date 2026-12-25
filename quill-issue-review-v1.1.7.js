@@ -1,7 +1,9 @@
-// quill-issue-review-v1.1.6.js
+// quill-issue-review-v1.1.7.js
 // ============================================================
 // INBXIFY — Quill · PROSPECT ISSUE REVIEW: check what the reader found in a print issue, then confirm it
 //
+// v1.1.7 (25 Dec 2026): a piece of a larger ad is an Other piece, "Part of another ad", and is not counted (quill-print-revenue
+//   v1.0.8 finds them). Same CSS (v1.1.3).
 // v1.1.6 (25 Dec 2026): a hand-chosen ad size counts as measured whatever way ads are measured later (adRows b: 9). For
 //   quill-print-revenue v1.0.4. Same CSS (v1.1.3).
 // v1.1.5 (25 Dec 2026): an ad's tile keeps how it was measured (mv) and whether a community group placed it (c), for quill-print-revenue
@@ -45,10 +47,10 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.1.6', H = {}, D = {}, openId = '', backY = 0, listTop = 0;   // D: read id -> { P, r, items, base, work, page, … }
+  var VERSION = '1.1.7', H = {}, D = {}, openId = '', backY = 0, listTop = 0;   // D: read id -> { P, r, items, base, work, page, … }
   var KINDS = [['article', 'Article'], ['ad', 'Ad'], ['textad', 'Text ads'], ['listing', 'Listings'], ['agent', 'Agent'], ['event', 'Events'], ['house', 'House ad'], ['other', 'Other']];   // HC-P-PR-1
   var COUNTED = { textad: 1, listing: 1, event: 1 };                                      // kinds whose tile holds a number
-  var OTHER_WORDS = { letter: 'Letter', contents: 'Contents page', directory: 'Directory' };
+  var OTHER_WORDS = { letter: 'Letter', contents: 'Contents page', directory: 'Directory', 'ad-piece': 'Part of another ad' };
   var MAST_RE = /\b(masthead|nameplate|indicia|staff box|publisher.{0,3} (information|statement|box))\b/i;   // HC-P-PR-4
   function masthead(t) { return MAST_RE.test(t || ''); }
   var JOIN_WORDS = { printed: 'joined by the printed page number', headline: 'joined by the headline', order: 'joined by page order', hand: 'joined by you' };
