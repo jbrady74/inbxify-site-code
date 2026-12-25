@@ -1,7 +1,15 @@
-// quill-print-revenue-v1.0.3.js
+// quill-print-revenue-v1.0.4.js
 // ============================================================
 // INBXIFY — Quill · PRINT REVENUE: what a prospect's print ads are worth at its own rate card
 //
+// v1.0.4 (25 Dec 2026): THE CODE FINDS THE BOXES, THE AI ONLY NAMES THEM. Warren May 2026 on v1.0.3: 4 of 23 ads had the wrong size, all
+//   small or on page 1, because the AI pointed at the wrong place (one box took in the ad under it).
+//   · boxes() finds every ad-sized printed block on a page: 55 of 55 ads exact on the two real test issues. They are drawn on the
+//     picture with numbers and the AI says which number each ad is. An ad with no box falls back to v1.0.3's way and is flagged (Look).
+//   · Special places show and take their printed size on the Rate card. A front page ad on a card without those sizes is flagged.
+//   · An advertiser's name is matched on the part before " - ", ":" or "(", so a tagline no longer splits one business in two.
+//   · Issues measured before are offered again (MV 4). HC-P-PV-9: MIN_IN, the smallest block that can be an ad; NAME_CUT.
+//   Needs quill-issue-review v1.1.6.
 // v1.0.3 (25 Dec 2026): TESTED ON REAL PAGES. Jeff: "Why are we moving to do all issues if… I've only had one real Renna page to test on".
 //   Checked on every ad of Warren Monthly May 2026 (25 ads) and, untouched, on 30 ads of Cranford Monthly Oct 2026, from eight good and
 //   bad AI guesses each: about 95% right, about 1% wrong without a flag.
@@ -30,7 +38,7 @@
 //   · READ EVERY TITLE. Finds the issues of the last 12 months on the publisher's website and reads the missing ones, newest month
 //     first, one month or all. It carries on where it stopped: what is already read is never read again.
 //   · It is an estimate at rate card: what each advertiser paid is not printed. Every read counts, confirmed or not; it says how many.
-//   USED BY quill-prospecting v1.0.75 (QuillRevenue.host). NEEDS quill-issue-review v1.1.5, ix-save-rail v1.0.3, quill-print-revenue-v1.0.0.css,
+//   USED BY quill-prospecting v1.0.75 (QuillRevenue.host). NEEDS quill-issue-review v1.1.6, ix-save-rail v1.0.3, quill-print-revenue-v1.0.0.css,
 //     the inbxify-anthropic-proxy Worker and ix-prospect v1.0.29 for PDFs over 8 MB.
 //   HARDCODING (provisional): HC-P-PV-1 NEAR and TIE, how far off a measured size may be; HC-P-PV-2 PAGE_EDGE, the paper around the
 //     printed area when a PDF is not at its true size; HC-P-PV-3 WIDE, the share of the page width that makes a front ad a banner;
@@ -38,12 +46,12 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.3', H = {}, W = {};                                                  // W: publisher id -> what this tab is doing
+  var VERSION = '1.0.4', H = {}, W = {};                                                  // W: publisher id -> what this tab is doing
   var NEAR = 0.12, TIE = 0.04, PAGE_EDGE = 1.07, WIDE = 0.7;                              // HC-P-PV-1, -2, -3
   var HUB_RE = /publication|issue|archive|edition|magazine|newspaper|read.?online/i, HUB_PAGES = 20;   // HC-P-PV-4 (plus one page a title)
   var CO_RE = /\b(inc|llc|llp|ltd|corp|co|company|pc|pa|the|and)\b/g;                     // HC-P-PV-6
   var PPI = 40, INK = 215, CLEAR = 0.05;                                                  // HC-P-PV-8
-  var MV = 3;                                                                             // how an ad was measured: v1.0.3's way
+  var MV = 4, MIN_IN = 1.2, NAME_CUT = /\s[-–—|:]\s|:\s|\(/;                              // MV: which way an ad was measured; HC-P-PV-9
   var TOP = 25, AI_URL = 'https://inbxify-anthropic-proxy.jeff-2cd.workers.dev';           // HC-P-PV-7
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -150,19 +158,38 @@
     if (ok && (!c || o.side + o.iou * 0.1 > c.side + c.iou * 0.1 + 0.005)) { var s = near(o); return { x: o.x, y: o.y, w: o.w, h: o.h, k: s ? s.k : '', off: !s }; }
     return c ? { x: c.x, y: c.y, w: c.w, h: c.h, k: c.k, off: !!l[1] && c.t - l[1].t < CLEAR } : null;
   }
+  function boxes(ink, W, H, ppi) {                                                        // every separate printed block big enough to be an ad, outermost only, in reading order
+    var seen = new Uint8Array(W * H), st = new Int32Array(W * H), out = [], min = MIN_IN * ppi;
+    for (var i = 0; i < W * H; i++) {
+      if (!ink[i] || seen[i]) continue; var n = 0, x0 = W, x1 = 0, y0 = H, y1 = 0; st[n++] = i; seen[i] = 1;
+      while (n) { var p = st[--n], x = p % W, y = (p / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) { var X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; var q = Y * W + X; if (ink[q] && !seen[q]) { seen[q] = 1; st[n++] = q; } } }
+      if (x1 - x0 + 1 >= min && y1 - y0 + 1 >= min) out.push([x0, y0, x1 - x0 + 1, y1 - y0 + 1]);
+    }
+    out.sort(function (a, b) { return b[2] * b[3] - a[2] * a[3]; }); var keep = [];
+    out.forEach(function (b) { if (!keep.some(function (k) { return b[0] >= k[0] - 1 && b[1] >= k[1] - 1 && b[0] + b[2] <= k[0] + k[2] + 1 && b[1] + b[3] <= k[1] + k[3] + 1; })) keep.push(b); });
+    return keep.sort(function (a, b) { return Math.abs(a[1] - b[1]) > ppi / 2 ? a[1] - b[1] : a[0] - b[0]; });
+  }
+  function marked(im, W, H, bs) {                                                         // the page with its boxes numbered, for the AI
+    var c = document.createElement('canvas'), k, g; c.width = im.naturalWidth; c.height = im.naturalHeight; k = c.width / W; g = c.getContext('2d'); g.drawImage(im, 0, 0); g.lineWidth = 6; g.font = 'bold 40px sans-serif'; g.textBaseline = 'top';
+    bs.forEach(function (b, i) { var x = b[0] * k, y = b[1] * c.height / H, t = String(i + 1), w = g.measureText(t).width + 16; g.strokeStyle = 'red'; g.strokeRect(x, y, b[2] * k, b[3] * c.height / H); g.fillStyle = 'red'; g.fillRect(x, y, w, 46); g.fillStyle = 'white'; g.fillText(t, x + 8, y + 4); });
+    return c.toDataURL('image/jpeg', 0.85).split(',')[1];
+  }
   function pageMap(b64, sz) {                                                             // the page's picture at PPI pixels an inch
     return new Promise(function (ok, no) { var im = new Image(); im.onload = function () {
       var W0 = Math.round(sz[0] * PPI), H0 = Math.round(sz[1] * PPI), c = document.createElement('canvas'), g; c.width = W0; c.height = H0; g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W0, H0); g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, W0, H0);
-      var d = g.getImageData(0, 0, W0, H0).data, ink = new Uint8Array(W0 * H0); for (var i = 0; i < ink.length; i++) ink[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3 < INK ? 1 : 0; ok(edgeMap(ink, W0, H0, PPI)); }; im.onerror = function () { no(new Error('the page picture could not be opened')); }; im.src = 'data:image/jpeg;base64,' + b64; });
+      var d = g.getImageData(0, 0, W0, H0).data, ink = new Uint8Array(W0 * H0); for (var i = 0; i < ink.length; i++) ink[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 3 < INK ? 1 : 0; var m = edgeMap(ink, W0, H0, PPI); m.boxes = boxes(ink, W0, H0, PPI); m.pic = m.boxes.length ? marked(im, W0, H0, m.boxes) : b64; ok(m); }; im.onerror = function () { no(new Error('the page picture could not be opened')); }; im.src = 'data:image/jpeg;base64,' + b64; });
   }
   function byArea(card, w, h) { return card.sizes.slice().sort(function (a, b) { var d = function (x) { return Math.abs(Math.log(area(x) / (w * h))); }; return d(a) - d(b); })[0].k; }
   function shapesOf(card, page) {                                                         // what an ad on this page can be; the front page's own units first
     var o = [], add = function (x) { (x.dims || []).forEach(function (d) { o.push({ k: x.k, w: d[0], h: d[1] }); }); }; if (page === 1) (card.premium || []).filter(function (x) { return x.place === 'front'; }).forEach(add); card.sizes.forEach(add); return o;
   }
-  function sizeAt(card, map, box, page, last) {                                           // the AI's box, in map pixels -> { z, m, b, q }
-    var f = locate(map, box, shapesOf(card, page)), r1 = function (v) { return Math.round(v * 10) / 10; }, full = card.sizes[card.sizes.length - 1].k, back = (card.premium || []).filter(function (x) { return x.place === 'back'; })[0], b = f ? [f.x, f.y, f.w, f.h] : box, w = b[2] / PPI, h = b[3] / PPI, z, off;
+  function sizeAt(card, map, box, page, last, sure) {                                           // the AI's box, in map pixels -> { z, m, b, q }
+    var sh = shapesOf(card, page), f; if (sure) { var fit = sh.map(function (x) { return [Math.max(Math.abs(box[2] / PPI / x.w - 1), Math.abs(box[3] / PPI / x.h - 1)), x.k]; }).sort(function (a, b) { return a[0] - b[0]; })[0]; f = { x: box[0], y: box[1], w: box[2], h: box[3], k: fit[0] <= 0.1 ? fit[1] : '', off: fit[0] > 0.1 }; }
+    else { f = locate(map, box, sh); if (f) f.off = true; }
+    var r1 = function (v) { return Math.round(v * 10) / 10; }, full = card.sizes[card.sizes.length - 1].k, back = (card.premium || []).filter(function (x) { return x.place === 'back'; })[0], b = f ? [f.x, f.y, f.w, f.h] : box, w = b[2] / PPI, h = b[3] / PPI, z, off;
     var dims = (card.premium || []).some(function (x) { return x.place === 'front' && (x.dims || []).length; });
-    if (page === 1 && !dims) { var s = snap(card, w, h, page, last); z = s.z; off = s.off || !f; }     // a card saved before v1.0.3 has no front page sizes
+    if (page === 1 && !dims) { var s = snap(card, w, h, page, last); z = s.z; off = true; }     // a card saved before v1.0.3 has no front page sizes
     else { z = f && f.k ? f.k : byArea(card, w, h); off = !f || !f.k || f.off; }
     if (page === last && z === full && back) z = back.k;
     var o = { z: z, m: [r1(w), r1(h)], b: [b[0] / map.W, b[1] / map.H, b[2] / map.W, b[3] / map.H].map(function (v) { return Math.round(v * 1000) / 1000; }) }; if (off) o.q = 1; return o;
@@ -187,13 +214,16 @@
   // ads: [{ i, name }] on one page -> { i: { z, m: [wide, high], q } }
   function measure(P, img, pt, page, last, ads) {
     var card = saved(P); if (!card || !ads.length) return Promise.resolve({});
-    return ask([pic(img), { type: 'text', text: 'This is one page of a printed local publication. These paid advertisements were found on it, in reading order:\n' + ads.map(function (a) { return a.i + ': ' + (a.name || 'no name read'); }).join('\n') +
-      '\nFind each one. Give its four outer edges as fractions of the image: left and right across the width, top and bottom down the height, 0 at the top left. Look at the top edge and the bottom edge separately. The outer edge is the printed border of the ad, or where its background or artwork ends when it has no border; never include the white gap between ads. Two ads by the same business are two entries: match them in reading order. group is true when the ad is by a town, school, library, church, charity, club or arts group, and false for a business.\n' +
-      'Answer ONLY with JSON: {"ads":[{"i":0,"left":0.0,"top":0.0,"right":0.0,"bottom":0.0,"group":false}]}. Leave out an ad that is not on the page.' }], 3000, 'You locate advertisements on printed pages. You answer ONLY with JSON, no prose, no code fences.', 'measureModel').then(function (j) {
-        var sz = paper(card, pt); return pageMap(img, sz).then(function (map) {
-          var out = {}; (j.ads || []).forEach(function (b) {
-            var x = +b.left, y = +b.top, bw = +b.right - x, bh = +b.bottom - y; if (![x, y, bw, bh].every(isFinite) || bw < 0.03 || bh < 0.03 || bw > 1.05 || bh > 1.05 || !ads.some(function (a) { return a.i === b.i; })) return;
-            out[b.i] = sizeAt(card, map, [x * map.W, y * map.H, bw * map.W, bh * map.H], page, last); if (b.group === true) out[b.i].c = 1;
+    var sz = paper(card, pt); return pageMap(img, sz).then(function (map) {
+      var N = map.boxes.length; return ask([pic(map.pic), { type: 'text', text: 'This is one page of a printed local publication. These advertisements were found on it, in reading order:\n' + ads.map(function (a) { return a.i + ': ' + (a.name || 'no name read'); }).join('\n') + '\n' +
+        (N ? 'Red boxes numbered 1 to ' + N + ' are drawn on the page. The number is in the box’s top left corner. For each advertisement, read the words inside the boxes and give the number of the box that holds it. Some boxes hold photos or articles: ignore those. Two ads by the same business are two entries: match them in reading order, and never give one box twice. Give 0 when no box goes around that whole ad and nothing else.\n' : 'No boxes could be drawn: give 0 as the box.\n') +
+        'Only when the box is 0, also give the ad’s outer edges as fractions of the image: left and right across the width, top and bottom down the height, 0 at the top left. group is true when the ad is by a town, school, library, church, charity, club or arts group, and false for a business.\n' +
+        'Answer ONLY with JSON: {"ads":[{"i":0,"box":1,"group":false},{"i":1,"box":0,"left":0.0,"top":0.0,"right":0.0,"bottom":0.0,"group":false}]}. Leave out an ad that is not on the page.' }], 3000, 'You match advertisements to numbered boxes on printed pages. You answer ONLY with JSON, no prose, no code fences.', 'measureModel').then(function (j) {
+          var out = {}, used = {}; (j.ads || []).forEach(function (b) {
+            if (!ads.some(function (a) { return a.i === b.i; }) || out[b.i]) return; var B = map.boxes[+b.box - 1];
+            if (B) { out[b.i] = sizeAt(card, map, B, page, last, true); if (used[b.box]) { out[b.i].q = 1; used[b.box].q = 1; } else used[b.box] = out[b.i]; }
+            else { var x = +b.left, y = +b.top, bw = +b.right - x, bh = +b.bottom - y; if (![x, y, bw, bh].every(isFinite) || bw < 0.03 || bh < 0.03 || bw > 1.05 || bh > 1.05) return; out[b.i] = sizeAt(card, map, [x * map.W, y * map.H, bw * map.W, bh * map.H], page, last); }
+            if (b.group === true) out[b.i].c = 1;
           }); return out;
         });
       });
@@ -205,7 +235,7 @@
   }
   function onCard(c, k) { return c.sizes.concat(c.premium || []).some(function (x) { return x.k === k; }); }
   function hasAds(r) { var a = (r.counts || {}).ads || {}; return Object.keys(a).some(function (k) { return +a[k] > 0; }); }
-  function unsized(P, r) { var c = saved(P), l = (r.counts || {}).adRows; return !!c && hasAds(r) && (!l || l.some(function (x) { return x.q !== 2 && (x.b !== MV || !onCard(c, x.z)); })); }
+  function unsized(P, r) { var c = saved(P), l = (r.counts || {}).adRows; return !!c && hasAds(r) && (!l || l.some(function (x) { return x.q !== 2 && (!(x.b >= MV) || !onCard(c, x.z)); })); }
   function render(doc, n, wide) {
     return doc.getPage(n).then(function (g) { var v0 = g.getViewport({ scale: 1 }), v = g.getViewport({ scale: wide / v0.width }), c = document.createElement('canvas'); c.width = Math.round(v.width); c.height = Math.round(v.height);
       return g.render({ canvasContext: c.getContext('2d'), viewport: v }).promise.then(function () { return { b64: c.toDataURL('image/jpeg', 0.85).split(',')[1], pt: [v0.width, v0.height] }; }); });
@@ -311,7 +341,8 @@
   function sizeJobs(P, l) { return l.map(function (r) { return { label: name(P, r), go: function (say) { say('opening its PDF'); return sizeIssue(P, r, function (a, b) { say('sized page ' + a + ' of ' + b); }); } }; }); }
 
   // ── the sums ─────────────────────────────────────────────
-  function norm(t) { return String(t || '').toLowerCase().replace(/&/g, ' and ').replace(/[’'.]/g, '').replace(/[^a-z0-9]+/g, ' ').replace(CO_RE, ' ').replace(/\s+/g, ' ').trim(); }
+  function plain(t) { t = String(t || ''); var s = t.split(NAME_CUT)[0].trim(); return s.length > 2 ? s : t; }   // a name without its tagline
+  function norm(t) { return plain(t).toLowerCase().replace(/&/g, ' and ').replace(/[’'.]/g, '').replace(/[^a-z0-9]+/g, ' ').replace(CO_RE, ' ').replace(/\s+/g, ' ').trim(); }
   function sameNames(names, joins) {                                                      // name -> the one it counts under: joined by hand, or the only longer name that starts with it
     var keys = Object.keys(names), to = {}; keys.forEach(function (k) {
       if (joins[k] && joins[k] !== k) { to[k] = joins[k]; return; } if (k.split(' ').length < 2) return;
@@ -321,7 +352,7 @@
   }
   function sums(P) {
     var card = saved(P), ms = months(P), s = w(P), reads = (H.readsOf(P) || []).filter(function (r) { return ms.indexOf(r.month) >= 0; }), names = {}, out = { months: [], advs: [], group: 0, total: 0, prepaid: 0, reads: reads.length, confirmed: reads.filter(function (r) { return r.confirmedAt; }).length, expected: 0 };
-    reads.forEach(function (r) { ((r.counts || {}).adRows || []).forEach(function (x) { var k = norm(x.a); if (k) { names[k] = names[k] || {}; names[k][x.a] = (names[k][x.a] || 0) + 1; } }); });
+    reads.forEach(function (r) { ((r.counts || {}).adRows || []).forEach(function (x) { var k = norm(x.a); if (k) { names[k] = names[k] || {}; var pl = plain(x.a); names[k][pl] = (names[k][pl] || 0) + 1; } }); });
     var root = sameNames(names, joinsOf(P)), said = function (k) { var o = names[k] || {}, l = Object.keys(o).sort(function (a, b) { return o[b] - o[a]; }); return l[0] || k; }, A = {};
     ms.forEach(function (m) {
       var R = reads.filter(function (r) { return r.month === m; }), at = reads.filter(function (r) { return r.month === m || (r.covers || []).indexOf(m) >= 0; }), buys = {}, M = { m: m, read: at.length, ads: 0, unsized: 0, untried: 0, money: 0, lines: [], advs: {} };
@@ -329,7 +360,7 @@
       R.forEach(function (r) {
         var rows = (r.counts || {}).adRows, seen = {}; if (!rows) { var a = (r.counts || {}).ads || {}, t = Object.keys(a).reduce(function (n, k) { return n + (+a[k] || 0); }, 0); M.ads += t; M.unsized += t; M.untried += t; return; }
         rows.forEach(function (x, i) {
-          M.ads++; if (x.b !== MV && x.q !== 2) M.untried++; if (!card || !onCard(card, x.z)) { M.unsized++; return; } var k = norm(x.a), adv = k ? root(k) : 'no name ' + r.id + i, key = adv + '|' + x.z; seen[key] = (seen[key] || 0) + 1;
+          M.ads++; if (!(x.b >= MV) && x.q !== 2) M.untried++; if (!card || !onCard(card, x.z)) { M.unsized++; return; } var k = norm(x.a), adv = k ? root(k) : 'no name ' + r.id + i, key = adv + '|' + x.z; seen[key] = (seen[key] || 0) + 1;
           var b = buys[key + '|' + seen[key]] = buys[key + '|' + seen[key]] || { adv: adv, z: x.z, titles: [] }; b.titles.push(r.titleId); b.unnamed = !k; if (x.c) b.group = 1;
         });
       });
@@ -399,7 +430,7 @@
     if (!c) return h;
     var inp = function (path, v, cls, lab) { var ov = o ? at(o, path) : undefined, f = path.slice(-4) === 'dims' ? dimText : function (x) { return x == null ? '' : x; }; return '<input class="qpr-in ' + (cls || '') + (String(f(v)) !== String(o ? f(ov) : f(v)) ? ' set' : '') + '" data-qrv-in="cell" data-v="' + path + '" value="' + esc(f(v)) + '" aria-label="' + esc(lab) + '">'; };
     h += table(th('Size') + th('Width × height, inches') + c.titles.map(function (t) { return th(t + (t === 1 ? ' title' : ' titles'), 1); }).join(''), c.sizes.map(function (x, i) { return '<tr>' + td(inp('sizes.' + i + '.name', x.name, 'nm', 'Size name')) + td(inp('sizes.' + i + '.dims', x.dims, 'dm', x.name + ' shapes')) + x.prices.map(function (p, j) { return td(inp('sizes.' + i + '.prices.' + j, p, 'pr', x.name + ', ' + c.titles[j] + ' titles'), 1); }).join('') + '</tr>'; }).join(''), 'card');
-    h += '<div class="qrv-two">' + ((c.premium || []).length ? '<div><div class="qrv-h"><h3>Special places</h3><span>One title each, no discount</span></div>' + table(th('Place') + th('Price', 1), c.premium.map(function (x, i) { return '<tr>' + td(inp('premium.' + i + '.name', x.name, 'nm', 'Place')) + td(inp('premium.' + i + '.price', x.price, 'pr', x.name + ' price'), 1) + '</tr>'; }).join('')) + '</div>' : '') +
+    h += '<div class="qrv-two">' + ((c.premium || []).length ? '<div><div class="qrv-h"><h3>Special places</h3><span>One title each, no discount</span></div>' + table(th('Place') + th('Width × height, inches') + th('Price', 1), c.premium.map(function (x, i) { return '<tr>' + td(inp('premium.' + i + '.name', x.name, 'nm', 'Place')) + td(inp('premium.' + i + '.dims', x.dims, 'dm', x.name + ' size')) + td(inp('premium.' + i + '.price', x.price, 'pr', x.name + ' price'), 1) + '</tr>'; }).join('')) + '</div>' : '') +
       ((c.prepay || []).length ? '<div><div class="qrv-h"><h3>Prepay offers</h3></div>' + table(th('Months paid', 1) + th('Months free', 1), c.prepay.map(function (x, i) { return '<tr>' + td(inp('prepay.' + i + '.months', x.months, 'pr', 'Months paid'), 1) + td(inp('prepay.' + i + '.free', x.free, 'pr', 'Months free'), 1) + '</tr>'; }).join('')) + '</div>' : '') + '</div>';
     return h + '<div class="qrv-img" id="qrv-img">' + imgHtml(s) + '</div>';
   }
@@ -435,5 +466,5 @@
   }, true);
   window.addEventListener('beforeunload', function (e) { if (Object.keys(W).some(function (k) { return W[k].run || dirty(k); })) { e.preventDefault(); e.returnValue = ''; } });
 
-  window.QuillRevenue = { VERSION: VERSION, host: function (h) { H = h; }, html: html, dirty: dirty, busy: function (pid) { return !!(W[pid] && W[pid].run); }, sizesOf: sizesOf, measureRead: measureRead, cost: cost, snap: snap, clean: clean, edgeMap: edgeMap, edges: edges, locate: locate, sizeAt: sizeAt };
+  window.QuillRevenue = { VERSION: VERSION, host: function (h) { H = h; }, html: html, dirty: dirty, busy: function (pid) { return !!(W[pid] && W[pid].run); }, sizesOf: sizesOf, measureRead: measureRead, cost: cost, snap: snap, clean: clean, edgeMap: edgeMap, edges: edges, locate: locate, sizeAt: sizeAt, boxes: boxes, norm: norm };
 })();

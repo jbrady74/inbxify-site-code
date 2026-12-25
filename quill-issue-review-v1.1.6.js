@@ -1,7 +1,9 @@
-// quill-issue-review-v1.1.5.js
+// quill-issue-review-v1.1.6.js
 // ============================================================
 // INBXIFY — Quill · PROSPECT ISSUE REVIEW: check what the reader found in a print issue, then confirm it
 //
+// v1.1.6 (25 Dec 2026): a hand-chosen ad size counts as measured whatever way ads are measured later (adRows b: 9). For
+//   quill-print-revenue v1.0.4. Same CSS (v1.1.3).
 // v1.1.5 (25 Dec 2026): an ad's tile keeps how it was measured (mv) and whether a community group placed it (c), for quill-print-revenue
 //   v1.0.3. Same CSS (v1.1.3).
 // v1.1.4 (25 Dec 2026): a masthead (the publisher's own box) starts as Other, not an article. An ad keeps where it sits on the page (x.b)
@@ -43,7 +45,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.1.5', H = {}, D = {}, openId = '', backY = 0, listTop = 0;   // D: read id -> { P, r, items, base, work, page, … }
+  var VERSION = '1.1.6', H = {}, D = {}, openId = '', backY = 0, listTop = 0;   // D: read id -> { P, r, items, base, work, page, … }
   var KINDS = [['article', 'Article'], ['ad', 'Ad'], ['textad', 'Text ads'], ['listing', 'Listings'], ['agent', 'Agent'], ['event', 'Events'], ['house', 'House ad'], ['other', 'Other']];   // HC-P-PR-1
   var COUNTED = { textad: 1, listing: 1, event: 1 };                                      // kinds whose tile holds a number
   var OTHER_WORDS = { letter: 'Letter', contents: 'Contents page', directory: 'Directory' };
@@ -127,7 +129,7 @@
     list.forEach(function (x) {
       if (x.x) return; var t = String(x.t || '').trim();
       if (x.k === 'article') { if (!x.loose) c.articles++; }
-      else if (x.k === 'ad') { var z = x.z || 'smaller'; c.ads[z] = (c.ads[z] || 0) + 1; c.adRows.push(Object.assign({ a: t.slice(0, 80), z: z, p: x.parts[0].p }, x.q ? { q: x.q } : {}, x.h ? { b: 3 } : x.mv ? { b: x.mv } : {}, x.c ? { c: 1 } : {})); if (t) adv[t.toLowerCase()] = t; c.re.listings += +x.n || 0; if (x.ins > 1) c.inside.push({ name: t || 'Ad on page ' + x.parts[0].p, n: x.ins }); }
+      else if (x.k === 'ad') { var z = x.z || 'smaller'; c.ads[z] = (c.ads[z] || 0) + 1; c.adRows.push(Object.assign({ a: t.slice(0, 80), z: z, p: x.parts[0].p }, x.q ? { q: x.q } : {}, x.h ? { b: 9 } : x.mv ? { b: x.mv } : {}, x.c ? { c: 1 } : {})); if (t) adv[t.toLowerCase()] = t; c.re.listings += +x.n || 0; if (x.ins > 1) c.inside.push({ name: t || 'Ad on page ' + x.parts[0].p, n: x.ins }); }
       else if (x.k === 'house') c.house++;
       else if (x.k === 'textad') { var k = t || 'Directory'; c.textAds[k] = (c.textAds[k] || 0) + (+x.n || 0); }
       else if (x.k === 'listing') c.re.listings += +x.n || 0;
