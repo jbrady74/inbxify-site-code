@@ -1,4 +1,5 @@
-// quill-prospecting-v1.0.74.js
+// quill-prospecting-v1.0.75.js
+// v1.0.75 (25 Dec 2026, 🪶 QUILL - Prospect Issue Review S1): a read keeps where each ad sits on its page (bx), for quill-print-revenue v1.0.2.
 // v1.0.74 (24 Dec 2026, written by 🪶 QUILL - Prospect Issue Review S1): PRINT REVENUE. Jeff, 24 Dec (voice): "the whole point of doing the
 //   12-month look back is to get an accurate sense of revenue… across all 30, because they get discounts as they go."
 //   · A Print revenue tab after Content. Everything on it is quill-print-revenue-v1.0.0.js; here are the hooks: the tab, its unsaved
@@ -686,7 +687,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.0.74.js', VERSION = '1.0.74';
+  var FILE = 'quill-prospecting-v1.0.75.js', VERSION = '1.0.75';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -848,7 +849,7 @@
         { name: 'ix-prospect POST /vl/lists …/rows …/done', note: 'upload: the list, its rows 2,000 at a time, then the totals' },
         { name: 'ix-members /whoami', note: 'ix-prospect checks the login is staff' } ],
       heading: 'Pathways',
-      companions: 'quill-prospecting-v1.0.72.css · quill-issue-review v1.1.3 · quill-print-revenue v1.0.0 · quill-sales v1.0.1 · quill-decks v1.1.3 · ix-prospect v1.0.29 · ix-print-parse v1.2.6 · quill-home v2.0.6 · quill-performance-v1.2.8.css (tabs, table) · ix-save-rail v1.0.3 · ps-shell-v1.0.3.css · ix-info v1.0.2'
+      companions: 'quill-prospecting-v1.0.72.css · quill-issue-review v1.1.4 · quill-print-revenue v1.0.2 · quill-sales v1.0.1 · quill-decks v1.1.3 · ix-prospect v1.0.29 · ix-print-parse v1.2.6 · quill-home v2.0.6 · quill-performance-v1.2.8.css (tabs, table) · ix-save-rail v1.0.3 · ps-shell-v1.0.3.css · ix-info v1.0.2'
     });
   }
 
@@ -1964,7 +1965,7 @@
   function readItem(pg) {                                                                            // what is kept of a page; v1.0.71: also its printed number and where its articles jump
     var R = pg.read || {};
     return { page: pg.page, pr: R.printedPageNumber || undefined, kind: R.pageKind, agents: pg.agents || [], blocks: (R.blocks || []).map(function (b) { return { kind: b.kind, title: b.title, advertiser: b.advertiser, adSize: b.adSize, house: b.house, itemCount: b.itemCount,
-      textAdCount: b.textAdCount, textAdCategory: b.textAdCategory, containsAds: b.containsAds, announcesEvent: b.announcesEvent, m: b.m || undefined, q: b.q || undefined, cont: b.continuesOnNextPage || undefined, on: b.continuedOn || undefined, from: b.continuedFrom || undefined, jt: b.jumpTitle || undefined }; }) };
+      textAdCount: b.textAdCount, textAdCategory: b.textAdCategory, containsAds: b.containsAds, announcesEvent: b.announcesEvent, m: b.m || undefined, bx: b.bx || undefined, q: b.q || undefined, cont: b.continuesOnNextPage || undefined, on: b.continuedOn || undefined, from: b.continuedFrom || undefined, jt: b.jumpTitle || undefined }; }) };
   }
   function fromAds(pages) {                                                                          // an ad that shows homes names its agent when the page's agents could not be read
     var o = []; pages.forEach(function (pg) { if (pg.agents) return; ((pg.read && pg.read.blocks) || []).forEach(function (b) { if (b.kind === 'ad' && !b.house && b.showsListings && b.advertiser) o.push(b.advertiser); }); }); return o;
