@@ -1,4 +1,4 @@
-/* quill-print-revenue-v1.0.3.css
+/* quill-print-revenue-v1.0.4.css
    v1.0.0 (24 Dec 2026, 🪶 QUILL - Prospect Issue Review S1): pairs quill-print-revenue-v1.0.0.js. Tables are ix-table's markup with columns
    that fit their content. Every colour and font size is a ps-shell or ix token. */
 .qpr .qrv{color:var(--ps-ink);font:var(--ix-fs-body) var(--ps-sans);padding-bottom:84px}
@@ -85,3 +85,7 @@
 .qpr .qrv-act{display:flex;align-items:center;gap:12px;min-height:36px}
 .qpr .qrv-row:not(:has(.qrv-act>*)) .qrv-act{display:none}
 .qpr .qrv-more{grid-column:1/-1;display:flex;align-items:center;justify-content:center}
+
+/* v1.0.4: the name of an advertiser is a box */
+.qpr .qrv-ad>.qrv-nm{display:flex;align-items:center;gap:10px;height:32px;line-height:normal;overflow:visible}
+.qpr .qrv-nm .qpr-in{flex:1;min-width:0;box-sizing:border-box;height:32px;font-weight:600}
