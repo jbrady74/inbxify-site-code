@@ -1,7 +1,8 @@
-// quill-decks-v1.2.1.js
+// quill-decks-v1.2.2.js
 // ============================================================
 // INBXIFY — Quill · THE DECKS TAB ON A PROSPECT, and the deck files both tabs share
 //
+// v1.2.2 (25 Dec 2026): THE DEMO ROW under the decks (quill-demos v1.0.0). Only the hook. Same CSS (v1.1.3).
 // v1.2.1 (24 Dec 2026): pairs quill-model v1.0.1 (the open Model 700 panel was drawn as an oval). Nothing else changes.
 // v1.2.0 (24 Dec 2026). Jeff, 24 Dec (voice): every number on every deck comes from Model 700, each prospect has its own, and
 //   a deck is "automatically" kept up to date.
@@ -286,12 +287,13 @@
   function inner(s) {
     if (s.err) return '<div class="ps-unbuilt"><p><b>The decks could not be read.</b> ' + esc(s.err) + '</p><p class="qdk-again"><button type="button" class="qpf-btn" data-qdk="reload">Read again</button></p></div>';
     if (!s.base) return '<div class="qdk-load"><span class="qdk-spin"></span>Reading the decks…</div>';
-    var badge = window.IxInfo && window.IxInfo.badge ? window.IxInfo.badge({ file: 'quill-decks-v1.2.1.js', version: '1.2.1', title: 'Quill · Prospect decks', blurb: 'Every deck for this prospect: made from the templates in Quill with the numbers from Model 700, finished with who and when, saved back after editing in PowerPoint.',
-      scenarios: [{ name: 'ix-prospect /vl/settings/decks-…', note: 'the list' }, { name: 'ix-prospect /vl/settings/model-… and pricing', note: 'Model 700: this prospect’s own numbers, and the standard ones' }, { name: 'ix-prospect /vl/prospects/publishers/…/files?kind=deck', note: 'the files' }], heading: 'Pathways', companions: 'quill-decks-v1.1.3.css · ix-pptx-v1.0.0 · ix-prospect v1.0.28 · quill-model v1.0.1 · ix-model700 v1.0.3 · no Make scenario' }) : '';
+    var badge = window.IxInfo && window.IxInfo.badge ? window.IxInfo.badge({ file: 'quill-decks-v1.2.2.js', version: '1.2.2', title: 'Quill · Prospect decks', blurb: 'Every deck for this prospect: made from the templates in Quill with the numbers from Model 700, finished with who and when, saved back after editing in PowerPoint.',
+      scenarios: [{ name: 'ix-prospect /vl/settings/decks-…', note: 'the list' }, { name: 'ix-prospect /vl/settings/model-… and pricing', note: 'Model 700: this prospect’s own numbers, and the standard ones' }, { name: 'ix-prospect /vl/prospects/publishers/…/files?kind=deck', note: 'the files' }], heading: 'Pathways', companions: 'quill-decks-v1.1.3.css · ix-pptx-v1.0.0 · ix-prospect v1.0.28 · quill-model v1.0.1 · quill-demos v1.0.0 · ix-model700 v1.0.3 · no Make scenario' }) : '';
     var h = '<div class="qdk-say' + (s.bad ? ' bad' : '') + '" role="status">' + (s.busy ? '<span class="qdk-spin sm"></span>' + esc(s.busy) : esc(s.msg)) + '<span class="sp"></span>' + badge + '</div>';
     h += window.QuillModel ? window.QuillModel.html(s.P.id, s.P.name, !!s.busy) : '';
     h += '<datalist id="qdk-people">' + people(s.P).map(function (n) { return '<option value="' + esc(n) + '">'; }).join('') + '</datalist>';
     h += (function () { var n = 0, last = ''; return s.work.items.map(function (i) { var same = i.base === last; last = i.base; return line(s, i, same ? '' : ++n); }).join(''); })();
+    h += window.QuillDemos ? window.QuillDemos.html('row') : '';
     h += '<div class="qdk-add">' + (s.add === null ? '<button type="button" data-qdk="add">+ Add another deck</button>'
       : '<input id="qdk-newname" maxlength="60" placeholder="Name of the deck" aria-label="Name of the new deck" value="' + esc(s.add) + '"><label class="qdk-file' + (s.add.trim() ? '' : ' off') + '">Choose the PowerPoint<input type="file" accept=".pptx" data-qdk-file="+"' + (s.add.trim() ? '' : ' disabled') + '></label><button type="button" class="qdk-l" data-qdk="add-no">Cancel</button>') + '</div>';
     return h + rail(s);
@@ -381,5 +383,5 @@
   }, true);
   window.addEventListener('beforeunload', function (e) { if (Object.keys(S).some(function (p) { return dirty(p) || S[p].busy; }) || (O && O.busy)) { e.preventDefault(); e.returnValue = ''; } });
 
-  window.QuillDecks = { html: html, dirty: dirty, put: put, get: get, down: down, fileName: fileName, forget: forget, offer: offer, look: look, VERSION: '1.2.1', tpls: tpls, NOTAG: NOTAG };
+  window.QuillDecks = { html: html, dirty: dirty, put: put, get: get, down: down, fileName: fileName, forget: forget, offer: offer, look: look, VERSION: '1.2.2', tpls: tpls, NOTAG: NOTAG };
 })();
