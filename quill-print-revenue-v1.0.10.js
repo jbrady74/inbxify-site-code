@@ -1,7 +1,17 @@
-// quill-print-revenue-v1.0.9.js
+// quill-print-revenue-v1.0.10.js
 // ============================================================
 // INBXIFY — Quill · PRINT REVENUE: what a prospect's print ads are worth at its own rate card
 //
+// v1.0.10 (25 Dec 2026): TO CHECK. Jeff, 25 Dec: "I need to SEE any ads that need adjudication. And you have failed to do that across this
+//   interface." A view of its own between Revenue and Rate card. Every open question shows its ads as pictures, side by side:
+//   · Names: all names counted as one advertiser, one picture a name. "Yes, all the same" or "Different business" on the one that is not.
+//     Pairs the AI's second look doubted are asked too. Match the names (purple) sits at the top of it. Replaces the Joined names table.
+//   · Sizes: ads that are not a card size, that are not the size the advertiser usually has (its usual ad is shown beside it), or that have
+//     no size. "Yes, <size>" or another size. Saved on each issue as a size chosen by hand. Replaces "Check these sizes".
+//   Businesses come first; community groups' sizes are a list of their own, last. Nothing counts until Save.
+//   Pictures are cut from the kept PDFs when they scroll into view: PIC_LANES issues at once, PIC_KEEP PDFs held, PIC_MAX pictures a
+//   question before "Show all" (HC-P-PV-15). Click one: the page in the shared viewer. A name kept apart by hand is adJoins[name] = name.
+//   CSS v1.0.3.
 // v1.0.9 (25 Dec 2026): MATCH THE NAMES CHECKS ITSELF. Its first run on Renna joined A-1 Basement Solutions to My Handyman & Painter and
 //   Parking Productions to the TV casting call, and missed "Ugly Homes Wanted". Sizes passed on three titles; names did not.
 //   · The AI now answers with names, not list numbers. A second question asks which of the proposed joins are wrong, and those are dropped.
@@ -84,12 +94,13 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.9', H = {}, W = {};                                                  // W: publisher id -> what this tab is doing
+  var VERSION = '1.0.10', H = {}, W = {};                                                  // W: publisher id -> what this tab is doing
   var NEAR = 0.12, TIE = 0.04, PAGE_EDGE = 1.07, WIDE = 0.7;                              // HC-P-PV-1, -2, -3
   var HUB_RE = /publication|issue|archive|edition|magazine|newspaper|read.?online/i, HUB_PAGES = 20;   // HC-P-PV-4 (plus one page a title)
   var CO_RE = /\b(inc|llc|llp|ltd|corp|co|company|pc|pa|the|and)\b/g;                     // HC-P-PV-6
   var PPI = 40, INK = 215, CLEAR = 0.05;                                                  // HC-P-PV-8
   var MV = 6, USUAL = [3, 0.6], COMMON = /^(home|homes|house|center|centre|services?|company|group|real|estate|realty|realtors?|team|solutions|contracting|construction|department|township|borough|town|city|jersey|monthly|family|local|with|from|your)$/, MIN_IN = 1.2, KINDS = { biz: 'Business', group: 'Community group', own: 'Publisher’s own' }, NAME_CUT = /\s[-–—|:]\s|:\s|\(/;                              // MV: which way an ad was measured; HC-P-PV-9
+  var PIC_LANES = 2, PIC_KEEP = 3, PIC_MAX = 4, PIC_W = 1400, PIC_ZOOM = 2600;            // HC-P-PV-15
   var TOP = 25, AI_URL = 'https://inbxify-anthropic-proxy.jeff-2cd.workers.dev';           // HC-P-PV-7
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -107,7 +118,7 @@
   function joinsOf(P) { var s = w(P); return s.joins === undefined ? (P.profile && P.profile.adJoins) || {} : s.joins; }
   function edit(P) { var s = w(P); if (s.card === undefined) s.card = copy(saved(P)); return s.card; }
   function kindsOf(P) { var s = w(P); return s.kinds === undefined ? (P.profile && P.profile.adKinds) || {} : s.kinds; }
-  function dirty(pid) { var s = W[pid]; if (!s) return false; var P = s.P; return !!P && (s.card !== undefined && JSON.stringify(s.card) !== JSON.stringify(saved(P)) || s.joins !== undefined && JSON.stringify(s.joins) !== JSON.stringify((P.profile && P.profile.adJoins) || {}) || s.kinds !== undefined && JSON.stringify(s.kinds) !== JSON.stringify((P.profile && P.profile.adKinds) || {})); }
+  function dirty(pid) { var s = W[pid]; if (!s) return false; var P = s.P; return !!P && (Object.keys(s.fix || {}).length > 0 || s.card !== undefined && JSON.stringify(s.card) !== JSON.stringify(saved(P)) || s.joins !== undefined && JSON.stringify(s.joins) !== JSON.stringify((P.profile && P.profile.adJoins) || {}) || s.kinds !== undefined && JSON.stringify(s.kinds) !== JSON.stringify((P.profile && P.profile.adKinds) || {})); }
   function area(x) { return Math.max.apply(null, x.dims.map(function (d) { return d[0] * d[1]; }).concat(0)); }
   function nice(t) { return /[a-z]/.test(t) ? t : t.charAt(0) + t.slice(1).toLowerCase(); }   // a card printed in capitals reads as words
   function short(card, x) { return card.units && x.units ? (x.units === card.units ? 'Full' : x.units * 2 === card.units ? 'Half' : x.units + (x.units === 1 ? ' unit' : ' units')) : nice(x.name); }
@@ -417,8 +428,8 @@
     var full = card.sizes[card.sizes.length - 1]; return { full: full.k, price: x.price };
   }
   function sums(P) {
-    var card = saved(P), ms = months(P), s = w(P), kinds = kindsOf(P), lo = low(card), reads = (H.readsOf(P) || []).filter(function (r) { return ms.indexOf(r.month) >= 0; }), names = {}, vote = {}, out = { months: [], advs: [], group: 0, total: 0, lowTotal: 0, none: 0, low: lo, places: {}, reads: reads.length, confirmed: reads.filter(function (r) { return r.confirmedAt; }).length, expected: 0 };
-    reads.forEach(function (r, ri) { ((r.counts || {}).adRows || []).forEach(function (x) { var k = norm(x.a); if (k) { names[k] = names[k] || {}; vote[k] = (vote[k] || 0) + (x.c ? 1 : -1); var pl = plain(x.a); names[k][pl] = (names[k][pl] || 0) + 1; (out.places[k] = out.places[k] || []).push((ri + 1) + '.' + x.p); } }); });
+    var card = saved(P), ms = months(P), s = w(P), kinds = kindsOf(P), lo = low(card), reads = (H.readsOf(P) || []).filter(function (r) { return ms.indexOf(r.month) >= 0; }), names = {}, vote = {}, out = { months: [], advs: [], group: 0, total: 0, lowTotal: 0, none: 0, low: lo, places: {}, at: {}, reads: reads.length, confirmed: reads.filter(function (r) { return r.confirmedAt; }).length, expected: 0 };
+    reads.forEach(function (r, ri) { ((r.counts || {}).adRows || []).forEach(function (x, xi) { var k = norm(x.a); if (k) { names[k] = names[k] || {}; (out.at[k] = out.at[k] || []).push({ r: r, i: xi, p: x.p, z: x.z }); vote[k] = (vote[k] || 0) + (x.c ? 1 : -1); var pl = plain(x.a); names[k][pl] = (names[k][pl] || 0) + 1; (out.places[k] = out.places[k] || []).push((ri + 1) + '.' + x.p); } }); });
     var root = sameNames(names, joinsOf(P)), said = function (k) { var o = names[k] || {}, l = Object.keys(o).sort(function (a, b) { return o[b] - o[a]; }); return l[0] || k; }, A = {}, V = {}; Object.keys(vote).forEach(function (k) { var r = root(k); V[r] = (V[r] || 0) + vote[k]; });
     var kindOf = function (adv, x) { return kinds[adv] || ((adv in V ? V[adv] >= 0 : x.c) ? 'group' : 'biz'); }; out.root = root; out.said = said; out.names = names;
     ms.forEach(function (m) {
@@ -427,7 +438,7 @@
       R.forEach(function (r) {
         var rows = (r.counts || {}).adRows, seen = {}, ads = []; if (!rows) { var a = (r.counts || {}).ads || {}, t = Object.keys(a).reduce(function (n, k) { return n + (+a[k] || 0); }, 0); M.ads += t; M.unsized += t; M.untried += t; return; }
         rows.forEach(function (x, i) {
-          M.ads++; if (!fresh(card, x.b) && x.q !== 2) M.untried++; var k = norm(x.a), adv = k ? root(k) : 'no name ' + r.id + i, kd = kindOf(adv, x), row = { r: r, a: x.a, p: x.p, z: x.z, q: x.q, h: x.b === 9, adv: adv, k: k, kd: kd }; M.rows.push(row);
+          M.ads++; if (!fresh(card, x.b) && x.q !== 2) M.untried++; var k = norm(x.a), adv = k ? root(k) : 'no name ' + r.id + i, kd = kindOf(adv, x), row = { r: r, i: i, a: x.a, p: x.p, z: x.z, q: x.q, h: x.b === 9, adv: adv, k: k, kd: kd }; M.rows.push(row);
           if (!card || !onCard(card, x.z)) { row.z = ''; M.unsized++; if (kd !== 'own') M.none.push(row); return; }
           ads.push(row);
         });
@@ -472,9 +483,10 @@
           'Which lines are wrong or doubtful? A line is right only when both names clearly point to one advertiser: the same business name, spelling or event, or one is plainly the headline or tagline of the other’s ad. Two different business names are wrong, even in one trade. Give the FIRST name of every wrong or doubtful line, copied exactly.\nAnswer ONLY with JSON: {"wrong":[""]}' }], 4000, sys, 'measureModel');
         return check.then(function (c) {
           var bad = {}; (c.wrong || []).forEach(function (n) { bad[key(n)] = 1; }); pairs.forEach(function (p) { if (bad[p[0]]) apart++; else js[p[0]] = p[1]; });
+          Object.keys(sv).forEach(function (k) { if (/^maybe:/.test(k)) delete sv[k]; }); pairs.forEach(function (p) { if (bad[p[0]]) sv['maybe:' + p[0]] = p[1]; });
           var ks = sv, m = 0, n = pairs.filter(function (p) { return js[p[0]]; }).length, top = function (k) { var c2 = 0; while (js[k] && c2++ < 9) k = js[k]; return k; };
           [['community', 'group'], ['own', 'own']].forEach(function (t) { (j[t[0]] || []).forEach(function (x) { var k = key(x); if (!k) return; k = top(k); if (!ks[k]) { ks[k] = t[1]; m++; } }); });
-          s.joins = js; s.kinds = ks; H.note(plural(n, 'name') + ' joined' + (apart ? ', ' + plural(apart, 'doubtful one') + ' left apart' : '') + ', ' + plural(m, 'advertiser') + ' marked. Check the Joined names, then Save.');
+          s.joins = js; s.kinds = ks; s.apart = {}; s.seg = 'names'; H.note(plural(n, 'name') + ' joined' + (apart ? ', ' + plural(apart, 'doubtful one') + ' left apart' : '') + ', ' + plural(m, 'advertiser') + ' marked. Save, then look at the ads below.');
         });
       }).catch(function (e) { H.note('Names not matched: ' + esc(msg(e)) + '.', true); }).then(function () { s.matching = false; paint(P); });
   }
@@ -487,11 +499,12 @@
 
   // ── drawing ──────────────────────────────────────────────
   function html(P) {
-    var s = w(P); s.P = P; if (!H.readsOf(P)) return '<div class="qpr-scmsg">Loading…</div>'; find(P); if (!s.view) s.view = saved(P) || !kept(P).length ? 'rev' : 'card';
-    return '<div class="qrv" id="qrv"><div class="qrv-top"><span class="qrv-seg">' + [['rev', 'Revenue'], ['card', 'Rate card']].map(function (o) { return '<button type="button" class="' + (s.view === o[0] ? 'on' : '') + '" aria-pressed="' + (s.view === o[0]) + '" data-qrv="view" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</span></div>' +
-      '<div id="qrv-body">' + (s.view === 'card' ? cardHtml(P) : revHtml(P)) + '</div></div><div id="qrv-rail">' + rail(P) + '</div>';
+    var s = w(P); s.P = P; if (!H.readsOf(P)) return '<div class="qpr-scmsg">Loading…</div>'; find(P); setTimeout(function () { watch(P); }, 0); if (!s.view) s.view = saved(P) || !kept(P).length ? 'rev' : 'card';
+    return '<div class="qrv" id="qrv"><div class="qrv-top"><span class="qrv-seg">' + (saved(P) ? [['rev', 'Revenue'], ['check', 'To check'], ['card', 'Rate card']] : [['rev', 'Revenue'], ['card', 'Rate card']]).map(function (o) { return '<button type="button" class="' + (s.view === o[0] ? 'on' : '') + '" aria-pressed="' + (s.view === o[0]) + '" data-qrv="view" data-v="' + o[0] + '">' + o[1] + '</button>'; }).join('') + '</span></div>' +
+      '<div id="qrv-body">' + (s.view === 'card' ? cardHtml(P) : s.view === 'check' && saved(P) ? checkHtml(P) : revHtml(P)) + '</div></div><div id="qrv-rail">' + rail(P) + '</div>';
   }
   function paint(P) { if (H.shown(P)) H.paint(); }
+  function again(P) { var e = $('qrv-body'), r = $('qrv-rail'); if (e) e.innerHTML = checkHtml(P); if (r) r.innerHTML = rail(P); watch(P); }   // To check, in place: the page does not jump
   function body(P) { var s = w(P), e = $('qrv-body'); if (e && s.view === 'rev' && !(e.contains(document.activeElement) && document.activeElement.tagName === 'SELECT')) e.innerHTML = revHtml(P); }
   function band(P) { var e = $('qrv-band'); if (e && H.shown(P)) e.innerHTML = bandIn(P); }
   function bandIn(P) {
@@ -517,6 +530,7 @@
       tile('Businesses, all read so far', range(S.lowTotal, S.total), S.months.filter(function (M) { return M.ads; }).length + ' of ' + plural(S.months.length, 'month') + ' in it' + (S.group ? '. Community groups: ' + usd(S.group) : '')) +
       tile('Issues read', n0(S.reads) + ' of ' + n0(S.expected), plural(S.confirmed, 'issue') + ' confirmed by you') + '</div>';
     h += '<div id="qrv-band">' + bandIn(P) + '</div>';
+    if (card) { var tc = todo(P, S); if (tc.biz) h += '<div class="qrv-bandin"><div class="qrv-bt"><span><b>' + plural(tc.biz, 'question') + ' for you</b> on names and sizes, each with its ads.</span><button type="button" class="qpf-btn" data-qrv="view" data-v="check">See the ads</button></div></div>'; }
     var miss = S.months.map(function (M) { return missing(P, M.m); }), all = miss.reduce(function (t, l) { return t + l.length; }, 0);
     if (S.months.length) h += '<div class="qrv-h"><h3>By month</h3><span>High: the rate card as printed, with the discount for several titles. Special places have no such discount.' + (best ? ' Low: page 3 and the back page get it too, and every business prepaid (pay ' + best.months + ' months, get ' + best.free + ' free).' : '') + ' What each one really paid is not printed.</span>' + (all && !s.run ? '<a class="qpr-lk" data-qrv="all">' + (s.sure ? 'This has the AI read every page of ' + plural(all, 'issue') + '. Click again to start' : 'Read all ' + plural(all, 'missing issue')) + '</a>' : '') + '</div>' +
       table(th('Month') + th('Titles read', 1) + th('Ads', 1) + th('No size yet', 1) + th('Advertisers', 1) + th('Businesses', 1) + th('Community groups', 1) + th('') + th(''), S.months.map(function (M, i) {
@@ -526,15 +540,12 @@
             var l = M.lines.filter(function (b) { return (b.kind === 'group') === g[1]; }), v = g[1] ? M.group : M.money; return l.length ? '<div class="qrv-h"><h3>' + g[0] + '</h3><span>' + (g[1] ? usd(v) : range(M.low, v)) + '</span>' + (g[1] ? '' : '<a class="qpr-lk" data-qrv="csv" data-v="' + M.m + '">Download ' + esc(H.month(M.m)) + '</a>') + '</div>' +
               table(th('Advertiser') + th('Size') + th('Titles', 1) + th('One title', 1) + th('This buy', 1), l.map(function (b) { return '<tr>' + td(esc(b.name)) + td(esc(sizeWord(card, b.z)) + Object.keys(b.spots).map(function (k) { return '<small>' + (b.titles.length > 1 ? n0(b.spots[k]) + ' on ' : 'on ') + esc(sizeWord(card, k).toLowerCase()) + ', ' + usd(cost(card, k, 1)) + (b.titles.length > 1 ? ' each' : '') + '</small>'; }).join('')) + td(n0(b.titles.length), 1) + td(usd(cost(card, b.z, 1)), 1) + td('<b>' + usd(b.price) + '</b>', 1) + '</tr>'; }).join(''), 'in') : ''; }).join('') : '<span>No ads with a size and price in this month yet.</span>') +
             (M.own ? '<div class="qrv-foot">' + plural(M.own, 'ad') + ' of ' + esc(P.name) + '’s own, not counted.</div>' : '') +
-            (M.odd.length ? '<div class="qrv-h"><h3>Check these sizes</h3><span>Not the size this advertiser has in its other titles. Correct one on the issue’s review if it is wrong.</span></div>' + table(th('Advertiser') + th('Print title') + th('Page', 1) + th('Size read') + th('Usual size'), M.odd.map(function (o) { var T = P.titles.filter(function (t) { return t.id === o.x.r.titleId; })[0]; return '<tr>' + td(esc(plain(o.x.a))) + td(esc(T ? T.name : '')) + td(o.x.p, 1) + td(esc(sizeWord(card, o.x.z))) + td(esc(sizeWord(card, o.usual)) + '<small>' + plural(o.of, 'title') + '</small>') + '</tr>'; }).join(''), 'in') : '') +
             (M.none.length ? '<div class="qrv-h"><h3>No size yet</h3><span>Not in the totals</span></div>' + table(th('Advertiser') + th('Print title') + th('Page', 1), M.none.map(function (x) { var T = P.titles.filter(function (t) { return t.id === x.r.titleId; })[0]; return '<tr>' + td(esc(x.a || 'No name read')) + td(esc(T ? T.name : '')) + td(x.p, 1) + '</tr>'; }).join(''), 'in') : '') + '</td></tr>' : '');
       }).join(''));
     else if (!s.finding) h += '<div class="qpr-povs">No issues yet, and none were found on the website. Add one on the Content tab.</div>';
     if (card && S.advs.length) {
       var kj = kindsOf(P), ks0 = (P.profile && P.profile.adKinds) || {}, j = joinsOf(P), sv = (P.profile && P.profile.adJoins) || {}, l = S.advs.slice(0, s.all ? 9999 : TOP), opts = S.advs.filter(function (a) { return !a.unnamed; }).slice().sort(function (a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
-      var jn = joinsOf(P), js0 = (P.profile && P.profile.adJoins) || {}, jk = Object.keys(jn).filter(function (k) { return jn[k] && S.names[k]; }).sort(function (a, b) { return S.said(jn[a]).toLowerCase() < S.said(jn[b]).toLowerCase() ? -1 : 1; });
-      if (jk.length) h += '<div class="qrv-h"><h3>Joined names</h3><span>Each name on the left is counted as the advertiser next to it. Undo any that are two different businesses.</span></div>' + table(th('Name read') + th('Counts under') + th('Ads', 1) + th(''), jk.map(function (k) { return '<tr' + (js0[k] !== jn[k] ? ' class="qrv-new"' : '') + '>' + td(esc(S.said(k))) + td('<b>' + esc(S.said(S.root(k))) + '</b>') + td(n0((S.places[k] || []).length), 1) + td('<a class="qpr-lk" data-qrv="unjoin" data-v="' + esc(k) + '">Undo</a>') + '</tr>'; }).join(''), 'in');
-      h += '<div class="qrv-h"><h3>Advertisers</h3><span>The same business under two names misses its discount. Choose the name it belongs to, or let the AI propose. It changes nothing until you Save.</span><button type="button" class="qpf-btn ghost" data-qrv="names"' + (s.matching || s.run ? ' disabled' : '') + '>' + (s.matching ? 'Matching…' : 'Match the names') + '</button></div>' +
+      h += '<div class="qrv-h"><h3>Advertisers</h3><span>The same business under two names misses its discount. Choose the name it belongs to here, or see the ads under To check. It changes nothing until you Save.</span></div>' +
         table(th('Advertiser') + th('Months', 1) + th('Most titles', 1) + th('Sizes') + th('Total', 1) + th('Counts as') + th('Same business as'), l.map(function (a) {
           return '<tr>' + td('<b>' + esc(a.name) + '</b>' + '') + td(Object.keys(a.months).length, 1) + td(a.most, 1) + td(esc(card.sizes.concat(card.premium || []).filter(function (x) { return a.z[x.k]; }).map(function (x) { return sizeWord(card, x.k); }).join(', '))) + td(a.kind === 'own' ? '—' : '<b>' + usd(a.total) + '</b>', 1) + td(a.unnamed ? esc(KINDS[a.kind]) : '<select class="qpr-sel kd' + (kj[a.key] !== ks0[a.key] ? ' set' : '') + '" data-qrv-in="kind" data-v="' + esc(a.key) + '" aria-label="' + esc(a.name) + ' counts as">' + Object.keys(KINDS).map(function (k) { return '<option value="' + k + '"' + (k === a.kind ? ' selected' : '') + '>' + KINDS[k] + '</option>'; }).join('') + '</select>') +
             td(a.unnamed ? '' : '<select class="qpr-sel" data-qrv-in="join" data-v="' + esc(a.key) + '" aria-label="' + esc(a.name) + ' is the same business as"><option value="">—</option>' + opts.filter(function (o) { return o !== a; }).map(function (o) { return '<option value="' + esc(o.key) + '">' + esc(o.name) + '</option>'; }).join('') + '</select>') + '</tr>';
@@ -558,25 +569,151 @@
   function rail(P) {
     var s = w(P); if (!window.IxSaveRail || !dirty(P.id)) return ''; var bad = s.card ? s.card.sizes.filter(function (x) { return !x.dims.length || x.prices[0] == null; }) : [];
     return window.IxSaveRail.html({ key: 'qrv', attr: 'data-qrv', ready: bad.length ? { items: bad.map(function (x) { return { label: x.name + ': needs a shape and a one-title price', ok: false }; }) } : undefined,
-      note: s.saving ? 'Saving…' : 'Save keeps this for ' + esc(P.name) + ' and all its print titles.', cancel: { label: 'Cancel changes', act: 'cancel', disabled: !!s.saving }, save: { label: 'Save', act: 'save', disabled: !!s.saving || !!bad.length } });
+      note: s.saving ? (typeof s.saving === 'string' ? esc(s.saving) : 'Saving…') : 'Save keeps this for ' + esc(P.name) + ' and all its print titles.', cancel: { label: 'Cancel changes', act: 'cancel', disabled: !!s.saving }, save: { label: 'Save', act: 'save', disabled: !!s.saving || !!bad.length } });
   }
   function save(P) {
-    var s = w(P), full = copy(P.profile || {}), first = !saved(P); if (s.saving) return; if (s.card !== undefined) full.rateCard = s.card; if (s.joins !== undefined) full.adJoins = s.joins; if (s.kinds !== undefined) full.adKinds = s.kinds; s.saving = true; $('qrv-rail').innerHTML = rail(P);
-    H.call('/vl/prospects/publishers/' + P.id + '/profile', { profile: full }).then(function (j) { P.profile = j.profile; s.card = s.joins = s.kinds = undefined; if (first && saved(P)) s.view = 'rev'; H.note('Saved.'); }, function (e) { H.note('Not saved: ' + esc(msg(e)) + '.', true); }).then(function () { s.saving = false; paint(P); });
+    var s = w(P), first = !saved(P), prof = s.card !== undefined || s.joins !== undefined || s.kinds !== undefined; if (s.saving) return; s.saving = true; var say = function () { var e = $('qrv-rail'); if (e && H.shown(P)) e.innerHTML = rail(P); }; say();
+    var go = !prof ? Promise.resolve() : (function () { var full = copy(P.profile || {}); if (s.card !== undefined) full.rateCard = s.card; if (s.joins !== undefined) full.adJoins = s.joins; if (s.kinds !== undefined) full.adKinds = s.kinds;
+      return H.call('/vl/prospects/publishers/' + P.id + '/profile', { profile: full }).then(function (j) { P.profile = j.profile; s.card = s.joins = s.kinds = undefined; s.apart = {}; if (first && saved(P)) s.view = 'rev'; }); })();
+    go.then(function () {                                                                  // then the sizes, issue by issue
+      var by = {}, ids, bad = [], n = 0; Object.keys(s.fix || {}).forEach(function (id) { s.fix[id].rows.forEach(function (x) { (by[x.rid] = by[x.rid] || []).push({ i: x.i, a: x.a, p: x.p, z: s.fix[id].z, id: id }); }); }); ids = Object.keys(by); var why = {};
+      return ids.reduce(function (c, rid) { return c.then(function () { s.saving = 'Saving sizes: issue ' + (++n) + ' of ' + ids.length; say(); var r = (H.readsOf(P) || []).filter(function (x) { return x.id === rid; })[0];
+        return (r ? setSizes(P, r, by[rid]) : Promise.reject(new Error('the issue is gone'))).catch(function (e) { bad.push((r ? name(P, r) : 'An issue') + ' (' + msg(e) + ')'); by[rid].forEach(function (x) { why[x.id] = why[x.id] || []; why[x.id].push(rid); }); }); }); }, Promise.resolve())
+        .then(function () { var left = {}; Object.keys(why).forEach(function (id) { left[id] = { z: s.fix[id].z, rows: s.fix[id].rows.filter(function (x) { return why[id].indexOf(x.rid) >= 0; }) }; }); s.fix = left; if (bad.length) throw new Error('sizes in ' + bad.join(', ')); });
+    }).then(function () { H.note('Saved.'); }, function (e) { H.note('Not saved: ' + esc(msg(e)) + '.', true); }).then(function () { s.saving = false; paint(P); });
   }
+  function adTiles(full) { var QI = window.QuillIssueReview; return full.pieces ? copy(full.pieces) : QI.fromRead(full.items, full.counts); }
+  function tileOf(tiles, x) {                                                             // the review's piece behind one ad row: the same place in the list, else the same name and page
+    var l = tiles.filter(function (t) { return !t.x && t.k === 'ad'; }), same = function (t) { return t && t.parts[0].p === x.p && (x.a == null || String(t.t || '').trim().slice(0, 80) === x.a); };
+    if (same(l[x.i])) return l[x.i]; l = l.filter(same); return l.length === 1 ? l[0] : null;
+  }
+  function setSizes(P, r, list) {                                                         // sizes chosen by hand on To check -> the issue's review
+    var QI = window.QuillIssueReview; if (QI.dirty(P.id, r.id)) return Promise.reject(new Error('it has unsaved changes on its review'));
+    return H.call(readPath(P, r)).then(function (j) {
+      var full = j.read, tiles = adTiles(full), hit = list.map(function (x) { return [tileOf(tiles, x), x.z]; }); if (hit.some(function (x) { return !x[0]; })) throw new Error('an ad was changed on its review meanwhile');
+      hit.forEach(function (x) { x[0].z = x[1]; x[0].h = 1; delete x[0].q; });
+      var typed = QI.typedOf(full), old = full.counts || {}; Object.keys(typed).forEach(function (k) { if (/^ads\./.test(k)) delete typed[k]; }); var c = QI.counts(tiles, typed, old); if (old.checked) c.checked = old.checked;
+      return H.call(readPath(P, r) + '/save', { pieces: tiles, counts: c, updatedAt: full.updatedAt || '' });
+    }).then(function (j) { H.saved(P, j.read); QI.refresh(P, j.read); });
+  }
+
+  // ── To check: every open question, with its ads ──────────
+  function todo(P, S) {                                                                   // -> { names: [], pairs: [], sizes: [], group: [], open counts }
+    var s = w(P), kn = kindsOf(P), k0 = (P.profile && P.profile.adKinds) || {}, jn = joinsOf(P), ap = s.apart || {}, g = {}, o = { names: [], pairs: [], sizes: [], group: [], settled: 0 };
+    Object.keys(S.at).forEach(function (k) { var r = ap[k] ? ap[k].root : S.root(k); (g[r] = g[r] || []).push(k); });
+    Object.keys(g).forEach(function (r) {
+      var l = g[r].filter(function (k) { return k !== r; }); if (!l.length) return; if (!S.at[r]) { r = l[0]; l = l.slice(1); if (!l.length) return; }
+      var done = l.every(function (k) { return k0['join:' + k] === 'hand' && !ap[k]; }); if (done) { o.settled++; if (!s.settled) return; }
+      o.names.push({ root: r, keys: l, was: done, ok: l.every(function (k) { return kn['join:' + k] === 'hand'; }), odd: l.some(function (k) { return !shareWord(k, r); }) });
+    });
+    o.names.sort(function (a, b) { return a.was - b.was || b.odd - a.odd || (S.said(a.root).toLowerCase() < S.said(b.root).toLowerCase() ? -1 : 1); });
+    Object.keys(k0).concat(Object.keys(kn)).forEach(function (m, i, all) { if (!/^maybe:/.test(m) || all.indexOf(m) !== i) return; var k = m.slice(6), r = kn[m] || k0[m]; if (!S.at[k] || !S.at[r] || (jn[k] && !kn['join:' + k])) return; o.pairs.push({ a: r, b: k, ok: !kn[m] }); });
+    var by = {}; S.months.forEach(function (M) { var odd = {}; M.odd.forEach(function (x) { odd[x.x.r.id + '|' + x.x.i] = x.usual; });
+      M.rows.forEach(function (x) { var u = odd[x.r.id + '|' + x.i], why = x.h || x.kd === 'own' ? '' : x.q === 2 || (!x.z && x.q) ? 'none' : x.q === 1 ? 'look' : u ? 'odd' : ''; if (!why) return; var id = x.adv + '|' + (x.z || 'none'), G = by[id] = by[id] || { id: id, adv: x.adv, z: x.z, kd: x.kd, rows: [], why: why, k: x.k, name: x.k ? S.said(x.adv) : 'No name read' }; if (why === 'look') G.why = why; if (u) G.usual = u; G.rows.push(x); }); });
+    Object.keys(by).forEach(function (id) { (by[id].kd === 'group' ? o.group : o.sizes).push(by[id]); });
+    var fx = s.fix || {}, left = function (l) { return l.filter(function (x) { return !(x.id ? fx[x.id] : x.ok); }).length; }, many = function (a, b) { return b.rows.length - a.rows.length || (a.name < b.name ? -1 : 1); }; o.sizes.sort(many); o.group.sort(many);
+    o.nNames = left(o.names) + left(o.pairs); o.nSizes = left(o.sizes); o.nGroup = left(o.group); o.biz = o.nNames + o.nSizes; return o;
+  }
+  function pickAd(P, S, k) {                                                              // one ad to show for a name: in its commonest size, from an issue already in use when there is one
+    var s = w(P), L = S.at[k] || [], n = {}, used = s.used = s.used || {}, id = k + '|' + L.length; s.pick = s.pick || {}; if (s.pick[id]) return s.pick[id]; L.forEach(function (x) { n[x.z] = (n[x.z] || 0) + 1; });
+    var b = L.slice().sort(function (a, c) { return n[c.z] - n[a.z] || (used[c.r.id] ? 1 : 0) - (used[a.r.id] ? 1 : 0); })[0]; if (b) used[b.r.id] = 1; return (s.pick[id] = b);
+  }
+  function titleOf(P, r) { var T = P.titles.filter(function (t) { return t.id === r.titleId; })[0]; return T ? T.name : '?'; }
+  function picKey(x) { return x.r.id + '|' + x.i + '|' + x.p; }
+  function picIn(P, k) { var c = (w(P).pics || {})[k]; return !c || c.wait ? '<i class="qir-spin"></i>' : c.src ? '<img alt="" src="' + c.src + '">' : '<span>' + esc(c.bad) + '</span>'; }
+  function picNote(P, k) { var c = (w(P).pics || {})[k]; return !c || !c.src ? '' : c.whole ? 'Whole page: no box was found' : c.m ? 'Measured ' + c.m[0] + ' × ' + c.m[1] + ' in' : ''; }
+  function adCard(P, x, head, note, foot, cls) {                                          // one ad: same parts, same heights, every time
+    var k = picKey(x); return '<div class="qrv-ad ' + (cls || '') + '"><b title="' + esc(head) + '">' + esc(head) + '</b><span>' + esc(note) + '</span><button type="button" class="qrv-stage" data-qrv="zoom" data-v="' + esc(k) + '" data-qrv-pic="' + esc(k) + '" aria-label="See ' + esc(head) + ' on its page">' + picIn(P, k) + '</button>' +
+      '<span>' + esc(titleOf(P, x.r)) + ' ' + esc(H.month(x.r.month)) + ', page ' + x.p + '</span><span data-qrv-m="' + esc(k) + '">' + picNote(P, k) + '</span><div class="qrv-act">' + (foot || '') + '</div></div>';
+  }
+  function btn(act, v, t, ghost) { return '<button type="button" class="qpf-btn' + (ghost ? ' ghost' : '') + '" data-qrv="' + act + '" data-v="' + esc(v) + '">' + t + '</button>'; }
+  function qBox(done, title, words, acts, cards) { return '<section class="qrv-q' + (done ? ' done' : '') + '"><div class="qrv-qh"><div><h4>' + title + '</h4><span>' + words + '</span></div><div class="qrv-qa">' + acts + '</div></div><div class="qrv-row">' + cards + '</div></section>'; }
+  function tick(t) { return '<span class="qrv-ok">✓ ' + t + '</span>'; }
+  function lk(act, v, t) { return '<a class="qpr-lk" data-qrv="' + act + '" data-v="' + esc(v) + '">' + t + '</a>'; }
+  function dimWords(card, k) { var x = card.sizes.concat(card.premium || []).filter(function (z) { return z.k === k; })[0]; return x && x.dims.length ? dimText(x.dims) + ' in' : ''; }
+  function sizeQ(P, S, G, card) {
+    var s = w(P), fx = (s.fix || {})[G.id], n = G.rows.length, z = G.z && sizeWord(card, G.z), ti = plural(n, 'ad'), all = (s.open || {})[G.id], show = all ? G.rows : G.rows.slice(0, PIC_MAX), u = G.usual && (S.months.reduce(function (l, M) { return l.concat(M.rows); }, [])).filter(function (x) { return x.adv === G.adv && x.z === G.usual; })[0];
+    var words = G.why === 'none' ? 'Quill could not measure ' + (n === 1 ? 'this ad' : 'these ads') + ', so ' + (n === 1 ? 'it is' : 'they are') + ' not in the totals. Which size is it?' :
+      G.why === 'look' ? 'Quill is not sure of the size, so it is priced as the closest one on the rate card: ' + z + ' (' + dimWords(card, G.z) + ').' + (G.usual ? ' This advertiser’s usual size is ' + sizeWord(card, G.usual) + '.' : '') :
+      'Quill measured ' + z + '. This advertiser’s other ads are mostly ' + sizeWord(card, G.usual) + '. Is this one really different?';
+    var sel = '<select class="qpr-sel' + (fx && fx.z !== G.z ? ' set' : '') + '" data-qrv-in="fix" data-v="' + esc(G.id) + '" aria-label="' + esc(G.name) + ', another size"><option value="">' + (G.z ? 'Another size' : 'Choose its size') + '</option>' + card.sizes.concat(card.premium || []).filter(function (x) { return x.k !== G.z; }).map(function (x) { return '<option value="' + esc(x.k) + '"' + (fx && fx.z === x.k ? ' selected' : '') + '>' + esc(sizeWord(card, x.k)) + '</option>'; }).join('') + '</select>';
+    return qBox(!!fx, esc(G.name) + ' <small>' + ti + (n > 1 ? ', one answer for all' : '') + '</small>', esc(words), (fx ? tick(esc(sizeWord(card, fx.z))) + lk('unfix', G.id, 'Cancel') : G.z ? btn('fix', G.id, 'Yes, ' + esc(z)) : '') + sel,
+      show.map(function (x) { return adCard(P, x, plain(x.a) || 'No name read', x.z ? 'Read as ' + sizeWord(card, x.z) : 'No size'); }).join('') + (u ? adCard(P, u, plain(u.a), 'Its usual size: ' + sizeWord(card, G.usual), '', 'usual') : '') + (n > show.length ? '<div class="qrv-more">' + lk('open', G.id, 'Show all ' + n) + '</div>' : ''));
+  }
+  function checkHtml(P) {
+    var s = w(P), card = saved(P), S = sums(P), T = todo(P, S), seg = s.seg || (T.nNames || !T.nSizes ? 'names' : 'sizes'), h = '', ap = s.apart || {}, kn = kindsOf(P); s.seg = seg;
+    h += '<div class="qrv-tabs">' + [['names', 'Names', T.nNames], ['sizes', 'Sizes, businesses', T.nSizes], ['group', 'Sizes, community groups', T.nGroup]].map(function (x) { return '<button type="button" class="' + (seg === x[0] ? 'on' : '') + '" aria-pressed="' + (seg === x[0]) + '" data-qrv="seg" data-v="' + x[0] + '">' + x[1] + ' <b>' + x[2] + '</b></button>'; }).join('') + '<button type="button" class="ix-ai-btn" data-qrv="names"' + (s.matching || s.run ? ' disabled' : '') + '>' + (s.matching ? 'Matching…' : 'Match the names') + '</button></div>';
+    if (seg === 'names') {
+      h += '<div class="qrv-ask"><span>One business read under two names misses its discount. Two businesses joined by mistake get a discount they did not have. Nothing counts until you Save.</span>' + (T.settled ? lk('settled', '', s.settled ? 'Hide the ones you settled' : 'Show the ' + T.settled + ' you settled') : '') + '</div>';
+      h += T.pairs.map(function (x) { return qBox(x.ok, 'Is this the same business?', 'Quill was not sure, so it counts them as two.', x.ok ? tick(kn['join:' + x.b] === 'hand' && joinsOf(P)[x.b] !== x.b ? 'Same business' : 'Two businesses') + lk('unpair', x.b, 'Cancel') : btn('pair', x.b, 'Same business') + btn('two', x.b, 'Two businesses', 1),
+        [x.a, x.b].map(function (k) { var a = pickAd(P, S, k); return adCard(P, a, S.said(k), plural(S.at[k].length, 'ad')); }).join('')); }).join('');
+      h += T.names.map(function (g) {
+        var on = g.keys.filter(function (k) { return !ap[k]; }); return qBox(g.ok, 'Are these all ' + esc(S.said(g.root)) + '?', g.keys.length + 1 + ' names, counted as one business.' + (g.odd ? ' The names do not look alike, so please check this one.' : ''), g.ok ? tick(on.length === g.keys.length ? 'All the same business' : 'Answered') + (g.was ? '' : lk('unsure', g.root, 'Cancel')) : btn('sure', g.root, on.length === g.keys.length ? 'Yes, all the same' : 'The rest are the same'),
+          [g.root].concat(g.keys).map(function (k) { var a = pickAd(P, S, k), root = k === g.root; return adCard(P, a, S.said(k), plural(S.at[k].length, 'ad') + (root ? ', the others count under this name' : ap[k] ? ', counted on its own' : ''), root ? '' : ap[k] ? tick('Different business') + lk('back', k, 'Cancel') : btn('apart', k, 'Different business', 1), ap[k] ? 'out' : ''); }).join(''));
+      }).join('') || (T.pairs.length ? '' : '<div class="qpr-povs">No names to check. Press Match the names after new issues are read.</div>');
+      return h;
+    }
+    var l = seg === 'sizes' ? T.sizes : T.group; if (seg === 'group' && l.length) h += '<div class="qrv-ask"><span>These do not change the businesses’ range, only the community groups’ total.</span></div>';
+    return h + (l.map(function (G) { return sizeQ(P, S, G, card); }).join('') || '<div class="qpr-povs">No sizes to check here.</div>');
+  }
+  // the pictures: cut from the issue's own PDF when they come into view
+  function docOf(P, r) {
+    var s = w(P), D = s.docs = s.docs || [], h = D.filter(function (x) { return x.id === r.id; })[0]; if (h) { D.splice(D.indexOf(h), 1); D.push(h); return h.go; }
+    h = { id: r.id, busy: 0 }; h.go = Promise.all([H.call(readPath(P, r)), openPdf(P, r)]).then(function (a) { return { h: h, tiles: adTiles(a[0].read), doc: a[1] }; }); h.go.catch(function () { var i = D.indexOf(h); if (i >= 0) D.splice(i, 1); }); D.push(h);
+    if (D.length > PIC_KEEP) { var o = D.filter(function (x) { return !x.busy && x !== h; })[0]; if (o) { D.splice(D.indexOf(o), 1); o.go.then(function (d) { d.doc.destroy(); }, function () {}); } } return h.go;
+  }
+  function cut(P, r, x) {
+    return docOf(P, r).then(function (d) {
+      var t = tileOf(d.tiles, x), b = t && t.b; if (x.p > d.doc.numPages) throw new Error('The PDF has no page ' + x.p); d.h.busy++; return render(d.doc, x.p, PIC_W).then(function (im) { d.h.busy--; return im; }, function (e) { d.h.busy--; throw e; }).then(function (im) {
+        return new Promise(function (ok, no) { var i = new Image(); i.onerror = function () { no(new Error('The page picture could not be opened')); }; i.onload = function () { var q = b || [0, 0, 1, 1], pad = b ? 0.008 : 0, x0 = Math.max(0, q[0] - pad) * i.naturalWidth, y0 = Math.max(0, q[1] - pad) * i.naturalHeight, x1 = Math.min(1, q[0] + q[2] + pad) * i.naturalWidth, y1 = Math.min(1, q[1] + q[3] + pad) * i.naturalHeight, k = Math.min(1, 700 / Math.max(x1 - x0, y1 - y0)), c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round((x1 - x0) * k)); c.height = Math.max(1, Math.round((y1 - y0) * k)); var g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(i, x0, y0, x1 - x0, y1 - y0, 0, 0, c.width, c.height); ok({ src: c.toDataURL('image/jpeg', 0.85), m: t && t.m, b: b, whole: !b }); }; i.src = 'data:image/jpeg;base64,' + im.b64; }); }); });
+  }
+  function watch(P) {
+    var s = w(P); if (s.eye) s.eye.disconnect(); s.eye = null; if (s.view !== 'check' || !H.shown(P)) return; s.pics = s.pics || {}; s.line = s.line || []; s.lanes = s.lanes || {};
+    s.eye = new IntersectionObserver(function (l) { l.forEach(function (e) { var k = e.target.getAttribute('data-qrv-pic'); if (!e.isIntersecting) { var i = s.line.indexOf(k); if (i >= 0) { s.line.splice(i, 1); delete s.pics[k]; } return; } if (s.pics[k]) return; s.pics[k] = { wait: 1 }; s.line.push(k); }); pump(P); }, { rootMargin: '300px' });
+    [].forEach.call(document.querySelectorAll('[data-qrv-pic]'), function (e) { s.eye.observe(e); });
+  }
+  function pump(P) {                                                                      // one lane an issue, so a PDF is opened once for all its ads
+    var s = w(P), key = function (k) { return k.split('|')[0]; }; while (Object.keys(s.lanes).length < PIC_LANES) {
+      var k = s.line.filter(function (x) { return !s.lanes[key(x)]; })[0]; if (!k) return; s.line.splice(s.line.indexOf(k), 1); s.lanes[key(k)] = 1; one(P, k); }
+  }
+  function one(P, k) {
+    var s = w(P), a = k.split('|'), r = (H.readsOf(P) || []).filter(function (x) { return x.id === a[0]; })[0], row = r && ((r.counts || {}).adRows || [])[+a[1]];
+    (!r || !row ? Promise.reject(new Error('The issue was changed. Open this tab again')) : !r.pdf ? Promise.reject(new Error('No PDF is kept for this issue')) : cut(P, r, { i: +a[1], p: +a[2], a: row.a })).then(function (c) { s.pics[k] = c; }, function (e) { s.pics[k] = { bad: 'No picture: ' + msg(e) }; }).then(function () {
+      [].forEach.call(document.querySelectorAll('[data-qrv-pic],[data-qrv-m]'), function (e) { if (e.getAttribute('data-qrv-pic') === k) e.innerHTML = picIn(P, k); else if (e.getAttribute('data-qrv-m') === k) e.textContent = picNote(P, k); });
+      var n = s.line.filter(function (x) { return x.split('|')[0] === a[0]; })[0]; if (n) { s.line.splice(s.line.indexOf(n), 1); return one(P, n); } delete s.lanes[a[0]]; pump(P); });
+  }
+  function zoom(P, k) {
+    var a = k.split('|'), r = (H.readsOf(P) || []).filter(function (x) { return x.id === a[0]; })[0], c = (w(P).pics || {})[k], L = window.InbxLightbox, b = c && c.b; if (!r || !c || !c.src || !L || !L.openPages) return;
+    docOf(P, r).then(function (d) { var n = d.doc.numPages; L.openPages({ count: n, start: +a[2], fit: 'width', wide: true, focus: b ? { x: b[0] + b[2] / 2, y: b[1] + b[3] / 2 } : null, caption: function (i) { return titleOf(P, r) + ' ' + H.month(r.month) + ', page ' + i + ' of ' + n; },
+      getSrc: function (i) { return docOf(P, r).then(function (x) { return render(x.doc, i, PIC_ZOOM); }).then(function (im) { return 'data:image/jpeg;base64,' + im.b64; }); } }); }, function (e) { H.note('The page could not be opened: ' + esc(msg(e)) + '.', true); });
+  }
+  function answer(P, a, v) {                                                              // a click on To check
+    var s = w(P), S = sums(P), T = todo(P, S), J = function () { s.joins = copy(joinsOf(P)); s.kinds = copy(kindsOf(P)); }, j0 = (P.profile && P.profile.adJoins) || {}, k0 = (P.profile && P.profile.adKinds) || {}; s.apart = s.apart || {}; s.fix = s.fix || {};
+    var put = function (k) { if (j0[k]) s.joins[k] = j0[k]; else delete s.joins[k]; if (k0['join:' + k]) s.kinds['join:' + k] = k0['join:' + k]; else delete s.kinds['join:' + k]; };
+    if (a === 'seg') s.seg = v; else if (a === 'settled') s.settled = !s.settled; else if (a === 'open') { s.open = s.open || {}; s.open[v] = 1; }
+    else if (a === 'fix' || a === 'unfix') { var G = T.sizes.concat(T.group).filter(function (x) { return x.id === v; })[0]; if (!G) return; if (a === 'unfix') delete s.fix[v]; else s.fix[v] = fixOf(G, G.z); }
+    else if (a === 'pair' || a === 'two') { J(); s.joins[v] = a === 'pair' ? s.kinds['maybe:' + v] : v; s.kinds['join:' + v] = 'hand'; delete s.kinds['maybe:' + v]; }
+    else if (a === 'unpair') { J(); put(v); if (k0['maybe:' + v]) s.kinds['maybe:' + v] = k0['maybe:' + v]; }
+    else if (a === 'apart') { var r = S.root(v); J(); s.apart[v] = { root: r, was: s.joins[v], k: s.kinds['join:' + v] }; s.joins[v] = v; s.kinds['join:' + v] = 'hand'; }
+    else if (a === 'back') { J(); var o = s.apart[v]; delete s.apart[v]; if (!o) return; if (o.was) s.joins[v] = o.was; else delete s.joins[v]; if (o.k) s.kinds['join:' + v] = o.k; else delete s.kinds['join:' + v]; }
+    else if (a === 'sure' || a === 'unsure') { var g = T.names.filter(function (x) { return x.root === v; })[0]; if (!g) return; J(); g.keys.forEach(function (k) { if (s.apart[k]) return; if (a === 'sure') { s.joins[k] = v; s.kinds['join:' + k] = 'hand'; } else if (k0['join:' + k] !== 'hand') delete s.kinds['join:' + k]; }); if (a === 'unsure') g.keys.forEach(function (k) { if (s.apart[k]) { var q = s.apart[k]; delete s.apart[k]; if (q.was) s.joins[k] = q.was; else delete s.joins[k]; delete s.kinds['join:' + k]; } }); }
+    again(P);
+  }
+  function fixOf(G, z) { return { z: z, rows: G.rows.map(function (x) { return { rid: x.r.id, i: x.i, a: x.a, p: x.p }; }) }; }
 
   // ── clicks and typing ────────────────────────────────────
   function here() { var P = $('qrv') && H.current && H.current(); return P || null; }
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-qrv]'), P = b && here(); if (!P || b.disabled) return; e.stopPropagation(); var a = b.getAttribute('data-qrv'), v = b.getAttribute('data-v'), s = w(P);
-    if (a === 'view') { s.view = v; H.paint(); } else if (a === 'card') cardFrom(P); else if (a === 'month') { s.month = s.month === v ? '' : v; body(P); } else if (a === 'more') { s.all = !s.all; body(P); }
+    if (a === 'view') { s.view = v; H.paint(); } else if (a === 'zoom') zoom(P, v); else if (/^(seg|settled|open|fix|unfix|pair|two|unpair|apart|back|sure|unsure)$/.test(a)) { if (!s.saving) answer(P, a, v); } else if (a === 'card') cardFrom(P); else if (a === 'month') { s.month = s.month === v ? '' : v; body(P); } else if (a === 'more') { s.all = !s.all; body(P); }
     else if (a === 'read') start(P, readJobs(P, missing(P, v))); else if (a === 'all' && !s.sure) { s.sure = true; body(P); } else if (a === 'all') { s.sure = false; start(P, readJobs(P, months(P).reduce(function (l, m) { return l.concat(missing(P, m)); }, []))); } else if (a === 'size') start(P, sizeJobs(P, toSize(P))); else if (a === 'again') start(P, sizeJobs(P, noSize(P).reads)); else if (a === 'names') matchNames(P); else if (a === 'csv') csv(P, v);
-    else if (a === 'stop') { if (s.run) { s.run.stop = true; band(P); } } else if (a === 'cancel') { s.card = s.joins = s.kinds = undefined; s.img = ''; H.paint(); } else if (a === 'save') save(P);
-    else if (a === 'unjoin') { s.joins = copy(joinsOf(P)); delete s.joins[v]; if (kindsOf(P)['join:' + v]) { s.kinds = copy(kindsOf(P)); delete s.kinds['join:' + v]; } H.paint(); }
+    else if (a === 'stop') { if (s.run) { s.run.stop = true; band(P); } } else if (a === 'cancel') { s.card = s.joins = s.kinds = undefined; s.fix = {}; s.apart = {}; s.img = ''; H.paint(); } else if (a === 'save') save(P);
   }, true);
   document.addEventListener('change', function (e) {
     var t = e.target, f = t.getAttribute && t.getAttribute('data-qrv-in'), P = f && here(); if (!P) return; e.stopPropagation(); var s = w(P), v = t.getAttribute('data-v');
-    if (f === 'join') { if (!t.value) return; s.joins = copy(joinsOf(P)); s.joins[v] = t.value; s.kinds = copy(kindsOf(P)); s.kinds['join:' + v] = 'hand'; Object.keys(s.joins).forEach(function (k) { if (s.joins[k] === k) delete s.joins[k]; }); t.blur(); H.paint(); }
+    if (f === 'fix') { var G = todo(P, sums(P)); G = G.sizes.concat(G.group).filter(function (x) { return x.id === v; })[0]; if (!G || s.saving) return; s.fix = s.fix || {}; if (t.value) s.fix[v] = fixOf(G, t.value); else delete s.fix[v]; t.blur(); again(P); }
+    else if (f === 'join') { if (!t.value) return; s.joins = copy(joinsOf(P)); s.joins[v] = t.value; s.kinds = copy(kindsOf(P)); s.kinds['join:' + v] = 'hand'; if (s.joins[t.value]) delete s.joins[t.value]; t.blur(); H.paint(); }
     else if (f === 'kind') { s.kinds = copy(kindsOf(P)); s.kinds[v] = t.value; t.blur(); H.paint(); }
     else if (f === 'fromId' || f === 'fromPage') { s[f] = t.value; t.classList.toggle('set', !!t.value); }
     else if (f === 'cell') {
