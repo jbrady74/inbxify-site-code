@@ -14,6 +14,7 @@
 //   and never needs purging. If Pages does not answer, the stub falls back to the jsDelivr copy of the .list.js.
 //   On a preview branch (?ixbranch=) the stub reads the branch's .list.js on jsDelivr, as before.
 //   Since 23 Dec 2026 DIR also gets logo/ : the CURRENT inbxify logo at addresses that never change (tools/build-logo.mjs).
+//   Since 25 Dec 2026 DIR also gets demo/ : the CURRENT sales demo pages, the same way (tools/build-demos.mjs).
 //   --pages DIR --sha SHA --repo OWNER/NAME   also write DIR/ix-load-<page>-<slot>.list.js pinned to that commit
 //   (the Action publishes DIR to GitHub Pages).
 // v1.0.0 (17 Nov 2026). Run from the repo root:   node tools/build-loaders.mjs
@@ -43,6 +44,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { publishLogo } from './build-logo.mjs';
+import { publishDemos } from './build-demos.mjs';
 
 const args = process.argv.slice(2);
 const CHECK = args.includes('--check');
@@ -222,6 +224,7 @@ if (CHECK) {
     for (const [name, text] of pinned) fs.writeFileSync(path.join(PAGES_DIR, name), text);
     fs.writeFileSync(path.join(PAGES_DIR, 'index.html'), '<!doctype html><title>inbxify version lists</title><p>Live page version lists, pinned to ' + PIN_SHA + '.</p>\n');
     publishLogo(ROOT, PAGES_DIR);
+    publishDemos(ROOT, PAGES_DIR);
     console.log(`pinned lists for GitHub Pages: ${pinned.size} files in ${PAGES_DIR} (commit ${PIN_SHA.slice(0, 7)})`);
   }
   console.log(summary.join('\n'));
