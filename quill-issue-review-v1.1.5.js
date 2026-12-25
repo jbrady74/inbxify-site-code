@@ -1,7 +1,9 @@
-// quill-issue-review-v1.1.4.js
+// quill-issue-review-v1.1.5.js
 // ============================================================
 // INBXIFY — Quill · PROSPECT ISSUE REVIEW: check what the reader found in a print issue, then confirm it
 //
+// v1.1.5 (25 Dec 2026): an ad's tile keeps how it was measured (mv) and whether a community group placed it (c), for quill-print-revenue
+//   v1.0.3. Same CSS (v1.1.3).
 // v1.1.4 (25 Dec 2026): a masthead (the publisher's own box) starts as Other, not an article. An ad keeps where it sits on the page (x.b)
 //   and whether its size was chosen by hand (x.h), so measuring again never changes a hand choice. Size chips sit four to a row and a
 //   long name is cut with …, whole on hover. CSS v1.1.3.
@@ -41,7 +43,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.1.4', H = {}, D = {}, openId = '', backY = 0, listTop = 0;   // D: read id -> { P, r, items, base, work, page, … }
+  var VERSION = '1.1.5', H = {}, D = {}, openId = '', backY = 0, listTop = 0;   // D: read id -> { P, r, items, base, work, page, … }
   var KINDS = [['article', 'Article'], ['ad', 'Ad'], ['textad', 'Text ads'], ['listing', 'Listings'], ['agent', 'Agent'], ['event', 'Events'], ['house', 'House ad'], ['other', 'Other']];   // HC-P-PR-1
   var COUNTED = { textad: 1, listing: 1, event: 1 };                                      // kinds whose tile holds a number
   var OTHER_WORDS = { letter: 'Letter', contents: 'Contents page', directory: 'Directory' };
@@ -94,7 +96,7 @@
           if (to) { to[0].parts.push({ i: id, p: g.page, w: to[1] }); if (x.ev) to[0].ev = 1; return; }
           arts.push(x);
         } else if (b.kind === 'ad') {
-          x.k = b.house ? 'house' : 'ad'; x.t = b.advertiser || b.title || ''; x.z = b.adSize || 'smaller'; if (b.m) x.m = b.m; if (b.bx) x.b = b.bx; if (b.q) x.q = b.q;
+          x.k = b.house ? 'house' : 'ad'; x.t = b.advertiser || b.title || ''; x.z = b.adSize || 'smaller'; if (b.m) x.m = b.m; if (b.bx) { x.b = b.bx.slice(0, 4); if (b.bx[4]) x.mv = b.bx[4]; if (b.bx[5]) x.c = 1; } if (b.q) x.q = b.q;
           if (b.itemCount && !b.house) x.n = +b.itemCount; if (b.containsAds > 1) x.ins = +b.containsAds;
         } else if (b.kind === 'directory' && b.textAdCount) { x.k = 'textad'; x.t = b.textAdCategory || b.title || 'Directory'; x.n = +b.textAdCount; }
         else if (b.kind === 'event-listings') { x.k = 'event'; x.n = +b.itemCount || 0; }
@@ -125,7 +127,7 @@
     list.forEach(function (x) {
       if (x.x) return; var t = String(x.t || '').trim();
       if (x.k === 'article') { if (!x.loose) c.articles++; }
-      else if (x.k === 'ad') { var z = x.z || 'smaller'; c.ads[z] = (c.ads[z] || 0) + 1; c.adRows.push(Object.assign({ a: t.slice(0, 80), z: z, p: x.parts[0].p }, x.q ? { q: x.q } : {}, x.b || x.h ? { b: 1 } : {})); if (t) adv[t.toLowerCase()] = t; c.re.listings += +x.n || 0; if (x.ins > 1) c.inside.push({ name: t || 'Ad on page ' + x.parts[0].p, n: x.ins }); }
+      else if (x.k === 'ad') { var z = x.z || 'smaller'; c.ads[z] = (c.ads[z] || 0) + 1; c.adRows.push(Object.assign({ a: t.slice(0, 80), z: z, p: x.parts[0].p }, x.q ? { q: x.q } : {}, x.h ? { b: 3 } : x.mv ? { b: x.mv } : {}, x.c ? { c: 1 } : {})); if (t) adv[t.toLowerCase()] = t; c.re.listings += +x.n || 0; if (x.ins > 1) c.inside.push({ name: t || 'Ad on page ' + x.parts[0].p, n: x.ins }); }
       else if (x.k === 'house') c.house++;
       else if (x.k === 'textad') { var k = t || 'Directory'; c.textAds[k] = (c.textAds[k] || 0) + (+x.n || 0); }
       else if (x.k === 'listing') c.re.listings += +x.n || 0;
@@ -196,7 +198,7 @@
   function missing(d) { return d.work.tiles.filter(must).map(function (x) { return { label: 'Page ' + x.parts[0].p + ': ' + must(x), act: 'page', v: x.parts[0].p, ok: false }; }); }
   function doubt(x) {                                                                     // why a tile deserves a look, or ''
     if (x.x) return ''; if (must(x)) return must(x).charAt(0).toUpperCase() + must(x).slice(1);
-    if (x.k === 'ad' && x.q) return x.q === 2 ? 'Its size could not be measured: choose it' : 'Its size is between two on the rate card: check it';
+    if (x.k === 'ad' && x.q) return x.q === 2 ? 'Its size could not be measured: choose it' : 'Its size is not a clear match to the rate card: check it';
     if (x.k === 'article' && x.parts.some(function (p) { return p.w === 'order'; })) return 'Its later page was joined because it comes next, not by a printed line';
     if (x.k !== 'other' && x.k !== 'event' && x.k !== 'listing' && !String(x.t || '').trim()) return 'No name was read';
     if ((x.k === 'event' || x.k === 'listing') && !x.n) return 'No entries were counted'; return '';
@@ -285,7 +287,7 @@
   }
   function noteOf(x) {
     if (x.x) return 'removed when you save'; var o = [];
-    if (x.s && x.k === 'other') o.push(esc(x.s).toLowerCase()); if (x.m && x.k === 'ad') o.push('measured ' + x.m[0] + ' × ' + x.m[1] + ' in'); if (x.ins > 1 && x.k === 'ad') o.push('holds ' + x.ins + ' businesses, counts once'); if (x.ev && (x.k === 'ad' || x.k === 'article')) o.push('announces an event'); if (x.k === 'other') o.push('not counted');
+    if (x.s && x.k === 'other') o.push(esc(x.s).toLowerCase()); if (x.m && x.k === 'ad') o.push('measured ' + x.m[0] + ' × ' + x.m[1] + ' in'); if (x.c && x.k === 'ad') o.push('community group'); if (x.ins > 1 && x.k === 'ad') o.push('holds ' + x.ins + ' businesses, counts once'); if (x.ev && (x.k === 'ad' || x.k === 'article')) o.push('announces an event'); if (x.k === 'other') o.push('not counted');
     return o.join(' · ');
   }
   function joins(d, x) {
