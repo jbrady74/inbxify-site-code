@@ -1,11 +1,11 @@
-// quill-print-revenue-v1.0.12.js
+// quill-print-revenue-v1.0.13.js
 // ============================================================
 // INBXIFY — Quill · PRINT REVENUE: what a prospect's print ads are worth at its own rate card
 //
-// v1.0.12 (27 Dec 2026): EVERY TABLE SORTS BY ITS COLUMN HEADERS. Jeff, 27 Dec: "Every time you do a table, I'm supposed to be able to sort by
+// v1.0.13 (27 Dec 2026): EVERY TABLE SORTS BY ITS COLUMN HEADERS. Jeff, 27 Dec: "Every time you do a table, I'm supposed to be able to sort by
 //   the column header. That's got to be a rule." Same button and arrows as ix-table. A second click turns the order round; blanks stay last; an
 //   opened month moves with its row. The order holds while you work. The Advertisers list shows every advertiser (it stopped at 25, which hid
-//   the ones to join), and fills a "Same business as" list when it is opened. CSS v1.0.5.
+//   the ones to join), and fills a "Same business as" list when it is opened. CSS v1.0.6.
 // v1.0.11 (25 Dec 2026): REAL ESTATE IS NAMED BY AGENT, AND ANY NAME CAN BE CORRECTED. Jeff, 25 Dec, on Coldwell Banker: "the ad is from
 //   different agencies", "The Max V ad is the way to name RE" (Max Vishnev / Compass RE), and on a pair where "neither is part of the suggested name".
 //   · The reader had the agent ("Coldwell Banker Realty - Elizabeth Bataille"); the code cut a name at the dash, so agents became one buyer.
@@ -105,7 +105,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.12', H = {}, W = {};                                                  // W: publisher id -> what this tab is doing
+  var VERSION = '1.0.13', H = {}, W = {};                                                  // W: publisher id -> what this tab is doing
   var NEAR = 0.12, TIE = 0.04, PAGE_EDGE = 1.07, WIDE = 0.7;                              // HC-P-PV-1, -2, -3
   var HUB_RE = /publication|issue|archive|edition|magazine|newspaper|read.?online/i, HUB_PAGES = 20;   // HC-P-PV-4 (plus one page a title)
   var CO_RE = /\b(inc|llc|llp|ltd|corp|co|company|pc|pa|the|and)\b/g;                     // HC-P-PV-6
