@@ -1,7 +1,10 @@
-// quill-print-revenue-v1.0.14.js
+// quill-print-revenue-v1.0.15.js
 // ============================================================
 // INBXIFY — Quill · PRINT REVENUE: what a prospect's print ads are worth at its own rate card
 //
+// v1.0.15 (27 Dec 2026): TO CHECK OPENS AGAIN. An unsure ad in a special place saved with no width and height (such as the back page) stopped the
+//   whole view from drawing. A place with no size is now simply left out of the sentence, and one question that cannot be drawn shows a line in
+//   its place instead of taking the view down.
 // v1.0.14 (27 Dec 2026): NO PRESS IS LOST ON TO CHECK. Typing a name and then pressing a button redrew the card under the pointer, so the first
 //   press did nothing. The redraw now waits for the press, which goes to the renamed card. A press while saving, or a view that cannot be
 //   drawn, says so instead of doing nothing.
@@ -108,7 +111,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.14', H = {}, W = {};                                                  // W: publisher id -> what this tab is doing
+  var VERSION = '1.0.15', H = {}, W = {};                                                  // W: publisher id -> what this tab is doing
   var NEAR = 0.12, TIE = 0.04, PAGE_EDGE = 1.07, WIDE = 0.7;                              // HC-P-PV-1, -2, -3
   var HUB_RE = /publication|issue|archive|edition|magazine|newspaper|read.?online/i, HUB_PAGES = 20;   // HC-P-PV-4 (plus one page a title)
   var CO_RE = /\b(inc|llc|llp|ltd|corp|co|company|pc|pa|the|and)\b/g;                     // HC-P-PV-6
@@ -633,7 +636,7 @@
   function dimText(d) { return (d || []).map(function (x) { return x[0] + ' x ' + x[1]; }).join(' or '); }
   function at(o, path) { return path.split('.').reduce(function (x, k) { return x == null ? undefined : x[k]; }, o); }
   function rail(P) {
-    var s = w(P); if (!window.IxSaveRail || !dirty(P.id)) return ''; var bad = s.card ? s.card.sizes.filter(function (x) { return !x.dims.length || x.prices[0] == null; }) : [];
+    var s = w(P); if (!window.IxSaveRail || !dirty(P.id)) return ''; var bad = s.card ? s.card.sizes.filter(function (x) { return !(x.dims || []).length || x.prices[0] == null; }) : [];
     return window.IxSaveRail.html({ key: 'qrv', attr: 'data-qrv', ready: bad.length ? { items: bad.map(function (x) { return { label: x.name + ': needs a shape and a one-title price', ok: false }; }) } : undefined,
       note: s.saving ? (typeof s.saving === 'string' ? esc(s.saving) : 'Saving…') : 'Save keeps this for ' + esc(P.name) + ' and all its print titles.', cancel: { label: 'Cancel changes', act: 'cancel', disabled: !!s.saving }, save: { label: 'Save', act: 'save', disabled: !!s.saving || !!bad.length } });
   }
@@ -699,11 +702,12 @@
   function qBox(done, title, words, acts, cards) { return '<section class="qrv-q' + (done ? ' done' : '') + '"><div class="qrv-qh"><div><h4>' + title + '</h4><span>' + words + '</span></div><div class="qrv-qa">' + acts + '</div></div><div class="qrv-row">' + cards + '</div></section>'; }
   function tick(t) { return '<span class="qrv-ok">✓ ' + t + '</span>'; }
   function lk(act, v, t) { return '<a class="qpr-lk" data-qrv="' + act + '" data-v="' + esc(v) + '">' + t + '</a>'; }
-  function dimWords(card, k) { var x = card.sizes.concat(card.premium || []).filter(function (z) { return z.k === k; })[0]; return x && x.dims.length ? dimText(x.dims) + ' in' : ''; }
+  function dimWords(card, k) { var x = card.sizes.concat(card.premium || []).filter(function (z) { return z.k === k; })[0]; return x && (x.dims || []).length ? dimText(x.dims) + ' in' : ''; }
+  function safe(f) { return function (x) { try { return f(x); } catch (e) { return qBox(false, 'This question could not be shown', esc(msg(e)) + '. Please tell the builder.', '', ''); } }; }
   function sizeQ(P, S, G, card) {
     var s = w(P), fx = (s.fix || {})[G.id], n = G.rows.length, z = G.z && sizeWord(card, G.z), ti = plural(n, 'ad'), all = (s.open || {})[G.id], show = all ? G.rows : G.rows.slice(0, PIC_MAX), u = G.usual && (S.months.reduce(function (l, M) { return l.concat(M.rows); }, [])).filter(function (x) { return x.adv === G.adv && x.z === G.usual; })[0];
     var words = G.why === 'none' ? 'Quill could not measure ' + (n === 1 ? 'this ad' : 'these ads') + ', so ' + (n === 1 ? 'it is' : 'they are') + ' not in the totals. Which size is it?' :
-      G.why === 'look' ? 'Quill is not sure of the size, so it is priced as the closest one on the rate card: ' + z + ' (' + dimWords(card, G.z) + ').' + (G.usual ? ' This advertiser’s usual size is ' + sizeWord(card, G.usual) + '.' : '') :
+      G.why === 'look' ? 'Quill is not sure of the size, so it is priced as the closest one on the rate card: ' + z + (dimWords(card, G.z) ? ' (' + dimWords(card, G.z) + ')' : '') + '.' + (G.usual ? ' This advertiser’s usual size is ' + sizeWord(card, G.usual) + '.' : '') :
       'Quill measured ' + z + '. This advertiser’s other ads are mostly ' + sizeWord(card, G.usual) + '. Is this one really different?';
     var sel = '<select class="qpr-sel' + (fx && fx.z !== G.z ? ' set' : '') + '" data-qrv-in="fix" data-v="' + esc(G.id) + '" aria-label="' + esc(G.name) + ', another size"><option value="">' + (G.z ? 'Another size' : 'Choose its size') + '</option>' + card.sizes.concat(card.premium || []).filter(function (x) { return x.k !== G.z; }).map(function (x) { return '<option value="' + esc(x.k) + '"' + (fx && fx.z === x.k ? ' selected' : '') + '>' + esc(sizeWord(card, x.k)) + '</option>'; }).join('') + '</select>';
     return qBox(!!fx, esc(G.name) + ' <small>' + ti + (n > 1 ? ', one answer for all' : '') + '</small>', esc(words), (fx ? tick(esc(sizeWord(card, fx.z))) + lk('unfix', G.id, 'Cancel') : G.z ? btn('fix', G.id, 'Yes, ' + esc(z)) : '') + sel,
@@ -716,16 +720,16 @@
       var fr = Object.keys(S.fresh).length; if (fr && !s.matching) h += '<div class="qrv-bandin"><div class="qrv-bt"><span><b>' + plural(fr, 'name') + '</b> as read from the ads ' + (fr === 1 ? 'has' : 'have') + ' not been through Match the names yet. Press it first, then answer the questions.</span></div></div>';
       h += '<datalist id="qrv-names">' + Object.keys(S.names).map(function (k) { return S.said(k); }).sort().map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist>';
       h += '<div class="qrv-ask"><span>One business read under two names misses its discount. Two businesses joined by mistake get a discount they did not have. A wrong name can be typed over. Real estate goes agent first: Jane Smith / Acme Realty.</span>' + (T.settled ? lk('settled', '', s.settled ? 'Hide the ones you settled' : 'Show the ' + T.settled + ' you settled') : '') + '</div>';
-      h += T.pairs.map(function (x) { return qBox(x.ok, 'Is this the same business?', 'Quill was not sure, so it counts them as two.', x.ok ? tick(kn['join:' + x.b] === 'hand' && joinsOf(P)[x.b] !== x.b ? 'Same business' : 'Two businesses') + lk('unpair', x.b, 'Cancel') : btn('pair', x.b, 'Same business') + btn('two', x.b, 'Two businesses', 1),
-        [x.a, x.b].map(function (k) { return nameCard(P, S, k, plural(S.at[k].length, 'ad')); }).join('')); }).join('');
-      h += T.names.map(function (g) {
+      h += T.pairs.map(safe(function (x) { return qBox(x.ok, 'Is this the same business?', 'Quill was not sure, so it counts them as two.', x.ok ? tick(kn['join:' + x.b] === 'hand' && joinsOf(P)[x.b] !== x.b ? 'Same business' : 'Two businesses') + lk('unpair', x.b, 'Cancel') : btn('pair', x.b, 'Same business') + btn('two', x.b, 'Two businesses', 1),
+        [x.a, x.b].map(function (k) { return nameCard(P, S, k, plural(S.at[k].length, 'ad')); }).join('')); })).join('');
+      h += T.names.map(safe(function (g) {
         var on = g.keys.filter(function (k) { return !ap[k]; }); return qBox(g.ok, 'Are these from the same business?', 'Counted as one now, under the first name.' + (g.odd ? ' The names do not look alike, so please check this one.' : ''), g.ok ? tick(on.length === g.keys.length ? 'All the same business' : 'Answered') + (g.was ? '' : lk('unsure', g.root, 'Cancel')) : btn('sure', g.root, on.length === g.keys.length ? 'Yes, all the same' : 'The rest are the same'),
           [g.root].concat(g.keys).map(function (k) { var root = k === g.root; return nameCard(P, S, k, plural(S.at[k].length, 'ad') + (root ? ', the name they count under' : ap[k] ? ', counted on its own' : ''), root ? '' : ap[k] ? tick('Different business') + lk('back', k, 'Cancel') : btn('apart', k, 'Different business', 1), ap[k] ? 'out' : ''); }).join(''));
-      }).join('') || (T.pairs.length ? '' : '<div class="qpr-povs">No names to check. Press Match the names after new issues are read.</div>');
+      })).join('') || (T.pairs.length ? '' : '<div class="qpr-povs">No names to check. Press Match the names after new issues are read.</div>');
       return h;
     }
     var l = seg === 'sizes' ? T.sizes : T.group; if (seg === 'group' && l.length) h += '<div class="qrv-ask"><span>These do not change the businesses’ range, only the community groups’ total.</span></div>';
-    return h + (l.map(function (G) { return sizeQ(P, S, G, card); }).join('') || '<div class="qpr-povs">No sizes to check here.</div>');
+    return h + (l.map(safe(function (G) { return sizeQ(P, S, G, card); })).join('') || '<div class="qpr-povs">No sizes to check here.</div>');
   }
   // the pictures: cut from the issue's own PDF when they come into view
   function docOf(P, r) {
