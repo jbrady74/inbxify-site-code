@@ -1,7 +1,10 @@
-// quill-print-revenue-v1.0.15.js
+// quill-print-revenue-v1.0.16.js
 // ============================================================
 // INBXIFY — Quill · PRINT REVENUE: what a prospect's print ads are worth at its own rate card
 //
+// v1.0.16 (27 Dec 2026): MATCH THE NAMES IS ON THE NAMES TAB ONLY. Jeff, 27 Dec: "its confusing when it is on all tabs". It sits in the band that
+//   says how many names are new, where pressing it is the next step. With no new names there is only a small "Match again" link. To check opens on
+//   Names while names are new, so the button is never out of sight when it is needed.
 // v1.0.15 (27 Dec 2026): TO CHECK OPENS AGAIN. An unsure ad in a special place saved with no width and height (such as the back page) stopped the
 //   whole view from drawing. A place with no size is now simply left out of the sentence, and one question that cannot be drawn shows a line in
 //   its place instead of taking the view down.
@@ -111,7 +114,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.15', H = {}, W = {};                                                  // W: publisher id -> what this tab is doing
+  var VERSION = '1.0.16', H = {}, W = {};                                                  // W: publisher id -> what this tab is doing
   var NEAR = 0.12, TIE = 0.04, PAGE_EDGE = 1.07, WIDE = 0.7;                              // HC-P-PV-1, -2, -3
   var HUB_RE = /publication|issue|archive|edition|magazine|newspaper|read.?online/i, HUB_PAGES = 20;   // HC-P-PV-4 (plus one page a title)
   var CO_RE = /\b(inc|llc|llp|ltd|corp|co|company|pc|pa|the|and)\b/g;                     // HC-P-PV-6
@@ -714,18 +717,19 @@
       show.map(function (x) { return adCard(P, x, nameOf(P, x.a) || 'No name read', x.z ? 'Read as ' + sizeWord(card, x.z) : 'No size'); }).join('') + (u ? adCard(P, u, nameOf(P, u.a), 'Its usual size: ' + sizeWord(card, G.usual), '', 'usual') : '') + (n > show.length ? '<div class="qrv-more">' + lk('open', G.id, 'Show all ' + n) + '</div>' : ''));
   }
   function checkHtml(P) {
-    var s = w(P), card = saved(P), S = sums(P), T = todo(P, S), seg = s.seg || (T.nNames || !T.nSizes ? 'names' : 'sizes'), h = '', ap = s.apart || {}, kn = kindsOf(P); s.seg = seg;
-    h += '<div class="qrv-tabs">' + [['names', 'Names', T.nNames], ['sizes', 'Sizes, businesses', T.nSizes], ['group', 'Sizes, community groups', T.nGroup]].map(function (x) { return '<button type="button" class="' + (seg === x[0] ? 'on' : '') + '" aria-pressed="' + (seg === x[0]) + '" data-qrv="seg" data-v="' + x[0] + '">' + x[1] + ' <b>' + x[2] + '</b></button>'; }).join('') + '<button type="button" class="ix-ai-btn" data-qrv="names"' + (s.matching || s.run ? ' disabled' : '') + '>' + (s.matching ? esc(s.matching) : 'Match the names') + '</button></div>';
+    var s = w(P), card = saved(P), S = sums(P), T = todo(P, S), fr = Object.keys(S.fresh).length, seg = s.seg || (fr || T.nNames || !T.nSizes ? 'names' : 'sizes'), h = '', ap = s.apart || {}, kn = kindsOf(P); s.seg = seg;
+    h += '<div class="qrv-tabs">' + [['names', 'Names', T.nNames], ['sizes', 'Sizes, businesses', T.nSizes], ['group', 'Sizes, community groups', T.nGroup]].map(function (x) { return '<button type="button" class="' + (seg === x[0] ? 'on' : '') + '" aria-pressed="' + (seg === x[0]) + '" data-qrv="seg" data-v="' + x[0] + '">' + x[1] + ' <b>' + x[2] + '</b></button>'; }).join('') + '</div>';
     if (seg === 'names') {
-      var fr = Object.keys(S.fresh).length; if (fr && !s.matching) h += '<div class="qrv-bandin"><div class="qrv-bt"><span><b>' + plural(fr, 'name') + '</b> as read from the ads ' + (fr === 1 ? 'has' : 'have') + ' not been through Match the names yet. Press it first, then answer the questions.</span></div></div>';
+      var mb = '<button type="button" class="ix-ai-btn" data-qrv="names"' + (s.matching || s.run ? ' disabled' : '') + '>' + (s.matching ? esc(s.matching) : 'Match the names') + '</button>';
+      if (fr || s.matching) h += '<div class="qrv-bandin"><div class="qrv-bt"><span>' + (fr ? '<b>' + plural(fr, 'new name') + '</b> read from the ads. Match ' + (fr === 1 ? 'it' : 'them') + ' first, then answer the questions below.' : 'Matching the names.') + '</span>' + mb + '</div></div>';
       h += '<datalist id="qrv-names">' + Object.keys(S.names).map(function (k) { return S.said(k); }).sort().map(function (t) { return '<option value="' + esc(t) + '">'; }).join('') + '</datalist>';
-      h += '<div class="qrv-ask"><span>One business read under two names misses its discount. Two businesses joined by mistake get a discount they did not have. A wrong name can be typed over. Real estate goes agent first: Jane Smith / Acme Realty.</span>' + (T.settled ? lk('settled', '', s.settled ? 'Hide the ones you settled' : 'Show the ' + T.settled + ' you settled') : '') + '</div>';
+      h += '<div class="qrv-ask"><span>One business read under two names misses its discount. Two businesses joined by mistake get a discount they did not have. A wrong name can be typed over. Real estate goes agent first: Jane Smith / Acme Realty.</span>' + (T.settled ? lk('settled', '', s.settled ? 'Hide the ones you settled' : 'Show the ' + T.settled + ' you settled') : '') + (fr || s.matching || s.run ? '' : lk('names', '', 'Match again')) + '</div>';
       h += T.pairs.map(safe(function (x) { return qBox(x.ok, 'Is this the same business?', 'Quill was not sure, so it counts them as two.', x.ok ? tick(kn['join:' + x.b] === 'hand' && joinsOf(P)[x.b] !== x.b ? 'Same business' : 'Two businesses') + lk('unpair', x.b, 'Cancel') : btn('pair', x.b, 'Same business') + btn('two', x.b, 'Two businesses', 1),
         [x.a, x.b].map(function (k) { return nameCard(P, S, k, plural(S.at[k].length, 'ad')); }).join('')); })).join('');
       h += T.names.map(safe(function (g) {
         var on = g.keys.filter(function (k) { return !ap[k]; }); return qBox(g.ok, 'Are these from the same business?', 'Counted as one now, under the first name.' + (g.odd ? ' The names do not look alike, so please check this one.' : ''), g.ok ? tick(on.length === g.keys.length ? 'All the same business' : 'Answered') + (g.was ? '' : lk('unsure', g.root, 'Cancel')) : btn('sure', g.root, on.length === g.keys.length ? 'Yes, all the same' : 'The rest are the same'),
           [g.root].concat(g.keys).map(function (k) { var root = k === g.root; return nameCard(P, S, k, plural(S.at[k].length, 'ad') + (root ? ', the name they count under' : ap[k] ? ', counted on its own' : ''), root ? '' : ap[k] ? tick('Different business') + lk('back', k, 'Cancel') : btn('apart', k, 'Different business', 1), ap[k] ? 'out' : ''); }).join(''));
-      })).join('') || (T.pairs.length ? '' : '<div class="qpr-povs">No names to check. Press Match the names after new issues are read.</div>');
+      })).join('') || (T.pairs.length ? '' : '<div class="qpr-povs">' + (fr ? 'The questions show here once the names are matched.' : 'All names are matched. Nothing to answer here.') + '</div>');
       return h;
     }
     var l = seg === 'sizes' ? T.sizes : T.group; if (seg === 'group' && l.length) h += '<div class="qrv-ask"><span>These do not change the businesses’ range, only the community groups’ total.</span></div>';
