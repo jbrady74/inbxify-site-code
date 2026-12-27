@@ -1,7 +1,10 @@
-// quill-print-revenue-v1.0.13.js
+// quill-print-revenue-v1.0.14.js
 // ============================================================
 // INBXIFY — Quill · PRINT REVENUE: what a prospect's print ads are worth at its own rate card
 //
+// v1.0.14 (27 Dec 2026): NO PRESS IS LOST ON TO CHECK. Typing a name and then pressing a button redrew the card under the pointer, so the first
+//   press did nothing. The redraw now waits for the press, which goes to the renamed card. A press while saving, or a view that cannot be
+//   drawn, says so instead of doing nothing.
 // v1.0.13 (27 Dec 2026): EVERY TABLE SORTS BY ITS COLUMN HEADERS. Jeff, 27 Dec: "Every time you do a table, I'm supposed to be able to sort by
 //   the column header. That's got to be a rule." Same button and arrows as ix-table. A second click turns the order round; blanks stay last; an
 //   opened month moves with its row. The order holds while you work. The Advertisers list shows every advertiser (it stopped at 25, which hid
@@ -105,7 +108,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.13', H = {}, W = {};                                                  // W: publisher id -> what this tab is doing
+  var VERSION = '1.0.14', H = {}, W = {};                                                  // W: publisher id -> what this tab is doing
   var NEAR = 0.12, TIE = 0.04, PAGE_EDGE = 1.07, WIDE = 0.7;                              // HC-P-PV-1, -2, -3
   var HUB_RE = /publication|issue|archive|edition|magazine|newspaper|read.?online/i, HUB_PAGES = 20;   // HC-P-PV-4 (plus one page a title)
   var CO_RE = /\b(inc|llc|llp|ltd|corp|co|company|pc|pa|the|and)\b/g;                     // HC-P-PV-6
@@ -511,7 +514,7 @@
     if (nk !== k) { Object.keys(js).forEach(function (x) { if (js[x] === k) js[x] = nk; }); mv(js, k); if (ks['join:' + k]) { ks['join:' + nk] = ks['join:' + k]; delete ks['join:' + k]; } if (ks[k] && !ks[nk]) ks[nk] = ks[k];
       ['maybe:'].forEach(function (p) { mv(ks, p + k); if (ks[p + k]) { ks[p + nk] = ks[p + k]; delete ks[p + k]; } Object.keys(ks).forEach(function (x) { if (x.indexOf(p) === 0 && ks[x] === k) ks[x] = nk; }); });
       if (ap[k]) { ap[nk] = ap[k]; delete ap[k]; } Object.keys(ap).forEach(function (x) { if (ap[x].root === k) ap[x].root = nk; if (ap[x].was === k) ap[x].was = nk; }); if (js[nk] === nk && ks['join:' + nk] !== 'hand') delete js[nk]; }
-    delete s.was[k]; if (t !== was) s.was[nk] = was; s.kinds = ks; s.joins = js;
+    delete s.was[k]; if (t !== was) s.was[nk] = was; s.kinds = ks; s.joins = js; if (nk !== k) (s.moved = s.moved || {})[k] = nk;
   }
   function groupNames(P, prop) {
     var s = w(P), sv = copy(kindsOf(P)), js = byHand(P), old = s.joins; Object.keys(prop).forEach(function (k) { if (!js[k]) js[k] = prop[k]; }); s.joins = js; var S = sums(P); s.joins = old;       // start from the names as read, plus joins made by hand
@@ -553,7 +556,7 @@
       '<div id="qrv-body">' + (s.view === 'card' ? cardHtml(P) : s.view === 'check' && saved(P) ? checkHtml(P) : revHtml(P)) + '</div></div><div id="qrv-rail">' + rail(P) + '</div>';
   }
   function paint(P) { if (H.shown(P)) H.paint(); }
-  function again(P) { var e = $('qrv-body'), r = $('qrv-rail'); if (e) e.innerHTML = checkHtml(P); if (r) r.innerHTML = rail(P); watch(P); }   // To check, in place: the page does not jump
+  function again(P) { w(P).moved = null; var e = $('qrv-body'), r = $('qrv-rail'); if (e) e.innerHTML = checkHtml(P); if (r) r.innerHTML = rail(P); watch(P); }   // To check, in place: the page does not jump
   function body(P) { var s = w(P), e = $('qrv-body'); if (e && s.view === 'rev' && !(e.contains(document.activeElement) && document.activeElement.tagName === 'SELECT')) e.innerHTML = revHtml(P); sortTables(P); }
   function band(P) { var e = $('qrv-band'); if (e && H.shown(P)) e.innerHTML = bandIn(P); }
   function bandIn(P) {
@@ -757,7 +760,7 @@
       getSrc: function (i) { return docOf(P, r).then(function (x) { return render(x.doc, i, PIC_ZOOM); }).then(function (im) { return 'data:image/jpeg;base64,' + im.b64; }); } }); }, function (e) { H.note('The page could not be opened: ' + esc(msg(e)) + '.', true); });
   }
   function answer(P, a, v) {                                                              // a click on To check
-    var s = w(P), S = sums(P), T = todo(P, S), J = function () { s.joins = copy(joinsOf(P)); s.kinds = copy(kindsOf(P)); }, j0 = (P.profile && P.profile.adJoins) || {}, k0 = (P.profile && P.profile.adKinds) || {}; s.apart = s.apart || {}; s.fix = s.fix || {};
+    var s = w(P); if (s.moved && s.moved[v]) v = s.moved[v]; var S = sums(P), T = todo(P, S), J = function () { s.joins = copy(joinsOf(P)); s.kinds = copy(kindsOf(P)); }, j0 = (P.profile && P.profile.adJoins) || {}, k0 = (P.profile && P.profile.adKinds) || {}; s.apart = s.apart || {}; s.fix = s.fix || {};
     var put = function (k) { if (j0[k]) s.joins[k] = j0[k]; else delete s.joins[k]; if (k0['join:' + k]) s.kinds['join:' + k] = k0['join:' + k]; else delete s.kinds['join:' + k]; };
     if (a === 'seg') s.seg = v; else if (a === 'settled') s.settled = !s.settled; else if (a === 'rename0') rename(P, v, (s.was || {})[v]); else if (a === 'open') { s.open = s.open || {}; s.open[v] = 1; }
     else if (a === 'fix' || a === 'unfix') { var G = T.sizes.concat(T.group).filter(function (x) { return x.id === v; })[0]; if (!G) return; if (a === 'unfix') delete s.fix[v]; else s.fix[v] = fixOf(G, G.z); }
@@ -772,9 +775,12 @@
 
   // ── clicks and typing ────────────────────────────────────
   function here() { var P = $('qrv') && H.current && H.current(); return P || null; }
+  var held = false, later = null;                                                         // a name typed, then a button pressed: draw after the press, not under it
+  document.addEventListener('pointerdown', function () { held = true; }, true);
+  ['pointerup', 'pointercancel'].forEach(function (n) { document.addEventListener(n, function () { held = false; setTimeout(function () { var P = later; later = null; if (P && H.shown(P) && w(P).view === 'check') again(P); }, 0); }, true); });
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-qrv]'), P = b && here(); if (!P || b.disabled) return; e.stopPropagation(); var a = b.getAttribute('data-qrv'), v = b.getAttribute('data-v'), s = w(P);
-    if (a === 'view') { s.view = v; H.paint(); } else if (a === 'zoom') zoom(P, v); else if (/^(seg|settled|open|rename0|fix|unfix|pair|two|unpair|apart|back|sure|unsure)$/.test(a)) { if (!s.saving) answer(P, a, v); } else if (a === 'card') cardFrom(P); else if (a === 'month') { s.month = s.month === v ? '' : v; body(P); } else if (a === 'sort') { var c0 = v.split('|'), o0 = (s.sort = s.sort || {})[c0[0]]; s.sort[c0[0]] = o0 && o0.i === +c0[1] ? { i: o0.i, dir: -o0.dir } : { i: +c0[1], dir: 0 }; sortTables(P); }
+    if (a === 'view') { try { s.view = v; H.paint(); } catch (x) { H.note('This view could not open: ' + esc(msg(x)) + '. Please tell the builder.', true); } } else if (a === 'zoom') zoom(P, v); else if (/^(seg|settled|open|rename0|fix|unfix|pair|two|unpair|apart|back|sure|unsure)$/.test(a)) { if (s.saving) H.note('Still saving. Your press was not taken: press it again when it says Saved.', true); else try { answer(P, a, v); } catch (x) { H.note('That press failed: ' + esc(msg(x)) + '. Please tell the builder.', true); } } else if (a === 'card') cardFrom(P); else if (a === 'month') { s.month = s.month === v ? '' : v; body(P); } else if (a === 'sort') { var c0 = v.split('|'), o0 = (s.sort = s.sort || {})[c0[0]]; s.sort[c0[0]] = o0 && o0.i === +c0[1] ? { i: o0.i, dir: -o0.dir } : { i: +c0[1], dir: 0 }; sortTables(P); }
     else if (a === 'read') start(P, readJobs(P, missing(P, v))); else if (a === 'all' && !s.sure) { s.sure = true; body(P); } else if (a === 'all') { s.sure = false; start(P, readJobs(P, months(P).reduce(function (l, m) { return l.concat(missing(P, m)); }, []))); } else if (a === 'size') start(P, sizeJobs(P, toSize(P))); else if (a === 'again') start(P, sizeJobs(P, noSize(P).reads)); else if (a === 'names') matchNames(P); else if (a === 'csv') csv(P, v);
     else if (a === 'stop') { if (s.run) { s.run.stop = true; band(P); } } else if (a === 'cancel') { s.card = s.joins = s.kinds = undefined; s.fix = {}; s.apart = {}; s.was = {}; s.img = ''; H.paint(); } else if (a === 'save') save(P);
   }, true);
@@ -786,7 +792,7 @@
   document.addEventListener('change', function (e) {
     var t = e.target, f = t.getAttribute && t.getAttribute('data-qrv-in'), P = f && here(); if (!P) return; e.stopPropagation(); var s = w(P), v = t.getAttribute('data-v');
     if (f === 'fix') { var G = todo(P, sums(P)); G = G.sizes.concat(G.group).filter(function (x) { return x.id === v; })[0]; if (!G || s.saving) return; s.fix = s.fix || {}; if (t.value) s.fix[v] = fixOf(G, t.value); else delete s.fix[v]; t.blur(); again(P); }
-    else if (f === 'name') { if (s.saving || s.matching) return; if (t.value.trim()) rename(P, v, t.value); t.blur(); again(P); }
+    else if (f === 'name') { if (s.saving || s.matching) return; if (t.value.trim()) rename(P, v, t.value); if (held) later = P; else { t.blur(); again(P); } }
     else if (f === 'join') { if (!t.value) return; s.joins = copy(joinsOf(P)); s.joins[v] = t.value; s.kinds = copy(kindsOf(P)); s.kinds['join:' + v] = 'hand'; if (s.joins[t.value]) delete s.joins[t.value]; t.blur(); H.paint(); }
     else if (f === 'kind') { s.kinds = copy(kindsOf(P)); s.kinds[v] = t.value; t.blur(); H.paint(); }
     else if (f === 'fromId' || f === 'fromPage') { s[f] = t.value; t.classList.toggle('set', !!t.value); }
