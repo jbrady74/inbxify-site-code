@@ -1,7 +1,10 @@
-// quill-print-revenue-v1.0.17.js
+// quill-print-revenue-v1.0.18.js
 // ============================================================
 // INBXIFY — Quill · PRINT REVENUE: what a prospect's print ads are worth at its own rate card
 //
+// v1.0.18 (27 Dec 2026): NO QUESTION ABOUT AN AD WITH NO NAME AND NO SIZE. Jeff, 27 Dec, shown a whole page and asked for one size: "How do I
+//   adjudicate this?" The reader had listed a piece with no advertiser and no box could be found for it, so there was no ad to point at. Such a
+//   piece is not counted and not asked about (isBlank). The month's download still lists it, noted "No name and no box: not counted".
 // v1.0.17 (27 Dec 2026): THE CLOSEST SIZE IS USED WITHOUT ASKING. Jeff, 27 Dec, seeing Marano and Lantern Hill again for a second month: "if you're
 //   within a couple of units, the closest unit, I'm just gonna say yes all the time"; "this is just estimation". He had changed none of the
 //   sizes asked in May and October. To check no longer asks about an ad that is near a card size, or that differs from the advertiser's usual size.
@@ -421,7 +424,8 @@
     var s = w(P), have = {}; (H.readsOf(P) || []).forEach(function (r) { [r.month].concat(r.covers || []).forEach(function (x) { have[r.titleId + x] = 1; }); });
     return P.titles.filter(function (T) { return s.found && s.found[T.id] && s.found[T.id][m] && !have[T.id + m]; }).map(function (T) { return { T: T, month: m, url: s.found[T.id][m] }; });
   }
-  function noSize(P) { var c = saved(P), ms = months(P), n = 0, l = !c ? [] : (H.readsOf(P) || []).filter(function (r) { var k = ms.indexOf(r.month) < 0 || !r.pdf ? 0 : ((r.counts || {}).adRows || []).filter(function (x) { return x.q === 2 && !onCard(c, x.z); }).length; n += k; return k; }); return { n: n, reads: l }; }
+  function isBlank(P, c, x) { return !!c && !!x.q && x.b !== 9 && !onCard(c, x.z) && !keyOf(P, x.a); }   // nothing on the page to point at: no advertiser, no box
+  function noSize(P) { var c = saved(P), ms = months(P), n = 0, l = !c ? [] : (H.readsOf(P) || []).filter(function (r) { var k = ms.indexOf(r.month) < 0 || !r.pdf ? 0 : ((r.counts || {}).adRows || []).filter(function (x) { return x.q === 2 && !onCard(c, x.z) && !isBlank(P, c, x); }).length; n += k; return k; }); return { n: n, reads: l }; }
   function toSize(P) { var ms = months(P); return (H.readsOf(P) || []).filter(function (r) { return ms.indexOf(r.month) >= 0 && r.pdf && unsized(P, r); }); }
   function name(P, r) { var T = P.titles.filter(function (x) { return x.id === r.titleId; })[0]; return (T ? T.name : '?') + ' ' + (r.label || H.month(r.month)); }
   function start(P, jobs) {
@@ -470,6 +474,7 @@
       R.forEach(function (r) {
         var rows = (r.counts || {}).adRows, seen = {}, ads = []; if (!rows) { var a = (r.counts || {}).ads || {}, t = Object.keys(a).reduce(function (n, k) { return n + (+a[k] || 0); }, 0); M.ads += t; M.unsized += t; M.untried += t; return; }
         rows.forEach(function (x, i) {
+          if (isBlank(P, card, x)) { M.rows.push({ r: r, i: i, a: x.a, p: x.p, z: '', q: x.q, adv: '', k: '', kd: 'biz', blank: 1 }); return; }
           M.ads++; if (!fresh(card, x.b) && x.q !== 2) M.untried++; var k = keyOf(P, x.a), adv = k ? root(k) : 'no name ' + r.id + i, kd = kindOf(adv, x), row = { r: r, i: i, a: x.a, p: x.p, z: x.z, q: x.q, h: x.b === 9, adv: adv, k: k, kd: kd }; M.rows.push(row);
           if (card && x.q && k && !onCard(card, x.z)) { var uz = usualOf(adv, r, x.p); if (uz) { row.z = uz; row.u = 1; ads.push(row); return; } }
           if (!card || !onCard(card, x.z)) { row.z = ''; M.unsized++; if (kd !== 'own') M.none.push(row); return; }
@@ -559,7 +564,7 @@
   }
   function csv(P, m) {                                                                    // one month, every ad, as a file
     var card = saved(P), S = sums(P), M = S.months.filter(function (x) { return x.m === m; })[0]; if (!M) return; var q = function (v) { return '"' + String(v == null ? '' : v).replace(/"/g, '""').replace(/^([=+\-@])/, "'$1") + '"'; }, ti = {}; P.titles.forEach(function (T) { ti[T.id] = T.name; });
-    var L = [['Print title', 'Page', 'Name read', 'Counts under', 'Counts as', 'Size', 'Note']].concat(M.rows.map(function (x) { return [ti[x.r.titleId], x.p, x.a, x.k ? S.said(x.adv) : '', KINDS[x.kd], x.z ? sizeWord(card, x.z) : 'No size', [x.u ? 'Its usual size, not measured' : x.q ? 'Closest size' : '', M.odd.some(function (o) { return o.x === x; }) ? 'not its usual size' : ''].filter(Boolean).join(', ')]; }));
+    var L = [['Print title', 'Page', 'Name read', 'Counts under', 'Counts as', 'Size', 'Note']].concat(M.rows.map(function (x) { return [ti[x.r.titleId], x.p, x.a, x.k ? S.said(x.adv) : '', KINDS[x.kd], x.z ? sizeWord(card, x.z) : 'No size', [x.blank ? 'No name and no box: not counted' : x.u ? 'Its usual size, not measured' : x.q ? 'Closest size' : '', M.odd.some(function (o) { return o.x === x; }) ? 'not its usual size' : ''].filter(Boolean).join(', ')]; }));
     L = L.concat([[], ['Advertiser', 'Counts as', 'Size', 'Titles', 'On a named page', 'Low', 'High']], M.lines.map(function (b) { return [b.name, KINDS[b.kind], sizeWord(card, b.z), b.titles.length, Object.keys(b.spots).reduce(function (n, k) { return n + b.spots[k]; }, 0) || '', b.kind === 'group' ? '' : Math.round(b.low), Math.round(b.price)]; }));
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + L.map(function (r) { return r.map(q).join(','); }).join('\r\n')], { type: 'text/csv' })); a.download = (P.name + ' print revenue ' + m).replace(/[^\w .-]+/g, '') + '.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
   }
@@ -689,7 +694,7 @@
     });
     o.names.sort(function (a, b) { return a.was - b.was || b.odd - a.odd || (S.said(a.root).toLowerCase() < S.said(b.root).toLowerCase() ? -1 : 1); });
     Object.keys(k0).concat(Object.keys(kn)).forEach(function (m, i, all) { if (!/^maybe:/.test(m) || all.indexOf(m) !== i) return; var k = m.slice(6), r = kn[m] || k0[m]; if (!S.at[k] || !S.at[r] || (jn[k] && !kn['join:' + k])) return; o.pairs.push({ a: r, b: k, ok: !kn[m] }); });
-    var by = {}; S.months.forEach(function (M) { M.rows.forEach(function (x) { if (x.h || x.kd === 'own' || x.z || !x.q) return; var id = x.adv + '|none', G = by[id] = by[id] || { id: id, adv: x.adv, z: '', kd: x.kd, rows: [], k: x.k, name: x.k ? S.said(x.adv) : 'No name read' }; G.rows.push(x); }); });   // only what has no size at all
+    var by = {}; S.months.forEach(function (M) { M.rows.forEach(function (x) { if (x.h || x.kd === 'own' || x.z || !x.q || x.blank) return; var id = x.adv + '|none', G = by[id] = by[id] || { id: id, adv: x.adv, z: '', kd: x.kd, rows: [], k: x.k, name: x.k ? S.said(x.adv) : 'No name read' }; G.rows.push(x); }); });   // only what has no size at all
     Object.keys(by).forEach(function (id) { (by[id].kd === 'group' ? o.group : o.sizes).push(by[id]); });
     var fx = s.fix || {}, left = function (l) { return l.filter(function (x) { return !(x.id ? fx[x.id] : x.ok); }).length; }, many = function (a, b) { return b.rows.length - a.rows.length || (a.name < b.name ? -1 : 1); }; o.sizes.sort(many); o.group.sort(many);
     o.nNames = left(o.names) + left(o.pairs); o.nSizes = left(o.sizes); o.nGroup = left(o.group); o.biz = o.nNames + o.nSizes; return o;
