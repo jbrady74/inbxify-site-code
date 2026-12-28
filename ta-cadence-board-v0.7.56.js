@@ -1,4 +1,8 @@
-/* ta-cadence-board-v0.7.55.js
+/* ta-cadence-board-v0.7.56.js
+   ── v0.7.56 (28 Dec 2026) — THE SAVE RAIL NO LONGER BORROWS THE COLUMN RAIL'S CLASS ──
+   Jeff (28 Dec, screenshot "fucked bottom menu"): the save rail stood 97px tall, laid out as a column, and turned pale
+   on hover, over the last rows. Its extra class ixcb-rail is the board's column-header rail (flex column, 14px padding,
+   gold-glow hover). It is now ixcb-saverail, which no rule styles, so ix-save-rail v1.0.3 alone draws it (68px, gold).
    ── v0.7.55 (11 Dec 2026, Ad Maker Build S14c · save rail rollout) — THE ALLOCATOR'S SAVE BAR IS THE ONE SAVE RAIL ──
    Jeff: the save bar "must be fixed to the bottom, period. always … fix them everywhere". slateSaveBar() now draws
    ix-save-rail v1.0.3's bar (gold, full width, fixed to the bottom of the window): "N changes pending" left; Cancel all
@@ -5568,7 +5572,7 @@
     var n = slateDirtyCount();
     if (!n) return '';
     var wired = allocWired();   /* v0.7.36 */
-    return '<div class="ix-save-rail ix-own ixcb-rail" data-ixsr="ixcb" role="region" aria-label="Unsaved changes"><div class="ix-sr-row">' +   /* v0.7.55: the one save rail */
+    return '<div class="ix-save-rail ix-own ixcb-saverail" data-ixsr="ixcb" role="region" aria-label="Unsaved changes"><div class="ix-sr-row">' +   /* v0.7.55: the one save rail */
              '<div class="ix-sr-note"><b class="ixcb-savebar-t">' + n + ' change' + (n === 1 ? '' : 's') + ' pending</b></div><div class="ix-sr-acts">' +
              '<button type="button" class="ix-sr-btn ix-sr-btn--ghost" data-ixcb="slate-cancel">Cancel all changes</button>' +
              '<button type="button" class="ix-sr-btn ix-sr-btn--save" data-ixcb="slate-save"' +
