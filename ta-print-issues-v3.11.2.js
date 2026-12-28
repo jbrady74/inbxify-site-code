@@ -1,4 +1,4 @@
-/* ta-print-issues-v3.11.1.js
+/* ta-print-issues-v3.11.2.js
    ════════════════════════════════════════════════════════════════
    INBXIFY T-A — PRINT ISSUES (the list; was "Print Issue Allocator")
    Companions: ta-print-issues-v3.2.0.css (unchanged)
@@ -6,6 +6,13 @@
                                            drafts strip; unchanged)
                ta-print-review-v1.5.4.js  (Print Issue · Intake Review)
                ta-cadence-board-v0.7.36.js (Print Issue · Allocator)
+
+   ── v3.11.2 (28 Dec 2026) — MADE PLANS ARE SHOWN, NOT JUMPED OVER ──
+   Found on the WLN January import (28 Dec): WLN-127A/127B existed but were not sent, so the window started at 128 and
+   Jeff's dates landed on 128A/128B (doubling 3 and 10 Jan) and on a 129 nobody wanted. Now the first issue suggested
+   is the one after the newest SENT plan, even when it already has plans; its made editions show "already made · kept
+   as is" and are not made again. Whether a plan exists is also checked against every plan the Data Worker lists for
+   the title, not only those printed on the page. ix-content v1.7.9 also refuses a second plan on one date and edition.
 
    ── v3.11.1 (11 Dec 2026) — THE PRINT ISSUE IS TYPED, NOT PICKED ──
    Jeff, 11 Dec: "We need to get rid of this rigid drop-down of available print issues. I need January 2027 and it's

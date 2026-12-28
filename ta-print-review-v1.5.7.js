@@ -1,4 +1,16 @@
-/* ta-print-review-v1.5.6.js
+/* ta-print-review-v1.5.7.js
+   ── v1.5.7 · A TYPE YOU AGREE WITH IS CONFIRMED; THE SEND BUTTON STAYS ON SCREEN (Jeff, 28 Dec) ──
+   Jeff, on Wyckoff Living January 2027: clicking Print ad on a card the reader already called a print ad showed
+   nothing, so agreeing with the reader could not be told from not looking. Ruled: show a small confirmed tick and
+   clear the card's look flag.
+     · Clicking a card's type, the one it already has or another, marks the card confirmed: its look flag goes, a
+       "✓ Confirmed" tag shows, and the card no longer counts in "flagged for a look" or Next page that needs a look.
+       Clicking the same type again takes the confirmation back off. A changed type still gets the gold border.
+       Confirmed is kept in the draft (rows[].confirmed). It is the operator's read only; nothing is sent for it.
+     · The List view shows "confirmed" instead of the flag.
+     · THE SEND BAR: the counts wrap onto two lines and the button never shrinks, and the bar is never wider than the
+       window, so "Send N items to the Allocator" stays on screen.
+   HARDCODING: HC-P-TPR157-1 the words "Confirmed" / "confirmed".
    ════════════════════════════════════════════════════════════════
    INBXIFY T-A — PRINT ISSUE INTAKE REVIEW (its own surface)
    Companions: ta-print-review-v1.3.6.css   (this surface's layout; unchanged)
@@ -428,7 +440,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.5.6';
+  var VERSION = '1.5.7';
   var TAG = '[print-review v' + VERSION + ']';
 
   var PDFJS_DEFAULT = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
@@ -622,6 +634,7 @@
       orig: orig, cur: cur,
       images: Number(it.images != null ? it.images : it.imageCount) || 0,
       conf: it.conf || it.confidence || 'high', note: it.note || '',
+      confirmed: it.confirmed === true,   /* v1.5.7 */
       event: it.event || 'none', listings: it.listings || 'none',
       adSize: it.adSize || '', slug: it.slug || '',
       itemCount: Number(it.itemCount) || 0,
@@ -716,7 +729,7 @@
   }
 
   function lookRow(r) {
-    if (r.excluded) return false;
+    if (r.excluded || r.confirmed) return false;   /* v1.5.7: a confirmed card needs no look */
     if (r.conf && r.conf !== 'high') return true;
     return !!(r.found && r.found.items.some(function (x) { return x.check; }));
   }
@@ -1206,7 +1219,7 @@
     if (!c || !R.root || !R.active) return;
     var r = R.root.getBoundingClientRect();
     c.style.setProperty('left', Math.round(r.left) + 'px', 'important');
-    c.style.setProperty('width', Math.round(r.width) + 'px', 'important');
+    c.style.setProperty('width', Math.max(320, Math.round(Math.min(r.width, window.innerWidth - Math.max(0, r.left)))) + 'px', 'important');   /* v1.5.7: never wider than the window */
   }
   function removeCommit() {
     var c = document.getElementById('tpr-commit');
@@ -1266,11 +1279,19 @@
       '<span class="tpr-head-cta-sub">' +
         (pend.length ? esc(pend.join(' \u00b7 ')) + ' follow in a later build step' : 'individual events and listings follow in a later build step') +
       '</span>' +
-      '<span class="tpr-commit-sp"></span>' +
+      '<span class="tpr-commit-sp" style="flex:0 0 8px !important"></span>' +
       (wn || !sn
         ? '<button type="button" class="ix-btn ix-btn--primary ix-btn--gold" data-tr-create' + (wn ? '' : ' disabled') + '>' +
             'Send ' + wn + more + ' item' + (wn === 1 ? '' : 's') + ' to the Allocator</button>'
         : '<button type="button" class="ix-btn ix-btn--primary ix-btn--gold" data-tr-finishall>Finish</button>');
+    /* v1.5.7 — the counts wrap; the button keeps its size */
+    Array.prototype.forEach.call(c.querySelectorAll('.tpr-cta-line, .tpr-head-cta-sub'), function (n) {
+      n.style.setProperty('white-space', 'normal', 'important'); n.style.setProperty('min-width', '0', 'important');
+      n.style.setProperty('flex', '1 1 auto', 'important');
+    });
+    Array.prototype.forEach.call(c.querySelectorAll('.ix-btn'), function (b) {
+      b.style.setProperty('flex', '0 0 auto', 'important'); b.style.setProperty('white-space', 'nowrap', 'important');
+    });
     placeCommit();
   }
 
@@ -1605,7 +1626,9 @@
     var r = e.r, ad = isAdRow(r);
     var isCont = e.pg[0] !== R.page;
     var note = structNote(e);
-    var flag = (!r.excluded && r.conf && r.conf !== 'high')
+    var flag = (!r.excluded && r.confirmed)   /* v1.5.7 */
+      ? '<span class="tpr-flag" style="background:var(--ix-teal-soft, rgba(26,58,58,.10)) !important;color:var(--ix-teal, #1A3A3A) !important" title="You confirmed this card\u2019s type. Click the type again to take it back.">\u2713 Confirmed</span>'
+      : (!r.excluded && r.conf && r.conf !== 'high')
       ? '<span class="tpr-flag" title="' + esc(r.note || 'Judgement call') + '">' + esc(r.conf) + '</span>' : '';
     /* v1.5.1 — a sent row says so; edits here are not re-sent */
     if (R.sent && R.sent[r.id]) {
@@ -1700,6 +1723,7 @@
     var sel = !!R.sel[r.id];
     var flag = '';
     if (r.excluded) flag = 'excluded';
+    else if (r.confirmed) flag = 'confirmed';   /* v1.5.7 */
     else if (r.conf && r.conf !== 'high') flag = r.conf;
     else if (r.found && r.found.items.some(function (x) { return x.check; })) flag = 'check';
     var items = r.found ? r.found.items : [];
@@ -2035,6 +2059,8 @@
     if (t.hasAttribute('data-tr-type')) {
       var ta = t.getAttribute('data-tr-type').split(':');
       var tr = rowById(ta[0]); if (!tr) return;
+      /* v1.5.7 — any pick confirms the card; the same pick again takes it back */
+      if (tr.cur.type === ta[1]) tr.confirmed = !tr.confirmed; else tr.confirmed = true;
       tr.cur.type = ta[1];
       markDirty(); rCards(); rList(); refreshCounts();
       return;
