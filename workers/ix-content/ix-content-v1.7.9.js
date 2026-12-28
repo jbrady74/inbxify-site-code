@@ -1,3 +1,15 @@
+// ix-content-v1.7.9.js
+//
+// v1.7.9 (28 Dec 2026, Month Plan S3 · found on the WLN January import) — NO TWO PLANS ON ONE DATE AND EDITION.
+//   Found by Jeff (28 Dec): WLN-127A/127B (3 and 10 Jan) were made, then WLN-128A/128B were made on the same two
+//   dates. Ruled (Jeff, voice): "we can't have things like this just errantly create shit."
+//   · POST /nl-blocks/hydrate and /nl-blocks/clone now refuse (409, nothing made) a plan whose title already has a plan,
+//     not archived, with the same publication date AND the same edition letter. Every way of making a plan goes
+//     through here (Pub Plans + Add PubPlan, Month Plan Make, Print Issues Read the PDF), so this covers all of them.
+//     The answer names the plan that holds the date: { ok:false, error, sameDate:{ id, name } }.
+//     Read from the D1 copy of PUBLICATION PLANS (copy_items), which hydrate itself keeps current.
+//   HARDCODING: none new (field slugs come from hydrateCfg planFields).
+//
 // ix-content-v1.7.8.js
 //
 // v1.7.8 (15 Dec 2026, From the Archives S2 · Build, step 4) — THE TWO WRITES THE ARCHIVES SHELF NEEDS. Scoping v0.2 R15,
@@ -516,7 +528,7 @@
 //   (HOME_TABLES, code: a table name is how code reaches D1); HC-P-CH3-2 batch size cap 50 ops (BATCH_MAX);
 //   HC-P-CH3-3 burst 429 wait cap 20 s (DEFAULTS.burst). Field slugs and create defaults live in KV, not code.
 
-const VERSION = '1.7.8';
+const VERSION = '1.7.9';
 const WF = 'https://api.webflow.com/v2';                         // HC-P-CH1-8
 const PAGE = 100;                                                // HC-P-CH1-8 · Webflow lists at most 100 a request
 const KV_KEYS = {                                                // HC-P-CH1-7
@@ -2688,6 +2700,18 @@ async function addOrClone(db, env, cfg, pacer, sch, y, taId, body, by, mode, hx)
   const dupItems = (dup.data && dup.data.items) || [];
   const exists = dupItems.find(it => String((it.fieldData || {}).name || '').trim().toLowerCase() === issueName.toLowerCase());
   if (exists) return { status: 409, body: { ok: false, error: 'A plan with this name already exists. Nothing was created.', name: issueName, existingId: exists.id } };
+
+  // v1.7.9 · No second plan on the same title, date and edition letter (Jeff, 28 Dec).
+  {
+    const pfx = y.planFields;
+    const same = await db.prepare('SELECT item_id,name,field_data FROM copy_items WHERE collection_id=? AND title_admin_id=? AND (is_archived IS NULL OR is_archived=0)').bind(planCid, taId).all();
+    const L = editionLetter.toUpperCase();
+    const twin = (same.results || []).find(r => {
+      let fd = {}; try { fd = JSON.parse(r.field_data || '{}'); } catch (_) {}
+      return dayOf(fd[pfx.publicationDate]) === day && String(fd[pfx.editionLetter] || '').trim().toUpperCase() === L;
+    });
+    if (twin) return { status: 409, body: { ok: false, error: (twin.name || twin.item_id) + ' already has ' + day + (L ? ' for edition ' + L : '') + '. Nothing was created. Change that plan\'s date, or pick another date.', name: issueName, sameDate: { id: twin.item_id, name: twin.name || '' } } };
+  }
 
   const planSch = await collectionSchema(pacer, planCid), nlSch = await collectionSchema(pacer, nlCid);
   const pf = y.planFields, nf = y.nlFields;
