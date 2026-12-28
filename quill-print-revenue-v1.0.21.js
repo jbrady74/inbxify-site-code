@@ -1,7 +1,10 @@
-// quill-print-revenue-v1.0.20.js
+// quill-print-revenue-v1.0.21.js
 // ============================================================
 // INBXIFY — Quill · PRINT REVENUE: what a prospect's print ads are worth at its own rate card
 //
+// v1.0.21 (27 Dec 2026): BUSINESSES BY TYPE, a second chart under Ads by type. Jeff, 27 Dec: "add a second histogram underneath that shows unique
+//   businesses buying each". Each business is counted once in a column however many ads it ran, over every month read or the one month chosen
+//   (one list sets both charts). The Advertisers heading says how many businesses and community groups there are in all.
 // v1.0.20 (27 Dec 2026): ADS BY TYPE. Jeff, 27 Dec: "put a histogram of each ad type on the Print Revenue tab". One column for each size and
 //   special place on the publisher's own rate card, in the card's order, businesses and community groups stacked. An average month (complete
 //   months only), or any one month. The publisher's own ads and ads with no size are not in it. CSS v1.0.8.
@@ -128,7 +131,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.20', H = {}, W = {};                                                  // W: publisher id -> what this tab is doing
+  var VERSION = '1.0.21', H = {}, W = {};                                                  // W: publisher id -> what this tab is doing
   var NEAR = 0.12, TIE = 0.04, PAGE_EDGE = 1.07, WIDE = 0.7;                              // HC-P-PV-1, -2, -3
   var HUB_RE = /publication|issue|archive|edition|magazine|newspaper|read.?online/i, HUB_PAGES = 20;   // HC-P-PV-4 (plus one page a title)
   var CO_RE = /\b(inc|llc|llp|ltd|corp|co|company|pc|pa|the|and)\b/g;                     // HC-P-PV-6
@@ -638,7 +641,7 @@
     else if (!s.finding) h += '<div class="qpr-povs">No issues yet, and none were found on the website. Add one on the Content tab.</div>';
     if (card && S.advs.length) {
       var kj = kindsOf(P), ks0 = (P.profile && P.profile.adKinds) || {}, j = joinsOf(P), sv = (P.profile && P.profile.adJoins) || {}, l = S.advs;
-      h += '<div class="qrv-h"><h3>Advertisers</h3><span>The same business under two names misses its discount. Click a name to see its ads. Choose the name it belongs to in the last column. It changes nothing until you Save.</span></div>' +
+      var nb = l.filter(function (a) { return a.kind === 'biz' && !a.unnamed; }).length, ng = l.filter(function (a) { return a.kind === 'group' && !a.unnamed; }).length; h += '<div class="qrv-h"><h3>Advertisers</h3><span><b>' + n0(nb) + (nb === 1 ? ' business' : ' businesses') + ' and ' + plural(ng, 'community group') + '</b> in ' + plural(S.months.filter(function (M) { return M.ads; }).length, 'month') + '. The same business under two names misses its discount. Click a name to see its ads. Choose the name it belongs to in the last column. It changes nothing until you Save.</span></div>' +
         table('advs', th('Advertiser') + th('Months', 1) + th('Most titles', 1) + th('Sizes') + th('Total', 1) + th('Counts as') + th('Same business as'), l.map(function (a) {
           var on = s.adv === a.key; return '<tr' + (on ? ' class="ixtb-open"' : '') + '>' + td('<button type="button" class="qrv-adv" data-qrv="adv" data-v="' + esc(a.key) + '" aria-expanded="' + on + '" title="' + (on ? 'Close' : 'See its ads') + '"><b>' + esc(a.name) + '</b></button>') + td(Object.keys(a.months).length, 1) + td(a.most, 1) + td(esc(card.sizes.concat(card.premium || []).filter(function (x) { return a.z[x.k]; }).map(function (x) { return sizeWord(card, x.k); }).join(', ')), 0, Math.max.apply(null, [-1].concat(Object.keys(a.z).map(function (k) { return sizeRank(card, k); })))) + td(a.kind === 'own' ? '—' : '<b>' + usd(a.total) + '</b>', 1) + td(a.unnamed ? esc(KINDS[a.kind]) : '<select class="qpr-sel kd' + (kj[a.key] !== ks0[a.key] ? ' set' : '') + '" data-qrv-in="kind" data-v="' + esc(a.key) + '" aria-label="' + esc(a.name) + ' counts as">' + Object.keys(KINDS).map(function (k) { return '<option value="' + k + '"' + (k === a.kind ? ' selected' : '') + '>' + KINDS[k] + '</option>'; }).join('') + '</select>') +
             td(a.unnamed ? '' : '<select class="qpr-sel" data-qrv-in="join" data-v="' + esc(a.key) + '" aria-label="' + esc(a.name) + ' is the same business as"><option value="">—</option>' + '</select>') + '</tr>' + (on ? '<tr class="qrv-det"><td colspan="7">' + advAds(P, S, a, card) + '</td></tr>' : '');
@@ -646,15 +649,20 @@
     }
     return h;
   }
-  function histHtml(P, S, card) {                                                         // how many ads of each type, from the rate card's own list
-    var s = w(P), one = S.months.filter(function (M) { return M.m === s.hist; })[0], L = one ? [one] : S.whole.length ? S.whole : S.months.filter(function (M) { return M.ads; }); if (!L.length) return '';
-    var n = {}, sum = 0; L.forEach(function (M) { M.rows.forEach(function (x) { if (x.blank || x.kd === 'own' || !x.z || !onCard(card, x.z)) return; var o = n[x.z] = n[x.z] || { biz: 0, group: 0 }; o[x.kd === 'group' ? 'group' : 'biz'] += 1 / L.length; sum += 1 / L.length; }); });
+  function histHtml(P, S, card) { return histOne(P, S, card, false) + histOne(P, S, card, true); }
+  function histOne(P, S, card, who) {                                                         // how many ads of each type, from the rate card's own list
+    var s = w(P), any = S.months.filter(function (M) { return M.ads; }), one = any.filter(function (M) { return M.m === s.hist; })[0], L = one ? [one] : !who && S.whole.length ? S.whole : any; if (!L.length) return '';
+    var n = {}, sum = 0, seen = {}, tot = { biz: 0, group: 0 }, add = who ? 1 : 1 / L.length; L.forEach(function (M) { M.rows.forEach(function (x) {
+      if (x.blank || x.kd === 'own' || !x.z || !onCard(card, x.z)) return; var g = x.kd === 'group' ? 'group' : 'biz';
+      if (who) { if (!x.k || g === 'group') return; if (!seen[x.adv]) { seen[x.adv] = 1; tot[g]++; sum++; } if (seen[x.adv + '|' + x.z]) return; seen[x.adv + '|' + x.z] = 1; } else sum += add;
+      var o = n[x.z] = n[x.z] || { biz: 0, group: 0 }; o[g] += add; }); });
     var say = function (v) { return v > 0 && v < 9.95 && v % 1 ? v.toFixed(1) : n0(v); }, cols = card.sizes.concat(card.premium || []).map(function (c) { var o = n[c.k] || { biz: 0, group: 0 }; return { k: c.k, w: sizeWord(card, c.k), biz: o.biz, group: o.group, all: o.biz + o.group }; }), top = Math.max.apply(null, cols.map(function (c) { return c.all; })) || 1;
-    return '<div class="qrv-h"><h3>Ads by type</h3><span>' + (one || L.length === 1 ? n0(sum) + ' ads in ' + esc(H.month(L[0].m)) : 'About ' + n0(sum) + ' ads in an average month, from ' + plural(L.length, 'month')) + '. ' + esc(P.name) + '’s own ads are not counted.</span>' +
-      '<select class="qpr-sel" data-qrv-in="hist" aria-label="Month shown">' + '<option value="">Average month</option>' + S.months.filter(function (M) { return M.ads; }).map(function (M) { return '<option value="' + M.m + '"' + (M.m === s.hist ? ' selected' : '') + '>' + esc(H.month(M.m)) + '</option>'; }).join('') + '</select></div>' +
-      '<div class="qrv-hist"><div class="qrv-hkey"><span class="biz">Businesses</span><span class="group">Community groups</span></div><div class="qrv-hcols">' + cols.map(function (c) {
-        var pct = sum ? Math.round(c.all / sum * 100) : 0; return '<div class="qrv-hcol" tabindex="0" aria-label="' + esc(c.w + ': ' + say(c.all) + ' ads. Businesses ' + say(c.biz) + ', community groups ' + say(c.group) + '. ' + pct + '% of ads') + '"><div class="qrv-hplot"><div class="qrv-hbar" style="height:' + (c.all / top * 100).toFixed(2) + '%"><b>' + say(c.all) + '</b>' + (c.all ? '<div class="qrv-hseg">' + [['group', c.group], ['biz', c.biz]].map(function (g) { return g[1] ? '<i class="' + g[0] + '" style="flex:' + g[1].toFixed(3) + '"></i>' : ''; }).join('') + '</div>' : '') + '</div></div>' +
-          '<span class="qrv-hlab">' + esc(c.w) + '</span><div class="qrv-htip" role="tooltip"><b>' + esc(c.w) + '</b><span>Businesses</span><em>' + say(c.biz) + '</em><span>Community groups</span><em>' + say(c.group) + '</em><span>Share of all ads</span><em>' + pct + '%</em></div></div>';
+    var span = one || L.length === 1 ? 'in ' + esc(H.month(L[0].m)) : who ? 'in ' + plural(L.length, 'month') : 'in an average month, from ' + plural(L.length, 'month');
+    return '<div class="qrv-h"><h3>' + (who ? 'Businesses by type' : 'Ads by type') + '</h3><span>' + (who ? '<b>' + n0(tot.biz) + ' different ' + (tot.biz === 1 ? 'business' : 'businesses') + '</b> ' + span + '. Each counts once in a column. One that bought two types is in both. Community groups are not counted.' : (one || L.length === 1 ? '' : 'About ') + n0(sum) + ' ads ' + span + '. The same ad in five papers counts as five. ' + esc(P.name) + '’s own ads are not counted.') + '</span>' +
+      (who ? '' : '<select class="qpr-sel" data-qrv-in="hist" aria-label="Month shown in both charts"><option value="">All months</option>' + any.map(function (M) { return '<option value="' + M.m + '"' + (M.m === s.hist ? ' selected' : '') + '>' + esc(H.month(M.m)) + '</option>'; }).join('') + '</select>') + '</div>' +
+      '<div class="qrv-hist">' + (who ? '' : '<div class="qrv-hkey"><span class="biz">Businesses</span><span class="group">Community groups</span></div>') + '<div class="qrv-hcols">' + cols.map(function (c) {
+        var pct = sum ? Math.round(c.all / sum * 100) : 0; return '<div class="qrv-hcol" tabindex="0" aria-label="' + esc(c.w + ': ' + say(c.all) + (who ? ' businesses. ' : ' ads. Businesses ' + say(c.biz) + ', community groups ' + say(c.group) + '. ') + pct + '% of ' + (who ? 'businesses' : 'ads')) + '"><div class="qrv-hplot"><div class="qrv-hbar" style="height:' + (c.all / top * 100).toFixed(2) + '%"><b>' + say(c.all) + '</b>' + (c.all ? '<div class="qrv-hseg">' + [['group', c.group], ['biz', c.biz]].map(function (g) { return g[1] ? '<i class="' + g[0] + '" style="flex:' + g[1].toFixed(3) + '"></i>' : ''; }).join('') + '</div>' : '') + '</div></div>' +
+          '<span class="qrv-hlab">' + esc(c.w) + '</span><div class="qrv-htip" role="tooltip"><b>' + esc(c.w) + '</b><span>Businesses</span><em>' + say(c.biz) + '</em>' + (who ? '' : '<span>Community groups</span><em>' + say(c.group) + '</em>') + '<span>Share of all ' + (who ? 'businesses' : 'ads') + '</span><em>' + pct + '%</em></div></div>';
       }).join('') + '</div></div>';
   }
   function advAds(P, S, a, card) {                                                        // every ad counted under one advertiser, by month
