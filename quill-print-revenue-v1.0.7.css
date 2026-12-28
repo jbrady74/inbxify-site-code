@@ -1,4 +1,4 @@
-/* quill-print-revenue-v1.0.6.css
+/* quill-print-revenue-v1.0.7.css
    v1.0.0 (24 Dec 2026, 🪶 QUILL - Prospect Issue Review S1): pairs quill-print-revenue-v1.0.0.js. Tables are ix-table's markup with columns
    that fit their content. Every colour and font size is a ps-shell or ix token. */
 .qpr .qrv{color:var(--ps-ink);font:var(--ix-fs-body) var(--ps-sans);padding-bottom:84px}
@@ -97,3 +97,8 @@
 /* v1.0.6: over numbers the arrow sits before the label, so the header ends where the numbers end */
 .qpr .qrv-t .ixtb-num .ixtb-sort{display:inline-flex;flex-direction:row-reverse}
 .qpr .qrv-t .ixtb-num .ixtb-arrow{margin:0 4px 0 0;text-align:right}
+/* v1.0.7: an advertiser's name opens its ads */
+.qpr .qrv-t .qrv-adv{all:unset;cursor:pointer;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.qpr .qrv-t .qrv-adv:hover{text-decoration-thickness:2px}
+.qpr .qrv-t .qrv-adv:focus-visible{outline:2px solid var(--ps-ink);outline-offset:3px}
+.qpr .qrv-det .qrv-row{margin-bottom:18px}
