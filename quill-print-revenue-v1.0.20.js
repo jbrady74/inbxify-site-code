@@ -1,7 +1,10 @@
-// quill-print-revenue-v1.0.19.js
+// quill-print-revenue-v1.0.20.js
 // ============================================================
 // INBXIFY — Quill · PRINT REVENUE: what a prospect's print ads are worth at its own rate card
 //
+// v1.0.20 (27 Dec 2026): ADS BY TYPE. Jeff, 27 Dec: "put a histogram of each ad type on the Print Revenue tab". One column for each size and
+//   special place on the publisher's own rate card, in the card's order, businesses and community groups stacked. An average month (complete
+//   months only), or any one month. The publisher's own ads and ads with no size are not in it. CSS v1.0.8.
 // v1.0.19 (27 Dec 2026): AN ADVERTISER'S ADS OPEN UNDER ITS NAME. Jeff, 27 Dec: "on Advertiser list, one should be able to click on the name and see
 //   all Ads associated with it". The name opens a row below it: every ad counted under that advertiser, by month, newest first, PIC_MAX pictures
 //   a month until "Show all". Pictures load as they scroll into view, as on To check (HC-P-PV-15). Click one for its page. CSS v1.0.7.
@@ -125,7 +128,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.19', H = {}, W = {};                                                  // W: publisher id -> what this tab is doing
+  var VERSION = '1.0.20', H = {}, W = {};                                                  // W: publisher id -> what this tab is doing
   var NEAR = 0.12, TIE = 0.04, PAGE_EDGE = 1.07, WIDE = 0.7;                              // HC-P-PV-1, -2, -3
   var HUB_RE = /publication|issue|archive|edition|magazine|newspaper|read.?online/i, HUB_PAGES = 20;   // HC-P-PV-4 (plus one page a title)
   var CO_RE = /\b(inc|llc|llp|ltd|corp|co|company|pc|pa|the|and)\b/g;                     // HC-P-PV-6
@@ -621,6 +624,7 @@
     h += '<div id="qrv-band">' + bandIn(P) + '</div>';
     if (card) { var tc = todo(P, S); if (tc.biz) h += '<div class="qrv-bandin"><div class="qrv-bt"><span><b>' + plural(tc.biz, 'question') + ' for you</b> on names and sizes, each with its ads.</span><button type="button" class="qpf-btn" data-qrv="view" data-v="check">See the ads</button></div></div>'; }
     var miss = S.months.map(function (M) { return missing(P, M.m); }), all = miss.reduce(function (t, l) { return t + l.length; }, 0);
+    if (card) h += histHtml(P, S, card);
     if (S.months.length) h += '<div class="qrv-h"><h3>By month</h3><span>High: the rate card as printed, with the discount for several titles. Special places have no such discount.' + (best ? ' Low: page 3 and the back page get it too, and every business prepaid (pay ' + best.months + ' months, get ' + best.free + ' free).' : '') + ' What each one really paid is not printed.</span>' + (all && !s.run ? '<a class="qpr-lk" data-qrv="all">' + (s.sure ? 'This has the AI read every page of ' + plural(all, 'issue') + '. Click again to start' : 'Read all ' + plural(all, 'missing issue')) + '</a>' : '') + '</div>' +
       table('months', th('Month') + th('Titles read', 1) + th('Ads', 1) + th('No size yet', 1) + th('Advertisers', 1) + th('Businesses', 1) + th('Community groups', 1) + th('') + th(''), S.months.map(function (M, i) {
         var o = s.month === M.m, n = miss[i].length; return '<tr class="ixtb-row' + (o ? ' ixtb-open' : '') + '" data-qrv="month" data-v="' + M.m + '">' + td('<b>' + esc(H.month(M.m)) + '</b>', 0, M.m.replace('-', '')) + td(M.read + ' of ' + M.of, 1) + td(n0(M.ads), 1) + td(M.unsized ? n0(M.unsized) : '', 1) + td(card ? n0(M.advs) : '—', 1) +
@@ -641,6 +645,17 @@
         }).join(''));
     }
     return h;
+  }
+  function histHtml(P, S, card) {                                                         // how many ads of each type, from the rate card's own list
+    var s = w(P), one = S.months.filter(function (M) { return M.m === s.hist; })[0], L = one ? [one] : S.whole.length ? S.whole : S.months.filter(function (M) { return M.ads; }); if (!L.length) return '';
+    var n = {}, sum = 0; L.forEach(function (M) { M.rows.forEach(function (x) { if (x.blank || x.kd === 'own' || !x.z || !onCard(card, x.z)) return; var o = n[x.z] = n[x.z] || { biz: 0, group: 0 }; o[x.kd === 'group' ? 'group' : 'biz'] += 1 / L.length; sum += 1 / L.length; }); });
+    var say = function (v) { return v > 0 && v < 9.95 && v % 1 ? v.toFixed(1) : n0(v); }, cols = card.sizes.concat(card.premium || []).map(function (c) { var o = n[c.k] || { biz: 0, group: 0 }; return { k: c.k, w: sizeWord(card, c.k), biz: o.biz, group: o.group, all: o.biz + o.group }; }), top = Math.max.apply(null, cols.map(function (c) { return c.all; })) || 1;
+    return '<div class="qrv-h"><h3>Ads by type</h3><span>' + (one || L.length === 1 ? n0(sum) + ' ads in ' + esc(H.month(L[0].m)) : 'About ' + n0(sum) + ' ads in an average month, from ' + plural(L.length, 'month')) + '. ' + esc(P.name) + '’s own ads are not counted.</span>' +
+      '<select class="qpr-sel" data-qrv-in="hist" aria-label="Month shown">' + '<option value="">Average month</option>' + S.months.filter(function (M) { return M.ads; }).map(function (M) { return '<option value="' + M.m + '"' + (M.m === s.hist ? ' selected' : '') + '>' + esc(H.month(M.m)) + '</option>'; }).join('') + '</select></div>' +
+      '<div class="qrv-hist"><div class="qrv-hkey"><span class="biz">Businesses</span><span class="group">Community groups</span></div><div class="qrv-hcols">' + cols.map(function (c) {
+        var pct = sum ? Math.round(c.all / sum * 100) : 0; return '<div class="qrv-hcol" tabindex="0" aria-label="' + esc(c.w + ': ' + say(c.all) + ' ads. Businesses ' + say(c.biz) + ', community groups ' + say(c.group) + '. ' + pct + '% of ads') + '"><div class="qrv-hplot"><div class="qrv-hbar" style="height:' + (c.all / top * 100).toFixed(2) + '%"><b>' + say(c.all) + '</b>' + (c.all ? '<div class="qrv-hseg">' + [['group', c.group], ['biz', c.biz]].map(function (g) { return g[1] ? '<i class="' + g[0] + '" style="flex:' + g[1].toFixed(3) + '"></i>' : ''; }).join('') + '</div>' : '') + '</div></div>' +
+          '<span class="qrv-hlab">' + esc(c.w) + '</span><div class="qrv-htip" role="tooltip"><b>' + esc(c.w) + '</b><span>Businesses</span><em>' + say(c.biz) + '</em><span>Community groups</span><em>' + say(c.group) + '</em><span>Share of all ads</span><em>' + pct + '%</em></div></div>';
+      }).join('') + '</div></div>';
   }
   function advAds(P, S, a, card) {                                                        // every ad counted under one advertiser, by month
     var s = w(P), all = s.advAll || {}; return S.months.map(function (M) {
@@ -822,6 +837,7 @@
     if (f === 'fix') { var G = todo(P, sums(P)); G = G.sizes.concat(G.group).filter(function (x) { return x.id === v; })[0]; if (!G || s.saving) return; s.fix = s.fix || {}; if (t.value) s.fix[v] = fixOf(G, t.value); else delete s.fix[v]; t.blur(); again(P); }
     else if (f === 'name') { if (s.saving || s.matching) return; if (t.value.trim()) rename(P, v, t.value); if (held) later = P; else { t.blur(); again(P); } }
     else if (f === 'join') { if (!t.value) return; s.joins = copy(joinsOf(P)); s.joins[v] = t.value; s.kinds = copy(kindsOf(P)); s.kinds['join:' + v] = 'hand'; if (s.joins[t.value]) delete s.joins[t.value]; t.blur(); H.paint(); }
+    else if (f === 'hist') { s.hist = t.value; t.blur(); body(P); }
     else if (f === 'kind') { s.kinds = copy(kindsOf(P)); s.kinds[v] = t.value; t.blur(); H.paint(); }
     else if (f === 'fromId' || f === 'fromPage') { s[f] = t.value; t.classList.toggle('set', !!t.value); }
     else if (f === 'cell') {

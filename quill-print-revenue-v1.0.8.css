@@ -1,4 +1,4 @@
-/* quill-print-revenue-v1.0.7.css
+/* quill-print-revenue-v1.0.8.css
    v1.0.0 (24 Dec 2026, 🪶 QUILL - Prospect Issue Review S1): pairs quill-print-revenue-v1.0.0.js. Tables are ix-table's markup with columns
    that fit their content. Every colour and font size is a ps-shell or ix token. */
 .qpr .qrv{color:var(--ps-ink);font:var(--ix-fs-body) var(--ps-sans);padding-bottom:84px}
@@ -102,3 +102,26 @@
 .qpr .qrv-t .qrv-adv:hover{text-decoration-thickness:2px}
 .qpr .qrv-t .qrv-adv:focus-visible{outline:2px solid var(--ps-ink);outline-offset:3px}
 .qpr .qrv-det .qrv-row{margin-bottom:18px}
+/* v1.0.8: ads by type, one column for each size on the rate card */
+.qpr .qrv-h .qpr-sel{flex:none;width:170px}
+.qpr .qrv-hist{padding:16px 20px 14px;border:1px solid var(--ps-rule);background:var(--ps-paper)}
+.qpr .qrv-hkey{display:flex;gap:18px;font-size:var(--ix-fs-small);color:var(--ps-muted)}
+.qpr .qrv-hkey span::before{content:"";display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:2px}
+.qpr .qrv-hkey .biz::before,.qpr .qrv-hseg .biz{background:var(--ps-blue-text)}
+.qpr .qrv-hkey .group::before,.qpr .qrv-hseg .group{background:var(--ps-coral)}
+.qpr .qrv-hcols{display:flex}
+.qpr .qrv-hcol{position:relative;flex:1 1 0;min-width:0;text-align:center;outline:none}
+.qpr .qrv-hplot{height:200px;padding-top:26px;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--ps-rule)}
+.qpr .qrv-hbar{position:relative;width:min(56%,56px);display:flex}
+.qpr .qrv-hbar>b{position:absolute;left:-30px;right:-30px;bottom:calc(100% + 4px);font:600 var(--ix-fs-body)/18px var(--ps-sans);font-variant-numeric:tabular-nums}
+.qpr .qrv-hseg{flex:1;display:flex;flex-direction:column;gap:2px;border-radius:4px 4px 0 0;overflow:hidden}
+.qpr .qrv-hseg i{display:block;min-height:1px}
+.qpr .qrv-hlab{display:block;min-height:36px;padding:8px 4px 0;font-size:var(--ix-fs-small);line-height:18px;color:var(--ps-ink)}
+.qpr .qrv-hcol:hover .qrv-hplot,.qpr .qrv-hcol:focus-visible .qrv-hplot{background:var(--ps-row-hover)}
+.qpr .qrv-htip{display:none;position:absolute;z-index:5;left:50%;top:0;transform:translateX(-50%);grid-template-columns:auto auto;gap:4px 16px;padding:10px 12px;border:1px solid var(--ps-ink);background:var(--ps-paper);font-size:var(--ix-fs-small);text-align:left;white-space:nowrap;pointer-events:none}
+.qpr .qrv-hcol:hover .qrv-htip,.qpr .qrv-hcol:focus-visible .qrv-htip{display:grid}
+.qpr .qrv-hcol:first-child .qrv-htip{left:0;transform:none}
+.qpr .qrv-hcol:last-child .qrv-htip{left:auto;right:0;transform:none}
+.qpr .qrv-htip b{grid-column:1/-1}
+.qpr .qrv-htip span{color:var(--ps-muted)}
+.qpr .qrv-htip em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
