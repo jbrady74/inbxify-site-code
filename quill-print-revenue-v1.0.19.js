@@ -1,7 +1,10 @@
-// quill-print-revenue-v1.0.18.js
+// quill-print-revenue-v1.0.19.js
 // ============================================================
 // INBXIFY — Quill · PRINT REVENUE: what a prospect's print ads are worth at its own rate card
 //
+// v1.0.19 (27 Dec 2026): AN ADVERTISER'S ADS OPEN UNDER ITS NAME. Jeff, 27 Dec: "on Advertiser list, one should be able to click on the name and see
+//   all Ads associated with it". The name opens a row below it: every ad counted under that advertiser, by month, newest first, PIC_MAX pictures
+//   a month until "Show all". Pictures load as they scroll into view, as on To check (HC-P-PV-15). Click one for its page. CSS v1.0.7.
 // v1.0.18 (27 Dec 2026): NO QUESTION ABOUT AN AD WITH NO NAME AND NO SIZE. Jeff, 27 Dec, shown a whole page and asked for one size: "How do I
 //   adjudicate this?" The reader had listed a piece with no advertiser and no box could be found for it, so there was no ad to point at. Such a
 //   piece is not counted and not asked about (isBlank). The month's download still lists it, noted "No name and no box: not counted".
@@ -122,7 +125,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.16', H = {}, W = {};                                                  // W: publisher id -> what this tab is doing
+  var VERSION = '1.0.19', H = {}, W = {};                                                  // W: publisher id -> what this tab is doing
   var NEAR = 0.12, TIE = 0.04, PAGE_EDGE = 1.07, WIDE = 0.7;                              // HC-P-PV-1, -2, -3
   var HUB_RE = /publication|issue|archive|edition|magazine|newspaper|read.?online/i, HUB_PAGES = 20;   // HC-P-PV-4 (plus one page a title)
   var CO_RE = /\b(inc|llc|llp|ltd|corp|co|company|pc|pa|the|and)\b/g;                     // HC-P-PV-6
@@ -577,7 +580,7 @@
   }
   function paint(P) { if (H.shown(P)) H.paint(); }
   function again(P) { w(P).moved = null; var e = $('qrv-body'), r = $('qrv-rail'); if (e) e.innerHTML = checkHtml(P); if (r) r.innerHTML = rail(P); watch(P); }   // To check, in place: the page does not jump
-  function body(P) { var s = w(P), e = $('qrv-body'); if (e && s.view === 'rev' && !(e.contains(document.activeElement) && document.activeElement.tagName === 'SELECT')) e.innerHTML = revHtml(P); sortTables(P); }
+  function body(P) { var s = w(P), e = $('qrv-body'); if (e && s.view === 'rev' && !(e.contains(document.activeElement) && document.activeElement.tagName === 'SELECT')) e.innerHTML = revHtml(P); sortTables(P); if (s.adv) watch(P); }
   function band(P) { var e = $('qrv-band'); if (e && H.shown(P)) e.innerHTML = bandIn(P); }
   function bandIn(P) {
     var s = w(P), R = s.run; if (R) return '<div class="qrv-bandin"><div class="qrv-bt"><b>' + R.done + ' of ' + plural(R.of, 'issue') + ' done</b><span class="qrv-bar"><i style="width:' + Math.round(R.done / R.of * 100) + '%"></i></span><button type="button" class="qpf-btn ghost" data-qrv="stop"' + (R.stop ? ' disabled' : '') + '>' + (R.stop ? 'Stopping…' : 'Stop') + '</button></div>' +
@@ -631,13 +634,20 @@
     else if (!s.finding) h += '<div class="qpr-povs">No issues yet, and none were found on the website. Add one on the Content tab.</div>';
     if (card && S.advs.length) {
       var kj = kindsOf(P), ks0 = (P.profile && P.profile.adKinds) || {}, j = joinsOf(P), sv = (P.profile && P.profile.adJoins) || {}, l = S.advs;
-      h += '<div class="qrv-h"><h3>Advertisers</h3><span>The same business under two names misses its discount. Choose the name it belongs to here, or see the ads under To check. It changes nothing until you Save.</span></div>' +
+      h += '<div class="qrv-h"><h3>Advertisers</h3><span>The same business under two names misses its discount. Click a name to see its ads. Choose the name it belongs to in the last column. It changes nothing until you Save.</span></div>' +
         table('advs', th('Advertiser') + th('Months', 1) + th('Most titles', 1) + th('Sizes') + th('Total', 1) + th('Counts as') + th('Same business as'), l.map(function (a) {
-          return '<tr>' + td('<b>' + esc(a.name) + '</b>' + '') + td(Object.keys(a.months).length, 1) + td(a.most, 1) + td(esc(card.sizes.concat(card.premium || []).filter(function (x) { return a.z[x.k]; }).map(function (x) { return sizeWord(card, x.k); }).join(', ')), 0, Math.max.apply(null, [-1].concat(Object.keys(a.z).map(function (k) { return sizeRank(card, k); })))) + td(a.kind === 'own' ? '—' : '<b>' + usd(a.total) + '</b>', 1) + td(a.unnamed ? esc(KINDS[a.kind]) : '<select class="qpr-sel kd' + (kj[a.key] !== ks0[a.key] ? ' set' : '') + '" data-qrv-in="kind" data-v="' + esc(a.key) + '" aria-label="' + esc(a.name) + ' counts as">' + Object.keys(KINDS).map(function (k) { return '<option value="' + k + '"' + (k === a.kind ? ' selected' : '') + '>' + KINDS[k] + '</option>'; }).join('') + '</select>') +
-            td(a.unnamed ? '' : '<select class="qpr-sel" data-qrv-in="join" data-v="' + esc(a.key) + '" aria-label="' + esc(a.name) + ' is the same business as"><option value="">—</option>' + '</select>') + '</tr>';
+          var on = s.adv === a.key; return '<tr' + (on ? ' class="ixtb-open"' : '') + '>' + td('<button type="button" class="qrv-adv" data-qrv="adv" data-v="' + esc(a.key) + '" aria-expanded="' + on + '" title="' + (on ? 'Close' : 'See its ads') + '"><b>' + esc(a.name) + '</b></button>') + td(Object.keys(a.months).length, 1) + td(a.most, 1) + td(esc(card.sizes.concat(card.premium || []).filter(function (x) { return a.z[x.k]; }).map(function (x) { return sizeWord(card, x.k); }).join(', ')), 0, Math.max.apply(null, [-1].concat(Object.keys(a.z).map(function (k) { return sizeRank(card, k); })))) + td(a.kind === 'own' ? '—' : '<b>' + usd(a.total) + '</b>', 1) + td(a.unnamed ? esc(KINDS[a.kind]) : '<select class="qpr-sel kd' + (kj[a.key] !== ks0[a.key] ? ' set' : '') + '" data-qrv-in="kind" data-v="' + esc(a.key) + '" aria-label="' + esc(a.name) + ' counts as">' + Object.keys(KINDS).map(function (k) { return '<option value="' + k + '"' + (k === a.kind ? ' selected' : '') + '>' + KINDS[k] + '</option>'; }).join('') + '</select>') +
+            td(a.unnamed ? '' : '<select class="qpr-sel" data-qrv-in="join" data-v="' + esc(a.key) + '" aria-label="' + esc(a.name) + ' is the same business as"><option value="">—</option>' + '</select>') + '</tr>' + (on ? '<tr class="qrv-det"><td colspan="7">' + advAds(P, S, a, card) + '</td></tr>' : '');
         }).join(''));
     }
     return h;
+  }
+  function advAds(P, S, a, card) {                                                        // every ad counted under one advertiser, by month
+    var s = w(P), all = s.advAll || {}; return S.months.map(function (M) {
+      var l = M.rows.filter(function (x) { return x.adv === a.key; }), show = all[M.m] ? l : l.slice(0, PIC_MAX); if (!l.length) return '';
+      return '<div class="qrv-h"><h3>' + esc(H.month(M.m)) + '</h3><span>' + plural(l.length, 'ad') + '</span></div><div class="qrv-row">' + show.map(function (x) { return adCard(P, x, nameOf(P, x.a) || 'No name read', x.z ? sizeWord(card, x.z) : 'No size'); }).join('') +
+        (l.length > show.length ? '<div class="qrv-more"><a class="qpr-lk" data-qrv="advall" data-v="' + M.m + '">Show all ' + l.length + '</a></div>' : '') + '</div>';
+    }).join('');
   }
   function cardHtml(P) {
     var s = w(P), c = working(P), o = saved(P), l = kept(P), h = ''; cardPic(P);
@@ -758,7 +768,7 @@
           c.width = Math.max(1, Math.round((x1 - x0) * k)); c.height = Math.max(1, Math.round((y1 - y0) * k)); var g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(i, x0, y0, x1 - x0, y1 - y0, 0, 0, c.width, c.height); ok({ src: c.toDataURL('image/jpeg', 0.85), m: t && t.m, b: b, whole: !b }); }; i.src = 'data:image/jpeg;base64,' + im.b64; }); }); });
   }
   function watch(P) {
-    var s = w(P); if (s.eye) s.eye.disconnect(); s.eye = null; if (s.view !== 'check' || !H.shown(P)) return; s.pics = s.pics || {}; s.line = s.line || []; s.lanes = s.lanes || {};
+    var s = w(P); if (s.eye) s.eye.disconnect(); s.eye = null; if (!(s.view === 'check' || (s.view === 'rev' && s.adv)) || !H.shown(P)) return; s.pics = s.pics || {}; s.line = s.line || []; s.lanes = s.lanes || {};
     s.eye = new IntersectionObserver(function (l) { l.forEach(function (e) { var k = e.target.getAttribute('data-qrv-pic'); if (!e.isIntersecting) { var i = s.line.indexOf(k); if (i >= 0) { s.line.splice(i, 1); delete s.pics[k]; } return; } if (s.pics[k]) return; s.pics[k] = { wait: 1 }; s.line.push(k); }); pump(P); }, { rootMargin: '300px' });
     [].forEach.call(document.querySelectorAll('[data-qrv-pic]'), function (e) { s.eye.observe(e); });
   }
@@ -798,7 +808,7 @@
   ['pointerup', 'pointercancel'].forEach(function (n) { document.addEventListener(n, function () { held = false; setTimeout(function () { var P = later; later = null; if (P && H.shown(P) && w(P).view === 'check') again(P); }, 0); }, true); });
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-qrv]'), P = b && here(); if (!P || b.disabled) return; e.stopPropagation(); var a = b.getAttribute('data-qrv'), v = b.getAttribute('data-v'), s = w(P);
-    if (a === 'view') { try { s.view = v; H.paint(); } catch (x) { H.note('This view could not open: ' + esc(msg(x)) + '. Please tell the builder.', true); } } else if (a === 'zoom') zoom(P, v); else if (/^(seg|settled|open|rename0|fix|unfix|pair|two|unpair|apart|back|sure|unsure)$/.test(a)) { if (s.saving) H.note('Still saving. Your press was not taken: press it again when it says Saved.', true); else try { answer(P, a, v); } catch (x) { H.note('That press failed: ' + esc(msg(x)) + '. Please tell the builder.', true); } } else if (a === 'card') cardFrom(P); else if (a === 'month') { s.month = s.month === v ? '' : v; body(P); } else if (a === 'sort') { var c0 = v.split('|'), o0 = (s.sort = s.sort || {})[c0[0]]; s.sort[c0[0]] = o0 && o0.i === +c0[1] ? { i: o0.i, dir: -o0.dir } : { i: +c0[1], dir: 0 }; sortTables(P); }
+    if (a === 'view') { try { s.view = v; H.paint(); } catch (x) { H.note('This view could not open: ' + esc(msg(x)) + '. Please tell the builder.', true); } } else if (a === 'zoom') zoom(P, v); else if (/^(seg|settled|open|rename0|fix|unfix|pair|two|unpair|apart|back|sure|unsure)$/.test(a)) { if (s.saving) H.note('Still saving. Your press was not taken: press it again when it says Saved.', true); else try { answer(P, a, v); } catch (x) { H.note('That press failed: ' + esc(msg(x)) + '. Please tell the builder.', true); } } else if (a === 'card') cardFrom(P); else if (a === 'adv') { s.adv = s.adv === v ? '' : v; s.advAll = {}; body(P); [].forEach.call(document.querySelectorAll('[data-qrv="adv"]'), function (x) { if (x.getAttribute('data-v') === v) x.focus({ preventScroll: true }); }); } else if (a === 'advall') { (s.advAll = s.advAll || {})[v] = 1; body(P); } else if (a === 'month') { s.month = s.month === v ? '' : v; body(P); } else if (a === 'sort') { var c0 = v.split('|'), o0 = (s.sort = s.sort || {})[c0[0]]; s.sort[c0[0]] = o0 && o0.i === +c0[1] ? { i: o0.i, dir: -o0.dir } : { i: +c0[1], dir: 0 }; sortTables(P); }
     else if (a === 'read') start(P, readJobs(P, missing(P, v))); else if (a === 'all' && !s.sure) { s.sure = true; body(P); } else if (a === 'all') { s.sure = false; start(P, readJobs(P, months(P).reduce(function (l, m) { return l.concat(missing(P, m)); }, []))); } else if (a === 'size') start(P, sizeJobs(P, toSize(P))); else if (a === 'again') start(P, sizeJobs(P, noSize(P).reads)); else if (a === 'names') matchNames(P); else if (a === 'csv') csv(P, v);
     else if (a === 'stop') { if (s.run) { s.run.stop = true; band(P); } } else if (a === 'cancel') { s.card = s.joins = s.kinds = undefined; s.fix = {}; s.apart = {}; s.was = {}; s.img = ''; H.paint(); } else if (a === 'save') save(P);
   }, true);
