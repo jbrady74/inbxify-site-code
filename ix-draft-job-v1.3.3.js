@@ -1,4 +1,5 @@
-/* ix-draft-job-v1.3.2.js
+/* ix-draft-job-v1.3.3.js
+   ── v1.3.3 (28 Dec 2026) — the job card sits above a save rail when one shows (bottom 88px), instead of on top of it ──
    ════════════════════════════════════════════════════════════════
    INBXIFY T-A — THE DRAFTING JOB (ASF Rethink C1b, 3 Dec 2026)
 
@@ -760,7 +761,8 @@
     if (document.getElementById('ixdj-css')) return;
     var s = document.createElement('style'); s.id = 'ixdj-css';
     var t =
-      '.ixdj{position:fixed;right:20px;bottom:20px;z-index:9000;width:340px;max-width:calc(100vw - 40px);background:' + C.paper + ';border:1px solid ' + C.line + ';box-shadow:0 6px 24px rgba(0,0,0,.12);font-family:Sen,system-ui,sans-serif;font-size:13px;line-height:1.4;color:' + C.ink + '}' +
+      '.ixdj{position:fixed;right:20px;bottom:20px;z-index:9000;width:340px;max-width:calc(100vw - 40px);background:' +
+      'body:has(.ix-save-rail) .ixdj{bottom:88px}' + C.paper + ';border:1px solid ' + C.line + ';box-shadow:0 6px 24px rgba(0,0,0,.12);font-family:Sen,system-ui,sans-serif;font-size:13px;line-height:1.4;color:' + C.ink + '}' +
       '.ixdj *{box-sizing:border-box;font-family:Sen,system-ui,sans-serif;color:inherit;letter-spacing:normal;text-transform:none}' +
       '.ixdj .ixdj-hd{display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer}' +
       '.ixdj .ixdj-t{flex:1;min-width:0;font-weight:700;font-size:13px;margin:0;color:' + C.ink + '}' +
