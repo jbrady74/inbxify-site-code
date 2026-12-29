@@ -1,4 +1,10 @@
-/* ix-draft-job-v1.3.3.js
+/* ix-draft-job-v1.3.4.js
+   ── v1.3.4 (29 Dec 2026) — THE CARD IS SOLID AGAIN, AND A MISS IS NOT CALLED DONE ──
+   · v1.3.3's "sit above a save rail" rule was put inside the card's background rule, which broke both: the card was
+     see-through and never moved. The rule is now separate.
+   · A Draft pressed on rows this job cannot find said "January 2027 drafted. Nothing on this issue to draft." It now
+     stops and says how many print items were not found (their ids are fixed by ix-content v1.7.10).
+   HARDCODING: none new.
    ── v1.3.3 (28 Dec 2026) — the job card sits above a save rail when one shows (bottom 88px), instead of on top of it ──
    ════════════════════════════════════════════════════════════════
    INBXIFY T-A — THE DRAFTING JOB (ASF Rethink C1b, 3 Dec 2026)
@@ -118,8 +124,8 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  if (window.IxDraftJob && window.IxDraftJob.version >= '1.3.2') return;
-  var VERSION = '1.3.2';
+  if (window.IxDraftJob && window.IxDraftJob.version === '1.3.4') return;
+  var VERSION = '1.3.4';
   var TAG = '[ix-draft-job v' + VERSION + ']';
 
   var CONCURRENCY = 3, RETRY_MS = 20000;                              // HC-P-C1b-1
@@ -271,6 +277,17 @@
     }).then(function (got) {
       if (J.job !== job) return;
       var rows = got[0], drafts = got[1];
+      if (rec.only) {   /* v1.3.4: asked for by id and not on this issue's list: say so, never "drafted" */
+        var have = {}; rows.forEach(function (r) { have[r.id] = 1; });
+        var lost = rec.only.filter(function (id) { return !have[id]; }).length;
+        if (lost === rec.only.length) {
+          forget(rec);
+          stop(job, (lost === 1 ? 'This print item was' : lost + ' print items were') + ' not found among ' + rec.issueName +
+            '\u2019s articles in ix-content, so nothing was drafted. Reload the page and try once more.');
+          return 'lost';
+        }
+        if (lost) job.notes.push(lost + ' of the print items asked for were not found, so they were not drafted.');
+      }
       job.files = got[2]; job.arts = got[3]; job.readings = got[5] || {};
       job.items = rows.map(function (r) {
         var f = r.fields || {}, d = drafts[r.id];
@@ -761,8 +778,8 @@
     if (document.getElementById('ixdj-css')) return;
     var s = document.createElement('style'); s.id = 'ixdj-css';
     var t =
-      '.ixdj{position:fixed;right:20px;bottom:20px;z-index:9000;width:340px;max-width:calc(100vw - 40px);background:' +
-      'body:has(.ix-save-rail) .ixdj{bottom:88px}' + C.paper + ';border:1px solid ' + C.line + ';box-shadow:0 6px 24px rgba(0,0,0,.12);font-family:Sen,system-ui,sans-serif;font-size:13px;line-height:1.4;color:' + C.ink + '}' +
+      '.ixdj{position:fixed;right:20px;bottom:20px;z-index:9000;width:340px;max-width:calc(100vw - 40px);background:' + C.paper + ';border:1px solid ' + C.line + ';box-shadow:0 6px 24px rgba(0,0,0,.12);font-family:Sen,system-ui,sans-serif;font-size:13px;line-height:1.4;color:' + C.ink + '}' +
+      'body:has(.ix-save-rail) .ixdj{bottom:88px}' +   /* v1.3.4: its own rule */
       '.ixdj *{box-sizing:border-box;font-family:Sen,system-ui,sans-serif;color:inherit;letter-spacing:normal;text-transform:none}' +
       '.ixdj .ixdj-hd{display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer}' +
       '.ixdj .ixdj-t{flex:1;min-width:0;font-weight:700;font-size:13px;margin:0;color:' + C.ink + '}' +

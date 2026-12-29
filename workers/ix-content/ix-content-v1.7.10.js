@@ -1,3 +1,17 @@
+// ix-content-v1.7.10.js
+//
+// v1.7.10 (29 Dec 2026, found on the WLN January issue) — A PRINT ITEM HAS ONE ID ON EVERY PAGE.
+//   Since ALLOCATIONS went D1 first (23 Nov), a new print item has its own D1 id, and its Webflow copy's self-id field
+//   (self-slate-item-id) held the Webflow id instead. The Allocator reads that field, so on an issue made since then it
+//   asked for rows by an id D1 does not use: Draft found "nothing on this issue to draft", drafts made after Intake
+//   Review did not show on their rows, and a save could find no version. Items made before 23 Nov have one id for both.
+//   1 · The Webflow copy's ALLOCATIONS self-id field now holds the D1 id. NL-BLOCKS is unchanged.
+//   2 · The nightly check (and POST /admin/backfill-home?table=allocations) sees the old values as different and queues
+//       those rows to be copied again, so existing issues repair themselves.
+//   3 · The same check moves print-ad checks and drafts saved under a Webflow id to the D1 id (reIdAllocRefs), so an ad
+//       already checked stays checked. A row that already has one under the D1 id is left alone.
+//   HARDCODING (provisional): HC-P-AID-1 the one table whose self-id is the D1 id (SELF_ID_IS_D1).
+//
 // ix-content-v1.7.9.js
 //
 // v1.7.9 (28 Dec 2026, Month Plan S3 · found on the WLN January import) — NO TWO PLANS ON ONE DATE AND EDITION.
@@ -528,7 +542,7 @@
 //   (HOME_TABLES, code: a table name is how code reaches D1); HC-P-CH3-2 batch size cap 50 ops (BATCH_MAX);
 //   HC-P-CH3-3 burst 429 wait cap 20 s (DEFAULTS.burst). Field slugs and create defaults live in KV, not code.
 
-const VERSION = '1.7.9';
+const VERSION = '1.7.10';
 const WF = 'https://api.webflow.com/v2';                         // HC-P-CH1-8
 const PAGE = 100;                                                // HC-P-CH1-8 · Webflow lists at most 100 a request
 const KV_KEYS = {                                                // HC-P-CH1-7
@@ -538,6 +552,7 @@ const KV_KEYS = {                                                // HC-P-CH1-7
   settings: 'contentHome.settings',
   home: 'contentHome.home',                                      // v1.1.0
 };
+const SELF_ID_IS_D1 = 'allocations';                              // HC-P-AID-1 (v1.7.10)
 const HOME_TABLES = ['allocations', 'nl_blocks'];                // HC-P-CH3-1, HC-P-CH4-1
 const BATCH_MAX = 50;                                            // HC-P-CH3-2
 const DEFAULTS = {                                               // HC-P-CH1-10 · only where settings leave a value out
@@ -2156,7 +2171,7 @@ function wfFields(cfg, sch, row, wfId, wfMap) {
   for (const [slug, v] of Object.entries(row.fields || {})) {
     const f = sch.fields[slug];
     if (!f || !f.editable) continue;
-    if (slug === sch.h.selfIdField) { if (wfId) fd[slug] = wfId; continue; }
+    if (slug === sch.h.selfIdField) { if (sch.table === SELF_ID_IS_D1) fd[slug] = row.id; else if (wfId) fd[slug] = wfId; continue; }   // v1.7.10
     if (f.type === 'Image' || f.type === 'File') { fd[slug] = picOut(v); continue; }
     if (f.type === 'MultiImage') { fd[slug] = Array.isArray(v) ? v.map(picOut).filter(Boolean) : []; continue; }
     if (f.ref && homeCols.has(f.ref)) {
@@ -2268,7 +2283,8 @@ async function drainOutbox(env, cfg, opts) {
               await mark(null); continue;
             }
             wfMap.set(row.id, wfId);
-            const s = await pacer.call('/collections/' + cid + '/items/' + wfId, { method: 'PATCH', body: { fieldData: { [sch.h.selfIdField]: wfId } } });
+            const selfId = table === SELF_ID_IS_D1 ? row.id : wfId;                       // v1.7.10
+            const s = await pacer.call('/collections/' + cid + '/items/' + wfId, { method: 'PATCH', body: { fieldData: { [sch.h.selfIdField]: selfId } } });
             item = s.data && s.data.id ? s.data : c.data;
             rep.created++;
           }
@@ -2383,8 +2399,20 @@ async function checkHome(env, cfg, pacer, table, by) {
   if (rep.onlyInWebflow.length) rep.notes.push(rep.onlyInWebflow.length + ' Webflow item(s) are not in D1 (made outside ix-content, or a delete that did not reach Webflow). Nothing was changed for them.');
   rep.onlyInWebflow = rep.onlyInWebflow.slice(0, 20);
   for (const part of chunk(stmts, 100)) await db.batch(part);
+  if (table === SELF_ID_IS_D1) rep.reIded = await reIdAllocRefs(db);                     // v1.7.10
   rep.meta = pacer.meta();
   return rep;
+}
+// v1.7.10 · print-ad checks and drafts saved under a print item's Webflow id move to its D1 id. OR IGNORE: one already
+// saved under the D1 id is kept, and the other is left where it was.
+async function reIdAllocRefs(db) {
+  const out = {};
+  for (const t of ['print_ad_checks', 'drafts']) {
+    const r = await db.prepare('UPDATE OR IGNORE ' + t + ' SET alloc_id=(SELECT a.id FROM allocations a WHERE a.wf_id=' + t + '.alloc_id AND a.id<>a.wf_id) ' +
+      'WHERE alloc_id IN (SELECT wf_id FROM allocations WHERE wf_id IS NOT NULL AND id<>wf_id)').run();
+    out[t] = (r.meta && r.meta.changes) || 0;
+  }
+  return out;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────────────────
