@@ -1,0 +1,45 @@
+<!-- ps-login-embed-v1.0.1.html -->
+<!-- INBXIFY · the one sign-in for everyone · paste into the ONE Embed element on the /portal-login page.
+     The page itself must NOT be gated in Memberstack. Styles: ps-login-v1.0.3.css (head).
+     Behaviour: ps-login-v1.0.4.js (body). data-members-url = the ix-members Worker. -->
+<div class="ps-login" id="ps-login" data-members-url="https://ix-members.jeff-2cd.workers.dev">
+  <div class="ps-login-wrap">
+    <header class="ps-login-top">
+      <span class="ps-login-mark">inbxify</span>
+    </header>
+
+    <main class="ps-login-main">
+      <!-- step 1: email -->
+      <section data-ps-step="email">
+        <h1 class="ps-login-title">Log in</h1>
+        <p class="ps-login-lede">Enter your email and we will send you a 6-digit code. No password needed.</p>
+        <form class="ps-login-form" id="ps-login-email-form" novalidate>
+          <div class="ps-login-field">
+            <label class="ps-login-label" for="ps-login-email">Email</label>
+            <input class="ps-login-input" id="ps-login-email" type="email" autocomplete="email" placeholder="you@example.com" required aria-describedby="ps-login-email-err">
+            <p class="ps-login-error" id="ps-login-email-err" role="alert"></p>
+          </div>
+          <div><button class="ps-login-btn" type="submit">Send my code</button></div>
+        </form>
+      </section>
+
+      <!-- step 2: code -->
+      <section data-ps-step="code" hidden>
+        <h1 class="ps-login-title">Check your email</h1>
+        <p class="ps-login-lede">We sent a 6-digit code to <strong id="ps-login-sent-to"></strong>. Type it below.</p>
+        <form class="ps-login-form" id="ps-login-code-form" novalidate>
+          <div class="ps-login-field">
+            <label class="ps-login-label" for="ps-login-code">6-digit code</label>
+            <input class="ps-login-input ps-login-input--code" id="ps-login-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" required aria-describedby="ps-login-code-err">
+            <p class="ps-login-error" id="ps-login-code-err" role="alert"></p>
+          </div>
+          <div><button class="ps-login-btn" type="submit">Log in</button></div>
+        </form>
+        <p class="ps-login-help">No email? Check spam, or <button class="ps-login-linkbtn" type="button" data-ps-resend>send a new code</button>. Wrong address? <button class="ps-login-linkbtn" type="button" data-ps-back>Use a different email</button>.</p>
+        <p class="ps-login-note" id="ps-login-note" aria-live="polite"></p>
+      </section>
+
+      <p class="ps-login-foot">Need access? Ask your inbxify contact.</p>
+    </main>
+  </div>
+</div>
