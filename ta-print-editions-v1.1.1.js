@@ -1,4 +1,6 @@
-/* ta-print-editions-v1.1.0.js
+/* ta-print-editions-v1.1.1.js
+   v1.1.1 (30 Dec 2026, Jeff: "it's not intuitive") THE READERS COLUMN SAYS WHAT IS HAPPENING. The heading is "Show to readers", so the tick
+     explains itself. Beside it: Showing now, Opens Jan 1, Hidden, or Hidden, site is off. Ads linked says No ads yet. Words only.
    v1.1.0 (30 Dec 2026, Allocator Check Ads S1; row approved by Jeff, 30 Dec) THE PRINT EDITION ON EACH ISSUE'S ROW IN THE ALLOCATOR.
      Moved here from Quill's Past issues tab, because each new issue needs it every month:
      · The two switches above the list: print editions on this title's site; links on ads, for all of the publisher's titles.
@@ -18,7 +20,7 @@
 (function () {
   'use strict';
   if (window.TaPrintEditions) return;
-  var VERSION = '1.1.0', TAG = '[ta-print-editions]';
+  var VERSION = '1.1.1', TAG = '[ta-print-editions]';
   var MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var B = null;                                                                     // { root, host, visible(), redraw() } from ta-print-issues
   var S = { ta: '', list: null, err: '', stale: '', loading: false, edits: {}, busy: '', on: '', say: {}, ask: '', thumbs: {}, ads: false };
@@ -79,10 +81,10 @@
     var pub = (S.list.title && S.list.title.publisher) || '';
     return h + '<div class="tpe-sw">' + sw('onSite', 'Show print editions on this title\u2019s site') + sw('adLinks', 'Links on ads, for all of ' + (pub ? esc(pub) + '\u2019s' : 'this publisher\u2019s') + ' titles') + '</div>';
   }
-  function head() { return '<div class="tpe-hd"><span></span><span>Issue</span><span class="tpe-h2">Newsletters</span><span></span>' + (S.list ? '<span>Issue date</span><span>Readers</span><span>Ads linked</span>' : '<span></span><span></span><span></span>') + '<span></span><span></span></div>'; }
+  function head() { return '<div class="tpe-hd"><span></span><span>Issue</span><span class="tpe-h2">Newsletters</span><span></span>' + (S.list ? '<span>Issue date</span><span>Show to readers</span><span>Ads linked</span>' : '<span></span><span></span><span></span>') + '<span></span><span></span></div>'; }
   function readers(e) {
     var d = val(e, 'date'); if (!e.rev) return 'Pages not made'; if (!d && !/20\d\d/.test(e.name)) return 'Needs its date';
-    if (val(e, 'hidden')) return 'Hidden'; if (d > (S.list.today || '')) return 'From ' + day(d); return topv('onSite') ? 'Can open it' : 'Site switch is off';
+    if (val(e, 'hidden')) return 'Hidden'; if (!topv('onSite')) return 'Hidden, site is off'; return d > (S.list.today || '') ? 'Opens ' + day(d).split(',')[0] : 'Showing now';   // the year is in the date beside it
   }
   function button(e) {
     var dis = S.busy ? ' disabled' : '', b = function (act, cls, t) { return '<button type="button" class="' + cls + ' tpe-b" data-tpe="' + act + '" data-id="' + e.id + '"' + dis + '>' + t + '</button>'; };
@@ -96,7 +98,7 @@
     var n = e.ads + (e.found || 0), dis = S.busy ? ' disabled' : '';
     return '<span class="tpe-cell tpe-c1"><input type="date" data-tpe-date="' + e.id + '" value="' + esc(val(e, 'date')) + '" class="' + (chg(e, 'date') ? 'is-chg' : '') + '" aria-label="Issue date of ' + esc(e.name) + '"' + dis + '></span>' +
       '<label class="tpe-cell tpe-c2 tpe-ck' + (chg(e, 'hidden') ? ' is-chg' : '') + '" data-tpe-show="' + e.id + '"><input type="checkbox" aria-label="Show ' + esc(e.name) + ' to readers"' + (val(e, 'hidden') ? '' : ' checked') + dis + '><span>' + esc(readers(e)) + '</span></label>' +
-      '<span class="tpe-cell tpe-c3' + (n ? '' : ' tpe-m') + '">' + (n ? e.linked + ' of ' + n : 'Not yet') + '</span><span class="tpe-cell tpe-c4">' + button(e) + '</span>';
+      '<span class="tpe-cell tpe-c3' + (n ? '' : ' tpe-m') + '">' + (n ? e.linked + ' of ' + n : 'No ads yet') + '</span><span class="tpe-cell tpe-c4">' + button(e) + '</span>';
   }
   function cells(names) {   // the right half of an issue's row
     var e = null; names.forEach(function (n) { if (!e) e = find(n); }); return usable(e) ? '<span class="tpe-rule"></span>' + cellsOf(e) : '';
