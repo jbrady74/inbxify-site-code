@@ -1,7 +1,12 @@
--- ix-content-schema-v1.16.0.sql
+-- ix-content-schema-v1.17.0.sql
 -- INBXIFY · D1 database "ix-content" (Worker binding IX_DB, HC-P-CH1-1) · Content Home phases 1 to 4, ASF Rethink B1, Print ads inventory, ASF Rethink C1, ASF Rethink A6, Ad Maker S10 job numbers, Ad Maker S11b website finds, Ad Maker S11d Send us your pictures, Ad Maker S14 job record, Month Plan S3 shared month plans.
 -- A NEW, EMPTY database: paste the whole file into the D1 Console and run it once. Every CREATE is IF NOT EXISTS.
 -- The D1 Console flattens a paste to one line, so for a live database use the comment-free single lines below.
+--
+-- v1.17.0 (30 Dec 2026, Print Front Page S1; ix-issue-data v1.0.270 reads and writes it): print_leads, the story chosen by hand
+--   to lead the front page of a title with no newsletter, one row per print issue (issue_key: its name in small letters).
+--   No row: the lead picks itself. The live database (at v1.16.0) takes it as one line in the D1 Console:
+--   CREATE TABLE IF NOT EXISTS print_leads (title_admin_id TEXT NOT NULL, issue_key TEXT NOT NULL, article_id TEXT NOT NULL, updated_at TEXT, updated_by TEXT, PRIMARY KEY (title_admin_id, issue_key));
 --
 -- v1.16.0 (30 Dec 2026, Past Flipbooks S1; ix-content v1.7.14 needs it FIRST): print_edition_ads, the ads found in a print
 --   issue and checked by a person. The live database (at v1.15.0) takes it as one line in the D1 Console:
@@ -485,3 +490,6 @@ CREATE TABLE IF NOT EXISTS print_edition_publishers (publisher_id TEXT PRIMARY K
 -- v1.16.0 · The ads of a print edition
 CREATE TABLE IF NOT EXISTS print_edition_ads (id TEXT PRIMARY KEY, edition_id TEXT NOT NULL, title_admin_id TEXT NOT NULL, page INTEGER NOT NULL, box_json TEXT NOT NULL, read_name TEXT, customer_id TEXT, website TEXT, saved INTEGER NOT NULL DEFAULT 0, link INTEGER NOT NULL DEFAULT 0, off INTEGER NOT NULL DEFAULT 0, todo INTEGER NOT NULL DEFAULT 0, updated_at TEXT, updated_by TEXT);
 CREATE INDEX IF NOT EXISTS print_edition_ads_ed ON print_edition_ads (edition_id);
+
+-- v1.17.0 · The front page lead chosen by hand
+CREATE TABLE IF NOT EXISTS print_leads (title_admin_id TEXT NOT NULL, issue_key TEXT NOT NULL, article_id TEXT NOT NULL, updated_at TEXT, updated_by TEXT, PRIMARY KEY (title_admin_id, issue_key));
