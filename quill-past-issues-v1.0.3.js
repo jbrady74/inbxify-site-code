@@ -1,7 +1,9 @@
-// quill-past-issues-v1.0.2.js
+// quill-past-issues-v1.0.3.js
 // ============================================================
 // INBXIFY — Quill · Onboarding · Past issues
 //
+// v1.0.3 (30 Dec 2026, Jeff) — FIND THE ADS. An issue with its pages made has Find ads; the search reads every page, then opens the
+//   cards to check (quill-edition-ads v1.0.0). A search not saved yet says Check ads; a checked issue says See ads.
 // v1.0.2 (30 Dec 2026, Jeff) — "None found" under Ads linked now says "Not checked yet": the issue has ads, nobody has boxed them.
 // v1.0.1 (30 Dec 2026, Jeff) — NO DATE TYPED MEANS THE 1ST OF THE MONTH. Issues still in Quill open with the 1st of their
 //   month filled in; type another day when there is one. The archive does the same (ix-content v1.7.13). The Issue column
@@ -21,7 +23,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-past-issues-v1.0.2.js', VERSION = '1.0.2';
+  var FILE = 'quill-past-issues-v1.0.3.js', VERSION = '1.0.3';
   var QC = window.QUILL_CONFIG || {};
   var CONTENT = String(QC.contentUrl || 'https://ix-content.jeff-2cd.workers.dev').replace(/\/+$/, '');        // HC-P-PF1-13
   var PROSPECT = String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, '');
@@ -52,9 +54,9 @@
   function mount(el, tokenFn) {
     host = el; token = tokenFn; S = { titles: [], ta: '', list: null, pubs: null, reads: null, link: null, edits: {}, pick: {}, form: {}, busy: '', say: {}, err: '', ok: '', sort: { a: ['date', -1], q: ['date', -1] } };
     host.classList.add('qpi');
-    host.innerHTML = '<div class="qpi-pick"><label for="qpi-sel">Title</label> <select id="qpi-sel"><option value="">Reading titles…</option></select> <span id="qpi-sum"></span></div><div id="qpi-body"></div><div id="qpi-rail"></div>';
+    host.innerHTML = '<div class="qpi-pick"><label for="qpi-sel">Title</label> <select id="qpi-sel"><option value="">Reading titles…</option></select> <span id="qpi-sum"></span></div><div id="qpi-body"></div><div id="qpi-rail"></div><div id="qpi-ads" hidden></div>';
     host.addEventListener('click', onClick); host.addEventListener('change', onChange); host.addEventListener('input', onInput);
-    window.addEventListener('beforeunload', function (e) { if (S.busy || dirty()) { e.preventDefault(); e.returnValue = ''; } });
+    window.addEventListener('beforeunload', function (e) { if (S.busy || (S.list && dirty()) || (window.QuillEditionAds && window.QuillEditionAds.busy())) { e.preventDefault(); e.returnValue = ''; } });
     Promise.all([get(CONTENT, '/editions/titles'), get(PROSPECT, '/vl/prospects').catch(function (e) { S.pubErr = e.message; return { publishers: [] }; })]).then(function (x) {
       S.titles = x[0].titles || []; S.pubs = x[1].publishers || [];
       var by = {}; S.titles.forEach(function (t) { (by[t.publisher || 'No publisher'] = by[t.publisher || 'No publisher'] || []).push(t); });
@@ -119,9 +121,28 @@
         '<td><input type="date" data-ed="' + e.id + ':date" value="' + esc(val(e, 'date')) + '" aria-label="Issue date of ' + esc(e.name) + '" class="' + ('date' in d ? 'chg' : '') + (val(e, 'date') ? '' : ' need') + '"></td>' +
         '<td class="n">' + (e.pages || '') + '</td><td class="n">' + (e.ads ? e.linked + ' of ' + e.ads : '<span class="m">Not checked yet</span>') + '</td><td>' + readers(e) + '</td>' +
         '<td><label class="qpi-c' + ('hidden' in d ? ' chg' : '') + '"><input type="checkbox" data-show="' + e.id + '"' + (val(e, 'hidden') ? '' : ' checked') + ' aria-label="Show ' + esc(e.name) + ' to readers"></label></td>' +
-        '<td>' + (e.rev || !e.hasPdf ? (e.hasPdf ? '' : '<span class="m">No PDF</span>') : '<button type="button" class="qpf-btn" data-make="' + e.id + '"' + (S.busy ? ' disabled' : '') + '>Make pages</button>') + '</td></tr>';
+        '<td>' + (e.rev ? adsBtn(e) : !e.hasPdf ? '<span class="m">No PDF</span>' : '<button type="button" class="qpf-btn" data-make="' + e.id + '"' + (S.busy ? ' disabled' : '') + '>Make pages</button>') + '</td></tr>';
     });
     return h + '</tbody></table></div>';
+  }
+  function adsBtn(e) {   // v1.0.3
+    if (!window.QuillEditionAds || !window.IxAdFinder) return ''; var dis = S.busy ? ' disabled' : '';
+    if (e.found) return '<button type="button" class="qpf-btn" data-ads="' + e.id + '"' + dis + '>Check ads</button>';
+    return e.ads ? '<button type="button" class="qpf-btn qpi-q" data-ads="' + e.id + '"' + dis + '>See ads</button>' : '<button type="button" class="ix-ai-btn" data-find="' + e.id + '"' + dis + '>Find ads</button>';
+  }
+  function showAds(e, bad) {
+    if (dirty()) { S.err = 'Save or cancel the changes on this page first.'; paint(); window.scrollTo(0, 0); return; }
+    var all = host.querySelectorAll('.qpi-pick,#qpi-body,#qpi-rail'), hide = function (h) { all.forEach(function (x) { x.hidden = h; }); }; hide(true); S.err = ''; S.ok = '';
+    window.QuillEditionAds.open($('#qpi-ads'), { edition: { id: e.id, rev: e.rev, pages: e.pages, name: e.name }, api: CONTENT, token: token, err: bad || '', close: function (t) {
+      hide(false); S.ok = t; window.scrollTo(0, 0); paint(); loadList(S.ta).then(paint, function (x) { fail(x); paint(); }); } });
+  }
+  function findAds(e) {
+    S.busy = 'find'; S.err = ''; S.ok = ''; S.say[e.id] = 'Reading page 1 of ' + e.pages; paint();
+    window.QuillEditionAds.find({ edition: { id: e.id, rev: e.rev, pages: e.pages, name: e.name }, api: CONTENT, token: token, say: function (d, n) { S.say[e.id] = d < n ? 'Reading page ' + (d + 1) + ' of ' + n : 'Keeping what was found'; live(e.id); } })
+      .then(function (f) { return loadList(S.ta).then(function () { return f; }); }).then(function (f) {
+        delete S.say[e.id]; S.busy = ''; var bad = f.failed.length ? 'Page' + (f.failed.length > 1 ? 's ' : ' ') + f.failed.join(', ') + ' of ' + e.name + ' could not be read.' : '';
+        if (f.found && !dirty()) { showAds(rowOf(e.id), bad); return; } S.ok = f.found ? nn(f.found, 'ad', 'ads') + ' found in ' + e.name + '. Press Check ads.' : 'No ads were found in ' + e.name + '.'; S.err = bad; paint();
+      }, function (x) { delete S.say[e.id]; S.busy = ''; fail(x); paint(); });
   }
   function nameOf(r) { return /\d{4}/.test(r.label || '') ? r.label : MON[+r.month.slice(5) - 1] + ' ' + r.month.slice(0, 4); }
   function left() { var have = {}; S.list.editions.forEach(function (e) { if (e.hasPdf) have[key(e.name)] = 1; if (e.from) have[e.from] = 1; });
@@ -162,9 +183,11 @@
   // ── what the buttons do ──────────────────────────────────
   function fail(e) { S.err = (e && e.message) || String(e); }
   function onClick(ev) {
+    if (ev.target.closest('#qpi-ads') || !ev.target.isConnected) return;                                 // v1.0.3
     var so = ev.target.closest('[data-sort]');
     if (so) { var p = so.getAttribute('data-sort').split(':'), s = S.sort[p[0]]; S.sort[p[0]] = [p[1], s[0] === p[1] ? -s[1] : 1]; paint(); return; }
     var mk = ev.target.closest('[data-make]'); if (mk && !S.busy) { makeOne(mk.getAttribute('data-make')); return; }
+    var fa = ev.target.closest('[data-find],[data-ads]'); if (fa && !S.busy) { if (fa.hasAttribute('data-find')) findAds(rowOf(fa.getAttribute('data-find'))); else showAds(rowOf(fa.getAttribute('data-ads'))); return; }   // v1.0.3
     var a = ev.target.closest('[data-act]'); if (!a || a.disabled) return; var act = a.getAttribute('data-act');
     if (act === 'cancel') { S.edits = {}; S.err = ''; paint(); }
     else if (act === 'save') save();
@@ -176,6 +199,7 @@
     else if (act === 'move') move();
   }
   function onChange(ev) {
+    if (ev.target.closest('#qpi-ads') || !ev.target.isConnected) return;                                 // v1.0.3
     var t = ev.target, g = function (k) { return t.getAttribute(k); };
     if (t.id === 'qpi-sel') {
       if (S.busy || (S.list && dirty())) { t.value = S.ta; S.err = S.busy ? 'Wait until this finishes, then pick another title.' : 'Save or cancel the changes on this title first.'; paint(); return; }

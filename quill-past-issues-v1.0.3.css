@@ -1,4 +1,5 @@
-/* quill-past-issues-v1.0.2.css
+/* quill-past-issues-v1.0.3.css
+   v1.0.3 (30 Dec 2026) the ad buttons in the list.
    v1.0.2 (30 Dec 2026) the Change link is the size of the words beside it (the page's own link style made it a heading).
    v1.0.1 (30 Dec 2026) ticks, labels and sorted headers on one centre line (the page gives every label a bottom margin).
    v1.0.0 (29 Dec 2026, Past Flipbooks S1) Quill · Onboarding · Past issues. Pairs with quill-past-issues-v1.0.1.js.
@@ -32,3 +33,6 @@
 .qpi .qpf-t th button{display:inline-block;position:relative;line-height:1}
 .qpi .qpf-t th button i{position:absolute;left:calc(100% + 5px);top:0;font-style:normal;line-height:1}
 .qpi-link .qpf-btn{height:32px}
+.qpi [hidden]{display:none!important}
+.qpi .qpf-t td .qpf-btn,.qpi .qpf-t td .ix-ai-btn{width:112px;height:30px;padding:0;font-size:var(--ix-fs-13)}
+.qpi .qpf-btn.qpi-q{border:1px solid var(--ps-ink);background:none;color:var(--ps-ink)}
