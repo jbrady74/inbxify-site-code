@@ -1,4 +1,5 @@
-/* ta-cadence-board-v0.7.57.js
+/* ta-cadence-board-v0.7.58.js
+   v0.7.58 (30 Dec 2026, Allocator Check Ads S1; names ruled by Jeff, 30 Dec) — THE ALLOCATOR is the tab and its list of issues; its screens are Intake Review, Allocate and Check ads. Words only.
    ── v0.7.57 (29 Dec 2026, File Intake · Photos and Split Stories Build 1) — TWO PRINT ITEMS, ONE STORY: JOIN THEM HERE ──
    January 2027: p34 "NYC Marathon Runners" and p35 "Marathon Photos" were sent as two items. Intake Review cannot be
    reopened, so the join is here (Jeff, 24 Oct: "that's where it really needs to be"; ruled 29 Dec).
@@ -2489,7 +2490,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '0.7.57';
+  var VERSION = '0.7.58';
   var TAG = '[cadence-board v' + VERSION + ']';
 
   var RAIL_PX = 44;           // D-CB-3 — matches the mockup lock
@@ -2599,7 +2600,7 @@
     }
     var url = scenarioIUrl();
     if (!url) {
-      S.error = 'TA_CONFIG.makeBundles missing — the Allocator cannot load Components or Assets.';
+      S.error = 'TA_CONFIG.makeBundles missing — Allocate cannot load Components or Assets.';
       renderAll(); return;
     }
     S.loading = true;
@@ -5734,9 +5735,9 @@
     var wired = allocWired();   /* v0.7.36 */
     return '<div class="ix-overlay ixcb-ov" data-ixcb="slate-del-no">' +
       '<div class="ix-modal ixcb-modal" role="dialog" aria-modal="true" data-ixcb="noop">' +
-        '<div class="ix-modal-banner ix-modal-banner--alert">Remove from the Allocator</div>' +
+        '<div class="ix-modal-banner ix-modal-banner--alert">Remove from Allocate</div>' +
         '<div class="ix-modal-body">' +
-          '<p>Remove <b>' + esc(r.name) + '</b> from this Allocator?</p>' +
+          '<p>Remove <b>' + esc(r.name) + '</b> from Allocate?</p>' +
           '<p>The row is hidden, not deleted: it stays on record with its print issue. ' +
             'Bringing it back is done in the Webflow editor (unarchive the ALLOCATIONS item). ' +
             'It does not go through Save.</p>' +
@@ -5885,7 +5886,7 @@
 
     /* Fallback is the source filename, and it is styled as a fallback
        so an untitled board never passes for a titled one. */
-    var placeholder = firstOf('issueName') || src || 'Untitled Allocator';
+    var placeholder = firstOf('issueName') || src || 'Untitled issue';
 
     var sub = n
       ? (pages ? pages + 'pp \u00b7 ' : '') + n + ' item' + (n === 1 ? '' : 's') + ' read'
@@ -5902,7 +5903,7 @@
              '<input type="text" class="ixcb-nb-title' + (dirty ? ' ixcb-nb-title--changed' : '') +
                '" data-ixcb-label="1" value="' + esc(lbl) + '" ' +
                'placeholder="' + esc(placeholder) + '" ' +
-               'aria-label="Name this Allocator">' +
+               'aria-label="Name this issue">' +
              (dirty
                ? '<button type="button" class="ix-revert ixcb-nb-revert" ' +
                    'data-ixcb="label-cancel">Cancel</button>' +
@@ -6074,7 +6075,7 @@
               (cadenceKey(cadenceLabel())
                 ? 'No plan carries the cadence label \u201c' + esc(cadenceLabel()) + '\u201d yet. ' +
                   'Set it on an existing plan, or create issues above.'
-                : 'Name this Allocator in the bar above, then set the same label on the plans ' +
+                : 'Name this issue in the bar above, then set the same label on the plans ' +
                   'that belong to it.') +
               '</div>';
     } else {
@@ -6260,7 +6261,7 @@
                'data-ixcb="mode" data-v="' + m.v + '" ' +
                'aria-pressed="' + on + '" title="' + esc(m.t) + '">' + esc(m.l) + '</button>';
     }
-    return '<div class="ixcb-segs" role="group" aria-label="Allocator view">' + out + '</div>';
+    return '<div class="ixcb-segs" role="group" aria-label="Allocate view">' + out + '</div>';
   }
 
   /* v0.6.52 - the issue this Allocator is showing. */
@@ -6278,7 +6279,7 @@
                 the page, at page-header size. */
              '<span class="ixcb-brand" style="font:600 26px/1.15 var(--ix-font-display, Georgia, serif) !important;' +
                'letter-spacing:-.01em;color:#fff !important">' +
-               'Print Issue \u00b7 Allocator' +
+               'Allocate' +
              '</span>' +
 
              '<div class="ixcb-appbar-sp"></div>' +
@@ -6296,14 +6297,14 @@
                ? window.IxInfo.badge({
                    file:    'ta-cadence-board-v' + VERSION + '.js',
                    version: VERSION,
-                   title:   'Print Issue \u00b7 Allocator',
+                   title:   'Allocate',
                    companions: 'ta-cadence-board-v0.6.43.css \u00b7 ix-tokens v1.0.4 \u00b7 ix-refresh-helper v1.1.0 \u00b7 ix-success-toast v1.0.1 \u00b7 ix-collection-fetch \u00b7 ta-create-from-print \u00b7 ta-create-listings v1.0.5 \u00b7 ta-create-events v1.0.3',
-                   blurb:   'The record of what was printed, one Allocator per ' +
+                   blurb:   'The record of what was printed, one screen per ' +
                             'print issue. Rows are ALLOCATIONS the Intake ' +
-                            'Review sent; the Allocator reads plans and placement ' +
+                            'Review sent; Allocate reads plans and placement ' +
                             'live, and + Plan puts an item into an In ' +
                             'Progress Publication Plan. Saves write to the ' +
-                            'CMS and the Allocator holds what was saved until ' +
+                            'CMS and Allocate holds what was saved until ' +
                             'the page catches up, so nothing needs a reload. ' +
                             'Print ads and house ads are listed as a record, ' +
                             'with each advertiser marked Customer or Not a ' +
@@ -8004,7 +8005,7 @@
     pill.type = 'button';
     pill.className = 'ixcb-legacy-pill';
     pill.setAttribute('data-ixcb', 'to-board');
-    pill.innerHTML = 'Print Issue Allocator \u203a';
+    pill.innerHTML = 'Allocate \u203a';
     S.host.insertBefore(pill, S.host.firstChild);
   }
 

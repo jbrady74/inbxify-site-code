@@ -1,4 +1,6 @@
-// ta-chrome-v1.0.16.js
+// ta-chrome-v1.0.17.js
+// v1.0.17 (30 Dec 2026, Allocator Check Ads S1; Jeff, 30 Dec) — THE PRINT ISSUES TAB READS "The Allocator", whatever its label in the
+//   Designer (TAB_NAMES, HC-P-ACA-2). data-w-tab stays PrintIssue.
 // ============================================================
 // ta-chrome-v1.0.16.js
 // v1.0.16 (27 Nov 2026, TA Reskin S4e): the group draws its own rows and clicks Webflow's hidden links; v1.0.15 moved
@@ -337,7 +339,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.0.16';
+  var VERSION = '1.0.17';
 
   // v1.0.12 — Designer tab name -> the name every module finds its
   // pane by. Runs now, at script load, not in init(): the scripts
@@ -809,11 +811,13 @@
   }
 
   // v1.0.13 — labels are title-cased as before; the icon box is gone.
+  var TAB_NAMES = { PrintIssue: 'The Allocator' };   // HC-P-ACA-2 (v1.0.17): the rail's words for a tab, over its Designer label
   function titleCaseTabs() {
     document.querySelectorAll('.pl-link-tabs.w-tab-link .pl-label-sm').forEach(function (label) {
       if (label.dataset.caseDone) return;
       label.dataset.caseDone = '1';
-      label.textContent = titleCase(label.textContent.trim());
+      var tab = label.closest('.w-tab-link');
+      label.textContent = TAB_NAMES[tab && tab.getAttribute('data-w-tab')] || titleCase(label.textContent.trim());   // v1.0.17
     });
   }
 

@@ -1,4 +1,5 @@
-/* ipp-picker-v1.91.js */
+/* ipp-picker-v1.92.js */
+/* v1.92 (30 Dec 2026, Allocator Check Ads S1): one message names The Allocator tab and Allocate, their new names. Nothing else. */
 /* v1.91 (16 Dec 2026, From the Archives S3): THE PICTURE IT DRAWS IS NOW THE TAG. Jeff, 16 Dec: a subtle "FROM THE ARCHIVES"
    tag, like this page's tile tag, replaces the round stamp, in the title's button colours (Accent behind, Main for the words).
    When ix-issue-data v1.0.263+ hands the parts tag, tagBg and tagInk, the picture saved for email is the tag (drawTag):
@@ -1238,7 +1239,7 @@
   'use strict';
   if (!window.IPP) { console.error('[ipp-picker] shell not loaded'); return; }
   var IPP = window.IPP;
-  var VERSION = '1.90';
+  var VERSION = '1.92';
   var FILE = 'ipp-picker-v1.91.js';
 
   /* ════════════════════════════════════════════════════════════
@@ -4244,7 +4245,7 @@
     // v1.20: the slot change stands; say plainly that the print item did not follow
     var freeBad = [];
     frees.forEach(function(it){
-      if (failed[it.key]) freeBad.push('\u201c' + it.name + '\u201d left this plan, but its print item still lists it (' + failed[it.key] + '). Take the plan off it in the Print Issue Allocator');
+      if (failed[it.key]) freeBad.push('\u201c' + it.name + '\u201d left this plan, but its print item still lists it (' + failed[it.key] + '). Take the plan off it on The Allocator tab, in Allocate');
     });
     links.forEach(function(it){
       if (failed[it.key]) { P.fails[it.key] = failed[it.key]; labels.push('Recording \u201c' + it.asset.name + '\u201d on its print item (' + failed[it.key] + ')'); }
