@@ -1,3 +1,11 @@
+// ix-content-v1.7.13.js
+//
+// v1.7.13 (30 Dec 2026, Past Flipbooks S1, Jeff) — A PRINT ISSUE WITH NO DATE GETS THE 1ST OF ITS MONTH.
+//   "December 2026" is dated 2026-12-01 unless a day is typed: monthlies have no publication day, or it does not matter.
+//   Applied when an issue joins the list, when the list is opened (issues already there with no date), and when a date is
+//   cleared. "May/June 2026" takes May. A name with no month and year ("Holiday Guide") still needs its date typed.
+//   A typed date is never changed. HARDCODING (provisional): HC-P-PF1-15 the English month names.
+//
 // ix-content-v1.7.12.js
 //
 // v1.7.12 (29 Dec 2026, Past Flipbooks S1, found by Jeff on the first live test) — CUSTOMERS IS FOUND BY ITS REAL NAME.
@@ -565,7 +573,7 @@
 //   (HOME_TABLES, code: a table name is how code reaches D1); HC-P-CH3-2 batch size cap 50 ops (BATCH_MAX);
 //   HC-P-CH3-3 burst 429 wait cap 20 s (DEFAULTS.burst). Field slugs and create defaults live in KV, not code.
 
-const VERSION = '1.7.12';
+const VERSION = '1.7.13';
 const WF = 'https://api.webflow.com/v2';                         // HC-P-CH1-8
 const PAGE = 100;                                                // HC-P-CH1-8 · Webflow lists at most 100 a request
 const KV_KEYS = {                                                // HC-P-CH1-7
@@ -4191,6 +4199,12 @@ function peToday(tz) {
   const f = z => new Intl.DateTimeFormat('en-CA', { timeZone: z, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
   try { return f(tz || PE_TZ_DEFAULT); } catch (_) { return f(PE_TZ_DEFAULT); }
 }
+const PE_MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];              // HC-P-PF1-15 (v1.7.13)
+function peFirst(name) {   // "December 2026" -> 2026-12-01; '' when the name has no month or no year
+  const t = String(name || '').toLowerCase(), y = /\b(20\d{2})\b/.exec(t);
+  const m = /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/.exec(t);
+  return y && m ? y[1] + '-' + String(PE_MONTHS.indexOf(m[1].slice(0, 3)) + 1).padStart(2, '0') + '-01' : '';
+}
 async function peTitle(env, db, taId) {
   if (!ID24.test(taId || '')) throw httpErr(400, 'taId (a TITLES-ADMIN id) is required.');
   const cfg = await loadConfig(env);
@@ -4215,7 +4229,7 @@ async function peUpsert(db, t, o, by) {
   const name = String(o.name || '').trim().slice(0, 60), key = peKey(name); if (!name) throw httpErr(400, 'Name the print issue (e.g. December 2026).');
   const at = new Date().toISOString();
   await db.prepare('INSERT INTO print_editions (id, title_admin_id, publisher_id, name, name_key, issue_date, page_count, source, source_url, created_at, created_by, updated_at, updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (title_admin_id, name_key) DO NOTHING')
-    .bind(paId(), t.taId, t.publisherId, name, key, o.date || null, o.pages || null, o.source, o.url || null, at, by, at, by).run();
+    .bind(paId(), t.taId, t.publisherId, name, key, o.date || peFirst(name) || null, o.pages || null, o.source, o.url || null, at, by, at, by).run();
   let r = await db.prepare('SELECT * FROM print_editions WHERE title_admin_id=? AND name_key=?').bind(t.taId, key).first();
   if (!r) throw httpErr(500, 'The print edition was not stored.');
   const set = [], v = [];
@@ -4230,6 +4244,8 @@ async function peSync(db, t, by) {
   const have = new Set((((await db.prepare('SELECT name_key FROM print_editions WHERE title_admin_id=? AND (source_url IS NOT NULL OR pdf_key IS NOT NULL)').bind(t.taId).all()).results) || []).map(r => r.name_key));
   let added = 0;
   for (const r of rows) { if (have.has(peKey(r.name))) continue; await peUpsert(db, t, { name: r.name, url: String(r.url), pages: r.pages || null, source: 'print import' }, by); added++; }
+  const bare = ((await db.prepare('SELECT id, name FROM print_editions WHERE title_admin_id=? AND issue_date IS NULL').bind(t.taId).all()).results) || [];   // v1.7.13
+  for (const r of bare) { const d = peFirst(r.name); if (d) await db.prepare('UPDATE print_editions SET issue_date=?, updated_at=?, updated_by=? WHERE id=? AND issue_date IS NULL').bind(d, new Date().toISOString(), by, r.id).run(); }
   return added;
 }
 const peWeb = u => { let s = String(u || '').trim(); if (!s) return ''; if (!/^[a-z]+:/i.test(s)) s = 'https://' + s; try { const x = new URL(s); return /^https?:$/.test(x.protocol) && /\./.test(x.hostname) ? x.href : ''; } catch (_) { return ''; } };
@@ -4296,7 +4312,7 @@ async function peSave(request, env) {
     const name = x.name == null ? r.name : String(x.name).trim().slice(0, 60); if (!name) throw httpErr(400, 'A print edition needs its name. Nothing was saved.');
     if (peKey(name) !== r.name_key) { const o = await db.prepare('SELECT id FROM print_editions WHERE title_admin_id=? AND name_key=? AND id<>?').bind(t.taId, peKey(name), r.id).first(); if (o) throw httpErr(409, '"' + name + '" is already on this title\'s list. Nothing was saved.'); }
     st.push(db.prepare('UPDATE print_editions SET name=?, name_key=?, issue_date=?, hidden=?, updated_at=?, updated_by=? WHERE id=?')
-      .bind(name, peKey(name), x.date == null ? r.issue_date : peDate(x.date), x.hidden == null ? r.hidden : x.hidden ? 1 : 0, at, by, r.id));
+      .bind(name, peKey(name), x.date == null ? r.issue_date : peDate(x.date) || peFirst(name) || null, x.hidden == null ? r.hidden : x.hidden ? 1 : 0, at, by, r.id));
   }
   if (b.onSite != null) st.push(db.prepare('INSERT INTO print_edition_titles (title_admin_id, on_site, updated_at, updated_by) VALUES (?,?,?,?) ON CONFLICT (title_admin_id) DO UPDATE SET on_site=excluded.on_site, updated_at=excluded.updated_at, updated_by=excluded.updated_by').bind(t.taId, b.onSite ? 1 : 0, at, by));
   if (b.adLinks != null) { if (!t.publisherId) throw httpErr(409, 'This title has no publisher, so its ad links cannot be switched.');
