@@ -1,4 +1,16 @@
-/* ix-draft-job-v1.3.4.js
+/* ix-draft-job-v1.3.6.js
+   ── v1.3.6 (29 Dec 2026, File Intake · Photos and Split Stories Build 1) — CAPTIONS FROM THE TEXT FILE ──
+   · A draft's photo captions come from the publisher's text file, matched to each photo by ta-create-from-print
+     v1.3.6 captionsFor. A caption the file does not tie to one photo is not guessed: it is on the card as a need.
+
+   ── v1.3.5 (29 Dec 2026, File Intake · Photos and Split Stories Build 1) — EVERY PHOTO IN THE STORY'S FOLDER ──
+   · Photos come from ta-create-from-print v1.3.5 photoMatch, the same match as Match photos again on a draft card:
+     every photo of the matched folder, in file-name order, and a folder holding only photos now counts.
+   · Two folders that fit about equally are never guessed between: the draft keeps both (data.photoChoices), takes
+     neither, and its card asks which one.
+   · A print item joined from two pages says so in its name (ALLOCATIONS Name, "… · p34-35 · …"; Page holds one
+     number). The draft reads every page of that span, and its pages line shows it.
+   HARDCODING: HC-P-FIP-5 the page span is read from the item's Name, " p<first>-<last> " (spanOf).
    ── v1.3.4 (29 Dec 2026) — THE CARD IS SOLID AGAIN, AND A MISS IS NOT CALLED DONE ──
    · v1.3.3's "sit above a save rail" rule was put inside the card's background rule, which broke both: the card was
      see-through and never moved. The rule is now separate.
@@ -92,7 +104,7 @@
        bodyFromReader: true when the body was read off print,
        prefilledMediaIds, prefilledMedia: [ { id, mediaType, imageUrl, htmlContent, sourceMetadata } ],
                                                            (Intake files: Uploadcare links only, no pictures in here)
-       captions: { mediaId: caption }                      (what Intake's metadata says, when it says anything)
+       captions: { mediaId: caption }                      (v1.3.6: the publisher's text file, matched photo by photo)
        printSource: { pdfUrl, pdfPage, issuePages, issueName, page, printTitle }, printIssueSource,
        section, byline, suggestedCustomer, paid: { override, note }, imageCount,
        pagesRead: [pdf pages], printedPages,
@@ -124,8 +136,8 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  if (window.IxDraftJob && window.IxDraftJob.version === '1.3.4') return;
-  var VERSION = '1.3.4';
+  if (window.IxDraftJob && window.IxDraftJob.version === '1.3.6') return;
+  var VERSION = '1.3.6';
   var TAG = '[ix-draft-job v' + VERSION + ']';
 
   var CONCURRENCY = 3, RETRY_MS = 20000;                              // HC-P-C1b-1
@@ -269,7 +281,7 @@
     if (!contentUrl()) missing.push('TA_CONFIG.contentUrl (ix-content)');
     if (!pubId()) missing.push('the page\u2019s publisher (#title-admin-id data-pub)');
     if (!window.IxTranscribe || typeof window.IxTranscribe.readPdf !== 'function') missing.push('ix-transcribe');
-    if (!window.InbxCreateFromPrint || typeof window.InbxCreateFromPrint.rank !== 'function') missing.push('ta-create-from-print v1.3.2');
+    if (!window.InbxCreateFromPrint || typeof window.InbxCreateFromPrint.captionsFor !== 'function') missing.push('ta-create-from-print v1.3.6');
     if (missing.length) return stop(job, 'The drafting job cannot run on this page: it needs ' + missing.join(', ') + '.');
 
     stageFound(job).then(function () {
@@ -403,10 +415,14 @@
   }
 
   /* -- one print item ------------------------------------------ */
+  function spanOf(name) {   /* v1.3.5 · HC-P-FIP-5 */
+    var m = /(?:^|\s)p(\d+)[-\u2013](\d+)(?:\s|$)/.exec(String(name || ''));
+    return m && Number(m[2]) > Number(m[1]) && Number(m[2]) - Number(m[1]) < MAX_PAGES ? m[1] + '-' + m[2] : '';
+  }
   function allocOf(job, it) {
     var f = it.f;
     return { id: it.id, printTitle: it.name, byline: String(f.byline || ''), imageCount: Number(f['image-count']) || 0,
-             page: f.page, pdfPage: Number(f['pdf-page']) || 0, pdfUrl: String(f['print-pdf-url'] || ''),
+             page: spanOf(f.name) || f.page, pdfPage: Number(f['pdf-page']) || 0, pdfUrl: String(f['print-pdf-url'] || ''),
              issuePages: Number(f['print-issue-pages']) || 0, issueName: job.issueName };
   }
 
@@ -456,14 +472,19 @@
     var cfp = window.InbxCreateFromPrint, files = job.files || [];
     var rk = files.length ? cfp.rank(al, files) : null;
     var by = {}; files.forEach(function (f) { by[f.id] = f; });
-    var textIds = rk ? rk.textIds : [], imageIds = rk ? rk.imageIds : [];
+    var pm = files.length ? cfp.photoMatch(al, files) : null, one = pm && pm.state === 'one' ? pm.folders[0] : null;   /* v1.3.5 */
+    var textIds = rk ? rk.textIds : [], imageIds = one ? one.ids : [];
+    if (rk) { rk.imageIds = imageIds; rk.pm = pm; }
     var useIntakeWords = !!(rk && rk.top && rk.top.hasText && textIds.length);
     var needs = [];
     if (it.linkFail) needs.push(it.linkFail);
     var maybe = cands.filter(function (c) { return c.score < LINK_AT || cands.filter(function (x) { return x.score >= LINK_AT; }).length > 1; });
     if (maybe.length) needs.push('May already exist as ' + maybe.map(function (c) { return q(c.name); }).join(' or ') + ': link it on the Allocator if so.');
     if (job.files == null) needs.push('Intake was not read, so no photos were matched.');
+    else if (pm && pm.state === 'two') needs.push('Two folders could be this story: pick one for its photos.');   /* v1.3.5 */
     else if (!imageIds.length) needs.push(al.imageCount ? 'No photos found in Intake (print shows ' + al.imageCount + ').' : 'No photos found in Intake.');
+
+    if (one) (one.captionsLeft || []).forEach(function (c) { needs.push('Caption not placed: ' + q(c) + '. The text file does not say which picture.'); });   /* v1.3.6 */
 
     var readAs = readKindFor(job, it);   /* v1.3.2 */
     var reading = useIntakeWords ? Promise.resolve(null) : readPrint(al, readAs);
@@ -516,7 +537,9 @@
         return { failed: 'The print page could not be read (' + errText(e) + '). The next run tries again.', pages: pages };
       });
     }
-    return go([first], 0);
+    var span = /^(\d+)-(\d+)$/.exec(String(al.page || '')), start = [first];   /* v1.3.5: a joined item's own pages */
+    if (span) for (var i = 1; i <= Number(span[2]) - Number(span[1]) && start.length < MAX_PAGES; i++) { if (!al.issuePages || first + i <= al.issuePages) start.push(first + i); }
+    return go(start, 0);
   }
 
   function dataOf(job, al, rk, by, rd, cands, wordsFrom) {
@@ -525,8 +548,7 @@
       var f = by[id] || {};
       return { id: id, mediaType: f.kind || 'other', imageUrl: f.imageUrl || '', htmlContent: f.kind === 'text' ? (f.html || '') : '', sourceMetadata: f.metaRaw || '' };
     });
-    var caps = {};
-    ids.forEach(function (id) { var m = (by[id] || {}).meta || {}; var c = m.caption || m.altText || m.alt || ''; if (c) caps[id] = String(c); });
+    var caps = rk && rk.pm && rk.pm.state === 'one' ? rk.pm.folders[0].captions : {};   /* v1.3.6 */
     var f = (job.items.filter(function (x) { return x.id === al.id; })[0] || {}).f || {};
     var pagesRead = rd && rd.pages ? rd.pages : [];
     return {
@@ -542,6 +564,8 @@
       section: String(f.section || ''), byline: al.byline, suggestedCustomer: String(f['suggested-customer'] || ''),
       paid: { override: String(f['paid-override'] || ''), note: String(f['paid-note'] || '') },
       imageCount: al.imageCount, pagesRead: pagesRead, printedPages: printedPages(al, pagesRead),
+      photoChoices: rk && rk.pm && rk.pm.state === 'two' ? rk.pm.folders : undefined,   /* v1.3.5 */
+      photoFolder: rk && rk.pm && rk.pm.state === 'one' ? rk.pm.folders[0].label : '',
       match: { bundle: rk && rk.top ? rk.top.label : '', score: rk && rk.top ? Math.round(rk.top.score * 100) / 100 : 0,
                reasons: rk && rk.top ? rk.top.reasons : [], existing: cands },
       read: rd ? { at: new Date().toISOString(), truncated: !!rd.truncated, continues: !!rd.continues } : null
@@ -550,7 +574,8 @@
   function printedPages(al, pdfPages) {
     var p0 = Number(String(al.page == null ? '' : al.page).split('-')[0]) || 0;
     if (!p0) return '';
-    var n = Math.max(1, pdfPages.length);
+    var sp = /^(\d+)-(\d+)$/.exec(String(al.page || ''));   /* v1.3.5 */
+    var n = Math.max(1, pdfPages.length, sp ? Number(sp[2]) - Number(sp[1]) + 1 : 1);
     return n > 1 ? p0 + '\u2013' + (p0 + n - 1) : String(p0);
   }
 

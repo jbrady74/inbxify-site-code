@@ -1,6 +1,30 @@
-/* ix-drafts-v1.0.3.js
+/* ix-drafts-v1.0.5.js
    ════════════════════════════════════════════════════════════════
    INBXIFY T-A — THE DRAFTS TAB (ASF Rethink C2, 3 Dec 2026)
+
+   v1.0.5 (29 Dec 2026, File Intake · Photos and Split Stories Build 1) — CAPTIONS FROM THE TEXT FILE.
+     · Match photos again also fills the captions the publisher's text file gives (ta-create-from-print v1.3.6), on
+       new photos and on photos already in the draft. It never replaces a caption that is there. This is how a draft
+       made before v1.3.6 gets its captions.
+     · A caption the text file does not tie to one photo is a need on the card, in the publisher's words.
+     · The photos line counts them: "8 photos, 7 with captions".
+
+   v1.0.4 (29 Dec 2026, File Intake · Photos and Split Stories Build 1) — MATCH PHOTOS AGAIN.
+     Approved canvas (Jeff, 29 Dec): "January photos · Match again and Use this photo", artboard 1, one card, four states.
+     · Every article draft card has Match photos again. It reads Intake fresh (one Scenario I read a press) and runs the
+       match a new draft uses (ta-create-from-print v1.3.5 photoMatch). It only ever adds photos: never the words, the
+       headline, a caption or an edit. The first photo added becomes Main only when the draft has none.
+     · Added: the card says how many, from which folder, with "Take the N photos out again" (exactly those, and Main if
+       this set it). Two folders fit: it adds nothing until one is picked. None sent: "Take the photo off the printed
+       page" (the form, then Compare with print looking for the photo) and "Run without a photo" (the need goes; cancel
+       brings it back).
+     · A draft kept from the form keeps its photos in data.media, a print draft in data.prefilledMedia: each gets the
+       photos where it keeps them. Every write re-reads the draft first and names its version, so a draft saved
+       elsewhere meanwhile is never overwritten.
+     · Finish on a kept draft that belongs to a print item goes through Create from print, so the item gets its link.
+     · For the Allocator: folderOf(allocId) (the Intake folder a draft matched) and joined({ into, from, page, images,
+       pdfPages }) (after two print items are joined: the first one's draft is told, the second one's is discarded).
+     HARDCODING: HC-P-FIP-6 the card is 476 px tall (was 410: one more row of buttons); the new words on the card.
 
    v1.0.3 (4 Dec, ASF Rethink B2) — A DRAFT'S PHOTOS COME BACK WITH THEIR CAPTIONS AND ALT TEXT. Finish on an article
      kept from the form passes the draft's photo list to the form as draftPhotos (ta-asf v1.12.38), so the captions and
@@ -58,14 +82,14 @@
 
    HARDCODING (provisional, HC-P-C2-*, recorded in HC-Delta-ASF-Rethink-C2-v0_1.md)
      HC-P-C2-1 the card's words: the pills, the button words, the source labels, the Photo line, Discard's question
-     HC-P-C2-2 the card size (410 px tall, three per row) and its colours (Portal look tokens, stated here)
+     HC-P-C2-2 the card size (476 px tall, three per row) and its colours (Portal look tokens, stated here)
      HC-P-C2-5 which red item goes where (the words the drafting job writes, matched by pattern; anything else opens
                the form at the top)
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  if (window.IxDrafts && window.IxDrafts.version >= '1.0.2') return;
-  var VERSION = '1.0.3';
+  if (window.IxDrafts && window.IxDrafts.version >= '1.0.5') return;
+  var VERSION = '1.0.5';
   var FILE = 'ix-drafts-v' + VERSION + '.js';
   var TAG = '[ix-drafts v' + VERSION + ']';
 
@@ -239,6 +263,9 @@
     if (/headline|title/i.test(t)) return { go: 'f:name', label: 'Headline' };
     return null;
   }
+  function photosLine(n, caps) {   // v1.0.5
+    return n + ' photo' + (n === 1 ? '' : 's') + (!caps ? '' : (caps === n ? (n === 1 ? ' with a caption' : ', all with captions') : ', ' + caps + ' with ' + (caps === 1 ? 'a caption' : 'captions')));
+  }
   function hasLines(d) {
     var x = d.data || {}, out = [];
     if (d.kind === 'article') {
@@ -247,14 +274,14 @@
         if (p.name) out.push('Headline');
         if (p.teaser || p.shortSummary) out.push('Teaser');
         if (p.bodyHtml) out.push('Body');
-        var nm = (x.media || []).length; if (nm) out.push(nm + ' photo' + (nm === 1 ? '' : 's'));
+        var nm = (x.media || []).length; if (nm) out.push(photosLine(nm, (x.media || []).filter(function (m) { return m && m.caption; }).length));
         return out.length ? [out.join(', ') + ' filled in'] : [];
       }
       var by = (x.prefill && x.prefill.writerName) || x.byline || '';
       var sec = x.section || '';
       if (by || sec) out.push((by ? 'Byline ' + by : 'No byline yet') + (sec ? ' · section ' + sec : ''));
-      var n = photosOf(d).length, caps = Object.keys(x.captions || {}).length;
-      if (n) out.push(n + ' photo' + (n === 1 ? '' : 's') + (caps ? ' with captions' : ''));
+      var n = photosOf(d).length, caps = Object.keys(x.captions || {}).filter(function (id) { return x.captions[id]; }).length;
+      if (n) out.push(photosLine(n, caps));   // v1.0.5
       if (x.suggestedCustomer) out.push('Customer: ' + x.suggestedCustomer + (x.paid && x.paid.override === 'paid' ? ' · paid' : ''));
       return out;
     }
@@ -303,9 +330,200 @@
     return c.length === 1 && !c[0].archived ? c[0] : null;
   }
 
+  /* -- v1.0.4 · photos ------------------------------------------ */
+  var PHOTO_NEED = /no photos found|intake was not read|no photos were matched|two folders could|no folder in intake|holds no photos/i;
+  function photoRows(d) {   // [{ id, url }] wherever this draft keeps them
+    var x = d.data || {};
+    if (x.fromForm) return (x.media || []).map(function (m) { return { id: m.mediaId, url: m.imageUrl }; });
+    return (x.prefilledMedia || []).filter(function (m) { return /image/i.test(m.mediaType || ''); }).map(function (m) { return { id: m.id, url: m.imageUrl }; });
+  }
+  function photoState(d) {
+    var x = d.data || {}, n = photosOf(d).length;
+    if (x.photoChoices && x.photoChoices.length > 1) return 'two';
+    if (x.photosAdded && (x.photosAdded.ids || []).length) return 'added';
+    if (x.noPhoto && !n) return 'without';
+    if (x.photoNone && !n) return 'none';
+    return 'plain';
+  }
+  function printedWords(d) {
+    var n = Number((d.data || {}).imageCount) || 0;
+    return n ? ' Print shows ' + n + ' photo' + (n === 1 ? '' : 's') + '.' : '';
+  }
+  function countWords(n) { return n + ' photo' + (n === 1 ? '' : 's'); }
+  function cleanUrl(u) { var m = /^(https?:\/\/[^\/]+\/[0-9a-f-]{36}\/)/i.exec(String(u || '')); return m ? m[1] : String(u || ''); }
+  function copy(o) { return JSON.parse(JSON.stringify(o || {})); }
+  function freshDraft(id) {
+    return api('/drafts/one?id=' + encodeURIComponent(id)).then(function (j) {
+      if (!j || !j.draft) throw new Error('the draft was not found');
+      return j.draft;
+    });
+  }
+  /* Writes photos and needs only; everything else goes back as it was read. */
+  function saveDraft(d, data, needs) {
+    var status = d.status === 'waiting' ? 'waiting' : needs.length ? 'needs' : 'ok';
+    var row = { id: d.id, version: d.version, kind: d.kind, allocId: d.allocId, itemKey: d.itemKey, printIssue: d.printIssue, pages: d.pages,
+                planId: d.planId, name: d.name, status: status, needs: needs, data: data };
+    return api('/drafts/save', { taId: taId(), publisherId: d.publisherId, rows: [row] }).then(function (j) {
+      var r = (j.results || [])[0];
+      if (!r || !r.ok) throw new Error((r && r.error) || 'the draft was not saved');
+      d.data = data; d.needs = needs; d.status = status; d.version = r.version; d.updatedAt = new Date().toISOString();
+      var L = D.lists[d.kind];
+      if (L) L.rows = L.rows.map(function (o) { return o.id === d.id ? d : o; });
+      return d;
+    });
+  }
+  function allocOf(d) {
+    var x = d.data || {}, ps = x.printSource || {}, p = x.prefill || {};
+    return { id: d.allocId || '', printTitle: ps.printTitle || d.name || '', byline: x.byline || p.writerName || '', imageCount: Number(x.imageCount) || 0,
+             page: ps.page, pdfPage: ps.pdfPage, pdfUrl: ps.pdfUrl || '', issueName: d.printIssue || '' };
+  }
+  var CAPTION_NEED = /^Caption not placed: /;
+  function fillCaptions(data, caps) {   // photos already in the draft, blanks only. How many were filled.
+    var n = 0; caps = caps || {};
+    if (data.fromForm) (data.media || []).forEach(function (m) { if (m && caps[m.mediaId] && !String(m.caption || '').trim()) { m.caption = caps[m.mediaId]; n++; } });
+    else {
+      data.captions = data.captions || {};
+      (data.prefilledMedia || []).forEach(function (m) { if (m && caps[m.id] && !data.captions[m.id]) { data.captions[m.id] = caps[m.id]; n++; } });
+    }
+    return n;
+  }
+  function addFolder(d, folder) {
+    var data = copy(d.data), have = {}, needs = d.needs || [];
+    photoRows(d).forEach(function (r) { have[r.id] = 1; });
+    var add = (folder.media || []).filter(function (m) { return m.id && m.imageUrl && !have[m.id]; });
+    delete data.photoChoices; delete data.photoNone;
+    var c0 = fillCaptions(data, folder.captions);   // v1.0.5
+    if (folder.captionsLeft) needs = needs.filter(function (t) { return !CAPTION_NEED.test(t); })
+      .concat(folder.captionsLeft.map(function (t) { return 'Caption not placed: ' + q(t) + '. The text file does not say which picture.'; }));
+    if (!add.length) return { data: data, needs: needs, n: 0, c: c0, left: JSON.stringify(needs) !== JSON.stringify(d.needs || []) };
+    var before = copy({ needs: needs }).needs, p = data.prefill = data.prefill || {}, madeMain = false;
+    if (data.fromForm) {
+      data.media = (data.media || []).concat(add.map(function (m) { return { mediaId: m.id, imageUrl: m.imageUrl, name: m.name || '', caption: (folder.captions || {})[m.id] || '', alt: '' }; }));
+    } else {
+      data.prefilledMediaIds = (data.prefilledMediaIds || []).concat(add.map(function (m) { return m.id; }));
+      data.prefilledMedia = (data.prefilledMedia || []).concat(add);
+      data.captions = data.captions || {};
+      add.forEach(function (m) { var c = (folder.captions || {})[m.id]; if (c && !data.captions[m.id]) data.captions[m.id] = c; });
+    }
+    if (!p.mainImageMediaId && !p.photoEssay) {
+      p.mainImageMediaId = p.ogImageMediaId = add[0].id; p.mainImageSrc = p.ogImageSrc = cleanUrl(add[0].imageUrl); madeMain = true;
+    }
+    data.photoFolder = folder.label || '';
+    data.photosAdded = { ids: add.map(function (m) { return m.id; }), folder: folder.label || '', madeMain: madeMain, noPhoto: data.noPhoto === true, needs: before, at: new Date().toISOString() };
+    delete data.noPhoto;
+    return { data: data, needs: needs.filter(function (t) { return !PHOTO_NEED.test(t); }), n: add.length, c: c0 };
+  }
+  /* One button's work on one card: busy while it runs, the outcome in the card, nothing written when it fails. */
+  function photoWork(d, what, fn) {
+    var u = U(d.id); if (u.busy) return;
+    u.busy = what; u.note = ''; draw();
+    return fn().then(function (note) {
+      u.busy = false; u.note = (note && note.text) || ''; u.tone = (note && note.tone) || 'info';
+      draw(); tell();
+    }).catch(function (e) { u.busy = false; say(d.id, 'Nothing changed: ' + errText(e) + '.', 'bad'); });
+  }
+  function matchAgain(d) {
+    var CF = window.InbxCreateFromPrint, c = cfg();
+    if (!CF || typeof CF.captionsFor !== 'function') { say(d.id, 'Create from print v1.3.6 is not on this page, so photos cannot be matched.', 'bad'); return; }
+    if (!window.IxIntakeRead || !c.titleSlug) { say(d.id, 'Intake cannot be read on this page (ix-intake-read or TA_CONFIG.titleSlug is missing).', 'bad'); return; }
+    return photoWork(d, 'match', function () {
+      return window.IxIntakeRead.read({ url: c.makeBundles, titleSlug: c.titleSlug, fresh: true, who: 'Intake', reason: 'match-photos-again' }).then(function (r) {
+        if (!r || r.ok !== true) throw new Error('Intake did not answer');
+        return freshDraft(d.id).then(function (now) {
+          var pm = CF.photoMatch(allocOf(now), CF.filesFrom(r)), needs = now.needs || [], had = photosOf(now).length;
+          if (pm.state === 'one') {
+            var a = addFolder(now, pm.folders[0]);
+            if (!a.n && (a.c || a.left)) return saveDraft(now, a.data, a.needs).then(function () {   // v1.0.5
+              return { text: a.c ? 'Filled ' + a.c + ' caption' + (a.c === 1 ? '' : 's') + ' from the publisher\u2019s text file. No new photos.' : 'No new photos. A caption in the text file needs a picture: see above.' };
+            });
+            if (!a.n) return { text: 'Nothing new: this draft already has every photo in ' + (pm.folders[0].label ? 'the folder ' + q(pm.folders[0].label) : 'Intake for this story') + '.' };
+            return saveDraft(now, a.data, a.needs).then(function () { return null; });
+          }
+          var data = copy(now.data), rest = needs.filter(function (t) { return !PHOTO_NEED.test(t); });
+          delete data.photosAdded; delete data.photoNone; delete data.photoChoices;
+          if (pm.state === 'two') {
+            data.photoChoices = pm.folders;
+            return saveDraft(now, data, ['Two folders could be this story: pick one for its photos.'].concat(rest)).then(function () { return null; });
+          }
+          if (had) return { text: 'No new photos in Intake for this story.' };
+          if (data.noPhoto) return { text: 'Still no photos in Intake for this story.' };
+          data.photoNone = { folder: pm.textFolder || '', at: new Date().toISOString() };
+          return saveDraft(now, data, [pm.textFolder ? 'The folder ' + q(pm.textFolder) + ' holds no photos.' : 'No folder in Intake matches this story.'].concat(rest)).then(function () { return null; });
+        });
+      });
+    });
+  }
+  function pickFolder(d, i) {
+    return photoWork(d, 'pick' + i, function () {
+      return freshDraft(d.id).then(function (now) {
+        var f = ((now.data || {}).photoChoices || [])[i];
+        if (!f) throw new Error('that folder is no longer offered; press Match photos again');
+        var a = addFolder(now, f);
+        a.needs = a.needs.filter(function (t) { return !PHOTO_NEED.test(t); });
+        return saveDraft(now, a.data, a.needs).then(function () { return a.n ? null : { text: 'This draft already has every photo in ' + q(f.label) + '.' }; });
+      });
+    });
+  }
+  function takeOut(d) {
+    return photoWork(d, 'out', function () {
+      return freshDraft(d.id).then(function (now) {
+        var data = copy(now.data), pa = data.photosAdded;
+        if (!pa || !(pa.ids || []).length) throw new Error('this draft was changed since; open it and take the photos out there');
+        var gone = {}, p = data.prefill || {};
+        pa.ids.forEach(function (id) { gone[id] = 1; });
+        if (data.fromForm) data.media = (data.media || []).filter(function (m) { return !gone[m.mediaId]; });
+        else {
+          data.prefilledMediaIds = (data.prefilledMediaIds || []).filter(function (id) { return !gone[id]; });
+          data.prefilledMedia = (data.prefilledMedia || []).filter(function (m) { return !gone[m.id]; });
+          Object.keys(data.captions || {}).forEach(function (id) { if (gone[id]) delete data.captions[id]; });
+        }
+        if (pa.madeMain && gone[p.mainImageMediaId]) { delete p.mainImageMediaId; delete p.mainImageSrc; if (gone[p.ogImageMediaId]) { delete p.ogImageMediaId; delete p.ogImageSrc; } }
+        if (pa.noPhoto) data.noPhoto = true;
+        delete data.photosAdded; data.photoFolder = '';
+        var needs = (now.needs || []).filter(function (t) { return !CAPTION_NEED.test(t); }).concat((pa.needs || []).filter(function (t) { return PHOTO_NEED.test(t) && !/two folders could/i.test(t); }));
+        if (!photosOf({ data: data }).length && !data.noPhoto && !needs.some(function (t) { return PHOTO_NEED.test(t); })) needs.unshift('No photos found in Intake' + (data.imageCount ? ' (print shows ' + data.imageCount + ')' : '') + '.');
+        return saveDraft(now, data, needs).then(function () { return { text: 'Took ' + countWords(pa.ids.length) + ' out again. Nothing else changed.' }; });
+      });
+    });
+  }
+  function without(d, on) {
+    return photoWork(d, 'without', function () {
+      return freshDraft(d.id).then(function (now) {
+        var data = copy(now.data), needs = now.needs || [];
+        if (on) { data.noPhoto = true; needs = needs.filter(function (t) { return !PHOTO_NEED.test(t); }); }
+        else { delete data.noPhoto; needs = [data.photoNone && data.photoNone.folder ? 'The folder ' + q(data.photoNone.folder) + ' holds no photos.' : 'No folder in Intake matches this story.'].concat(needs); if (!data.photoNone) data.photoNone = { folder: '', at: new Date().toISOString() }; }
+        return saveDraft(now, data, needs).then(function () { return null; });
+      });
+    });
+  }
+  /* The picture stage's own words when there is a choice to make there, and the photo buttons under the lines. */
+  function photoStage(d, ps) {
+    var x = d.data || {};
+    if (ps === 'two') return '<div class="ixd-stage ixd-say ixd-say--ask">Two folders could be this story. Nothing is added until you pick one.</div>';
+    if (ps === 'none') return '<div class="ixd-stage ixd-say ixd-say--bad"><span>' + esc((x.photoNone.folder ? 'The folder ' + q(x.photoNone.folder) + ' holds no photos.' : 'No folder in Intake matches this story.') + printedWords(d)) +
+      ' <button type="button" class="ixd-lk ixd-lk--plain" data-ixd-match="' + esc(d.id) + '">Match again</button></span></div>';
+    if (ps === 'without') return '<div class="ixd-stage ixd-say ixd-say--ok"><span>This story runs without a photo. <button type="button" class="ixd-lk ixd-lk--plain" data-ixd-withoutno="' + esc(d.id) + '">cancel</button></span></div>';
+    return '';
+  }
+  function photoActs(d, ps, busy) {
+    var x = d.data || {}, id = esc(d.id), off = busy ? ' disabled' : '';
+    var one = function (cls, attr, words) { return '<div class="ixd-acts"><button type="button" class="ixd-btn ixd-btn--wide' + cls + '" ' + attr + off + ' title="' + esc(words) + '">' + esc(words) + '</button></div>'; };
+    if (ps === 'two') return x.photoChoices.slice(0, 2).map(function (f, i) {
+      return one(' ixd-btn--line', 'data-ixd-pick="' + id + '" data-i="' + i + '"', busy === 'pick' + i ? 'Adding\u2026' : 'Add ' + f.ids.length + ' from ' + q(f.label)); }).join('');
+    if (ps === 'none') return (x.printSource && x.printSource.pdfUrl ? one(' ixd-btn--line', 'data-ixd-go="' + id + '" data-ixd-to="compare:photo"', 'Take the photo off the printed page') : '') +
+      one('', 'data-ixd-without="' + id + '"', busy === 'without' ? 'Saving\u2026' : 'Run without a photo');
+    if (ps === 'added') return one('', 'data-ixd-out="' + id + '"', busy === 'out' ? 'Taking them out\u2026' : 'Take the ' + countWords(x.photosAdded.ids.length) + ' out again');
+    return one(photosOf(d).length ? '' : ' ixd-btn--line', 'data-ixd-match="' + id + '"', busy === 'match' ? 'Reading Intake\u2026' : 'Match photos again');
+  }
+  function addedNote(x) {
+    var pa = x.photosAdded;
+    return '\u2713 Added ' + countWords(pa.ids.length) + (pa.folder ? ' from the folder ' + q(pa.folder) : ' from Intake') + '.' + (pa.madeMain ? ' The first is Main.' : '') + ' Nothing else changed.';
+  }
+
   /* -- the card ------------------------------------------------ */
   function cardHtml(d) {
     var u = U(d.id), x = d.data || {}, st = PILL[d.status] ? d.status : 'waiting';
+    var ps = d.kind === 'article' ? photoState(d) : '';   /* v1.0.4 */
     var h = '<article class="ixd-card" data-ixd-card="' + esc(d.id) + '">';
     h += '<div class="ixd-hd"><span class="ixd-pill ixd-pill--' + st + '">' + PILL[st] + '</span><span class="ixd-src" title="' + esc(sourceLabel(d)) + '">' + esc(sourceLabel(d)) + '</span></div>';
     h += '<button type="button" class="ixd-name" data-ixd-go="' + esc(d.id) + '" title="' + esc(d.name || '') + '">' + esc(d.name || 'Untitled ' + NOUN[d.kind]) + '</button>';
@@ -316,14 +534,15 @@
         if (ph[i]) slots += '<span class="ixd-ph"><img src="' + esc(ucThumb(ph[i])) + '" alt="" loading="lazy">' + (i === 2 && ph.length > 3 ? '<b>+' + (ph.length - 3) + '</b>' : '') + '</span>';
         else slots += '<span class="ixd-ph ixd-ph--none">' + (i === 0 && !ph.length ? 'No photos' : '') + '</span>';
       }
-      h += '<div class="ixd-stage">' + slots + '</div>';
+      h += photoStage(d, ps) || '<div class="ixd-stage">' + slots + '</div>';   /* v1.0.4 */
     } else {
       h += '<div class="ixd-facts">' + factsOf(d).map(function (f) {
         return '<div class="ixd-fact"><span class="ixd-fk">' + esc(f.k) + '</span><span class="ixd-fv" title="' + esc(f.v) + '">' + esc(f.v) + '</span></div>';
       }).join('') + '</div>';
     }
     /* what it needs, then what it has */
-    var lines = '', needs = d.needs || [], shown = 0, MAX = 3;
+    var lines = '', needs = (d.needs || []).filter(function (t) { return !((ps === 'two' || ps === 'none') && PHOTO_NEED.test(t)); }), shown = 0;
+    var tight = ps === 'two' || ps === 'none' || ps === 'added' || (ps && u.note), MAX = tight ? 1 : ps ? 2 : 3;   /* v1.0.4: the stage or the note says it; the rest keeps to its space */
     needs.forEach(function (t) {
       if (shown >= MAX) return; shown++;
       if (st === 'waiting') { lines += '<li class="ixd-li ixd-li--wait"><i></i><span>' + esc(t) + '</span></li>'; return; }
@@ -336,6 +555,7 @@
     hasLines(d).slice(0, hasMax).forEach(function (t) { if (shown >= MAX + 1) return; shown++; lines += '<li class="ixd-li ixd-li--has"><i></i><span>' + esc(t) + '</span></li>'; });
     if (st === 'waiting' && x.fromForm !== true) lines += shown < MAX + 1 ? '<li class="ixd-li ixd-li--wait"><i></i><span>You can open it now and fill in the rest yourself.</span></li>' : '';
     h += '<ul class="ixd-lines">' + lines + '</ul>';
+    if (ps === 'added' && !u.note && !u.confirm) h += '<div class="ixd-note ixd-note--ok" role="status">' + esc(addedNote(x)) + '</div>';   /* v1.0.4 */
     /* the result of an action, in the card */
     if (u.note) h += '<div class="ixd-note ixd-note--' + (u.tone || 'info') + '" role="status">' + esc(u.note) + '</div>';
     /* actions */
@@ -350,6 +570,7 @@
         h += '<div class="ixd-acts"><button type="button" class="ixd-btn ixd-btn--match" data-ixd-same="' + esc(d.id) + '"' + (u.busy ? ' disabled' : '') + '>' +
              (u.busy === 'update' ? 'Updating…' : esc('Same as ' + cand.name + (cand.date ? ', ' + niceDate(cand.date) : '') + ': update it')) + '</button></div>';
       }
+      if (ps && !u.done) h += photoActs(d, ps, u.busy);   /* v1.0.4 */
       if (!u.done) {
         h += '<div class="ixd-acts"><button type="button" class="ixd-btn ixd-btn--go" data-ixd-go="' + esc(d.id) + '"' + (u.busy ? ' disabled' : '') + '>' + esc(cand ? 'It’s new: open and fix' : GO[st]) + '</button>' +
              '<button type="button" class="ixd-btn ixd-btn--discard" data-ixd-discard="' + esc(d.id) + '"' + (u.busy ? ' disabled' : '') + '>Discard draft</button></div>';
@@ -389,11 +610,13 @@
              'A red item opens that spot. The draft is deleted once Webflow shows the item it became. Discard deletes the draft only.',
       scenarios: [
         { name: 'ix-content · GET /drafts', note: 'the counts, and one kind with its data when a Drafts tab opens (TA_CONFIG.contentUrl)' },
+        { name: 'ix-content · GET /drafts/one, POST /drafts/save', note: 'Match photos again, Take them out again, Run without a photo' },
+        { name: 'Scenario I', note: 'the Intake read behind Match photos again: one a press (ix-intake-read)' },
         { name: 'ix-content · POST /drafts/delete', note: 'Discard (discarded), and a finished draft once its item is confirmed (finished)' },
         { name: 'Scenario G', note: 'the event card’s “Same as …: update it” (ta-create-events send)' },
         { name: 'ix-asset-list · /list?type=event&fresh=1', note: 'the fresh read that confirms that update' }
       ],
-      companions: 'content-library v1.0.97 · ta-create-from-print v1.3.3 · ta-create-events v1.0.16 · ta-create-listings v1.0.13 · ta-asf v1.12.32 · ta-asf-article v1.0.53 · ix-draft-job v1.2.0'
+      companions: 'content-library v1.0.97 · ta-create-from-print v1.3.6 · ta-create-events v1.0.16 · ta-create-listings v1.0.13 · ta-asf v1.12.40 · ta-asf-article v1.0.60 · ix-draft-job v1.3.5'
     });
   }
   function draw() {
@@ -452,19 +675,19 @@
     }
     u.note = ''; u.done = false;
     var ok = false;
-    if (x.fromForm) {
+    if (x.fromForm && !(d.kind === 'article' && d.allocId)) {   // v1.0.4: with a print item, Create from print opens it (its link)
       if (!window.InbxASF || typeof window.InbxASF.open !== 'function') { say(d.id, 'The form (ta-asf) is not on this page, so the draft cannot open.', 'bad'); return; }
       (x.media || []).forEach(function (m) {
         if (m && m.mediaId && typeof window.InbxASF.addMedia === 'function') { try { window.InbxASF.addMedia({ mediaId: m.mediaId, imageUrl: m.imageUrl, name: m.name || '' }); } catch (e) {} }
       });
       ok = window.InbxASF.open({ mode: 'create', assetType: x.assetType || (d.kind === 'listing' ? 'realestate' : d.kind), start: false,
         tenantId: taId() || null, noWorkbench: true, prefill: x.prefill || {}, printSource: x.printSource && x.printSource.pdfUrl ? x.printSource : null,
-        bodyFromReader: x.bodyFromReader === true, articleType: x.articleType || '', draft: { id: d.id, kind: d.kind }, jumpTo: to || '',
+        bodyFromReader: x.bodyFromReader === true, articleType: x.articleType || '', draft: { id: d.id, kind: d.kind }, jumpTo: to || '', noPhoto: x.noPhoto === true,
         draftPhotos: Array.isArray(x.media) ? x.media : [],   // v1.0.3
         onClosed: function () { refreshSoon(); } });
     } else if (d.kind === 'article') {
       var CF = window.InbxCreateFromPrint;
-      if (!CF || typeof CF.openDraft !== 'function') { say(d.id, 'Create from print v1.3.3 is not on this page, so the draft cannot open.', 'bad'); return; }
+      if (!CF || typeof CF.openDraft !== 'function') { say(d.id, 'Create from print v1.3.5 is not on this page, so the draft cannot open.', 'bad'); return; }
       ok = CF.openDraft({ draft: d, jumpTo: to || '', onDone: function () { refreshSoon(); } });
     } else {
       var M = d.kind === 'event' ? window.InbxCreateEvents : window.InbxCreateListings;
@@ -534,6 +757,16 @@
     if ((a = t.closest('[data-ixd-discard-no]'))) { var u0 = U(a.getAttribute('data-ixd-discard-no')); u0.confirm = false; draw(); return; }
     if ((a = t.closest('[data-ixd-discard]'))) { var u1 = U(a.getAttribute('data-ixd-discard')); u1.confirm = true; u1.note = ''; draw(); return; }
     if ((a = t.closest('[data-ixd-same]'))) { var d2 = byId(a.getAttribute('data-ixd-same')); if (d2 && !a.disabled) updateSame(d2); return; }
+    if ((a = t.closest('[data-ixd-match],[data-ixd-pick],[data-ixd-out],[data-ixd-without],[data-ixd-withoutno]'))) {   /* v1.0.4 */
+      if (a.disabled) return;
+      var pick = function (n) { return a.hasAttribute(n) ? byId(a.getAttribute(n)) : null; }, dp;
+      if ((dp = pick('data-ixd-match'))) matchAgain(dp);
+      else if ((dp = pick('data-ixd-pick'))) pickFolder(dp, Number(a.getAttribute('data-i')) || 0);
+      else if ((dp = pick('data-ixd-out'))) takeOut(dp);
+      else if ((dp = pick('data-ixd-without'))) without(dp, true);
+      else if ((dp = pick('data-ixd-withoutno'))) without(dp, false);
+      return;
+    }
     if ((a = t.closest('[data-ixd-go]'))) { var d3 = byId(a.getAttribute('data-ixd-go')); if (d3 && !a.disabled) finish(d3, a.getAttribute('data-ixd-to') || ''); return; }
     if ((a = t.closest('[data-ixd-clear]'))) { F(D.kind)[a.getAttribute('data-ixd-clear')] = ''; draw(); return; }
     if ((a = t.closest('[data-ixd-retry]'))) { refresh(); return; }
@@ -596,7 +829,7 @@
       '.ixd .ixd-sum{flex:1;text-align:right;font-size:13px;color:' + C.mute + ';white-space:nowrap}' +
       '.ixd .ixd-also{font-size:13px;color:' + C.mid + ';margin:-6px 0 14px}' +
       '.ixd .ixd-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}' +
-      '.ixd .ixd-card{height:410px;background:' + C.paper + ';border:1px solid ' + C.line + ';border-radius:12px;padding:16px 18px;display:flex;flex-direction:column;gap:10px;overflow:hidden;margin:0}' +
+      '.ixd .ixd-card{height:476px;background:' + C.paper + ';border:1px solid ' + C.line + ';border-radius:12px;padding:16px 18px;display:flex;flex-direction:column;gap:10px;overflow:hidden;margin:0}' +
       '.ixd .ixd-hd{display:flex;align-items:center;gap:8px;height:24px;flex:none}' +
       '.ixd .ixd-pill{font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;white-space:nowrap}' +
       '.ixd .ixd-pill--ok{background:' + C.okPale + ';color:' + C.ok + '}' +
@@ -637,6 +870,13 @@
       '.ixd .ixd-btn--danger{flex:1;border:1px solid ' + C.bad + ';background:' + C.bad + ';color:' + C.paper + '}' +
       '.ixd .ixd-btn--quiet{border:1px solid ' + C.line + ';background:' + C.paper + ';color:' + C.ink + '}' +
       '.ixd .ixd-btn--match{flex:1;height:38px;font-size:13px;border:1px solid ' + C.info + ';background:' + C.infoPale + ';color:' + C.info + '}' +
+      '.ixd .ixd-btn--wide{flex:1;min-width:0;border:1px solid ' + C.line + ';background:' + C.paper + ';color:' + C.mid + '}' +   /* v1.0.4 */
+      '.ixd .ixd-btn--wide.ixd-btn--line{border:1px solid ' + C.ink + ';color:' + C.ink + ';font-weight:700}' +
+      '.ixd .ixd-stage.ixd-say{display:flex;align-items:center;border-radius:8px;padding:10px 14px;font-size:13px;line-height:1.45;overflow:hidden}' +
+      '.ixd .ixd-say span{background:transparent}' +
+      '.ixd .ixd-say--ask{background:#FBF3E2;color:#5C4210}' +
+      '.ixd .ixd-say--bad{background:' + C.badPale + ';color:' + C.badDeep + '}' +
+      '.ixd .ixd-say--ok{background:' + C.okPale + ';color:' + C.ok + '}' +
       '.ixd .ixd-empty{border:1px dashed ' + C.line + ';border-radius:12px;background:' + C.warm + ';padding:28px;text-align:center;color:' + C.mid + ';display:flex;flex-direction:column;gap:6px;align-items:center}' +
       '.ixd .ixd-empty b{color:' + C.ink + ';font-size:15px}' +
       '.ixd .ixd-info{flex:none}' +
@@ -673,6 +913,39 @@
     }).catch(function (e) { toast('The draft could not be opened: ' + errText(e) + '.', 'error'); refreshSoon(); });
   }
 
+  /* v1.0.4 — for the Allocator: the folder a print item's draft matched. The drafts are read once, when first asked. */
+  var askedFolders = false;
+  function folderOf(allocId) {
+    var L = D.lists.article;
+    if (!L || !L.at) {
+      if (!askedFolders && D.byAlloc && Object.keys(D.byAlloc).length) { askedFolders = true; loadKind('article').then(function () { var b = bus(); if (b) { try { b.emit('drafts:read', {}); } catch (e) {} } }); }
+      return null;
+    }
+    var d = L.rows.filter(function (r) { return r.allocId === String(allocId || ''); })[0], m = d && d.data && d.data.match;
+    return m && m.bundle ? { label: String(m.bundle), score: Number(m.score) || 0 } : null;
+  }
+  /* v1.0.4 — two print items became one: the first one's draft learns its pages, the second one's is discarded. */
+  function joined(o) {
+    var a = forAlloc(o.into), b = forAlloc(o.from), said = [];
+    var p = !a ? Promise.resolve() : freshDraft(a.id).then(function (d) {
+      var data = copy(d.data);
+      data.imageCount = Number(o.images) || data.imageCount || 0;
+      data.printedPages = String(o.page || '').replace('-', '\u2013');
+      if (data.printSource) data.printSource.page = o.page;
+      var needs = (d.needs || []).map(function (t) { return t.replace(/\(print shows \d+\)/, '(print shows ' + data.imageCount + ')'); });
+      d.pages = data.printedPages;
+      return saveDraft(d, data, needs);
+    }).catch(function (e) { said.push('the draft of the first page does not show both pages yet (' + errText(e) + ')'); });
+    return p.then(function () {
+      if (!b) return;
+      return api('/drafts/delete', { taId: taId(), ids: [b.id], why: 'discarded' }).then(function (j) {
+        var r = (j.results || [])[0]; if (r && r.ok === false) throw new Error(r.error || 'refused');
+        var L = D.lists.article; if (L) L.rows = L.rows.filter(function (x) { return x.id !== b.id; });
+      }).catch(function (e) { said.push('the second page\u2019s draft is still in the Drafts tab: discard it there (' + errText(e) + ')'); });
+    }).then(function () { tell(); refreshSoon(); return { ok: !said.length, note: said.join('; '), discarded: !!b }; });
+  }
+
   window.IxDrafts = { version: VERSION, file: FILE, mount: mount, count: count, onCounts: onCounts, refresh: refresh, openDrafts: openDrafts, pickType: pickType,
-                      forAlloc: forAlloc, open: openOne };
+                      forAlloc: forAlloc, open: openOne,
+                      folderOf: folderOf, joined: joined };   // v1.0.4
 })();

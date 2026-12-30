@@ -1,7 +1,35 @@
-/* ta-create-from-print-v1.3.4.js
+/* ta-create-from-print-v1.3.6.js
    ════════════════════════════════════════════════════════════════
-   ta-create-from-print-v1.3.4.js
+   ta-create-from-print-v1.3.6.js
    INBXIFY TA Studio · Create from print (P1 + P2)
+
+   v1.3.6 (29 Dec 2026, File Intake · Photos and Split Stories Build 1) — CAPTIONS FROM THE PUBLISHER'S TEXT FILE.
+     Ruled (Jeff, 29 Dec): drafts fill photo captions from the publisher's text file. They sit in its notes
+     (MEDIA source-metadata, notes), as lines "Photo: <which>" then "Caption: <words>".
+       · captionsFor(images, texts) returns { captions: { mediaId: words }, left: [words] }. A caption goes to the photo
+         whose file name carries the words after "Photo:" (else the caption's own names). One photo each, and only
+         when one photo is clearly the best. A caption with no "Photo:" line goes in only when the folder holds one
+         photo. The rest come back in left, to be shown to a person: never a guess.
+       · The words are the publisher's own; only doubled spaces are closed up.
+       · photoMatch's folders carry captions from it, and captionsLeft. A caption already on the photo wins.
+       · openDraft hands a new draft's captions to the form. They were kept on the draft but never passed on. They
+         show as unsaved changes; Save writes them to MEDIA.
+     HARDCODING: HC-P-FIP-10 the words that start a line: Photo, Image or Picture, and Caption (CAP_PHOTO, CAP_WORDS);
+       at least half the words after "Photo:" must be in the file name (CAP_MIN).
+
+   v1.3.5 (29 Dec 2026, File Intake · Photos and Split Stories Build 1) — ONE PHOTO MATCH FOR A STORY.
+     Ruled (Jeff, 29 Dec): a draft takes every photo in its folder, never a guess between two folders, and Match
+     photos again on a draft card uses the same rule. Two public additions, one fix:
+       · photoMatch(allocation, files): the folder(s) whose photos belong to this print item, from the same ranking
+         the palette uses. { state: 'one' | 'two' | 'none', folders: [{ label, key, score, ids, media, captions }],
+         textFolder }. 'one' takes every photo of the folder (and loose photos named after the story), in file-name
+         order. 'two' when a second folder fits nearly as well: the person picks. A folder that holds only photos
+         counts when its name carries the headline (the drafting job used to see only folders with a text file).
+       · openDraft also opens a draft kept from the form when it belongs to a print item, so the finished article is
+         linked to that item (it was not), and passes on "runs without a photo" (noPhoto).
+     HARDCODING: HC-P-FIP-4 a second folder is a rival within 0.12 of the best (RIVAL_WITHIN), unless only the best
+       one carries the printed headline exactly; a folder with photos must carry 0.6 of the headline when another
+       folder already holds the story's text.
 
    v1.3.4 (3 Dec 2026, ASF Rethink C2) — openDraft hands the print item's section to the form (draftSection), and
      the form (ta-asf v1.12.34) applies the start screen's rules to a draft: headline kept whole when it fits,
@@ -582,8 +610,8 @@
   'use strict';
   if (window.InbxCreateFromPrint) return;
 
-  var VERSION = '1.3.4';
-  var FILE = 'ta-create-from-print-v1.3.4.js';
+  var VERSION = '1.3.6';
+  var FILE = 'ta-create-from-print-v1.3.6.js';
   var LINK_PREFIX = 'asset-';               // HC-P-CFP-18 (103B's linkPrefix, moved here)
   var PIC_IMG_W = 1024, PIC_JPEG_Q = 0.85, BOILER_MIN = 3, BOILER_SHARE = 0.4;   // HC-P-CFP-17
   var PIC_MODEL = 'claude-sonnet-4-6', PIC_W = 1200, PIC_MAX = 12;   // HC-P-CFP-16
@@ -1014,6 +1042,112 @@
         textIds: ids.filter(function (id) { return by[id] && by[id].kind === 'text'; }),
         imageIds: ids.filter(function (id) { return by[id] && by[id].kind === 'image'; })
       };
+    } finally { S = keep; }
+    return out;
+  }
+
+  /* v1.3.5 — the folder(s) whose photos belong to this print item. The same ranking as rank(). */
+  var RIVAL_WITHIN = 0.12;   // HC-P-FIP-4
+  function fileOrder(a, b) {
+    var x = String((a.fd && a.fd['original-filename']) || a.name || ''), y = String((b.fd && b.fd['original-filename']) || b.name || '');
+    return x.localeCompare(y, 'en', { numeric: true, sensitivity: 'base' });
+  }
+  /* v1.3.6 — which caption in the text file belongs to which photo.   HC-P-FIP-10 */
+  var CAP_PHOTO = /^\s*(?:photo|image|picture)\s*#?\d*\s*:\s*(.*)$/i;
+  var CAP_WORDS = /^\s*(?:(?:photo|image|picture)\s+)?captions?\s*#?\d*\s*:\s*(.*)$/i;
+  var CAP_MIN = 0.5;
+  function capPairs(notes) {   // [{ photo: 'which' or '', caption }]
+    var out = [], photo = '', lines = String(notes || '').split(/\r\n|\r|\n/);
+    for (var i = 0; i < lines.length; i++) {
+      var c = CAP_WORDS.exec(lines[i]), p = c ? null : CAP_PHOTO.exec(lines[i]);
+      if (p) { photo = p[1].trim(); continue; }
+      if (!c) continue;
+      var t = c[1];
+      if (!t.trim() && lines[i + 1] && !CAP_WORDS.test(lines[i + 1]) && !CAP_PHOTO.test(lines[i + 1])) t = lines[++i];
+      t = t.replace(/\s+/g, ' ').trim();
+      if (t) out.push({ photo: photo, caption: t });
+      photo = '';
+    }
+    return out;
+  }
+  function capName(f) {   // the file's own name: no order and stock numbers, no ending
+    return String((f.fd && f.fd['original-filename']) || String(f.name || '').replace(/^IMG_+/, ''))
+      .replace(/\.[a-z0-9]{2,5}(?:-[0-9a-f-]{36})?\s*$/i, '').replace(/^\s*\d+\s*-\s*\d{5,}\s*-\s*/, '');
+  }
+  function captionsFor(images, texts) {
+    var caps = {}, left = [], pairs = [];
+    images = images || [];
+    images.forEach(function (f) { var c = String((f.fd && f.fd.caption) || (f.meta && f.meta.caption) || '').trim(); if (c) caps[f.id] = c; });
+    (texts || []).forEach(function (f) { pairs = pairs.concat(capPairs(f.meta && f.meta.notes)); });
+    if (!pairs.length) return { captions: caps, left: left };
+    var set = function (s) { var o = {}; words(s).forEach(function (w) { o[w] = 1; }); return o; };
+    var names = images.map(function (f) { return set(capName(f)); });
+    var own = function (s) {   // the words that tell these photos apart
+      return Object.keys(set(s)).filter(function (w) { return images.length < 2 || !names.every(function (n) { return n[w]; }); });
+    };
+    var share = function (list, n) { return list.length ? list.filter(function (w) { return n[w]; }).length / list.length : 0; };
+    var hits = [];
+    pairs.forEach(function (p, i) {
+      if (!p.photo) return;
+      var a = own(p.photo), b = own(p.caption);
+      var sc = names.map(function (n) { var x = share(a, n), y = share(b, n); return { x: x, y: y, v: x >= CAP_MIN || (!a.length && y >= CAP_MIN) ? x * 10 + y : 0 }; });
+      var top = 0; sc.forEach(function (s) { top = Math.max(top, s.v); });
+      var best = []; sc.forEach(function (s, k) { if (top > 0 && s.v === top) best.push(k); });
+      if (best.length === 1) hits.push({ i: i, k: best[0], v: top });
+    });
+    var usedPair = {}, usedPic = {};
+    hits.sort(function (a, b) { return b.v - a.v; }).forEach(function (h, n) {
+      if (usedPic[h.k]) return;
+      if (hits.some(function (o, m) { return m !== n && o.k === h.k && o.v === h.v; })) return;   // two captions claim it equally
+      usedPic[h.k] = usedPair[h.i] = 1;
+      if (!caps[images[h.k].id]) caps[images[h.k].id] = pairs[h.i].caption;
+    });
+    if (images.length === 1 && pairs.length === 1 && !pairs[0].photo) { usedPair[0] = 1; if (!caps[images[0].id]) caps[images[0].id] = pairs[0].caption; }
+    pairs.forEach(function (p, i) { if (!usedPair[i] && left.indexOf(p.caption) < 0) left.push(p.caption); });
+    return { captions: caps, left: left };
+  }
+  function photoMatch(allocation, files) {
+    var keep = S, out = { state: 'none', folders: [], textFolder: '' };
+    try {
+      S = fresh({ allocation: allocation || {} });
+      S.pool = { loading: false, error: '', files: files || [], groups: groupFiles(files || []) };
+      rankCore();
+      var imgs = function (g) { return g.files.filter(function (f) { return f.kind === 'image' && f.imageUrl; }); };
+      var named = function (r) { return r.title >= PHOTO_NAME_MIN && hasWord(groupHeads(r.group), S.key); };
+      var texts = S.ranked.filter(function (r) { return hasText(r.group) && r.score >= PROPOSE_AT; });
+      var textTop = texts.length ? texts[0] : null;
+      if (textTop) out.textFolder = textTop.group.loose ? '' : textTop.group.label;
+      var textOnly = !!(textTop && !imgs(textTop.group).length);
+      var ok = S.ranked.filter(function (r) {
+        if (r.group.loose || !imgs(r.group).length) return false;
+        if (textOnly) return named(r);
+        return hasText(r.group) ? r.score >= PROPOSE_AT : named(r);
+      }).sort(function (a, b) { return b.score - a.score; });
+      var loose = [];
+      S.ranked.forEach(function (r) { if (r.group.loose && named(r)) loose = loose.concat(imgs(r.group)); });
+      var top = ok[0] || null, picked = [];
+      if (top) {
+        picked = ok.filter(function (r) {
+          return r === top || (r.score >= top.score - RIVAL_WITHIN && !(top.title >= 0.99 && r.title < 0.99));
+        });
+      }
+      var texts0 = function (g) { return g ? g.files.filter(function (f) { return f.kind === 'text'; }) : []; };
+      var pack = function (label, key, score, list, group) {
+        list = list.slice().sort(fileOrder);
+        var tx = texts0(group), cf = captionsFor(list, tx.length ? tx : texts0(textTop && textTop.group));   // v1.3.6
+        return { label: label, key: key, score: Math.round(score * 100) / 100, ids: list.map(function (f) { return f.id; }), captions: cf.captions, captionsLeft: cf.left,
+                 media: list.map(function (f) { return { id: f.id, mediaType: 'image', imageUrl: f.imageUrl, htmlContent: '', sourceMetadata: f.metaRaw || '', name: f.name || '' }; }) };
+      };
+      if (picked.length > 1) {
+        out.state = 'two';
+        out.folders = picked.slice(0, 2).map(function (r) { return pack(r.group.label, r.group.key, r.score, imgs(r.group), r.group); });
+      } else if (top) {
+        out.state = 'one';
+        out.folders = [pack(top.group.label, top.group.key, top.score, imgs(top.group).concat(loose), top.group)];
+      } else if (loose.length) {
+        out.state = 'one';
+        out.folders = [pack('', 'loose', 0, loose)];
+      }
     } finally { S = keep; }
     return out;
   }
@@ -2183,10 +2317,17 @@
     var issue = String(ps.issueName || data.printIssueSource || d.printIssue || '');
     var al = { id: d.allocId || '', type: 'article', pdfUrl: ps.pdfUrl || '', pdfPage: ps.pdfPage, issuePages: ps.issuePages,
                issueName: issue, page: ps.page, printTitle: ps.printTitle || d.name || '' };
-    var link = !!d.allocId;
+    var link = !!d.allocId, ff = data.fromForm === true;   // v1.3.5: ff, a draft kept from the form
+    if (ff) (Array.isArray(data.media) ? data.media : []).forEach(function (m) {
+      if (m && m.mediaId && typeof window.InbxASF.addMedia === 'function') { try { window.InbxASF.addMedia({ mediaId: m.mediaId, imageUrl: m.imageUrl, name: m.name || '' }); } catch (e) {} }
+    });
     S = fresh({ allocation: al, origin: 'drafts', noLink: !link, onDone: typeof o.onDone === 'function' ? o.onDone : null });
     S.inForm = true; S.asfOpen = true;
     S.pool.loading = false; S.existing.loading = false;
+    var capList = ff ? (Array.isArray(data.media) ? data.media : []) : Object.keys(data.captions || {}).map(function (id) {   // v1.3.6
+      var m = (data.prefilledMedia || []).filter(function (x) { return x && x.id === id; })[0] || {};
+      return { mediaId: id, imageUrl: m.imageUrl || '', name: m.name || '', caption: data.captions[id], alt: '' };
+    }).filter(function (m) { return m.imageUrl; });
     var prefill = {}, k;
     for (k in (data.prefill || {})) prefill[k] = data.prefill[k];
     if (issue && !prefill.printIssueSource) prefill.printIssueSource = issue;
@@ -2196,7 +2337,10 @@
         mode: 'create', assetType: 'article', start: false, tenantId: cfg().taItemId || null, noWorkbench: true,
         prefill: prefill, prefilledMediaIds: data.prefilledMediaIds || [], prefilledMedia: data.prefilledMedia || [],
         bodyFromReader: data.bodyFromReader === true, printSource: ps.pdfUrl ? ps : null,
-        draft: { id: d.id, kind: 'article' }, jumpTo: o.jumpTo || '', draftSection: String(data.section || ''),   // v1.3.4
+        draft: { id: d.id, kind: 'article', allocId: d.allocId || '', itemKey: d.itemKey || '', pages: d.pages || '' },   // v1.3.5: kept on Keep as draft
+        jumpTo: o.jumpTo || '', draftSection: ff ? '' : String(data.section || ''),   // v1.3.4
+        articleType: ff ? (data.articleType || '') : '', draftPhotos: capList,   // v1.3.5, v1.3.6
+        noPhoto: data.noPhoto === true,
         afterCreate: link ? function (newId, meta) { return startWrite(newId, meta && meta.name, 'build'); } : null,
         onClosed: function (info) { afterAsf(info); }
       });
@@ -2477,6 +2621,8 @@
   function titleScore(a, b) { a = String(a || ''); b = String(b || ''); return (a && b) ? (titleSim(a, b) + titleSim(b, a)) / 2 : 0; }   // v1.3.0
   window.InbxCreateFromPrint = { open: open, attach: attach, titleScore: titleScore, linkMany: linkMany, version: VERSION, file: FILE,
     filesFrom: filesFrom, rank: rank,   // v1.3.2 — for the drafting job
+    captionsFor: captionsFor,           // v1.3.6
+    photoMatch: photoMatch,             // v1.3.5 — the drafting job and Match photos again
     openDraft: openDraft,               // v1.3.3 — the Drafts tab's Finish
     _internal: { titleSim: titleSim, scoreGroup: scoreGroup, groupFiles: groupFiles },
     // v1.2.1 — what the guess was based on, for the open palette.
