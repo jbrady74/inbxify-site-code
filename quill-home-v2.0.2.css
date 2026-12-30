@@ -1,6 +1,8 @@
-/* quill-home-v2.0.1.css */
+/* quill-home-v2.0.2.css */
 /* ============================================================
    INBXIFY · Quill · staff home (quill-admin page)
+
+   v2.0.2 (30 Dec 2026, Quill Reorganization S1): the Open publisher button in a publisher's header. With quill-home-v2.1.0.js.
 
    v2.0.1 (1 Dec 2026, Quill Prospecting S1) — THE CLICK WAS TAKEN.
    With quill-home-v2.0.5.js: a title tile that is opening greys out
@@ -74,6 +76,7 @@
 
 /* header buttons and counts: fixed widths so nothing moves when a count appears */
 #quill-home-mount .qh-mem-btn{display:inline-flex;align-items:center;justify-content:center;width:84px;height:26px;padding:0 8px;box-sizing:border-box;border:1px solid var(--ps-rule);border-radius:13px;background:var(--ps-paper);font:600 12px/1 var(--ps-sans);color:var(--ps-blue-text);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#quill-home-mount .qh-open-btn{width:112px}
 #quill-home-mount .qh-mem-btn:hover{background:var(--ps-blue-pale);border-color:var(--ps-blue)}
 #quill-home-mount a.qh-portal-btn,#quill-home-mount a.qh-portal-btn:hover,#quill-home-mount a.qh-portal-btn:visited{text-decoration:none!important;color:var(--ps-blue-text)!important}
 #quill-home-mount .qh-stat{display:inline-flex;align-items:center;justify-content:center;width:112px;height:26px;padding:0 8px;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box;border:1px solid var(--ps-rule-soft);border-radius:13px;background:var(--ps-ground-2);font:600 12px/1 var(--ps-sans);color:var(--ps-ink-2);white-space:nowrap}

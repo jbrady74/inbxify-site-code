@@ -1,7 +1,8 @@
-// quill-past-issues-v1.0.4.js
+// quill-past-issues-v1.0.5.js
 // ============================================================
 // INBXIFY — Quill · Onboarding · Past issues
 //
+// v1.0.5 (30 Dec 2026, Quill Reorganization S1) On a publisher's page the title list holds only that publisher's titles: only(ids).
 // v1.0.4 (30 Dec 2026, Jeff) An issue says Check ads until a person has looked at every page of it (ix-content v1.7.16).
 // v1.0.3 (30 Dec 2026, Jeff) — FIND THE ADS. An issue with its pages made has Find ads; the search reads every page, then opens the
 //   cards to check (quill-edition-ads v1.0.0). A search not saved yet says Check ads; a checked issue says See ads.
@@ -24,7 +25,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-past-issues-v1.0.4.js', VERSION = '1.0.4';
+  var FILE = 'quill-past-issues-v1.0.5.js', VERSION = '1.0.5';
   var QC = window.QUILL_CONFIG || {};
   var CONTENT = String(QC.contentUrl || 'https://ix-content.jeff-2cd.workers.dev').replace(/\/+$/, '');        // HC-P-PF1-13
   var PROSPECT = String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, '');
@@ -60,11 +61,18 @@
     window.addEventListener('beforeunload', function (e) { if (S.busy || (S.list && dirty()) || (window.QuillEditionAds && window.QuillEditionAds.busy())) { e.preventDefault(); e.returnValue = ''; } });
     Promise.all([get(CONTENT, '/editions/titles'), get(PROSPECT, '/vl/prospects').catch(function (e) { S.pubErr = e.message; return { publishers: [] }; })]).then(function (x) {
       S.titles = x[0].titles || []; S.pubs = x[1].publishers || [];
-      var by = {}; S.titles.forEach(function (t) { (by[t.publisher || 'No publisher'] = by[t.publisher || 'No publisher'] || []).push(t); });
-      $('#qpi-sel').innerHTML = '<option value="">Pick a title</option>' + Object.keys(by).sort().map(function (p) {
-        return '<optgroup label="' + esc(p) + '">' + by[p].map(function (t) { return '<option value="' + esc(t.taId) + '">' + esc(t.name) + (t.issues ? ' · ' + t.issues : '') + '</option>'; }).join('') + '</optgroup>'; }).join('');
+      fillTitles();
       if (x[0].files === false) { S.err = 'ix-content has no FILES storage bound, so nothing can be moved yet.'; paint(); }
     }).catch(function (e) { $('#qpi-sel').innerHTML = '<option value="">' + esc(e.message) + '</option>'; });
+  }
+  var onlyIds = null;                                                     // v1.0.5: null = every title
+  function only(ids) { var k = JSON.stringify(ids || null); if (k === JSON.stringify(onlyIds)) return; onlyIds = ids || null; if (host && S && S.titles.length) fillTitles(); }
+  function fillTitles() {
+      var by = {}; S.titles.filter(function (t) { return !onlyIds || onlyIds.indexOf(t.taId) >= 0 || (t.taId === S.ta && (S.busy || (S.list && dirty()))); }).forEach(function (t) { (by[t.publisher || 'No publisher'] = by[t.publisher || 'No publisher'] || []).push(t); });
+      $('#qpi-sel').innerHTML = '<option value="">Pick a title</option>' + Object.keys(by).sort().map(function (p) {
+        return '<optgroup label="' + esc(p) + '">' + by[p].map(function (t) { return '<option value="' + esc(t.taId) + '">' + esc(t.name) + (t.issues ? ' · ' + t.issues : '') + '</option>'; }).join('') + '</optgroup>'; }).join('');
+      if (S.ta && onlyIds && onlyIds.indexOf(S.ta) < 0 && !S.busy && !(S.list && dirty())) open('');
+      $('#qpi-sel').value = S.ta || '';
   }
 
   function open(ta) {
@@ -264,5 +272,5 @@
       paint();
     });
   }
-  window.QuillPastIssues = { version: VERSION, file: FILE, mount: mount };
+  window.QuillPastIssues = { version: VERSION, file: FILE, mount: mount, only: only };
 })();

@@ -1,8 +1,17 @@
-// quill-home-v2.0.7.js
+// quill-home-v2.1.0.js
 // ============================================================
-// quill-home-v2.0.7.js
+// quill-home-v2.1.0.js
 // INBXIFY — Quill platform home
 //
+// v2.1.0 (30 Dec 2026, Quill Reorganization S1) — QUILL IS BUILT AROUND THE PUBLISHER.
+//   Jeff (30 Dec, on the mockup "Proposed Quill"): "I like the new proposed quill. You should build that." The row reads
+//   Home, Publishers, Performance, Billing, Library, Settings. Demos, Onboarding and Templates leave it; every tool they
+//   held moved (quill-shelf v1.0.0 draws Library and Settings; quill-prospecting v1.1.0 draws a publisher's page).
+//   · QuillShell.part(key, slot): a tool file draws once into its own box, and the box moves to the page that is open.
+//   · QuillShell.roster(), tile(), portalLink(), members(), route(), go(): Home's own pieces, for a publisher's page.
+//   · Home: each publisher header gains Open publisher (its page in Quill). Portal ↗ and Members are as before.
+//   · Old addresses still work: #templates and #demos open Library, #onboarding opens Publishers.
+//   Companion CSS: quill-home-v2.0.2.css (the new button). HARDCODING: HC-P-QP2-1 has a new list; HC-P-QRO-1 tabAlias.
 // v2.0.7 (25 Dec 2026, Quill Model 700 S1) — THE PROSPECTING TAB IS CALLED PUBLISHERS.
 //   Jeff (25 Dec): the tab row reads Home, Publishers, Demos, … The tab will become one list of every publisher, each
 //   marked client or prospect. For now only the word changes. The tab's key stays 'prospecting', so its address
@@ -315,21 +324,22 @@
     // Each tab: key (the address, #key), name (the word on the row), title (the page title), blurb (Not built yet line).
     // A tab with built:true draws its own panel; the rest show "Not built yet" (the Portal's ruling: every tab shows
     // before it is built). Override the whole list in QUILL_CONFIG.tabs; no code change to add one.
+    // v2.1.0 (HC-P-QP2-1): Demos, Onboarding and Templates left the row; Library and Settings joined it.
     tabs: [
       { key: 'home',        name: 'Home',        title: 'Publishers',  built: true },
       { key: 'prospecting', name: 'Publishers',  title: 'Publishers',
-        blurb: 'Your light CRM for publishers you are pursuing: each title\u2019s zips, email avails and data provider, the sales cadence, documents, and the model that drafts the proposal.' },
-      { key: 'demos',       name: 'Demos',       title: 'Demos',
-        blurb: 'Sample newsletters built for prospects from their own print issue, through the real pipeline.' },
-      { key: 'onboarding',  name: 'Onboarding',  title: 'Onboarding',
-        blurb: 'Everything a signed publisher must supply, then our setup, then the go-live checks, from the Onboarding Runbook. One checklist per publisher, with each title under it.' },
-      { key: 'billing',     name: 'Billing',     title: 'Billing',
-        blurb: 'What each publisher owes per issue: the floor plus the per-ad fees, across every publisher.' },
+        blurb: 'Every publisher on one list: prospect, signed or live. Opening one shows its whole path, from research to live titles.' },
       { key: 'performance', name: 'Performance', title: 'Performance',
         blurb: 'Sends, opens and ad delivery across every publisher and title. The Portal\u2019s Reports tab shows the same for one publisher.' },
-      { key: 'templates',   name: 'Templates',   title: 'Templates',
-        blurb: 'Templates shared across every publisher. What this tab holds is still to be decided.' }
+      { key: 'billing',     name: 'Billing',     title: 'Billing',
+        blurb: 'What each publisher owes, from the product and price on its order form.' },
+      { key: 'library',     name: 'Library',     title: 'Library',
+        blurb: 'What every publisher shares: deck templates, the demo, FAQs and vendor lists.' },
+      { key: 'settings',    name: 'Settings',    title: 'Settings',
+        blurb: 'Rules for every publisher: pricing, prospecting rules, sales steps, title domains.' }
     ],
+    // v2.1.0: an old address still lands somewhere sensible
+    tabAlias: { templates: 'library', demos: 'library', onboarding: 'prospecting', publishers: 'prospecting' },
     place: 'Quill',
     role: 'Staff workspace',
     inbxifyLogo: 'https://cdn.jsdelivr.net/gh/jbrady74/inbxify-site-code@3b93912d00a700f769bb8a295e4dcd49beb22b39/inbxify-logo-v1_8/inbxify-logo-v1_8.svg',
@@ -375,32 +385,59 @@
   var ROOT = null;                                                       // v2.0.0: #quill-home-mount (the Portal shell)
 
   // v2.0.2 — tabs drawn by other files. draw(panel, api) runs once, the first time the tab shows.
-  var DRAWERS = {}, DRAWN = {};
-  function registerTab(key, draw) {
+  // v2.1.0 — register(key, draw, show): show(panel) runs every time the tab is opened.
+  //   PARTS: a tool file draws once, into its own box, and that box is moved to the page that is open. Its state, its
+  //   listeners and anything typed go with it, so one tool can sit in the Library, in Settings or on a publisher's page.
+  var DRAWERS = {}, SHOWERS = {}, DRAWN = {}, PARTS = {}, DATA = null, PAGED = { prospecting: 1 };
+  function registerTab(key, draw, show) {
     if (!key || typeof draw !== 'function') return;
-    DRAWERS[key] = draw;
+    DRAWERS[key] = draw; if (typeof show === 'function') SHOWERS[key] = show;
     if (ROOT) { var p = ROOT.querySelector('[data-qp-panel="' + key + '"]'); if (p && !p.hidden) drawTab(key); }
   }
   function drawTab(key) {
-    if (DRAWN[key] || !DRAWERS[key] || !ROOT) return;
+    if (!DRAWERS[key] || !ROOT) return;
     var panel = ROOT.querySelector('[data-qp-panel="' + key + '"]');
     if (!panel) return;
-    DRAWN[key] = true;
-    panel.innerHTML = '';
-    try { DRAWERS[key](panel, { token: memToken, cfg: CFG, tab: tabByKey(key) }); }
-    catch (e) { console.error('[Quill] tab ' + key + ' failed to draw:', e); panel.innerHTML = '<div class="ps-unbuilt"><p>This tab failed to draw: ' + esc((e && e.message) || e) + '</p></div>'; }
+    if (!DRAWN[key]) {
+      DRAWN[key] = true;
+      panel.innerHTML = '';
+      if (!PAGED[key]) {
+        try { DRAWERS[key](panel, api(key)); }
+        catch (e) { failed(panel, key, e); }
+      }
+    }
+    if (PAGED[key]) { part(key, panel); if (window.QuillPublishers) window.QuillPublishers.mode('pages'); }
+    if (SHOWERS[key]) SHOWERS[key](panel);
   }
-  window.QuillShell = { register: registerTab, token: function () { return memToken(); } };
+  function api(key) { return { token: memToken, cfg: CFG, tab: tabByKey(key) }; }
+  function failed(box, key, e) { console.error('[Quill] ' + key + ' failed to draw:', e); box.innerHTML = '<div class="ps-unbuilt"><p>This tool failed to draw: ' + esc((e && e.message) || e) + '</p></div>'; }
+  function part(key, slot) {
+    if (!slot || !DRAWERS[key]) return null;
+    var box = PARTS[key], home = slot.hasAttribute('data-qp-panel');
+    if (box) { if (box.parentNode !== slot) slot.appendChild(box); }
+    else {
+      box = PARTS[key] = document.createElement('div'); box.className = 'qp-part'; box.setAttribute('data-qp-part', key); slot.appendChild(box);
+      try { DRAWERS[key](box, api(key)); } catch (e) { failed(box, key, e); }
+    }
+    box.classList.toggle('qp-embed', !home);
+    return box;
+  }
+  function openPublisher(p) { go('prospecting'); if (window.QuillPublishers) window.QuillPublishers.open(p); }
+  function go(k) { if (history.replaceState) history.replaceState(null, '', '#' + k); else location.hash = k; showTab(k); }
+  window.QuillShell = { register: registerTab, token: function () { return memToken(); }, part: part, go: go,
+    roster: function () { return DATA ? DATA.publishers : []; },            // every PUBLISHERS row with its titles, as Home shows them
+    tile: function (t) { return tile(t); }, portalLink: function (p) { return portalLink(p); },
+    members: function (p) { openMembers(p); }, route: function (el, href) { goTo(el, href); } };
   function boot() {
     ROOT = document.getElementById('quill-home-mount');
     if (!ROOT) return;
     frame(ROOT);
-    (window.QUILL_TABS || []).forEach(function (t) { if (t) registerTab(t.key, t.draw); });   // v2.0.2: files loaded first
-    window.QUILL_TABS = { push: function (t) { if (t) registerTab(t.key, t.draw); } };                                                         // v2.0.0: header, tabs, one panel per tab
+    (window.QUILL_TABS || []).forEach(function (t) { if (t) registerTab(t.key, t.draw, t.show); });   // v2.0.2: files loaded first
+    window.QUILL_TABS = { push: function (t) { if (t) registerTab(t.key, t.draw, t.show); } };                                                         // v2.0.0: header, tabs, one panel per tab
     var mount = ROOT.querySelector('#qp-home');                          // Home draws here, as the whole mount did before
 
     // ── STAGE 1 · DOM bootstrap. Paint now. ──
-    var data = readSources();
+    var data = DATA = readSources();
     var state = { filter: 'all', term: '', shut: {}, stage: 1, loading: false };
     applyCollapseDefaults(data, state);
 
@@ -809,6 +846,7 @@
           '<div class="qh-grp-stats">' +
             '<button class="qh-mem-btn" type="button" data-qh-members="' + esc(p.id) + '">' + MEM_W.button + '</button>' +   // v1.0.5
             portalLink(p) +                                                                                                // v1.0.7
+            '<button class="qh-mem-btn qh-open-btn" type="button" data-qh-open="' + esc(p.id) + '">Open publisher</button>' +   // v2.1.0
             (live ? '<span class="qh-stat qh-stat--live">' + live + ' live</span>' : '') +
             (notSetOf(p) ? '<span class="qh-stat qh-stat--alert">' + notSetOf(p) + QS_W.count + '</span>' : '') +   // v1.0.4
             reqLink(p) +                                                                                                   // v1.0.8
@@ -830,6 +868,7 @@
     host.innerHTML = html || '<div class="qh-empty">Nothing matches that search.</div>';
     mount.querySelector('#qh-count').textContent =
       shown + (shown === 1 ? ' title' : ' titles');
+    try { window.dispatchEvent(new CustomEvent('quill:roster')); } catch (e) {}   // v2.1.0: a publisher's page repaints its titles
   }
 
   // ══════════════════════════════════════════════════════════
@@ -1162,6 +1201,13 @@
         return;
       }
 
+      var opn = e.target.closest('[data-qh-open]');                     // v2.1.0: the publisher's own page in Quill
+      if (opn) {
+        var op = data.publishers.filter(function (x) { return x.id === opn.getAttribute('data-qh-open'); })[0];
+        if (op) openPublisher(op);
+        return;
+      }
+
       var toggle = e.target.closest('[data-qh-toggle]');
       if (toggle) {
         var id = toggle.getAttribute('data-qh-toggle');
@@ -1223,7 +1269,7 @@
 
   var INFO = {
     home: { blurb: 'Every publisher and its titles. A title tile opens that title in TA Studio; a publisher’s name opens its publisher page; ' +
-                   'Portal ↗ opens its portal in a new tab; Members manages its portal logins. Each live tile shows its current issue and ' +
+                   'Portal ↗ opens its portal in a new tab; Members manages its portal logins; Open publisher opens its page in Quill. Each live tile shows its current issue and ' +
                    'whether the next one is set to go live. The page paints from the on-page lists at once, then from the full collections.',
             scenarios: [
               { name: 'Scenario Q', note: 'reads every PUBLISHERS and TITLES-ADMIN row, 100 at a time' },
@@ -1235,10 +1281,10 @@
     if (!window.IxInfo || !window.IxInfo.badge) return '';
     var t = tabByKey(key), i = INFO[key] || {};
     return window.IxInfo.badge({
-      file: 'quill-home-v2.0.7.js', version: '2.0.7', title: 'Quill · ' + t.name,
+      file: 'quill-home-v2.1.0.js', version: '2.1.0', title: 'Quill · ' + t.name,
       blurb: i.blurb || (t.blurb ? t.blurb + ' Not built yet.' : ''),
       scenarios: i.scenarios || [], heading: 'Pathways',
-      companions: 'quill-home-v2.0.1.css · ps-shell-v1.0.3.css · ix-tokens v1.0.6 · ix-info v1.0.2'
+      companions: 'quill-home-v2.0.2.css · ps-shell-v1.0.3.css · ix-tokens v1.0.7 · ix-info v1.0.2'
     });
   }
 
@@ -1279,12 +1325,10 @@
     root.querySelectorAll('[data-qp-tab]').forEach(function (a) {
       a.addEventListener('click', function (e) {
         e.preventDefault();
-        var k = a.getAttribute('data-qp-tab');
-        if (history.replaceState) history.replaceState(null, '', '#' + k); else location.hash = k;
-        showTab(k);
+        go(a.getAttribute('data-qp-tab'));
       });
     });
-    var start = (location.hash || '').replace(/^#/, '');
+    var start = (location.hash || '').replace(/^#/, ''); start = (CFG.tabAlias || {})[start] || start;   // v2.1.0
     showTab(CFG.tabs.some(function (t) { return t.key === start; }) ? start : CFG.tabs[0].key);
 
     // Account menu (the Portal's): name, email, Sign out.
