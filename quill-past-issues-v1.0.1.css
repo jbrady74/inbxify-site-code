@@ -1,5 +1,6 @@
-/* quill-past-issues-v1.0.0.css
-   v1.0.0 (29 Dec 2026, Past Flipbooks S1) Quill · Onboarding · Past issues. Pairs with quill-past-issues-v1.0.0.js.
+/* quill-past-issues-v1.0.1.css
+   v1.0.1 (30 Dec 2026) ticks, labels and sorted headers on one centre line (the page gives every label a bottom margin).
+   v1.0.0 (29 Dec 2026, Past Flipbooks S1) Quill · Onboarding · Past issues. Pairs with quill-past-issues-v1.0.1.js.
    Tables and buttons are quill-performance's (.qpf-*); this file adds the pick row, the cells and the marks. --ps-* tokens. */
 .qpi{padding-bottom:90px}
 .qpi-pick,.qpi-link{display:flex;align-items:center;gap:10px;font-size:var(--ix-fs-13);color:var(--ps-ink-2)}
@@ -25,3 +26,8 @@
 .qpi-bad,.qpi-ok{margin:14px 0 0;padding:9px 12px;border:1px solid var(--ps-red);background:var(--ps-red-pale);color:var(--ps-red-deep);font-size:var(--ix-fs-13)}
 .qpi-ok{border-color:var(--ps-green);background:var(--ps-green-pale);color:var(--ps-green)}
 .qpi-wait{position:relative;display:flex;align-items:center;gap:10px;margin:28px 0;font-size:var(--ix-fs-15);color:var(--ps-ink-2)}
+.qpi label,.qpi select,.qpi input,.qpi .qpf-btn{margin:0}
+.qpi .qpf-t td,.qpi .qpf-t input[type=checkbox]{vertical-align:middle}.qpi-c{vertical-align:middle}
+.qpi .qpf-t th button{display:inline-block;position:relative;line-height:1}
+.qpi .qpf-t th button i{position:absolute;left:calc(100% + 5px);top:0;font-style:normal;line-height:1}
+.qpi-link .qpf-btn{height:32px}
