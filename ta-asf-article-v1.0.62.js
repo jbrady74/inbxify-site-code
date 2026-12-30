@@ -1,7 +1,16 @@
-/* ta-asf-article-v1.0.60.js */
+/* ta-asf-article-v1.0.62.js */
 /* ============================================================
-   ta-asf-article-v1.0.60.js
+   ta-asf-article-v1.0.62.js
    INBXIFY TA Studio — the Article form of the ASF (create and edit)
+
+   v1.0.62 (30 Dec 2026, File Intake · Photos and Split Stories Build 1) — PHOTOS TRIMMED TO THE FACES (Jeff: "always"). The photo cards and the Insert photo menu (IxUc.faces, ix-uc v1.1.0).
+
+   v1.0.61 (29 Dec 2026, File Intake · Photos and Split Stories Build 1) — THE ARTICLE FORMAT BAR STAYS IN VIEW.
+       · Jeff, 29 Dec: "Article format must stay sticky under the new Article div". The bar pins just under the form's
+         header row while the form scrolls. pinTops() (was byPinTop) measures both, whenever the bar or the byline is
+         painted and when the window changes size: --a2-head-h is the header row, --a2-pin-top is the line under the bar.
+         The byline preview, its marquee and the body toolbar pin at --a2-pin-top, so they stop under the bar.
+     Pairs ta-asf-article-v1.0.34.css. HARDCODING: none new.
 
    v1.0.60 (29 Dec 2026, File Intake · Photos and Split Stories Build 1) — A PHOTO OFF THE PAGE, OR NO PHOTO.
        · A photo cut from the printed page (Compare with print v1.0.10, "Use this photo") joins Images as a real photo:
@@ -870,7 +879,7 @@
       var m = /ta-asf-article-v(\d+\.\d+\.\d+)\.js/.exec(src);
       if (m) return m[1];
     } catch (e) {}
-    return '1.0.60';
+    return '1.0.62';
   })();
 
   /* ── HC · provisional hardcoding entries (doc-maintenance chat
@@ -1957,6 +1966,7 @@
     ensureKindStyles();
     watchKindMenu();
     paintKindParts();   // v1.0.54
+    pinTops();          // v1.0.61
   }
   function closeKindMenu() { if (M.kindMenu) { M.kindMenu = false; renderKind(); } }
   var kindWatch = false;
@@ -2850,8 +2860,8 @@
     return false;   // v1.0.16: Pictures never fold away; the alt boxes always show (Jeff, 28 Nov)
   }
 
-  function imgFill(url) {
-    return url ? '<img class="asf2-imgfill" src="' + esc(thumbUrl(url)) + '" alt="" loading="lazy">' : '';
+  function imgFill(url, w, h) {   // v1.0.62: trimmed to the faces
+    return url ? '<img class="asf2-imgfill" src="' + esc(window.IxUc && IxUc.faces ? IxUc.faces(url, w, h) : thumbUrl(url)) + '" alt="" loading="lazy">' : '';
   }
 
 
@@ -3012,7 +3022,7 @@
           '<span class="asf2-tname">' + esc(photoName(id)) + (M.aiImages[id] ? ' ' + AI_BADGE : '') + '</span>' +
           (roleCh ? '<button type="button" class="ix-revert" data-a2-act="roles-cancel">cancel</button>' : '') +
           (cropCh ? '<button type="button" class="ix-revert" data-a2-revcrop="' + esc(id) + '">cancel crops</button>' : '') + '</div>' +
-        '<button type="button" class="asf2-tthumb" data-a2-view="' + esc(id) + '" title="' + esc((rec.fn ? rec.fn + ' · ' : '') + 'Open full size') + '" aria-label="Open ' + esc(photoName(id, true)) + ' full size">' + imgFill(rec.url) + '</button>' +
+        '<button type="button" class="asf2-tthumb" data-a2-view="' + esc(id) + '" title="' + esc((rec.fn ? rec.fn + ' · ' : '') + 'Open full size') + '" aria-label="Open ' + esc(photoName(id, true)) + ' full size">' + imgFill(rec.url, 480, 300) + '</button>' +
         '<div class="asf2-pills">' + mainPill + ogPill + '</div>' +
         '<div class="asf2-tstat">' + stat + '</div>' +
         '<div class="ix-field"><div class="ix-field-label asf2-caplabel"><span>Caption</span>' +
@@ -3220,7 +3230,7 @@
     pop.innerHTML = '<div class="asf2-pop-head">This article\u2019s images<span>goes where the cursor is</span></div>' +
       (ids.length ? '<div class="asf2-pop-grid">' + ids.map(function (id) {
         var rec = idx[id], j = inl.indexOf(id);
-        return '<button type="button" class="asf2-pop-item" data-a2-insert="' + esc(id) + '"><div>' + imgFill(rec.url) + '</div><span>' +
+        return '<button type="button" class="asf2-pop-item" data-a2-insert="' + esc(id) + '"><div>' + imgFill(rec.url, 280, 124) + '</div><span>' +
           (j > -1 ? 'in body ' + (j + 1) + ' \u00B7 ' : '') + esc(rec.fn || id) + '</span></button>';
       }).join('') + '</div>' : '') +
       '<div class="asf2-pop-foot"><span class="ix-chip-group">' + sizeChips() + '</span></div>' +
@@ -4792,7 +4802,7 @@
     var root = rootEl();
     if (root && root.classList.contains('asf2--pv') !== pvOn()) {
       root.classList.toggle('asf2--pv', pvOn());
-      setTimeout(function () { if (!M) return; if (pvOn()) pvFit(); if (benchOn()) { byPinTop(); byFit(); } }, 0);
+      setTimeout(function () { if (!M) return; if (pvOn()) pvFit(); pinTops(); if (benchOn()) byFit(); }, 0);
     }
     var host = q('[data-a2-pv]');
     var strip = S.overlay ? Array.prototype.slice.call(S.overlay.querySelectorAll('[data-a2-pv-open]')) : [];   // v1.0.35: on the rail, beside the root
@@ -5034,7 +5044,7 @@
   function pvBind() {
     var sc = scroller();
     if (sc && !sc.__a2pv) { sc.__a2pv = true; sc.addEventListener('scroll', function () { if (pvOn()) pvTop(); }, { passive: true }); }
-    if (!window.__a2pvResize) { window.__a2pvResize = true; window.addEventListener('resize', function () { if (M && pvOn()) { pvTop(); pvFit(); } if (M && benchOn()) { byPinTop(); byFit(); } }); }   // v1.0.26 bench; v1.0.27 pin
+    if (!window.__a2pvResize) { window.__a2pvResize = true; window.addEventListener('resize', function () { if (M && pvOn()) { pvTop(); pvFit(); } if (M) pinTops(); if (M && benchOn()) byFit(); }); }   // v1.0.26 bench; v1.0.27 pin
   }
   function pvHTML() {
     return '<aside class="asf2-pv" data-a2-pv hidden aria-label="Preview">' +
@@ -5199,15 +5209,19 @@
 
   /* ── painting ── */
   // v1.0.27 — the pinned byline sits just under the form's header row (its height varies with the title's name).
-  function byPinTop() {
-    var cx = S.overlay && S.overlay.querySelector('[data-a2-cx]'), r = rootEl();
+  // v1.0.61 — and under the Article Format bar, which is pinned too.
+  function pinTops() {
+    var cx = S.overlay && S.overlay.querySelector('[data-a2-cx]'), r = rootEl(), k = q('[data-a2-kind]');
     if (!cx || !r) return;
-    var h = Math.round(cx.getBoundingClientRect().height) + 'px';
-    if (r.style.getPropertyValue('--a2-pin-top') !== h) r.style.setProperty('--a2-pin-top', h);
+    var set = function (name, n) { var v = Math.round(n) + 'px'; if (r.style.getPropertyValue(name) !== v) r.style.setProperty(name, v); };
+    var gap = k ? parseFloat(getComputedStyle(k).getPropertyValue('--a2-kind-gap')) || 0 : 0;
+    var h = cx.getBoundingClientRect().height;
+    set('--a2-head-h', h);
+    set('--a2-pin-top', h + (k ? k.getBoundingClientRect().height + gap * 2 : 0));
   }
   function renderByline() {
     if (!q('[data-a2-by-bench]')) return;   // v1.0.28
-    byPinTop();   // v1.0.27
+    pinTops();   // v1.0.27, v1.0.61
     var a = A(), m = byModel(), f = byFacts(), ck = byChecks();
     // co-writer rows (built only when they change shape, so typing keeps focus)
     var co = q('[data-a2-by-co]'), want = byCoShown() ? 'open' : (byNone() ? 'shut-none' : 'shut');
