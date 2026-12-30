@@ -1,6 +1,11 @@
-/* ix-drafts-v1.0.5.js
+/* ix-drafts-v1.0.7.js
    ════════════════════════════════════════════════════════════════
    INBXIFY T-A — THE DRAFTS TAB (ASF Rethink C2, 3 Dec 2026)
+
+   v1.0.7 (30 Dec 2026, File Intake · Photos and Split Stories Build 1) — PHOTOS TRIMMED TO THE FACES (Jeff: "always"). The photos on a card (IxUc.faces, ix-uc v1.1.0).
+
+   v1.0.6 (29 Dec 2026, File Intake · Photos and Split Stories Build 1) — the lines on a card (byline, photos) are 13 px
+     like the rest: the site's own list style had made them larger than the headline's neighbours.
 
    v1.0.5 (29 Dec 2026, File Intake · Photos and Split Stories Build 1) — CAPTIONS FROM THE TEXT FILE.
      · Match photos again also fills the captions the publisher's text file gives (ta-create-from-print v1.3.6), on
@@ -88,8 +93,8 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  if (window.IxDrafts && window.IxDrafts.version >= '1.0.5') return;
-  var VERSION = '1.0.5';
+  if (window.IxDrafts && window.IxDrafts.version >= '1.0.7') return;
+  var VERSION = '1.0.7';
   var FILE = 'ix-drafts-v' + VERSION + '.js';
   var TAG = '[ix-drafts v' + VERSION + ']';
 
@@ -160,6 +165,7 @@
   function ucThumb(u) {
     u = String(u || '').trim(); if (!u) return '';
     if (!/ucarecdn|ucarecd\.net|uploadcare/i.test(u)) return u;
+    if (window.IxUc && IxUc.faces) return IxUc.faces(u, 372, 276);   // v1.0.7
     if (/\/-\//.test(u)) return u;
     return u.replace(/\/?$/, '/') + '-/preview/480x320/-/quality/smart/';
   }
@@ -616,7 +622,7 @@
         { name: 'Scenario G', note: 'the event card’s “Same as …: update it” (ta-create-events send)' },
         { name: 'ix-asset-list · /list?type=event&fresh=1', note: 'the fresh read that confirms that update' }
       ],
-      companions: 'content-library v1.0.97 · ta-create-from-print v1.3.6 · ta-create-events v1.0.16 · ta-create-listings v1.0.13 · ta-asf v1.12.40 · ta-asf-article v1.0.60 · ix-draft-job v1.3.5'
+      companions: 'content-library v1.0.97 · ta-create-from-print v1.3.7 · ta-create-events v1.0.16 · ta-create-listings v1.0.13 · ta-asf v1.12.42 · ta-asf-article v1.0.62 · ix-draft-job v1.3.5'
     });
   }
   function draw() {
@@ -849,7 +855,7 @@
       '.ixd .ixd-fk{flex:0 0 52px;color:' + C.mute + '}' +
       '.ixd .ixd-fv{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:' + C.ink + '}' +
       '.ixd .ixd-lines{flex:1;min-height:0;overflow:hidden;list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px;font-size:13px;line-height:1.35}' +
-      '.ixd .ixd-li{display:flex;gap:8px;align-items:flex-start;margin:0;padding:0;color:' + C.mid + '}' +
+      '.ixd .ixd-li{font-size:13px;line-height:1.35;display:flex;gap:8px;align-items:flex-start;margin:0;padding:0;color:' + C.mid + '}' +
       '.ixd .ixd-li i{flex:none;width:10px;height:10px;margin-top:4px;border-radius:50%;border:2px solid ' + C.mute + ';background:' + C.paper + '}' +
       '.ixd .ixd-li--need i{border-color:' + C.bad + '}' +
       '.ixd .ixd-li--has i{border-color:' + C.ok + ';background:' + C.ok + '}' +

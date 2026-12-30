@@ -1,6 +1,15 @@
-/* ta-asf-v1.12.40.js
+/* ta-asf-v1.12.42.js
    ============================================================
-   ta-asf-v1.12.40.js
+   ta-asf-v1.12.42.js
+
+   v1.12.42 (30 Dec 2026, File Intake · Photos and Split Stories Build 1) — PHOTOS TRIMMED TO THE FACES (Jeff: "always"). The photo picker, its chosen photo, and the essay
+     gallery ask IxUc.faces (ix-uc v1.1.0). CFG.transforms.galleryTile is gone. Saved photos are unchanged.
+
+   v1.12.41 (30 Dec 2026, File Intake · Photos and Split Stories Build 1) - SHARP PHOTOS IN THE PHOTO ESSAY GALLERY.
+       · The gallery's tiles asked for the picker's 240 px preview (a tall photo came back 110 px wide) and stretched
+         it. They now ask for their own: CFG.transforms.galleryTile, 640 x 640, cropped to the faces. What is saved
+         and what readers see are unchanged.
+     Pairs ta-asf-article-v1.0.35.css. HARDCODING: HC-P-FIP-11 the tile's picture size (CFG.transforms.galleryTile).
 
    v1.12.40 (29 Dec 2026, File Intake · Photos and Split Stories Build 1) - TWO THINGS A DRAFT KEEPS.
        · Keep as draft on an article opened from a print draft keeps which print item it belongs to (open({ draft:
@@ -4693,7 +4702,7 @@
   //   hydrate field each for Main and OG; small MEDIA picker cards.
   // v1.12.6 (8 Nov, Inset Photo S3) — article saves stop sending mainImageAlt
   //   (Scenario G no longer writes alt-text-for-image; the alt lives on MEDIA).
-  var VERSION = '1.12.40';
+  var VERSION = '1.12.42';
   // v1.12.15 — this script's own address, so config/field-limits.json is read from the same commit.
   var SELF_SRC = (document.currentScript && document.currentScript.src) || '';
   // v1.11.14 — undo UTF-8-read-as-Windows-1252 ("Â®" → "®", "â€™" → "’").
@@ -5273,6 +5282,10 @@
   }
   function ogImageDisplayUrl(url) {
     return applyUploadcareTransform(url, CFG.transforms.og);
+  }
+  // v1.12.42 — a photo preview trimmed to the faces, at twice its box (HC-P-FIP-11).
+  function faceUrl(url, w, h) {
+    return window.IxUc && IxUc.faces ? IxUc.faces(url, w, h) : pickerThumbUrl(url);
   }
   function pickerThumbUrl(url) {
     return applyUploadcareTransform(url, CFG.transforms.pickerThumb);
@@ -13517,7 +13530,7 @@
       var m   = byId[id];
       var isHero = (id === heroId);
       var name   = m ? (m.name || m.originalFilename || 'image') : 'Missing MEDIA';
-      var thumb  = (m && m.imageUrl) ? pickerThumbUrl(m.imageUrl) : '';
+      var thumb  = (m && m.imageUrl) ? faceUrl(m.imageUrl, 640, 640) : '';   // v1.12.42
 
       tiles +=
         '<div class="asf-gal-tile' + (isHero ? ' is-hero' : '') + (m ? '' : ' is-missing') + '"' +
@@ -13970,7 +13983,7 @@
     var align  = pk.imgAlign || 'center';
     var isFull = size === 'full';
     var name   = sel.name || sel.originalFilename || 'image';
-    var thumb  = pickerThumbUrl(sel.imageUrl);
+    var thumb  = faceUrl(sel.imageUrl, 320, 320);
 
     var sizeBtns = [['small','33%'],['medium','50%'],['large','75%'],['full','100%']]
       .map(function (pair) {
@@ -14078,7 +14091,7 @@
       if (!src) continue;
       // v1.1.7 — small Uploadcare preview transform so the picker
       // loads fast instead of pulling every MEDIA original.
-      var thumbSrc = pickerThumbUrl(src);
+      var thumbSrc = faceUrl(src, 320, 320);
 
       if (isMulti) {
         // Already-in-gallery tiles render DISABLED rather than hidden,
@@ -18570,7 +18583,7 @@
     var imageUrl = m.imageUrl || '';
     if (imageUrl) {
       thumbHtml = '<div class="asf-pick-thumb">' +
-        '<img class="asf-pick-thumb-img" src="' + esc(pickerThumbUrl(imageUrl)) + '" alt="' + esc(m.name || '') + '" loading="lazy">' +
+        '<img class="asf-pick-thumb-img" src="' + esc(faceUrl(imageUrl, 480, 300)) + '" alt="' + esc(m.name || '') + '" loading="lazy">' +
       '</div>';
     } else {
       thumbHtml = '<div class="asf-pick-thumb empty"><span>' + esc(m.mediaType || 'Media') + '</span></div>';
