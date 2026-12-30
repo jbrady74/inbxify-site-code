@@ -1,7 +1,8 @@
-// quill-edition-ads-v1.0.2.js
+// quill-edition-ads-v1.0.3.js
 // ============================================================
 // INBXIFY — Quill · Onboarding · Past issues · the ads of one print issue
 //
+// v1.0.3 (30 Dec 2026, Jeff: "almost obnoxious") the outline is neon, glows, and carries the business name.
 // v1.0.2 (30 Dec 2026, Jeff) Add an ad we missed outlines in green every ad that has a card, so a miss shows at a glance, and opens
 //   again on the page it was left on.
 // v1.0.1 (30 Dec 2026, Jeff) — IT REMEMBERS. What was settled for an advertiser in another issue (customer, website, linked or not) is
@@ -22,7 +23,7 @@
 
 (function () {
   'use strict';
-  var VERSION = '1.0.2', A = null;
+  var VERSION = '1.0.3', A = null;
   var TABS = [['check', 'Check these'], ['ready', 'Ready to link'], ['none', 'No website'], ['off', 'Not ads']];
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function nn(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
@@ -173,7 +174,7 @@
     document.body.append(d); var pg = d.querySelector('.qea-pg'), im = pg.querySelector('img'), mk = pg.querySelector('i'), use = d.querySelector('[data-s="use"]');
     var show = function () { mk.hidden = !b; if (b) { mk.style.left = b.x * 100 + '%'; mk.style.top = b.y * 100 + '%'; mk.style.width = b.w * 100 + '%'; mk.style.height = b.h * 100 + '%'; } use.disabled = !b || b.w < 0.03 || b.h < 0.02; };
     var had = function () { pg.querySelectorAll('.qea-had').forEach(function (x) { x.remove(); }); if (a) return; me.at = n;
-      me.ads.filter(function (q) { return q.page === n && q.tab !== 'off'; }).forEach(function (q) { var e = document.createElement('s'); e.className = 'qea-had'; e.title = q.name; e.style.cssText = 'left:' + q.box.x * 100 + '%;top:' + q.box.y * 100 + '%;width:' + q.box.w * 100 + '%;height:' + q.box.h * 100 + '%'; pg.insertBefore(e, mk); }); };
+      me.ads.filter(function (q) { return q.page === n && q.tab !== 'off'; }).forEach(function (q) { var e = document.createElement('s'); e.className = 'qea-had'; e.innerHTML = '<b>\u2713 ' + esc(q.name || 'Found') + '</b>'; e.style.cssText = 'left:' + q.box.x * 100 + '%;top:' + q.box.y * 100 + '%;width:' + q.box.w * 100 + '%;height:' + q.box.h * 100 + '%'; pg.insertBefore(e, mk); }); };
     var turn = function () { had(); var pn = d.querySelector('.qea-pn'), k = n; if (pn) pn.textContent = 'Page ' + n + ' of ' + me.o.edition.pages; im.removeAttribute('src'); me.P.page(n).then(function (p) { if (k === n) im.src = p.src; }, function (e) { im.alt = e.message; }); show(); };
     var pt = function (e) { var r = pg.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]; };
     var shut = function () { document.removeEventListener('keydown', keys); d.remove(); if (back && back.focus) back.focus({ preventScroll: true }); };
@@ -190,5 +191,5 @@
     });
     document.addEventListener('keydown', keys); turn(); d.querySelector('button').focus();
   }
-  window.QuillEditionAds = { version: VERSION, file: 'quill-edition-ads-v1.0.2.js', find: find, open: open, busy: function () { return !!A && (A.busy === 'find' || A.busy === 'save' || dirty() > 0); } };
+  window.QuillEditionAds = { version: VERSION, file: 'quill-edition-ads-v1.0.3.js', find: find, open: open, busy: function () { return !!A && (A.busy === 'find' || A.busy === 'save' || dirty() > 0); } };
 })();
