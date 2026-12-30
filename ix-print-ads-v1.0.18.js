@@ -1,4 +1,5 @@
-/* ix-print-ads-v1.0.17.js
+/* ix-print-ads-v1.0.18.js
+   v1.0.18 (30 Dec 2026, Allocator Check Ads S1; names ruled by Jeff, 30 Dec) — THE ALLOCATOR is the tab and its list of issues; its screens are Intake Review, Allocate and Check ads. Words only.
    v1.0.17 (7 Dec 2026, Ad Maker Build S14; Jeff ruled the audit and the mockup): KEPT ARTWORK IS NOT A TASK.
      · The Allocator only accounts for the print issue and files each print ad on its client. "Make a task" (the tick,
        the shape chips, and "Make a task" in the saved summary) is gone: it filed a request in the publisher's name
@@ -134,7 +135,7 @@
 (function () {
   'use strict';
   if (window.IxPrintAds) return;
-  var VERSION = '1.0.17', TAG = '[ix-print-ads v' + VERSION + ']';
+  var VERSION = '1.0.18', TAG = '[ix-print-ads v' + VERSION + ']';
   var FP_SAME = 10, FP_ASK = 20;                                         // HC-P-AMS6-17
   var TASK_SHAPES = ['banner', 'sidebar'];                               // HC-P-AMS6-18: the guess for a display ad
   var SHAPES = [['banner', 'Banner'], ['sidebar', 'Sidebar'], ['text', 'Text ad']];   // v1.0.10: the chips (ix-sales /ads/request shapes)
@@ -168,7 +169,7 @@
     readAt: 'Read at intake:', colPg: 'Pg', colCust: 'Customer', colChk: 'Checked', colDone: 'Done', title: 'Print ads', titleSub: 'in page order \u00b7 open one to box it and settle the customer',
     progress: '{d} of {n} print ads checked', noNext: 'All print ads on this issue are checked.',
     tabTitle: 'Print ads', tabSub: 'one tile per ad, newest first \u00b7 when the same ad runs again, its issue is added to the tile',
-    tabNone: 'No print ads kept for this customer yet. They are kept from the Allocator on the Print Issues tab.',
+    tabNone: 'No print ads kept for this customer yet. They are kept from Allocate, on The Allocator tab.',
     ranIn: 'Ran in: {i}', remove: 'Remove {n} from the inventory', removeOff: 'Remove selected', removeAsk: 'Remove {n}? It stays in the print issue.',
     yes: 'Remove', makeAds: 'Make ads from this', makeFrom: 'Make from this print ad', makeNote: 'One job per shape ticked, linked, all from one brief.', makeN: 'Start {n} job{s}', select: 'Select', loading: 'Reading the print ads\u2026',
     noStore: 'TA_CONFIG.contentUrl is not on this page, so the print ads inventory cannot be read.',

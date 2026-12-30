@@ -1,4 +1,5 @@
-/* ta-admaker-v4.13.17.js
+/* ta-admaker-v4.13.18.js
+   v4.13.18 (30 Dec 2026, Allocator Check Ads S1; names ruled by Jeff, 30 Dec) — THE ALLOCATOR is the tab and its list of issues; its screens are Intake Review, Allocate and Check ads. Words only.
    v4.13.17 (14 Dec 2026, Ad Maker Build S15) — CSS stays v4.12.25. FETCH HUNG ON A TWO-PROOF DESIGN: cvLetter read cv without
    declaring it (v4.13.15), so drawing Check threw and the Canva step stayed on "Fetching the finished picture…". cv is now read in
    cvLetter, and a drawing error shows red on the Canva step instead of a stuck bar.
@@ -1800,7 +1801,7 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  var VERSION = '4.13.17', CSS_FILE = 'ta-admaker-v4.12.25.css';
+  var VERSION = '4.13.18', CSS_FILE = 'ta-admaker-v4.12.25.css';
   var NEEDS = 'needs ix-canva v0.3.6 or later · ix-sales v1.3.62 or later · ix-task-list v1.2.3 or later · ix-members v1.1.1 or later · ix-approval-mail v1.0.4 or later · ix-ai-assist v1.0.0 · ix-save-rail v1.0.3 · ix-ad-thumb v1.0.3 · extract-client v1.4.5 or later · Scenario 104 v3.21 or later';   // HC-P-AMS3-12   // v4.11.0: the Ads tab and the Canva screens
   var BOARD_RETRY_MS = [6000, 12000];   // v4.10.5, HC-P-AM105-1: waits before asking again for a board Webflow refused (429)
   var RB_GROW1 = 1.5, RB_GROWN = 1.25, RB_GROWW = 1.08, BASE_KEEP = 15;   // HC-P-SSB8-26
@@ -8467,7 +8468,7 @@
   //  data-source, kept only when a row carries the stored PDF (data-print-pdf-url). A print-ad row names its customer
   //  (data-suggested-customer, free text) and page (data-pdf-page, else data-page).
   // ══════════════════════════════════════════════════════════════
-  var PRINT_W = { none: 'No print issues with a stored PDF on this title yet. Take one in on the Print Issues tab.',
+  var PRINT_W = { none: 'No print issues with a stored PDF on this title yet. Take one in on The Allocator tab.',
     mine: ' in print', mineNone: 'No print ads found for this customer at intake. Open any issue and find the page.', all: 'All issues',
     page: 'page', pages: 'pages', opening: 'Opening the issue\u2026', size: { full: 'full page', half: 'half page', third: 'third page', quarter: 'quarter page', eighth: 'eighth page' } };
   function printIssues() {
@@ -8564,7 +8565,7 @@
     var h = '<div class="am-srcl" style="margin:2px 0 6px"><b>' + esc(c.name) + ' \u00b7 Print ads on file</b></div>';
     if (INV.tiles == null) return h + '<div class="am-srcl">Reading the print ads on file\u2026</div>';
     if (INV.err) return h + '<div class="am-srcl">' + esc(INV.err) + '</div>';
-    if (!INV.tiles.length) return h + '<div class="am-srcl">None kept yet. Print ads are kept from the Allocator on the Print Issues tab.</div>';
+    if (!INV.tiles.length) return h + '<div class="am-srcl">None kept yet. Print ads are kept from Allocate, on The Allocator tab.</div>';
     return h + '<div class="am-strip" style="margin-bottom:10px">' + INV.tiles.map(function (t) {
       var on = (S.srcs || []).some(function (r) { return r.invTile === t.id; }), th = INV.thumbs[t.id];
       if (!th) { INV.thumbs[t.id] = 'wait'; IxPrintAds.thumb(t, 224).then(function (u) { INV.thumbs[t.id] = u; render(); }).catch(function () { INV.thumbs[t.id] = 'err'; }); }

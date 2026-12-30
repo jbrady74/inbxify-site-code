@@ -1,5 +1,9 @@
-// ix-content-v1.7.16.js
+// ix-content-v1.7.17.js
 //
+// v1.7.17 (30 Dec 2026, Allocator Check Ads S1) A PAST ISSUE CAN BE TAKEN OUT OF THE ARCHIVE. No schema change.
+//   POST /editions/<id>/delete { taId }: its record, its found and checked ads, our PDF copy and its page pictures. Only an issue
+//   moved in from Quill, and only while Quill still holds that PDF, so it can always be moved again. A print import is refused.
+//   GET /editions says canDelete per issue, and names the publisher; GET /editions/titles also sends each title's slug.
 // v1.7.16 (30 Dec 2026, Past Flipbooks S1, Jeff: checking the pages "needs to be mandatory") — NO AD LINKS ARE SAVED FOR AN ISSUE UNTIL A
 //   PERSON SAYS EVERY PAGE WAS LOOKED AT. NEEDS schema v1.18.0 FIRST (print_edition_checks). POST /editions/<id>/ads/save wants
 //   checked:true once per issue; GET /editions and GET /editions/<id>/ads say checked.
@@ -589,7 +593,7 @@
 //   (HOME_TABLES, code: a table name is how code reaches D1); HC-P-CH3-2 batch size cap 50 ops (BATCH_MAX);
 //   HC-P-CH3-3 burst 429 wait cap 20 s (DEFAULTS.burst). Field slugs and create defaults live in KV, not code.
 
-const VERSION = '1.7.16';
+const VERSION = '1.7.17';
 const WF = 'https://api.webflow.com/v2';                         // HC-P-CH1-8
 const PAGE = 100;                                                // HC-P-CH1-8 · Webflow lists at most 100 a request
 const KV_KEYS = {                                                // HC-P-CH1-7
@@ -4321,7 +4325,7 @@ async function peAdsPost(request, env, id, verb) {
   const who = await aiGate(request, env, 'editions.write'), b = await request.json().catch(() => null), found = verb === 'found';
   if (!b || !Array.isArray(b.ads)) throw httpErr(400, 'Send JSON: { ads: [...] }.'); if (b.ads.length > PE_ADS_MAX) throw httpErr(400, 'That is more than ' + PE_ADS_MAX + ' ads.');
   const db = needDb(env), r = await peNeed(db, id), at = new Date().toISOString(), by = who.email || who.memberId || '', ads = b.ads.map(a => peAdIn(a, r));
-  if (!found && b.checked !== true && !(await peChecked(db, [id])).has(id)) throw httpErr(409, 'Check the pages of this issue first. Refresh Quill if you do not see that step. Nothing was saved.');
+  if (!found && b.checked !== true && !(await peChecked(db, [id])).has(id)) throw httpErr(409, 'Check the pages of this issue first. Refresh the page if you do not see that step. Nothing was saved.');
   const ids = [...new Set(ads.map(a => a.customerId).filter(Boolean))];
   if (ids.length) {   // a customer of another publisher never lands on this one's pages
     const cid = await customersCid(db), ok = new Set(); for (const part of chunk(ids, 80)) (((await db.prepare('SELECT item_id FROM copy_items WHERE collection_id=? AND publisher_id=? AND item_id IN (' + part.map(() => '?').join(',') + ')').bind(cid, r.publisher_id, ...part).all()).results) || []).forEach(x => ok.add(x.item_id));
@@ -4364,19 +4368,20 @@ async function pePic(request, env, id, rev, kind, n) {
 async function peTitlesGet(request, env) {
   await aiGate(request, env, 'editions.read');
   const db = needDb(env), cfg = await loadConfig(env), T = cfg.s.tenancy;
-  const ts = ((await db.prepare('SELECT item_id, name, publisher_id FROM copy_items WHERE collection_id=? AND is_archived=0 ORDER BY name').bind(T.titlesAdmin).all()).results) || [];
+  const ts = ((await db.prepare('SELECT item_id, name, slug, publisher_id FROM copy_items WHERE collection_id=? AND is_archived=0 ORDER BY name').bind(T.titlesAdmin).all()).results) || [];
   const ps = new Map((((await db.prepare('SELECT item_id, name FROM copy_items WHERE collection_id=?').bind(T.publishers).all()).results) || []).map(p => [p.item_id, p.name]));
   const on = new Map((((await db.prepare('SELECT title_admin_id, on_site FROM print_edition_titles').all()).results) || []).map(x => [x.title_admin_id, !!x.on_site]));
   const n = new Map((((await db.prepare('SELECT title_admin_id, COUNT(*) AS n FROM print_editions GROUP BY title_admin_id').all()).results) || []).map(x => [x.title_admin_id, x.n]));
-  return { ok: true, titles: ts.map(t => ({ taId: t.item_id, name: t.name, publisherId: t.publisher_id || '', publisher: ps.get(t.publisher_id) || '', onSite: !!on.get(t.item_id), issues: n.get(t.item_id) || 0 })), files: !!env.FILES, meta: { version: VERSION } };
+  return { ok: true, titles: ts.map(t => ({ taId: t.item_id, name: t.name, slug: t.slug || '', publisherId: t.publisher_id || '', publisher: ps.get(t.publisher_id) || '', onSite: !!on.get(t.item_id), issues: n.get(t.item_id) || 0 })), files: !!env.FILES, meta: { version: VERSION } };
 }
 async function peListGet(request, env, url) {
   const who = await aiGate(request, env, 'editions.read'), db = needDb(env), t = await peTitle(env, db, url.searchParams.get('taId') || '');
   const added = await peSync(db, t, 'print import'), sw = await peSwitches(db, t), today = peToday(t.tz);
   const rows = ((await db.prepare('SELECT * FROM print_editions WHERE title_admin_id=? ORDER BY COALESCE(issue_date, \'9999\') DESC, name').bind(t.taId).all()).results) || [];
   const seen = await peChecked(db, rows.map(r => r.id));
-  const out = []; for (const r of rows) { const all = await peAdRows(db, r), ads = all.filter(a => a.saved && !a.off); out.push({ ...peOut(r), shown: peShown(r, sw, today), waiting: !!(r.issue_date && r.issue_date > today), ads: ads.length, linked: ads.filter(a => a.link && a.href).length, checked: seen.has(r.id), found: all.filter(a => !a.saved).length, todo: ads.filter(a => a.todo).length }); }
-  return { ok: true, title: { taId: t.taId, name: t.name, publisherId: t.publisherId }, onSite: sw.onSite, adLinks: sw.adLinks, today, added, editions: out, files: !!env.FILES, meta: { version: VERSION, by: who.email || '' } };
+  const out = []; for (const r of rows) { const all = await peAdRows(db, r), ads = all.filter(a => a.saved && !a.off); out.push({ ...peOut(r), canDelete: peMoved(r), shown: peShown(r, sw, today), waiting: !!(r.issue_date && r.issue_date > today), ads: ads.length, linked: ads.filter(a => a.link && a.href).length, checked: seen.has(r.id), found: all.filter(a => !a.saved).length, todo: ads.filter(a => a.todo).length }); }
+  const pub = await db.prepare('SELECT name FROM copy_items WHERE collection_id=? AND item_id=?').bind(t.cfg.s.tenancy.publishers, t.publisherId).first();   // v1.7.17
+  return { ok: true, title: { taId: t.taId, name: t.name, publisherId: t.publisherId, publisher: (pub && pub.name) || '' }, onSite: sw.onSite, adLinks: sw.adLinks, today, added, editions: out, files: !!env.FILES, meta: { version: VERSION, by: who.email || '' } };
 }
 async function peSave(request, env) {
   const who = await aiGate(request, env, 'editions.write'), b = await request.json().catch(() => null); if (!b) throw httpErr(400, 'Send JSON: { taId, rows, onSite, adLinks }.');
@@ -4417,6 +4422,21 @@ async function peMove(request, env) {
   const got = await files.head(key); if (!got || got.size !== o.size) throw httpErr(502, 'The PDF copy did not arrive whole. Move this issue again.');
   await db.prepare('UPDATE print_editions SET pdf_key=?, source_ref=?, updated_at=?, updated_by=? WHERE id=?').bind(key, src, new Date().toISOString(), by, r.id).run();
   return { ok: true, edition: peOut(await peRow(db, r.id)), meta: { version: VERSION } };
+}
+// POST /editions/<id>/delete { taId } (v1.7.17): undoes a move from Quill
+const PE_QUILL_PDF = /^prospects\/[^/]+\/issues\/[^/]+\/\d{4}-\d{2}\.pdf$/;
+const peMoved = r => !r.source_url && PE_QUILL_PDF.test(r.source_ref || '');
+async function peDelete(request, env, id) {
+  const who = await aiGate(request, env, 'editions.write'), b = await request.json().catch(() => null), db = needDb(env), files = peFiles(env), r = await peNeed(db, id);
+  if (!b || r.title_admin_id !== b.taId) throw httpErr(409, 'That print issue belongs to another title. Nothing was deleted.');
+  if (!peMoved(r)) throw httpErr(409, 'Only a past issue moved in from Quill can be deleted here. Nothing was deleted.');
+  if (!(await files.head(r.source_ref))) throw httpErr(409, 'Quill no longer holds the PDF of ' + r.name + ', so this is the only copy. Nothing was deleted.');
+  await db.batch(['print_edition_ads', 'print_edition_checks'].map(t => db.prepare('DELETE FROM ' + t + ' WHERE edition_id=?').bind(id)).concat(db.prepare('DELETE FROM print_editions WHERE id=?').bind(id)));
+  if (await peRow(db, id)) throw httpErr(500, r.name + ' is still in the archive. Try again.');                       // TOAST-TRUTH
+  let left = 0; try { const ks = await peListKeys(files, 'editions/' + id + '/'); for (let i = 0; i < ks.length; i += 500) await files.delete(ks.slice(i, i + 500)); }
+  catch (e) { left = 1; console.log('ix-content edition delete: files of ' + id + ' left behind: ' + e.message); }   // nothing points at them any more
+  console.log('ix-content edition ' + id + ' (' + r.name + ') deleted by ' + (who.email || who.memberId || ''));
+  return { ok: true, id, name: r.name, filesLeft: !!left, meta: { version: VERSION } };
 }
 function pePdfUrl(u) { let x; try { x = new URL(String(u)); } catch (_) { x = null; } if (!x || x.protocol !== 'https:' || !PE_PDF_HOSTS.test(x.hostname)) throw httpErr(400, 'The PDF must be an https Uploadcare link.'); return x.href; }
 // GET /editions/<id>/pdf (staff): our own copy; an import's PDF is copied in from Uploadcare the first time
@@ -4472,6 +4492,7 @@ async function editionsRoute(request, env, url, p, m, cors) {   // null = not an
     if (s.length === 1 && s[0] === 'move') return json(await peMove(request, env), 200, cors);
     if (s.length === 3 && s[1] === 'ads' && (s[2] === 'found' || s[2] === 'save')) return json(await peAdsPost(request, env, s[0], s[2]), 200, cors);   // v1.7.14
     if (s.length === 2 && s[1] === 'pic') return json(await pePicPut(request, env, s[0], url), 200, cors);
+    if (s.length === 2 && s[1] === 'delete') return json(await peDelete(request, env, s[0]), 200, cors);   // v1.7.17
     if (s.length === 2 && s[1] === 'pics') return json(await pePicsDone(request, env, s[0]), 200, cors);
   }
   throw httpErr(404, 'No such print editions address.');

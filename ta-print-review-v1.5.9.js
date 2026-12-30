@@ -1,4 +1,5 @@
-/* ta-print-review-v1.5.8.js
+/* ta-print-review-v1.5.9.js
+   v1.5.9 (30 Dec 2026, Allocator Check Ads S1; names ruled by Jeff, 30 Dec) — THE ALLOCATOR is the tab and its list of issues; its screens are Intake Review, Allocate and Check ads. Words only.
    ── v1.5.8 · A PAGE OF PHOTOS CAN BELONG TO THE STORY BEFORE IT (Jeff, 29 Dec) ──
    January 2027: p34 "NYC Marathon Runners" and p35 "Marathon Photos" are one story, and Join was never offered,
    because it was offered only where the words run on from one page to the next. Ruled: a next page with no byline,
@@ -450,7 +451,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.5.8';
+  var VERSION = '1.5.9';
   var TAG = '[print-review v' + VERSION + ']';
 
   var PDFJS_DEFAULT = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
@@ -1087,7 +1088,7 @@
   function skeleton() {
     R.root.innerHTML =
       '<div class="tpr-backrow">' +
-        '<button type="button" class="ix-revert" data-tr-back>\u2039 Print Issues</button>' +
+        '<button type="button" class="ix-revert" data-tr-back>\u2039 The Allocator</button>' +
       '</div>' +
       '<div class="tpr-head" data-tr-head></div>' +
       '<div class="tpr-conflict" data-tr-conflict hidden></div>' +
@@ -1122,7 +1123,7 @@
       '<div style="display:flex;flex-direction:column;gap:2px;min-width:0">' +
         '<span class="tpr-eyebrow" style="font-size:11px;font-weight:700;letter-spacing:.12em;' +
           'text-transform:uppercase;line-height:1.2;color:var(--ix-gold-ink, #8A6E2E) !important">' +
-          'Print Issue \u00b7 Intake Review</span>' +
+          'Intake Review</span>' +
         '<h1 class="tpr-title">' + esc(R.issueName || 'Which issue is this?') + '</h1>' +
         issuePickerHtml() +
       '</div>' +
@@ -1227,12 +1228,12 @@
       window.IxInfo.badge({
         file: 'ta-print-review-v' + VERSION + '.js',
         version: VERSION,
-        title: 'Print Issue \u00b7 Intake Review',
+        title: 'Intake Review',
         blurb: 'The print PDF has been read page by page. Check each page against what was found, ' +
                'fix anything the read got wrong, and add what it missed. Every change saves as a ' +
-               'draft, so you can leave and resume. "Send to the Allocator" writes one row per ' +
+               'draft, so you can leave and resume. "Send to Allocate" writes one row per ' +
                'item to ALLOCATIONS, checks each against what Webflow stored, and hands the rows ' +
-               'to the Print Issue Allocator without reloading the page.',
+               'to Allocate without reloading the page.',
         scenarios: [
           { name: 'ix-content \u00b7 /allocations/batch', note: 'creates one ALLOCATIONS row per item in Webflow, then D1, and answers with the row as stored (TA_CONFIG.contentUrl)' }
         ],
@@ -1297,12 +1298,12 @@
     c.innerHTML =
       '<span class="tpr-cta-line">' +
         (wn
-          ? '<b>' + wn + more + ' item' + (wn === 1 ? '' : 's') + ' go' + (wn === 1 ? 'es' : '') + ' to the Allocator</b>' +
+          ? '<b>' + wn + more + ' item' + (wn === 1 ? '' : 's') + ' go' + (wn === 1 ? 'es' : '') + ' to Allocate</b>' +
             (sn ? ' \u00b7 ' + sn + ' already sent' : '') +
             (going.length ? ' \u2014 ' + esc(going.join(' \u00b7 ')) : '') +
             ' \u00b7 <button type="button" class="tpr-seethem" data-tr-seethem>see them</button>'
-          : (sn ? '<b>Everything is in the Allocator</b> \u2014 ' + sn + ' item' + (sn === 1 ? '' : 's') + ' sent'
-                : '<b>Nothing goes to the Allocator</b> \u2014 every item is excluded')) +
+          : (sn ? '<b>Everything is in Allocate</b> \u2014 ' + sn + ' item' + (sn === 1 ? '' : 's') + ' sent'
+                : '<b>Nothing goes to Allocate</b> \u2014 every item is excluded')) +
       '</span>' +
       '<span class="tpr-head-cta-sub">' +
         (pend.length ? esc(pend.join(' \u00b7 ')) + ' follow in a later build step' : 'individual events and listings follow in a later build step') +
@@ -1310,7 +1311,7 @@
       '<span class="tpr-commit-sp" style="flex:0 0 8px !important"></span>' +
       (wn || !sn
         ? '<button type="button" class="ix-btn ix-btn--primary ix-btn--gold" data-tr-create' + (wn ? '' : ' disabled') + '>' +
-            'Send ' + wn + more + ' item' + (wn === 1 ? '' : 's') + ' to the Allocator</button>'
+            'Send ' + wn + more + ' item' + (wn === 1 ? '' : 's') + ' to Allocate</button>'
         : '<button type="button" class="ix-btn ix-btn--primary ix-btn--gold" data-tr-finishall>Finish</button>');
     /* v1.5.7 — the counts wrap; the button keeps its size */
     Array.prototype.forEach.call(c.querySelectorAll('.tpr-cta-line, .tpr-head-cta-sub'), function (n) {
@@ -1597,7 +1598,7 @@
 
   // ── v1.5.3 · Paid: the rule, and the hand override ─────────
   /* The rule (D-CB-7): an Article with a Customer is paid. An override
-     wins, either way. Same function in the Allocator (v0.6.54). */
+     wins, either way. Same function in Allocate (v0.6.54). */
   function paidOf(r) {
     var o = r.cur.paidOverride || '';
     if (o === 'paid')     return { paid: true,  hand: true };
@@ -1661,8 +1662,8 @@
     /* v1.5.1 — a sent row says so; edits here are not re-sent */
     if (R.sent && R.sent[r.id]) {
       flag += '<span class="tpr-flag" style="background:var(--ix-teal-soft, rgba(26,58,58,.10)) !important;' +
-              'color:var(--ix-teal, #1A3A3A) !important" title="Created in ALLOCATIONS. Edit it in the Allocator; ' +
-              'changes here are not sent again.">Sent to the Allocator</span>';
+              'color:var(--ix-teal, #1A3A3A) !important" title="Created in ALLOCATIONS. Edit it in Allocate; ' +
+              'changes here are not sent again.">Sent to Allocate</span>';
     }
     var opts = ALL_TYPE_OPTS;                      /* v1.5.2 — all six */
     var chips = opts.map(function (o) {
@@ -2252,7 +2253,7 @@
     if (type) fields['type'] = type;
     return memberToken().then(function (t) {
       return fetch(contentUrl() + '/allocations/batch', {
-        method: 'POST', credentials: 'omit', ixLabel: 'Send to the Allocator',
+        method: 'POST', credentials: 'omit', ixLabel: 'Send to Allocate',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t },
         body: JSON.stringify({ taId: R.taId, ops: [{ op: 'create', fields: fields }] })
       });
@@ -2336,15 +2337,15 @@
     var sub, body, foot;
     if (W.phase === 'confirm') {
       var ck = checkedCount();
-      sub = 'Before it goes to the Allocator';
+      sub = 'Before it goes to Allocate';
       body = '<p>You\u2019ve checked <b>' + ck + ' of ' + R.pages + ' page' + (R.pages === 1 ? '' : 's') +
-          '</b> \u2014 send <b>' + W.total + ' item' + (W.total === 1 ? '' : 's') + '</b> to the Allocator anyway?</p>' +
+          '</b> \u2014 send <b>' + W.total + ' item' + (W.total === 1 ? '' : 's') + '</b> to Allocate anyway?</p>' +
         '<p class="tpr-write-hint">Checking is your read-through of each page; nothing requires it. ' +
-          'Everything can still be edited in the Allocator afterwards.</p>';
+          'Everything can still be edited in Allocate afterwards.</p>';
       foot = '<button type="button" class="ix-revert" data-tr-w="back">Go back</button>' +
              '<button type="button" class="ix-btn ix-btn--primary" data-tr-w="go">Send them anyway</button>';
     } else if (W.phase === 'writing') {
-      sub = 'Sending to the Allocator';
+      sub = 'Sending to Allocate';
       body = '<div class="tpr-prog"><span class="tpr-bar"><i style="width:' +
           (W.total ? (W.done / W.total * 100).toFixed(1) : 0) + '%"></i></span>' +
           '<span class="tpr-prog-t">Sending item ' + Math.min(W.done + 1, W.total) + ' of ' + W.total + '</span></div>' +
@@ -2353,10 +2354,10 @@
     } else if (W.phase === 'done') {
       sub = 'Done';
       var dn = W.log.length || sentCount();
-      body = '<p><b>' + dn + ' item' + (dn === 1 ? '' : 's') + ' in the Allocator</b> for ' + esc(R.issueName) +
+      body = '<p><b>' + dn + ' item' + (dn === 1 ? '' : 's') + ' in Allocate</b> for ' + esc(R.issueName) +
           ', each checked against what Webflow stored. The review draft is deleted.</p>' +
         '<p class="tpr-write-hint">' + (listening()
-          ? 'Finish takes you back to Print Issues, with these items already in place.'
+          ? 'Finish takes you back to The Allocator, with these items already in place.'
           : 'Finish reloads the page to show them: nothing on this page is listening for new rows yet.') +
           ' Individual events and listings from this review follow in a later build step.</p>';
       foot = '<button type="button" class="ix-btn ix-btn--primary" data-tr-w="finish">Finish</button>';
@@ -2365,15 +2366,15 @@
       var written = (W.log || []).filter(function (l) { return l.id; });
       body = '<div class="ix-modal-banner tpr-write-warn">' + esc(W.error) + '</div>' +
         (written.length
-          ? '<p class="tpr-write-hint">These items are already in the Allocator and may need deleting: ' +
+          ? '<p class="tpr-write-hint">These items are already in Allocate and may need deleting: ' +
               written.map(function (l) { return esc(l.name) + ' (' + esc(l.id) + ')'; }).join('; ') + '.</p>'
-          : '<p class="tpr-write-hint">Nothing was sent to the Allocator. The draft is kept.</p>');
+          : '<p class="tpr-write-hint">Nothing was sent to Allocate. The draft is kept.</p>');
       foot = '<button type="button" class="ix-btn ix-btn--secondary" data-tr-w="back">Back to review</button>';
     }
     m.innerHTML =
       '<div class="ix-modal-bar"></div>' +
       '<div class="ix-modal-head"><div class="ix-modal-title-block">' +
-        '<h3 class="ix-modal-title">Send to the Allocator</h3>' +
+        '<h3 class="ix-modal-title">Send to Allocate</h3>' +
         '<div class="ix-modal-sub">' + esc(sub) + '</div>' +
       '</div></div>' +
       '<div class="ix-modal-body">' + body + '</div>' +
