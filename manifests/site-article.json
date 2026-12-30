@@ -5,11 +5,11 @@
   "head": [
     "ix-shell-v1_0_35.css",
     "ix-article-v1_0_15.css",
-    "ix-article-body-v1.0.2.css",
+    "ix-article-body-v1.0.3.css",
     "ix-site-ads-v1_0_8.css"
   ],
   "body": [
-    "ix-title-design-v1.0.1.js",
+    "ix-title-design-v1.0.2.js",
     "ix-shell-v1_0_54.js",
     "ix-site-ads-v1_0_21.js",
     "ix-perf-site-v1.0.3.js",

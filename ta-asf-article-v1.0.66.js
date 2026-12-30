@@ -1,7 +1,31 @@
-/* ta-asf-article-v1.0.64.js */
+/* ta-asf-article-v1.0.66.js */
 /* ============================================================
-   ta-asf-article-v1.0.64.js
+   ta-asf-article-v1.0.66.js
    INBXIFY TA Studio — the Article form of the ASF (create and edit)
+
+   v1.0.66 (30 Dec 2026, File Intake · Photos and Split Stories Build 1) — TWO COLUMNS, LESS HEIGHT (Jeff, 30 Dec; mockup
+   "ASF in two columns" v0.1, accepted).
+       · Sections 1, 2, 3, 5 and 6: what every article needs on the left, what is only sometimes needed on the right.
+         No Field / Value / Status / Tools head and no hint line; the hint is on hover. A pill shows only for Missing,
+         Done, AI and over. A changed field has its gold edge and a "cancel" at the end of its row.
+       · 1: Where it runs beside Who pays; the sponsorship note is in the heading line; the old page is one line.
+       · 2: the count sits under the label. One ✦ per field: outlined where the words came from print, and pressing it
+         is the "change with AI" step. Address, Audio link and Revenue type moved here, so Section 7 is gone.
+       · 3: "Print the writer's name" is a tick box in the head. Unticked, the section closes to one line and keeps what
+         was typed. Name and title share a row, the co-writer is right under the writer, and the Expert badge and
+         Sponsored label are beside the previews only.
+       · 5: headers with AI, Read as, the raw text and the source details are in a column beside the editor.
+       · 6: "Add a button readers can click" is a tick box in the head; off is one line.
+       · Font colour in the body editor: the title's own colours (ix-rte-colour v1.0.0).
+       · Pictures and Video keep their rows and look.
+     Pairs ta-asf-article v1.0.36 (CSS), ix-rte-colour v1.0.0, ix-article-body v1.0.3, ix-title-design v1.0.2.
+     HARDCODING: HC-P-FIP-13 and -14 are in ix-rte-colour and ix-title-design.
+
+   v1.0.65 (30 Dec 2026, File Intake · Photos and Split Stories Build 1) — A DRAFT'S RED LINE GOES WHERE IT SAYS.
+       · Jeff, 30 Dec: "Take one from print" opened the form and not Compare. Since v1.0.53 the hand-off (S.jumpOnOpen)
+         waited for the form to be drawn by looking for the form's root INSIDE the root, which never matches. So no red
+         line on a draft card ever went to its spot: Pictures, Body, Headline, Compare. It now looks at the root itself.
+     HARDCODING: none new.
 
    v1.0.64 (30 Dec 2026, File Intake · Photos and Split Stories Build 1) — READ FROM PRINT IS ON THE PHOTO.
        · Jeff, 30 Dec: "Caption fail". v1.0.63 put the button, its progress and its errors in the Pictures head row, out
@@ -898,7 +922,7 @@
       var m = /ta-asf-article-v(\d+\.\d+\.\d+)\.js/.exec(src);
       if (m) return m[1];
     } catch (e) {}
-    return '1.0.64';
+    return '1.0.65';
   })();
 
   /* ── HC · provisional hardcoding entries (doc-maintenance chat
@@ -956,7 +980,6 @@
     { n: '2', title: 'Who pays', fields: [
       // Paid is the question that matters (ruled 24 Sept). Paid + Customer
       // leads to an OBLIGATION: connect an open one or create one.
-      { key: '_spoNote', kind: 'note' },   // v1.0.49
       { key: 'isPaid', label: 'Paid', hint: 'who pays', kind: 'switch', text: 'Paid article' },
       { key: 'customerId', label: 'Customer', hint: 'needed when paid', kind: 'select', opts: 'customer' },
       { key: 'obligationId', label: 'Obligation', hint: 'needed when paid', kind: 'select', opts: 'obligation' },
@@ -986,7 +1009,7 @@
     { key: 'slug', label: 'Address', hint: 'the page address, set on create', kind: 'text' },
     // Unused today; kept reachable, not in the way (ruled 24 Sept).
     { key: 'revenueType', label: 'Revenue type', hint: 'not used today', kind: 'select', opts: 'revenue' },
-    { key: 'audioUrl', label: 'Audio URL', hint: 'an audio link', kind: 'text' }
+    { key: 'audioUrl', label: 'Audio link', hint: 'a recording of this story', kind: 'text' }
   ];
   var WORDS = [
     { key: 'name', label: 'Headline', hint: 'every tile and the page', kind: 'line', req: true, cls: 'asf2-headline' },   // v1.0.21 grows down
@@ -1053,7 +1076,6 @@
       traySeeded: false,
       trayPref: null,      // null = automatic; true / false = operator's choice
       lastUnused: null,
-      moreOpen: false,
       popOpen: false,
       savedRange: null,
       trixTouched: false,
@@ -1695,7 +1717,7 @@
       if (pn) pn.classList.toggle('is-changed', own(d, 'productId'));
       if (mn) mn.classList.toggle('is-changed', own(d, 'mnlsId'));
       var note = q('[data-a2-lgnote]');
-      var nt = legacyOn() ? 'Old newsletter page \u00B7 filled from the Section' : 'Old newsletter page \u00B7 Sections not linked yet';
+      var nt = legacyOn() ? 'filled from the Section' : 'Sections not linked yet';
       if (note && note.textContent !== nt) note.textContent = nt;
     }
   }
@@ -1753,20 +1775,9 @@
      ════════════════════════════════════════════════════════════ */
   // v1.0.16 — a field is one row: name and hint · the field · status · tools (Jeff, 28 Nov).
   function fieldHTML(d) {
-    if (d.kind === 'note') return '<div class="asf2-row asf2-row--note" data-a2-row="' + d.key + '"><div class="ix-help-note" style="grid-column:1/-1;margin:4px 0;padding:10px 14px;border:1px solid var(--ix-gold,#C4A35A);background:var(--ix-warn-pale,#FBF3DF);border-radius:6px;font-size:13px;line-height:1.5">' +   // v1.0.49 · HC-P-A5-5
-      '<b>Is the writer\u2019s business sponsoring this article\u2019s franchise?</b> Leave Paid and Customer blank, and pick the sponsorship in the Sponsorship row below. Paid is only for an article bought on its own.</div></div>';
     var cs = counterSpec(d.key), ctl;
     if (d.kind === 'readonly') {
       ctl = '<div class="asf2-readonly" data-a2-ro="' + d.key + '"></div>';
-    } else if (d.kind === 'section') {                          // v1.0.9 — Section + its type, read-only
-      ctl = '<div class="asf2-secrow"><select class="ix-picker-input asf2-sec" data-a2-f="' + d.key + '" data-a2-opts="' + d.opts + '">' + optionsHTML(d.opts) + '</select>' +
-        '<span class="asf2-ttag" data-a2-ttag title="Comes from the Section"></span></div>' +
-        '<div class="asf2-why" data-a2-why></div>' +
-        '<div class="asf2-legacy" data-a2-legacy>' +
-          '<div class="asf2-legacy-head" data-a2-lgnote></div>' +
-          '<div class="asf2-legacy-row"><span>Product Library</span><span data-a2-lg="product"></span></div>' +
-          '<div class="asf2-legacy-row"><span>MNLS</span><span data-a2-lg="mnls"></span></div>' +
-        '</div>';
     } else if (d.kind === 'select') {
       ctl = '<select class="ix-picker-input" data-a2-f="' + d.key + '" data-a2-opts="' + d.opts + '">' + (d.opts === 'obligation' || d.opts === 'sponsorship' ? '' : optionsHTML(d.opts)) + '</select>';
     } else if (d.kind === 'switch') {
@@ -1788,6 +1799,54 @@
       '<div class="asf2-row-t">' + (AI_WORDS.indexOf(d.key) > -1 ? '<span class="asf2-aitools" data-a2-aitools="' + d.key + '"></span>' : '') +   // v1.0.35
         (d.kind === 'readonly' ? '' : '<button type="button" class="ix-revert" data-a2-revert="' + d.key + '" hidden>cancel</button>') +
       '</div></div>';
+  }
+  // v1.0.66 — a field in the two-column sections: name (and count) · the field · ✦ · status or cancel.
+  function req(k, on) { return '<span class="ix-field-req" data-a2-req="' + k + '"' + (on ? '' : ' hidden') + '> *</span>'; }
+  function tailHTML(k, noPill) {
+    return '<div class="asf2-f-t">' + (noPill ? '' : '<span class="asf2-pill" data-a2-st="' + k + '"></span>') +
+      '<button type="button" class="ix-revert" data-a2-revert="' + k + '" hidden>cancel</button></div>';
+  }
+  function boxHTML(d) {
+    var cs = counterSpec(d.key);
+    if (d.kind === 'select') return '<select class="ix-picker-input" id="asf2-i-' + d.key + '" data-a2-f="' + d.key + '" data-a2-opts="' + d.opts + '">' + (d.opts === 'obligation' || d.opts === 'sponsorship' ? '' : optionsHTML(d.opts)) + '</select>';
+    if (d.kind === 'line' || d.kind === 'textarea') return '<textarea class="ix-picker-input asf2-grow' + (d.kind === 'line' ? ' asf2-line' : '') + (d.cls ? ' ' + d.cls : '') + '" id="asf2-i-' + d.key + '" rows="1" data-a2-f="' + d.key + '"' + (cs ? ' maxlength="' + cs.max + '"' : '') + '></textarea>';
+    return '<input type="text" class="ix-picker-input" id="asf2-i-' + d.key + '" data-a2-f="' + d.key + '"' + (d.ph ? ' placeholder="' + esc(d.ph) + '"' : '') + '>';
+  }
+  function f2(d) {
+    var ai = AI_WORDS.indexOf(d.key) > -1, cs = counterSpec(d.key);
+    return '<div class="asf2-f' + (ai ? ' asf2-f--ai' : '') + '" data-a2-row="' + d.key + '">' +
+      '<div class="asf2-f-l"' + (d.hint ? ' title="' + esc(d.hint) + '"' : '') + '><label for="asf2-i-' + d.key + '">' + esc(d.label) + '</label>' + req(d.key, d.req) +
+        '<span data-a2-ai="' + d.key + '"></span>' + (ai ? '<span data-a2-aimark="' + d.key + '"></span>' : '') +
+        (cs ? '<span class="asf2-f-left" data-a2-left="' + d.key + '"></span>' : '') + (ai ? '<span class="asf2-f-more" data-a2-aimore="' + d.key + '"></span>' : '') + '</div>' +
+      '<div class="asf2-f-c">' + boxHTML(d) + (cs ? meterHTML(d.key) : '') + '</div>' +
+      (ai ? '<span class="asf2-f-ai" data-a2-aitools="' + d.key + '"></span>' : '') + tailHTML(d.key) + '</div>';
+  }
+  function colHTML(title, body, extra) { return '<div class="asf2-col2"><div class="asf2-col2-h"><b>' + esc(title) + '</b>' + (extra || '') + '</div>' + body + '</div>'; }
+  function whereHTML() {
+    var W = FACT_GROUPS[0].fields, P = FACT_GROUPS[1].fields.filter(function (d) { return d.kind === 'select'; });
+    return '<div class="asf2-two asf2-two--even">' +
+      colHTML('Where it runs',
+        '<div class="asf2-f" data-a2-row="sectionId"><div class="asf2-f-l" title="Decides the block"><label for="asf2-i-sectionId">Section</label>' + req('sectionId', true) + '<span data-a2-ai="sectionId"></span></div>' +
+          '<div class="asf2-f-c asf2-secrow">' + boxHTML(W[0]).replace('ix-picker-input', 'ix-picker-input asf2-sec') + '<span class="asf2-ttag" data-a2-ttag title="Comes from the Section"></span></div>' + tailHTML('sectionId') +
+          '<div class="asf2-why" data-a2-why></div></div>' + f2(W[1]) +
+        '<div class="asf2-f asf2-f--old" data-a2-legacy><div class="asf2-f-l">Old page</div><div class="asf2-f-w">Product Library <b data-a2-lg="product"></b><i>\u00b7</i>MNLS <b data-a2-lg="mnls"></b><i>\u00b7</i><span data-a2-lgnote></span></div></div>') +
+      colHTML('Who pays',
+        '<div class="asf2-f" data-a2-row="isPaid"><div class="asf2-f-l">Paid</div><div class="asf2-f-c"><label class="asf2-tick" data-a2-sw="isPaid"><input type="checkbox" data-a2-f="isPaid">This article was bought on its own</label></div>' + tailHTML('isPaid', true) + '</div>' +
+        P.map(f2).join(''), '<span class="asf2-col2-n"><b>Writer\u2019s business sponsors the franchise?</b> Leave Paid off and pick the Sponsorship.</span>') + '</div>';   // HC-P-A5-5
+  }
+  function wordsHTML() {
+    var must = WORDS.filter(function (d) { return d.req; }), some = WORDS.filter(function (d) { return !d.req; });
+    return '<div class="asf2-two">' + colHTML('Every article needs these', must.map(f2).join('')) +
+      colHTML('Only sometimes', some.map(f2).join('') + [MORE[0], MORE[2], MORE[1]].map(f2).join('')) + '</div>';
+  }
+  function ctaHTML() {
+    return '<div class="asf2-two" data-a2-ctabox>' + colHTML('', f2(CTA_FIELDS[0]) + f2(CTA_FIELDS[1])) + colHTML('', f2(CTA_FIELDS[2])) + '</div>';
+  }
+  // v1.0.66 — the tick box in a section's head (Byline, Call to action): unticked, the section is one line.
+  function headTick(id) {
+    if (id === 'byline') return '<label class="asf2-tick" data-a2-hassw><input type="checkbox" data-a2-act="by-has">Print the writer\u2019s name</label>' + byRevert('noByline') + '<span class="asf2-ch-q" data-a2-by-says></span>';
+    if (id === 'cta') return '<label class="asf2-tick" data-a2-ctasw><input type="checkbox" data-a2-act="cta">Add a button readers can click</label><button type="button" class="ix-revert" data-a2-act="cta-cancel" hidden>cancel</button>';
+    return '';
   }
   function rowsHTML(list) {
     return '<div class="asf2-rows"><div class="asf2-row asf2-row--hd" aria-hidden="true"><span>Field</span><span>Value</span><span>Status</span><span>Tools</span></div>' +
@@ -1814,26 +1873,19 @@
     return min ? (len >= min ? ' inrange' : ' under') : '';
   }
   // v1.0.21 — the meter: a bar under the field, "N of M" and the aim on the left, what is left on the right.
-  function meterHTML(k) {
-    return '<div class="asf2-meter" data-a2-meter="' + k + '"><div class="asf2-meter-bar"><i class="asf2-meter-aim"></i><i class="asf2-meter-fill"></i></div>' +
-      '<div class="asf2-meter-w"><span class="asf2-meter-n"></span><b class="asf2-meter-l"></b></div></div>';
-  }
+  function meterHTML(k) { return '<div class="asf2-meter" data-a2-meter="' + k + '"><i class="asf2-meter-fill"></i></div>'; }   // v1.0.66: the count is under the label
   function paintCounter(k, v) {
-    var m = q('[data-a2-meter="' + k + '"]'), sp = counterSpec(k);
-    if (!m || !sp) return;
-    var n = String(v || '').length, max = sp.max;
-    var cls = leftClass(n, max, sp.min);                      // ' at' ' near' ' under' ' inrange' or ''
-    var mc = 'asf2-meter' + (cls ? ' is-' + cls.trim() : '');
+    var m = q('[data-a2-meter="' + k + '"]'), t = q('[data-a2-left="' + k + '"]'), sp = counterSpec(k);
+    if (!m || !t || !sp) return;
+    var n = String(v || '').length, max = sp.max, cls = leftClass(n, max, sp.min).trim();   // 'at' 'near' 'under' 'inrange' or ''
+    if (n === max) cls = sp.min ? 'inrange' : '';                                           // exactly full is not a fault
+    var mc = 'asf2-meter' + (cls ? ' is-' + cls : ''), tc = 'asf2-f-left' + (cls ? ' is-' + cls : '');
     if (m.className !== mc) m.className = mc;
-    var fill = m.querySelector('.asf2-meter-fill'), aim = m.querySelector('.asf2-meter-aim');
+    if (t.className !== tc) t.className = tc;
     var pc = Math.max(0, Math.min(100, max ? n * 100 / max : 0)).toFixed(2) + '%';
-    if (fill.style.width !== pc) fill.style.width = pc;
-    if (sp.min) { aim.style.left = (sp.min * 100 / max).toFixed(2) + '%'; aim.hidden = false; } else aim.hidden = true;
-    var w = n.toLocaleString() + ' of ' + max.toLocaleString() +
-      (sp.min ? (n >= sp.min && n <= max ? ' \u00b7 in the aim, ' : ' \u00b7 aim ') + sp.min + '\u2013' + max : '');
-    var nEl = m.querySelector('.asf2-meter-n'), lEl = m.querySelector('.asf2-meter-l'), l = leftText(n, max);
-    if (nEl.textContent !== w) nEl.textContent = w;
-    if (lEl.textContent !== l) lEl.textContent = l;
+    if (m.firstChild.style.width !== pc) m.firstChild.style.width = pc;
+    var w = leftText(n, max) + (sp.min ? ' \u00b7 aim ' + sp.min + '\u2013' + max : '');
+    if (t.textContent !== w) t.textContent = w;
   }
   // v1.0.14 — the six chapters (P3). n = the number on screen; id = the jump target.
   var CHAPTERS = [
@@ -1848,7 +1900,7 @@
   function chapterHTML(c, body, cls) {
     return '<section class="asf2-ch' + (cls ? ' ' + cls : '') + '" data-a2-ch="' + c.id + '" aria-label="' + esc(c.title) + '">' +
       '<div class="asf2-ch-h"><span class="asf2-ch-n">' + c.n + '</span><h2 class="asf2-ch-t">' + esc(c.title) + '</h2>' +
-        '<span class="asf2-ch-q">' + esc(c.q) + '</span>' + (c.id === 'byline' ? '<span class="asf2-ch-c" data-a2-by-count></span>' : '') +   // v1.0.26
+        (headTick(c.id) || '<span class="asf2-ch-q">' + esc(c.q) + '</span>') + (c.id === 'byline' ? '<span class="asf2-ch-c" data-a2-by-count></span>' : '') +   // v1.0.26
         (c.id === 'pictures' ? '<span class="asf2-ch-tools" data-a2-pictools></span>' : '') +   // v1.0.41 the Pictures tools
         '<button type="button" class="asf2-ch-s" data-a2-chs="' + c.id + '" disabled></button></div>' +   // v1.0.41 a button: jumps to the first missing item
       '<div class="asf2-ch-b">' + body + '</div></section>';
@@ -1860,39 +1912,26 @@
   function rootHTML() {
     return '<div class="asf2 asf2-shell ix-dense ix-surface-scope" data-a2-root="' + M.seq + '">' +
       '<div class="asf2-kind" data-a2-kind></div>' +
-      chapterHTML(ch('where'), rowsHTML(FACT_GROUPS[0].fields.concat(FACT_GROUPS[1].fields)), 'asf2-ch--rows') +
-      chapterHTML(ch('words'),
-        rowsHTML(WORDS), 'asf2-ch--rows') +   // v1.0.22: the preview buttons are on the rail; v1.0.35: the AI assist strip is retired
-      chapterHTML(ch('byline'), bylineChapterHTML(), 'asf2-ch--rows asf2-ch--by') +   // v1.0.26
+      chapterHTML(ch('where'), whereHTML(), 'asf2-ch--two') +
+      chapterHTML(ch('words'), wordsHTML(), 'asf2-ch--two') +
+      chapterHTML(ch('byline'), bylineChapterHTML(), 'asf2-ch--two asf2-ch--by') +   // v1.0.26
       chapterHTML(ch('video'), rowsHTML(VIDEO_ROWS) + '<div class="asf2-vcheck" data-a2-vcheck></div>', 'asf2-ch--rows asf2-ch--video') +   // v1.0.54
       chapterHTML(ch('pictures'),
         '<div class="asf2-rows asf2-by-rows asf2-pc-rows">' + photoCreditRowHTML() + '</div>' +   // v1.0.28: moved from Byline
         '<div data-a2-gallery></div>' +   // v1.0.38: the Main and OG slots are gone (one row of photos)
         '<div class="asf2-traybox" data-a2-traycol></div>') +
       chapterHTML(ch('body'),
-        '<div data-a2-srcshots>' + (B.renderSourceScreenshots() || '') + '</div>' +
-        '<div class="ix-field-label asf2-bodyrow"><span>Body</span><span class="asf2-srclinks" data-a2-srclinks></span>' +
-          '<span class="asf2-hdrs" data-a2-hdrs></span>' +   // v1.0.35: Add section headers
-          '<button type="button" class="ix-revert" data-a2-revert="bodyHtml" hidden>cancel body</button></div>' +
-        '<div class="asf2-readas" data-a2-readas></div>' +   // v1.0.54 Read as
-        '<div class="asf2-bodygrid" data-a2-bodygrid>' +
-          '<div class="asf2-body" data-a2-body>' + bodyInnerHTML() + '</div>' +
+        '<div class="asf2-bodygrid" data-a2-bodygrid><div class="asf2-bodymain">' +
+          '<div data-a2-srcshots>' + (B.renderSourceScreenshots() || '') + '</div>' +
+          '<div class="asf2-body" data-a2-body>' + bodyInnerHTML() + '</div></div>' +
+        '<div class="asf2-bodyside"><div class="asf2-bodyside-in">' +
+          '<div class="asf2-col2-h"><b>Only sometimes</b><button type="button" class="ix-revert" data-a2-revert="bodyHtml" hidden>cancel body</button></div>' +
+          '<div class="asf2-hdrs" data-a2-hdrs></div>' +       // v1.0.35 Add section headers
+          '<div class="asf2-readas" data-a2-readas></div>' +   // v1.0.54 Read as
+          '<div class="asf2-srclinks" data-a2-srclinks></div>' +
           '<div class="asf2-side" data-a2-side hidden></div>' +
-        '</div>') +
-      chapterHTML(ch('cta'),
-        '<div class="asf2-rows">' +
-          '<div class="asf2-row" data-a2-row="_cta"><div class="asf2-row-n"><div class="asf2-row-l">Call to action</div><div class="asf2-row-h">a button readers click</div></div>' +
-            '<div class="asf2-row-c"><label class="ix-switch asf2-cta-sw" data-a2-ctasw><input type="checkbox" data-a2-act="cta"><span class="ix-switch-track"></span><span>Add a call to action</span></label>' +
-              '<p class="asf2-cta-note">When it is on, all three are needed. A button inside the body itself is a later idea.</p></div>' +
-            '<div class="asf2-row-s"><span class="asf2-pill" data-a2-st="_cta"></span></div>' +
-            '<div class="asf2-row-t"><button type="button" class="ix-revert" data-a2-act="cta-cancel" hidden>cancel</button></div></div>' +
-          '<div data-a2-ctabox>' + CTA_FIELDS.map(fieldHTML).join('') + '</div>' +
-        '</div>', 'asf2-ch--rows') +
-      '<section class="asf2-ch asf2-ch--more" data-a2-ch="more">' +
-        '<details class="asf2-more"' + (M.moreOpen ? ' open' : '') + '><summary><span class="asf2-ch-n">7</span>' +
-          '<span class="asf2-ch-t">Rarely used</span><span class="asf2-ch-q">Address, revenue type and audio link</span></summary>' +
-          '<div class="asf2-more-body">' + rowsHTML(MORE) + '</div></details>' +
-      '</section>' +
+        '</div></div></div>', 'asf2-ch--two') +
+      chapterHTML(ch('cta'), ctaHTML(), 'asf2-ch--two asf2-ch--cta') +
       pvHTML() +          // v1.0.21
     '</div>';            // v1.0.35: the save rail is drawn beside the form root (finishHTML in build), outside its paint scope
   }
@@ -2118,7 +2157,7 @@
       '<select id="asf2-ra-k" class="ix-picker-input asf2-ra-k' + (ra.k && ra.k !== sk ? ' ix-picker-input--changed' : '') + '" data-a2-readas-k' + (ra.busy ? ' disabled' : '') + '>' +
         readKinds().map(function (c) { return '<option value="' + esc(c[0]) + '"' + (c[0] === k ? ' selected' : '') + '>' + esc(c[1]) + '</option>'; }).join('') + '</select>' +
       '<button type="button" class="ix-btn ix-btn--secondary asf2-ra-go" data-a2-act="readas-go"' + (ra.busy || (!hasPrint && !hasBody) ? ' disabled' : '') + '>' +
-        esc(ra.busy ? 'Reading\u2026' : 'Read the body again as ' + readLabel(k)) + '</button>' +
+        esc(ra.busy ? 'Reading\u2026' : 'Read the body again') + '</button>' +
       (ra.k && ra.k !== sk && !ra.busy ? '<button type="button" class="ix-revert asf2-ra-x" data-a2-act="readas-cancel">cancel</button>' : '') + '</div>' +
       '<div class="asf2-ra-notes"><p>' + esc(src) + ' The new body replaces the old one; \u201ccancel body\u201d puts the old one back.</p>';
     if (sk !== 'auto' && sec) h += '<p><b>' + esc(sec) + '</b> reads as <b>' + esc(readLabel(sk)) + '</b>. Its print pages are drafted that way too.</p>';
@@ -2205,12 +2244,6 @@
       '.asf2[class] .asf2-vc-ok{color:var(--ix-ok);font-weight:600;}' +
       '.asf2[class] .asf2-vc-w{color:var(--ix-danger);font-weight:600;}' +
       '.asf2[class] .asf2-vc-n{color:var(--ix-text-mid);}' +
-      '.asf2[class] .asf2-readas{margin:8px 0 12px;padding:12px 14px;border:1px solid var(--ix-border);border-radius:var(--ix-radius,8px);}' +
-      '.asf2[class] .asf2-ra-row{display:flex !important;flex-direction:row !important;flex-wrap:wrap;align-items:center;gap:12px;}' +
-      '.asf2[class] .asf2-ra-l{font-weight:600;}' +
-      '.asf2[class] .asf2-ra-row .asf2-ra-k{width:auto !important;flex:0 0 260px !important;min-width:0;}' +
-      '.asf2[class] .asf2-ra-row .asf2-ra-go{flex:none !important;width:auto !important;}' +
-      '.asf2[class] .asf2-ra-notes p{margin:6px 0 0;font-size:var(--ix-fs-small,13px);color:var(--ix-text-mid);}' +
       '.asf2[class] .asf2-ra-always{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:var(--ix-fs-body,14px);cursor:pointer;}' +
       '.asf2[class] .asf2-ra-err{color:var(--ix-danger) !important;font-weight:600;}';
     document.head.appendChild(st);
@@ -2245,8 +2278,8 @@
 
   // v1.0.36 · the body between the form (saved form) and the editor (Trix form). The Button is
   // <a class="ix-cta"> when saved and <ins> inside the link in the editor (ix-rte-link).
-  function toEditorHtml(h) { return window.IxRteLink ? window.IxRteLink.toEditor(h) : h; }
-  function toStoredHtml(h) { return window.IxRteLink ? window.IxRteLink.toStored(h) : h; }
+  function toEditorHtml(h) { h = window.IxRteLink ? window.IxRteLink.toEditor(h) : h; return window.IxRteColour ? window.IxRteColour.toEditor(h) : h; }
+  function toStoredHtml(h) { h = window.IxRteLink ? window.IxRteLink.toStored(h) : h; return window.IxRteColour ? window.IxRteColour.toStored(h) : h; }
 
   function bodyInnerHTML() {
     var tb = 'a2-trix-toolbar-' + M.seq, inp = 'a2-trix-input-' + M.seq;
@@ -2259,6 +2292,7 @@
     }
     B.registerTrixHeadings();
     if (window.IxRteLink) window.IxRteLink.register();   // v1.0.36: the Button attribute, before Trix reads the body
+    if (window.IxRteColour) window.IxRteColour.register();   // v1.0.66: the title's colours
     return bar +
       '<input type="hidden" id="' + inp + '" value="' + esc(toEditorHtml(A().bodyHtml || '')) + '">' +
       '<trix-editor input="' + inp + '" toolbar="' + tb + '" class="asf2-rte ix-article-body" placeholder="Start writing the article body\u2026"></trix-editor>' +
@@ -2298,6 +2332,7 @@
       block.insertBefore(h3, block.firstChild);
       block.insertBefore(h2, h3);
     }
+    if (window.IxRteColour && trixEl()) window.IxRteColour.attach(trixEl(), { toolbar: tb, titleName: aiTitleName });   // v1.0.66
     var img = document.createElement('button');
     img.type = 'button';
     img.className = 'asf2-rtebtn asf2-rtebtn--img';
@@ -2361,7 +2396,7 @@
     if (!root || M.token !== tok) build(panel, tok);
     else patch(panel);
     /* v1.0.53 — opened from a draft's red item: go there once the form is drawn. */
-    if (S.jumpOnOpen && S.hydrated && !startOn() && q('.asf2[data-a2-root="' + M.seq + '"]')) {
+    if (S.jumpOnOpen && S.hydrated && !startOn() && (rootEl() || panel).getAttribute('data-a2-root') === String(M.seq)) {
       var jt = S.jumpOnOpen; S.jumpOnOpen = '';
       setTimeout(function () {
         if (!S.open) return;
@@ -2374,8 +2409,6 @@
 
   function build(panel, tok) {
     var prevBase = M.token && M.token.split(':')[1];
-    var d = q('details.asf2-more');
-    if (d) M.moreOpen = d.open;
     M.token = tok;
     M.popOpen = false;
 
@@ -2484,6 +2517,7 @@
         ch = own(S.dirtyFields || {}, k);
         var sw = el.closest('.ix-switch');
         if (sw) sw.classList.toggle('ix-switch--changed', ch);
+        var tk = el.closest('.asf2-tick'); if (tk) tk.classList.toggle('is-changed', ch);   // v1.0.66
         if (k === 'isPaid') {
           el.disabled = !HC.paidLive;
           if (sw) sw.title = HC.paidLive ? '' : 'Paid articles arrive with OBLIGATIONS \u2014 not in the CMS yet';
@@ -2510,10 +2544,10 @@
         }
         el.classList.toggle('ix-picker-input--changed', ch);
         paintCounter(k, el.value);
-        if (k === 'slug') el.readOnly = true;   // v1.10.0: slug is never edited here
+        if (k === 'slug') { el.readOnly = true; el.placeholder = 'made from the headline when you save'; }   // v1.10.0: slug is never edited here
       }
       var rv = q('[data-a2-revert="' + k + '"]');
-      if (rv) rv.hidden = !ch;
+      if (rv) { rv.hidden = !ch; var fr = rv.closest('.asf2-f'); if (fr) fr.classList.toggle('is-changed', ch); }   // v1.0.66
     });
     qa('[data-a2-ai]').forEach(function (sp) {
       var k = sp.getAttribute('data-a2-ai');
@@ -2524,8 +2558,8 @@
     });
     var sl = q('[data-a2-srclinks]');
     if (sl) {
-      var lh = (S.sourceBodyOriginal ? '<button type="button" class="ix-revert" data-asf-action="' + (S.rawTextOpen ? 'close-raw-text' : 'see-raw-text') + '">' + (S.rawTextOpen ? 'Close raw text' : 'See raw text \u2192') + '</button>' : '') +
-               (S.sourceMetadata ? '<button type="button" class="ix-revert" data-asf-action="' + (S.sourceMetaOpen ? 'close-source-meta' : 'see-source-meta') + '">' + (S.sourceMetaOpen ? 'Close source metadata' : 'Source metadata \u2192') + '</button>' : '');   // v1.0.51: Compare with print moved to the rail
+      var lh = (S.sourceBodyOriginal ? '<button type="button" class="ix-revert" data-asf-action="' + (S.rawTextOpen ? 'close-raw-text' : 'see-raw-text') + '">' + (S.rawTextOpen ? 'Close the raw text' : 'See the raw text') + '</button>' : '') +
+               (S.sourceMetadata ? '<button type="button" class="ix-revert" data-asf-action="' + (S.sourceMetaOpen ? 'close-source-meta' : 'see-source-meta') + '">' + (S.sourceMetaOpen ? 'Close the source details' : 'See the source details') + '</button>' : '');   // v1.0.51: Compare with print moved to the rail
       if (sl.innerHTML !== lh) sl.innerHTML = lh;
     }
     paintWhere();                                              // v1.0.9
@@ -2674,7 +2708,7 @@
     if (k === 'bodyHtml') return 'body';
     if (CTA_KEYS.indexOf(k) > -1) return 'cta';
     if (k === 'videoUrl') return 'video';   // v1.0.54
-    if (MORE_KEYS[k]) return 'more';
+    
     if (k in BYLINE_KEYS) return 'byline';
     if (k === 'sectionId' || k === 'printIssueSource' || k === 'customerId' || k === 'obligationId' || k === 'sponsorshipId') return 'where';
     return 'words';
@@ -2682,15 +2716,11 @@
   // v1.0.16 — a row's status pill.
   function fieldStatus(k, over) {
     var a = A();
-    if (k === '_cta') return M.ctaOn ? { t: 'On', c: 'opt' } : { t: 'Off', c: 'opt' };
     // v1.0.26 — the byline chapter's rows
     var NN = { t: 'Not needed', c: 'opt' };
     if (k === 'noByline') return { t: a.noByline ? 'No byline' : 'Byline', c: 'opt' };
-    if (a.noByline && (k === 'writerName' || k === 'writerTitle' || k === 'cowriterName' || k === 'cowriterTitle' || k === '_co' || k === '_under')) return NN;
+    if (a.noByline && (k === 'writerName' || k === 'writerTitle' || k === 'cowriterName' || k === 'cowriterTitle' || k === '_co')) return NN;
     if (k === '_co') return { t: 'Optional', c: 'opt' };
-    if (k === '_under') { var bm = byModel(), ns = (bm.writers.some(function (w) { return w.title; }) ? 1 : 0) + (bm.biz ? 1 : 0); return { t: ns ? ns + ' shown' : 'None shown', c: 'opt' }; }
-    if (k === '_ec') return { t: byModel().expert ? 'Shown' : 'None', c: 'opt' };
-    if (k === '_label') return { t: byModel().paid ? 'Shown' : 'None', c: 'opt' };
     if (k === 'photographer') return !valueOf(k) ? { t: 'Optional', c: 'opt' } : { t: a.showPhotoCredits ? 'Shown' : 'Hidden', c: 'opt' };
     if (BOOL_KEYS[k]) {
       var on = !!a[k];
@@ -2704,7 +2734,6 @@
     if (!valueOf(k)) return needed(k) ? { t: 'Missing', c: 'todo' } : { t: 'Optional', c: 'opt' };
     return { t: 'Done', c: 'ok' };
   }
-  var MORE_KEYS = { slug: 1, revenueType: 1, audioUrl: 1 };   // v1.0.54: the video link is in the Video chapter   // v1.0.16: banner statement is in The words
   var BYLINE_KEYS = { writerName: 1, writerTitle: 1, cowriterName: 1, cowriterTitle: 1, noByline: 1 };   // v1.0.28: photographer is in Pictures
 
   function renderTicks() {
@@ -2722,9 +2751,10 @@
       if (el.textContent !== st.t) el.textContent = st.t;
       var cls = 'asf2-pill is-' + st.c;
       if (el.className !== cls) el.className = cls;
-      var row = el.closest('.asf2-row');
+      var row = el.closest('.asf2-row,.asf2-f');
       if (row) row.classList.toggle('is-over', st.c === 'bad');
     });
+    ['customerId', 'obligationId'].forEach(function (k) { var r = q('[data-a2-req="' + k + '"]'); if (r) r.hidden = !needed(k); });   // v1.0.66
     // chapter heads: Done, or how many things are left in that chapter
     CHAPTERS.forEach(function (c) {
       var el = q('[data-a2-chs="' + c.id + '"]');
@@ -2732,7 +2762,7 @@
       var mine = left.filter(function (x) { return x.ch === c.id; }), n = mine.length;
       var off = c.id === 'cta' && !M.ctaOn;
       // v1.0.41 — spelled out (Jeff, Test 2); a missing count is a button to the first missing item
-      var txt = off ? 'Off' : n ? n + (n === 1 ? ' requirement missing' : ' requirements missing') : 'All requirements met';
+      var txt = off ? 'Not needed' : n ? n + (n === 1 ? ' requirement missing' : ' requirements missing') : 'All requirements met';
       if (el.textContent !== txt) el.textContent = txt;
       var bad = mine.some(function (x) { return / over its limit /.test(x.text); });
       var cls = 'asf2-ch-s ' + (off ? 'is-opt' : bad ? 'is-bad' : n ? 'is-todo' : 'is-ok');
@@ -2822,7 +2852,8 @@
     if (!sw || !box) return;
     sw.checked = !!M.ctaOn;
     var ch = !!M.ctaOn !== !!M.ctaBase;
-    var w = q('[data-a2-ctasw]'); if (w) w.classList.toggle('ix-switch--changed', ch);
+    var w = q('[data-a2-ctasw]'); if (w) w.classList.toggle('is-changed', ch);
+    q('[data-a2-ch="cta"]').classList.toggle('is-shut', !M.ctaOn);   // v1.0.66: off is one line
     if (cx) cx.hidden = !ch;
     box.hidden = !M.ctaOn;
   }
@@ -2842,7 +2873,7 @@
   function grow(el) {
     if (!el || el.tagName !== 'TEXTAREA') return;
     el.style.height = 'auto';
-    el.style.height = (el.scrollHeight + 2) + 'px';
+    el.style.height = (el.scrollHeight + 4) + 'px';
   }
   function growAll() { qa('textarea.asf2-grow').forEach(grow); }
 
@@ -2858,7 +2889,7 @@
       if (m[2] === 'bodyHtml') { el = q('[data-a2-body]'); focus = trixEl(); }
       else {
         el = q('[data-a2-f="' + m[2] + '"]');
-        if (el && el.closest('details.asf2-more')) { var d = el.closest('details'); d.open = true; M.moreOpen = true; }
+        if (m[2] === 'noByline') el = q('[data-a2-ch="byline"]');
         focus = el;
       }
     } else if (m[1] === 'alt') {
@@ -2869,7 +2900,7 @@
     }
     if (!el) el = q('[data-a2-ch="' + (m[1] === 'alt' ? 'pictures' : 'words') + '"]');
     if (!el) return;
-    var box = el.closest('.asf2-row') || el.closest('.ix-field') || el;   // v1.0.16 rows
+    var box = el.closest('.asf2-row,.asf2-f') || el.closest('.ix-field') || el;   // v1.0.16 rows
     if (box.scrollIntoView) box.scrollIntoView({ block: 'center', behavior: 'smooth' });
     box.classList.remove('asf2-flash'); void box.offsetWidth; box.classList.add('asf2-flash');
     if (focus && focus.focus) setTimeout(function () { try { focus.focus({ preventScroll: true }); } catch (e) { focus.focus(); } }, 350);
@@ -3845,7 +3876,7 @@
     var a = A();
     var dis = !HC.paidLive || !a.isPaid || !a.customerId || M.obl.loading || !!M.obl.err;
     var opts;
-    if (!HC.paidLive || !a.isPaid) opts = [['', '\u2014 not a paid article \u2014']];
+    if (!HC.paidLive || !a.isPaid) opts = [['', 'Only when paid']];
     else if (!a.customerId) opts = [['', 'Pick a customer first']];
     else if (M.obl.loading) opts = [['', 'Looking up obligations\u2026']];
     else if (M.obl.err) opts = [['', 'Could not load obligations \u2014 ' + M.obl.err]];
@@ -3911,7 +3942,7 @@
   }
   function syncSponsorSelect(el) {
     var a = A(), opts, dis = !!a.isPaid || M.spo.loading || !!M.spo.err;
-    if (a.isPaid) opts = [['', '\u2014 not with a paid article \u2014']];
+    if (a.isPaid) opts = [['', 'Not with a paid article']];
     else if (M.spo.loading || !M.spo.loaded) opts = [['', 'Looking up sponsorships\u2026']];
     else if (M.spo.err) opts = [['', 'Could not read sponsorships \u2014 ' + M.spo.err]];
     else if (!M.spo.list.length) opts = [['', '\u2014 no open sponsorship articles on this title \u2014']];
@@ -4143,21 +4174,21 @@
         if (bya === 'rec') { byPickRecent(+byv); return true; }
         if (bya === 'co-add') { M.by.coOpen = true; renderByline(); var cin = q('[data-a2-f="cowriterName"]'); if (cin) cin.focus(); return true; }
         if (bya === 'co-remove') { M.by.coOpen = false; setField('cowriterName', ''); setField('cowriterTitle', ''); renderByline(); return true; }
-        if (bya === 'under-cancel') { revertKey('hideWriterTitles'); revertKey('showBusinessInByline'); return true; }
+        if (bya === 'w-cancel') { revertKey('writerName'); revertKey('writerTitle'); return true; }        // v1.0.66 one row, one cancel
+        if (bya === 'co-cancel') { M.by.coOpen = false; revertKey('cowriterName'); revertKey('cowriterTitle'); renderByline(); return true; }
         if (bya === 'credit-cancel') { revertKey('showPhotoCredits'); revertKey('photographer'); return true; }
         return byFix(bya);
       }
+      if (act === 'by-has') { bySet('has', el.checked ? '1' : '0'); return true; }              // v1.0.66
       if (act === 'cta') { setCta(el.checked); return true; }                                 // v1.0.14
       if (act === 'cta-cancel') { cancelCta(); return true; }                                 // v1.0.14
       if (act === 'left') { openLeft(); return true; }                                        // v1.0.14; v1.0.35 the rail's list
       if (act === 'jump') { jumpTo(el.getAttribute('data-v')); return true; }               // v1.0.35 what's left, on the rail
       if (act === 'tick') { toggleTick(el.getAttribute('data-v')); return true; }            // v1.0.35
-      if (act === 'studio') { openStudio(el.getAttribute('data-v')); return true; }          // v1.0.35 the AI studio
+      if (act === 'studio') { var sk = el.getAttribute('data-v'); if (aiLocked(sk)) aiSetLock(sk, false); openStudio(sk); return true; }          // v1.0.35 the AI studio
       if (act === 'cap-print') { pcapRead(); return true; }                                  // v1.0.63
       if (act === 'cap-print-use') { pcapUse(el.getAttribute('data-v')); return true; }      // v1.0.63
       if (act === 'cap-studio') { openCapStudio(el.getAttribute('data-v')); return true; }  // v1.0.56 the caption studio
-      if (act === 'ai-unlock') { aiSetLock(el.getAttribute('data-v'), false); return true; }
-      if (act === 'ai-lock') { aiSetLock(el.getAttribute('data-v'), true); return true; }
       if (act === 'fit') { aiOneTap(el.getAttribute('data-v'), 'fit'); return true; }
       if (act === 'from-web') { aiOneTap('shortSummary', 'web'); return true; }
       if (act === 'headers') { if (B.aiAddHeaders) B.aiAddHeaders(); return true; }
@@ -4322,16 +4353,15 @@
       var host = q('[data-a2-aitools="' + k + '"]');
       if (!host) return;
       var busy = M.ai.busy[k], locked = aiLocked(k), lab = aiLabel(k);
+      // v1.0.66 — one ✦. Outlined while the words are the printed ones: pressing it is the "change with AI" step.
+      var says = busy ? 'AI is writing' : why ? 'AI is not available: ' + why : (locked ? 'Change the ' : 'Write the ') + lab.toLowerCase() + ' with AI';
       var h = '<button type="button" class="ix-ai-icon asf2-ai-open' + (locked ? ' is-locked' : '') + (busy ? ' is-busy' : '') + '" data-a2-act="studio" data-v="' + k + '"' +
-        (locked || why || busy ? ' disabled' : '') + ' aria-label="' + esc((locked ? 'AI is off for the ' + lab.toLowerCase() + ' until you press Change with AI' : 'Open the AI studio for the ' + lab.toLowerCase())) + '"' +
-        ' title="' + esc(why ? 'AI is not available: ' + why : locked ? 'The ' + lab.toLowerCase() + ' keeps its words from print or the file. Press Change ' + lab.toLowerCase() + ' with AI first.' : 'Open the AI studio') + '"></button>';
-      if (AI_PRINT[k] && M.ai.lock && M.ai.lock[k] != null && M.ai.lockAt[k]) {
-        h += locked ? '<button type="button" class="ix-ai-btn ix-ai-btn--quiet asf2-aibtn" data-a2-act="ai-unlock" data-v="' + k + '">Change ' + esc(lab.toLowerCase()) + ' with AI</button>'
-                    : '<button type="button" class="asf2-aibtn asf2-aibtn--quiet" data-a2-act="ai-lock" data-v="' + k + '">Lock again</button>';
-      }
-      if (!locked && aiOver(k)) h += '<button type="button" class="ix-ai-btn ix-ai-btn--quiet asf2-aibtn' + (busy === 'fit' ? ' is-busy' : '') + '" data-a2-act="fit" data-v="' + k + '"' + (busy || why ? ' disabled' : '') + '>' + (busy === 'fit' ? 'Fitting…' : 'Make it fit') + '</button>';
-      if (k === 'shortSummary' && aiFold(A().teaser)) h += '<button type="button" class="ix-ai-btn ix-ai-btn--quiet asf2-aibtn' + (busy === 'web' ? ' is-busy' : '') + '" data-a2-act="from-web" data-v="' + k + '"' + (busy || why ? ' disabled' : '') + '>' + (busy === 'web' ? 'Writing…' : 'Write from web teaser') + '</button>';
+        (why || busy ? ' disabled' : '') + ' aria-label="' + esc(says) + '" title="' + esc(says) + '"></button>';
       if (host.innerHTML !== h) host.innerHTML = h;
+      var more = q('[data-a2-aimore="' + k + '"]'), g = '', off = busy || why ? ' disabled' : '';
+      if (!locked && aiOver(k)) g += '<button type="button" class="asf2-ailink" data-a2-act="fit" data-v="' + k + '"' + off + '>' + (busy === 'fit' ? 'Fitting\u2026' : '\u2726 Make it fit') + '</button>';
+      if (k === 'shortSummary' && aiFold(A().teaser)) g += '<button type="button" class="asf2-ailink" data-a2-act="from-web" data-v="' + k + '"' + off + '>' + (busy === 'web' ? 'Writing\u2026' : '\u2726 From the web teaser') + '</button>';
+      if (more && more.innerHTML !== g) more.innerHTML = g;
     });
   }
   // what the form holds that AI wrote: unsaved (glow) or saved and untouched since (mark)
@@ -5196,9 +5226,8 @@
 
   /* ── V5 · the checks, at the field they are about. They warn; they never stop Save. ── */
   function byChecks() {
-    var a = A(), m = byModel(), out = { name: [], co: [], title: [], tiles: [], has: [] };
+    var a = A(), m = byModel(), out = { name: [], co: [], title: [], tiles: [] };
     if (m.none) {
-      if (m.paid) out.has.push({ k: 'info', t: 'No byline prints. “' + byLabel() + ' ' + m.paid + '” still prints at the foot of the story, with their ad.' });
       return out;
     }
     function nameChecks(v, list, sfx) {
@@ -5280,28 +5309,31 @@
             (s === 'email' ? 'Email · as it prints' : 'Web · the article page') + '<span class="asf2-by-capd" data-a2-by-capd="' + s + '"></span></div>' +
             '<div class="asf2-by-clip" data-a2-by-clip="' + s + '"></div><p class="asf2-by-msg" data-a2-by-msg="' + s + '" hidden></p></div>';
         }).join('') + '<div class="asf2-by-facts" data-a2-by-facts></div></div>' +
-      '<div class="asf2-rows asf2-by-rows"><div class="asf2-row asf2-row--hd" aria-hidden="true"><span>Field</span><span>Value</span><span>Status</span><span>Tools</span></div>' +
-        '<div class="asf2-by-sub"><b>A</b>Who wrote it<span>The name readers will trust</span></div>' +
-        byRow('noByline', 'Byline', 'a choice, never a rule', bySeg('has', 'A byline', 'No byline') + '<div data-a2-by-chk="has"></div>', { tools: byRevert('noByline') }) +
-        byRow('writerName', 'Writer', 'the name after “By”', byText('writerName', true) + '<div class="asf2-by-recent" data-a2-by-recent></div><div data-a2-by-chk="name"></div>', { req: true, ai: true, cls: 'asf2-by-r', tools: byRevert('writerName') }) +
-        byRow('writerTitle', 'Writer title', 'under the name', byText('writerTitle', false, 'Physician, Library Director…') + '<div data-a2-by-chk="title"></div>', { ai: true, cls: 'asf2-by-r', tools: byRevert('writerTitle') }) +
+      '<div class="asf2-two asf2-by-rows">' + colHTML('Every byline needs these',
+        '<div class="asf2-f asf2-f--pair" data-a2-row="writerName"><div class="asf2-f-l" title="The name after \u201cBy\u201d"><label for="asf2-i-writerName">Writer</label>' + req('writerName', true) + '<span data-a2-ai="writerName"></span></div>' +
+          byName('writerName', 'Writer', 'Name', true) + byName('writerTitle', 'Writer title', 'Title, if any: Physician, Library Director\u2026') +
+          '<div class="asf2-f-t"><span class="asf2-pill" data-a2-st="writerName"></span><button type="button" class="ix-revert" data-a2-by="w-cancel" hidden>cancel</button></div>' +
+          '<div class="asf2-f-chk" data-a2-by-chk="name"></div><div class="asf2-f-chk" data-a2-by-chk="title"></div></div>' +
         '<div data-a2-by-co></div>' +
-        '<div class="asf2-by-sub"><b>B</b>What prints under the name<span>Two lines, each your choice</span></div>' +
-        byRow('_under', 'Under the name', 'each tile shows its exact words',
-          '<div class="asf2-by-tiles">' +
-            '<div class="asf2-by-tile" data-a2-by-tile="titles"><div class="asf2-by-tile-h">Titles</div><div class="asf2-by-smp" data-a2-by-smp="titles"></div>' + bySeg('titles', 'Show', 'Hide') + '<p class="asf2-by-tnote">One choice for both writers.</p></div>' +
-            '<div class="asf2-by-tile" data-a2-by-tile="biz"><div class="asf2-by-tile-h">Business line</div><div class="asf2-by-smp" data-a2-by-smp="biz"></div>' + bySeg('biz', 'Show', 'Hide') + '<p class="asf2-by-tnote" data-a2-by-bnote></p></div>' +
-          '</div><div data-a2-by-chk="tiles"></div>', { cls: 'asf2-by-r', tools: '<button type="button" class="ix-revert" data-a2-by="under-cancel" hidden>cancel</button>' }) +
-        '<div class="asf2-by-sub"><b>C</b>Also credited<span>Set elsewhere, shown here</span></div>' +
-        byRow('_ec', 'Expert badge', 'read-only', '<div class="asf2-by-ro" data-a2-by-ro="ec"></div>') +
-        byRow('_label', 'Sponsored label', 'read-only', '<div class="asf2-by-ro" data-a2-by-ro="label"></div>') +
-      '</div>';
+        '<div class="asf2-f asf2-f--rec"><div class="asf2-f-l">Recent writers</div><div class="asf2-by-recent" data-a2-by-recent></div></div>') +
+      colHTML('Only sometimes', byLine('titles', 'Title line', 'hideWriterTitles', 'One choice for both writers') + byLine('biz', 'Business line', 'showBusinessInByline', 'The article\u2019s Customer, from Section 1') +
+        '<div data-a2-by-chk="tiles"></div>') + '</div>';
+  }
+  function byName(key, label, ph, big) {
+    return '<input type="text" class="ix-picker-input asf2-by-r' + (big ? ' asf2-by-big' : '') + '" id="asf2-i-' + key + '" data-a2-f="' + key + '" aria-label="' + label + '" placeholder="' + esc(ph) + '" autocomplete="off">';
+  }
+  // v1.0.66 — a line under the name: its exact words, then Show or Hide.
+  function byLine(name, label, key, tip) {
+    return '<div class="asf2-f asf2-f--line" data-a2-row="' + key + '"><div class="asf2-f-l" title="' + esc(tip) + '">' + label + '</div>' +
+      '<div class="asf2-by-smp" data-a2-by-smp="' + name + '"></div>' + byRevert(key) + bySeg(name, 'Show', 'Hide') + '</div>';
   }
   function byCoHTML() {
-    if (!byCoShown()) return byRow('_co', 'Co-writer', 'a second byline', '<button type="button" class="asf2-by-add" data-a2-by="co-add"' + (byNone() ? ' disabled' : '') + '>+ Add a co-writer</button>', { cls: 'asf2-by-r' });
-    return byRow('cowriterName', 'Co-writer', 'a second byline', byText('cowriterName', true) + '<div data-a2-by-chk="co"></div>',
-        { ai: true, cls: 'asf2-by-r', tools: byRevert('cowriterName') + '<button type="button" class="ix-revert" data-a2-by="co-remove">Remove co-writer</button>' }) +
-      byRow('cowriterTitle', 'Co-writer title', 'under the co-writer', byText('cowriterTitle', false), { ai: true, cls: 'asf2-by-r', tools: byRevert('cowriterTitle') });
+    if (!byCoShown()) return '<div class="asf2-f asf2-f--pair" data-a2-row="_co"><div class="asf2-f-l">Co-writer</div><div><button type="button" class="asf2-by-add" data-a2-by="co-add">+ Add a co-writer</button></div><div></div>' +
+      '<div class="asf2-f-t"><button type="button" class="ix-revert" data-a2-by="co-cancel" hidden>cancel</button></div></div>';
+    return '<div class="asf2-f asf2-f--pair" data-a2-row="cowriterName"><div class="asf2-f-l"><label for="asf2-i-cowriterName">Co-writer</label><span data-a2-ai="cowriterName"></span></div>' +
+      byName('cowriterName', 'Co-writer', 'Name', true) + byName('cowriterTitle', 'Co-writer title', 'Title, if any') +
+      '<div class="asf2-f-t"><button type="button" class="ix-revert" data-a2-by="co-cancel" hidden>cancel</button><button type="button" class="ix-revert" data-a2-by="co-remove">remove</button></div>' +
+      '<div class="asf2-f-chk" data-a2-by-chk="co"></div></div>';
   }
 
   /* ── painting ── */
@@ -5321,7 +5353,7 @@
     pinTops();   // v1.0.27, v1.0.61
     var a = A(), m = byModel(), f = byFacts(), ck = byChecks();
     // co-writer rows (built only when they change shape, so typing keeps focus)
-    var co = q('[data-a2-by-co]'), want = byCoShown() ? 'open' : (byNone() ? 'shut-none' : 'shut');
+    var co = q('[data-a2-by-co]'), want = byCoShown() ? 'open' : 'shut';
     if (co && co.getAttribute('data-a2-state') !== want) {
       var fid = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute('data-a2-f');
       co.innerHTML = byCoHTML(); co.setAttribute('data-a2-state', want);
@@ -5332,22 +5364,32 @@
     var fx = q('[data-a2-by-facts]'), h;
     var lab = byLabel();
     var spT = !m.paid ? 'Not paid' : !f ? 'Checking\u2026' : lab ? lab + ' ' + m.paid : 'No Sponsored label found';
-    h = '<div class="asf2-by-fact' + (m.expert ? '' : ' is-off') + '"><b>Badge</b><span>' + (!f && a.customerId ? 'Checking\u2026' : m.expert ? 'Expert Contributor' : 'None') + '</span></div>' +
-      '<div class="asf2-by-fact is-wrap' + (m.paid ? '' : ' is-off') + '"><b>Sponsored</b><span>' + esc(spT) + '</span></div>';
+    // v1.0.66 — the only place these two show; where each is set is on hover
+    var ecT = !a.customerId ? 'none, no Customer' : !f ? 'checking\u2026' : m.expert ? 'Expert Contributor' : 'none';
+    var spB = m.paid && f && !lab;
+    h = '<div class="asf2-by-fact" title="' + esc(m.cust ? 'Set on ' + m.cust + '\u2019s client record (Clients tab, Expert Contributor)' : 'Comes from the Customer in Section 1') + '">Expert badge: <b>' + esc(ecT) + '</b></div>' +
+      '<div class="asf2-by-fact' + (spB ? ' is-bad' : '') + '" title="' + esc(f && lab ? (f.labelFrom === 'publisher' ? 'The publisher\u2019s own words' : 'The platform words; the publisher has none of its own') : 'Paid is set in Section 1') + '">Sponsored label: <b>' +
+      esc(!a.isPaid ? 'none, not a paid article' : !m.cust ? 'none yet, pick the Customer in Section 1' : spB && f.problems && f.problems.length ? 'not found: ' + f.problems[0] : spT) + '</b></div>';
     if (fx && fx.innerHTML !== h) fx.innerHTML = h;
     // A · the choice
-    byPaintSeg('has', m.none ? '0' : '1', own(S.dirtyFields || {}, 'noByline'), false);
-    ['writerName', 'writerTitle', 'cowriterName', 'cowriterTitle', '_co', '_under'].forEach(function (k) {
-      var r = q('[data-a2-row="' + k + '"]'); if (r) r.classList.toggle('is-off', m.none);
+    var D = S.dirtyFields || {}, sec3 = q('[data-a2-ch="byline"]'), hb = q('[data-a2-act="by-has"]'), hw = q('[data-a2-hassw]'), hr = q('[data-a2-revert="noByline"]'), say = q('[data-a2-by-says]');
+    if (sec3) sec3.classList.toggle('is-shut', m.none);
+    if (hb) hb.checked = !m.none;
+    if (hw) hw.classList.toggle('is-changed', own(D, 'noByline'));
+    if (hr) hr.hidden = !own(D, 'noByline');
+    var sy = !m.none ? '' : 'No name prints under the headline. Anything typed here is kept.' + (m.paid ? ' \u201c' + (lab || 'Sponsored by') + ' ' + m.paid + '\u201d still prints at the foot of the story.' : '');
+    if (say && say.textContent !== sy) say.textContent = sy;
+    [['w-cancel', 'writerName', 'writerTitle'], ['co-cancel', 'cowriterName', 'cowriterTitle']].forEach(function (p) {
+      var b = q('[data-a2-by="' + p[0] + '"]'), ch = own(D, p[1]) || own(D, p[2]); if (!b) return;
+      b.hidden = !ch; b.closest('.asf2-f').classList.toggle('is-changed', ch);
     });
-    qa('.asf2-by-r input[data-a2-f]').forEach(function (el) { el.disabled = m.none; });
     // recent writers
     var rc = q('[data-a2-by-recent]');
     if (rc) {
       byLoadRecent();
       var R = M.by.recent, rh = '';
       if (!m.none) {
-        if (R.state === 'ready' && R.list.length) rh = '<span class="asf2-by-recent-l">Recent writers on this title</span>' + R.list.map(function (w, i) {
+        if (R.state === 'ready' && R.list.length) rh = R.list.map(function (w, i) {
             return '<button type="button" class="asf2-by-rp" data-a2-by="rec" data-a2-v="' + i + '" title="' + esc(w.name + (w.title ? ' · ' + w.title : '')) + '">' + esc(w.name) + (w.title ? ' <em>· ' + esc(w.title) + '</em>' : '') + '</button>';
           }).join('');
         else if (R.state === 'ready') rh = '<span class="asf2-by-recent-l">No writers on this title yet</span>';
@@ -5359,39 +5401,20 @@
     // B · the two tiles
     var tw = [a.writerTitle, byCoShown() ? a.cowriterTitle : ''].map(function (x) { return String(x || '').trim(); }).filter(Boolean);
     byPaintSmp('titles', tw.length ? '<span class="asf2-by-s1">' + esc(tw.join(' · ')) + '</span>' : '<span class="asf2-by-s0">No title typed</span>', !m.titles);
-    byPaintSmp('biz', m.cust ? '<span class="asf2-by-s2">' + esc(m.cust) + '</span>' : '<span class="asf2-by-s0">No Customer on this article</span>', !(a.showBusinessInByline && m.cust));
+    byPaintSmp('biz', m.cust ? '<span class="asf2-by-s2">' + esc(m.cust) + '</span>' : '<span class="asf2-by-s0">Needs a Customer in Section 1</span>', !(a.showBusinessInByline && m.cust));
     byPaintSeg('titles', m.titles ? '1' : '0', own(S.dirtyFields || {}, 'hideWriterTitles'), m.none);
     byPaintSeg('biz', (a.showBusinessInByline && m.cust) ? '1' : '0', own(S.dirtyFields || {}, 'showBusinessInByline'), m.none || !m.cust);
-    var tt = q('[data-a2-by-tile="titles"]'), tb = q('[data-a2-by-tile="biz"]');
-    if (tt) tt.classList.toggle('is-changed', own(S.dirtyFields || {}, 'hideWriterTitles'));
-    if (tb) { tb.classList.toggle('is-changed', own(S.dirtyFields || {}, 'showBusinessInByline')); tb.classList.toggle('is-dis', !m.cust); }
-    var bn = q('[data-a2-by-bnote]'), bt = m.cust ? 'The article’s Customer, from Section 1.' : 'Set a Customer in Section 1 to use this.';
-    if (bn && bn.textContent !== bt) bn.textContent = bt;
-    var uc = q('[data-a2-by="under-cancel"]'); if (uc) uc.hidden = !(own(S.dirtyFields || {}, 'hideWriterTitles') || own(S.dirtyFields || {}, 'showBusinessInByline'));
-    // C · photo credit, badge, label
+    [['hideWriterTitles', 'titles'], ['showBusinessInByline', 'biz']].forEach(function (p) { var b = q('[data-a2-revert="' + p[0] + '"]'); if (b) b.hidden = !own(D, p[0]); });
+    // the photo credit (in Pictures)
     byPaintSeg('credit', a.showPhotoCredits ? '1' : '0', own(S.dirtyFields || {}, 'showPhotoCredits'), false);
     var pc = q('[data-a2-by="credit-cancel"]'); if (pc) pc.hidden = !(own(S.dirtyFields || {}, 'showPhotoCredits') || own(S.dirtyFields || {}, 'photographer'));
-    var ec = q('[data-a2-by-ro="ec"]'), eh;
-    if (!a.customerId) eh = '<span class="asf2-by-rov is-off">None · no Customer on this article</span>';
-    else if (!f) eh = '<span class="asf2-by-rov is-off">Checking the client…</span>';
-    else if (!f.expertOnClient) eh = '<span class="asf2-by-rov is-off">None · ' + esc(m.cust) + ' is not an Expert Contributor</span>';
-    else eh = '<span class="asf2-by-rov">' + (m.none ? 'Off · No byline, so no badge prints' : 'Expert Contributor') + '</span><span class="asf2-by-where">Set on ' + esc(m.cust) + '’s client record (Clients tab, Expert Contributor)</span>';
-    if (ec && ec.innerHTML !== eh) ec.innerHTML = eh;
-    var lb = q('[data-a2-by-ro="label"]'), lh;
-    if (!a.isPaid) lh = '<span class="asf2-by-rov is-off">Not a paid article</span><button type="button" class="asf2-by-lnk" data-a2-jump="f:isPaid">Paid is set in Section 1</button>';
-    else if (!m.cust) lh = '<span class="asf2-by-rov is-off">Paid, but no Customer yet</span><button type="button" class="asf2-by-lnk" data-a2-jump="f:customerId">Choose the Customer in Section 1</button>';
-    else if (!f) lh = '<span class="asf2-by-rov is-off">Checking the label…</span>';
-    else if (!lab) lh = '<span class="asf2-by-rov is-bad">No Sponsored label found' + (f.problems && f.problems.length ? ': ' + esc(f.problems[0]) : '') + '</span>';
-    else lh = '<span class="asf2-by-rov">' + esc(lab + ' ' + m.cust) + '</span><span class="asf2-by-where">' + (f.labelFrom === 'publisher' ? 'The publisher’s own words' : 'The platform words; the publisher has none of its own') + '</span>' +
-      '<button type="button" class="asf2-by-lnk" data-a2-jump="f:isPaid">Who pays (Section 1)</button>';
-    if (lb && lb.innerHTML !== lh) lb.innerHTML = lh;
     // the checks, at their fields, and the count in the chapter head
-    [['has', ck.has], ['name', ck.name], ['co', ck.co], ['title', ck.title], ['tiles', ck.tiles]].forEach(function (p) {
+    [['name', ck.name], ['co', ck.co], ['title', ck.title], ['tiles', ck.tiles]].forEach(function (p) {
       var box = q('[data-a2-by-chk="' + p[0] + '"]'); if (!box) return;
       var hh = byChecksHTML(p[1]); if (box.innerHTML !== hh) box.innerHTML = hh;
     });
     var n = ck.name.length + ck.co.length + ck.title.length + ck.tiles.length;
-    var cc = q('[data-a2-by-count]'), ct = n ? n + (n === 1 ? ' check to look at' : ' checks to look at') : 'No checks';
+    var cc = q('[data-a2-by-count]'), ct = n ? n + (n === 1 ? ' check to look at' : ' checks to look at') : '';
     if (cc) { if (cc.textContent !== ct) cc.textContent = ct; cc.classList.toggle('is-on', !!n); }
     byPaintBench();
   }

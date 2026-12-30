@@ -1,0 +1,14 @@
+/* ix-rte-colour-v1.0.0.css — the Font colour button and its menu (30 Dec 2026). Pairs ix-rte-colour-v1.0.0.js. */
+.ix-rte-col-btn[class][class][class]{display:inline-flex;align-items:center;gap:6px;height:auto;align-self:stretch;margin:0;padding:0 10px;border:0;border-left:1px solid var(--ix-border-input);
+  background:var(--ix-white) !important;color:var(--ix-text-dark);font:700 var(--ix-fs-12)/1 var(--ix-font-body);white-space:nowrap;cursor:pointer;}
+.ix-rte-col-btn[class][class][class]:hover,.ix-rte-col-btn[class][class][class][aria-expanded="true"]{background:var(--ix-cream-warm) !important;}
+.ix-rte-col-a{display:inline-block;padding:0 2px 1px;border-bottom:3px solid var(--ix-t-text);font-size:var(--ix-fs-14);line-height:14px;}
+.ix-rte-col{position:fixed;z-index:100050;width:320px;box-sizing:border-box;padding:12px 14px 14px;background:var(--ix-white);border:1px solid var(--ix-text-dark);border-radius:4px;
+  box-shadow:var(--ix-shadow-lg);font-family:var(--ix-font-body);font-size:var(--ix-fs-13);color:var(--ix-text-dark);}
+.ix-rte-col-h{margin-bottom:6px;font-weight:700;}
+.ix-rte-col button{display:flex;align-items:center;gap:10px;width:100%;height:34px;margin:0;padding:0 8px;border:0;border-radius:3px;background:transparent;font:inherit;color:inherit;text-align:left;cursor:pointer;}
+.ix-rte-col button:hover,.ix-rte-col button[aria-checked="true"]{background:var(--ix-cream-deep);}
+.ix-rte-col button:focus-visible{outline:2px solid var(--ix-gold);}
+.ix-rte-col button i{flex:none;width:20px;height:20px;border-radius:3px;}
+.ix-rte-col button span{margin-left:auto;font-size:var(--ix-fs-12);color:var(--ix-text-light);}
+.ix-rte-col p{margin:8px 8px 0;font-size:var(--ix-fs-12);line-height:1.4;color:var(--ix-text-light);}
