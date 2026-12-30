@@ -1,4 +1,7 @@
-/* ix-print-edition-v1.0.0.js
+/* ix-print-edition-v1.0.1.js
+   v1.0.1 (30 Dec 2026, Jeff on his phone) "SEE IT IN PRINT?" LANDS AT THE TOP OF THE PAGE. The title's header, the Past Issues
+     tab and the ad above the covers show exactly as they do for newsletters; it used to scroll down to the covers. "Back to
+     newsletters" does the same. CSS v1.0.1.
    v1.0.0 (29 Dec 2026, Past Flipbooks S1) A TITLE'S PRINT EDITIONS, ON ITS PAST ISSUES PAGE. Mockup accepted by Jeff, 29 Dec.
      The question   "See it in print?" on the search line, a third of its width, with the newest cover. Only when the
                     title has a print edition readers may see; otherwise the page is as it was.
@@ -6,14 +9,14 @@
      The reader     pages turn; one page or two; zoom; all pages. On a phone a swipe turns, a tap reads up close.
      The ads        each ad whose advertiser is known and has a website is a link (ix-content /editions/public/<id>).
    NEEDS ix-content v1.7.11 (the list, the pictures, the links), ix-archives v1.2.5 (says when the page is drawn),
-     ix-print-edition-v1.0.0.css, and vendor/page-flip-2.0.7.min.js, fetched only when a reader opens an issue.
+     ix-print-edition-v1.0.1.css, and vendor/page-flip-2.0.7.min.js, fetched only when a reader opens an issue.
    Colours and fonts are the title's own. With ix-content away, nothing is drawn and the page is as it was.
    HARDCODING (provisional): HC-P-PF1-7 ix-content's address (window.IX_CONTENT_URL overrides it); HC-P-PF1-8 the words;
      HC-P-PF1-9 the widths where two pages start (560px) and zoom limits. */
 (function(){'use strict';
 if(window.IxPrintEdition)return;
 const doc=document,API=String(window.IX_CONTENT_URL||'https://ix-content.jeff-2cd.workers.dev').replace(/\/+$/,'');   // HC-P-PF1-7
-const HERE=(doc.currentScript&&doc.currentScript.src)||'https://cdn.jsdelivr.net/gh/jbrady74/inbxify-site-code@main/ix-print-edition-v1.0.0.js';
+const HERE=(doc.currentScript&&doc.currentScript.src)||'https://cdn.jsdelivr.net/gh/jbrady74/inbxify-site-code@main/ix-print-edition-v1.0.1.js';
 const WORDS={ask:'See it in print?',askLong:'See it in print? Pick an issue',edition:'Print edition',heading:'Print editions',back:'Back to newsletters',hint:'Swipe to turn. Tap to read up close.',fail:'This issue could not be opened. Try again.',visit:'Visit '};   // HC-P-PF1-8
 const esc=t=>String(t==null?'':t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let E=null,N=0,R=.77,AD=[];
@@ -120,7 +123,7 @@ let rt;addEventListener('resize',()=>{if(V.hidden)return;clearTimeout(rt);rt=set
 
 /* ── the question and the covers, on the Past Issues page ── */
 let A=null,LIST=null,NAME='';
-const covers=on=>{A.classList.toggle('pe-on',on);A.style.scrollMarginTop='96px';A.scrollIntoView({block:'start'});
+const covers=on=>{A.classList.toggle('pe-on',on);scrollTo({top:0,left:0,behavior:'instant'});   // v1.0.1
  try{history.replaceState(history.state,'',location.pathname+location.search+(on?'#print':''))}catch(e){}};
 /* the question is set in the title's display font, in its italic; a font with no italic is slanted by the browser */
 function italic(){const f=getComputedStyle(A).getPropertyValue('--ixs-display').split(',')[0].replace(/["']/g,'').trim();
@@ -139,6 +142,6 @@ function drawn(d){if(!d||!d.root)return;A=d.root;NAME=(d.site&&d.site.title&&d.s
  if(!drawn.p)drawn.p=fetch(API+'/editions/public?ta='+encodeURIComponent(ta),{credentials:'omit'}).then(r=>r.json()).then(j=>{LIST=(j&&j.ok&&j.editions||[]).filter(e=>e.id&&e.rev&&e.pages);draw(A)}).catch(e=>console.warn('[ix-print-edition] '+(e&&e.message)))}
 addEventListener('hashchange',()=>{if(A&&A.querySelector('.pe-covers'))A.classList.toggle('pe-on',location.hash==='#print')});
 doc.addEventListener('ixa:drawn',e=>drawn(e.detail));
-window.IxPrintEdition={version:'1.0.0',open};
+window.IxPrintEdition={version:'1.0.1',open};
 if(window.IXADrawn)drawn(window.IXADrawn);
 })();

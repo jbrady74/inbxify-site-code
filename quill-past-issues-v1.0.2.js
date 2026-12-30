@@ -1,7 +1,8 @@
-// quill-past-issues-v1.0.1.js
+// quill-past-issues-v1.0.2.js
 // ============================================================
 // INBXIFY — Quill · Onboarding · Past issues
 //
+// v1.0.2 (30 Dec 2026, Jeff) — "None found" under Ads linked now says "Not checked yet": the issue has ads, nobody has boxed them.
 // v1.0.1 (30 Dec 2026, Jeff) — NO DATE TYPED MEANS THE 1ST OF THE MONTH. Issues still in Quill open with the 1st of their
 //   month filled in; type another day when there is one. The archive does the same (ix-content v1.7.13). The Issue column
 //   sorts by month and year, not by letter. Ticks and labels sit on their row's centre line (css v1.0.1).
@@ -20,7 +21,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-past-issues-v1.0.1.js', VERSION = '1.0.1';
+  var FILE = 'quill-past-issues-v1.0.2.js', VERSION = '1.0.2';
   var QC = window.QUILL_CONFIG || {};
   var CONTENT = String(QC.contentUrl || 'https://ix-content.jeff-2cd.workers.dev').replace(/\/+$/, '');        // HC-P-PF1-13
   var PROSPECT = String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, '');
@@ -116,7 +117,7 @@
       var d = S.edits[e.id] || {};
       h += '<tr><td><input type="text" maxlength="60" data-ed="' + e.id + ':name" value="' + esc(val(e, 'name')) + '" aria-label="Issue name"' + ('name' in d ? ' class="chg"' : '') + '></td>' +
         '<td><input type="date" data-ed="' + e.id + ':date" value="' + esc(val(e, 'date')) + '" aria-label="Issue date of ' + esc(e.name) + '" class="' + ('date' in d ? 'chg' : '') + (val(e, 'date') ? '' : ' need') + '"></td>' +
-        '<td class="n">' + (e.pages || '') + '</td><td class="n">' + (e.ads ? e.linked + ' of ' + e.ads : '<span class="m">None found</span>') + '</td><td>' + readers(e) + '</td>' +
+        '<td class="n">' + (e.pages || '') + '</td><td class="n">' + (e.ads ? e.linked + ' of ' + e.ads : '<span class="m">Not checked yet</span>') + '</td><td>' + readers(e) + '</td>' +
         '<td><label class="qpi-c' + ('hidden' in d ? ' chg' : '') + '"><input type="checkbox" data-show="' + e.id + '"' + (val(e, 'hidden') ? '' : ' checked') + ' aria-label="Show ' + esc(e.name) + ' to readers"></label></td>' +
         '<td>' + (e.rev || !e.hasPdf ? (e.hasPdf ? '' : '<span class="m">No PDF</span>') : '<button type="button" class="qpf-btn" data-make="' + e.id + '"' + (S.busy ? ' disabled' : '') + '>Make pages</button>') + '</td></tr>';
     });
