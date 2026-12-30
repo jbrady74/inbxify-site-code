@@ -1,4 +1,5 @@
-/* quill-past-issues-v1.0.3.css
+/* quill-past-issues-v1.0.4.css
+   v1.0.4 (30 Dec 2026, Allocator Check Ads S1) the way to The Allocator is a button.
    v1.0.3 (30 Dec 2026) the ad buttons in the list.
    v1.0.2 (30 Dec 2026) the Change link is the size of the words beside it (the page's own link style made it a heading).
    v1.0.1 (30 Dec 2026) ticks, labels and sorted headers on one centre line (the page gives every label a bottom margin).
@@ -36,3 +37,4 @@
 .qpi [hidden]{display:none!important}
 .qpi .qpf-t td .qpf-btn,.qpi .qpf-t td .ix-ai-btn{width:112px;height:30px;padding:0;font-size:var(--ix-fs-13)}
 .qpi .qpf-btn.qpi-q{border:1px solid var(--ps-ink);background:none;color:var(--ps-ink)}
+.qpi a.qpi-to{display:inline-flex;align-items:center;justify-content:center;width:210px;height:32px;padding:0;box-sizing:border-box;color:var(--ps-ground);text-decoration:none}
