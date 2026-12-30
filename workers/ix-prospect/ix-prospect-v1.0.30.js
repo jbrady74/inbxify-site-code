@@ -1,4 +1,10 @@
-// ix-prospect-v1.0.29.js
+// ix-prospect-v1.0.30.js
+// v1.0.30 (29 Dec 2026): A PRINT TITLE IS LINKED TO ITS LIVE TITLE (📚 PAST FLIPBOOKS · S1). Needs ix-prospect-schema-v1.0.16 FIRST.
+//   Jeff, 29 Dec: "We will need to link a prospect's title to its live title ... we cannot allow PDFS to be deleted."
+//   · POST /vl/prospects/titles/<id>/live { taId, taName } -> { title }; taId '' takes the link off. One live title, one print title.
+//   · Every title now says liveTaId and liveName.
+//   · Once linked, these are refused (409, with the reason): deleting one of its issues, the title, or its prospect.
+//     A prospect with no linked title can still be cleared out as before.
 // v1.0.29 (24 Dec 2026): A PUBLISHER'S PDF OF ANY REAL SIZE (🪶 QUILL - Prospect Issue Review S1, Print revenue). No schema change.
 //   · GET /vl/fetch-pdf?url=   the PDF itself, streamed, up to 95 MB. http(s) only, no private addresses, 30 s to answer.
 //     /vl/fetch-file (8 MB, base64) stays for the media kits.
@@ -288,7 +294,7 @@
 //   HARDCODING (provisional): HC-P-QPR1-1 the allowed origin default; HC-P-QPR1-2 the 25% pre-hygiene cut default;
 //   HC-P-QPR1-3 the 2,000-rows-per-call and 20-rows-per-statement limits (D1's 100 bound values per statement).
 
-const VERSION = '1.0.29';
+const VERSION = '1.0.30';
 const MAX_ROWS_PER_CALL = 2000;   // HC-P-QPR1-3
 const ROWS_PER_STMT = 20;         // HC-P-QPR1-3 (4 values a row; D1 allows 100 per statement)
 
@@ -613,7 +619,7 @@ async function addOnsOf(db, ids) {                                              
   return out;
 }
 async function pubWithAddOns(db, r) { const o = pubOut(r); o.addOns = (await addOnsOf(db, [o.id]))[o.id] || []; return o; }
-function titleOut(r, cov) { return { id: r.id, publisherId: r.publisher_id, name: r.name, groupId: r.group_id || '', scenarioId: r.scenario_id || '', newsletterId: r.newsletter_id || '', notes: r.notes || '', created: r.created_at, coverage: (cov && cov[r.id]) || [] }; }
+function titleOut(r, cov) { return { id: r.id, publisherId: r.publisher_id, name: r.name, groupId: r.group_id || '', scenarioId: r.scenario_id || '', newsletterId: r.newsletter_id || '', notes: r.notes || '', liveTaId: r.live_ta_id || '', liveName: r.live_ta_name || '', created: r.created_at, coverage: (cov && cov[r.id]) || [] }; }
 async function coverageOf(db, ids) {                                                                  // v1.0.15
   const out = {}; if (!ids.length) return out;
   for (let i = 0; i < ids.length; i += 80) {
@@ -623,7 +629,12 @@ async function coverageOf(db, ids) {                                            
   }
   return out;
 }
-const TITLE_SQL = 'SELECT t.*, s.scenario_id, s.newsletter_id FROM prospect_titles t LEFT JOIN prospect_title_sources s ON s.title_id = t.id';   // v1.0.10
+const TITLE_SQL = 'SELECT t.*, s.scenario_id, s.newsletter_id, l.ta_id AS live_ta_id, l.ta_name AS live_ta_name FROM prospect_titles t LEFT JOIN prospect_title_sources s ON s.title_id = t.id LEFT JOIN prospect_title_live l ON l.title_id = t.id';
+// v1.0.30: a linked title's issues are kept. what = the plain words for the thing being deleted.
+async function refuseIfLive(db, where, id, what) {
+  const r = await db.prepare('SELECT t.name, l.ta_name FROM prospect_title_live l JOIN prospect_titles t ON t.id = l.title_id WHERE ' + where + ' = ? LIMIT 1').bind(id).first();
+  if (r) throw httpErr(409, 'Not deleted: ' + r.name + ' is linked to the live title ' + r.ta_name + ', so ' + what + ' must be kept.');
+}   // v1.0.10
 
 async function prospects(db, M, p, request, who, env, cfg) {
   const kind = p[2], id = p[3], verb = p[4];
@@ -744,6 +755,7 @@ async function prospects(db, M, p, request, who, env, cfg) {
       return { ok: true, publisher: o };
     }
     if (verb === 'delete') {
+      await refuseIfLive(db, 't.publisher_id', id, 'this prospect and its print issues');            // v1.0.30: before anything goes
       const cmsDone = await cmsDeleteFor(db, env, cfg, id);                                         // v1.0.22: before any local delete
       await deleteFilesFor(db, env, id);                                                              // v1.0.24
       try { await db.prepare('DELETE FROM prospect_footprint_addons WHERE publisher_id = ?').bind(id).run(); } catch (e) {}   // v1.0.25
@@ -788,7 +800,20 @@ async function prospects(db, M, p, request, who, env, cfg) {
       await db.batch(stmts);
       return { ok: true, title: titleOut(await db.prepare(TITLE_SQL + ' WHERE t.id = ?').bind(id).first()) };
     }
-    if (verb === 'delete') { await db.batch([db.prepare('DELETE FROM prospect_title_sources WHERE title_id = ?').bind(id), db.prepare('DELETE FROM prospect_title_coverage WHERE title_id = ?').bind(id), db.prepare('DELETE FROM prospect_titles WHERE id = ?').bind(id)]); return { ok: true, deleted: id }; }
+    if (verb === 'live') {                                                                             // v1.0.30
+      const ta = str(b.taId, 24), nm = str(b.taName, 120);
+      if (!ta) await db.prepare('DELETE FROM prospect_title_live WHERE title_id = ?').bind(id).run();
+      else {
+        if (!/^[0-9a-f]{24}$/.test(ta) || !nm) throw httpErr(400, 'Choose the live title from the list.');
+        const o = await db.prepare('SELECT t.name FROM prospect_title_live l JOIN prospect_titles t ON t.id = l.title_id WHERE l.ta_id = ? AND l.title_id <> ?').bind(ta, id).first();
+        if (o) throw httpErr(409, nm + ' is already linked to the print title ' + o.name + '.');
+        await db.prepare('INSERT INTO prospect_title_live (title_id, ta_id, ta_name, linked_at, linked_by) VALUES (?, ?, ?, ?, ?) ON CONFLICT(title_id) DO UPDATE SET ta_id = excluded.ta_id, ta_name = excluded.ta_name, linked_at = excluded.linked_at, linked_by = excluded.linked_by').bind(id, ta, nm, now, who).run();
+      }
+      const t = await db.prepare(TITLE_SQL + ' WHERE t.id = ?').bind(id).first();
+      if ((t.live_ta_id || '') !== ta) throw httpErr(500, 'The link was not stored.');
+      return { ok: true, title: titleOut(t, await coverageOf(db, [id])) };
+    }
+    if (verb === 'delete') { await refuseIfLive(db, 't.id', id, 'the print title and its issues'); await db.batch([db.prepare('DELETE FROM prospect_title_live WHERE title_id = ?').bind(id), db.prepare('DELETE FROM prospect_title_sources WHERE title_id = ?').bind(id), db.prepare('DELETE FROM prospect_title_coverage WHERE title_id = ?').bind(id), db.prepare('DELETE FROM prospect_titles WHERE id = ?').bind(id)]); return { ok: true, deleted: id }; }
   }
   throw httpErr(404, 'Unknown route.');
 }
@@ -844,7 +869,7 @@ async function issueReads(db, M, pid, rid, act, request, who, env) {
   }
   if (M === 'GET') { const r = await one(rid); if (!r) throw httpErr(404, 'That read is not there.'); return { ok: true, read: readOut(r, true) }; }
   if (M !== 'POST') throw httpErr(405, 'Use GET or POST.');
-  if (rid && act === 'delete') { const r = await one(rid); if (r && env.FILES) await env.FILES.delete(issueKey(r)); await db.prepare('DELETE FROM prospect_issue_reads WHERE id = ? AND publisher_id = ?').bind(rid, pid).run(); return { ok: true, deleted: rid }; }
+  if (rid && act === 'delete') { const r = await one(rid); if (r) await refuseIfLive(db, 't.id', r.title_id, 'its print issues and their PDFs'); if (r && env.FILES) await env.FILES.delete(issueKey(r)); await db.prepare('DELETE FROM prospect_issue_reads WHERE id = ? AND publisher_id = ?').bind(rid, pid).run(); return { ok: true, deleted: rid }; }
   const b = await body(request), now = new Date().toISOString();
   if (rid && act === 'save') {                                                                       // v1.0.27
     const r = await one(rid); if (!r) throw httpErr(404, 'That read is not there. It may have been read again or deleted.');

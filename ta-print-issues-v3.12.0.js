@@ -1,4 +1,4 @@
-/* ta-print-issues-v3.11.2.js
+/* ta-print-issues-v3.12.0.js
    ════════════════════════════════════════════════════════════════
    INBXIFY T-A — PRINT ISSUES (the list; was "Print Issue Allocator")
    Companions: ta-print-issues-v3.2.0.css (unchanged)
@@ -6,6 +6,11 @@
                                            drafts strip; unchanged)
                ta-print-review-v1.5.4.js  (Print Issue · Intake Review)
                ta-cadence-board-v0.7.36.js (Print Issue · Allocator)
+
+   ── v3.12.0 (29 Dec 2026, Past Flipbooks S1) — THE PRINT ISSUE'S OWN DATE ──
+   "Read the PDF" also asks for the issue date: the day readers may open the print edition on the title's Past Issues page.
+   It is typed, never guessed, and may be left blank (then readers do not see the issue until it is dated in Quill). It is
+   kept by ta-print-editions v1.0.0 when reading starts. The print schedule is unchanged ({ name, y, m }).
 
    ── v3.11.2 (28 Dec 2026) — MADE PLANS ARE SHOWN, NOT JUMPED OVER ──
    Found on the WLN January import (28 Dec): WLN-127A/127B existed but were not sent, so the window started at 128 and
@@ -1821,6 +1826,7 @@
     run.source = run.file.name; run.error = ''; run.reads = []; run.fails = {}; run.skipped = [];
     run.phase = 'reading'; run.done = 0;
     startPdfStore(run);
+    if (run.editionDate && window.TaPrintEditions) window.TaPrintEditions.date({ taId: taId(), name: run.issueName, date: run.editionDate });   /* v3.12.0 */
     renderPz();
 
     loadPdfjs().then(function (L) {
@@ -2378,7 +2384,10 @@
       '<span class="tpi-pz-f"><input class="ix-picker-input" id="pz-issue" data-pz-issue="1" list="pz-issue-list" autocomplete="off" value="' +
         esc(P.issueName) + '" placeholder="e.g. January 2027"></span>' +
       '<datalist id="pz-issue-list">' + opts.map(function (o) { return '<option value="' + esc(o.label) + '"></option>'; }).join('') + '</datalist>' +
-      '<div data-pz-ist="1">' + pzIssueStateHtml() + '</div>';
+      '<div data-pz-ist="1">' + pzIssueStateHtml() + '</div>' +
+      '<label class="tpi-pz-lab" for="pz-edate">Issue date</label>' +                                   /* v3.12.0 */
+      '<span class="tpi-pz-f"><input class="ix-picker-input" type="date" id="pz-edate" data-pz-edate="1" value="' + esc(P.editionDate || '') + '"></span>' +
+      '<p class="tpi-pz-hint">Readers can open the print edition from this day. Blank: not until you date it.</p>';
   }
   /* v3.11.1 — a typed issue that is not on the schedule is added to it before the PDF is read. */
   function ensureScheduled(run) {
@@ -2433,6 +2442,7 @@
       pzSyncRead();
       return;
     }
+    if (t.hasAttribute('data-pz-edate')) { P.editionDate = t.value; return; }   /* v3.12.0 */
     if (t.hasAttribute('data-pz-ny')) { P.newY = t.value.replace(/[^0-9]/g, ''); if (t.value !== P.newY) t.value = P.newY; return; }
   }
 

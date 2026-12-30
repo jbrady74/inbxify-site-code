@@ -1,7 +1,9 @@
-// quill-onboarding-v1.0.1.js
+// quill-onboarding-v1.0.2.js
 // ============================================================
-// quill-onboarding-v1.0.1.js
+// quill-onboarding-v1.0.2.js
 //
+// v1.0.2 (29 Dec 2026, Past Flipbooks S1) — PAST ISSUES. A fourth sub-tab: moving a signed title's print issues from
+//   Quill into its archive, and what readers may see (quill-past-issues v1.0.0). Nothing else changes.
 // v1.0.1 (11 Dec 2026, Month Plan S2; Jeff ruled option 1, Quill during onboarding) — SEND AREAS. A third sub-tab:
 //   pick a title (ix-content v1.7.6 GET /titles-admin/send-audience, every TITLES-ADMIN item, with whether its Send area
 //   is saved), and the shared Send area form (ix-send-audience v1.0.0) opens under it. The same form T-A Pub Plans opens.
@@ -37,7 +39,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-onboarding-v1.0.1.js', VERSION = '1.0.1';
+  var FILE = 'quill-onboarding-v1.0.2.js', VERSION = '1.0.2';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     domainsUrl: String(QC.domainsUrl || 'https://ix-domains.jeff-2cd.workers.dev').replace(/\/+$/, ''),   // HC-P-LD2c-3
@@ -72,7 +74,9 @@
         '<button type="button" class="qpf-tab unb" data-sub="checklist" title="' + esc(W.notBuilt) + '">Checklist</button>' +
         '<button type="button" class="qpf-tab" data-sub="domains">Title domains</button>' +
         '<button type="button" class="qpf-tab" data-sub="audience">Send areas</button>' +   // v1.0.1
+        '<button type="button" class="qpf-tab" data-sub="issues">Past issues</button>' +    // v1.0.2
       '</div>' +
+      '<section class="qpf-view" data-view="issues" id="qob-issues" hidden></section>' +                 // v1.0.2
       '<section class="qpf-view" data-view="audience" hidden>' +                                       // v1.0.1
         '<div class="qsa-pick"><label for="qsa-sel">Title</label> <select id="qsa-sel" class="qsa-sel"><option value="">Reading titles\u2026</option></select>' +
         ' <span class="qsa-sum" id="qsa-sum"></span></div><div id="qsa-form"></div>' +
@@ -100,6 +104,7 @@
     S.el.querySelectorAll('[data-sub]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-sub') === k); });
     S.el.querySelectorAll('[data-view]').forEach(function (v) { v.hidden = v.getAttribute('data-view') !== k; });
     if (k === 'audience' && !S.aud) audLoad();   // v1.0.1
+    if (k === 'issues' && !S.iss) { if (window.QuillPastIssues) { S.iss = true; window.QuillPastIssues.mount($('qob-issues'), token); } else $('qob-issues').textContent = 'quill-past-issues is not loaded on this page.'; }   // v1.0.2
   }
 
   // v1.0.1 — Send areas: every title, then the shared form for the one picked
@@ -136,14 +141,16 @@
         'certificate, its bot-check widget, the Site Domain Live switch and the Search Console file. Register adds the custom ' +
         'hostname (HTTP certificate check) and puts the domain on its publisher’s bot-check widget (a new widget when every one ' +
         'holds 10 domains); the widget’s keys are kept by ix-domains, never shown. Memberstack Live Mode domains and the switch ' +
-        'stay by hand. Checklist is not built yet.',
+        'stay by hand. Past issues moves a signed title’s print issues from Prospecting into its archive and says what readers may see. Checklist is not built yet.',
       scenarios: [
         { name: 'ix-domains GET /staff/domains', note: 'titles with a domain, Cloudflare status, widgets (staff login)' },
         { name: 'ix-domains POST /staff/register', note: 'custom hostname and bot-check widget for one title (staff login)' },
         { name: 'ix-issue-data /domains', note: 'the title-domain list ix-domains reads (TITLES Site Domain, Live, Search Console File)' },
+        { name: 'ix-content /editions', note: 'a title’s print editions: list, move, page pictures, dates, what readers see (staff login)' },
+        { name: 'ix-prospect /vl/prospects/titles/<id>/live', note: 'links a print title to its live title, which protects its PDFs' },
         { name: 'ix-members /whoami', note: 'ix-domains checks the login is staff' } ],
       heading: 'Pathways',
-      companions: 'quill-onboarding-v1.0.0.css · ix-send-audience v1.0.0 (Send areas) · quill-home v2.0.5 · quill-performance-v1.2.0.css (tabs, table) · ps-shell-v1.0.3.css · ix-info v1.0.2'
+      companions: 'quill-onboarding-v1.0.0.css · quill-past-issues v1.0.0 and ix-edition-maker v1.0.0 (Past issues) · ix-send-audience v1.0.0 (Send areas) · quill-home v2.0.5 · quill-performance-v1.2.0.css (tabs, table) · ps-shell-v1.0.3.css · ix-info v1.0.2'
     });
   }
 
