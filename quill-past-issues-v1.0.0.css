@@ -2,26 +2,26 @@
    v1.0.0 (29 Dec 2026, Past Flipbooks S1) Quill · Onboarding · Past issues. Pairs with quill-past-issues-v1.0.0.js.
    Tables and buttons are quill-performance's (.qpf-*); this file adds the pick row, the cells and the marks. --ps-* tokens. */
 .qpi{padding-bottom:90px}
-.qpi-pick,.qpi-link{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--ps-ink-2)}
+.qpi-pick,.qpi-link{display:flex;align-items:center;gap:10px;font-size:var(--ix-fs-13);color:var(--ps-ink-2)}
 .qpi-pick label{font-weight:600;color:var(--ps-ink)}
 .qpi select{height:32px;width:320px;border:1px solid var(--ps-rule);border-radius:2px;background:var(--ps-paper);color:var(--ps-ink);font:400 13px var(--ps-sans);padding:0 8px}
-.qpi-h{display:flex;align-items:center;gap:22px;min-height:32px;margin:28px 0 10px;font-size:13px}
+.qpi-h{display:flex;align-items:center;gap:22px;min-height:32px;margin:28px 0 10px;font-size:var(--ix-fs-13)}
 .qpi-h h2{margin:0;width:140px;flex:none;font:600 17px/1.2 var(--ps-serif,Newsreader,Georgia,serif);color:var(--ps-ink)}
 .qpi a[data-act]{color:var(--ps-blue-text);cursor:pointer;text-decoration:underline;text-underline-offset:.2em}
 .qpi .m{color:var(--ps-muted)}.qpi .no{color:var(--ps-red-deep)}.qpi .yes{color:var(--ps-green)}
 .qpi-sw{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 10px;border:1px solid transparent;border-radius:2px;cursor:pointer;color:var(--ps-ink)}
 .qpi input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--ps-ink)}
 .qpi-c{display:inline-flex;padding:5px;border:1px solid transparent;border-radius:2px}
-.qpi-sw.chg,.qpi-c.chg,.qpi .qpf-t input.chg{border-color:#C4A35A;box-shadow:0 0 0 1px #C4A35A}
+.qpi-sw.chg,.qpi-c.chg,.qpi .qpf-t input.chg{border-color:var(--ix-gold);box-shadow:0 0 0 1px var(--ix-gold)}
 .qpi .qpf-t th,.qpi .qpf-t td{height:40px}
 .qpi .qpf-t th button{all:unset;cursor:pointer;font:inherit;letter-spacing:inherit;color:inherit}
 .qpi .qpf-t th button:focus-visible{outline:2px solid var(--ps-ink);outline-offset:2px}
 .qpi .qpf-t input[type=text],.qpi .qpf-t input[type=date]{box-sizing:border-box;width:100%;height:30px;border:1px solid var(--ps-rule);border-radius:2px;background:var(--ps-paper);color:var(--ps-ink);font:400 13px var(--ps-sans);padding:0 8px}
 .qpi .qpf-t input.need{border-color:var(--ps-red)}
 .qpi .qpf-t tr.off input[type=text],.qpi .qpf-t input:disabled{background:transparent;color:var(--ps-muted)}
-.qpi-p,.qpi-none{margin:0 0 10px;font-size:13px;color:var(--ps-ink-2)}
-.qpi-go{display:flex;align-items:center;gap:14px;margin-top:14px;font-size:13px}.qpi-go .qpf-btn{width:230px;height:34px}
+.qpi-p,.qpi-none{margin:0 0 10px;font-size:var(--ix-fs-13);color:var(--ps-ink-2)}
+.qpi-go{display:flex;align-items:center;gap:14px;margin-top:14px;font-size:var(--ix-fs-13)}.qpi-go .qpf-btn{width:230px;height:34px}
 .qpi-run{color:var(--ps-ink);font-weight:600;font-variant-numeric:tabular-nums}
-.qpi-bad,.qpi-ok{margin:14px 0 0;padding:9px 12px;border:1px solid var(--ps-red);background:var(--ps-red-pale);color:var(--ps-red-deep);font-size:13px}
-.qpi-ok{border-color:#9FD0B6;background:var(--ps-green-pale);color:var(--ps-green)}
-.qpi-wait{position:relative;display:flex;align-items:center;gap:10px;margin:28px 0;font-size:15px;color:var(--ps-ink-2)}
+.qpi-bad,.qpi-ok{margin:14px 0 0;padding:9px 12px;border:1px solid var(--ps-red);background:var(--ps-red-pale);color:var(--ps-red-deep);font-size:var(--ix-fs-13)}
+.qpi-ok{border-color:var(--ps-green);background:var(--ps-green-pale);color:var(--ps-green)}
+.qpi-wait{position:relative;display:flex;align-items:center;gap:10px;margin:28px 0;font-size:var(--ix-fs-15);color:var(--ps-ink-2)}
