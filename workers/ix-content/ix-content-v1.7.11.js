@@ -1,3 +1,18 @@
+// ix-content-v1.7.11.js
+//
+// v1.7.11 (29 Dec 2026, Past Flipbooks S1) — PRINT EDITIONS: a title's past print issues, readable on its Past Issues page.
+//   One row per print issue (print_editions, schema v1.15.0): name, issue date, pages, our own copy of the PDF, page
+//   pictures. NEEDS schema v1.15.0 and an R2 binding named FILES (the same bucket ix-prospect uses).
+//   Public (any origin, because titles have their own domains): GET /editions/public?ta=<TITLES-ADMIN id>,
+//     GET /editions/public/<id> (with its ad links), GET /editions/<id>/<rev>/p|t/<n> (a page picture, its small copy).
+//     Each request checks again that the title is turned on, the issue is not hidden, has its pictures, and its date has
+//     come in the title's time zone. Anything else answers 404, the same as an issue that does not exist.
+//   Staff: GET /editions?taId=, /editions/titles, /editions/<id>/pdf; POST /editions/save, /join, /move, /<id>/pic, /<id>/pics.
+//   A new print import joins by itself: GET /editions?taId= adds every ALLOCATIONS issue that has its PDF.
+//   Ad links: the Allocator's saved boxes (print_ad_checks) with the customer's website, switched per publisher (on at first).
+//   HARDCODING (provisional): HC-P-PF1-1 the FILES binding and the "editions/" folder; HC-P-PF1-2 size limits;
+//   HC-P-PF1-3 the PDF hosts; HC-P-PF1-4 title-timezone and its default; HC-P-PF1-5 contact-website; HC-P-PF1-6 the two ALLOCATIONS fields.
+//
 // ix-content-v1.7.10.js
 //
 // v1.7.10 (29 Dec 2026, found on the WLN January issue) — A PRINT ITEM HAS ONE ID ON EVERY PAGE.
@@ -542,7 +557,7 @@
 //   (HOME_TABLES, code: a table name is how code reaches D1); HC-P-CH3-2 batch size cap 50 ops (BATCH_MAX);
 //   HC-P-CH3-3 burst 429 wait cap 20 s (DEFAULTS.burst). Field slugs and create defaults live in KV, not code.
 
-const VERSION = '1.7.10';
+const VERSION = '1.7.11';
 const WF = 'https://api.webflow.com/v2';                         // HC-P-CH1-8
 const PAGE = 100;                                                // HC-P-CH1-8 · Webflow lists at most 100 a request
 const KV_KEYS = {                                                // HC-P-CH1-7
@@ -569,6 +584,7 @@ const DEFAULTS = {                                               // HC-P-CH1-10 
 const SCHEMA_TABLES = ['copy_items', 'copy_title_links', 'nl_blocks', 'allocations', 'allocation_plans', 'change_log',
   'collections', 'sync_runs', 'pending_items', 'webhook_log', 'site_facts', 'wf_outbox', 'save_guard',   // v1.4.0
   'ai_standing', 'ai_marks',
+  'print_editions', 'print_edition_titles', 'print_edition_publishers',   // schema v1.15.0
   'print_ads', 'print_ad_checks'];                                                                    // schema v1.6.0 (ix-content v1.5.0)                                                                         // schema v1.5.0 (ix-content v1.4.0)
 const SCHEMA_COLUMNS = { allocations: ['is_draft', 'is_archived', 'wf_updated', 'wf_id'], nl_blocks: ['is_draft', 'is_archived', 'wf_updated', 'wf_id'],
   copy_items: ['live_off_at'] };   // schema v1.1.0, v1.2.0; copy_items v1.3.0 (HC-P-CH14-5); wf_id v1.4.0
@@ -613,6 +629,7 @@ export default {
       if (p === '/sections/reading' && m === 'GET') return json(await sectionReadingGet(request, env, url), 200, cors);   // v1.7.3
       if (p === '/sections/reading' && m === 'POST') return json(await sectionReadingPost(request, env), 200, cors);      // v1.7.3
       if (p === '/drafts/delete' && m === 'POST') { const o = await draftsDelete(request, env); return json(o, o.ok ? 200 : 207, cors); }   // v1.7.0
+      if (p === '/editions' || p.startsWith('/editions/')) return await editionsRoute(request, env, url, p, m, cors);   // v1.7.11
       if (p === '/print-ads/checks' && m === 'GET') return json(await paChecksGet(request, env, url), 200, cors);   // v1.5.0
       if (p === '/print-ads' && m === 'GET') return json(await paTilesGet(request, env, url), 200, cors);           // v1.5.0
       if (p === '/print-ads/submit' && m === 'POST') return json(await paSubmit(request, env), 200, cors);         // v1.5.0
@@ -730,6 +747,8 @@ const RULES = {                                                  // HC-P-CH1-9 �
   'ai.write': (who /*, row */) => who.staff,
   'printads.read': (who /*, row */) => who.staff,                // v1.5.0 print ads inventory
   'printads.write': (who /*, row */) => who.staff,
+  'editions.read': (who /*, row */) => who.staff,                // v1.7.11 print editions
+  'editions.write': (who /*, row */) => who.staff,
   'newsletter.write': (who /*, row */) => who.staff,             // v1.6.0 NEWSLETTER nlmeta and splash (HC-P-MC2-1)
   'printplan.write': (who /*, row */) => who.staff,              // v1.7.1 a title's print schedule (HC-P-C1-6)
   'audience.read': (who /*, row */) => who.staff,                // v1.7.6 a title's send area
@@ -4134,4 +4153,224 @@ async function sectionReadingPost(request, env) {
   const back = await db.prepare('SELECT section_id, section_name, kind, updated_at, updated_by FROM section_reading WHERE publisher_id=? AND section_id=?').bind(pub, sid).first();   // TOAST-TRUTH
   if (kind === 'auto' ? !!back : !(back && back.kind === kind)) throw httpErr(500, 'The section\'s reading did not read back as saved. Nothing to trust: try again.');
   return { ok: true, publisherId: pub, sectionId: sid, row: back ? readingRow(back) : null, meta: { version: VERSION } };
+}
+
+// ─────────────────────────────────────────────────────────────────────────────────────────
+// v1.7.11 · PRINT EDITIONS (Past Flipbooks S1): one record per print issue, its page pictures, and who may see them
+// ─────────────────────────────────────────────────────────────────────────────────────────
+const PE_ID = /^[0-9a-f]{24}$/, PE_REV = /^[0-9a-z]{6,12}$/, PE_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const PE_PAGES_MAX = 400, PE_PIC_MAX = 4 * 1024 * 1024, PE_PDF_MAX = 95 * 1024 * 1024;   // HC-P-PF1-2
+const PE_PDF_HOSTS = /(^|\.)(ucarecdn\.com|ucarecd\.net)$/i;     // HC-P-PF1-3 · where a print import keeps its PDF
+const PE_PIC_TYPES = ['image/webp', 'image/jpeg'];
+const PE_TZ_FIELD = 'title-timezone', PE_TZ_DEFAULT = 'America/New_York';                // HC-P-PF1-4 (the default ix-issue-data uses)
+const PE_SITE_FIELD = 'contact-website';                         // HC-P-PF1-5 · CUSTOMERS website
+const PE_F = { pdf: 'print-pdf-url', pages: 'print-issue-pages' };   // HC-P-PF1-6 · ALLOCATIONS fields
+const peKey = n => String(n || '').trim().toLowerCase().replace(/\s+/g, ' ');
+const peJson = v => { try { return JSON.parse(v) || {}; } catch (_) { return {}; } };
+function peFiles(env) {
+  if (!env.FILES || typeof env.FILES.get !== 'function') throw httpErr(500, 'The FILES binding (the same R2 bucket ix-prospect uses) is not set on ix-content.');
+  return env.FILES;
+}
+function peDate(v) {
+  const s = String(v == null ? '' : v).trim(); if (!s) return null;
+  const d = new Date(s + 'T00:00:00Z');
+  if (!PE_DATE.test(s) || isNaN(d) || d.toISOString().slice(0, 10) !== s) throw httpErr(400, '"' + s + '" is not a date (year-month-day).');
+  return s;
+}
+function peToday(tz) {
+  const f = z => new Intl.DateTimeFormat('en-CA', { timeZone: z, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  try { return f(tz || PE_TZ_DEFAULT); } catch (_) { return f(PE_TZ_DEFAULT); }
+}
+async function peTitle(env, db, taId) {
+  if (!ID24.test(taId || '')) throw httpErr(400, 'taId (a TITLES-ADMIN id) is required.');
+  const cfg = await loadConfig(env);
+  const r = await db.prepare('SELECT item_id, name, publisher_id, field_data FROM copy_items WHERE collection_id=? AND item_id=?').bind(cfg.s.tenancy.titlesAdmin, taId).first();
+  if (!r) throw httpErr(404, 'That title is not in the copy of TITLES-ADMIN.');
+  return { taId, name: r.name, publisherId: r.publisher_id || '', tz: String(peJson(r.field_data)[PE_TZ_FIELD] || '').trim(), cfg };
+}
+async function peSwitches(db, t) {
+  const a = await db.prepare('SELECT on_site FROM print_edition_titles WHERE title_admin_id=?').bind(t.taId).first();
+  const b = await db.prepare('SELECT ad_links FROM print_edition_publishers WHERE publisher_id=?').bind(t.publisherId).first();
+  return { onSite: !!(a && a.on_site), adLinks: b ? !!b.ad_links : true };   // hidden until turned on; ad links on until turned off (Jeff, 29 Dec)
+}
+const peShown = (r, sw, today) => !!(sw.onSite && !r.hidden && r.pics_rev && r.issue_date && r.issue_date <= today);
+function peOut(r) {
+  return { id: r.id, taId: r.title_admin_id, name: r.name, date: r.issue_date || '', pages: r.page_count || 0, rev: r.pics_rev || '', aspect: r.aspect || null,
+    hidden: !!r.hidden, source: r.source, hasPdf: !!(r.pdf_key || r.source_url), kept: !!r.pdf_key, from: r.source_ref || '', updatedAt: r.updated_at, by: r.updated_by || '' };
+}
+const peRow = (db, id) => db.prepare('SELECT * FROM print_editions WHERE id=?').bind(id).first();
+async function peNeed(db, id) { if (!PE_ID.test(id || '')) throw httpErr(400, 'That is not a print edition id.'); const r = await peRow(db, id); if (!r) throw httpErr(404, 'That print edition is not on the list.'); return r; }
+// Add an issue, or fill in what the row does not have yet. The name (per title) is the key, so doing it twice adds nothing twice.
+async function peUpsert(db, t, o, by) {
+  const name = String(o.name || '').trim().slice(0, 60), key = peKey(name); if (!name) throw httpErr(400, 'Name the print issue (e.g. December 2026).');
+  const at = new Date().toISOString();
+  await db.prepare('INSERT INTO print_editions (id, title_admin_id, publisher_id, name, name_key, issue_date, page_count, source, source_url, created_at, created_by, updated_at, updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (title_admin_id, name_key) DO NOTHING')
+    .bind(paId(), t.taId, t.publisherId, name, key, o.date || null, o.pages || null, o.source, o.url || null, at, by, at, by).run();
+  let r = await db.prepare('SELECT * FROM print_editions WHERE title_admin_id=? AND name_key=?').bind(t.taId, key).first();
+  if (!r) throw httpErr(500, 'The print edition was not stored.');
+  const set = [], v = [];
+  if (o.date && o.date !== r.issue_date && (o.overDate || !r.issue_date)) { set.push('issue_date=?'); v.push(o.date); }
+  if (o.url && !r.source_url && !r.pdf_key) { set.push('source_url=?'); v.push(o.url); }
+  if (set.length) { await db.prepare('UPDATE print_editions SET ' + set.join(', ') + ', updated_at=?, updated_by=? WHERE id=?').bind(...v, at, by, r.id).run(); r = await peRow(db, r.id); }
+  return r;
+}
+// Every print import joins by itself: any issue in ALLOCATIONS that carries its stored PDF.
+async function peSync(db, t, by) {
+  const rows = ((await db.prepare("SELECT print_issue AS name, json_extract(fields, '$.\"" + PE_F.pdf + "\"') AS url, MAX(CAST(json_extract(fields, '$.\"" + PE_F.pages + "\"') AS INTEGER)) AS pages FROM allocations WHERE title_admin_id=? AND is_archived=0 AND print_issue IS NOT NULL AND print_issue<>'' AND url IS NOT NULL AND url<>'' GROUP BY print_issue ORDER BY print_issue").bind(t.taId).all()).results) || [];
+  const have = new Set((((await db.prepare('SELECT name_key FROM print_editions WHERE title_admin_id=? AND (source_url IS NOT NULL OR pdf_key IS NOT NULL)').bind(t.taId).all()).results) || []).map(r => r.name_key));
+  let added = 0;
+  for (const r of rows) { if (have.has(peKey(r.name))) continue; await peUpsert(db, t, { name: r.name, url: String(r.url), pages: r.pages || null, source: 'print import' }, by); added++; }
+  return added;
+}
+const peWeb = u => { let s = String(u || '').trim(); if (!s) return ''; if (!/^[a-z]+:/i.test(s)) s = 'https://' + s; try { const x = new URL(s); return /^https?:$/.test(x.protocol) && /\./.test(x.hostname) ? x.href : ''; } catch (_) { return ''; } };
+// The ads of one issue: the Allocator's saved boxes, each with its customer and the customer's website.
+async function peAds(db, r) {
+  const list = (((await db.prepare('SELECT * FROM print_ad_checks WHERE title_admin_id=? AND box_json IS NOT NULL').bind(r.title_admin_id).all()).results) || [])
+    .filter(c => (c.pdf_url && c.pdf_url === r.source_url) || peKey(c.issue_name) === r.name_key).map(paCheckOut).filter(c => c.box && (c.pdfPage || c.page));
+  const ids = [...new Set(list.map(c => c.customerId).filter(Boolean))], web = new Map();
+  if (ids.length) {
+    const cid = await customersCid(db);
+    for (const part of chunk(ids, 80)) (((await db.prepare('SELECT item_id, name, field_data FROM copy_items WHERE collection_id=? AND item_id IN (' + part.map(() => '?').join(',') + ')').bind(cid, ...part).all()).results) || [])
+      .forEach(x => { const f = peJson(x.field_data)[PE_SITE_FIELD]; web.set(x.item_id, { name: x.name, href: peWeb(f && typeof f === 'object' ? f.url : f) }); });
+  }
+  return list.map(c => { const w = web.get(c.customerId) || {}; return { page: c.pdfPage || c.page, box: c.box, customerId: c.customerId || '', name: w.name || c.customerName || c.readName || '', href: w.href || '' }; });
+}
+// ── public (any title's website): only what readers may see ──
+const PE_PUBLIC = { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=60' };
+async function pePublicList(env, url) {
+  const db = needDb(env), t = await peTitle(env, db, url.searchParams.get('ta') || ''), sw = await peSwitches(db, t);
+  if (!sw.onSite) return { ok: true, editions: [] };
+  const today = peToday(t.tz), rows = ((await db.prepare('SELECT * FROM print_editions WHERE title_admin_id=? ORDER BY issue_date DESC, name').bind(t.taId).all()).results) || [];
+  return { ok: true, editions: rows.filter(r => peShown(r, sw, today)).map(r => ({ id: r.id, name: r.name, date: r.issue_date, pages: r.page_count, rev: r.pics_rev, aspect: r.aspect })) };
+}
+async function peOpen(env, db, id) {   // the row, when a reader may open it; else the same 404 a missing one gets
+  const r = PE_ID.test(id || '') ? await peRow(db, id) : null;
+  if (r) { const t = await peTitle(env, db, r.title_admin_id), sw = await peSwitches(db, t); if (peShown(r, sw, peToday(t.tz))) return { r, sw, t }; }
+  throw httpErr(404, 'That print edition is not online.');
+}
+async function pePublicOne(env, id) {
+  const db = needDb(env), { r, sw } = await peOpen(env, db, id);
+  return { ok: true, edition: { id: r.id, name: r.name, date: r.issue_date, pages: r.page_count, rev: r.pics_rev, aspect: r.aspect }, ads: sw.adLinks ? (await peAds(db, r).catch(e => { console.log("ix-content edition ads: " + e.message); return []; })).filter(a => a.href) : [] };   // the issue still opens without its links
+}
+async function pePic(request, env, id, rev, kind, n) {
+  const db = needDb(env); let r;
+  if (request.headers.get('Authorization')) { await aiGate(request, env, 'editions.read'); r = await peNeed(db, id); }   // staff see hidden ones too
+  else r = (await peOpen(env, db, id)).r;
+  if (r.pics_rev !== rev) throw httpErr(404, 'That picture is not there.');
+  const o = await peFiles(env).get('editions/' + id + '/' + rev + '/' + kind + n);
+  if (!o) throw httpErr(404, 'That picture is not there.');
+  return new Response(o.body, { status: 200, headers: { 'Content-Type': (o.httpMetadata && o.httpMetadata.contentType) || 'image/webp', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff' } });
+}
+// ── staff ──
+async function peTitlesGet(request, env) {
+  await aiGate(request, env, 'editions.read');
+  const db = needDb(env), cfg = await loadConfig(env), T = cfg.s.tenancy;
+  const ts = ((await db.prepare('SELECT item_id, name, publisher_id FROM copy_items WHERE collection_id=? AND is_archived=0 ORDER BY name').bind(T.titlesAdmin).all()).results) || [];
+  const ps = new Map((((await db.prepare('SELECT item_id, name FROM copy_items WHERE collection_id=?').bind(T.publishers).all()).results) || []).map(p => [p.item_id, p.name]));
+  const on = new Map((((await db.prepare('SELECT title_admin_id, on_site FROM print_edition_titles').all()).results) || []).map(x => [x.title_admin_id, !!x.on_site]));
+  const n = new Map((((await db.prepare('SELECT title_admin_id, COUNT(*) AS n FROM print_editions GROUP BY title_admin_id').all()).results) || []).map(x => [x.title_admin_id, x.n]));
+  return { ok: true, titles: ts.map(t => ({ taId: t.item_id, name: t.name, publisherId: t.publisher_id || '', publisher: ps.get(t.publisher_id) || '', onSite: !!on.get(t.item_id), issues: n.get(t.item_id) || 0 })), files: !!env.FILES, meta: { version: VERSION } };
+}
+async function peListGet(request, env, url) {
+  const who = await aiGate(request, env, 'editions.read'), db = needDb(env), t = await peTitle(env, db, url.searchParams.get('taId') || '');
+  const added = await peSync(db, t, 'print import'), sw = await peSwitches(db, t), today = peToday(t.tz);
+  const rows = ((await db.prepare('SELECT * FROM print_editions WHERE title_admin_id=? ORDER BY COALESCE(issue_date, \'9999\') DESC, name').bind(t.taId).all()).results) || [];
+  const out = []; for (const r of rows) { const ads = await peAds(db, r); out.push({ ...peOut(r), shown: peShown(r, sw, today), waiting: !!(r.issue_date && r.issue_date > today), ads: ads.length, linked: ads.filter(a => a.href).length }); }
+  return { ok: true, title: { taId: t.taId, name: t.name, publisherId: t.publisherId }, onSite: sw.onSite, adLinks: sw.adLinks, today, added, editions: out, files: !!env.FILES, meta: { version: VERSION, by: who.email || '' } };
+}
+async function peSave(request, env) {
+  const who = await aiGate(request, env, 'editions.write'), b = await request.json().catch(() => null); if (!b) throw httpErr(400, 'Send JSON: { taId, rows, onSite, adLinks }.');
+  const db = needDb(env), t = await peTitle(env, db, String(b.taId || '')), at = new Date().toISOString(), by = who.email || who.memberId || '', st = [];
+  for (const x of Array.isArray(b.rows) ? b.rows.slice(0, 200) : []) {
+    const r = await peNeed(db, String(x.id || '')); if (r.title_admin_id !== t.taId) throw httpErr(409, 'That print edition belongs to another title. Nothing was saved.');
+    const name = x.name == null ? r.name : String(x.name).trim().slice(0, 60); if (!name) throw httpErr(400, 'A print edition needs its name. Nothing was saved.');
+    if (peKey(name) !== r.name_key) { const o = await db.prepare('SELECT id FROM print_editions WHERE title_admin_id=? AND name_key=? AND id<>?').bind(t.taId, peKey(name), r.id).first(); if (o) throw httpErr(409, '"' + name + '" is already on this title\'s list. Nothing was saved.'); }
+    st.push(db.prepare('UPDATE print_editions SET name=?, name_key=?, issue_date=?, hidden=?, updated_at=?, updated_by=? WHERE id=?')
+      .bind(name, peKey(name), x.date == null ? r.issue_date : peDate(x.date), x.hidden == null ? r.hidden : x.hidden ? 1 : 0, at, by, r.id));
+  }
+  if (b.onSite != null) st.push(db.prepare('INSERT INTO print_edition_titles (title_admin_id, on_site, updated_at, updated_by) VALUES (?,?,?,?) ON CONFLICT (title_admin_id) DO UPDATE SET on_site=excluded.on_site, updated_at=excluded.updated_at, updated_by=excluded.updated_by').bind(t.taId, b.onSite ? 1 : 0, at, by));
+  if (b.adLinks != null) { if (!t.publisherId) throw httpErr(409, 'This title has no publisher, so its ad links cannot be switched.');
+    st.push(db.prepare('INSERT INTO print_edition_publishers (publisher_id, ad_links, updated_at, updated_by) VALUES (?,?,?,?) ON CONFLICT (publisher_id) DO UPDATE SET ad_links=excluded.ad_links, updated_at=excluded.updated_at, updated_by=excluded.updated_by').bind(t.publisherId, b.adLinks ? 1 : 0, at, by)); }
+  if (!st.length) throw httpErr(400, 'Nothing to save.');
+  await db.batch(st); return { ok: true, saved: st.length, meta: { version: VERSION } };
+}
+// POST /editions/join { taId, name, date?, url?, pages? }: a print import's date and PDF (Print Issues, Intake Review)
+async function peJoin(request, env) {
+  const who = await aiGate(request, env, 'editions.write'), b = await request.json().catch(() => null); if (!b) throw httpErr(400, 'Send JSON: { taId, name, date, url }.');
+  const db = needDb(env), t = await peTitle(env, db, String(b.taId || ''));
+  if (b.url) pePdfUrl(b.url);
+  return { ok: true, edition: peOut(await peUpsert(db, t, { name: b.name, date: peDate(b.date), overDate: true, url: b.url || null, pages: Number(b.pages) || null, source: 'print import' }, who.email || who.memberId || '')), meta: { version: VERSION } };
+}
+// POST /editions/move { taId, name, date, from: { publisherId, titleId, month } }: one past issue from Quill, its PDF COPIED
+async function peMove(request, env) {
+  const who = await aiGate(request, env, 'editions.write'), b = await request.json().catch(() => null), f = (b && b.from) || {}; if (!b) throw httpErr(400, 'Send JSON: { taId, name, date, from }.');
+  if (!/^P[0-9a-z]{4,40}$/.test(f.publisherId || '') || !/^T[0-9a-z]{4,40}$/.test(f.titleId || '') || !/^\d{4}-\d{2}$/.test(f.month || '')) throw httpErr(400, 'from must name the prospect, its print title and the month.');
+  const date = peDate(b.date); if (!date) throw httpErr(400, 'Give the issue its date first.');
+  const db = needDb(env), files = peFiles(env), t = await peTitle(env, db, String(b.taId || '')), by = who.email || who.memberId || '';
+  const src = 'prospects/' + f.publisherId + '/issues/' + f.titleId + '/' + f.month + '.pdf';
+  const old = await db.prepare('SELECT * FROM print_editions WHERE title_admin_id=? AND (name_key=? OR source_ref=?) ORDER BY source_ref=? DESC LIMIT 1').bind(t.taId, peKey(b.name), src, src).first();   // a renamed issue is still the same issue
+  if (old && old.pdf_key) return { ok: true, already: true, edition: peOut(old), meta: { version: VERSION } };
+  const o = await files.get(src);
+  if (!o) throw httpErr(404, 'Quill holds no PDF for that issue. Add it to the prospect first.');
+  const r = await peUpsert(db, t, { name: b.name, date, overDate: true, source: 'Quill' }, by), key = 'editions/' + r.id + '/issue.pdf';
+  await files.put(key, o.body, { httpMetadata: { contentType: 'application/pdf' } });
+  const got = await files.head(key); if (!got || got.size !== o.size) throw httpErr(502, 'The PDF copy did not arrive whole. Move this issue again.');
+  await db.prepare('UPDATE print_editions SET pdf_key=?, source_ref=?, updated_at=?, updated_by=? WHERE id=?').bind(key, src, new Date().toISOString(), by, r.id).run();
+  return { ok: true, edition: peOut(await peRow(db, r.id)), meta: { version: VERSION } };
+}
+function pePdfUrl(u) { let x; try { x = new URL(String(u)); } catch (_) { x = null; } if (!x || x.protocol !== 'https:' || !PE_PDF_HOSTS.test(x.hostname)) throw httpErr(400, 'The PDF must be an https Uploadcare link.'); return x.href; }
+// GET /editions/<id>/pdf (staff): our own copy; an import's PDF is copied in from Uploadcare the first time
+async function pePdf(request, env, id, cors) {
+  await aiGate(request, env, 'editions.read');
+  const db = needDb(env), files = peFiles(env), r = await peNeed(db, id); let key = r.pdf_key;
+  if (!key) {
+    if (!r.source_url) throw httpErr(404, 'This issue has no PDF.');
+    const res = await fetch(pePdfUrl(r.source_url), { redirect: 'follow' }), size = Number(res.headers.get('Content-Length')) || 0;
+    if (!res.ok) throw httpErr(502, 'The stored PDF answered HTTP ' + res.status + '.'); if (size > PE_PDF_MAX) throw httpErr(413, 'That PDF is over 95 MB.');
+    key = 'editions/' + r.id + '/issue.pdf'; await files.put(key, size ? res.body : await res.arrayBuffer(), { httpMetadata: { contentType: 'application/pdf' } });
+    await db.prepare('UPDATE print_editions SET pdf_key=? WHERE id=?').bind(key, r.id).run();
+  }
+  const o = await files.get(key); if (!o) throw httpErr(404, 'The PDF is not in storage.');
+  return new Response(o.body, { status: 200, headers: { ...cors, 'Content-Type': 'application/pdf', 'Content-Length': String(o.size), 'Cache-Control': 'no-store' } });
+}
+// POST /editions/<id>/pic?rev=&k=p|t&n= (the picture itself), then POST /editions/<id>/pics { rev, pages, aspect }.
+// A set goes live only when every picture of it is in storage, so a half-made set is never shown.
+async function pePicPut(request, env, id, url) {
+  await aiGate(request, env, 'editions.write');
+  const db = needDb(env), files = peFiles(env), q = url.searchParams, rev = q.get('rev') || '', k = q.get('k') || '', n = Number(q.get('n')), type = (request.headers.get('Content-Type') || '').split(';')[0].trim();
+  if (!PE_REV.test(rev) || !['p', 't'].includes(k) || !Number.isInteger(n) || n < 1 || n > PE_PAGES_MAX) throw httpErr(400, 'rev, k (p or t) and n (the page) are required.');
+  if (!PE_PIC_TYPES.includes(type)) throw httpErr(400, 'Send a WebP or JPEG picture.');
+  await peNeed(db, id); const buf = await request.arrayBuffer(); if (buf.byteLength < 200 || buf.byteLength > PE_PIC_MAX) throw httpErr(413, 'A page picture must be under 4 MB, and not empty.');
+  await files.put('editions/' + id + '/' + rev + '/' + k + n, buf, { httpMetadata: { contentType: type } });
+  return { ok: true, n, size: buf.byteLength };
+}
+async function peListKeys(files, prefix) { const out = []; for (let cursor; ;) { const l = await files.list({ prefix, cursor }); l.objects.forEach(o => out.push(o.key)); if (!l.truncated) return out; cursor = l.cursor; } }
+async function pePicsDone(request, env, id) {
+  const who = await aiGate(request, env, 'editions.write'), b = await request.json().catch(() => ({})), db = needDb(env), files = peFiles(env), r = await peNeed(db, id);
+  const rev = String(b.rev || ''), pages = Number(b.pages), aspect = Number(b.aspect);
+  if (!PE_REV.test(rev) || !Number.isInteger(pages) || pages < 1 || pages > PE_PAGES_MAX || !(aspect > 0.2 && aspect < 5)) throw httpErr(400, 'Send { rev, pages, aspect }.');
+  const have = new Set(await peListKeys(files, 'editions/' + id + '/' + rev + '/')), miss = [];
+  for (let n = 1; n <= pages; n++) for (const k of ['p', 't']) if (!have.has('editions/' + id + '/' + rev + '/' + k + n)) miss.push(k + n);
+  if (miss.length) throw httpErr(409, miss.length + ' page pictures are missing (' + miss.slice(0, 6).join(', ') + '). Make the pictures again.');
+  await db.prepare('UPDATE print_editions SET pics_rev=?, page_count=?, aspect=?, updated_at=?, updated_by=? WHERE id=?').bind(rev, pages, aspect, new Date().toISOString(), who.email || who.memberId || '', id).run();
+  if (r.pics_rev && r.pics_rev !== rev) { const olds = await peListKeys(files, 'editions/' + id + '/' + r.pics_rev + '/'); for (let i = 0; i < olds.length; i += 500) await files.delete(olds.slice(i, i + 500)); }
+  return { ok: true, edition: peOut(await peRow(db, id)), meta: { version: VERSION } };
+}
+async function editionsRoute(request, env, url, p, m, cors) {   // null = not an editions address
+  const s = p.split('/').slice(2);
+  if (m === 'GET') {
+    if (s[0] === 'public') return s.length === 1 ? json(await pePublicList(env, url), 200, PE_PUBLIC) : json(await pePublicOne(env, s[1]), 200, PE_PUBLIC);
+    if (s.length === 0) return json(await peListGet(request, env, url), 200, cors);
+    if (s[0] === 'titles') return json(await peTitlesGet(request, env), 200, cors);
+    if (s.length === 2 && s[1] === 'pdf') return pePdf(request, env, s[0], cors);
+    if (s.length === 4 && PE_REV.test(s[1]) && /^[pt]$/.test(s[2]) && /^\d{1,3}$/.test(s[3])) return pePic(request, env, s[0], s[1], s[2], Number(s[3]));
+  }
+  if (m === 'POST') {
+    if (s.length === 1 && s[0] === 'save') return json(await peSave(request, env), 200, cors);
+    if (s.length === 1 && s[0] === 'join') return json(await peJoin(request, env), 200, cors);
+    if (s.length === 1 && s[0] === 'move') return json(await peMove(request, env), 200, cors);
+    if (s.length === 2 && s[1] === 'pic') return json(await pePicPut(request, env, s[0], url), 200, cors);
+    if (s.length === 2 && s[1] === 'pics') return json(await pePicsDone(request, env, s[0]), 200, cors);
+  }
+  throw httpErr(404, 'No such print editions address.');
 }

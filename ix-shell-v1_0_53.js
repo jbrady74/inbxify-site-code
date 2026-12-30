@@ -1,4 +1,6 @@
-/* ix-shell-v1_0_52.js
+/* ix-shell-v1_0_53.js
+   v1.0.53 (29 Dec 2026, Past Flipbooks S1, Jeff by voice): that page's tab reads "Past Issues" on every title, and its
+     name on a phone too. It now holds print editions as well as newsletters.
    v1.0.52 (17 Dec 2026, Page Identifier, Jeff): the Past Issues list's tab reads "Newsletter Archive" (agreed by voice),
           replacing v1.0.51's "Past Newsletters". Nothing else changed. Pairs with ix-shell-v1_0_34.css (unchanged).
 
@@ -647,7 +649,7 @@
   'use strict';
   if (window.IXShell) return;
 
-  var VERSION = '1.0.52';
+  var VERSION = '1.0.53';
   var TAB_KINDS = { archives: 1, directory: 1, franchise: 1, issue: 1, article: 1 };   // v1.0.48: every page but home                  // HC-P-SH46-1 · v1.0.46: pages named by the hanging tab
   var REVEAL_MS = 20000;   // HC-P-CBS7-1 · v1.0.13: longest the article words stay hidden while /site is still answering (was 6000)
   var WORKER = 'https://ix-issue-data.jeff-2cd.workers.dev';                    // HC-P-CB-2
@@ -715,7 +717,7 @@
     }
   };
   var PAGES = {                                                                  // HC-P-CB-9
-    archives: { name: 'Archives', sub: 'Every issue of {name}', tab: 'Newsletter Archive', wait: 'Loading the archive' },   // v1.0.51 tab
+    archives: { name: 'Past Issues', sub: 'Every issue of {name}', tab: 'Past Issues', wait: 'Loading the archive' },   // v1.0.51 tab
     directory: { name: 'Local Business Directory', sub: 'Local businesses \u00b7 {name}', wait: 'Loading the directory' },   // v1.0.4
     home: { name: 'Home', sub: '', wait: 'Opening the front page' },   // v1.0.40, HC-P-TFP2-3; v1.0.41 name Home (the phone bar's label)
     issue: { name: 'Current issue', pastName: 'Past Issue', date: '{date}',   // v1.0.51 pastName

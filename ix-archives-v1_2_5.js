@@ -1,4 +1,7 @@
-/* ix-archives-v1_2_4.js
+/* ix-archives-v1_2_5.js
+   v1.2.5 (29 Dec 2026, Past Flipbooks S1) THE PRINT ISSUES TAB IS GONE. It never had anything to show (v1.1.9). Print
+          editions now open from "See it in print?" on the search line (ix-print-edition v1.0.0). After each draw this
+          file says "ixa:drawn" with the page and the /site answer, which that file listens for. CSS unchanged.
    v1.2.4 (17 Dec 2026, Business Categories S1) PHONE: THE DIRECTORY'S SEARCH DESIGN ON PAST ISSUES AND ARTICLES.
           Jeff, by voice: same search as the Directory. On a phone the search box sits open, full width, with a filter
           icon (.ixa-fib) at its right end that opens the Section pill under the box and turns Accent when a section
@@ -165,12 +168,12 @@
 */
 (function () {
   'use strict';
-  var VERSION = '1.2.4';
+  var VERSION = '1.2.5';
   var SITE = null;                                                             // v1.1.8: /site, for the band
 
   var WORDS = {                                                            // HC-P-AR1-4
     expert: 'Expert Contributor',                                           // v1.2.3, as ix-article (HC-P-CB-16)
-    tabs: [['newsletters', 'Newsletters'], ['print', 'Print issues'], ['articles', 'Articles']],   // v1.1.9: print
+    tabs: [['newsletters', 'Newsletters'], ['articles', 'Articles']],
     no: 'No.',
     andMore: 'and more',                                                 // v1.2.0 (Jeff: just "and more")
     readIssue: 'Read issue \u2192',
@@ -185,11 +188,7 @@
     section: 'Section',
     allSections: 'All sections',
     other: 'Other stories',                                              // v1.1.7
-    sub: { newsletters: 'Every issue of {name}', print: 'Every print issue of {name}', articles: 'Every story from {name}' },
-    morePrint: 'Show more print issues',                                 // v1.1.9
-    noPrint: 'No print issues are online yet.',
-    countPrint: function (t) { return t + (t === 1 ? ' print issue' : ' print issues'); },
-    openFlip: function (n) { return 'Open the ' + n + ' flipbook (new tab)'; },   // v1.1.8, HC-P-AR1-4
+    sub: { newsletters: 'Every issue of {name}', articles: 'Every story from {name}' },
     filter: 'Filter by section',
     filterOn: 'Filter by section (1)',
     clear: 'Clear',
@@ -249,7 +248,7 @@
     return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       .replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
   }
-  var PAGE = { issues: 10, articles: 18, print: 12 };   // v1.1.9: print                                 // HC-P-AR1-5
+  var PAGE = { issues: 10, articles: 18 };                                 // HC-P-AR1-5
   var CARD_MORE = 3;                                                       // HC-P-AR1-6
 
   function el(tag, cls, text) {
@@ -340,19 +339,6 @@
     return card;
   }
 
-  /* ── Print issues (v1.1.9): a cover per magazine, opening its flipbook ── */
-  function printList(raw) {
-    return (raw.print || []).filter(function (p) { return p && p.name && safeHref(p.cover) && safeHref(p.url); });
-  }
-  function printCard(it) {
-    var a = el('a', 'ixa-pr');
-    a.href = safeHref(it.url); a.target = '_blank'; a.rel = 'noopener';
-    a.setAttribute('aria-label', WORDS.openFlip(it.name));
-    a.appendChild(img(it.cover, it.name, 'ixa-pr-img'));
-    a.appendChild(el('div', 'ixa-pr-n', it.name));
-    if (it.date) a.appendChild(el('div', 'ixa-pr-d', it.date));
-    return a;
-  }
   /* ── Articles ── */
   function articleCard(it) {
     var a = el('a', 'ixa-art');
@@ -385,7 +371,7 @@
       next.forEach(function (it) { list.appendChild(make(it)); });
       shown += next.length;
       btn.hidden = shown >= items.length;
-      if (!host.hidden && cls !== 'ixa-print') adAnchors(list);              // v1.1.5; v1.1.9 none among covers
+      if (!host.hidden) adAnchors(list);                                     // v1.1.5
     }
     btn.addEventListener('click', more);
     host.set = function (next, words) {
@@ -517,11 +503,8 @@
   function build(root, raw) {
     var data = prep(raw);
     var S = window.IXShell || {};                                              // v1.1.8
-    var prints = printList(raw);                                               // v1.1.9
     var navArts = !!(S.navItem && S.navItem('articles'));                      // v1.1.8: the nav carries Articles
-    var tabs = WORDS.tabs.filter(function (t) {                                // v1.1.9: only the tabs this title has
-      return t[0] === 'print' ? prints.length > 0 : true;
-    });
+    var tabs = WORDS.tabs;
     PAGES = (raw.sections && raw.sections.length) ? pagesOf(raw) : null;   // v1.1.7
     var fb = filterBar(root, data.sections, function () { apply(); }, PAGES, function () { if (current !== 'articles') show('articles', true); });
     var bar = el('div', 'ixa-switch');
@@ -561,7 +544,6 @@
 
     paged(panes.newsletters, data.issues, PAGE.issues, issueCard, WORDS.moreIssues, WORDS.noIssues, 'ixa-issues');
     paged(panes.articles, data.articles, PAGE.articles, articleCard, WORDS.moreArticles, WORDS.noArticles, 'ixa-arts');
-    if (panes.print) paged(panes.print, prints, PAGE.print, printCard, WORDS.morePrint, WORDS.noPrint, 'ixa-print');   // v1.1.9
 
     function apply() {   // v1.1.0: the filter reaches both panes; the count line names the pane in view
       var st = fb.state, words = fold(st.q).split(' ').filter(Boolean), on = !!(words.length || st.sec);
@@ -572,8 +554,7 @@
       var arts = on ? data.articles.filter(function (a) { return hit(a, words, st.sec); }) : data.articles;
       panes.newsletters.set(issues, data.issues.length ? WORDS.noneIssues : WORDS.noIssues);
       panes.articles.set(arts, data.articles.length ? WORDS.noneArticles : WORDS.noArticles);
-      fb.count.textContent = current === 'print' ? WORDS.countPrint(prints.length)   // v1.1.9
-        : current === 'articles'
+      fb.count.textContent = current === 'articles'
         ? WORDS.countArticles(arts.length, data.articles.length)
         : WORDS.countIssues(issues.length, data.issues.length);
     }
@@ -589,10 +570,6 @@
         buttons[k].tabIndex = on ? 0 : -1;
       });
       bar.style.display = barShown(key) ? '' : 'none';                         // v1.1.9
-      var pr = key === 'print';                                                // v1.1.9: filters step aside on Print
-      fb.bar.style.display = pr ? 'none' : '';
-      fb.icons.style.display = pr ? 'none' : '';
-      fb.clr.hidden = pr || !(fb.state.q || fb.state.sec);
       apply();
       if (push) {
         try { history.replaceState(null, '', location.pathname + location.search + (key === 'newsletters' ? '' : '#' + key)); } catch (e) {}
@@ -609,6 +586,8 @@
     }
     show((location.hash || '').replace('#', ''), false);
     window.addEventListener('hashchange', function () { show((location.hash || '').replace('#', ''), false); });
+    window.IXADrawn = { root: root, site: SITE };                              // v1.2.5: for ix-print-edition
+    try { document.dispatchEvent(new CustomEvent('ixa:drawn', { detail: window.IXADrawn })); } catch (e) {}
   }
 
   function register() {
