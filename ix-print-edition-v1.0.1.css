@@ -1,6 +1,8 @@
-/* ix-print-edition-v1.0.0.css
+/* ix-print-edition-v1.0.1.css
+   v1.0.1 (30 Dec 2026) the question stays on one line beside a sidebar (its size follows the button's width); a tapped cover
+   no longer stays raised on a phone.
    v1.0.0 (29 Dec 2026, Past Flipbooks S1) the question on the search line, the covers, the reader. Pairs with
-   ix-print-edition-v1.0.0.js. Colours and fonts come from the title's own settings (--ix-t-*, --ixs-*). */
+   ix-print-edition-v1.0.1.js. Colours and fonts come from the title's own settings (--ix-t-*, --ixs-*). */
 :root{--pe-12:12px;--pe-13:13px;--pe-13-5:13.5px;--pe-14:14px;--pe-15:15px;--pe-16:16px;--pe-17:17px;--pe-24:24px}
 .pev,.pe-toast{--pev-bg:black;--pev-bg:color-mix(in srgb,var(--ix-t-main,black) 40%,black)}
 /* one line: search two thirds, print editions one third, both the same bubble */
@@ -24,7 +26,7 @@
 #ix-root .pe-hd button{border:0;background:none;padding:6px 0;color:var(--ix-t-main,black);font:600 15px/1.2 var(--ixs-ui,Arial,sans-serif);text-decoration:underline;text-underline-offset:.25em;cursor:pointer;white-space:nowrap}
 #ix-root .pe-covers .ixa-pr{border:0;background:none;padding:0;text-align:left;cursor:pointer;font:inherit;width:100%}
 #ix-root .pe-covers .ixa-pr-img{aspect-ratio:1256/1631;box-shadow:0 2px 10px color-mix(in srgb,black 18%,transparent);transition:transform .2s,box-shadow .2s}
-#ix-root .pe-covers .ixa-pr:hover .ixa-pr-img{transform:translateY(-4px);box-shadow:0 8px 20px color-mix(in srgb,black 25%,transparent)}
+@media(hover:hover){#ix-root .pe-covers .ixa-pr:hover .ixa-pr-img{transform:translateY(-4px);box-shadow:0 8px 20px color-mix(in srgb,black 25%,transparent)}}
 .pe-toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:100001;max-width:88vw;padding:12px 18px;border-radius:6px;background:var(--pev-bg);color:white;font:500 15px/1.35 var(--ixs-ui,Arial,sans-serif);box-shadow:0 6px 24px color-mix(in srgb,black 35%,transparent)}
 .pe-inv:focus-visible,.pe-covers button:focus-visible,.pev button:focus-visible,.pev a:focus-visible{outline:3px solid var(--pev-ac)!important;outline-offset:2px}
 
@@ -79,3 +81,5 @@
 @media(max-width:767px){#ix-root .pe-inv{gap:8px;padding:0 4px 0 9px}#ix-root .pe-inv span{font-size:var(--pe-13-5);line-height:1.02;letter-spacing:-.01em}}
 @media(max-width:380px){#ix-root .pe-inv{gap:7px;padding:0 3px 0 6px}#ix-root .pe-inv span{font-size:var(--pe-13)}#ix-root .pe-inv img{width:31px;height:40px}}
 @media(max-width:350px){#ix-root .pe-inv{gap:5px;padding:0 2px 0 4px}#ix-root .pe-inv span{font-size:var(--pe-12)}#ix-root .pe-inv img{width:27px;height:35px}}
+@media(max-width:1023px) and (hover:none),(max-width:767px){#ix-root .pe-covers .ixa-pr:hover .ixa-pr-n{text-decoration:none}}
+@media(min-width:768px){#ix-root .pe-inv{container-type:inline-size;gap:10px;padding:0 4px 0 14px}#ix-root .pe-inv span{white-space:nowrap;font-size:var(--pe-17);font-size:clamp(14px,7.4cqw,21px)}}

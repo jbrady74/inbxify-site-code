@@ -1,4 +1,5 @@
-/* quill-past-issues-v1.0.1.css
+/* quill-past-issues-v1.0.2.css
+   v1.0.2 (30 Dec 2026) the Change link is the size of the words beside it (the page's own link style made it a heading).
    v1.0.1 (30 Dec 2026) ticks, labels and sorted headers on one centre line (the page gives every label a bottom margin).
    v1.0.0 (29 Dec 2026, Past Flipbooks S1) Quill · Onboarding · Past issues. Pairs with quill-past-issues-v1.0.1.js.
    Tables and buttons are quill-performance's (.qpf-*); this file adds the pick row, the cells and the marks. --ps-* tokens. */
@@ -7,8 +8,8 @@
 .qpi-pick label{font-weight:600;color:var(--ps-ink)}
 .qpi select{height:32px;width:320px;border:1px solid var(--ps-rule);border-radius:2px;background:var(--ps-paper);color:var(--ps-ink);font:400 13px var(--ps-sans);padding:0 8px}
 .qpi-h{display:flex;align-items:center;gap:22px;min-height:32px;margin:28px 0 10px;font-size:var(--ix-fs-13)}
-.qpi-h h2{margin:0;width:140px;flex:none;font:600 17px/1.2 var(--ps-serif,Newsreader,Georgia,serif);color:var(--ps-ink)}
-.qpi a[data-act]{color:var(--ps-blue-text);cursor:pointer;text-decoration:underline;text-underline-offset:.2em}
+.qpi-h h2{position:relative;top:1px;margin:0;width:140px;flex:none;font:600 17px/1.2 var(--ps-serif,Newsreader,Georgia,serif);color:var(--ps-ink)}
+.qpi a[data-act]{font:inherit;letter-spacing:0;text-transform:none;color:var(--ps-blue-text);cursor:pointer;text-decoration:underline;text-underline-offset:.2em}
 .qpi .m{color:var(--ps-muted)}.qpi .no{color:var(--ps-red-deep)}.qpi .yes{color:var(--ps-green)}
 .qpi-sw{display:inline-flex;align-items:center;gap:8px;height:30px;padding:0 10px;border:1px solid transparent;border-radius:2px;cursor:pointer;color:var(--ps-ink)}
 .qpi input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--ps-ink)}
