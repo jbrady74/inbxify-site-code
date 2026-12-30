@@ -1,7 +1,9 @@
-// quill-sales-v1.0.1.js
+// quill-sales-v1.0.2.js
 // ============================================================
 // INBXIFY — Quill · SALES STEPS: where each prospect stands, start to contract signing
 //
+// v1.0.2 (30 Dec 2026, Quill Reorganization S1): state(P) gives one publisher's next step and whether the contract is signed, for the
+//   publishers list and the Onboarding tab. Read from the same record as this screen. Nothing else changes.
 // v1.0.1 (24 Dec 2026): SALES STEP NOTES ON THE NOTES TAB TOO. Jeff, 24 Dec (voice): the Notes tab serves other purposes and stays;
 //   a sales step note is repeated there, marked as part of Sales steps. QuillSales.html(P, 'notes') shows every note, and
 //   every done step he wrote a detail on, by date, each with a Sales steps tag. The same record in both places, never a copy:
@@ -59,7 +61,7 @@
   // ── one prospect ─────────────────────────────────────────
   function norm(v) { v = copy(v || {}); return { steps: v.steps || {}, notes: v.notes || [] }; }
   function load(P) {
-    var s = S[P.id] = { P: P, base: null, work: null, at: '', decks: {}, open: {}, doing: {}, filter: '', busy: '', msg: '', bad: false, sure: '', err: '' }; read(s); return s;
+    var s = S[P.id] = { P: P, base: null, work: null, at: '', decks: {}, open: {}, doing: {}, filter: '', busy: '', msg: '', bad: false, sure: '', err: '' }; s.ready = read(s); return s;
   }
   function read(s) {
     return Promise.all([setting('sales-' + s.P.id), setting('decks-' + s.P.id), setting('sales-steps')]).then(function (a) { takeList(a[2]); s.decks = shownDecks(a[1].value); take(s, a[0]); paint(s); }, function (e) { s.err = msg(e); paint(s); });
@@ -148,7 +150,7 @@
   function inner(s) {
     if (s.err) return '<div class="ps-unbuilt"><p><b>The sales steps could not be read.</b> ' + esc(s.err) + '</p><p>' + btn('reload', '', 'Read again', false, 'ixtl-b out') + '</p></div>';
     if (!s.base) return '<div class="qsl-load"><span class="qsl-spin"></span>Reading the sales steps…</div>';
-    var x = entries(s), notes = s.base.notes.length, badge = window.IxInfo && window.IxInfo.badge ? window.IxInfo.badge({ file: 'quill-sales-v1.0.1.js', version: '1.0.1', title: 'Quill · Sales steps', blurb: 'The standard steps to a signed contract, and this prospect’s notes, in date order. A deck marked as presented checks off its own step. Change the list of steps on Templates › Sales steps.',
+    var x = entries(s), notes = s.base.notes.length, badge = window.IxInfo && window.IxInfo.badge ? window.IxInfo.badge({ file: 'quill-sales-v1.0.2.js', version: '1.0.2', title: 'Quill · Sales steps', blurb: 'The standard steps to a signed contract, and this prospect’s notes, in date order. A deck marked as presented checks off its own step. Change the list of steps on Templates › Sales steps.',
       scenarios: [{ name: 'ix-prospect /vl/settings/sales-…', note: 'done dates and notes' }, { name: 'ix-prospect /vl/settings/sales-steps', note: 'the list of steps' }, { name: 'ix-prospect /vl/settings/decks-…', note: 'which decks were presented (read only)' }], heading: 'Pathways', companions: 'quill-sales-v1.0.1.css · ix-timeline v1.0.0 · ix-save-rail v1.0.3 · no Make scenario' }) : '';
     var pill = function (k, l, n) { return '<button type="button" class="ixtl-pill' + (s.filter === k ? ' on' : '') + '" data-qsl="filter" data-id="' + k + '" aria-pressed="' + (s.filter === k) + '">' + l + ' (' + n + ')</button>'; };
     if (s.view === 'notes') return '<div class="qsl-top"><h3>From Sales steps</h3>' + badge + '<span class="qsl-say' + (s.bad ? ' bad' : '') + '" role="status">' + (s.busy ? '<span class="qsl-spin sm"></span>' + esc(s.busy) : esc(s.msg)) + '</span></div>' +
@@ -236,5 +238,11 @@
   }, true);
 
   window.addEventListener('beforeunload', function (e) { if (eDirty() || Object.keys(S).some(function (p) { return dirty(p) || S[p].busy; })) { e.preventDefault(); e.returnValue = ''; } });
-  window.QuillSales = { html: html, dirty: dirty, editor: editor, VERSION: '1.0.1' };
+  function peek(P) {                             // v1.0.2: { next, signed } once read, else null
+    var s = S[P.id]; if (!s || !s.base || !list) return null;
+    var nx = list.filter(function (st) { return !doneOf(s, st); })[0];
+    return { next: nx ? nx.name : '', signed: !!doneOf(s, { id: 'signed' }) };          // HC-P-QRO-2: the step id 'signed'
+  }
+  function state(P) { var s = S[P.id] || load(P); return Promise.resolve(s.ready).then(function () { return peek(P); }); }
+  window.QuillSales = { html: html, dirty: dirty, editor: editor, state: state, peek: peek, VERSION: '1.0.2' };
 })();

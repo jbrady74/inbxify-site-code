@@ -1,0 +1,39 @@
+/* quill-shelf-v1.0.0.css
+   ============================================================
+   INBXIFY · Quill · the list-and-panel page: Library, Settings, and a publisher's page (quill-prospecting v1.1.0)
+   v1.0.0 (30 Dec 2026, Quill Reorganization S1), from the mockup "Proposed Quill". Colours, type and spacing are ix-tokens and
+   ps-shell values. Class names carry the file's prefix, states included.
+   ============================================================ */
+.qsh-grid{display:grid;grid-template-columns:184px minmax(0,1fr);gap:20px;align-items:start;margin-top:18px}
+.qsh-rail{background:var(--ps-paper);border:1px solid var(--ps-rule)}
+#quill-home-mount .qsh-rail button{display:block;width:100%;min-height:44px;margin:0;padding:10px 14px;text-align:left;border:0;border-bottom:1px solid var(--ps-rule-soft);
+  border-radius:0;background:var(--ps-paper);font:400 13px/1.35 var(--ps-sans)!important;letter-spacing:0;color:var(--ps-ink);cursor:pointer}
+#quill-home-mount .qsh-rail button:last-child{border-bottom:0}
+#quill-home-mount .qsh-rail button:hover{background:var(--ps-row-hover)}
+#quill-home-mount .qsh-rail button.on{background:var(--ps-row-open);font-weight:600!important}
+.qsh-panel{position:relative;min-width:0;min-height:320px;box-sizing:border-box;background:var(--ps-paper);border:1px solid var(--ps-rule);padding:20px 22px 26px}
+#quill-home-mount h2.qsh-h{margin:0 0 16px!important;font:500 26px/1.2 var(--ps-serif)!important;color:var(--ps-ink)}
+.qsh-slot{min-width:0}
+
+/* a tool sitting on another page: its own title and tabs step aside, its badge and status stay at the panel's top right */
+.qp-embed > .qpf-tabs{display:none!important}
+.qp-embed > .ps-titlerow{position:absolute;top:22px;right:22px;display:flex;align-items:center;gap:12px;min-height:26px;margin:0;max-width:calc(100% - 320px)}
+.qp-embed > .ps-titlerow h1,.qp-embed > .ps-titlerow .sp{display:none!important}
+.qp-embed > .ps-titlerow .ix-info-badge{order:2;align-self:center;margin:0}
+.qp-part[hidden]{display:none!important}
+
+/* Title domains in the narrower panel: the same nine columns, closer together, with the spare width to Next step */
+.qsh-panel .qtd-t{table-layout:fixed;width:100%;min-width:0}
+.qsh-panel .qtd-t col:nth-child(1){width:142px!important}
+.qsh-panel .qtd-t col:nth-child(2){width:166px!important}
+.qsh-panel .qtd-t col:nth-child(3){width:106px!important}
+.qsh-panel .qtd-t col:nth-child(4){width:98px!important}
+.qsh-panel .qtd-t col:nth-child(5){width:68px!important}
+.qsh-panel .qtd-t col:nth-child(6){width:140px!important}
+.qsh-panel .qtd-t col:nth-child(7){width:auto!important}
+.qsh-panel .qtd-t col:nth-child(8){width:136px!important}
+.qsh-panel .qtd-t col:nth-child(9){width:32px!important}
+.qsh-panel .qsa-pick{display:flex;align-items:center;gap:10px;margin:0 0 16px;font:400 13px/1.4 var(--ps-sans)}
+.qsh-panel .qsa-sel{width:320px;height:32px;padding:0 8px;border:1px solid var(--ps-rule);border-radius:3px;background:var(--ps-paper);font:400 13px/1 var(--ps-sans);color:var(--ps-ink)}
+.qsh-panel .qtd-t tr.qpf-h th{letter-spacing:.3px}
+.qsh-panel .qtd-t td,.qsh-panel .qtd-t th{padding-left:8px;padding-right:6px}

@@ -1,7 +1,10 @@
-// quill-onboarding-v1.0.2.js
+// quill-onboarding-v1.1.0.js
 // ============================================================
-// quill-onboarding-v1.0.2.js
+// quill-onboarding-v1.1.0.js
 //
+// v1.1.0 (30 Dec 2026, Quill Reorganization S1) — THE TOOLS SIT WHERE THE WORK IS. No Onboarding tab any more: Title domains, Send
+//   areas and Past issues open on a publisher's page (Onboarding), showing only its titles; Settings shows every title's
+//   domain. QuillOnboarding.show(tool, publisher or null). The Checklist is quill-launch v1.0.0.
 // v1.0.2 (29 Dec 2026, Past Flipbooks S1) — PAST ISSUES. A fourth sub-tab: moving a signed title's print issues from
 //   Quill into its archive, and what readers may see (quill-past-issues v1.0.0). Nothing else changes.
 // v1.0.1 (11 Dec 2026, Month Plan S2; Jeff ruled option 1, Quill during onboarding) — SEND AREAS. A third sub-tab:
@@ -39,7 +42,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-onboarding-v1.0.2.js', VERSION = '1.0.2';
+  var FILE = 'quill-onboarding-v1.1.0.js', VERSION = '1.1.0';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     domainsUrl: String(QC.domainsUrl || 'https://ix-domains.jeff-2cd.workers.dev').replace(/\/+$/, ''),   // HC-P-LD2c-3
@@ -49,8 +52,7 @@
 
   // ── words (HC-P-LD2c-4) ──────────────────────────────────
   var W = {
-    title: 'Onboarding', notBuilt: 'Not built yet.',
-    checklist: 'Everything a signed publisher must supply, then our setup, then the go-live checks, from the Onboarding Runbook. One checklist per publisher, with each title under it.',
+    title: 'Onboarding', nonePub: 'None of this publisher\u2019s titles has a Site Domain yet. Fill TITLES "Site Domain" in Webflow and publish, then Refresh.',
     reading: 'Reading title domains from Cloudflare…',
     foot: 'A title is listed once its TITLES "Site Domain" is filled in and published. The switch and the Search Console file are set on TITLES in Webflow; this panel reads them.',
     noWidget: 'Bot check widget: none yet · the first Register makes it',
@@ -65,13 +67,23 @@
   if (window.QuillShell && window.QuillShell.register) window.QuillShell.register(reg.key, reg.draw);
   else (window.QUILL_TABS = window.QUILL_TABS || []).push(reg);
 
+  // v1.1.0: which tool, and whose titles. pub = { id, name, ids: [TITLES-ADMIN ids] }, or null for every publisher
+  function show(k, pub) {
+    if (!S.el) return;
+    var was = JSON.stringify(S.pub || null); S.pub = pub || null;
+    if (window.QuillPastIssues && window.QuillPastIssues.only) window.QuillPastIssues.only(S.pub ? S.pub.ids : null);
+    showSub(k);
+    if (JSON.stringify(S.pub) !== was) { paint(); audFill(); }
+  }
+  function mineT(t) { return !S.pub || (t.publisherId ? t.publisherId === S.pub.id : t.publisher === S.pub.name); }
+  window.QuillOnboarding = { show: show, VERSION: VERSION };
+
   function draw(panel, api) {
     S.api = api; S.el = panel;
     panel.classList.add('qpf', 'qob');
     panel.innerHTML =
       '<div class="ps-titlerow"><h1>' + esc(W.title) + '</h1>' + infoBadge() + '<span class="sp"></span></div>' +
       '<div class="qpf-tabs" role="tablist">' +
-        '<button type="button" class="qpf-tab unb" data-sub="checklist" title="' + esc(W.notBuilt) + '">Checklist</button>' +
         '<button type="button" class="qpf-tab" data-sub="domains">Title domains</button>' +
         '<button type="button" class="qpf-tab" data-sub="audience">Send areas</button>' +   // v1.0.1
         '<button type="button" class="qpf-tab" data-sub="issues">Past issues</button>' +    // v1.0.2
@@ -81,7 +93,6 @@
         '<div class="qsa-pick"><label for="qsa-sel">Title</label> <select id="qsa-sel" class="qsa-sel"><option value="">Reading titles\u2026</option></select>' +
         ' <span class="qsa-sum" id="qsa-sum"></span></div><div id="qsa-form"></div>' +
       '</section>' +
-      '<section class="qpf-view" data-view="checklist" hidden><div class="ps-unbuilt"><p>' + esc(W.checklist) + '</p><p class="qpf-nb">' + esc(W.notBuilt) + '</p></div></section>' +
       '<section class="qpf-view" data-view="domains" hidden>' +
         '<div class="qpf-status" id="qob-status"></div>' +
         '<div id="qob-prob"></div>' +
@@ -118,10 +129,7 @@
     }).then(function (r) { return r.json(); }).then(function (j) {
       if (!j || j.ok !== true) throw new Error((j && j.error) || 'ix-content did not answer');
       S.aud.titles = j.titles || [];
-      var done = S.aud.titles.filter(function (t) { return t.audience; }).length;
-      sum.textContent = done + ' of ' + S.aud.titles.length + ' titles have a saved Send area';
-      sel.innerHTML = '<option value="">Pick a title</option>' + S.aud.titles.map(function (t) {
-        return '<option value="' + esc(t.taId) + '">' + esc(t.name) + (t.audience ? '' : ' \u00b7 not saved yet') + '</option>'; }).join('');
+      audFill();
     }).catch(function (e) { sel.innerHTML = '<option value="">' + esc((e && e.message) || String(e)) + '</option>'; });
     sel.addEventListener('change', function () {
       var host = $('qsa-form'); host.innerHTML = '';
@@ -133,6 +141,15 @@
     });
   }
 
+  function audFill() {                                                    // v1.1.0: the picker, for the publisher shown
+    var sel = $('qsa-sel'), sum = $('qsa-sum'); if (!sel || !S.aud || !S.aud.titles.length) return;
+    var was = sel.value, T = S.aud.titles.filter(function (t) { return !S.pub || S.pub.ids.indexOf(t.taId) >= 0; });
+    sum.textContent = T.filter(function (t) { return t.audience; }).length + ' of ' + T.length + (T.length === 1 ? ' title has' : ' titles have') + ' a saved Send area';
+    sel.innerHTML = '<option value="">Pick a title</option>' + T.map(function (t) {
+      return '<option value="' + esc(t.taId) + '">' + esc(t.name) + (t.audience ? '' : ' \u00b7 not saved yet') + '</option>'; }).join('');
+    if (T.some(function (t) { return t.taId === was; })) sel.value = was; else $('qsa-form').innerHTML = '';
+  }
+
   function infoBadge() {
     if (!window.IxInfo || !window.IxInfo.badge) return '';
     return window.IxInfo.badge({
@@ -141,7 +158,7 @@
         'certificate, its bot-check widget, the Site Domain Live switch and the Search Console file. Register adds the custom ' +
         'hostname (HTTP certificate check) and puts the domain on its publisher’s bot-check widget (a new widget when every one ' +
         'holds 10 domains); the widget’s keys are kept by ix-domains, never shown. Memberstack Live Mode domains and the switch ' +
-        'stay by hand. Past issues moves a signed title’s print issues from Prospecting into its archive and says what readers may see. Checklist is not built yet.',
+        'stay by hand. Past issues moves a signed title’s print issues from Prospecting into its archive and says what readers may see. On a publisher’s page these show only its own titles.',
       scenarios: [
         { name: 'ix-domains GET /staff/domains', note: 'titles with a domain, Cloudflare status, widgets (staff login)' },
         { name: 'ix-domains POST /staff/register', note: 'custom hostname and bot-check widget for one title (staff login)' },
@@ -150,7 +167,7 @@
         { name: 'ix-prospect /vl/prospects/titles/<id>/live', note: 'links a print title to its live title, which protects its PDFs' },
         { name: 'ix-members /whoami', note: 'ix-domains checks the login is staff' } ],
       heading: 'Pathways',
-      companions: 'quill-onboarding-v1.0.0.css · quill-past-issues v1.0.0 and ix-edition-maker v1.0.0 (Past issues) · ix-send-audience v1.0.0 (Send areas) · quill-home v2.0.5 · quill-performance-v1.2.0.css (tabs, table) · ps-shell-v1.0.3.css · ix-info v1.0.2'
+      companions: 'quill-onboarding-v1.0.0.css · quill-past-issues v1.0.5 and ix-edition-maker v1.0.0 (Past issues) · ix-send-audience v1.0.0 (Send areas) · quill-home v2.1.0 · quill-performance-v1.2.8.css (tabs, table) · ps-shell-v1.0.3.css · ix-info v1.0.2'
     });
   }
 
@@ -200,7 +217,7 @@
     var el = $('qob-status'); if (!el) return;
     if (S.loading && !S.data) { el.innerHTML = '<span><span class="qpf-dot off"></span>Reading…</span>'; return; }
     if (S.error) { el.innerHTML = '<span class="qtd-err"><span class="qpf-dot bad"></span>' + esc(S.error) + '</span><a data-act="refresh">Refresh</a>'; return; }
-    var t = (S.data && S.data.titles) || [], live = t.filter(function (x) { return x.live; }).length;
+    var t = ((S.data && S.data.titles) || []).filter(mineT), live = t.filter(function (x) { return x.live; }).length;
     var probs = (S.data && S.data.problems) || [];
     var at = S.data && S.data.readAt ? hhmm(new Date(S.data.readAt)) : '';
     el.innerHTML = '<span><span class="qpf-dot ' + (probs.length ? 'warn' : 'ok') + '"></span><b>' + t.length + '</b> ' +
@@ -222,8 +239,8 @@
     var body = $('qob-body'); if (!body) return;
     var d = S.data;
     if (!d) { body.innerHTML = ''; return; }
-    var titles = (d.titles || []).slice();
-    if (!titles.length) { body.innerHTML = '<tr><td colspan="9" class="m">' + esc(W.none) + '</td></tr>'; return; }
+    var titles = (d.titles || []).filter(mineT);
+    if (!titles.length) { body.innerHTML = '<tr><td colspan="9" class="m">' + esc(S.pub ? W.nonePub : W.none) + '</td></tr>'; return; }
     var pubs = {}; (d.publishers || []).forEach(function (p) { pubs[p.id] = p; });
     var groups = {}, order = [];
     titles.forEach(function (t) {

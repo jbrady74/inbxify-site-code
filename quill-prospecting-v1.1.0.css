@@ -1,4 +1,4 @@
-/* quill-prospecting-v1.0.72.css
+/* quill-prospecting-v1.1.0.css
    v1.0.72 (24 Dec 2026): Content tab: rows open the review, the band that takes the issues' PDFs; the count fields and the
      chevron are gone (js v1.0.72).
    v1.0.71 (24 Dec 2026; v1.0.70 was never merged): Content tab: the Review column, the row chevron, the no-confirmed line, the replace question (js v1.0.71).
@@ -988,3 +988,31 @@
 .qpr .qpr-pband b{flex:none;font:400 var(--ix-fs-section) var(--ps-serif);color:var(--ps-ink)}
 .qpr .qpr-pbar{flex:none;width:200px;height:6px;border-radius:3px;background:var(--ps-rule-soft);overflow:hidden}
 .qpr .qpr-pbar i{display:block;height:6px;background:var(--ps-green)}
+
+/* v1.1.0 (30 Dec 2026, Quill Reorganization S1): one page a publisher. The list-and-panel layout is quill-shelf-v1.0.0.css (.qsh-*) */
+.qpr .qpr-pghd .ps-titlerow{margin-bottom:6px}
+.qpr .qpr-pghd .qpr-mwrap{align-self:flex-end}
+.qpr .qpr-pghd .qpr-st{align-self:flex-end;margin-bottom:5px}
+.qpr .qpr-pghd .qpr-all{align-self:flex-end;margin-bottom:5px;font-weight:600}
+.qpr .qpr-pghd .qpr-pfacts{margin:0 0 14px}
+.qpr nav.qpr-ptabs{margin:0;gap:32px}
+.qpr .qpr-ptabs .qpf-tab i{font-style:normal;margin-right:7px}
+.qpr .qpr-ptabs .qpf-tab.qpr-quiet{color:var(--ix-text-faint,#75706A)!important}
+.qpr .qsh-panel.qpr-pblock{margin:0 0 40px;padding:20px 22px 26px;border-color:var(--ps-rule)}
+.qpr .qpr-st{display:inline-block;width:72px;box-sizing:border-box;padding:2px 0;border-radius:3px;text-align:center;font:600 12px/18px var(--ps-sans);background:var(--ps-ground-2);color:var(--ps-muted)}
+.qpr .qpr-st-live{background:var(--ps-green-pale);color:var(--ps-green)}
+.qpr .qpr-st-signed{background:var(--ps-blue-pale);color:var(--ps-blue-text)}
+.qpr .qpr-fils{display:inline-flex;gap:8px}
+.qpr .qpr-fils button{width:92px;height:30px;padding:0;border:1px solid var(--ps-rule);border-radius:15px!important;background:var(--ps-paper);font:600 12px/1 var(--ps-sans)!important;letter-spacing:0;color:var(--ps-ink-2);cursor:pointer}
+.qpr .qpr-fils button.on{background:var(--ps-ink);border-color:var(--ps-ink);color:var(--ps-ground)}
+.qpr .qpr-adopt{width:76px;height:26px;padding:0;border:1px solid var(--ps-rule);border-radius:3px!important;background:var(--ps-paper);font:600 12px/1 var(--ps-sans)!important;color:var(--ps-blue-text);cursor:pointer}
+.qpr .qpr-say{margin:0 0 14px!important;font-size:14px!important;max-width:760px}
+.qpr .qpr-tlacts{display:flex;gap:8px;margin:0 0 14px}
+.qpr .qpr-areas{margin:0 0 18px}
+.qpr.qpr-inpros>.ps-main>.ps-titlerow,.qpr.qpr-inpros .ps-titlerow:has(#qpr-status){display:none}
+.qpr .ps-titlerow:has(#qpr-status){margin-bottom:14px}
+.qpr .qsh-panel>.qsh-h{margin-bottom:14px}
+#quill-home-mount .qpr .ps-titlerow:has(#qpr-status){margin-bottom:16px}
+#quill-home-mount .qpr .qpr-pghd .qpr-pfacts{margin:4px 0 16px}
+.qpr .qsh-panel>.qsh-h+.qpr-schd,.qpr .qsh-panel .qpr-schd{margin-top:0}
+#quill-home-mount .qpr #qpr-view>.qpf-tool{margin-top:16px}
