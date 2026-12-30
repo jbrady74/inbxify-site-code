@@ -1,4 +1,5 @@
-/* ix-ad-finder-v1.0.0.js
+/* ix-ad-finder-v1.0.1.js
+   v1.0.1 (30 Dec 2026) a numbered block is used only when it agrees with the ad's own edges (0.7): one took in the photo beside a State Farm ad.
    v1.0.0 (30 Dec 2026, Past Flipbooks S1; mockup approved by Jeff, 30 Dec) FINDS EVERY AD IN A PRINT ISSUE.
      One AI read a page. The page's separate printed blocks are drawn on it as numbered red boxes first (QuillRevenue.boxes,
      the way Print revenue measures ads); the AI names each ad and the block that holds it, or gives its edges when no
@@ -69,7 +70,7 @@
       l.forEach(function (a) {
         var x = +a.left / m.W, y = +a.top / m.H, r = +a.right / m.W, b = +a.bottom / m.H, box = null;
         if ([x, y, r, b].every(isFinite)) { x = Math.max(0, x); y = Math.max(0, y); r = Math.min(1, r); b = Math.min(1, b); if (r - x > MIN && b - y > MIN) box = { x: x, y: y, w: r - x, h: b - y }; }
-        var k = bs[+a.box - 1]; if (k && (!box || over(k, box) > 0.4)) box = k; else if (box) { var near = bs.filter(function (q) { return over(q, box) > 0.8; })[0]; box = near || snap(img, box); }
+        var k = bs[+a.box - 1]; if (k && (!box || over(k, box) > 0.7)) box = k; else if (box) { var near = bs.filter(function (q) { return over(q, box) > 0.8; })[0]; box = near || snap(img, box); }
         if (!box || out.some(function (o) { return over(o.box, box) > 0.6; })) return;
         out.push({ page: n, box: { x: r4(box.x), y: r4(box.y), w: r4(box.w), h: r4(box.h) }, name: String(a.name || '').trim().slice(0, 120), website: site(a.website) });
       });
@@ -107,5 +108,5 @@
     var W = img.naturalWidth, H = img.naturalHeight, sw = Math.max(1, b.w * W), sh = Math.max(1, b.h * H), k = Math.min(1, (w || 560) / Math.max(sw, sh)), c = document.createElement('canvas');
     c.width = Math.max(1, Math.round(sw * k)); c.height = Math.max(1, Math.round(sh * k)); var g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, b.x * W, b.y * H, sw, sh, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.85);
   }
-  window.IxAdFinder = { version: '1.0.0', find: find, cut: cut, match: match, snap: snap, over: over, site: site };
+  window.IxAdFinder = { version: '1.0.1', find: find, cut: cut, match: match, snap: snap, over: over, site: site };
 })();
