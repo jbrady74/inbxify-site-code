@@ -1,7 +1,26 @@
-/* ta-asf-article-v1.0.62.js */
+/* ta-asf-article-v1.0.64.js */
 /* ============================================================
-   ta-asf-article-v1.0.62.js
+   ta-asf-article-v1.0.64.js
    INBXIFY TA Studio — the Article form of the ASF (create and edit)
+
+   v1.0.64 (30 Dec 2026, File Intake · Photos and Split Stories Build 1) — READ FROM PRINT IS ON THE PHOTO.
+       · Jeff, 30 Dec: "Caption fail". v1.0.63 put the button, its progress and its errors in the Pictures head row, out
+         of sight from the card with the empty caption. Now a card whose caption is empty has "Read it from print" right
+         under the box, and the progress, the reason it failed with "Try again", or "Nothing printed for this photo"
+         shows in the same place. One press still reads for every empty caption. The head-row button and the result
+         lines stay.
+       · Words that could not be checked against the PDF's own text are filled and say "check the spelling"
+         (ix-print-captions v1.0.1), instead of being thrown away and called missing.
+     Pairs ix-print-captions v1.0.1. HARDCODING: none new.
+
+   v1.0.63 (30 Dec 2026, File Intake · Photos and Split Stories Build 1) — READ CAPTIONS FROM PRINT.
+       · Asked for by Jeff, 30 Dec (Jim Parks's caption is on the page, not in the publisher's text file). A purple button
+         in the Pictures tools reads the article's printed pages once (ix-print-captions v1.0.0) and fills the empty
+         captions, as normal changes: gold edge, cancel, "from print". Shown only when the article has its printed page.
+       · It never replaces a caption. Where print says something else, a line under the photos' heading gives both and
+         "Use the printed words". The line also says how many were filled, already match, and have none in print.
+       · An empty caption box says "No caption yet". "No caption in print" is said only after the page was read.
+     Pairs ix-print-captions v1.0.0. HARDCODING: none new here (HC-P-FIP-12 is in ix-print-captions).
 
    v1.0.62 (30 Dec 2026, File Intake · Photos and Split Stories Build 1) — PHOTOS TRIMMED TO THE FACES (Jeff: "always"). The photo cards and the Insert photo menu (IxUc.faces, ix-uc v1.1.0).
 
@@ -879,7 +898,7 @@
       var m = /ta-asf-article-v(\d+\.\d+\.\d+)\.js/.exec(src);
       if (m) return m[1];
     } catch (e) {}
-    return '1.0.62';
+    return '1.0.64';
   })();
 
   /* ── HC · provisional hardcoding entries (doc-maintenance chat
@@ -1028,6 +1047,7 @@
       imgText: {},         // mediaId -> { caption, alt } current
       aiImages: {},        // mediaId -> true for generated images
       altAi: {},           // v1.0.39 mediaId -> 'busy' | 'done' | 'fail' (alt text written by AI this open)
+      pcap: { busy: false, err: '', done: null }, capPrint: {},   // v1.0.63 the last read of the printed page; mediaId -> the words it filled
       capAi: {},           // v1.0.56 mediaId -> true while the caption holds words from the AI studio, until a hand edit
       altOpen: {},         // v1.0.39 mediaId -> true while the card's alt box is open
       traySeeded: false,
@@ -2174,6 +2194,12 @@
     st.id = 'asf2-v1054-a6';
     st.textContent =
       '.asf2[class] .asf2-kind-kept{margin-top:8px;padding:8px 12px;border-radius:var(--ix-radius-sm,6px);background:var(--ix-gold-light) !important;color:var(--ix-text-dark);font-size:var(--ix-fs-small,13px);}' +
+      '.asf2[class] .asf2-pcap{margin:4px 0 14px;padding:10px 14px;border-radius:var(--ix-radius-sm,6px);background:var(--ix-blue-ghost) !important;}' +   // v1.0.63
+      '.asf2[class] .asf2-pcap p{margin:0 !important;font-family:var(--ix-font-body) !important;font-size:var(--ix-fs-body) !important;line-height:1.5 !important;color:var(--ix-text-dark) !important;}' +
+      '.asf2[class] .asf2-pcap.is-bad{background:var(--ix-danger-pale) !important;}.asf2[class] .asf2-pcap.is-bad p{color:var(--ix-danger-deep) !important;}' +
+      '.asf2[class] .asf2-pcap .ix-revert{font-size:inherit;}' +
+      '.asf2[class] .asf2-pcapc{margin:6px 0 0 !important;font-family:var(--ix-font-body) !important;font-size:var(--ix-fs-sm,12px) !important;line-height:1.4 !important;color:var(--ix-text-dark) !important;}.asf2[class] .asf2-pcapc.is-bad{color:var(--ix-danger-deep) !important;}' +   // v1.0.64
+      '.asf2[class] .asf2-pcapc-btn{width:100% !important;justify-content:center;margin-top:6px !important;height:30px !important;min-height:30px !important;}' +
       '.asf2[class] .asf2-vcheck{padding:4px 0 8px;}' +
       '.asf2[class] .asf2-vcheck p{margin:4px 0;font-size:var(--ix-fs-small,13px);}' +
       '.asf2[class] .asf2-vc-ok{color:var(--ix-ok);font-weight:600;}' +
@@ -2873,7 +2899,74 @@
       '<button type="button" class="ix-btn ix-ai-btn" data-asf-action="generate-main">Generate image</button>' +
       '<button type="button" class="ix-btn ix-btn--secondary" data-a2-act="upload-help" data-a2-target="tray"' + (up.busy ? ' disabled' : '') + '>' + (up.busy ? 'Uploading\u2026' : 'Upload') + '</button>' +
       (up.busy ? '<button type="button" class="ix-revert" data-asf-action="upload-cancel">cancel</button>' : '') +
-      (compareOn() ? '<button type="button" class="ix-btn ix-btn--secondary" data-a2-act="compare-grab" title="Box a photo on the printed page, then find its source or generate a similar one">Grab from print</button>' : '');   // v1.0.51
+      (compareOn() ? '<button type="button" class="ix-btn ix-btn--secondary" data-a2-act="compare-grab" title="Box a photo on the printed page, then find its source or generate a similar one">Grab from print</button>' : '') +   // v1.0.51
+      pcapBtnHTML();   // v1.0.63
+  }
+  /* v1.0.63 — the captions printed beside the photos (ix-print-captions). */
+  function pcapOn() { return !!(M && S.printSource && S.printSource.pdfUrl && window.IxPrintCaptions && trayIds().length); }
+  function pcapBtnHTML() {
+    if (!pcapOn()) return '';
+    var no = IxPrintCaptions.why(), b = M.pcap.busy;
+    return '<button type="button" class="ix-btn ix-ai-btn" data-a2-act="cap-print"' + (no || b ? ' disabled' : '') + ' title="' +
+      esc(no ? 'Not available: ' + no : 'Reads this article\u2019s printed page and fills the empty captions. Captions already here are not replaced.') + '">' +
+      (b ? 'Reading the page\u2026' : M.pcap.err ? 'Try the page again' : 'Read captions from print') + '</button>';
+  }
+  function pcapRead() {
+    if (!pcapOn() || M.pcap.busy) return;
+    var mine = M, idx = mediaIndex();
+    var photos = trayIds().map(function (id) { return { id: id, url: (idx[id] || {}).url || '' }; });
+    M.pcap = { busy: true, err: '', done: null }; B.render();
+    IxPrintCaptions.read({ source: S.printSource, alsoPages: S.draft && S.draft.pages, title: A().name || S.printSource.printTitle || '', photos: photos }).then(function (r) {
+      if (M !== mine) return;
+      var d = { filled: [], same: 0, diff: [], none: 0, unsure: r.unsure || {} }, tray = trayIds();
+      photos.forEach(function (p) {
+        if (tray.indexOf(p.id) < 0 || !M.imgText[p.id]) return;
+        var w = r.captions[p.id], now = String(M.imgText[p.id].caption || '').trim();
+        if (!w) { d.none++; if (!now) d['no_' + p.id] = true; }
+        else if (!now) { pcapPut(p.id, w); d.filled.push(p.id); }
+        else if (IxPrintCaptions.same(now, w)) d.same++;
+        else d.diff.push({ id: p.id, w: w });
+      });
+      M.pcap = { busy: false, err: '', done: d }; B.render();
+    }).catch(function (e) {
+      if (M !== mine) return;
+      M.pcap = { busy: false, err: (e && e.message) || String(e), done: null }; B.render();
+    });
+  }
+  /* v1.0.64 — the same read, on the card whose caption is empty. */
+  function pcapCardHTML(id, tx) {
+    if (!pcapOn()) return '';
+    var p = M.pcap, d = p.done;
+    if (String(tx.caption || '').trim()) {
+      return d && d.unsure[id] && M.capPrint[id] === tx.caption ? '<p class="asf2-pcapc" role="status">Read off the page\u2019s picture: check the spelling.</p>' : '';
+    }
+    var no = IxPrintCaptions.why();
+    var b = function (t) { return '<button type="button" class="ix-btn ix-ai-btn asf2-pcapc-btn" data-a2-act="cap-print"' + (no ? ' disabled' : '') + ' title="Reads this article\u2019s printed page and fills every empty caption. Captions already here are not replaced.">' + t + '</button>'; };
+    if (no) return b('Read it from print') + '<p class="asf2-pcapc is-bad">Not available: ' + esc(no) + '.</p>';
+    if (p.busy) return '<p class="asf2-pcapc" role="status">Reading the printed page\u2026</p>';
+    if (p.err) return '<p class="asf2-pcapc is-bad" role="alert">The printed page was not read: ' + esc(p.err) + '.</p>' + b('Try again');
+    if (d && d['no_' + id]) return '<p class="asf2-pcapc" role="status">Nothing printed for this photo was found.</p>' + b('Read the page again');
+    return b('Read it from print');
+  }
+  function pcapPut(id, w) { M.capPrint[id] = w; delete M.capAi[id]; setImgText(id + ':caption', w); }
+  function pcapUse(id) {
+    var d = M.pcap.done, x = d && d.diff.filter(function (y) { return y.id === id; })[0]; if (!x) return;
+    pcapPut(id, x.w); d.diff = d.diff.filter(function (y) { return y.id !== id; }); d.filled.push(id); B.render();
+  }
+  function pcapNoteHTML() {
+    var p = M.pcap; if (!p || p.busy) return '';
+    if (p.err) return '<div class="asf2-pcap is-bad" role="alert"><p>The printed page was not read: ' + esc(p.err) + '. Nothing changed.</p></div>';
+    var d = p.done; if (!d) return '';
+    var tray = trayIds(), no = function (id) { return tray.indexOf(id) + 1; }, bits = [];
+    var fl = d.filled.filter(function (id) { return no(id) > 0; });
+    bits.push(fl.length ? 'filled ' + fl.length + ' caption' + (fl.length === 1 ? '' : 's') + ' (photo ' + fl.map(no).sort(function (a, b) { return a - b; }).join(', ') + ')' : 'nothing to fill');
+    if (d.same) bits.push(d.same + ' already match' + (d.same === 1 ? 'es' : ''));
+    if (d.none) bits.push(d.none + ' with no caption found in print');
+    return '<div class="asf2-pcap" role="status"><p>From the printed page: ' + bits.join(' \u00b7 ') + '.' + (fl.length ? ' Check the new words, then Save.' : '') + '</p>' +
+      d.diff.filter(function (x) { return no(x.id) > 0; }).map(function (x) {
+        return '<p>Photo ' + no(x.id) + ' says \u201c' + esc((M.imgText[x.id] || {}).caption) + '\u201d here and \u201c' + esc(x.w) + '\u201d in print. ' +
+          '<button type="button" class="ix-revert" data-a2-act="cap-print-use" data-v="' + esc(x.id) + '">Use the printed words</button></p>';
+      }).join('') + '</div>';
   }
   function renderLeadAndTray() {
     var tools = q('[data-a2-pictools]');
@@ -2989,7 +3082,7 @@
       (pc.unused ? ' · <span class="bad">' + pc.unused + ' unused</span>' : '') +
       (miss.length ? ' · ' + miss.length + ' can’t be shown' : '') + '</span>' +
       ((!isPhotoEssay() && !mainId && ids.length) ? '<span class="asf2-tray-ask">Choose a Main photo: press Make Main on its card.</span>' : '') +
-      '</div>' + artPhotosNoteHTML() +
+      '</div>' + artPhotosNoteHTML() + pcapNoteHTML() +
       '<div class="asf2-tlist">';
     ids.forEach(function (id, i) {
       var rec = idx[id], tx = M.imgText[id];
@@ -3026,11 +3119,11 @@
         '<div class="asf2-pills">' + mainPill + ogPill + '</div>' +
         '<div class="asf2-tstat">' + stat + '</div>' +
         '<div class="ix-field"><div class="ix-field-label asf2-caplabel"><span>Caption</span>' +
-          (rec.captionFromPrint && !capCh ? '<span class="asf2-tcap-src">from print</span>' : '') +
+          ((rec.captionFromPrint && !capCh) || (M.capPrint[id] && M.capPrint[id] === tx.caption) ? '<span class="asf2-tcap-src">from print</span>' : '') +
           capMarkHTML(id, capCh) +
           '<button type="button" class="ix-revert" data-a2-revimg="' + esc(id) + ':caption"' + (capCh ? '' : ' hidden') + '>cancel</button>' +
           capBtnHTML(id, tx) + '</div>' +   // v1.0.56 the caption ✦
-          '<textarea rows="1" class="ix-picker-input asf2-grow asf2-line asf2-capbox' + (capCh ? ' ix-picker-input--changed' : '') + '" data-a2-img-f="' + esc(id) + ':caption" placeholder="No caption in print" aria-label="Caption">' + esc(tx.caption) + '</textarea></div>' +   // v1.0.41 grows, never cut off
+          '<textarea rows="1" class="ix-picker-input asf2-grow asf2-line asf2-capbox' + (capCh ? ' ix-picker-input--changed' : '') + '" data-a2-img-f="' + esc(id) + ':caption" placeholder="' + (M.pcap.done && M.pcap.done['no_' + id] ? 'No caption in print' : 'No caption yet') + '" aria-label="Caption">' + esc(tx.caption) + '</textarea>' + pcapCardHTML(id, tx) + '</div>' +   // v1.0.41 grows, never cut off · v1.0.64
         altLineHTML(id, tx, altCh) +   // v1.0.39 alt text hidden, quietly viewable
         match + photoActsHTML(id, comp, ids) + '</div>';
     });
@@ -3636,11 +3729,13 @@
   function revertImgText(key) {
     var p = key.split(':'), id = p[0], f = p[1];
     if (!M.imgText[id] || !M.imgBase[id]) return;
+    var wasPrint = f === 'caption' && !!M.capPrint[id]; if (wasPrint) delete M.capPrint[id];   // v1.0.63
     if (f === 'caption' && M.capAi[id]) { delete M.capAi[id]; B.render(); }   // v1.0.56
     M.imgText[id][f] = M.imgBase[id][f];
     var el = q('[data-a2-img-f="' + key + '"]');
     if (el) el.value = M.imgText[id][f];
     setImgText(key, M.imgText[id][f]);
+    if (wasPrint) B.render();
   }
 
   function toggleTick(id) {
@@ -4058,6 +4153,8 @@
       if (act === 'jump') { jumpTo(el.getAttribute('data-v')); return true; }               // v1.0.35 what's left, on the rail
       if (act === 'tick') { toggleTick(el.getAttribute('data-v')); return true; }            // v1.0.35
       if (act === 'studio') { openStudio(el.getAttribute('data-v')); return true; }          // v1.0.35 the AI studio
+      if (act === 'cap-print') { pcapRead(); return true; }                                  // v1.0.63
+      if (act === 'cap-print-use') { pcapUse(el.getAttribute('data-v')); return true; }      // v1.0.63
       if (act === 'cap-studio') { openCapStudio(el.getAttribute('data-v')); return true; }  // v1.0.56 the caption studio
       if (act === 'ai-unlock') { aiSetLock(el.getAttribute('data-v'), false); return true; }
       if (act === 'ai-lock') { aiSetLock(el.getAttribute('data-v'), true); return true; }
