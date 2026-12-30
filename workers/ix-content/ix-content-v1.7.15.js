@@ -1,5 +1,7 @@
-// ix-content-v1.7.14.js
+// ix-content-v1.7.15.js
 //
+// v1.7.15 (30 Dec 2026, Past Flipbooks S1, Jeff: "it doesn't remember going from one month to the next") GET /editions/<id>/ads also
+//   sends known: what was settled about an advertiser in the publisher's other issues, newest first. No schema change.
 // v1.7.14 (30 Dec 2026, Past Flipbooks S1, "Find the ads", approved by Jeff) — THE ADS OF ANY PRINT ISSUE, FOUND, CHECKED AND LINKED.
 //   NEEDS schema v1.16.0 FIRST (print_edition_ads: one row per ad a person checked, or that was found and waits to be checked).
 //   Staff: GET /editions/<id>/ads (its ads and the publisher's customers), POST /editions/<id>/ads/found (keeps what the
@@ -584,7 +586,7 @@
 //   (HOME_TABLES, code: a table name is how code reaches D1); HC-P-CH3-2 batch size cap 50 ops (BATCH_MAX);
 //   HC-P-CH3-3 burst 429 wait cap 20 s (DEFAULTS.burst). Field slugs and create defaults live in KV, not code.
 
-const VERSION = '1.7.14';
+const VERSION = '1.7.15';
 const WF = 'https://api.webflow.com/v2';                         // HC-P-CH1-8
 const PAGE = 100;                                                // HC-P-CH1-8 · Webflow lists at most 100 a request
 const KV_KEYS = {                                                // HC-P-CH1-7
@@ -4288,11 +4290,17 @@ async function peAds(db, r) {   // the ones in use, for readers and for the coun
   return (await peAdRows(db, r)).filter(a => a.saved && !a.off).map(a => ({ page: a.page, box: a.box, customerId: a.customerId, name: a.customer || a.name, href: a.link ? a.href : '' }));
 }
 // ── staff: the ads screen ──
+async function peKnown(db, r) {   // v1.7.15: settled ads only, never a guess still to check
+  const a = ((await db.prepare('SELECT a.read_name, a.customer_id, a.website, a.link, e.name AS issue FROM print_edition_ads a JOIN print_editions e ON e.id=a.edition_id WHERE e.publisher_id=? AND a.edition_id<>? AND a.saved=1 AND a.todo=0 AND a.off=0 ORDER BY a.updated_at DESC LIMIT 3000').bind(r.publisher_id, r.id).all()).results) || [];
+  const c = ((await db.prepare("SELECT * FROM print_ad_checks WHERE publisher_id=? AND customer_id IS NOT NULL AND customer_id<>'' LIMIT 3000").bind(r.publisher_id).all()).results) || [];
+  return a.map(x => ({ name: x.read_name || '', customerId: x.customer_id || '', website: x.website || '', link: !!x.link, issue: x.issue }))
+    .concat(c.map(paCheckOut).map(x => ({ name: x.readName || '', customerId: x.customerId, website: '', link: true, issue: x.issueName || 'the Allocator' }))).filter(x => x.name && (x.customerId || x.website));
+}
 async function peAdsGet(request, env, id) {
   await aiGate(request, env, 'editions.read');
   const db = needDb(env), r = await peNeed(db, id), cid = await customersCid(db);
   const cs = ((await db.prepare('SELECT item_id, name, field_data FROM copy_items WHERE collection_id=? AND publisher_id=? AND is_archived=0 ORDER BY name').bind(cid, r.publisher_id).all()).results) || [];
-  return { ok: true, edition: peOut(r), ads: await peAdRows(db, r), customers: cs.map(c => ({ id: c.item_id, name: c.name, website: peWeb(linkOf(peJson(c.field_data)[PE_SITE_FIELD])) })), meta: { version: VERSION } };
+  return { ok: true, edition: peOut(r), ads: await peAdRows(db, r), known: await peKnown(db, r), customers: cs.map(c => ({ id: c.item_id, name: c.name, website: peWeb(linkOf(peJson(c.field_data)[PE_SITE_FIELD])) })), meta: { version: VERSION } };
 }
 function peAdIn(a, r) {   // one ad from the page -> its checked values
   const page = Number(a && a.page), b = (a && a.box) || {}, v = [b.x, b.y, b.w, b.h].map(Number);

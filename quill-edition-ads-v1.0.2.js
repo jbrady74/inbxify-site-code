@@ -1,7 +1,12 @@
-// quill-edition-ads-v1.0.0.js
+// quill-edition-ads-v1.0.2.js
 // ============================================================
 // INBXIFY — Quill · Onboarding · Past issues · the ads of one print issue
 //
+// v1.0.2 (30 Dec 2026, Jeff) Add an ad we missed outlines in green every ad that has a card, so a miss shows at a glance, and opens
+//   again on the page it was left on.
+// v1.0.1 (30 Dec 2026, Jeff) — IT REMEMBERS. What was settled for an advertiser in another issue (customer, website, linked or not) is
+//   used here, and the card says which issue. NEEDS ix-content v1.7.15; without it every issue starts fresh, as before.
+//   HARDCODING (provisional): HC-P-PF1-20 how alike two names must be (0.75 of their words; 0.5 when both point to the same customer).
 // v1.0.0 (30 Dec 2026, Past Flipbooks S1; mockup approved by Jeff, 30 Dec) — CHECK THE ADS, THEN THEY LINK.
 //   Every ad is a card: its picture, the business, the customer, the website it opens, and Link this ad.
 //     Check these    a best guess at the customer. Not ticked.
@@ -17,7 +22,7 @@
 
 (function () {
   'use strict';
-  var VERSION = '1.0.0', A = null;
+  var VERSION = '1.0.2', A = null;
   var TABS = [['check', 'Check these'], ['ready', 'Ready to link'], ['none', 'No website'], ['off', 'Not ads']];
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function nn(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
@@ -45,14 +50,21 @@
   // ── one ad as the screen holds it ────────────────────────
   function cust(id) { return A.customers.filter(function (c) { return c.id === id; })[0]; }
   function opens(a) { return a.web || (cust(a.cust) || {}).website || ''; }
+  function wordsOf(s) { return String(s || '').toLowerCase().replace(/&/g, ' and ').split(/[^a-z0-9]+/).filter(function (w, i, l) { return w.length > 1 && !/^(and|the|llc|inc|of|for|co|corp)$/.test(w) && l.indexOf(w) === i; }); }
+  function alike(p, q) { var a = wordsOf(p), b = wordsOf(q), hit = a.filter(function (w) { return b.indexOf(w) > -1; }).length; return a.length && b.length ? hit / Math.max(a.length, b.length) : 0; }
+  function recall(name, guess) {   // the newest settled answer whose name is close enough; the closest name wins
+    var best = null, top = 0; A.known.forEach(function (k) { if (k.customerId && !cust(k.customerId)) return; var s = alike(name, k.name); if (s >= (guess && k.customerId === guess ? 0.5 : 0.75) && s > top) { top = s; best = k; } }); return best;
+  }
+  function apply(a, k) { a.cust = k.customerId; a.web = k.website || ((cust(k.customerId) || {}).website ? '' : a.read); a.tab = opens(a) ? 'ready' : 'none'; a.link = !!(k.link && opens(a)); a.why = 'As you set it in ' + k.issue; a.kept = true; }
   function card(x) {
     var a = { page: x.page, box: x.box, name: x.name || '', cust: cust(x.customerId) ? x.customerId : '', web: x.website || '', read: x.website || '', link: x.link, saved: x.saved, why: '' };
-    if (x.saved) { a.tab = x.off ? 'off' : x.todo ? 'check' : opens(a) ? 'ready' : 'none'; a.link = !!(a.tab !== 'off' && x.link && opens(a)); if (x.todo) a.why = 'Best guess at the customer. Is it right?'; }
+    if (x.saved) { a.tab = x.off ? 'off' : x.todo ? 'check' : opens(a) ? 'ready' : 'none'; a.link = !!(a.tab !== 'off' && x.link && opens(a)); if (x.todo) a.why = 'Best guess at the customer. Is it right?'; var r = x.todo && recall(a.name, a.cust); if (r) { a.was = JSON.stringify(state(a)); apply(a, r); return a; } }
     else {
       var m = window.IxAdFinder.match(a.name, A.customers, a.web), c = cust(m.id); a.cust = m.id;
       if (m.how === 'guess') { a.tab = 'check'; a.link = false; a.why = 'Best guess at the customer. Is it right?'; }
       if (c && c.website) a.web = '';
       if (m.how !== 'guess') { a.tab = opens(a) ? 'ready' : 'none'; a.link = !!opens(a); a.why = m.how === 'matched' ? 'Matched by name' : ''; }
+      var k = recall(a.name, m.id); if (k && !(m.how === 'matched' && k.customerId !== m.id)) apply(a, k);          // a customer of that very name comes first
     }
     a.was = JSON.stringify(state(a)); return a;
   }
@@ -60,10 +72,10 @@
   function changed(a) { return a.added || a.was !== JSON.stringify(state(a)); }
   function why(a) {
     if (a.tab === 'off') return 'Left out. It never links';
-    if (a.tab === 'check') return a.why; if (!opens(a)) return a.cust ? 'No website on file' : 'No website on the ad';
+    if (a.tab === 'check' || a.kept) return a.why; if (!opens(a)) return a.cust ? 'No website on file' : 'No website on the ad';
     return a.why && a.cust ? a.why : a.cust ? (a.web ? 'Your website for this ad' : 'The customer’s website') : a.typed ? 'Your website for this ad' : 'Not a customer. Website printed on the ad';
   }
-  function settle(a) { if (a.tab !== 'off') a.tab = opens(a) ? 'ready' : 'none'; a.link = a.tab === 'ready'; a.why = ''; }
+  function settle(a) { if (a.tab !== 'off') a.tab = opens(a) ? 'ready' : 'none'; a.link = a.tab === 'ready'; a.why = ''; a.kept = false; }
   function inTab(k) { return A.ads.filter(function (a) { return a.tab === k; }); }
   function dirty() { return A.ads.filter(changed).length; }
   function waiting() { return A.ads.some(function (a) { return !a.saved; }); }
@@ -71,7 +83,7 @@
   // ── the screen ───────────────────────────────────────────
   function open(host, o) {
     if (A && A.P) A.P.end();
-    A = { host: host, o: o, P: pager(o), ads: [], customers: [], tab: '', err: o.err || '', busy: 'load', cuts: {}, note: '' };
+    A = { host: host, o: o, P: pager(o), ads: [], customers: [], known: [], tab: '', err: o.err || '', busy: 'load', cuts: {}, note: '' };
     if (!host.dataset.qea) { host.dataset.qea = '1'; host.classList.add('qea'); host.addEventListener('click', onClick); host.addEventListener('change', onChange); }
     host.hidden = false; paint(); window.scrollTo(0, 0); return load();
   }
@@ -79,7 +91,7 @@
     var me = A; A.busy = 'load'; paint();
     return Promise.resolve(A.o.token()).then(function (t) { return fetch(A.o.api + '/editions/' + A.o.edition.id + '/ads', { credentials: 'omit', cache: 'no-store', headers: { Authorization: 'Bearer ' + t } }); })
       .then(function (r) { return r.json().catch(function () { return null; }).then(function (j) { if (!r.ok || !j || !j.ok) throw new Error((j && j.error) || 'ix-content answered HTTP ' + r.status + '.'); return j; }); })
-      .then(function (j) { if (A !== me) return; A.customers = j.customers; A.cuts = {}; A.ads = j.ads.map(card); order(); first(); }, function (e) { if (A === me) A.err = e.message; })
+      .then(function (j) { if (A !== me) return; A.customers = j.customers; A.known = j.known || []; A.cuts = {}; A.ads = j.ads.map(card); order(); first(); }, function (e) { if (A === me) A.err = e.message; })
       .then(function () { if (A === me) { A.busy = ''; paint(); } });
   }
   function order() { A.ads.sort(function (a, b) { return a.page - b.page || a.box.y - b.box.y || a.box.x - b.box.x; }); A.ads.forEach(function (a, i) { a.i = i; }); A.cuts = {}; }
@@ -124,7 +136,7 @@
     var b = ev.target.closest('[data-a]'); if (!b || b.disabled) return; var k = b.dataset.a, a = at(b);
     if (k === 'back') { if (A.busy === 'save' || A.busy === 'find') return; if (dirty()) { A.err = 'Save or cancel your changes first.'; paint(); window.scrollTo(0, 0); return; } leave(); }
     else if (k === 'view') box(a); else if (A.busy) return;
-    else if (k === 'undo') { if (a.added) A.ads.splice(a.i, 1); else { var s = JSON.parse(a.was); a.page = s[0]; a.box = s[1]; a.name = s[2]; a.cust = s[3]; a.web = s[4]; a.link = s[5]; a.tab = s[6]; a.bad = a.typed = false; if (a.tab === 'check') a.why = 'Best guess at the customer. Is it right?'; } order(); paint(); }
+    else if (k === 'undo') { if (a.added) A.ads.splice(a.i, 1); else { var s = JSON.parse(a.was); a.page = s[0]; a.box = s[1]; a.name = s[2]; a.cust = s[3]; a.web = s[4]; a.link = s[5]; a.tab = s[6]; a.bad = a.typed = a.kept = false; if (a.tab === 'check') a.why = 'Best guess at the customer. Is it right?'; } order(); paint(); }
     else if (k === 'off') { if (a.tab === 'off') { a.tab = ''; settle(a); } else { a.tab = 'off'; a.link = false; } paint(); }
     else if (k === 'add') box(null); else if (k === 'more') more(); else if (k === 'save') save();
     else if (k === 'cancel') { if (dirty()) { A.err = ''; load(); } else leave(); }
@@ -154,13 +166,15 @@
 
   // ── the page with the ad's box ───────────────────────────
   function box(a) {
-    var me = A, n = a ? a.page : 1, b = a ? Object.assign({}, a.box) : null, from = null, back = document.activeElement, d = document.createElement('div'); d.className = 'qea-ov';
+    var me = A, n = a ? a.page : A.at || 1, b = a ? Object.assign({}, a.box) : null, from = null, back = document.activeElement, d = document.createElement('div'); d.className = 'qea-ov';
     d.innerHTML = '<div class="qea-box" role="dialog" aria-modal="true" aria-labelledby="qea-ot"><header><b id="qea-ot">' + esc(a ? (a.name || 'This ad') + ', page ' + n : 'Add an ad we missed') + '</b>' +
       (a ? '' : '<button type="button" class="qpf-btn qea-q" data-s="-1">Previous</button><span class="qea-pn"></span><button type="button" class="qpf-btn qea-q" data-s="1">Next</button>') + '<button type="button" class="qpf-btn qea-q" data-s="x">Close</button></header>' +
-      '<div class="qea-pw"><div class="qea-pg"><img alt="The page" draggable="false"><i hidden></i></div></div><footer>' + (a ? '<span>Drag on the page to draw the box again.</span>' : '<label>Business <input type="text" maxlength="120" id="qea-nm"></label><span>Drag round the ad.</span>') + '<button type="button" class="qpf-btn" data-s="use">' + (a ? 'Use this box' : 'Add this ad') + '</button></footer></div>';
+      '<div class="qea-pw"><div class="qea-pg"><img alt="The page" draggable="false"><i hidden></i></div></div><footer>' + (a ? '<span>Drag on the page to draw the box again.</span>' : '<label>Business <input type="text" maxlength="120" id="qea-nm"></label><span>Green: found. Drag round any we missed.</span>') + '<button type="button" class="qpf-btn" data-s="use">' + (a ? 'Use this box' : 'Add this ad') + '</button></footer></div>';
     document.body.append(d); var pg = d.querySelector('.qea-pg'), im = pg.querySelector('img'), mk = pg.querySelector('i'), use = d.querySelector('[data-s="use"]');
     var show = function () { mk.hidden = !b; if (b) { mk.style.left = b.x * 100 + '%'; mk.style.top = b.y * 100 + '%'; mk.style.width = b.w * 100 + '%'; mk.style.height = b.h * 100 + '%'; } use.disabled = !b || b.w < 0.03 || b.h < 0.02; };
-    var turn = function () { var pn = d.querySelector('.qea-pn'), k = n; if (pn) pn.textContent = 'Page ' + n + ' of ' + me.o.edition.pages; im.removeAttribute('src'); me.P.page(n).then(function (p) { if (k === n) im.src = p.src; }, function (e) { im.alt = e.message; }); show(); };
+    var had = function () { pg.querySelectorAll('.qea-had').forEach(function (x) { x.remove(); }); if (a) return; me.at = n;
+      me.ads.filter(function (q) { return q.page === n && q.tab !== 'off'; }).forEach(function (q) { var e = document.createElement('s'); e.className = 'qea-had'; e.title = q.name; e.style.cssText = 'left:' + q.box.x * 100 + '%;top:' + q.box.y * 100 + '%;width:' + q.box.w * 100 + '%;height:' + q.box.h * 100 + '%'; pg.insertBefore(e, mk); }); };
+    var turn = function () { had(); var pn = d.querySelector('.qea-pn'), k = n; if (pn) pn.textContent = 'Page ' + n + ' of ' + me.o.edition.pages; im.removeAttribute('src'); me.P.page(n).then(function (p) { if (k === n) im.src = p.src; }, function (e) { im.alt = e.message; }); show(); };
     var pt = function (e) { var r = pg.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]; };
     var shut = function () { document.removeEventListener('keydown', keys); d.remove(); if (back && back.focus) back.focus({ preventScroll: true }); };
     var keys = function (e) { if (e.key === 'Escape') shut(); else if (e.key === 'Tab') { var f = [].slice.call(d.querySelectorAll('button:not(:disabled),input')), i = f.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === f.length - 1) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); } } };
@@ -176,5 +190,5 @@
     });
     document.addEventListener('keydown', keys); turn(); d.querySelector('button').focus();
   }
-  window.QuillEditionAds = { version: VERSION, file: 'quill-edition-ads-v1.0.0.js', find: find, open: open, busy: function () { return !!A && (A.busy === 'find' || A.busy === 'save' || dirty() > 0); } };
+  window.QuillEditionAds = { version: VERSION, file: 'quill-edition-ads-v1.0.2.js', find: find, open: open, busy: function () { return !!A && (A.busy === 'find' || A.busy === 'save' || dirty() > 0); } };
 })();
