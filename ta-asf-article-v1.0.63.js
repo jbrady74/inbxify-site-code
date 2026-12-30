@@ -1,7 +1,18 @@
-/* ta-asf-article-v1.0.61.js */
+/* ta-asf-article-v1.0.63.js */
 /* ============================================================
-   ta-asf-article-v1.0.61.js
+   ta-asf-article-v1.0.63.js
    INBXIFY TA Studio — the Article form of the ASF (create and edit)
+
+   v1.0.63 (30 Dec 2026, File Intake · Photos and Split Stories Build 1) — READ CAPTIONS FROM PRINT.
+       · Asked for by Jeff, 30 Dec (Jim Parks's caption is on the page, not in the publisher's text file). A purple button
+         in the Pictures tools reads the article's printed pages once (ix-print-captions v1.0.0) and fills the empty
+         captions, as normal changes: gold edge, cancel, "from print". Shown only when the article has its printed page.
+       · It never replaces a caption. Where print says something else, a line under the photos' heading gives both and
+         "Use the printed words". The line also says how many were filled, already match, and have none in print.
+       · An empty caption box says "No caption yet". "No caption in print" is said only after the page was read.
+     Pairs ix-print-captions v1.0.0. HARDCODING: none new here (HC-P-FIP-12 is in ix-print-captions).
+
+   v1.0.62 (30 Dec 2026, File Intake · Photos and Split Stories Build 1) — PHOTOS TRIMMED TO THE FACES (Jeff: "always"). The photo cards and the Insert photo menu (IxUc.faces, ix-uc v1.1.0).
 
    v1.0.61 (29 Dec 2026, File Intake · Photos and Split Stories Build 1) — THE ARTICLE FORMAT BAR STAYS IN VIEW.
        · Jeff, 29 Dec: "Article format must stay sticky under the new Article div". The bar pins just under the form's
@@ -877,7 +888,7 @@
       var m = /ta-asf-article-v(\d+\.\d+\.\d+)\.js/.exec(src);
       if (m) return m[1];
     } catch (e) {}
-    return '1.0.61';
+    return '1.0.63';
   })();
 
   /* ── HC · provisional hardcoding entries (doc-maintenance chat
@@ -1026,6 +1037,7 @@
       imgText: {},         // mediaId -> { caption, alt } current
       aiImages: {},        // mediaId -> true for generated images
       altAi: {},           // v1.0.39 mediaId -> 'busy' | 'done' | 'fail' (alt text written by AI this open)
+      pcap: { busy: false, err: '', done: null }, capPrint: {},   // v1.0.63 the last read of the printed page; mediaId -> the words it filled
       capAi: {},           // v1.0.56 mediaId -> true while the caption holds words from the AI studio, until a hand edit
       altOpen: {},         // v1.0.39 mediaId -> true while the card's alt box is open
       traySeeded: false,
@@ -2172,6 +2184,10 @@
     st.id = 'asf2-v1054-a6';
     st.textContent =
       '.asf2[class] .asf2-kind-kept{margin-top:8px;padding:8px 12px;border-radius:var(--ix-radius-sm,6px);background:var(--ix-gold-light) !important;color:var(--ix-text-dark);font-size:var(--ix-fs-small,13px);}' +
+      '.asf2[class] .asf2-pcap{margin:4px 0 14px;padding:10px 14px;border-radius:var(--ix-radius-sm,6px);background:var(--ix-blue-ghost) !important;}' +   // v1.0.63
+      '.asf2[class] .asf2-pcap p{margin:0 !important;font-family:var(--ix-font-body) !important;font-size:var(--ix-fs-body) !important;line-height:1.5 !important;color:var(--ix-text-dark) !important;}' +
+      '.asf2[class] .asf2-pcap.is-bad{background:var(--ix-danger-pale) !important;}.asf2[class] .asf2-pcap.is-bad p{color:var(--ix-danger-deep) !important;}' +
+      '.asf2[class] .asf2-pcap .ix-revert{font-size:inherit;}' +
       '.asf2[class] .asf2-vcheck{padding:4px 0 8px;}' +
       '.asf2[class] .asf2-vcheck p{margin:4px 0;font-size:var(--ix-fs-small,13px);}' +
       '.asf2[class] .asf2-vc-ok{color:var(--ix-ok);font-weight:600;}' +
@@ -2858,8 +2874,8 @@
     return false;   // v1.0.16: Pictures never fold away; the alt boxes always show (Jeff, 28 Nov)
   }
 
-  function imgFill(url) {
-    return url ? '<img class="asf2-imgfill" src="' + esc(thumbUrl(url)) + '" alt="" loading="lazy">' : '';
+  function imgFill(url, w, h) {   // v1.0.62: trimmed to the faces
+    return url ? '<img class="asf2-imgfill" src="' + esc(window.IxUc && IxUc.faces ? IxUc.faces(url, w, h) : thumbUrl(url)) + '" alt="" loading="lazy">' : '';
   }
 
 
@@ -2871,7 +2887,59 @@
       '<button type="button" class="ix-btn ix-ai-btn" data-asf-action="generate-main">Generate image</button>' +
       '<button type="button" class="ix-btn ix-btn--secondary" data-a2-act="upload-help" data-a2-target="tray"' + (up.busy ? ' disabled' : '') + '>' + (up.busy ? 'Uploading\u2026' : 'Upload') + '</button>' +
       (up.busy ? '<button type="button" class="ix-revert" data-asf-action="upload-cancel">cancel</button>' : '') +
-      (compareOn() ? '<button type="button" class="ix-btn ix-btn--secondary" data-a2-act="compare-grab" title="Box a photo on the printed page, then find its source or generate a similar one">Grab from print</button>' : '');   // v1.0.51
+      (compareOn() ? '<button type="button" class="ix-btn ix-btn--secondary" data-a2-act="compare-grab" title="Box a photo on the printed page, then find its source or generate a similar one">Grab from print</button>' : '') +   // v1.0.51
+      pcapBtnHTML();   // v1.0.63
+  }
+  /* v1.0.63 — the captions printed beside the photos (ix-print-captions). */
+  function pcapOn() { return !!(M && S.printSource && S.printSource.pdfUrl && window.IxPrintCaptions && trayIds().length); }
+  function pcapBtnHTML() {
+    if (!pcapOn()) return '';
+    var no = IxPrintCaptions.why(), b = M.pcap.busy;
+    return '<button type="button" class="ix-btn ix-ai-btn" data-a2-act="cap-print"' + (no || b ? ' disabled' : '') + ' title="' +
+      esc(no ? 'Not available: ' + no : 'Reads this article\u2019s printed page and fills the empty captions. Captions already here are not replaced.') + '">' +
+      (b ? 'Reading the page\u2026' : M.pcap.err ? 'Try the page again' : 'Read captions from print') + '</button>';
+  }
+  function pcapRead() {
+    if (!pcapOn() || M.pcap.busy) return;
+    var mine = M, idx = mediaIndex();
+    var photos = trayIds().map(function (id) { return { id: id, url: (idx[id] || {}).url || '' }; });
+    M.pcap = { busy: true, err: '', done: null }; B.render();
+    IxPrintCaptions.read({ source: S.printSource, alsoPages: S.draft && S.draft.pages, title: A().name || S.printSource.printTitle || '', photos: photos }).then(function (r) {
+      if (M !== mine) return;
+      var d = { filled: [], same: 0, diff: [], none: 0 }, tray = trayIds();
+      photos.forEach(function (p) {
+        if (tray.indexOf(p.id) < 0 || !M.imgText[p.id]) return;
+        var w = r.captions[p.id], now = String(M.imgText[p.id].caption || '').trim();
+        if (!w) { d.none++; if (!now) d['no_' + p.id] = true; }
+        else if (!now) { pcapPut(p.id, w); d.filled.push(p.id); }
+        else if (IxPrintCaptions.same(now, w)) d.same++;
+        else d.diff.push({ id: p.id, w: w });
+      });
+      M.pcap = { busy: false, err: '', done: d }; B.render();
+    }).catch(function (e) {
+      if (M !== mine) return;
+      M.pcap = { busy: false, err: (e && e.message) || String(e), done: null }; B.render();
+    });
+  }
+  function pcapPut(id, w) { M.capPrint[id] = w; delete M.capAi[id]; setImgText(id + ':caption', w); }
+  function pcapUse(id) {
+    var d = M.pcap.done, x = d && d.diff.filter(function (y) { return y.id === id; })[0]; if (!x) return;
+    pcapPut(id, x.w); d.diff = d.diff.filter(function (y) { return y.id !== id; }); d.filled.push(id); B.render();
+  }
+  function pcapNoteHTML() {
+    var p = M.pcap; if (!p || p.busy) return '';
+    if (p.err) return '<div class="asf2-pcap is-bad" role="alert"><p>The printed page was not read: ' + esc(p.err) + '. Nothing changed.</p></div>';
+    var d = p.done; if (!d) return '';
+    var tray = trayIds(), no = function (id) { return tray.indexOf(id) + 1; }, bits = [];
+    var fl = d.filled.filter(function (id) { return no(id) > 0; });
+    bits.push(fl.length ? 'filled ' + fl.length + ' caption' + (fl.length === 1 ? '' : 's') + ' (photo ' + fl.map(no).sort(function (a, b) { return a - b; }).join(', ') + ')' : 'nothing to fill');
+    if (d.same) bits.push(d.same + ' already match' + (d.same === 1 ? 'es' : ''));
+    if (d.none) bits.push(d.none + ' with no caption found in print');
+    return '<div class="asf2-pcap" role="status"><p>From the printed page: ' + bits.join(' \u00b7 ') + '.' + (fl.length ? ' Check the new words, then Save.' : '') + '</p>' +
+      d.diff.filter(function (x) { return no(x.id) > 0; }).map(function (x) {
+        return '<p>Photo ' + no(x.id) + ' says \u201c' + esc((M.imgText[x.id] || {}).caption) + '\u201d here and \u201c' + esc(x.w) + '\u201d in print. ' +
+          '<button type="button" class="ix-revert" data-a2-act="cap-print-use" data-v="' + esc(x.id) + '">Use the printed words</button></p>';
+      }).join('') + '</div>';
   }
   function renderLeadAndTray() {
     var tools = q('[data-a2-pictools]');
@@ -2987,7 +3055,7 @@
       (pc.unused ? ' · <span class="bad">' + pc.unused + ' unused</span>' : '') +
       (miss.length ? ' · ' + miss.length + ' can’t be shown' : '') + '</span>' +
       ((!isPhotoEssay() && !mainId && ids.length) ? '<span class="asf2-tray-ask">Choose a Main photo: press Make Main on its card.</span>' : '') +
-      '</div>' + artPhotosNoteHTML() +
+      '</div>' + artPhotosNoteHTML() + pcapNoteHTML() +
       '<div class="asf2-tlist">';
     ids.forEach(function (id, i) {
       var rec = idx[id], tx = M.imgText[id];
@@ -3020,15 +3088,15 @@
           '<span class="asf2-tname">' + esc(photoName(id)) + (M.aiImages[id] ? ' ' + AI_BADGE : '') + '</span>' +
           (roleCh ? '<button type="button" class="ix-revert" data-a2-act="roles-cancel">cancel</button>' : '') +
           (cropCh ? '<button type="button" class="ix-revert" data-a2-revcrop="' + esc(id) + '">cancel crops</button>' : '') + '</div>' +
-        '<button type="button" class="asf2-tthumb" data-a2-view="' + esc(id) + '" title="' + esc((rec.fn ? rec.fn + ' · ' : '') + 'Open full size') + '" aria-label="Open ' + esc(photoName(id, true)) + ' full size">' + imgFill(rec.url) + '</button>' +
+        '<button type="button" class="asf2-tthumb" data-a2-view="' + esc(id) + '" title="' + esc((rec.fn ? rec.fn + ' · ' : '') + 'Open full size') + '" aria-label="Open ' + esc(photoName(id, true)) + ' full size">' + imgFill(rec.url, 480, 300) + '</button>' +
         '<div class="asf2-pills">' + mainPill + ogPill + '</div>' +
         '<div class="asf2-tstat">' + stat + '</div>' +
         '<div class="ix-field"><div class="ix-field-label asf2-caplabel"><span>Caption</span>' +
-          (rec.captionFromPrint && !capCh ? '<span class="asf2-tcap-src">from print</span>' : '') +
+          ((rec.captionFromPrint && !capCh) || (M.capPrint[id] && M.capPrint[id] === tx.caption) ? '<span class="asf2-tcap-src">from print</span>' : '') +
           capMarkHTML(id, capCh) +
           '<button type="button" class="ix-revert" data-a2-revimg="' + esc(id) + ':caption"' + (capCh ? '' : ' hidden') + '>cancel</button>' +
           capBtnHTML(id, tx) + '</div>' +   // v1.0.56 the caption ✦
-          '<textarea rows="1" class="ix-picker-input asf2-grow asf2-line asf2-capbox' + (capCh ? ' ix-picker-input--changed' : '') + '" data-a2-img-f="' + esc(id) + ':caption" placeholder="No caption in print" aria-label="Caption">' + esc(tx.caption) + '</textarea></div>' +   // v1.0.41 grows, never cut off
+          '<textarea rows="1" class="ix-picker-input asf2-grow asf2-line asf2-capbox' + (capCh ? ' ix-picker-input--changed' : '') + '" data-a2-img-f="' + esc(id) + ':caption" placeholder="' + (M.pcap.done && M.pcap.done['no_' + id] ? 'No caption in print' : 'No caption yet') + '" aria-label="Caption">' + esc(tx.caption) + '</textarea></div>' +   // v1.0.41 grows, never cut off
         altLineHTML(id, tx, altCh) +   // v1.0.39 alt text hidden, quietly viewable
         match + photoActsHTML(id, comp, ids) + '</div>';
     });
@@ -3228,7 +3296,7 @@
     pop.innerHTML = '<div class="asf2-pop-head">This article\u2019s images<span>goes where the cursor is</span></div>' +
       (ids.length ? '<div class="asf2-pop-grid">' + ids.map(function (id) {
         var rec = idx[id], j = inl.indexOf(id);
-        return '<button type="button" class="asf2-pop-item" data-a2-insert="' + esc(id) + '"><div>' + imgFill(rec.url) + '</div><span>' +
+        return '<button type="button" class="asf2-pop-item" data-a2-insert="' + esc(id) + '"><div>' + imgFill(rec.url, 280, 124) + '</div><span>' +
           (j > -1 ? 'in body ' + (j + 1) + ' \u00B7 ' : '') + esc(rec.fn || id) + '</span></button>';
       }).join('') + '</div>' : '') +
       '<div class="asf2-pop-foot"><span class="ix-chip-group">' + sizeChips() + '</span></div>' +
@@ -3634,11 +3702,13 @@
   function revertImgText(key) {
     var p = key.split(':'), id = p[0], f = p[1];
     if (!M.imgText[id] || !M.imgBase[id]) return;
+    var wasPrint = f === 'caption' && !!M.capPrint[id]; if (wasPrint) delete M.capPrint[id];   // v1.0.63
     if (f === 'caption' && M.capAi[id]) { delete M.capAi[id]; B.render(); }   // v1.0.56
     M.imgText[id][f] = M.imgBase[id][f];
     var el = q('[data-a2-img-f="' + key + '"]');
     if (el) el.value = M.imgText[id][f];
     setImgText(key, M.imgText[id][f]);
+    if (wasPrint) B.render();
   }
 
   function toggleTick(id) {
@@ -4056,6 +4126,8 @@
       if (act === 'jump') { jumpTo(el.getAttribute('data-v')); return true; }               // v1.0.35 what's left, on the rail
       if (act === 'tick') { toggleTick(el.getAttribute('data-v')); return true; }            // v1.0.35
       if (act === 'studio') { openStudio(el.getAttribute('data-v')); return true; }          // v1.0.35 the AI studio
+      if (act === 'cap-print') { pcapRead(); return true; }                                  // v1.0.63
+      if (act === 'cap-print-use') { pcapUse(el.getAttribute('data-v')); return true; }      // v1.0.63
       if (act === 'cap-studio') { openCapStudio(el.getAttribute('data-v')); return true; }  // v1.0.56 the caption studio
       if (act === 'ai-unlock') { aiSetLock(el.getAttribute('data-v'), false); return true; }
       if (act === 'ai-lock') { aiSetLock(el.getAttribute('data-v'), true); return true; }
