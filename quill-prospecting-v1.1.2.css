@@ -1,4 +1,4 @@
-/* quill-prospecting-v1.1.1.css
+/* quill-prospecting-v1.1.2.css
    v1.0.72 (24 Dec 2026): Content tab: rows open the review, the band that takes the issues' PDFs; the count fields and the
      chevron are gone (js v1.0.72).
    v1.0.71 (24 Dec 2026; v1.0.70 was never merged): Content tab: the Review column, the row chevron, the no-confirmed line, the replace question (js v1.0.71).
@@ -1016,3 +1016,4 @@
 #quill-home-mount .qpr .qpr-pghd .qpr-pfacts{margin:4px 0 16px}
 .qpr .qsh-panel>.qsh-h+.qpr-schd,.qpr .qsh-panel .qpr-schd{margin-top:0}
 #quill-home-mount .qpr #qpr-view>.qpf-tool{margin-top:16px}
+#quill-home-mount .qpr .qpr-plist .ix-table th button{color:var(--ix-text-light)!important}

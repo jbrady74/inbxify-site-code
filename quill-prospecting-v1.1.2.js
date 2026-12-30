@@ -1,5 +1,5 @@
-// quill-prospecting-v1.1.1.js
-// v1.1.1 (30 Dec 2026): version line only, to go with quill-prospecting-v1.1.1.css (typed sizes and a colour moved to tokens). No behaviour change.
+// quill-prospecting-v1.1.2.js
+// v1.1.1 and v1.1.2 (30 Dec 2026): version lines only, to go with quill-prospecting-v1.1.2.css (typed values to tokens; darker sortable headings). No behaviour change.
 // v1.1.0 (30 Dec 2026, Quill Reorganization S1): ONE PAGE A PUBLISHER. Jeff (30 Dec, on the mockup "Proposed Quill"): "I like the new proposed
 //   quill. You should build that."
 //   · THE LIST holds every publisher: the ones here, and any PUBLISHERS record with no page yet (Add page makes one). Status is worked out,
@@ -706,7 +706,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.1.1.js', VERSION = '1.1.1';
+  var FILE = 'quill-prospecting-v1.1.2.js', VERSION = '1.1.2';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -898,7 +898,7 @@
         { name: 'ix-prospect POST /vl/lists …/rows …/done', note: 'upload: the list, its rows 2,000 at a time, then the totals' },
         { name: 'ix-members /whoami', note: 'ix-prospect checks the login is staff' } ],
       heading: 'Pathways',
-      companions: 'quill-prospecting-v1.1.1.css · quill-shelf v1.0.0 (layout) · quill-launch v1.0.0 (css v1.0.1) · quill-onboarding v1.1.0 · quill-issue-review v1.1.7 · quill-print-revenue v1.0.21 · quill-sales v1.0.2 · quill-decks v1.2.2 · ix-prospect v1.0.30 · ix-print-parse v1.2.6 · quill-home v2.1.0 · quill-performance-v1.2.8.css (tabs, table) · ix-save-rail v1.0.3 · ps-shell-v1.0.3.css · ix-info v1.0.2'
+      companions: 'quill-prospecting-v1.1.2.css · quill-shelf v1.0.0 (layout) · quill-launch v1.0.0 (css v1.0.1) · quill-onboarding v1.1.0 · quill-issue-review v1.1.7 · quill-print-revenue v1.0.21 · quill-sales v1.0.2 · quill-decks v1.2.2 · ix-prospect v1.0.30 · ix-print-parse v1.2.6 · quill-home v2.1.0 · quill-performance-v1.2.8.css (tabs, table) · ix-save-rail v1.0.3 · ps-shell-v1.0.3.css · ix-info v1.0.2'
     });
   }
 
