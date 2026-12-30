@@ -6,7 +6,7 @@
     "ix-shell-v1_0_34.css",
     "ix-site-ads-v1_0_8.css",
     "ix-front-v1.0.8.css",
-    "ix-search-v1.0.0.css"
+    "ix-search-v1.0.1.css"
   ],
   "body": [
     "ix-title-design-v1.0.1.js",
@@ -14,6 +14,6 @@
     "ix-site-ads-v1_0_21.js",
     "ix-perf-site-v1.0.3.js",
     "ix-front-v1.0.7.js",
-    "ix-search-v1.0.1.js"
+    "ix-search-v1.0.2.js"
   ]
 }
