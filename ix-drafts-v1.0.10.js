@@ -1,6 +1,11 @@
-/* ix-drafts-v1.0.9.js
+/* ix-drafts-v1.0.10.js
    ════════════════════════════════════════════════════════════════
    INBXIFY T-A — THE DRAFTS TAB (ASF Rethink C2, 3 Dec 2026)
+
+   v1.0.10 (30 Dec 2026) — THE TILE REALLY STAYS (Jeff, Test 6: ticked "Run without a photo" and the entire tile went away).
+     · Every save tells the page, and the tab reads itself again half a second later. That read cleared the held place,
+       so the tile dropped down among the Ready ones. The place is now held through reads, for every photo action on a
+       card, until a filter is changed or the page is loaded again.
 
    v1.0.9 (30 Dec 2026) — The note after Match photos again is one short line, so it no longer covers the red photo line. v1.0.8 was never live.
 
@@ -11,7 +16,7 @@
      · "Run without a photo" is a checkbox on every article card with no photos, on and off, from the start (it was a
        button shown only after Match photos again found nothing). Ticked, photos can still be added: Match photos again
        and the form both take one, and that unticks it.
-     · A card stays where it is, and in view, when the box changes its status. The next read of the tab sorts it.
+     · A card stays where it is, and in view, when the box changes its status. (v1.0.10 holds it.)
      · Match photos again that finds nothing says so in the card's note; the three photo places stay.
 
    v1.0.7 (30 Dec 2026, File Intake · Photos and Split Stories Build 1) — PHOTOS TRIMMED TO THE FACES (Jeff: "always"). The photos on a card (IxUc.faces, ix-uc v1.1.0).
@@ -105,8 +110,8 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  if (window.IxDrafts && window.IxDrafts.version >= '1.0.9') return;
-  var VERSION = '1.0.9';
+  if (window.IxDrafts) return;   // v1.0.10: '1.0.10' sorts before '1.0.9' as text
+  var VERSION = '1.0.10';
   var FILE = 'ix-drafts-v' + VERSION + '.js';
   var TAG = '[ix-drafts v' + VERSION + ']';
 
@@ -233,7 +238,6 @@
     if (!L.at) draw();   /* v1.0.1: only the first read says "Reading the drafts…" */
     return api('/drafts?taId=' + encodeURIComponent(taId()) + '&kind=' + kind + '&full=1').then(function (j) {
       L.rows = j.rows || []; L.loading = false; L.at = Date.now();
-      L.rows.forEach(function (d) { if (D.ui[d.id]) delete D.ui[d.id].sortAs; });   // v1.0.8
       var live = {}; L.rows.forEach(function (d) { live[d.id] = 1; });
       Object.keys(D.ui).forEach(function (id) { if (!live[id] && !(D.ui[id] && D.ui[id].keep)) delete D.ui[id]; });
       draw();
@@ -436,6 +440,7 @@
   /* One button's work on one card: busy while it runs, the outcome in the card, nothing written when it fails. */
   function photoWork(d, what, fn) {
     var u = U(d.id); if (u.busy) return;
+    if (!u.sortAs) u.sortAs = d.status;   // v1.0.10 the card keeps its place
     u.busy = what; u.note = ''; draw();
     return fn().then(function (note) {
       u.busy = false; u.note = (note && note.text) || ''; u.tone = (note && note.tone) || 'info';
@@ -507,7 +512,6 @@
     });
   }
   function without(d, on) {
-    var u0 = U(d.id); if (!u0.busy && !u0.sortAs) u0.sortAs = d.status;   // v1.0.8 the card stays put until the next read
     return photoWork(d, 'without', function () {
       return freshDraft(d.id).then(function (now) {
         var data = copy(now.data), needs = now.needs || [];
@@ -786,15 +790,16 @@
       return;
     }
     if ((a = t.closest('[data-ixd-go]'))) { var d3 = byId(a.getAttribute('data-ixd-go')); if (d3 && !a.disabled) finish(d3, a.getAttribute('data-ixd-to') || ''); return; }
-    if ((a = t.closest('[data-ixd-clear]'))) { F(D.kind)[a.getAttribute('data-ixd-clear')] = ''; draw(); return; }
+    if ((a = t.closest('[data-ixd-clear]'))) { letGo(); F(D.kind)[a.getAttribute('data-ixd-clear')] = ''; draw(); return; }
     if ((a = t.closest('[data-ixd-retry]'))) { refresh(); return; }
     if ((a = t.closest('[data-ixd-type]'))) { var ty = a.getAttribute('data-ixd-type'); openDrafts({ type: ty, issue: F(D.kind).issue }); return; }
   }
+  function letGo() { Object.keys(D.ui).forEach(function (id) { delete D.ui[id].sortAs; }); }   // v1.0.10 a new filter sorts afresh
   function onChange(e) {
     var t = e.target;
     if (!t || !t.getAttribute || !D.host || !D.host.contains(t)) return;
     var k = t.getAttribute('data-ixd-f'); if (!k) return;
-    F(D.kind)[k] = t.value; draw();
+    letGo(); F(D.kind)[k] = t.value; draw();
   }
 
   /* -- public -------------------------------------------------- */
