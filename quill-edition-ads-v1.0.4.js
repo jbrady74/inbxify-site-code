@@ -1,7 +1,8 @@
-// quill-edition-ads-v1.0.3.js
+// quill-edition-ads-v1.0.4.js
 // ============================================================
 // INBXIFY — Quill · Onboarding · Past issues · the ads of one print issue
 //
+// v1.0.4 (30 Dec 2026, Jeff) Add this ad keeps the pages open: the ad turns green and the next one can be drawn. Close when done.
 // v1.0.3 (30 Dec 2026, Jeff: "almost obnoxious") the outline is neon, glows, and carries the business name.
 // v1.0.2 (30 Dec 2026, Jeff) Add an ad we missed outlines in green every ad that has a card, so a miss shows at a glance, and opens
 //   again on the page it was left on.
@@ -23,7 +24,7 @@
 
 (function () {
   'use strict';
-  var VERSION = '1.0.3', A = null;
+  var VERSION = '1.0.4', A = null;
   var TABS = [['check', 'Check these'], ['ready', 'Ready to link'], ['none', 'No website'], ['off', 'Not ads']];
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function nn(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
@@ -170,26 +171,28 @@
     var me = A, n = a ? a.page : A.at || 1, b = a ? Object.assign({}, a.box) : null, from = null, back = document.activeElement, d = document.createElement('div'); d.className = 'qea-ov';
     d.innerHTML = '<div class="qea-box" role="dialog" aria-modal="true" aria-labelledby="qea-ot"><header><b id="qea-ot">' + esc(a ? (a.name || 'This ad') + ', page ' + n : 'Add an ad we missed') + '</b>' +
       (a ? '' : '<button type="button" class="qpf-btn qea-q" data-s="-1">Previous</button><span class="qea-pn"></span><button type="button" class="qpf-btn qea-q" data-s="1">Next</button>') + '<button type="button" class="qpf-btn qea-q" data-s="x">Close</button></header>' +
-      '<div class="qea-pw"><div class="qea-pg"><img alt="The page" draggable="false"><i hidden></i></div></div><footer>' + (a ? '<span>Drag on the page to draw the box again.</span>' : '<label>Business <input type="text" maxlength="120" id="qea-nm"></label><span>Green: found. Drag round any we missed.</span>') + '<button type="button" class="qpf-btn" data-s="use">' + (a ? 'Use this box' : 'Add this ad') + '</button></footer></div>';
+      '<div class="qea-pw"><div class="qea-pg"><img alt="The page" draggable="false"><i hidden></i></div></div><footer>' + (a ? '<span>Drag on the page to draw the box again.</span>' : '<label>Business <input type="text" maxlength="120" id="qea-nm"></label><span id="qea-say" role="status">Green: found. Drag round any we missed.</span>') + '<button type="button" class="qpf-btn" data-s="use">' + (a ? 'Use this box' : 'Add this ad') + '</button></footer></div>';
     document.body.append(d); var pg = d.querySelector('.qea-pg'), im = pg.querySelector('img'), mk = pg.querySelector('i'), use = d.querySelector('[data-s="use"]');
     var show = function () { mk.hidden = !b; if (b) { mk.style.left = b.x * 100 + '%'; mk.style.top = b.y * 100 + '%'; mk.style.width = b.w * 100 + '%'; mk.style.height = b.h * 100 + '%'; } use.disabled = !b || b.w < 0.03 || b.h < 0.02; };
     var had = function () { pg.querySelectorAll('.qea-had').forEach(function (x) { x.remove(); }); if (a) return; me.at = n;
       me.ads.filter(function (q) { return q.page === n && q.tab !== 'off'; }).forEach(function (q) { var e = document.createElement('s'); e.className = 'qea-had'; e.innerHTML = '<b>\u2713 ' + esc(q.name || 'Found') + '</b>'; e.style.cssText = 'left:' + q.box.x * 100 + '%;top:' + q.box.y * 100 + '%;width:' + q.box.w * 100 + '%;height:' + q.box.h * 100 + '%'; pg.insertBefore(e, mk); }); };
+    var tell = function (t) { var s = d.querySelector('#qea-say'); if (s) s.textContent = t; };
     var turn = function () { had(); var pn = d.querySelector('.qea-pn'), k = n; if (pn) pn.textContent = 'Page ' + n + ' of ' + me.o.edition.pages; im.removeAttribute('src'); me.P.page(n).then(function (p) { if (k === n) im.src = p.src; }, function (e) { im.alt = e.message; }); show(); };
     var pt = function (e) { var r = pg.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]; };
     var shut = function () { document.removeEventListener('keydown', keys); d.remove(); if (back && back.focus) back.focus({ preventScroll: true }); };
-    var keys = function (e) { if (e.key === 'Escape') shut(); else if (e.key === 'Tab') { var f = [].slice.call(d.querySelectorAll('button:not(:disabled),input')), i = f.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === f.length - 1) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); } } };
+    var keys = function (e) { if (e.key === 'Escape') shut(); else if (e.key === 'Enter' && e.target.id === 'qea-nm') { e.preventDefault(); use.click(); } else if (e.key === 'Tab') { var f = [].slice.call(d.querySelectorAll('button:not(:disabled),input')), i = f.indexOf(document.activeElement); if (e.shiftKey ? i <= 0 : i === f.length - 1) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); } } };
     pg.addEventListener('pointerdown', function (e) { e.preventDefault(); from = pt(e); pg.setPointerCapture(e.pointerId); });
     pg.addEventListener('pointermove', function (e) { if (!from) return; var p = pt(e); b = { x: Math.min(from[0], p[0]), y: Math.min(from[1], p[1]), w: Math.abs(p[0] - from[0]), h: Math.abs(p[1] - from[1]) }; show(); });
-    pg.addEventListener('pointerup', function () { from = null; if (b && (b.w < 0.03 || b.h < 0.02)) { b = a ? Object.assign({}, a.box) : null; show(); } });
+    pg.addEventListener('pointerup', function () { from = null; if (b && (b.w < 0.03 || b.h < 0.02)) { b = a ? Object.assign({}, a.box) : null; show(); } else if (b && !a) d.querySelector('#qea-nm').focus({ preventScroll: true }); });
     d.addEventListener('click', function (e) {
       if (e.target === d) { shut(); return; } var s = e.target.closest('[data-s]'); if (!s || s.disabled) return; s = s.dataset.s;
       if (s === 'x') shut(); else if (s === 'use') { if (A !== me || A.busy) { shut(); return; }
-        if (a) a.box = b; else { var nm = d.querySelector('#qea-nm').value.trim(); if (!nm) { d.querySelector('#qea-nm').focus(); return; } var c = card({ page: n, box: b, name: nm, saved: false }); c.added = true; A.ads.push(c); A.tab = c.tab; }
+        if (a) a.box = b; else { var nm = d.querySelector('#qea-nm').value.trim(); if (!nm) { tell('Type the business name first.'); d.querySelector('#qea-nm').focus(); return; } var c = card({ page: n, box: b, name: nm, saved: false }); c.added = true; A.ads.push(c); A.tab = c.tab;
+          order(); paint(); b = null; d.querySelector('#qea-nm').value = ''; had(); show(); tell('Added. Draw the next, or close and save.'); return; }   // v1.0.4: stays open
         order(); paint(); shut(); }
       else { n = Math.min(me.o.edition.pages, Math.max(1, n + Number(s))); b = null; turn(); }
     });
     document.addEventListener('keydown', keys); turn(); d.querySelector('button').focus();
   }
-  window.QuillEditionAds = { version: VERSION, file: 'quill-edition-ads-v1.0.3.js', find: find, open: open, busy: function () { return !!A && (A.busy === 'find' || A.busy === 'save' || dirty() > 0); } };
+  window.QuillEditionAds = { version: VERSION, file: 'quill-edition-ads-v1.0.4.js', find: find, open: open, busy: function () { return !!A && (A.busy === 'find' || A.busy === 'save' || dirty() > 0); } };
 })();
