@@ -1,0 +1,23 @@
+/* ta-print-lead-v1.0.0.css
+   v1.0.0 (30 Dec 2026, Print Front Page S1) the lead story line on a print issue's row, and its pop-up.
+   Shell and buttons: ix-modals, ix-buttons. Colours and type: ix-tokens only. NEEDS ta-print-lead v1.0.0. */
+.tpi-root .tpl-line { display: flex; align-items: baseline; gap: 8px; color: var(--ix-text-dark) !important; font-weight: 600; }
+.tpi-root .tpl-line .tpl-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tpi-root .tpl-line button.tpl-go { flex: none; border: 0 !important; background: transparent !important; padding: 0 !important; margin: 0 !important;
+  font: inherit; color: var(--ix-text-dark) !important; text-decoration: underline !important; text-underline-offset: 2px; cursor: pointer; }
+.tpl-ov .ix-modal { max-height: calc(100vh - 48px) !important; }
+.tpl-ov .tpl-say { margin: 0 0 var(--ix-sp-12) !important; font-family: var(--ix-font-body); font-size: var(--ix-fs-body); line-height: var(--ix-lh-body); color: var(--ix-text-mid); }
+.tpl-ov .tpl-list { display: flex; flex-direction: column; gap: var(--ix-sp-8); }
+.tpl-ov .tpl-row { display: flex; align-items: center; gap: var(--ix-sp-12); min-height: 74px; box-sizing: border-box; margin: 0; padding: var(--ix-sp-8) var(--ix-sp-12);
+  border: 1px solid var(--ix-border); border-radius: var(--ix-radius-sm); background: var(--ix-surface); cursor: pointer; }
+.tpl-ov .tpl-row:hover { background: var(--ix-cream-warm); }
+.tpl-ov .tpl-row.is-on { border-color: var(--ix-text-dark); }
+.tpl-ov .tpl-row.is-changed { border-color: var(--ix-changed-border); box-shadow: 0 0 0 1px var(--ix-changed-border), 0 0 0 4px var(--ix-changed-shadow); }
+.tpl-ov .tpl-row input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--ix-gold); cursor: pointer; }
+.tpl-ov .tpl-pic { flex: none; width: 86px; height: 56px; border-radius: var(--ix-radius-sharp); background: var(--ix-cream-deep); overflow: hidden;
+  display: flex; align-items: center; justify-content: center; font-family: var(--ix-font-body); font-size: var(--ix-fs-label); color: var(--ix-text-light); }
+.tpl-ov .tpl-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tpl-ov .tpl-mid { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.tpl-ov .tpl-t { font-family: var(--ix-font-body); font-size: var(--ix-fs-row); font-weight: 600; line-height: 1.3; color: var(--ix-text-dark); }
+.tpl-ov .tpl-m { font-family: var(--ix-font-body); font-size: var(--ix-fs-small); line-height: 1.3; color: var(--ix-text-light); }
+.tpl-ov .tpl-err { font-family: var(--ix-font-body); font-size: var(--ix-fs-body); line-height: 1.35; color: var(--ix-danger); }

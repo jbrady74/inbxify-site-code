@@ -1,4 +1,4 @@
-/* ta-print-issues-v3.12.1.js
+/* ta-print-issues-v3.13.0.js
    ════════════════════════════════════════════════════════════════
    INBXIFY T-A — PRINT ISSUES (the list; was "Print Issue Allocator")
    Companions: ta-print-issues-v3.2.0.css (unchanged)
@@ -6,6 +6,10 @@
                                            drafts strip; unchanged)
                ta-print-review-v1.5.4.js  (Print Issue · Intake Review)
                ta-cadence-board-v0.7.36.js (Print Issue · Allocator)
+
+   ── v3.13.0 (30 Dec 2026, Print Front Page S1) — THE FRONT PAGE'S LEAD, ON THE ISSUE'S ROW ──
+   For a title with no newsletter, an issue's row says which story leads the front page, with Change (ta-print-lead
+   v1.0.0 owns the line and the pop-up). Any other title, or a page without that file: the row is as before.
 
    ── v3.12.1 (30 Dec 2026, Jeff) — the issue date may be left blank: it is then the 1st of the issue's month
    (ix-content v1.7.13 fills it in). Only the hint under the field changes.
@@ -389,7 +393,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '3.12.1';
+  var VERSION = '3.13.0';
 
   /* v3.2.3 — the surface name, once. Read by headHtml() for both
      the canonical header and its fallback, and by the breadcrumb
@@ -804,6 +808,7 @@
           (I.parsed ? ' \u00b7 parsed ' + esc(fmtDate(I.parsed)) : '') +
         '</span>' +
         draftLineHtml(I) +   /* v3.10.5 */
+        (window.TaPrintLead ? window.TaPrintLead.lineHtml(I.named ? I.name : (label || I.source)) : '') +   /* v3.13.0 */
         (d ? '<span class="tpi-meta" style="color:var(--ix-gold-ink, #8A6E2E) !important">Send stopped \u00b7 ' +
                'Intake Review not finished \u00b7 ' + (d.checked || 0) + ' of ' + (d.pages || '?') + ' pages checked' +
                (d.savedAt ? ' \u00b7 saved ' + esc(fmtWhen(d.savedAt)) : '') + '</span>' : '') +
@@ -2562,12 +2567,14 @@
     p.addEventListener('click', function (e) {
       var t = e.target.closest &&
               e.target.closest('[data-tpi-discard],[data-tpi-discard-yes],[data-tpi-discard-no],' +
-                               '[data-tpi-drafts],' +   /* v3.10.6 */
+                               '[data-tpi-drafts],[data-tpl-open],' +   /* v3.10.6, v3.13.0 */
                                '[data-tpi-open],[data-tpi-back],[data-tpi-yr],[data-tpi-show],[data-tpi-up],[data-tpi-resume],[data-tpi-addissue],[data-tpi-tick],[data-tpi-rm],[data-tpi-rm-cancel]');
       if (!t) return;
       e.preventDefault();
       /* v3.10.6 — the drafting line opens the Drafts tab */
       if (t.hasAttribute('data-tpi-drafts')) { e.stopPropagation(); if (window.IxDrafts && window.IxDrafts.openDrafts) window.IxDrafts.openDrafts({ issue: t.getAttribute('data-tpi-drafts') }); return; }
+      /* v3.13.0 — the front page's lead story */
+      if (t.hasAttribute('data-tpl-open')) { e.stopPropagation(); window.TaPrintLead.open(t.getAttribute('data-tpl-open')); return; }
       /* v3.9.0 — discard asks first */
       if (t.hasAttribute('data-tpi-discard'))     { S.discard = t.getAttribute('data-tpi-discard'); render(); return; }
       if (t.hasAttribute('data-tpi-discard-no'))  { S.discard = null; render(); return; }
@@ -2617,6 +2624,7 @@
     listen();
     render();
     fetchDrafts();   /* v3.6.0 — async; re-renders when the list lands */
+    if (window.TaPrintLead) window.TaPrintLead.load().catch(function () {});   /* v3.13.0 */
     console.log(TAG, 'mounted \u00b7 ' + S.plan.length + ' planned issue(s) across ' +
                 planYears().length + ' year(s) \u00b7 ' +
                 S.parsed.length + ' parsed from ' +
@@ -2636,6 +2644,8 @@
     X.on('slate:listening?', function () {});
     /* v3.10.5 — the drafting job moved on: redraw the list (not while an issue is open). */
     X.on('draft-job:changed', function () { if (!S.picked && !Object.keys(S.tick).length) render(); });
+    /* v3.13.0 — the lead stories were read, or one was changed */
+    X.on('print-lead:changed', function () { if (!S.picked) render(); });
     X.on('slate:written', function () {
       S.parsed = harvest();
       if (S.picked) showBoard(); else render();
