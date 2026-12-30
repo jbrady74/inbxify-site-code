@@ -1,5 +1,8 @@
-// ix-content-v1.7.15.js
+// ix-content-v1.7.16.js
 //
+// v1.7.16 (30 Dec 2026, Past Flipbooks S1, Jeff: checking the pages "needs to be mandatory") — NO AD LINKS ARE SAVED FOR AN ISSUE UNTIL A
+//   PERSON SAYS EVERY PAGE WAS LOOKED AT. NEEDS schema v1.18.0 FIRST (print_edition_checks). POST /editions/<id>/ads/save wants
+//   checked:true once per issue; GET /editions and GET /editions/<id>/ads say checked.
 // v1.7.15 (30 Dec 2026, Past Flipbooks S1, Jeff: "it doesn't remember going from one month to the next") GET /editions/<id>/ads also
 //   sends known: what was settled about an advertiser in the publisher's other issues, newest first. No schema change.
 // v1.7.14 (30 Dec 2026, Past Flipbooks S1, "Find the ads", approved by Jeff) — THE ADS OF ANY PRINT ISSUE, FOUND, CHECKED AND LINKED.
@@ -586,7 +589,7 @@
 //   (HOME_TABLES, code: a table name is how code reaches D1); HC-P-CH3-2 batch size cap 50 ops (BATCH_MAX);
 //   HC-P-CH3-3 burst 429 wait cap 20 s (DEFAULTS.burst). Field slugs and create defaults live in KV, not code.
 
-const VERSION = '1.7.15';
+const VERSION = '1.7.16';
 const WF = 'https://api.webflow.com/v2';                         // HC-P-CH1-8
 const PAGE = 100;                                                // HC-P-CH1-8 · Webflow lists at most 100 a request
 const KV_KEYS = {                                                // HC-P-CH1-7
@@ -615,6 +618,7 @@ const SCHEMA_TABLES = ['copy_items', 'copy_title_links', 'nl_blocks', 'allocatio
   'ai_standing', 'ai_marks',
   'print_editions', 'print_edition_titles', 'print_edition_publishers',   // schema v1.15.0
   'print_edition_ads',                                                    // schema v1.16.0
+  'print_edition_checks',                                                 // schema v1.18.0
   'print_ads', 'print_ad_checks'];                                                                    // schema v1.6.0 (ix-content v1.5.0)                                                                         // schema v1.5.0 (ix-content v1.4.0)
 const SCHEMA_COLUMNS = { allocations: ['is_draft', 'is_archived', 'wf_updated', 'wf_id'], nl_blocks: ['is_draft', 'is_archived', 'wf_updated', 'wf_id'],
   copy_items: ['live_off_at'] };   // schema v1.1.0, v1.2.0; copy_items v1.3.0 (HC-P-CH14-5); wf_id v1.4.0
@@ -4296,11 +4300,14 @@ async function peKnown(db, r) {   // v1.7.15: settled ads only, never a guess st
   return a.map(x => ({ name: x.read_name || '', customerId: x.customer_id || '', website: x.website || '', link: !!x.link, issue: x.issue }))
     .concat(c.map(paCheckOut).map(x => ({ name: x.readName || '', customerId: x.customerId, website: '', link: true, issue: x.issueName || 'the Allocator' }))).filter(x => x.name && (x.customerId || x.website));
 }
+async function peChecked(db, ids) {   // v1.7.16: the issues whose pages were looked at
+  const out = new Set(); for (const part of chunk(ids, 80)) (((await db.prepare('SELECT edition_id FROM print_edition_checks WHERE edition_id IN (' + part.map(() => '?').join(',') + ')').bind(...part).all().catch(e => { console.log('ix-content edition checks: ' + e.message); return {}; })).results) || []).forEach(x => out.add(x.edition_id)); return out;
+}
 async function peAdsGet(request, env, id) {
   await aiGate(request, env, 'editions.read');
   const db = needDb(env), r = await peNeed(db, id), cid = await customersCid(db);
   const cs = ((await db.prepare('SELECT item_id, name, field_data FROM copy_items WHERE collection_id=? AND publisher_id=? AND is_archived=0 ORDER BY name').bind(cid, r.publisher_id).all()).results) || [];
-  return { ok: true, edition: peOut(r), ads: await peAdRows(db, r), known: await peKnown(db, r), customers: cs.map(c => ({ id: c.item_id, name: c.name, website: peWeb(linkOf(peJson(c.field_data)[PE_SITE_FIELD])) })), meta: { version: VERSION } };
+  return { ok: true, edition: peOut(r), checked: (await peChecked(db, [r.id])).has(r.id), ads: await peAdRows(db, r), known: await peKnown(db, r), customers: cs.map(c => ({ id: c.item_id, name: c.name, website: peWeb(linkOf(peJson(c.field_data)[PE_SITE_FIELD])) })), meta: { version: VERSION } };
 }
 function peAdIn(a, r) {   // one ad from the page -> its checked values
   const page = Number(a && a.page), b = (a && a.box) || {}, v = [b.x, b.y, b.w, b.h].map(Number);
@@ -4314,6 +4321,7 @@ async function peAdsPost(request, env, id, verb) {
   const who = await aiGate(request, env, 'editions.write'), b = await request.json().catch(() => null), found = verb === 'found';
   if (!b || !Array.isArray(b.ads)) throw httpErr(400, 'Send JSON: { ads: [...] }.'); if (b.ads.length > PE_ADS_MAX) throw httpErr(400, 'That is more than ' + PE_ADS_MAX + ' ads.');
   const db = needDb(env), r = await peNeed(db, id), at = new Date().toISOString(), by = who.email || who.memberId || '', ads = b.ads.map(a => peAdIn(a, r));
+  if (!found && b.checked !== true && !(await peChecked(db, [id])).has(id)) throw httpErr(409, 'Check the pages of this issue first. Refresh Quill if you do not see that step. Nothing was saved.');
   const ids = [...new Set(ads.map(a => a.customerId).filter(Boolean))];
   if (ids.length) {   // a customer of another publisher never lands on this one's pages
     const cid = await customersCid(db), ok = new Set(); for (const part of chunk(ids, 80)) (((await db.prepare('SELECT item_id FROM copy_items WHERE collection_id=? AND publisher_id=? AND item_id IN (' + part.map(() => '?').join(',') + ')').bind(cid, r.publisher_id, ...part).all()).results) || []).forEach(x => ok.add(x.item_id));
@@ -4322,6 +4330,7 @@ async function peAdsPost(request, env, id, verb) {
   const st = [db.prepare('DELETE FROM print_edition_ads WHERE edition_id=?' + (found ? ' AND saved=0' : '')).bind(id)];
   for (const a of ads) st.push(db.prepare('INSERT INTO print_edition_ads (id, edition_id, title_admin_id, page, box_json, read_name, customer_id, website, saved, link, off, todo, updated_at, updated_by) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
     .bind(paId(), id, r.title_admin_id, a.page, a.box, a.name, a.customerId || null, a.website || null, found ? 0 : 1, found ? 0 : a.link, found ? 0 : a.off, found ? 0 : a.todo, at, by));
+  if (!found && b.checked === true) st.push(db.prepare('INSERT INTO print_edition_checks (edition_id, checked_at, checked_by) VALUES (?,?,?) ON CONFLICT(edition_id) DO UPDATE SET checked_at=excluded.checked_at, checked_by=excluded.checked_by').bind(id, at, by));
   await db.batch(st);
   return { ok: true, kept: ads.length, linked: (await peAds(db, r)).filter(a => a.href).length, meta: { version: VERSION } };
 }
@@ -4365,7 +4374,8 @@ async function peListGet(request, env, url) {
   const who = await aiGate(request, env, 'editions.read'), db = needDb(env), t = await peTitle(env, db, url.searchParams.get('taId') || '');
   const added = await peSync(db, t, 'print import'), sw = await peSwitches(db, t), today = peToday(t.tz);
   const rows = ((await db.prepare('SELECT * FROM print_editions WHERE title_admin_id=? ORDER BY COALESCE(issue_date, \'9999\') DESC, name').bind(t.taId).all()).results) || [];
-  const out = []; for (const r of rows) { const all = await peAdRows(db, r), ads = all.filter(a => a.saved && !a.off); out.push({ ...peOut(r), shown: peShown(r, sw, today), waiting: !!(r.issue_date && r.issue_date > today), ads: ads.length, linked: ads.filter(a => a.link && a.href).length, found: all.filter(a => !a.saved).length, todo: ads.filter(a => a.todo).length }); }
+  const seen = await peChecked(db, rows.map(r => r.id));
+  const out = []; for (const r of rows) { const all = await peAdRows(db, r), ads = all.filter(a => a.saved && !a.off); out.push({ ...peOut(r), shown: peShown(r, sw, today), waiting: !!(r.issue_date && r.issue_date > today), ads: ads.length, linked: ads.filter(a => a.link && a.href).length, checked: seen.has(r.id), found: all.filter(a => !a.saved).length, todo: ads.filter(a => a.todo).length }); }
   return { ok: true, title: { taId: t.taId, name: t.name, publisherId: t.publisherId }, onSite: sw.onSite, adLinks: sw.adLinks, today, added, editions: out, files: !!env.FILES, meta: { version: VERSION, by: who.email || '' } };
 }
 async function peSave(request, env) {
