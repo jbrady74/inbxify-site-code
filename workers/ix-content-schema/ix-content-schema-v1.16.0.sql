@@ -1,7 +1,11 @@
--- ix-content-schema-v1.15.0.sql
+-- ix-content-schema-v1.16.0.sql
 -- INBXIFY · D1 database "ix-content" (Worker binding IX_DB, HC-P-CH1-1) · Content Home phases 1 to 4, ASF Rethink B1, Print ads inventory, ASF Rethink C1, ASF Rethink A6, Ad Maker S10 job numbers, Ad Maker S11b website finds, Ad Maker S11d Send us your pictures, Ad Maker S14 job record, Month Plan S3 shared month plans.
 -- A NEW, EMPTY database: paste the whole file into the D1 Console and run it once. Every CREATE is IF NOT EXISTS.
 -- The D1 Console flattens a paste to one line, so for a live database use the comment-free single lines below.
+--
+-- v1.16.0 (30 Dec 2026, Past Flipbooks S1; ix-content v1.7.14 needs it FIRST): print_edition_ads, the ads found in a print
+--   issue and checked by a person. The live database (at v1.15.0) takes it as one line in the D1 Console:
+--   CREATE TABLE IF NOT EXISTS print_edition_ads (id TEXT PRIMARY KEY, edition_id TEXT NOT NULL, title_admin_id TEXT NOT NULL, page INTEGER NOT NULL, box_json TEXT NOT NULL, read_name TEXT, customer_id TEXT, website TEXT, saved INTEGER NOT NULL DEFAULT 0, link INTEGER NOT NULL DEFAULT 0, off INTEGER NOT NULL DEFAULT 0, todo INTEGER NOT NULL DEFAULT 0, updated_at TEXT, updated_by TEXT); CREATE INDEX IF NOT EXISTS print_edition_ads_ed ON print_edition_ads (edition_id);
 --
 -- v1.15.0 (29 Dec 2026, Past Flipbooks S1; ix-content v1.7.11 reads and writes these): print_editions, one row per print
 --   issue of a title (name, issue_date as a calendar day or NULL, hidden, page pictures, our copy of the PDF);
@@ -477,3 +481,7 @@ ALTER TABLE mp_msgs ADD COLUMN emailed_at TEXT;
 CREATE TABLE IF NOT EXISTS print_editions (id TEXT PRIMARY KEY, title_admin_id TEXT NOT NULL, publisher_id TEXT NOT NULL, name TEXT NOT NULL, name_key TEXT NOT NULL, issue_date TEXT, page_count INTEGER, aspect REAL, pics_rev TEXT, pdf_key TEXT, source_url TEXT, source_ref TEXT, source TEXT, hidden INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL, created_by TEXT, updated_at TEXT NOT NULL, updated_by TEXT, UNIQUE (title_admin_id, name_key));
 CREATE TABLE IF NOT EXISTS print_edition_titles (title_admin_id TEXT PRIMARY KEY, on_site INTEGER NOT NULL DEFAULT 0, updated_at TEXT, updated_by TEXT);
 CREATE TABLE IF NOT EXISTS print_edition_publishers (publisher_id TEXT PRIMARY KEY, ad_links INTEGER NOT NULL DEFAULT 1, updated_at TEXT, updated_by TEXT);
+
+-- v1.16.0 · The ads of a print edition
+CREATE TABLE IF NOT EXISTS print_edition_ads (id TEXT PRIMARY KEY, edition_id TEXT NOT NULL, title_admin_id TEXT NOT NULL, page INTEGER NOT NULL, box_json TEXT NOT NULL, read_name TEXT, customer_id TEXT, website TEXT, saved INTEGER NOT NULL DEFAULT 0, link INTEGER NOT NULL DEFAULT 0, off INTEGER NOT NULL DEFAULT 0, todo INTEGER NOT NULL DEFAULT 0, updated_at TEXT, updated_by TEXT);
+CREATE INDEX IF NOT EXISTS print_edition_ads_ed ON print_edition_ads (edition_id);
