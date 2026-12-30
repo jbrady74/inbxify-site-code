@@ -1,6 +1,16 @@
-/* ix-drafts-v1.0.4.js
+/* ix-drafts-v1.0.6.js
    ════════════════════════════════════════════════════════════════
    INBXIFY T-A — THE DRAFTS TAB (ASF Rethink C2, 3 Dec 2026)
+
+   v1.0.6 (29 Dec 2026, File Intake · Photos and Split Stories Build 1) — the lines on a card (byline, photos) are 13 px
+     like the rest: the site's own list style had made them larger than the headline's neighbours.
+
+   v1.0.5 (29 Dec 2026, File Intake · Photos and Split Stories Build 1) — CAPTIONS FROM THE TEXT FILE.
+     · Match photos again also fills the captions the publisher's text file gives (ta-create-from-print v1.3.6), on
+       new photos and on photos already in the draft. It never replaces a caption that is there. This is how a draft
+       made before v1.3.6 gets its captions.
+     · A caption the text file does not tie to one photo is a need on the card, in the publisher's words.
+     · The photos line counts them: "8 photos, 7 with captions".
 
    v1.0.4 (29 Dec 2026, File Intake · Photos and Split Stories Build 1) — MATCH PHOTOS AGAIN.
      Approved canvas (Jeff, 29 Dec): "January photos · Match again and Use this photo", artboard 1, one card, four states.
@@ -81,8 +91,8 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  if (window.IxDrafts && window.IxDrafts.version >= '1.0.4') return;
-  var VERSION = '1.0.4';
+  if (window.IxDrafts && window.IxDrafts.version >= '1.0.6') return;
+  var VERSION = '1.0.6';
   var FILE = 'ix-drafts-v' + VERSION + '.js';
   var TAG = '[ix-drafts v' + VERSION + ']';
 
@@ -256,6 +266,9 @@
     if (/headline|title/i.test(t)) return { go: 'f:name', label: 'Headline' };
     return null;
   }
+  function photosLine(n, caps) {   // v1.0.5
+    return n + ' photo' + (n === 1 ? '' : 's') + (!caps ? '' : (caps === n ? (n === 1 ? ' with a caption' : ', all with captions') : ', ' + caps + ' with ' + (caps === 1 ? 'a caption' : 'captions')));
+  }
   function hasLines(d) {
     var x = d.data || {}, out = [];
     if (d.kind === 'article') {
@@ -264,14 +277,14 @@
         if (p.name) out.push('Headline');
         if (p.teaser || p.shortSummary) out.push('Teaser');
         if (p.bodyHtml) out.push('Body');
-        var nm = (x.media || []).length; if (nm) out.push(nm + ' photo' + (nm === 1 ? '' : 's'));
+        var nm = (x.media || []).length; if (nm) out.push(photosLine(nm, (x.media || []).filter(function (m) { return m && m.caption; }).length));
         return out.length ? [out.join(', ') + ' filled in'] : [];
       }
       var by = (x.prefill && x.prefill.writerName) || x.byline || '';
       var sec = x.section || '';
       if (by || sec) out.push((by ? 'Byline ' + by : 'No byline yet') + (sec ? ' · section ' + sec : ''));
-      var n = photosOf(d).length, caps = Object.keys(x.captions || {}).length;
-      if (n) out.push(n + ' photo' + (n === 1 ? '' : 's') + (caps ? ' with captions' : ''));
+      var n = photosOf(d).length, caps = Object.keys(x.captions || {}).filter(function (id) { return x.captions[id]; }).length;
+      if (n) out.push(photosLine(n, caps));   // v1.0.5
       if (x.suggestedCustomer) out.push('Customer: ' + x.suggestedCustomer + (x.paid && x.paid.override === 'paid' ? ' · paid' : ''));
       return out;
     }
@@ -367,12 +380,25 @@
     return { id: d.allocId || '', printTitle: ps.printTitle || d.name || '', byline: x.byline || p.writerName || '', imageCount: Number(x.imageCount) || 0,
              page: ps.page, pdfPage: ps.pdfPage, pdfUrl: ps.pdfUrl || '', issueName: d.printIssue || '' };
   }
+  var CAPTION_NEED = /^Caption not placed: /;
+  function fillCaptions(data, caps) {   // photos already in the draft, blanks only. How many were filled.
+    var n = 0; caps = caps || {};
+    if (data.fromForm) (data.media || []).forEach(function (m) { if (m && caps[m.mediaId] && !String(m.caption || '').trim()) { m.caption = caps[m.mediaId]; n++; } });
+    else {
+      data.captions = data.captions || {};
+      (data.prefilledMedia || []).forEach(function (m) { if (m && caps[m.id] && !data.captions[m.id]) { data.captions[m.id] = caps[m.id]; n++; } });
+    }
+    return n;
+  }
   function addFolder(d, folder) {
     var data = copy(d.data), have = {}, needs = d.needs || [];
     photoRows(d).forEach(function (r) { have[r.id] = 1; });
     var add = (folder.media || []).filter(function (m) { return m.id && m.imageUrl && !have[m.id]; });
     delete data.photoChoices; delete data.photoNone;
-    if (!add.length) return { data: data, needs: needs, n: 0 };
+    var c0 = fillCaptions(data, folder.captions);   // v1.0.5
+    if (folder.captionsLeft) needs = needs.filter(function (t) { return !CAPTION_NEED.test(t); })
+      .concat(folder.captionsLeft.map(function (t) { return 'Caption not placed: ' + q(t) + '. The text file does not say which picture.'; }));
+    if (!add.length) return { data: data, needs: needs, n: 0, c: c0, left: JSON.stringify(needs) !== JSON.stringify(d.needs || []) };
     var before = copy({ needs: needs }).needs, p = data.prefill = data.prefill || {}, madeMain = false;
     if (data.fromForm) {
       data.media = (data.media || []).concat(add.map(function (m) { return { mediaId: m.id, imageUrl: m.imageUrl, name: m.name || '', caption: (folder.captions || {})[m.id] || '', alt: '' }; }));
@@ -388,7 +414,7 @@
     data.photoFolder = folder.label || '';
     data.photosAdded = { ids: add.map(function (m) { return m.id; }), folder: folder.label || '', madeMain: madeMain, noPhoto: data.noPhoto === true, needs: before, at: new Date().toISOString() };
     delete data.noPhoto;
-    return { data: data, needs: needs.filter(function (t) { return !PHOTO_NEED.test(t); }), n: add.length };
+    return { data: data, needs: needs.filter(function (t) { return !PHOTO_NEED.test(t); }), n: add.length, c: c0 };
   }
   /* One button's work on one card: busy while it runs, the outcome in the card, nothing written when it fails. */
   function photoWork(d, what, fn) {
@@ -401,7 +427,7 @@
   }
   function matchAgain(d) {
     var CF = window.InbxCreateFromPrint, c = cfg();
-    if (!CF || typeof CF.photoMatch !== 'function') { say(d.id, 'Create from print v1.3.5 is not on this page, so photos cannot be matched.', 'bad'); return; }
+    if (!CF || typeof CF.captionsFor !== 'function') { say(d.id, 'Create from print v1.3.6 is not on this page, so photos cannot be matched.', 'bad'); return; }
     if (!window.IxIntakeRead || !c.titleSlug) { say(d.id, 'Intake cannot be read on this page (ix-intake-read or TA_CONFIG.titleSlug is missing).', 'bad'); return; }
     return photoWork(d, 'match', function () {
       return window.IxIntakeRead.read({ url: c.makeBundles, titleSlug: c.titleSlug, fresh: true, who: 'Intake', reason: 'match-photos-again' }).then(function (r) {
@@ -410,6 +436,9 @@
           var pm = CF.photoMatch(allocOf(now), CF.filesFrom(r)), needs = now.needs || [], had = photosOf(now).length;
           if (pm.state === 'one') {
             var a = addFolder(now, pm.folders[0]);
+            if (!a.n && (a.c || a.left)) return saveDraft(now, a.data, a.needs).then(function () {   // v1.0.5
+              return { text: a.c ? 'Filled ' + a.c + ' caption' + (a.c === 1 ? '' : 's') + ' from the publisher\u2019s text file. No new photos.' : 'No new photos. A caption in the text file needs a picture: see above.' };
+            });
             if (!a.n) return { text: 'Nothing new: this draft already has every photo in ' + (pm.folders[0].label ? 'the folder ' + q(pm.folders[0].label) : 'Intake for this story') + '.' };
             return saveDraft(now, a.data, a.needs).then(function () { return null; });
           }
@@ -454,7 +483,7 @@
         if (pa.madeMain && gone[p.mainImageMediaId]) { delete p.mainImageMediaId; delete p.mainImageSrc; if (gone[p.ogImageMediaId]) { delete p.ogImageMediaId; delete p.ogImageSrc; } }
         if (pa.noPhoto) data.noPhoto = true;
         delete data.photosAdded; data.photoFolder = '';
-        var needs = (now.needs || []).concat((pa.needs || []).filter(function (t) { return PHOTO_NEED.test(t) && !/two folders could/i.test(t); }));
+        var needs = (now.needs || []).filter(function (t) { return !CAPTION_NEED.test(t); }).concat((pa.needs || []).filter(function (t) { return PHOTO_NEED.test(t) && !/two folders could/i.test(t); }));
         if (!photosOf({ data: data }).length && !data.noPhoto && !needs.some(function (t) { return PHOTO_NEED.test(t); })) needs.unshift('No photos found in Intake' + (data.imageCount ? ' (print shows ' + data.imageCount + ')' : '') + '.');
         return saveDraft(now, data, needs).then(function () { return { text: 'Took ' + countWords(pa.ids.length) + ' out again. Nothing else changed.' }; });
       });
@@ -590,7 +619,7 @@
         { name: 'Scenario G', note: 'the event card’s “Same as …: update it” (ta-create-events send)' },
         { name: 'ix-asset-list · /list?type=event&fresh=1', note: 'the fresh read that confirms that update' }
       ],
-      companions: 'content-library v1.0.97 · ta-create-from-print v1.3.5 · ta-create-events v1.0.16 · ta-create-listings v1.0.13 · ta-asf v1.12.40 · ta-asf-article v1.0.60 · ix-draft-job v1.3.5'
+      companions: 'content-library v1.0.97 · ta-create-from-print v1.3.6 · ta-create-events v1.0.16 · ta-create-listings v1.0.13 · ta-asf v1.12.40 · ta-asf-article v1.0.61 · ix-draft-job v1.3.5'
     });
   }
   function draw() {
@@ -823,7 +852,7 @@
       '.ixd .ixd-fk{flex:0 0 52px;color:' + C.mute + '}' +
       '.ixd .ixd-fv{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:' + C.ink + '}' +
       '.ixd .ixd-lines{flex:1;min-height:0;overflow:hidden;list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px;font-size:13px;line-height:1.35}' +
-      '.ixd .ixd-li{display:flex;gap:8px;align-items:flex-start;margin:0;padding:0;color:' + C.mid + '}' +
+      '.ixd .ixd-li{font-size:13px;line-height:1.35;display:flex;gap:8px;align-items:flex-start;margin:0;padding:0;color:' + C.mid + '}' +
       '.ixd .ixd-li i{flex:none;width:10px;height:10px;margin-top:4px;border-radius:50%;border:2px solid ' + C.mute + ';background:' + C.paper + '}' +
       '.ixd .ixd-li--need i{border-color:' + C.bad + '}' +
       '.ixd .ixd-li--has i{border-color:' + C.ok + ';background:' + C.ok + '}' +
