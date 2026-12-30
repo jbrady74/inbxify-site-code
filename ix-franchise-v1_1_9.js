@@ -1,4 +1,10 @@
-/* ix-franchise-v1_1_8.js
+/* ix-franchise-v1_1_9.js
+   v1.1.9 (30 Dec 2026, Print Front Page S1) A FILTER INSIDE THE SEARCH BOX, AS ON THE OTHER PAGES. Jeff, 30 Dec, by voice.
+          The sort button and the year chips leave the tools row; the filter icon at the box's right end opens a small
+          panel with two dropdowns, Sort and (with more than one year) Year. A choice made carries the Accent border and
+          fills the icon; "Clear filter" puts both back and keeps the words. The count says "5 of 16 stories" when the
+          list is narrowed. Pairs with ix-franchise-v1_1_6.css. HARDCODING (provisional): HC-P-PFP1-8 the words.
+   ix-franchise-v1_1_8.js
    v1.1.8 (30 Dec 2026, Print Front Page S1) THE SAME SEARCH BOX AS THE OTHER PAGES. Jeff, 30 Dec: "a uniform search box
           experience"; the section pages had a squared one. The box is now the rounded one of the Directory, Past Issues
           and the front page, at its own width on the tools row. It gains their x to clear the words, and Esc clears it.
@@ -107,7 +113,8 @@
     presented: 'Presented by',
     newest: 'Newest', oldest: 'Oldest',
     sortNew: 'Newest first', sortOld: 'Oldest first',
-    all: 'All',
+    filter: 'Filter', sort: 'Sort', year: 'Year', allYears: 'All years', clearFilter: 'Clear filter',   // v1.1.9
+    countOf: function (n, all) { return n + ' of ' + all + ' stories'; },
     search: function (name) { return 'Search ' + (name || 'stories'); },
     clearSearch: 'Clear the search',   // v1.1.8
     empty: function (name) { return 'No ' + (name || 'stories') + (name ? ' stories' : '') + ' yet.'; },
@@ -183,37 +190,44 @@
     var years = [];
     items.forEach(function (m) { if (m.year && years.indexOf(m.year) < 0) years.push(m.year); });
     years.sort().reverse();
-    var tools = null, sortBtn, chips = {}, searchIn;
+    var tools = null, countEl = null, searchIn;
     if (total > TOOLS_MIN) {
       tools = el('div', 'ixf-tools'); head.appendChild(tools);
-      tools.appendChild(el('span', 'ixf-t-count', WORDS.count(total)));
-      tools.appendChild(el('span', 'ixf-t-sep'));
-      sortBtn = el('button', 'ixf-t-sort'); sortBtn.type = 'button';
-      sortBtn.appendChild(el('span', null, WORDS.sortNew));
-      sortBtn.appendChild(svg('<path d="M1 3l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/>', '0 0 10 10'));
-      sortBtn.addEventListener('click', function () { state.newest = !state.newest; sortBtn.firstChild.textContent = state.newest ? WORDS.sortNew : WORDS.sortOld; draw(); });
-      tools.appendChild(sortBtn);
-      if (years.length > 1) {
-        tools.appendChild(el('span', 'ixf-t-sep'));
-        var yr = el('div', 'ixf-t-years'); tools.appendChild(yr);
-        years.concat(['']).forEach(function (y) {
-          var b = el('button', 'ixf-t-year', y || WORDS.all); b.type = 'button';
-          b.addEventListener('click', function () { state.year = y; draw(); });
-          chips[y] = b; yr.appendChild(b);
-        });
-      }
-      var lab = el('label', 'ixf-t-search');
-      lab.appendChild(svg('<circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2"/>'));
-      searchIn = el('input'); searchIn.type = 'search'; searchIn.placeholder = WORDS.search(f.name); searchIn.setAttribute('aria-label', WORDS.search(f.name));
-      searchIn.addEventListener('input', function () { state.q = searchIn.value.trim().toLowerCase(); draw(); });
+      countEl = el('span', 'ixf-t-count', WORDS.count(total)); countEl.setAttribute('aria-live', 'polite'); tools.appendChild(countEl);
+      var tbox = el('div', 'ixf-t-box'); tools.appendChild(tbox);
+      var lab = el('label', 'ixf-t-search'); tbox.appendChild(lab);
+      lab.appendChild(svg('<circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'));
+      searchIn = el('input'); searchIn.type = 'search'; searchIn.autocomplete = 'off'; searchIn.placeholder = WORDS.search(f.name); searchIn.setAttribute('aria-label', WORDS.search(f.name));
       lab.appendChild(searchIn);
       var qx = el('button', 'ixf-t-x'); qx.type = 'button'; qx.hidden = true; qx.setAttribute('aria-label', WORDS.clearSearch);   // v1.1.8
-      qx.appendChild(svg('<path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'));
+      qx.appendChild(svg('<path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>')); lab.appendChild(qx);
       var wipe = function (e) { e.preventDefault(); searchIn.value = ''; state.q = ''; qx.hidden = true; draw(); searchIn.focus(); };
-      searchIn.addEventListener('input', function () { qx.hidden = !searchIn.value; });
+      searchIn.addEventListener('input', function () { state.q = searchIn.value.trim().toLowerCase(); qx.hidden = !searchIn.value; draw(); });
       searchIn.addEventListener('keydown', function (e) { if (e.key === 'Escape' && searchIn.value) wipe(e); });
       qx.addEventListener('click', wipe);
-      lab.appendChild(qx); tools.appendChild(lab);
+
+      /* v1.1.9 · the filter: Sort and Year */
+      var fib = el('button', 'ixf-t-fib'); fib.type = 'button'; fib.setAttribute('aria-label', WORDS.filter); fib.setAttribute('aria-expanded', 'false');
+      fib.appendChild(svg('<path d="M3 5h18l-7 8v6l-4 2v-8Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>')); lab.appendChild(fib);
+      var pop = el('div', 'ixf-t-pop'); pop.hidden = true; tbox.appendChild(pop);
+      var pill = function (label, list, get, set) {
+        var p = el('label', 'ixf-t-pill'), v = el('span', 'ixf-t-pv'), sel = el('select'); sel.setAttribute('aria-label', label);
+        list.forEach(function (o) { var x = el('option', null, o[1]); x.value = o[0]; sel.appendChild(x); });
+        p.appendChild(el('span', 'ixf-t-pl', label)); p.appendChild(v); p.appendChild(sel); pop.appendChild(p);
+        sel.addEventListener('change', function () { set(sel.value); marks(); draw(); });
+        return function () { var g = get(); sel.value = g; v.textContent = list.filter(function (o) { return o[0] === g; })[0][1]; p.classList.toggle('is-set', !!g); };
+      };
+      var shows = [pill(WORDS.sort, [['', WORDS.sortNew], ['old', WORDS.sortOld]], function () { return state.newest ? '' : 'old'; }, function (x) { state.newest = !x; })];
+      if (years.length > 1) shows.push(pill(WORDS.year, [['', WORDS.allYears]].concat(years.map(function (y) { return [y, y]; })), function () { return state.year; }, function (x) { state.year = x; }));
+      else pop.classList.add('ixf-t-pop--one');
+      var clr = el('button', 'ixf-t-clr', WORDS.clearFilter); clr.type = 'button'; pop.appendChild(clr);
+      var openPop = function (on) { pop.hidden = !on; fib.setAttribute('aria-expanded', on ? 'true' : 'false'); };
+      var marks = function () { shows.forEach(function (s) { s(); }); var on = !!(state.year || !state.newest); fib.classList.toggle('is-set', on); clr.hidden = !on; };
+      clr.addEventListener('click', function () { state.newest = true; state.year = ''; marks(); openPop(false); draw(); fib.focus(); });
+      fib.addEventListener('click', function (e) { e.preventDefault(); openPop(pop.hidden); });
+      tbox.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !pop.hidden && e.target !== searchIn) { openPop(false); fib.focus(); } });
+      doc.addEventListener('click', function (e) { if (!tbox.contains(e.target)) openPop(false); });
+      marks();
     }
 
     var heroHost = el('div', 'ixf-herohost'); head.appendChild(heroHost);     // v1.1.5: the hero, redrawn in place
@@ -230,9 +244,9 @@
     }
     function draw() {
       body.textContent = ''; heroHost.textContent = ''; heroHost.hidden = true;
-      Object.keys(chips).forEach(function (y) { chips[y].classList.toggle('ixf-t-on', y === state.year); });
       if (!items.length) { body.appendChild(el('p', 'ixf-empty', WORDS.empty(f.name))); adAnchors([]); return; }
       var list = shown();
+      if (countEl) countEl.textContent = list.length < items.length ? WORDS.countOf(list.length, total) : WORDS.count(total);   // v1.1.9
       if (!list.length) { body.appendChild(el('p', 'ixf-empty', WORDS.noMatch)); adAnchors([]); return; }
       var h = hero(list[0], state.newest ? WORDS.newest : WORDS.oldest);        // v1.1.5: the hero spans the card
       heroHost.appendChild(h); heroHost.hidden = false;
