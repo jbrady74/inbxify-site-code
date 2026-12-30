@@ -1,4 +1,4 @@
-/* ta-print-issues-v3.12.0.js
+/* ta-print-issues-v3.12.1.js
    ════════════════════════════════════════════════════════════════
    INBXIFY T-A — PRINT ISSUES (the list; was "Print Issue Allocator")
    Companions: ta-print-issues-v3.2.0.css (unchanged)
@@ -6,6 +6,9 @@
                                            drafts strip; unchanged)
                ta-print-review-v1.5.4.js  (Print Issue · Intake Review)
                ta-cadence-board-v0.7.36.js (Print Issue · Allocator)
+
+   ── v3.12.1 (30 Dec 2026, Jeff) — the issue date may be left blank: it is then the 1st of the issue's month
+   (ix-content v1.7.13 fills it in). Only the hint under the field changes.
 
    ── v3.12.0 (29 Dec 2026, Past Flipbooks S1) — THE PRINT ISSUE'S OWN DATE ──
    "Read the PDF" also asks for the issue date: the day readers may open the print edition on the title's Past Issues page.
@@ -386,7 +389,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '3.11.1';
+  var VERSION = '3.12.1';
 
   /* v3.2.3 — the surface name, once. Read by headHtml() for both
      the canonical header and its fallback, and by the breadcrumb
@@ -2387,7 +2390,7 @@
       '<div data-pz-ist="1">' + pzIssueStateHtml() + '</div>' +
       '<label class="tpi-pz-lab" for="pz-edate">Issue date</label>' +                                   /* v3.12.0 */
       '<span class="tpi-pz-f"><input class="ix-picker-input" type="date" id="pz-edate" data-pz-edate="1" value="' + esc(P.editionDate || '') + '"></span>' +
-      '<p class="tpi-pz-hint">Readers can open the print edition from this day. Blank: not until you date it.</p>';
+      '<p class="tpi-pz-hint">Readers can open the print edition from this day. Blank: the 1st of its month.</p>';
   }
   /* v3.11.1 — a typed issue that is not on the schedule is added to it before the PDF is read. */
   function ensureScheduled(run) {

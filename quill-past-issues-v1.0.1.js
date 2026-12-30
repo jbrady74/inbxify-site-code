@@ -1,7 +1,10 @@
-// quill-past-issues-v1.0.0.js
+// quill-past-issues-v1.0.1.js
 // ============================================================
 // INBXIFY — Quill · Onboarding · Past issues
 //
+// v1.0.1 (30 Dec 2026, Jeff) — NO DATE TYPED MEANS THE 1ST OF THE MONTH. Issues still in Quill open with the 1st of their
+//   month filled in; type another day when there is one. The archive does the same (ix-content v1.7.13). The Issue column
+//   sorts by month and year, not by letter. Ticks and labels sit on their row's centre line (css v1.0.1).
 // v1.0.0 (29 Dec 2026, Past Flipbooks S1; ruled by Jeff 29 Dec) — MOVE A SIGNED TITLE'S PRINT ISSUES INTO ITS ARCHIVE.
 //   One title at a time (quill-onboarding v1.0.2 opens this as its Past issues sub-tab):
 //   1 · THE LINK. The print title in Prospecting that this live title was. Quill offers the one with the same name; you
@@ -17,7 +20,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-past-issues-v1.0.0.js', VERSION = '1.0.0';
+  var FILE = 'quill-past-issues-v1.0.1.js', VERSION = '1.0.1';
   var QC = window.QUILL_CONFIG || {};
   var CONTENT = String(QC.contentUrl || 'https://ix-content.jeff-2cd.workers.dev').replace(/\/+$/, '');        // HC-P-PF1-13
   var PROSPECT = String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, '');
@@ -28,6 +31,8 @@
   function $(q) { return host.querySelector(q); }
   function fold(s) { return String(s || '').toLowerCase().replace(/&/g, ' and ').replace(/\b(now|magazine|the)\b/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim(); }
   function key(s) { return String(s || '').trim().toLowerCase().replace(/\s+/g, ' '); }
+  function when(s) { var t = key(s), y = /\b20\d\d\b/.exec(t), at = 99, m = 0; MON.forEach(function (n, i) { var p = t.search(new RegExp('\\b' + n.slice(0, 3).toLowerCase())); if (p > -1 && p < at) { at = p; m = i + 1; } });   // v1.0.1
+    return (y ? y[0] : '0000') + (m < 10 ? '0' : '') + m + t; }
   function day(iso) { var p = String(iso || '').split('-'); return p.length === 3 ? MON[+p[1] - 1].slice(0, 3) + ' ' + (+p[2]) + ', ' + p[0] : ''; }
   function nn(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
   function get(base, path) { return api(base, path); }
@@ -90,7 +95,7 @@
   }
   function sum() { var n = S.list.editions.length, v = S.list.editions.filter(function (e) { return e.shown; }).length;
     $('#qpi-sum').innerHTML = '<b>' + n + '</b> in the archive · <b>' + v + '</b> readers can open'; }
-  function th(tbl, k, label, cls) { var s = S.sort[tbl], on = s[0] === k; return '<th' + (cls ? ' class="' + cls + '"' : '') + ' aria-sort="' + (on ? (s[1] > 0 ? 'ascending' : 'descending') : 'none') + '"><button type="button" data-sort="' + tbl + ':' + k + '">' + label + (on ? (s[1] > 0 ? ' ▲' : ' ▼') : '') + '</button></th>'; }
+  function th(tbl, k, label, cls) { var s = S.sort[tbl], on = s[0] === k; return '<th' + (cls ? ' class="' + cls + '"' : '') + ' aria-sort="' + (on ? (s[1] > 0 ? 'ascending' : 'descending') : 'none') + '"><button type="button" data-sort="' + tbl + ':' + k + '">' + label + (on ? '<i>' + (s[1] > 0 ? '▲' : '▼') + '</i>' : '') + '</button></th>'; }
   function sorted(tbl, rows, f) { var s = S.sort[tbl]; return rows.slice().sort(function (x, y) { var a = f(x, s[0]), b = f(y, s[0]); return (a < b ? -1 : a > b ? 1 : 0) * s[1]; }); }
   function box(attr, on, chg, label) { return '<label class="qpi-sw' + (chg ? ' chg' : '') + '"><input type="checkbox" ' + attr + (on ? ' checked' : '') + (S.busy ? ' disabled' : '') + '> ' + label + '</label>'; }
   function readers(e) {
@@ -107,7 +112,7 @@
     if (!L.editions.length) return h + '<p class="qpi-none">No print issues yet. A new print import joins by itself; past issues move in from Quill below.</p>';
     h += '<div class="qpf-tbl"><table class="qpf-t"><colgroup><col style="width:22%"><col style="width:17%"><col style="width:9%"><col style="width:13%"><col style="width:19%"><col style="width:8%"><col style="width:12%"></colgroup><thead><tr class="qpf-h">' +
       th('a', 'name', 'Issue') + th('a', 'date', 'Issue date') + th('a', 'pages', 'Pages', 'n') + th('a', 'linked', 'Ads linked', 'n') + th('a', 'readers', 'Readers') + th('a', 'hidden', 'Show') + '<th></th></tr></thead><tbody>';
-    sorted('a', L.editions, function (e, k) { return k === 'readers' ? readers(e) : k === 'date' ? e.date || '9999' : k === 'name' ? key(e.name) : e[k] || 0; }).forEach(function (e) {
+    sorted('a', L.editions, function (e, k) { return k === 'readers' ? readers(e) : k === 'date' ? e.date || '9999' : k === 'name' ? when(e.name) : e[k] || 0; }).forEach(function (e) {
       var d = S.edits[e.id] || {};
       h += '<tr><td><input type="text" maxlength="60" data-ed="' + e.id + ':name" value="' + esc(val(e, 'name')) + '" aria-label="Issue name"' + ('name' in d ? ' class="chg"' : '') + '></td>' +
         '<td><input type="date" data-ed="' + e.id + ':date" value="' + esc(val(e, 'date')) + '" aria-label="Issue date of ' + esc(e.name) + '" class="' + ('date' in d ? 'chg' : '') + (val(e, 'date') ? '' : ' need') + '"></td>' +
@@ -120,7 +125,7 @@
   function nameOf(r) { return /\d{4}/.test(r.label || '') ? r.label : MON[+r.month.slice(5) - 1] + ' ' + r.month.slice(0, 4); }
   function left() { var have = {}; S.list.editions.forEach(function (e) { if (e.hasPdf) have[key(e.name)] = 1; if (e.from) have[e.from] = 1; });
     return (S.reads || []).filter(function (r) { return !have[key(nameOf(r))] && !have['prospects/' + S.link.P.id + '/issues/' + S.link.T.id + '/' + r.month + '.pdf']; }); }
-  function f(r, k) { var x = S.form[r.id] || {}; return k in x ? x[k] : k === 'name' ? nameOf(r) : ''; }
+  function f(r, k) { var x = S.form[r.id] || {}; return k in x ? x[k] : k === 'name' ? nameOf(r) : r.month + '-01'; }   // v1.0.1
   function quill() {
     var h = '<div class="qpi-h"><h2>Still in Quill</h2>';
     if (S.pubErr) return h + '</div><p class="qpi-bad">' + esc(S.pubErr) + '</p>';
@@ -138,7 +143,7 @@
     if (!rows.length) return h + '<p class="qpi-none">' + (S.reads.length ? 'Nothing left to move. All ' + S.reads.length + ' saved issues are in the archive.' : 'No saved issues for this print title.') + '</p>';
     h += '<div class="qpf-tbl"><table class="qpf-t"><colgroup><col style="width:6%"><col style="width:28%"><col style="width:20%"><col style="width:10%"><col style="width:36%"></colgroup><thead><tr class="qpf-h"><th><input type="checkbox" data-all' + (can.length && n === can.length ? ' checked' : '') + (can.length && !S.busy ? '' : ' disabled') + ' aria-label="Tick every issue that has its PDF"></th>' +
       th('q', 'name', 'Issue') + th('q', 'date', 'Issue date') + th('q', 'pages', 'Pages', 'n') + th('q', 'pdf', 'PDF') + '</tr></thead><tbody>';
-    sorted('q', rows, function (r, k) { return k === 'date' ? r.month : k === 'name' ? key(f(r, 'name')) : k === 'pdf' ? (r.pdf ? 1 : 0) : r[k] || 0; }).forEach(function (r) {
+    sorted('q', rows, function (r, k) { return k === 'date' ? r.month : k === 'name' ? when(f(r, 'name')) : k === 'pdf' ? (r.pdf ? 1 : 0) : r[k] || 0; }).forEach(function (r) {
       var need = S.tried && S.pick[r.id] && !f(r, 'date');
       h += '<tr' + (r.pdf ? '' : ' class="off"') + '><td><input type="checkbox" data-pick="' + r.id + '"' + (S.pick[r.id] ? ' checked' : '') + (r.pdf && !S.busy ? '' : ' disabled') + ' aria-label="Move ' + esc(f(r, 'name')) + '"></td>' +
         '<td><input type="text" maxlength="60" data-f="' + r.id + ':name" value="' + esc(f(r, 'name')) + '" aria-label="Issue name"' + (r.pdf && !S.busy ? '' : ' disabled') + '></td>' +
