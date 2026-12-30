@@ -1,4 +1,4 @@
-/* quill-shelf-v1.0.0.css
+/* quill-shelf-v1.0.1.css
    ============================================================
    INBXIFY · Quill · the list-and-panel page: Library, Settings, and a publisher's page (quill-prospecting v1.1.0)
    v1.0.0 (30 Dec 2026, Quill Reorganization S1), from the mockup "Proposed Quill". Colours, type and spacing are ix-tokens and
@@ -37,3 +37,6 @@
 .qsh-panel .qsa-sel{width:320px;height:32px;padding:0 8px;border:1px solid var(--ps-rule);border-radius:3px;background:var(--ps-paper);font:400 13px/1 var(--ps-sans);color:var(--ps-ink)}
 .qsh-panel .qtd-t tr.qpf-h th{letter-spacing:.3px}
 .qsh-panel .qtd-t td,.qsh-panel .qtd-t th{padding-left:8px;padding-right:6px}
+
+/* v1.0.1: a long deck name takes two lines in the narrower cards; every name keeps the two-line height so the rows line up */
+#quill-home-mount .qsh-panel .qtp .qtp-deck h2{height:48px;font-size:var(--ix-fs-19)!important;line-height:24px!important;white-space:normal}

@@ -1,4 +1,5 @@
-// quill-prospecting-v1.1.2.js
+// quill-prospecting-v1.1.3.js
+// v1.1.3 (30 Dec 2026): the Record dot also reads Home's publisher list, so a publisher with a record is never shown without one.
 // v1.1.1 and v1.1.2 (30 Dec 2026): version lines only, to go with quill-prospecting-v1.1.2.css (typed values to tokens; darker sortable headings). No behaviour change.
 // v1.1.0 (30 Dec 2026, Quill Reorganization S1): ONE PAGE A PUBLISHER. Jeff (30 Dec, on the mockup "Proposed Quill"): "I like the new proposed
 //   quill. You should build that."
@@ -706,7 +707,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.1.2.js', VERSION = '1.1.2';
+  var FILE = 'quill-prospecting-v1.1.3.js', VERSION = '1.1.3';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -830,6 +831,7 @@
     var L = S.cmsPubs || [], k = recKey(P.name), h = recHost(P.website), m;
     m = L.filter(function (x) { return k && recKey(x.name) === k; })[0]; if (m) return { name: m.name, how: 'matched by name' };
     m = L.filter(function (x) { return h && recHost(x.website) === h; })[0]; if (m) return { name: m.name, how: 'matched by website' };
+    m = roster().filter(function (x) { return k && recKey(x.name) === k; })[0]; if (m) return { name: m.name, how: 'matched by name' };   // v1.1.3: Home's own list, when the Worker's is not read (it stops a second record being offered)
     return null;
   }
   function loadRows(id) {
