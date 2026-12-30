@@ -1,6 +1,8 @@
-/* ix-drafts-v1.0.8.js
+/* ix-drafts-v1.0.9.js
    ════════════════════════════════════════════════════════════════
    INBXIFY T-A — THE DRAFTS TAB (ASF Rethink C2, 3 Dec 2026)
+
+   v1.0.9 (30 Dec 2026) — The note after Match photos again is one short line, so it no longer covers the red photo line. v1.0.8 was never live.
 
    v1.0.8 (30 Dec 2026, File Intake · Photos and Split Stories Build 1) — A SIMPLER CARD WHEN THERE ARE NO PHOTOS (Jeff, 30 Dec).
      · The red photo line opens Compare with print, already looking for the photo: "… Take one from print →". The second
@@ -103,8 +105,8 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  if (window.IxDrafts && window.IxDrafts.version >= '1.0.8') return;
-  var VERSION = '1.0.8';
+  if (window.IxDrafts && window.IxDrafts.version >= '1.0.9') return;
+  var VERSION = '1.0.9';
   var FILE = 'ix-drafts-v' + VERSION + '.js';
   var TAG = '[ix-drafts v' + VERSION + ']';
 
@@ -464,9 +466,9 @@
             return saveDraft(now, data, ['Two folders could be this story: pick one for its photos.'].concat(rest)).then(function () { return null; });
           }
           if (had) return { text: 'No new photos in Intake for this story.' };
-          if (data.noPhoto) return { text: 'Looked in Intake again just now. Still no photos for this story.' };
+          if (data.noPhoto) return { text: 'Checked Intake again: no photos.' };
           data.photoNone = { folder: pm.textFolder || '', at: new Date().toISOString() };
-          return saveDraft(now, data, [noneWords(data)].concat(rest)).then(function () { return { text: 'Looked in Intake again just now. Still no photos for this story.' }; });
+          return saveDraft(now, data, [noneWords(data)].concat(rest)).then(function () { return { text: 'Checked Intake again: no photos.' }; });
         });
       });
     });
