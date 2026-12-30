@@ -1,6 +1,23 @@
-/* ix-drafts-v1.0.7.js
+/* ix-drafts-v1.0.10.js
    ════════════════════════════════════════════════════════════════
    INBXIFY T-A — THE DRAFTS TAB (ASF Rethink C2, 3 Dec 2026)
+
+   v1.0.10 (30 Dec 2026) — THE TILE REALLY STAYS (Jeff, Test 6: ticked "Run without a photo" and the entire tile went away).
+     · Every save tells the page, and the tab reads itself again half a second later. That read cleared the held place,
+       so the tile dropped down among the Ready ones. The place is now held through reads, for every photo action on a
+       card, until a filter is changed or the page is loaded again.
+
+   v1.0.9 (30 Dec 2026) — The note after Match photos again is one short line, so it no longer covers the red photo line. v1.0.8 was never live.
+
+   v1.0.8 (30 Dec 2026, File Intake · Photos and Split Stories Build 1) — A SIMPLER CARD WHEN THERE ARE NO PHOTOS (Jeff, 30 Dec).
+     · The red photo line opens Compare with print, already looking for the photo: "… Take one from print →". The second
+       button to the same screen ("Take the photo off the printed page") is gone. Without a printed page the line opens
+       Pictures, as before.
+     · "Run without a photo" is a checkbox on every article card with no photos, on and off, from the start (it was a
+       button shown only after Match photos again found nothing). Ticked, photos can still be added: Match photos again
+       and the form both take one, and that unticks it.
+     · A card stays where it is, and in view, when the box changes its status. (v1.0.10 holds it.)
+     · Match photos again that finds nothing says so in the card's note; the three photo places stay.
 
    v1.0.7 (30 Dec 2026, File Intake · Photos and Split Stories Build 1) — PHOTOS TRIMMED TO THE FACES (Jeff: "always"). The photos on a card (IxUc.faces, ix-uc v1.1.0).
 
@@ -93,8 +110,8 @@
    ════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
-  if (window.IxDrafts && window.IxDrafts.version >= '1.0.7') return;
-  var VERSION = '1.0.7';
+  if (window.IxDrafts) return;   // v1.0.10: '1.0.10' sorts before '1.0.9' as text
+  var VERSION = '1.0.10';
   var FILE = 'ix-drafts-v' + VERSION + '.js';
   var TAG = '[ix-drafts v' + VERSION + ']';
 
@@ -264,6 +281,7 @@
       var hit = ex.filter(function (c) { return t.indexOf(c.name) !== -1; })[0] || ex[0];
       return hit ? { go: 'view:' + hit.id, label: 'See it' } : null;
     }
+    if (d.kind === 'article' && PHOTO_NEED.test(t) && !photosOf(d).length && ((d.data || {}).printSource || {}).pdfUrl) return { go: 'compare:photo', label: 'Take one from print' };   // v1.0.8
     if (/photo|intake was not read|picture/i.test(t)) return { go: 'ch:pictures', label: 'Pictures' };
     if (/body|words|print read|pdf|type or paste|read off/i.test(t)) return { go: 'f:bodyHtml', label: 'Body' };
     if (/headline|title/i.test(t)) return { go: 'f:name', label: 'Headline' };
@@ -351,9 +369,9 @@
     if (x.photoNone && !n) return 'none';
     return 'plain';
   }
-  function printedWords(d) {
-    var n = Number((d.data || {}).imageCount) || 0;
-    return n ? ' Print shows ' + n + ' photo' + (n === 1 ? '' : 's') + '.' : '';
+  function noneWords(data) {   // v1.0.8 the red line of a draft with no photos
+    var pn = data.photoNone, n = Number(data.imageCount) || 0;
+    return (!pn ? 'No photos found in Intake' : pn.folder ? 'The folder ' + q(pn.folder) + ' holds no photos' : 'No folder in Intake matches this story') + (n ? ' (print shows ' + n + ')' : '') + '.';
   }
   function countWords(n) { return n + ' photo' + (n === 1 ? '' : 's'); }
   function cleanUrl(u) { var m = /^(https?:\/\/[^\/]+\/[0-9a-f-]{36}\/)/i.exec(String(u || '')); return m ? m[1] : String(u || ''); }
@@ -422,6 +440,7 @@
   /* One button's work on one card: busy while it runs, the outcome in the card, nothing written when it fails. */
   function photoWork(d, what, fn) {
     var u = U(d.id); if (u.busy) return;
+    if (!u.sortAs) u.sortAs = d.status;   // v1.0.10 the card keeps its place
     u.busy = what; u.note = ''; draw();
     return fn().then(function (note) {
       u.busy = false; u.note = (note && note.text) || ''; u.tone = (note && note.tone) || 'info';
@@ -452,9 +471,9 @@
             return saveDraft(now, data, ['Two folders could be this story: pick one for its photos.'].concat(rest)).then(function () { return null; });
           }
           if (had) return { text: 'No new photos in Intake for this story.' };
-          if (data.noPhoto) return { text: 'Still no photos in Intake for this story.' };
+          if (data.noPhoto) return { text: 'Checked Intake again: no photos.' };
           data.photoNone = { folder: pm.textFolder || '', at: new Date().toISOString() };
-          return saveDraft(now, data, [pm.textFolder ? 'The folder ' + q(pm.textFolder) + ' holds no photos.' : 'No folder in Intake matches this story.'].concat(rest)).then(function () { return null; });
+          return saveDraft(now, data, [noneWords(data)].concat(rest)).then(function () { return { text: 'Checked Intake again: no photos.' }; });
         });
       });
     });
@@ -497,7 +516,7 @@
       return freshDraft(d.id).then(function (now) {
         var data = copy(now.data), needs = now.needs || [];
         if (on) { data.noPhoto = true; needs = needs.filter(function (t) { return !PHOTO_NEED.test(t); }); }
-        else { delete data.noPhoto; needs = [data.photoNone && data.photoNone.folder ? 'The folder ' + q(data.photoNone.folder) + ' holds no photos.' : 'No folder in Intake matches this story.'].concat(needs); if (!data.photoNone) data.photoNone = { folder: '', at: new Date().toISOString() }; }
+        else { delete data.noPhoto; needs = [noneWords(data)].concat(needs.filter(function (t) { return !PHOTO_NEED.test(t); })); }
         return saveDraft(now, data, needs).then(function () { return null; });
       });
     });
@@ -506,9 +525,7 @@
   function photoStage(d, ps) {
     var x = d.data || {};
     if (ps === 'two') return '<div class="ixd-stage ixd-say ixd-say--ask">Two folders could be this story. Nothing is added until you pick one.</div>';
-    if (ps === 'none') return '<div class="ixd-stage ixd-say ixd-say--bad"><span>' + esc((x.photoNone.folder ? 'The folder ' + q(x.photoNone.folder) + ' holds no photos.' : 'No folder in Intake matches this story.') + printedWords(d)) +
-      ' <button type="button" class="ixd-lk ixd-lk--plain" data-ixd-match="' + esc(d.id) + '">Match again</button></span></div>';
-    if (ps === 'without') return '<div class="ixd-stage ixd-say ixd-say--ok"><span>This story runs without a photo. <button type="button" class="ixd-lk ixd-lk--plain" data-ixd-withoutno="' + esc(d.id) + '">cancel</button></span></div>';
+    if (ps === 'without') return '<div class="ixd-stage ixd-say ixd-say--ok"><span>This story runs without a photo. You can still add one.</span></div>';
     return '';
   }
   function photoActs(d, ps, busy) {
@@ -516,10 +533,9 @@
     var one = function (cls, attr, words) { return '<div class="ixd-acts"><button type="button" class="ixd-btn ixd-btn--wide' + cls + '" ' + attr + off + ' title="' + esc(words) + '">' + esc(words) + '</button></div>'; };
     if (ps === 'two') return x.photoChoices.slice(0, 2).map(function (f, i) {
       return one(' ixd-btn--line', 'data-ixd-pick="' + id + '" data-i="' + i + '"', busy === 'pick' + i ? 'Adding\u2026' : 'Add ' + f.ids.length + ' from ' + q(f.label)); }).join('');
-    if (ps === 'none') return (x.printSource && x.printSource.pdfUrl ? one(' ixd-btn--line', 'data-ixd-go="' + id + '" data-ixd-to="compare:photo"', 'Take the photo off the printed page') : '') +
-      one('', 'data-ixd-without="' + id + '"', busy === 'without' ? 'Saving\u2026' : 'Run without a photo');
     if (ps === 'added') return one('', 'data-ixd-out="' + id + '"', busy === 'out' ? 'Taking them out\u2026' : 'Take the ' + countWords(x.photosAdded.ids.length) + ' out again');
-    return one(photosOf(d).length ? '' : ' ixd-btn--line', 'data-ixd-match="' + id + '"', busy === 'match' ? 'Reading Intake\u2026' : 'Match photos again');
+    return one(photosOf(d).length ? '' : ' ixd-btn--line', 'data-ixd-match="' + id + '"', busy === 'match' ? 'Reading Intake\u2026' : 'Match photos again') +
+      (photosOf(d).length ? '' : '<label class="ixd-chk"><input type="checkbox" data-ixd-without="' + id + '"' + (ps === 'without' ? ' checked' : '') + off + '><span>' + (busy === 'without' ? 'Saving\u2026' : 'Run without a photo') + '</span></label>');   // v1.0.8
   }
   function addedNote(x) {
     var pa = x.photosAdded;
@@ -547,8 +563,8 @@
       }).join('') + '</div>';
     }
     /* what it needs, then what it has */
-    var lines = '', needs = (d.needs || []).filter(function (t) { return !((ps === 'two' || ps === 'none') && PHOTO_NEED.test(t)); }), shown = 0;
-    var tight = ps === 'two' || ps === 'none' || ps === 'added' || (ps && u.note), MAX = tight ? 1 : ps ? 2 : 3;   /* v1.0.4: the stage or the note says it; the rest keeps to its space */
+    var lines = '', needs = (d.needs || []).filter(function (t) { return !(ps === 'two' && PHOTO_NEED.test(t)); }), shown = 0;
+    var tight = ps === 'two' || ps === 'added' || (ps && u.note), MAX = tight ? 1 : ps ? 2 : 3;   /* v1.0.4: the stage or the note says it; the rest keeps to its space */
     needs.forEach(function (t) {
       if (shown >= MAX) return; shown++;
       if (st === 'waiting') { lines += '<li class="ixd-li ixd-li--wait"><i></i><span>' + esc(t) + '</span></li>'; return; }
@@ -557,7 +573,7 @@
         esc(t) + ' <b>' + esc(rt ? rt.label : 'Open') + ' →</b></button></li>';
     });
     if (needs.length > MAX) lines += '<li class="ixd-li ixd-li--more"><span>+' + (needs.length - MAX) + ' more: ' + esc(GO[st]) + ' shows them all.</span></li>';
-    var hasMax = needs.length ? 1 : MAX + 1;   /* v1.0.1: with needs on the card, one green line, so nothing is cut in half */
+    var hasMax = ps && ps !== 'two' && !photosOf(d).length && needs.length && (u.note || shown > 1) ? 0 : needs.length ? 1 : MAX + 1;   /* v1.0.8: the checkbox row needs the space */   /* v1.0.1: with needs on the card, one green line, so nothing is cut in half */
     hasLines(d).slice(0, hasMax).forEach(function (t) { if (shown >= MAX + 1) return; shown++; lines += '<li class="ixd-li ixd-li--has"><i></i><span>' + esc(t) + '</span></li>'; });
     if (st === 'waiting' && x.fromForm !== true) lines += shown < MAX + 1 ? '<li class="ixd-li ixd-li--wait"><i></i><span>You can open it now and fill in the rest yourself.</span></li>' : '';
     h += '<ul class="ixd-lines">' + lines + '</ul>';
@@ -586,16 +602,17 @@
   }
 
   /* -- the tab -------------------------------------------------- */
+  function stOf(d) { return (D.ui[d.id] && D.ui[d.id].sortAs) || d.status; }   // v1.0.8
   function rowsFor(kind) {
     var L = D.lists[kind]; if (!L) return [];
     var f = F(kind);
     return L.rows.filter(function (d) {
-      if (f.status && d.status !== f.status) return false;
+      if (f.status && stOf(d) !== f.status) return false;
       if (f.issue === '__none') return !d.printIssue;
       if (f.issue && d.printIssue !== f.issue) return false;
       return true;
     }).sort(function (a, b) {
-      return (ORDER[a.status] || 0) - (ORDER[b.status] || 0) || String(a.printIssue || '').localeCompare(String(b.printIssue || '')) ||
+      return (ORDER[stOf(a)] || 0) - (ORDER[stOf(b)] || 0) || String(a.printIssue || '').localeCompare(String(b.printIssue || '')) ||
         (parseInt(a.pages, 10) || 0) - (parseInt(b.pages, 10) || 0) || String(a.name || '').localeCompare(String(b.name || ''));
     });
   }
@@ -763,26 +780,26 @@
     if ((a = t.closest('[data-ixd-discard-no]'))) { var u0 = U(a.getAttribute('data-ixd-discard-no')); u0.confirm = false; draw(); return; }
     if ((a = t.closest('[data-ixd-discard]'))) { var u1 = U(a.getAttribute('data-ixd-discard')); u1.confirm = true; u1.note = ''; draw(); return; }
     if ((a = t.closest('[data-ixd-same]'))) { var d2 = byId(a.getAttribute('data-ixd-same')); if (d2 && !a.disabled) updateSame(d2); return; }
-    if ((a = t.closest('[data-ixd-match],[data-ixd-pick],[data-ixd-out],[data-ixd-without],[data-ixd-withoutno]'))) {   /* v1.0.4 */
+    if ((a = t.closest('[data-ixd-match],[data-ixd-pick],[data-ixd-out],[data-ixd-without]'))) {   /* v1.0.4 */
       if (a.disabled) return;
       var pick = function (n) { return a.hasAttribute(n) ? byId(a.getAttribute(n)) : null; }, dp;
       if ((dp = pick('data-ixd-match'))) matchAgain(dp);
       else if ((dp = pick('data-ixd-pick'))) pickFolder(dp, Number(a.getAttribute('data-i')) || 0);
       else if ((dp = pick('data-ixd-out'))) takeOut(dp);
-      else if ((dp = pick('data-ixd-without'))) without(dp, true);
-      else if ((dp = pick('data-ixd-withoutno'))) without(dp, false);
+      else if ((dp = pick('data-ixd-without'))) without(dp, !!a.checked);
       return;
     }
     if ((a = t.closest('[data-ixd-go]'))) { var d3 = byId(a.getAttribute('data-ixd-go')); if (d3 && !a.disabled) finish(d3, a.getAttribute('data-ixd-to') || ''); return; }
-    if ((a = t.closest('[data-ixd-clear]'))) { F(D.kind)[a.getAttribute('data-ixd-clear')] = ''; draw(); return; }
+    if ((a = t.closest('[data-ixd-clear]'))) { letGo(); F(D.kind)[a.getAttribute('data-ixd-clear')] = ''; draw(); return; }
     if ((a = t.closest('[data-ixd-retry]'))) { refresh(); return; }
     if ((a = t.closest('[data-ixd-type]'))) { var ty = a.getAttribute('data-ixd-type'); openDrafts({ type: ty, issue: F(D.kind).issue }); return; }
   }
+  function letGo() { Object.keys(D.ui).forEach(function (id) { delete D.ui[id].sortAs; }); }   // v1.0.10 a new filter sorts afresh
   function onChange(e) {
     var t = e.target;
     if (!t || !t.getAttribute || !D.host || !D.host.contains(t)) return;
     var k = t.getAttribute('data-ixd-f'); if (!k) return;
-    F(D.kind)[k] = t.value; draw();
+    letGo(); F(D.kind)[k] = t.value; draw();
   }
 
   /* -- public -------------------------------------------------- */
@@ -877,6 +894,8 @@
       '.ixd .ixd-btn--quiet{border:1px solid ' + C.line + ';background:' + C.paper + ';color:' + C.ink + '}' +
       '.ixd .ixd-btn--match{flex:1;height:38px;font-size:13px;border:1px solid ' + C.info + ';background:' + C.infoPale + ';color:' + C.info + '}' +
       '.ixd .ixd-btn--wide{flex:1;min-width:0;border:1px solid ' + C.line + ';background:' + C.paper + ';color:' + C.mid + '}' +   /* v1.0.4 */
+      '.ixd .ixd-chk{display:flex;align-items:center;justify-content:flex-start;gap:9px;height:24px;margin:0;flex:none;cursor:pointer;font-size:14px;font-weight:500;color:' + C.ink + ';background:transparent}.ixd .ixd-chk span{background:transparent}' +   /* v1.0.8 */
+      '.ixd .ixd-chk input{appearance:auto;-webkit-appearance:auto;width:18px;height:18px;margin:0;flex:none;accent-color:' + C.ok + ';cursor:pointer}' +
       '.ixd .ixd-btn--wide.ixd-btn--line{border:1px solid ' + C.ink + ';color:' + C.ink + ';font-weight:700}' +
       '.ixd .ixd-stage.ixd-say{display:flex;align-items:center;border-radius:8px;padding:10px 14px;font-size:13px;line-height:1.45;overflow:hidden}' +
       '.ixd .ixd-say span{background:transparent}' +
