@@ -1,3 +1,11 @@
+// ix-content-v1.7.12.js
+//
+// v1.7.12 (29 Dec 2026, Past Flipbooks S1, found by Jeff on the first live test) — CUSTOMERS IS FOUND BY ITS REAL NAME.
+//   Webflow's name for it is "🛡️ CUSTOMERS", and customersCid looked for exactly "customers", so GET /editions?taId= stopped
+//   with "not in ix-content's collections list". It now compares the letters only. The customer headshot routes (v1.5.1) use
+//   the same lookup. A title's print editions also list when its ad links cannot be read (the count then says 0 linked).
+//   GET /health lists the FILES binding.
+//
 // ix-content-v1.7.11.js
 //
 // v1.7.11 (29 Dec 2026, Past Flipbooks S1) — PRINT EDITIONS: a title's past print issues, readable on its Past Issues page.
@@ -557,7 +565,7 @@
 //   (HOME_TABLES, code: a table name is how code reaches D1); HC-P-CH3-2 batch size cap 50 ops (BATCH_MAX);
 //   HC-P-CH3-3 burst 429 wait cap 20 s (DEFAULTS.burst). Field slugs and create defaults live in KV, not code.
 
-const VERSION = '1.7.11';
+const VERSION = '1.7.12';
 const WF = 'https://api.webflow.com/v2';                         // HC-P-CH1-8
 const PAGE = 100;                                                // HC-P-CH1-8 · Webflow lists at most 100 a request
 const KV_KEYS = {                                                // HC-P-CH1-7
@@ -3387,7 +3395,9 @@ async function paTiles(db, where, bind) {
 // ── v1.5.1 · a customer's headshot ─────────────────────────────
 const HEADSHOT_FIELD = 'headshot', CUSTOMERS_SLUG = 'customers';   // HC-P-AMS6-24
 async function customersCid(db) {
-  const r = await db.prepare('SELECT collection_id FROM collections WHERE lower(slug)=? OR lower(display_name)=? LIMIT 1').bind(CUSTOMERS_SLUG, CUSTOMERS_SLUG).first();
+  const all = (await db.prepare('SELECT collection_id, slug, display_name FROM collections ORDER BY copied DESC').all()).results || [];
+  const letters = v => String(v || '').toLowerCase().replace(/[^a-z]/g, '');                // v1.7.12: "🛡️ CUSTOMERS"
+  const r = all.find(c => letters(c.slug) === CUSTOMERS_SLUG) || all.find(c => letters(c.display_name) === CUSTOMERS_SLUG);
   if (!r || !r.collection_id) throw httpErr(500, 'The CUSTOMERS collection is not in ix-content\'s collections list yet. Run a sync, then try again.');
   return r.collection_id;
 }
@@ -3656,7 +3666,7 @@ function nlSame(sent, got) {
 async function health(env) {
   const out = { ok: true, version: VERSION, bindings: {
     IX_DB: !!(env.IX_DB && env.IX_DB.prepare), IX_KV: !!env.IX_KV, MEMBERS: !!(env.MEMBERS && env.MEMBERS.fetch), WEBFLOW_TOKEN: !!env.WEBFLOW_TOKEN,
-    ISSUE_DATA: !!(env.ISSUE_DATA && env.ISSUE_DATA.fetch), ISSUE_DATA_KEY: !!env.ISSUE_DATA_KEY,          // v1.2.0 (HC-P-CH4-6)
+    ISSUE_DATA: !!(env.ISSUE_DATA && env.ISSUE_DATA.fetch), ISSUE_DATA_KEY: !!env.ISSUE_DATA_KEY, FILES: !!(env.FILES && env.FILES.get),          // v1.2.0 (HC-P-CH4-6)
   } };
   // ISSUE_DATA may be replaced by contentHome.settings.issueDataUrl; the key is always needed.
   let issueDataUrl = null;
@@ -4228,8 +4238,8 @@ async function peAds(db, r) {
   const list = (((await db.prepare('SELECT * FROM print_ad_checks WHERE title_admin_id=? AND box_json IS NOT NULL').bind(r.title_admin_id).all()).results) || [])
     .filter(c => (c.pdf_url && c.pdf_url === r.source_url) || peKey(c.issue_name) === r.name_key).map(paCheckOut).filter(c => c.box && (c.pdfPage || c.page));
   const ids = [...new Set(list.map(c => c.customerId).filter(Boolean))], web = new Map();
-  if (ids.length) {
-    const cid = await customersCid(db);
+  const cid = ids.length ? await customersCid(db).catch(e => { console.log('ix-content edition ads: ' + e.message); return null; }) : null;   // v1.7.12
+  if (cid) {
     for (const part of chunk(ids, 80)) (((await db.prepare('SELECT item_id, name, field_data FROM copy_items WHERE collection_id=? AND item_id IN (' + part.map(() => '?').join(',') + ')').bind(cid, ...part).all()).results) || [])
       .forEach(x => { const f = peJson(x.field_data)[PE_SITE_FIELD]; web.set(x.item_id, { name: x.name, href: peWeb(f && typeof f === 'object' ? f.url : f) }); });
   }
