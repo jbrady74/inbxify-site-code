@@ -1,23 +1,19 @@
-/* ta-print-issues-v3.14.0.js
+/* ta-print-issues-v3.15.0.js
    ════════════════════════════════════════════════════════════════
    INBXIFY T-A — THE ALLOCATOR (the list of issues; was "Print Issues")
-   Companions: ta-print-issues-v3.3.0.css
-               ta-print-editions-v1.1.0.js (the print edition's half of each row, the switches, Check ads)
+   Companions: ta-print-issues-v3.4.0.css
                ta-print-parse-v1.2.0.css  (upload modal + review-
                                            drafts strip; unchanged)
                ta-print-review-v1.5.4.js  (Print Issue · Intake Review)
                ta-cadence-board-v0.7.36.js (Print Issue · Allocator)
 
-   ── v3.14.0 (30 Dec 2026, Allocator Check Ads S1; names and row ruled by Jeff, 30 Dec) — THE ALLOCATOR ──
-   · The tab and this list are called The Allocator. Its three screens: Intake Review, Allocate, Check ads. Words only: the
-     tab's data-w-tab stays PrintIssue. Replaces the 29 Sept names.
-   · One row, two halves, on one fixed grid under column headings: newsletters (undecided, allocated, state), then the print
-     edition (issue date, readers, ads linked, one ads button), drawn by ta-print-editions v1.1.0. The progress bar is gone:
-     the two counts say the same.
-   · Past issues moved in from Quill are listed with the rest, in their month, and a year that only they have gets its tab.
-     They have nothing to allocate, so their row opens nothing. They show for a title with no print schedule too.
-   · Check ads opens in place of the list.
-   Without ta-print-editions the right half is empty and the rest works as before. HARDCODING: none new.
+   ── v3.15.0 (31 Dec 2026, Allocator Check Ads S1; ruled by Jeff, 31 Dec) — ALLOCATION ONLY, ONE LIST ──
+   Jeff, 31 Dec: the print edition was "taking up too much important real estate for the allocation of print"; "go back to
+   where we were". The rows are v3.13.0's again, bar included. The print edition (dates, readers, ads) is on its own tab,
+   Print Management (ta-print-editions v1.2.0). And no 2026 / 2027 tabs: every issue is in one list, newest first.
+   Kept from v3.14.0: the names (The Allocator, Intake Review, Allocate). HARDCODING: none new.
+
+   ── v3.14.0 (30 Dec 2026) — the print edition's half on each row. Taken back out in v3.15.0.
 
    ── v3.13.0 (30 Dec 2026, Print Front Page S1) — THE FRONT PAGE'S LEAD, ON THE ISSUE'S ROW ──
    For a title with no newsletter, an issue's row says which story leads the front page, with Change (ta-print-lead
@@ -405,7 +401,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '3.14.0';
+  var VERSION = '3.15.0';
 
   /* v3.2.3 — the surface name, once. Read by headHtml() for both
      the canonical header and its fallback, and by the breadcrumb
@@ -657,8 +653,11 @@
 
   /* Slots ARE the plan, filtered to the year. No arithmetic — an
      entry exists or it does not. */
-  function slotsFor(year) {
-    return S.plan.filter(function (e) { return e.y === year; });
+  function slotsFor() {
+    /* v3.15.0: every year, oldest first (render turns it round); an entry with no month sits at its year's start */
+    return S.plan.map(function (e, i) { return { e: e, i: i }; }).sort(function (a, b) {
+      return ((a.e.y || 0) - (b.e.y || 0)) || ((a.e.m == null ? -1 : a.e.m) - (b.e.m == null ? -1 : b.e.m)) || a.i - b.i;
+    }).map(function (x) { return x.e; });
   }
 
   /* Every year the plan mentions, newest first. A year with no
@@ -709,10 +708,7 @@
 
     /* Anything unmatched is shown, not dropped. A rename or a typo
        must never make an issue disappear. */
-    /* v3.14.0: an issue planned in another year is on the calendar; it shows under its own year */
-    S.orphans = S.parsed.filter(function (I, i) {
-      return !used[i] && !S.plan.some(function (e) { return e.y !== S.year && ((e.source && norm(e.source) === norm(I.source)) || (I.named && norm(e.label) === norm(I.name))); });
-    });
+    S.orphans = S.parsed.filter(function (_, i) { return !used[i]; });
 
     /* v3.9.1 — a saved review of a PDF that already has rows (a Send
        that stopped) belongs to that issue, on its row. */
@@ -769,6 +765,7 @@
       return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[c];
     });
   }
+  function pct(n, t) { return t ? (n / t * 100).toFixed(1) + '%' : '0%'; }
 
   function fmtDate(raw) {
     var d = new Date(raw);
@@ -791,12 +788,18 @@
   }
 
   function progHtml(I) {
-    return '<span class="tpi-prog">' +   /* v3.14.0: no bar, the counts say it */
+    var tot = I.items - (I.ads || 0);   /* v3.9.2 — content only */
+    return '<span class="tpi-prog">' +
       '<span class="tpi-n ' + (I.und ? 'tpi-n--open' : 'tpi-n--mute') + '">' +
         '<b>' + I.und + '</b><span>UNDECIDED</span></span>' +
       '<span class="tpi-n ' + (I.alloc ? 'tpi-n--done' : 'tpi-n--mute') + '">' +
         '<b>' + I.alloc + '</b><span>ALLOCATED</span></span>' +
-      '</span>';
+      '<span class="tpi-bar">' +
+        '<i class="tpi-b--al" style="width:' + pct(I.alloc, tot) + '"></i>' +
+        '<i class="tpi-b--pk" style="width:' + pct(I.park,  tot) + '"></i>' +
+        '<i class="tpi-b--dl" style="width:' + pct(I.del,   tot) + '"></i>' +
+        '<i class="tpi-b--un" style="width:' + pct(I.und,   tot) + '"></i>' +
+      '</span></span>';
   }
 
   function filledHtml(I, label) {
@@ -817,7 +820,8 @@
         '</span>' +
         draftLineHtml(I) +   /* v3.10.5 */
         (window.TaPrintLead ? window.TaPrintLead.lineHtml(I.named ? I.name : (label || I.source)) : '') +   /* v3.13.0 */
-        (d ? '<span class="tpi-meta" style="color:var(--ix-gold-ink, #8A6E2E) !important">Review not finished \u00b7 ' + (d.checked || 0) + ' of ' + (d.pages || '?') + ' pages checked' +
+        (d ? '<span class="tpi-meta" style="color:var(--ix-gold-ink, #8A6E2E) !important">Send stopped \u00b7 ' +
+               'Intake Review not finished \u00b7 ' + (d.checked || 0) + ' of ' + (d.pages || '?') + ' pages checked' +
                (d.savedAt ? ' \u00b7 saved ' + esc(fmtWhen(d.savedAt)) : '') + '</span>' : '') +
         (d && S.discardErr[d.key] ? '<span class="tpi-meta" style="color:var(--ix-salmon-ink, #C0432B) !important">' +
                esc(S.discardErr[d.key]) + '</span>' : '') +
@@ -825,19 +829,9 @@
       progHtml(I) +
       (d ? stoppedActs(d)
          : '<span class="tpi-st ' + (done ? 'tpi-st--done' : 'tpi-st--open') + '">' +
-             (done ? 'Complete' : 'Open') + '</span>' + editionCells([I.named ? I.name : '', label, I.source]) +
-           '<span class="tpi-chev">\u203A</span>') +
+             (done ? 'Complete' : 'Open') + '</span>') +
+      '<span class="tpi-chev">\u203A</span>' +
     '</div>';
-  }
-
-  /* v3.14.0 — the print edition's half of a row (ta-print-editions), or nothing */
-  function PE() { return window.TaPrintEditions && window.TaPrintEditions.cells ? window.TaPrintEditions : null; }
-  function editionCells(names) { return PE() ? PE().cells(names) : ''; }
-  function listed() {   /* every issue this page already has a row for, whatever its year */
-    var o = S.plan.map(function (e) { return e.label; });
-    S.parsed.forEach(function (I) { o.push(I.named ? I.name : I.source); });
-    S.drafts.forEach(function (d) { if (d.issueName) o.push(d.issueName); });
-    return o;
   }
 
   /* v3.10.5 — the drafting job's count for this issue (ix-draft-job), in ink, not orange.
@@ -864,12 +858,13 @@
     var hasReview = !!(window.IXPrintReview && window.IXPrintReview.resume);
     if (S.discardBusy === d.key) return '<span class="tpi-act"><span class="tpi-meta">Discarding\u2026</span></span>';
     if (S.discard === d.key) {
-      return '<span class="tpi-act tpi-act--wide">' +
+      return '<span class="tpi-act" style="display:flex;align-items:center;gap:12px">' +
         '<span class="tpi-meta">Discard this Intake Review? The rows already sent stay.</span>' +
         '<button type="button" class="ix-btn ix-btn--danger" data-tpi-discard-yes="' + esc(d.key) + '">Discard</button>' +
         '<button type="button" class="ix-revert" data-tpi-discard-no="1">Keep</button></span>';
     }
-    return '<span class="tpi-st tpi-st--open">Stopped</span><span class="tpi-act">' +
+    return '<span class="tpi-act" style="display:flex;align-items:center;gap:12px">' +
+      '<span class="tpi-st tpi-st--open">Send stopped</span>' +
       '<button type="button" class="ix-revert" data-tpi-discard="' + esc(d.key) + '">Discard</button>' +
       (hasReview ? '<button type="button" class="ix-btn ix-btn--primary ix-btn--gold" data-tpi-resume="' +
                      esc(d.key) + '">Resume review</button>' : '') +
@@ -889,15 +884,13 @@
         '<span class="tpi-mn">' + esc(s.label) +
           (s.sub ? ' <span class="tpi-meta">' + esc(s.sub) + '</span>' : '') + '</span>' +
         '<span class="tpi-meta">' + (fut ? 'not published yet'
-          : PE() && PE().has(s.label) ? 'Past issue, not allocated'
           : s.source ? esc(s.source) + ' \u2014 not parsed yet'
           : 'no PDF uploaded') + '</span>' +
       '</span>' +
       '<span class="tpi-st tpi-st--none">' + (fut ? 'Upcoming' : 'Empty') + '</span>' +
-      (editionCells([s.label]) ||   /* v3.14.0: a past issue moved in from Quill for this month */
       '<span class="tpi-act"><button type="button" class="ix-btn ix-btn--primary tpi-up"' +
         (off ? ' disabled title="' + esc(why) + '"' : '') +
-        ' data-tpi-up="' + esc(s.k) + '">Upload PDF</button></span>') +
+        ' data-tpi-up="' + esc(s.k) + '">Upload PDF</button></span>' +
     '</div>';
   }
 
@@ -934,8 +927,8 @@
         '</span>' +
         (err ? '<span class="tpi-meta" style="color:var(--ix-salmon-ink, #C0432B) !important">' + esc(err) + '</span>' : '') +
       '</span>' +
-      (asking ? '' : '<span class="tpi-st tpi-st--open">In review</span>') +
-      '<span class="tpi-act' + (asking ? ' tpi-act--wide' : '') + '">' + act + '</span>' +
+      '<span class="tpi-st tpi-st--open">In review</span>' +
+      '<span class="tpi-act" style="display:flex;align-items:center;gap:12px">' + act + '</span>' +
     '</div>';
   }
 
@@ -997,16 +990,14 @@
       file: 'ta-print-issues-v' + VERSION + '.js',
       version: VERSION,
       title: SURFACE,
-      blurb: 'One row per print issue. No PDF yet: Upload PDF reads it page by page. In review: the row reopens its ' +
-             'Intake Review where it was left. Sent: the row opens Allocate, where its stories go to newsletters. On the ' +
-             'right is the issue\u2019s print edition for readers: its date, whether readers can open it, and its ads. Find ads ' +
-             'reads every page with AI; Check ads opens them for a person to check. Allocating never waits for the ads.',
+      blurb: 'One row per print issue, newest first. No PDF yet: Upload PDF reads it page by page. In review: the row reopens ' +
+             'its Intake Review where it was left. Sent: the row shows how many items are undecided and allocated, and opens ' +
+             'Allocate, where they go to newsletters. The list redraws itself after any of them saves. The print edition ' +
+             'readers open, and its ads, are on the Print Management tab.',
       scenarios: [
-        { name: 'ix-content \u00b7 /allocations/batch', note: 'used by the Intake Review and Allocate to write ALLOCATIONS rows, Webflow first, then D1 (TA_CONFIG.contentUrl)' },
-        { name: 'ix-content \u00b7 /editions', note: 'the print editions, their dates, page pictures, ads and switches' },
-        { name: 'inbxify-anthropic-proxy', note: 'the AI that finds the ads' }
+        { name: 'ix-content \u00b7 /allocations/batch', note: 'used by the Intake Review and Allocate to write ALLOCATIONS rows, Webflow first, then D1 (TA_CONFIG.contentUrl)' }
       ],
-      companions: 'ta-print-issues-v3.3.0.css \u00b7 ta-print-editions v1.1.0 \u00b7 ix-edition-ads v1.1.0 \u00b7 ix-ad-finder v1.0.2 \u00b7 ix-print-parse Worker (page reads, drafts) \u00b7 ix-refresh-helper v1.1.0'
+      companions: 'ta-print-issues-v3.4.0.css \u00b7 ix-print-parse Worker (page reads, drafts) \u00b7 ix-refresh-helper v1.1.0'
     });
   }
 
@@ -1040,7 +1031,6 @@
         S.plan = read.plan; S.planned = read.ok;
         S.parsed = harvest();
         fetchDrafts();
-        if (PE()) PE().load();   /* v3.14.0 */
         render();
       });
     } else {
@@ -1054,7 +1044,7 @@
 
     if (!S.planned) { renderNoPlan(); return; }
 
-    var slots = attach(slotsFor(S.year)).slice().reverse();   /* newest first */
+    var slots = attach(slotsFor()).slice().reverse();   /* newest first */
     var future = slots.filter(isFuture);
 
     /* v3.10.2 — every issue on the schedule shows; no counts, no show/hide (Jeff, 3 Dec). */
@@ -1065,16 +1055,6 @@
     });
     var nTick = Object.keys(S.tick).length;
 
-    var years = planYears();
-    if (PE()) PE().years(listed()).forEach(function (y) { if (years.indexOf(y) < 0) years.push(y); });   /* v3.14.0 */
-    years.sort(function (a, b) { return b - a; });
-
-    /* v3.14.0 — past issues with no row of their own go in at their month */
-    var rows = shown.map(function (x) { return { m: x.m, html: x.issue ? filledHtml(x.issue, x.label) : x.draft ? inReviewHtml(x.draft, x.label) : emptyHtml(x) }; });
-    if (PE()) PE().past(listed(), S.year).forEach(function (p) {
-      var at = 0; while (at < rows.length && (rows[at].m == null || rows[at].m >= p.m)) at++;
-      rows.splice(at, 0, { m: p.m, html: PE().pastRow(p.e) });
-    });
 
     S.root.innerHTML =
       '<style>' +
@@ -1085,7 +1065,6 @@
       '.tpi-root .tpi-rmerr{margin:0 0 12px;padding:8px 12px;border-radius:8px;background:#FBECEA;color:#A8322D;font-size:13px}' +
       '</style>' +
       headHtml('', '') +
-      (PE() ? PE().top() : '') +   /* v3.14.0 — the two switches */
 
       /* v3.10.2 — ticked blank issues come off the schedule in one go. */
       (nTick
@@ -1102,46 +1081,36 @@
       (S.rmErr ? '<div class="tpi-rmerr">' + esc(S.rmErr) + '</div>' : '') +
 
 
-      /* Year tabs are CHANNEL tabs — the same row Asset Library and
-         Newsletters use — not a third kind invented here. */
-      (years.length > 1 && window.IxTabs
-        ? window.IxTabs.l1(years.map(function (y) {
-            return { key: String(y), label: String(y) };
-          }), String(S.year), 'data-tpi-yr')
-        : years.length > 1
-          ? '<div class="tpi-yr">' + years.map(function (y) {
-              return '<button type="button" class="tpi-yb' + (y === S.year ? ' tpi-yb--on' : '') +
-                     '" data-tpi-yr="' + y + '">' + y + '</button>';
-            }).join('') + '</div>'
-          : '') +
-
       /* v3.8.2 — unfinished work leads, in its own box, whether or not
          it is planned. The box is the separating line. */
       ((S.orphanDrafts || []).length
         ? '<div class="tpi-dr"><span class="tpi-dr-h">Intake Review \u00b7 in progress</span>' +
             '<div class="tpi-list" style="margin:0">' +
-              S.orphanDrafts.map(function (d) { return inReviewHtml(d, '', !S.plan.some(function (e) { return norm(e.label) === norm(d.issueName); })); }).join('') +
+              S.orphanDrafts.map(function (d) { return inReviewHtml(d, '', true); }).join('') +
             '</div>' +
           '</div>'
         : '') +
 
       /* v3.8.0 — one row per issue, opening its stage. */
-      (PE() && rows.length ? PE().head() : '') +
-      '<div class="tpi-list">' + rows.map(function (x) { return x.html; }).join('') + '</div>' +
+      '<div class="tpi-list">' +
+        shown.map(function (s) {
+          return s.issue ? filledHtml(s.issue, s.label)
+               : s.draft ? inReviewHtml(s.draft, s.label)
+               : emptyHtml(s);
+        }).join('') +
+      '</div>' +
 
       /* Named but matching no slot. Shown rather than dropped — a
          rename must never make an issue disappear. */
       (S.orphans.length
         ? '<div class="tpi-orph"><span class="tpi-orph-h">Not on the calendar</span>' +
-          '<span class="tpi-orph-w">No planned issue in ' + S.year + ' names this ' +
+          '<span class="tpi-orph-w">No planned issue names this ' +
             'source or matches this name. Add <code>\"source\"</code> to the plan entry ' +
             '\u2014 it is the reliable key, because the filename is written once per ' +
             'parse and the name is repeated on every row.</span>' +
           S.orphans.map(function (I) { return filledHtml(I); }).join('') + '</div>'
-        : '') +
-      '<div data-tpe-rail></div>';
+        : '');
 
-    if (PE()) PE().drawn();
     wireRefresh();
     if (S.boardHost) S.boardHost.hidden = true;
   }
@@ -1149,14 +1118,9 @@
   /* A missing schedule is a stated absence, not an empty page. It
      names the field and shows the shape the value takes, because the
      next thing the operator does is go and write one. */
-  function pastOnlyHtml() {   /* v3.14.0 — a title with no schedule can still have past issues */
-    var l = PE() ? PE().past(listed()) : [];
-    return (l.length ? '<div style="height:18px"></div>' + PE().head() + '<div class="tpi-list">' + l.map(function (p) { return PE().pastRow(p.e); }).join('') + '</div>' : '') + '<div data-tpe-rail></div>';
-  }
   function renderNoPlan() {
     S.root.innerHTML =
       headHtml('', '') +
-      (PE() ? PE().top() : '') +
       draftsStripHtml() +
       '<div class="tpi-noplan">' +
         '<b>No publishing schedule set for this title.</b>' +
@@ -1171,8 +1135,7 @@
         '  { "name": "January 2026",  "y": 2026, "m": 1 },\n' +
         '  { "name": "February 2026", "y": 2026, "m": 2 }\n' +
         ']</pre>' +
-      '</div>' + pastOnlyHtml();
-    if (PE()) PE().drawn();
+      '</div>';
     wireRefresh();
     if (S.boardHost) S.boardHost.hidden = true;
   }
@@ -2596,28 +2559,11 @@
     p.insertBefore(S.boardHost, p.firstChild);
     p.insertBefore(S.root, p.firstChild);
 
-    /* v3.14.0 — Check ads opens here, in place of the list */
-    if (PE()) {
-      S.adsHost = document.createElement('div');
-      S.adsHost.className = 'ix-own';
-      S.adsHost.hidden = true;
-      p.insertBefore(S.adsHost, S.boardHost);
-      PE().bind({
-        root: S.root, host: S.adsHost, name: SURFACE,
-        visible: function () { return !S.picked && !S.root.hidden && S.root.offsetParent !== null; },
-        redraw: function () { if (!S.picked) render(); }
-      });
-      S.root.addEventListener('change', function (e) { PE().change(e.target); });
-      S.root.addEventListener('input', function (e) { if (e.target.type === 'date') PE().change(e.target); });
-    }
-
     p.addEventListener('click', function (e) {
-      if (S.adsHost && S.adsHost.contains(e.target)) return;                      /* v3.14.0 */
-      if (PE() && S.root.contains(e.target) && PE().click(e)) return;
       var t = e.target.closest &&
               e.target.closest('[data-tpi-discard],[data-tpi-discard-yes],[data-tpi-discard-no],' +
                                '[data-tpi-drafts],[data-tpl-open],' +   /* v3.10.6, v3.13.0 */
-                               '[data-tpi-open],[data-tpi-back],[data-tpi-yr],[data-tpi-show],[data-tpi-up],[data-tpi-resume],[data-tpi-addissue],[data-tpi-tick],[data-tpi-rm],[data-tpi-rm-cancel]');
+                               '[data-tpi-open],[data-tpi-back],[data-tpi-show],[data-tpi-up],[data-tpi-resume],[data-tpi-addissue],[data-tpi-tick],[data-tpi-rm],[data-tpi-rm-cancel]');
       if (!t) return;
       e.preventDefault();
       /* v3.10.6 — the drafting line opens the Drafts tab */
@@ -2643,8 +2589,6 @@
         return;
       }
       if (t.hasAttribute('data-tpi-back')) { S.picked = null; publish(null); render(); return; }
-      if (t.hasAttribute('data-tpi-yr'))   { S.year = parseInt(t.getAttribute('data-tpi-yr'), 10);
-                                             S.show = 'past'; render(); return; }
       if (t.hasAttribute('data-tpi-show')) { S.show = t.getAttribute('data-tpi-show');
                                              render(); return; }
       S.picked = t.getAttribute('data-tpi-open');
@@ -2672,7 +2616,6 @@
     p.dataset.tpiMounted = '1';
     listen();
     render();
-    if (PE()) PE().load(taId());   /* v3.14.0 */
     fetchDrafts();   /* v3.6.0 — async; re-renders when the list lands */
     if (window.TaPrintLead) window.TaPrintLead.load().catch(function () {});   /* v3.13.0 */
     console.log(TAG, 'mounted \u00b7 ' + S.plan.length + ' planned issue(s) across ' +
@@ -2739,7 +2682,7 @@
 
   window.IXPrintIssues = {
     version: VERSION,
-    refresh: function () { S.parsed = harvest(); fetchDrafts(); if (PE()) PE().load(); render(); },
+    refresh: function () { S.parsed = harvest(); fetchDrafts(); render(); },
     issues:  function () { return S.parsed.slice(); },
     plan:    function () { return S.plan.slice(); },
     drafts:  function () { return S.drafts.slice(); },

@@ -1,4 +1,7 @@
-// ta-chrome-v1.0.17.js
+// ta-chrome-v1.0.18.js
+// v1.0.18 (31 Dec 2026, Allocator Check Ads S1; Jeff, 31 Dec: "a different tab") — PRINT MANAGEMENT ON THE RAIL, under The Allocator. The row is
+//   drawn here, as the Content Library group is, so the Designer needs no new tab: it opens the PrintIssue pane and says 'ta:print-view',
+//   and ta-print-editions v1.2.0 shows its list there. Address #PrintManagement. CSS v1.0.18. HC-P-ACA-4 the row's name and place.
 // v1.0.17 (30 Dec 2026, Allocator Check Ads S1; Jeff, 30 Dec) — THE PRINT ISSUES TAB READS "The Allocator", whatever its label in the
 //   Designer (TAB_NAMES, HC-P-ACA-2). data-w-tab stays PrintIssue.
 // ============================================================
@@ -339,7 +342,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.0.17';
+  var VERSION = '1.0.18';
 
   // v1.0.12 — Designer tab name -> the name every module finds its
   // pane by. Runs now, at script load, not in init(): the scripts
@@ -381,6 +384,7 @@
     // work would be discarded.
     if (!pinned) fixTitleCircle();
     if (pinned) gateOperator();
+    printRow();            // v1.0.18
     addressFollowsTab();   // v1.0.14
   }
 
@@ -952,6 +956,27 @@
     var m = /^#lib-(articles|events|realestate)$/.exec(location.hash || '');
     if (m) setTimeout(function () { clOpen(m[1]); }, 0);
     clPaint();
+  }
+
+  // ══════════════════════════════════════════════════════════
+  // PRINT MANAGEMENT  (v1.0.18)
+  // ══════════════════════════════════════════════════════════
+  var PM = { after: 'PrintIssue', label: 'Print Management', hash: 'PrintManagement' };   // HC-P-ACA-4
+  function printRow() {
+    var menu = document.querySelector('.dashboard-tabs.w-tabs .w-tab-menu'), link = menu && menu.querySelector('.w-tab-link[data-w-tab="' + PM.after + '"]');
+    if (!link || menu.dataset.printRow) return; menu.dataset.printRow = '1';
+    var on = false, mine = false, el = clRow('ta-xr', PM.label, open); link.parentNode.insertBefore(el, link.nextSibling);
+    function say() { document.dispatchEvent(new CustomEvent('ta:print-view', { detail: { on: on } })); }
+    function paint() { var here = on && link.classList.contains('w--current'); el.classList.toggle('is-on', here); link.classList.toggle('ta-xr-off', here); if (here) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current'); }
+    function open() { on = true; mine = true; link.click(); mine = false; try { history.replaceState(history.state, '', location.pathname + location.search + '#' + PM.hash); } catch (e) {} say(); paint(); }
+    link.addEventListener('click', function () {   // The Allocator itself: its own list again
+      if (mine || !on) return; on = false; say(); paint();
+      try { history.replaceState(history.state, '', location.pathname + location.search + '#' + PM.after); } catch (e) {}
+    });
+    new MutationObserver(paint).observe(link, { attributes: true, attributeFilter: ['class'] });
+    var fromAddress = function () { if (location.hash === '#' + PM.hash) open(); };
+    window.addEventListener('hashchange', fromAddress);
+    if (document.readyState === 'complete') setTimeout(fromAddress, 150); else window.addEventListener('load', function () { setTimeout(fromAddress, 150); });
   }
 
   function fixTitleCircle() {

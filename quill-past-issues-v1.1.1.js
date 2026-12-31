@@ -1,7 +1,8 @@
-// quill-past-issues-v1.1.0.js
+// quill-past-issues-v1.1.1.js
 // ============================================================
 // INBXIFY — Quill · Onboarding · Past issues
 //
+// v1.1.1 (31 Dec 2026, Jeff) the print edition has its own tab on TA Studio, Print Management; the button goes there. Words and address only.
 // v1.1.0 (30 Dec 2026, Allocator Check Ads S1; Jeff: checking ads happens every month, so it is not onboarding) — ONLY THE MOVE STAYS HERE.
 //   The archive list, issue dates, show/hide, the two switches and the ads are on TA Studio, The Allocator (ta-print-editions v1.1.0).
 //   This tab links the print title, moves its issues, and has a button to that title's Allocator (needs ix-content v1.7.17 for its
@@ -29,7 +30,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-past-issues-v1.1.0.js', VERSION = '1.1.0';
+  var FILE = 'quill-past-issues-v1.1.1.js', VERSION = '1.1.1';
   var QC = window.QUILL_CONFIG || {};
   var CONTENT = String(QC.contentUrl || 'https://ix-content.jeff-2cd.workers.dev').replace(/\/+$/, '');        // HC-P-PF1-13
   var PROSPECT = String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, '');
@@ -105,10 +106,10 @@
   function sorted(tbl, rows, f) { var s = S.sort[tbl]; return rows.slice().sort(function (x, y) { var a = f(x, s[0]), b = f(y, s[0]); return (a < b ? -1 : a > b ? 1 : 0) * s[1]; }); }
   function archive() {   // v1.1.0: how many are there, and the way to them
     var n = S.list.editions.length, t = S.titles.filter(function (x) { return x.taId === S.ta; })[0] || {}, make = S.list.editions.filter(function (e) { return e.hasPdf && !e.rev; }).length;
-    var url = t.slug ? String(QC.titleRoute || '/title-admin/{slug}').replace('{slug}', encodeURIComponent(t.slug)) + '#PrintIssue' : '';                 // HC-P-ACA-3
+    var url = t.slug ? String(QC.titleRoute || '/title-admin/{slug}').replace('{slug}', encodeURIComponent(t.slug)) + '#PrintManagement' : '';                 // HC-P-ACA-3
     return '<div class="qpi-h"><h2>In the archive</h2><span>' + (n ? nn(n, 'issue', 'issues') + (make ? ', ' + make + ' with pages still to make' : '') : 'No issues yet') + '</span>' +
-      (n && url ? '<a class="qpf-btn qpi-to" href="' + esc(url) + '">Check ads in The Allocator</a>' : '') + '</div>' +
-      (n ? '<p class="qpi-p">The Allocator is where you check an issue\u2019s ads, set its date and show it to readers.</p>' : '');
+      (n && url ? '<a class="qpf-btn qpi-to" href="' + esc(url) + '">Open Print Management</a>' : '') + '</div>' +
+      (n ? '<p class="qpi-p">Print Management is where you check an issue\u2019s ads, set its date and show it to readers.</p>' : '');
   }
   function nameOf(r) { return /\d{4}/.test(r.label || '') ? r.label : MON[+r.month.slice(5) - 1] + ' ' + r.month.slice(0, 4); }
   function left() { var have = {}; S.list.editions.forEach(function (e) { if (e.hasPdf) have[key(e.name)] = 1; if (e.from) have[e.from] = 1; });
@@ -201,8 +202,8 @@
     seq.then(function () { return loadList(S.ta).catch(fail); }).then(function () {
       S.busy = ''; S.say = {}; S.tried = false;
       if (errs.length) S.err = errs.join(' · ');
-      if (ok) { S.ok = nn(ok, 'issue is', 'issues are') + ' in the archive.' + (S.list && S.list.onSite ? '' : ' Readers see nothing until you switch print editions on in The Allocator.');
-        try { if (!errs.length && window.IxCelebrate) window.IxCelebrate.play({ title: nn(ok, 'issue', 'issues') + ' moved', sub: 'Next: check their ads in The Allocator' }); } catch (e) {} }
+      if (ok) { S.ok = nn(ok, 'issue is', 'issues are') + ' in the archive.' + (S.list && S.list.onSite ? '' : ' Readers see nothing until you switch print editions on in Print Management.');
+        try { if (!errs.length && window.IxCelebrate) window.IxCelebrate.play({ title: nn(ok, 'issue', 'issues') + ' moved', sub: 'Next: check their ads in Print Management' }); } catch (e) {} }
       paint();
     });
   }
