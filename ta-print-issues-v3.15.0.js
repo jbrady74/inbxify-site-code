@@ -10,7 +10,7 @@
    ── v3.15.0 (31 Dec 2026, Allocator Check Ads S1; ruled by Jeff, 31 Dec) — ALLOCATION ONLY, ONE LIST ──
    Jeff, 31 Dec: the print edition was "taking up too much important real estate for the allocation of print"; "go back to
    where we were". The rows are v3.13.0's again, bar included. The print edition (dates, readers, ads) is on its own tab,
-   Print Management (ta-print-editions v1.2.0). And no 2026 / 2027 tabs: every issue is in one list, newest first.
+   Print Editions (ta-print-editions v1.2.0). And no 2026 / 2027 tabs: every issue is in one list, newest first.
    Kept from v3.14.0: the names (The Allocator, Intake Review, Allocate). HARDCODING: none new.
 
    ── v3.14.0 (30 Dec 2026) — the print edition's half on each row. Taken back out in v3.15.0.
@@ -993,7 +993,7 @@
       blurb: 'One row per print issue, newest first. No PDF yet: Upload PDF reads it page by page. In review: the row reopens ' +
              'its Intake Review where it was left. Sent: the row shows how many items are undecided and allocated, and opens ' +
              'Allocate, where they go to newsletters. The list redraws itself after any of them saves. The print edition ' +
-             'readers open, and its ads, are on the Print Management tab.',
+             'readers open, and its ads, are on the Print Editions tab.',
       scenarios: [
         { name: 'ix-content \u00b7 /allocations/batch', note: 'used by the Intake Review and Allocate to write ALLOCATIONS rows, Webflow first, then D1 (TA_CONFIG.contentUrl)' }
       ],

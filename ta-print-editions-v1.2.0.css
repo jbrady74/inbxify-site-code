@@ -1,5 +1,5 @@
 /* ta-print-editions-v1.2.0.css
-   v1.2.0 (31 Dec 2026, Allocator Check Ads S1) Print Management, a tab of its own. Pairs with ta-print-editions-v1.2.0.js.
+   v1.2.0 (31 Dec 2026, Allocator Check Ads S1) Print Editions, a tab of its own. Pairs with ta-print-editions-v1.2.0.js.
    The list is as wide as what is in it, never stretched. Tokens only. The box carries ix-own. */
 .w-tab-pane.tpe-on > :not(.tpe), .w-tab-pane:not(.tpe-on) > .tpe { display: none !important; }
 .tpe, .tpe button, .tpe label { font-family: var(--ix-font-body); font-size: var(--ix-fs-body); line-height: 1.3; color: var(--ps-ink); }

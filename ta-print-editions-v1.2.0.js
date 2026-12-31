@@ -1,6 +1,6 @@
 /* ta-print-editions-v1.2.0.js
    v1.2.0 (31 Dec 2026, Allocator Check Ads S1; ruled by Jeff, 31 Dec: "just a different tab that talks", "maybe you call it print
-     management") PRINT MANAGEMENT, A TAB OF ITS OWN. Everything about the print edition readers open, off The Allocator's rows:
+     management") PRINT EDITIONS, A TAB OF ITS OWN (Jeff picked the name). Everything about the print edition readers open, off The Allocator's rows:
      · The two switches: print editions on this title's site; links on ads, for all of the publisher's titles.
      · One list of every issue with a print edition, newest first, no year tabs; any heading sorts it. On a row: the issue date, Show to
        readers with what is happening now, ads linked, and one button: Make pages, Find ads, Check ads (until a person has looked at
@@ -21,7 +21,7 @@
 (function () {
   'use strict';
   if (window.TaPrintEditions) return;
-  var VERSION = '1.2.0', NAME = 'Print Management', TAG = '[ta-print-editions]';
+  var VERSION = '1.2.0', NAME = 'Print Editions', TAG = '[ta-print-editions]';
   var MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   var B = null;                                                                     // { pane, el, root, host }: the pane, our own box in it, the list, the ads screen
   var S = { ta: '', list: null, err: '', stale: '', loading: false, edits: {}, busy: '', say: {}, ask: '', thumbs: {}, ads: false, on: false, sort: ['date', -1] };
@@ -180,7 +180,7 @@
     window.IxEditionAds.find({ edition: ed(e), api: api(), token: token, say: function (d, n) { tell(e.id, d < n ? 'Reading page ' + (d + 1) + ' of ' + n : 'Keeping what was found'); } }).then(function (f) { return load().then(function () { return f; }); }).then(function (f) {
       done(e); var bad = f.failed.length ? 'Page' + (f.failed.length > 1 ? 's ' : ' ') + f.failed.join(', ') + ' of ' + e.name + ' could not be read.' : '';
       if (visible() && byId(e.id)) { showAds(byId(e.id), bad, f.failed); return; }                 // else he is on something else: leave him there
-      S.err = bad; redraw(); toast(f.found ? nn(f.found, 'ad', 'ads') + ' found in ' + e.name + '. Press Check ads on its row in Print Management.' : 'No ads were found in ' + e.name + '.');
+      S.err = bad; redraw(); toast(f.found ? nn(f.found, 'ad', 'ads') + ' found in ' + e.name + '. Press Check ads on its row in Print Editions.' : 'No ads were found in ' + e.name + '.');
     }, function (x) { done(e); S.err = 'Find ads stopped: ' + why(x); redraw(); });
   }
   function showAds(e, bad, failed) {
@@ -192,14 +192,14 @@
   function join(o) { return Promise.resolve().then(function () { return maker().post(api(), token, '/editions/join', o); }); }
   function date(o) {   // { taId, name, date }
     if (!o || !o.date) return Promise.resolve(null);
-    return join({ taId: o.taId, name: String(o.name || '').trim(), date: o.date }).catch(function (e) { console.warn(TAG, 'date not kept: ' + why(e)); toast('The issue date was not kept: ' + why(e) + ' Set it in Print Management.', 'error'); });
+    return join({ taId: o.taId, name: String(o.name || '').trim(), date: o.date }).catch(function (e) { console.warn(TAG, 'date not kept: ' + why(e)); toast('The issue date was not kept: ' + why(e) + ' Set it in Print Editions.', 'error'); });
   }
   function finished(d) {
     if (!d || !d.taId || !d.issueName || !d.pdfUrl) return; var e = null; S.ta = S.ta || d.taId;
     join({ taId: d.taId, name: d.issueName, url: d.pdfUrl }).then(function (j) {
       e = j.edition; if (e.rev) return load(); S.say[e.id] = 'Making the pages\u2026';
-      return load().then(function () { return pages(e); }).then(function () { delete S.say[e.id]; return load(); }).then(function () { toast(d.issueName + ' is in Print Management. Find its ads there when you are ready.'); });
-    }).catch(function (x) { if (e) delete S.say[e.id]; console.warn(TAG, why(x)); redraw(); toast(d.issueName + ' has no print edition yet: ' + why(x) + ' In Print Management, press Make pages on its row.', 'error'); });
+      return load().then(function () { return pages(e); }).then(function () { delete S.say[e.id]; return load(); }).then(function () { toast(d.issueName + ' is in Print Editions. Find its ads there when you are ready.'); });
+    }).catch(function (x) { if (e) delete S.say[e.id]; console.warn(TAG, why(x)); redraw(); toast(d.issueName + ' has no print edition yet: ' + why(x) + ' In Print Editions, press Make pages on its row.', 'error'); });
   }
   window.addEventListener('beforeunload', function (e) { if (S.busy || dirty() || Object.keys(S.say).length || (window.IxEditionAds && window.IxEditionAds.busy())) { e.preventDefault(); e.returnValue = ''; } });
 

@@ -1,7 +1,7 @@
 // ta-chrome-v1.0.18.js
-// v1.0.18 (31 Dec 2026, Allocator Check Ads S1; Jeff, 31 Dec: "a different tab") — PRINT MANAGEMENT ON THE RAIL, under The Allocator. The row is
+// v1.0.18 (31 Dec 2026, Allocator Check Ads S1; Jeff, 31 Dec: "a different tab") — PRINT EDITIONS ON THE RAIL, under The Allocator. The row is
 //   drawn here, as the Content Library group is, so the Designer needs no new tab: it opens the PrintIssue pane and says 'ta:print-view',
-//   and ta-print-editions v1.2.0 shows its list there. Address #PrintManagement. CSS v1.0.18. HC-P-ACA-4 the row's name and place.
+//   and ta-print-editions v1.2.0 shows its list there. Address #PrintEditions. CSS v1.0.18. HC-P-ACA-4 the row's name and place.
 // v1.0.17 (30 Dec 2026, Allocator Check Ads S1; Jeff, 30 Dec) — THE PRINT ISSUES TAB READS "The Allocator", whatever its label in the
 //   Designer (TAB_NAMES, HC-P-ACA-2). data-w-tab stays PrintIssue.
 // ============================================================
@@ -959,9 +959,9 @@
   }
 
   // ══════════════════════════════════════════════════════════
-  // PRINT MANAGEMENT  (v1.0.18)
+  // PRINT EDITIONS  (v1.0.18)
   // ══════════════════════════════════════════════════════════
-  var PM = { after: 'PrintIssue', label: 'Print Management', hash: 'PrintManagement' };   // HC-P-ACA-4
+  var PM = { after: 'PrintIssue', label: 'Print Editions', hash: 'PrintEditions' };   // HC-P-ACA-4
   function printRow() {
     var menu = document.querySelector('.dashboard-tabs.w-tabs .w-tab-menu'), link = menu && menu.querySelector('.w-tab-link[data-w-tab="' + PM.after + '"]');
     if (!link || menu.dataset.printRow) return; menu.dataset.printRow = '1';

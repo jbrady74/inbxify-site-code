@@ -1,5 +1,5 @@
 /* ta-chrome-v1.0.18.css */
-/* v1.0.18 (31 Dec 2026): the Print Management row (.ta-xr), drawn as a rail tab; while it is open The Allocator rests (.ta-xr-off). Pairs with ta-chrome-v1.0.18.js. */
+/* v1.0.18 (31 Dec 2026): the Print Editions row (.ta-xr), drawn as a rail tab; while it is open The Allocator rests (.ta-xr-off). Pairs with ta-chrome-v1.0.18.js. */
 /* v1.0.17 (27 Nov 2026, TA Reskin S4e): the rows were all bold (the page's link weight won); a row is regular and only the open one and the group's name, while you are in it, are bold. Pairs with ta-chrome-v1.0.16.js. */
 /* v1.0.16 (27 Nov 2026, TA Reskin S4e): the group draws its own rows; Webflow's Ads and ContentLibrary links stay hidden in place (v1.0.15 moved them, which broke Webflow's tabs; it never went live).
    v1.0.15 (27 Nov 2026, TA Reskin S4e · CONTENT LIBRARY ON THE RAIL). Companion to ta-chrome-v1.0.16.js, which draws the
