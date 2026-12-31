@@ -1,9 +1,8 @@
 /* ============================================================
-   ta-print-issues-v3.3.0.css
-   INBXIFY T-A — The Allocator, the list of issues · LAYOUT ONLY
-   Companion: ta-print-issues-v3.14.0.js — independently versioned.
-   v3.3.0 (30 Dec 2026, Allocator Check Ads S1): §5, every row on one fixed grid, with the print edition's half
-     (ta-print-editions v1.1.0). Nothing above §5 changes.
+   ta-print-issues-v3.4.0.css
+   v3.4.0 (31 Dec 2026): v3.2.0 again, word for word; v3.3.0's grid is gone (Print Editions has its own sheet).
+   INBXIFY T-A — Print Issues index · LAYOUT ONLY
+   Companion: ta-print-issues-v3.2.0.js — independently versioned.
 
    THE THREE T-A HAZARDS APPLY HERE UNCHANGED. This surface sits
    inside section.publisher-wrapper like every other, so:
@@ -458,65 +457,3 @@
    buttons. The old .tpi-yb rules stay for the no-ix-header
    fallback and are not used otherwise. */
 .tpi-root .ix-tabs-l1 { margin-bottom: 12px; }
-
-
-/* ════════════════════════════════════════════════════════════
-   §5 · ONE GRID, TWO HALVES  (v3.3.0)
-   Left of the rule: the newsletters. Right: the print edition.
-   Fixed columns, so every row and the headings line up. Below
-   1180px of room the file line shortens first.
-   ──────────────────────────────────────────────────────── */
-.tpi-root .tpi-sl,
-.tpi-root .tpe-hd {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) 106px 76px 1px 132px 142px 78px 108px 12px;
-  column-gap: 12px;
-}
-.tpi-root .tpi-sl { align-items: center; min-height: 80px; padding: 10px 12px; }
-.tpi-root .tpi-sl--review, .tpi-root .tpi-sl--parsed[style*="2px"] { padding: 9px 11px; }
-.tpi-root .tpi-sl > .tpi-cv { grid-column: 1; }
-.tpi-root .tpi-sl > .tpi-mid { grid-column: 2; }
-.tpi-root .tpi-sl--review > .tpi-mid, .tpi-root .tpi-sl--empty > .tpi-mid { grid-column: 2 / 4; }
-.tpi-root .tpi-sl > .tpi-prog { grid-column: 3; gap: 14px; }
-.tpi-root .tpi-sl > .tpi-prog .tpi-n { align-items: flex-start; }
-.tpi-root .tpi-sl > .tpi-st { grid-column: 4; justify-self: start; }
-.tpi-root .tpi-sl > .tpi-act { grid-column: 6 / -1; justify-self: end; display: flex; align-items: center; gap: 12px; margin-right: 24px; }
-.tpi-root .tpi-sl > .tpi-act--wide { grid-column: 3 / -1; }
-.tpi-root .tpi-sl > .tpi-chev { grid-column: 10; }
-.tpi-root .tpi-sl > .tpi-cv, .tpi-root .tpi-sl > .tpi-mid, .tpi-root .tpi-sl > .tpi-prog, .tpi-root .tpi-sl > .tpi-st,
-.tpi-root .tpi-sl > .tpi-act, .tpi-root .tpi-sl > .tpi-chev, .tpi-root .tpi-sl > [class*="tpe-"] { grid-row: 1; }
-.tpi-root .tpi-up { width: 108px; padding-left: 0 !important; padding-right: 0 !important; }
-.tpi-root .tpi-sl--past { cursor: default; }
-
-.tpi-root .tpe-hd { padding: 0 13px 6px; font: 600 var(--ix-fs-label)/1.3 var(--ix-font-caps); letter-spacing: .06em; text-transform: uppercase; color: var(--ix-text-light); }
-.tpi-root .tpe-hd > :nth-child(n+5) { grid-column: auto; }
-.tpi-root .tpe-hd > :nth-child(5) { grid-column: 6; }
-.tpi-root .tpe-rule { grid-column: 5; align-self: stretch; background: var(--ps-rule) !important; }
-.tpi-root .tpe-c1 { grid-column: 6; } .tpi-root .tpe-c2 { grid-column: 7; } .tpi-root .tpe-c3 { grid-column: 8; } .tpi-root .tpe-c4 { grid-column: 9; }
-.tpi-root .tpe-run { grid-column: 6 / 10; }
-.tpi-root .tpe-del { grid-column: 3 / 5; }
-.tpi-root .tpe-ask { grid-column: 3 / 10; display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
-.tpi-root [class*="tpe-"] { font-family: var(--ix-font-body); font-size: var(--ix-fs-body); line-height: 1.3; }
-.tpi-root .tpe-hd, .tpi-root .tpe-hd * { font-family: var(--ix-font-caps); font-size: var(--ix-fs-label); }
-.tpi-root .tpe-c3 { white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--ps-ink); }
-.tpi-root .tpe-m { color: var(--ix-text-light); }
-.tpi-root input[type="date"] { box-sizing: border-box; width: 132px; height: 32px !important; min-height: 0 !important; margin: 0 !important; padding: 0 6px !important; border: 1px solid var(--ps-rule); border-radius: var(--ix-radius-sm); background: var(--ps-paper) !important; color: var(--ps-ink); font: 400 var(--ix-fs-body)/1 var(--ix-font-body) !important; }
-.tpi-root .tpe-ck { display: inline-flex; align-items: center; gap: 8px; box-sizing: border-box; height: 32px; margin: 0 0 0 -9px; padding: 0 8px; border: 1px solid transparent; border-radius: var(--ix-radius-sm); color: var(--ps-ink); font-weight: 400; white-space: nowrap; cursor: pointer; }
-.tpi-root .tpe-ck input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--ps-ink); cursor: pointer; }
-.tpi-root .tpe-c2 { justify-self: start; }
-.tpi-root .is-chg { border-color: var(--ix-changed-border) !important; box-shadow: 0 0 0 1px var(--ix-changed-border); }
-.tpi-root .tpe-sw { display: flex; align-items: center; gap: 28px; min-height: 32px; margin: 0 0 14px; }
-.tpi-root .tpe-sw-l { font-weight: 600; }
-.tpi-root button.tpe-b { box-sizing: border-box; width: 108px; height: 32px; margin: 0; padding: 0; border-radius: var(--ix-radius-sm); font-weight: 600; cursor: pointer; }
-.tpi-root button.tpe-ink { border: 1px solid var(--ps-ink); background: var(--ps-ink) !important; color: var(--ps-ground) !important; }
-.tpi-root button.tpe-line { border: 1px solid var(--ps-ink); background: var(--ps-paper) !important; color: var(--ps-ink) !important; }
-.tpi-root button.tpe-b:disabled { opacity: .45; cursor: default; }
-.tpi-root button.tpe-a { margin: 0; padding: 0; border: 0; background: transparent !important; color: var(--ps-ink); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
-.tpi-root .tpe-bad { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 14px; padding: 9px 12px; border: 1px solid var(--ps-red); background: var(--ps-red-pale) !important; color: var(--ps-red-deep); }
-.tpi-root .tpe-bad * { background: transparent !important; color: var(--ps-red-deep); }
-.tpi-root .tpe-run { display: flex; align-items: center; gap: 12px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ps-ink); }
-.tpi-root .tpe-bar { flex: none; width: 96px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--ps-rule) 25%, var(--ps-ink) 50%, var(--ps-rule) 75%) 0 0 / 200% 100% !important; animation: tpe-run 1.2s linear infinite; }
-.tpi-root :is(button, input, label, [role="button"]):focus-visible, .tpi-root .tpe-ck:focus-within:has(:focus-visible) { outline: 2px solid var(--ps-blue); outline-offset: 2px; }
-.tpi-root[hidden], .tpi-root [hidden] { display: none !important; }
-@keyframes tpe-run { from { background-position: 200% 0; } to { background-position: 0 0; } }
-@media (prefers-reduced-motion: reduce) { .tpi-root .tpe-bar { animation: none; } }
