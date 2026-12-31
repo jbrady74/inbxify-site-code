@@ -1,7 +1,9 @@
-/* quill-home-v2.0.2.css */
+/* quill-home-v2.0.3.css */
 /* ============================================================
    INBXIFY · Quill · staff home (quill-admin page)
 
+   v2.0.3 (31 Dec 2026): .qh-back, the one way back in Quill: a small "← <the list>" above the name, the look of the
+   Portal's and the client page's (ps-shell .ps-back). Used by quill-prospecting, quill-performance and quill-issue-review.
    v2.0.2 (30 Dec 2026, Quill Reorganization S1): the Open publisher button in a publisher's header. With quill-home-v2.1.0.js.
 
    v2.0.1 (1 Dec 2026, Quill Prospecting S1) — THE CLICK WAS TAKEN.
@@ -189,3 +191,7 @@
 #quill-home-mount a.qh-stat--req.qh-going{opacity:.7}
 #quill-home-mount a.qh-stat--req .qh-go{display:inline-flex;align-items:center;margin-left:6px;vertical-align:-2px}
 #quill-home-mount a.qh-stat--req .qh-go-spin{border-color:rgba(194,39,26,.25);border-top-color:var(--ps-red-deep)}
+
+/* v2.0.3: the way back */
+#quill-home-mount .qh-back{display:inline-block;margin:0;padding:0;border:0;background:none;box-shadow:none;font:600 var(--ix-fs-small)/16px var(--ps-sans)!important;letter-spacing:0!important;text-transform:none;color:var(--ps-blue-text)!important;text-decoration:none!important;cursor:pointer}
+#quill-home-mount .qh-back:hover{text-decoration:underline!important}

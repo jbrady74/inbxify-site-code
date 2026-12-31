@@ -1,8 +1,9 @@
-// quill-performance-v1.2.8.js
+// quill-performance-v1.2.9.js
 // ============================================================
-// quill-performance-v1.2.8.js
+// quill-performance-v1.2.9.js
 // INBXIFY — Quill · Performance tab (Raw counts, Editions, Site, Sources, Clients)
 //
+// v1.2.9 (31 Dec 2026): ← All clients wears Quill's one way-back style (.qh-back, quill-home css v2.0.3).
 // v1.2.8 (20 Dec 2026, Performance Report S6) — TOTALS COUNT EACH BLOCK ONCE. Jeff, 20 Dec: "get the equations and sources
 //   fully correct". A block with two links was added twice in the group totals (Editorial total, Revenue total) and in
 //   the Total column's sums. Each line still shows its block's views; the sums now take a block's email views from its
@@ -156,7 +157,7 @@
 (function () {
   'use strict';
 
-  var VERSION = '1.2.8', FILE = 'quill-performance-v1.2.8.js';
+  var VERSION = '1.2.9', FILE = 'quill-performance-v1.2.9.js';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     perfUrl: String(QC.perfUrl || 'https://ix-perf.jeff-2cd.workers.dev').replace(/\/+$/, ''),   // HC-P-PR3-6
@@ -300,7 +301,7 @@
         { name: 'ix-perf GET /clients, GET /client', note: 'a title\u2019s clients; one client\u2019s view (ix-client-perf) (v1.2.3)' },
         { name: 'ix-members /whoami', note: 'ix-perf checks the login is staff' } ],
       heading: 'Pathways',
-      companions: 'quill-performance-v1.2.8.css · quill-home v2.0.5 · ps-shell-v1.0.3.css · ix-save-rail v1.0.3 · ix-table v1.1.0 · ix-client-perf v1.0.3 · ix-tokens v1.0.7 · ix-info v1.0.2'
+      companions: 'quill-performance-v1.2.9.css · quill-home v2.1.1 · ps-shell-v1.0.3.css · ix-save-rail v1.0.3 · ix-table v1.1.0 · ix-client-perf v1.0.3 · ix-tokens v1.0.7 · ix-info v1.0.2'
     });
   }
 
@@ -1388,7 +1389,7 @@
     var body = $('qcl-body');
     if (CL.open) {
       var row = ((CL.data && CL.data.clients) || []).filter(function (x) { return x.id === CL.open; })[0] || { name: CL.open };
-      body.innerHTML = '<a href="#" class="qcl-back" data-qcl-back>' + esc(W6.allClients) + '</a><h2 class="qcl-name">' + esc(row.name) + '</h2><div id="qcl-view"></div>';
+      body.innerHTML = '<a href="#" class="qh-back qcl-back" data-qcl-back>' + esc(W6.allClients) + '</a><h2 class="qcl-name">' + esc(row.name) + '</h2><div id="qcl-view"></div>';
       if (!window.IxClientPerf) { $('qcl-view').innerHTML = '<p class="qpf-warn">' + esc(W6.noIcp) + '</p>'; return; }
       CL.view = window.IxClientPerf.mount($('qcl-view'), { perfUrl: CFG.perfUrl, token: function () { return S.api && S.api.token ? S.api.token() : null; },
         customerId: CL.open, customerName: row.name, ta: CL.ta, publisherName: t ? t.pub : '', titleName: t ? t.t : '', period: CL.period,
