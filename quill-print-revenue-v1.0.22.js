@@ -1,7 +1,8 @@
-// quill-print-revenue-v1.0.21.js
+// quill-print-revenue-v1.0.22.js
 // ============================================================
 // INBXIFY — Quill · PRINT REVENUE: what a prospect's print ads are worth at its own rate card
 //
+// v1.0.22 (30 Dec 2026, Allocator Check Ads S1): boxes() moved word for word to ix-print-blocks v1.0.0, which must load first. Nothing else.
 // v1.0.21 (27 Dec 2026): BUSINESSES BY TYPE, a second chart under Ads by type. Jeff, 27 Dec: "add a second histogram underneath that shows unique
 //   businesses buying each". Each business is counted once in a column however many ads it ran, over every month read or the one month chosen
 //   (one list sets both charts). The Advertisers heading says how many businesses and community groups there are in all.
@@ -131,7 +132,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.0.21', H = {}, W = {};                                                  // W: publisher id -> what this tab is doing
+  var VERSION = '1.0.22', H = {}, W = {};                                                  // W: publisher id -> what this tab is doing
   var NEAR = 0.12, TIE = 0.04, PAGE_EDGE = 1.07, WIDE = 0.7;                              // HC-P-PV-1, -2, -3
   var HUB_RE = /publication|issue|archive|edition|magazine|newspaper|read.?online/i, HUB_PAGES = 20;   // HC-P-PV-4 (plus one page a title)
   var CO_RE = /\b(inc|llc|llp|ltd|corp|co|company|pc|pa|the|and)\b/g;                     // HC-P-PV-6
@@ -254,18 +255,7 @@
     if (ok && (!c || o.side + o.iou * 0.1 > c.side + c.iou * 0.1 + 0.005)) { var s = near(o); return { x: o.x, y: o.y, w: o.w, h: o.h, k: s ? s.k : '', off: !s }; }
     return c ? { x: c.x, y: c.y, w: c.w, h: c.h, k: c.k, off: !!l[1] && c.t - l[1].t < CLEAR } : null;
   }
-  function boxes(ink, W, H, ppi) {                                                        // every separate printed block big enough to be an ad, outermost only, in reading order
-    var seen = new Uint8Array(W * H), st = new Int32Array(W * H), out = [], min = MIN_IN * ppi;
-    for (var i = 0; i < W * H; i++) {
-      if (!ink[i] || seen[i]) continue; var n = 0, x0 = W, x1 = 0, y0 = H, y1 = 0; st[n++] = i; seen[i] = 1;
-      while (n) { var p = st[--n], x = p % W, y = (p / W) | 0; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
-        for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) { var X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= W || Y >= H) continue; var q = Y * W + X; if (ink[q] && !seen[q]) { seen[q] = 1; st[n++] = q; } } }
-      if (x1 - x0 + 1 >= min && y1 - y0 + 1 >= min) out.push([x0, y0, x1 - x0 + 1, y1 - y0 + 1]);
-    }
-    out.sort(function (a, b) { return b[2] * b[3] - a[2] * a[3]; }); var keep = [];
-    out.forEach(function (b) { if (!keep.some(function (k) { return b[0] >= k[0] - 1 && b[1] >= k[1] - 1 && b[0] + b[2] <= k[0] + k[2] + 1 && b[1] + b[3] <= k[1] + k[3] + 1; })) keep.push(b); });
-    return keep.sort(function (a, b) { return Math.abs(a[1] - b[1]) > ppi / 2 ? a[1] - b[1] : a[0] - b[0]; });
-  }
+  function boxes(ink, W, H, ppi) { return window.IxPrintBlocks.boxes(ink, W, H, ppi); }                // v1.0.22: ix-print-blocks, shared with TA Studio
   function marked(im, W, H, bs) {                                                         // the page with its boxes numbered, for the AI
     var c = document.createElement('canvas'), k, g; c.width = im.naturalWidth; c.height = im.naturalHeight; k = c.width / W; g = c.getContext('2d'); g.drawImage(im, 0, 0); g.lineWidth = 6; g.font = 'bold 40px sans-serif'; g.textBaseline = 'top';
     bs.forEach(function (b, i) { var x = b[0] * k, y = b[1] * c.height / H, t = String(i + 1), w = g.measureText(t).width + 16; g.strokeStyle = 'red'; g.strokeRect(x, y, b[2] * k, b[3] * c.height / H); g.fillStyle = 'red'; g.fillRect(x, y, w, 46); g.fillStyle = 'white'; g.fillText(t, x + 8, y + 4); });
