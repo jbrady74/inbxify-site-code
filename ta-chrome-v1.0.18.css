@@ -1,4 +1,5 @@
-/* ta-chrome-v1.0.17.css */
+/* ta-chrome-v1.0.18.css */
+/* v1.0.18 (31 Dec 2026): the Print Editions row (.ta-xr), drawn as a rail tab; while it is open The Allocator rests (.ta-xr-off). Pairs with ta-chrome-v1.0.18.js. */
 /* v1.0.17 (27 Nov 2026, TA Reskin S4e): the rows were all bold (the page's link weight won); a row is regular and only the open one and the group's name, while you are in it, are bold. Pairs with ta-chrome-v1.0.16.js. */
 /* v1.0.16 (27 Nov 2026, TA Reskin S4e): the group draws its own rows; Webflow's Ads and ContentLibrary links stay hidden in place (v1.0.15 moved them, which broke Webflow's tabs; it never went live).
    v1.0.15 (27 Nov 2026, TA Reskin S4e · CONTENT LIBRARY ON THE RAIL). Companion to ta-chrome-v1.0.16.js, which draws the
@@ -61,3 +62,16 @@ body.ta-clg-on .cl-eyebrow {
   display: block; margin: 0 0 4px; font-family: var(--ix-font-caps); font-size: var(--ix-fs-label); font-weight: 600;
   letter-spacing: 1.4px; text-transform: uppercase; color: var(--ix-text-light);
 }
+
+/* v1.0.18 · a rail row of our own */
+.publisher-wrapper .dashboard-tabs.w-tabs .w-tab-menu .ta-xr {
+  display: flex; align-items: center; width: 100%; box-sizing: border-box; margin: 0; height: var(--ix-rail-row); padding: 0 16px 0 24px; text-decoration: none; cursor: pointer;
+  background-color: transparent !important; white-space: nowrap; font-family: var(--ix-font-body); font-size: var(--ix-fs-row); font-weight: 400 !important; color: var(--ix-rail-label); transition: background-color .15s ease;
+}
+.publisher-wrapper .dashboard-tabs.w-tabs .w-tab-menu .ta-xr .ta-clg-label { background: transparent !important; line-height: 1.2; }
+.publisher-wrapper .dashboard-tabs.w-tabs .w-tab-menu .ta-xr:hover { background-color: var(--ix-cream-warm) !important; color: var(--ix-rail-label-on); }
+.publisher-wrapper .dashboard-tabs.w-tabs .w-tab-menu .ta-xr:focus-visible { outline: 2px solid var(--ix-blue); outline-offset: -2px; }
+.publisher-wrapper .dashboard-tabs.w-tabs .w-tab-menu .ta-xr.is-on { background-color: var(--ix-rail-open) !important; box-shadow: inset 3px 0 0 var(--ix-here); color: var(--ix-rail-label-on); font-weight: 700 !important; }
+.publisher-wrapper .dashboard-tabs.w-tabs .w-tab-menu .pl-link-tabs.w-tab-link.w--current.ta-xr-off { background-color: transparent !important; box-shadow: none !important; }
+.publisher-wrapper .dashboard-tabs.w-tabs .w-tab-menu .pl-link-tabs.w-tab-link.w--current.ta-xr-off:hover { background-color: var(--ix-cream-warm) !important; }
+.publisher-wrapper .dashboard-tabs.w-tabs .w-tab-menu .pl-link-tabs.w-tab-link.w--current.ta-xr-off .pl-label-sm { color: var(--ix-rail-label) !important; font-weight: 400 !important; }

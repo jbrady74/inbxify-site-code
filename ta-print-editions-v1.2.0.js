@@ -1,27 +1,30 @@
-/* ta-print-editions-v1.1.0.js
-   v1.1.0 (30 Dec 2026, Allocator Check Ads S1; row approved by Jeff, 30 Dec) THE PRINT EDITION ON EACH ISSUE'S ROW IN THE ALLOCATOR.
-     Moved here from Quill's Past issues tab, because each new issue needs it every month:
-     · The two switches above the list: print editions on this title's site; links on ads, for all of the publisher's titles.
-     · On the row: the issue date, whether readers can open it, ads linked, and one button: Make pages, Find ads, Check ads (until a
-       person has looked at every page) or See ads. The ads screen is ix-edition-ads; it opens in place of the list.
+/* ta-print-editions-v1.2.0.js
+   v1.2.0 (31 Dec 2026, Allocator Check Ads S1; ruled by Jeff, 31 Dec: "just a different tab that talks", "maybe you call it print
+     management") PRINT EDITIONS, A TAB OF ITS OWN (Jeff picked the name). Everything about the print edition readers open, off The Allocator's rows:
+     · The two switches: print editions on this title's site; links on ads, for all of the publisher's titles.
+     · One list of every issue with a print edition, newest first, no year tabs; any heading sorts it. On a row: the issue date, Show to
+       readers with what is happening now, ads linked, and one button: Make pages, Find ads, Check ads (until a person has looked at
+       every page) or See ads. The ads screen is ix-edition-ads; it opens in place of the list.
      · Changed switches, dates and ticks wait for the gold save rail, and are never redrawn under the cursor.
-     · A past issue moved in from Quill has no items to allocate; it gets its own row, and can be deleted (ix-content v1.7.17).
-     ta-print-issues v3.14.0 draws the rows and calls: bind, load, years, past, top, head, cells, pastRow, rail, handle.
-     An issue and its print edition are two records; they are matched by the issue's name, as ix-content does.
+     · A past issue moved in from Quill can be deleted (ix-content v1.7.17).
+     It talks to The Allocator: an issue that finishes its Intake Review appears here by itself, with its pages made.
+     The rail row is ta-chrome v1.0.18's; it says 'ta:print-view' { on } and this file shows its list in the PrintIssue pane, over
+     whatever The Allocator has open there, which is left as it was.
+   v1.1.x (30 Dec 2026) the same, on The Allocator's own rows. Jeff: too much room on the page meant for allocating.
    v1.0.0 (29 Dec 2026, Past Flipbooks S1) A NEW PRINT IMPORT JOINS THE TITLE'S PRINT EDITIONS BY ITSELF.
      · The issue date typed in "Read the PDF" is kept with ix-content as soon as reading starts.
      · When an Intake Review finishes (IxRefresh "print-review:finished"), the issue and its stored PDF join the list, and
        this browser makes its page pictures while Jeff works on. If the page is closed first, the row says Make pages.
      A failure here never stops the import; it says so in one line.
    NEEDS ix-content v1.7.16 (v1.7.17 to delete), ix-edition-maker v1.0.1, ix-ad-finder v1.0.2, ix-edition-ads v1.1.0, ix-save-rail,
-     ix-refresh-helper, ta-print-issues css v3.3.0. TA_CONFIG.contentUrl. HARDCODING: HC-P-PF1-14 the words. */
+     ix-refresh-helper, ix-header, ta-chrome v1.0.18, ta-print-editions css v1.2.0. TA_CONFIG.contentUrl, taItemId. HARDCODING: HC-P-PF1-14 the words. */
 (function () {
   'use strict';
   if (window.TaPrintEditions) return;
-  var VERSION = '1.1.0', TAG = '[ta-print-editions]';
+  var VERSION = '1.2.0', NAME = 'Print Editions', TAG = '[ta-print-editions]';
   var MON = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  var B = null;                                                                     // { root, host, visible(), redraw() } from ta-print-issues
-  var S = { ta: '', list: null, err: '', stale: '', loading: false, edits: {}, busy: '', on: '', say: {}, ask: '', thumbs: {}, ads: false };
+  var B = null;                                                                     // { pane, el, root, host }: the pane, our own box in it, the list, the ads screen
+  var S = { ta: '', list: null, err: '', stale: '', loading: false, edits: {}, busy: '', say: {}, ask: '', thumbs: {}, ads: false, on: false, sort: ['date', -1] };
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function api() { return String((window.TA_CONFIG || {}).contentUrl || '').replace(/\/+$/, ''); }
@@ -31,7 +34,7 @@
   function key(n) { return String(n || '').trim().toLowerCase().replace(/\s+/g, ' '); }
   function nn(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
   function day(iso) { var p = String(iso || '').split('-'); return p.length === 3 ? MON[+p[1] - 1].slice(0, 3) + ' ' + (+p[2]) + ', ' + p[0] : ''; }
-  function redraw() { if (B) B.redraw(); }
+  function redraw() { if (B) draw(); }
   function call(path, body, label) {
     if (!api()) return Promise.reject(new Error('TA_CONFIG.contentUrl is not set on this page.'));
     return token().then(function (t) {
@@ -51,17 +54,7 @@
   }
   function all() { return (S.list && S.list.editions) || []; }
   function byId(id) { return all().filter(function (e) { return e.id === id; })[0]; }
-  function find(name) { var k = key(name); return k ? all().filter(function (e) { return key(e.name) === k; })[0] : null; }
   function usable(e) { return !!(e && (e.hasPdf || e.rev)); }                                 // a row can hold only a date: nothing to show yet
-  function year(e) { var m = /\b(20\d\d)\b/.exec(e.name); return m ? +m[1] : e.date ? +e.date.slice(0, 4) : 0; }
-  function month(e) { var t = key(e.name), at = 999, k = -1; MON.forEach(function (n, i) { var p = t.search(new RegExp('\\b' + n.slice(0, 3).toLowerCase())); if (p > -1 && p < at) { at = p; k = i; } }); return k > -1 ? k : e.date ? +e.date.slice(5, 7) - 1 : -1; }
-  // the issues with a print edition and no row of their own; names = every issue the page already lists, whatever its year
-  function past(names, yr) {
-    var have = {}; names.forEach(function (n) { have[key(n)] = 1; });
-    return all().filter(function (e) { return usable(e) && !have[key(e.name)] && (yr == null || year(e) === yr); }).map(function (e) { return { e: e, y: year(e), m: month(e) }; }).sort(function (a, b) { return b.y - a.y || b.m - a.m; });
-  }
-  function years(names) { var o = []; past(names).forEach(function (x) { if (x.y && o.indexOf(x.y) < 0) o.push(x.y); }); return o; }
-
   // ── what is waiting to be saved ──────────────────────────
   function val(e, k) { var d = S.edits[e.id]; return d && k in d ? d[k] : e[k]; }
   function chg(e, k) { var d = S.edits[e.id]; return !!(d && k in d); }
@@ -79,10 +72,31 @@
     var pub = (S.list.title && S.list.title.publisher) || '';
     return h + '<div class="tpe-sw">' + sw('onSite', 'Show print editions on this title\u2019s site') + sw('adLinks', 'Links on ads, for all of ' + (pub ? esc(pub) + '\u2019s' : 'this publisher\u2019s') + ' titles') + '</div>';
   }
-  function head() { return '<div class="tpe-hd"><span></span><span>Issue</span><span class="tpe-h2">Newsletters</span><span></span>' + (S.list ? '<span>Issue date</span><span>Readers</span><span>Ads linked</span>' : '<span></span><span></span><span></span>') + '<span></span><span></span></div>'; }
+  // one list, sorted by any heading
+  var COLS = [['name', 'Issue'], ['date', 'Issue date'], ['show', 'Show to readers'], ['ads', 'Ads linked']];
+  function sortBy(e, k) { return k === 'show' ? readers(e) : k === 'ads' ? (e.ads + (e.found || 0) ? 1 + e.linked : 0) : k === 'name' ? key(e.name) : e.date || '9999'; }
+  function sorted() {
+    var s = S.sort; return all().filter(usable).sort(function (x, y) { var a = sortBy(x, s[0]), b = sortBy(y, s[0]); return (a < b ? -1 : a > b ? 1 : 0) * s[1] || (x.date < y.date ? 1 : -1); });
+  }
+  function head() {
+    return '<div class="tpe-hd"><span></span>' + COLS.map(function (c) { var on = S.sort[0] === c[0]; return '<button type="button" class="tpe-so" data-tpe="sort" data-k="' + c[0] + '" aria-label="Sort by ' + c[1] + (on ? (S.sort[1] > 0 ? ', ascending' : ', descending') : '') + '">' + c[1] + (on ? '<i>' + (S.sort[1] > 0 ? '\u25B2' : '\u25BC') + '</i>' : '') + '</button>'; }).join('') + '<span></span><span></span></div>';
+  }
+  function info() {
+    return window.IxInfo && window.IxInfo.badge ? window.IxInfo.badge({ file: 'ta-print-editions-v' + VERSION + '.js', version: VERSION, title: NAME,
+      blurb: 'The print editions readers can open on this title\u2019s site: each issue\u2019s date, whether readers can open it, and its ads. Find ads reads every page with AI; Check ads opens them for a person to check, and a checked ad opens its advertiser\u2019s website. A new issue appears here when its Intake Review is finished.',
+      scenarios: [{ name: 'ix-content \u00b7 /editions', note: 'the print editions, their dates, page pictures, ads and switches' }, { name: 'inbxify-anthropic-proxy', note: 'the AI that finds the ads' }],
+      companions: 'ta-print-editions-v1.2.0.css \u00b7 ix-edition-ads v1.1.0 \u00b7 ix-ad-finder v1.0.2 \u00b7 ix-edition-maker v1.0.1 \u00b7 ta-chrome v1.0.18' }) : '';
+  }
+  function draw() {
+    var l = sorted(), H = window.IxHeader;
+    B.root.innerHTML = (H && H.render ? H.render({ icon: '\uD83D\uDCD6', title: NAME, actions: [H.refreshBtn({ attr: 'data-tpe-refresh' }), info()] }) : '<h2>' + NAME + '</h2>') + top() +
+      (S.list ? (l.length ? head() + '<div class="tpe-list">' + l.map(row).join('') + '</div>' : '<p class="tpe-m">No print editions yet. An issue appears here when its Intake Review is finished in The Allocator.</p>') : '') + '<div data-tpe-rail></div>';
+    var r = B.root.querySelector('[data-tpe-refresh]'); if (r) { if (window.IxRefresh && window.IxRefresh.wire) window.IxRefresh.wire(r, function () { return load(); }); else r.addEventListener('click', function () { load(); }); }
+    rail(); covers();
+  }
   function readers(e) {
     var d = val(e, 'date'); if (!e.rev) return 'Pages not made'; if (!d && !/20\d\d/.test(e.name)) return 'Needs its date';
-    if (val(e, 'hidden')) return 'Hidden'; if (d > (S.list.today || '')) return 'From ' + day(d); return topv('onSite') ? 'Can open it' : 'Site switch is off';
+    if (val(e, 'hidden')) return 'Hidden'; if (!topv('onSite')) return 'Hidden, site is off'; return d > (S.list.today || '') ? 'Opens ' + day(d).split(',')[0] : 'Showing now';   // the year is in the date beside it
   }
   function button(e) {
     var dis = S.busy ? ' disabled' : '', b = function (act, cls, t) { return '<button type="button" class="' + cls + ' tpe-b" data-tpe="' + act + '" data-id="' + e.id + '"' + dis + '>' + t + '</button>'; };
@@ -96,24 +110,19 @@
     var n = e.ads + (e.found || 0), dis = S.busy ? ' disabled' : '';
     return '<span class="tpe-cell tpe-c1"><input type="date" data-tpe-date="' + e.id + '" value="' + esc(val(e, 'date')) + '" class="' + (chg(e, 'date') ? 'is-chg' : '') + '" aria-label="Issue date of ' + esc(e.name) + '"' + dis + '></span>' +
       '<label class="tpe-cell tpe-c2 tpe-ck' + (chg(e, 'hidden') ? ' is-chg' : '') + '" data-tpe-show="' + e.id + '"><input type="checkbox" aria-label="Show ' + esc(e.name) + ' to readers"' + (val(e, 'hidden') ? '' : ' checked') + dis + '><span>' + esc(readers(e)) + '</span></label>' +
-      '<span class="tpe-cell tpe-c3' + (n ? '' : ' tpe-m') + '">' + (n ? e.linked + ' of ' + n : 'Not yet') + '</span><span class="tpe-cell tpe-c4">' + button(e) + '</span>';
+      '<span class="tpe-cell tpe-c3' + (n ? '' : ' tpe-m') + '">' + (n ? e.linked + ' of ' + n : 'No ads yet') + '</span><span class="tpe-cell tpe-c4">' + button(e) + '</span>';
   }
-  function cells(names) {   // the right half of an issue's row
-    var e = null; names.forEach(function (n) { if (!e) e = find(n); }); return usable(e) ? '<span class="tpe-rule"></span>' + cellsOf(e) : '';
+  function row(e) {
+    return '<div class="tpe-row" data-tpe-past="' + e.id + '"><span class="tpe-cv">' + (S.thumbs[e.id] ? '<img src="' + S.thumbs[e.id] + '" alt="">' : '') + '</span>' +
+      '<span class="tpe-is"><b>' + esc(e.name) + '</b><span class="tpe-m">' + (e.pages ? nn(e.pages, 'page', 'pages') : '') + '</span></span>' +
+      (S.ask === e.id ? '<span class="tpe-ask"><span>Delete ' + esc(e.name) + ', with its ad checks? Quill keeps its PDF.</span><button type="button" class="tpe-ink tpe-b" data-tpe="del-yes" data-id="' + e.id + '">Delete</button><button type="button" class="tpe-a" data-tpe="del-no">Keep</button></span>'
+        : cellsOf(e) + '<span class="tpe-c5">' + (e.canDelete && !S.busy ? '<button type="button" class="tpe-a" data-tpe="del" data-id="' + e.id + '" aria-label="Delete ' + esc(e.name) + '">Delete</button>' : '') + '</span>') + '</div>';
   }
-  function has(name) { return usable(find(name)); }
-  function pastRow(e) {
-    var ask = S.ask === e.id;
-    return '<div class="tpi-sl tpi-sl--past" data-tpe-past="' + e.id + '"><span class="tpi-cv">' + (S.thumbs[e.id] ? '<img src="' + S.thumbs[e.id] + '" alt="">' : 'PRINT') + '</span>' +
-      '<span class="tpi-mid"><span class="tpi-mn">' + esc(e.name) + '</span><span class="tpi-meta">' + (e.source === 'Quill' ? 'Past issue' : 'Print issue') + (e.pages ? ' \u00b7 ' + e.pages + 'pp' : '') + '</span></span>' +
-      (ask ? '<span class="tpe-ask tpe-cell"><span>Delete ' + esc(e.name) + ' from the archive, with its ad checks? Quill keeps its PDF.</span><button type="button" class="tpe-ink tpe-b" data-tpe="del-yes" data-id="' + e.id + '">Delete</button><button type="button" class="tpe-a" data-tpe="del-no">Keep</button></span>'
-        : '<span class="tpe-del tpe-cell">' + (e.canDelete && !S.busy ? '<button type="button" class="tpe-a" data-tpe="del" data-id="' + e.id + '" aria-label="Delete ' + esc(e.name) + ' from the archive">Delete</button>' : '') + '</span><span class="tpe-rule"></span>' + cellsOf(e)) + '</div>';
-  }
-  function covers() {   // a past issue's first page, once
-    if (!B) return; B.root.querySelectorAll('[data-tpe-past]').forEach(function (r) {
+  function covers() {   // each issue's first page, once
+    B.root.querySelectorAll('[data-tpe-past]').forEach(function (r) {
       var id = r.getAttribute('data-tpe-past'), e = byId(id); if (!e || !e.rev || S.thumbs[id] != null) return; S.thumbs[id] = '';
       token().then(function (t) { return fetch(api() + '/editions/' + id + '/' + e.rev + '/t/1', { ixQuiet: true, credentials: 'omit', headers: { Authorization: 'Bearer ' + t } }); }).then(function (x) { if (!x.ok) throw new Error('HTTP ' + x.status); return x.blob(); })
-        .then(function (b) { S.thumbs[id] = URL.createObjectURL(b); var c = B.root.querySelector('[data-tpe-past="' + id + '"] .tpi-cv'); if (c) c.innerHTML = '<img src="' + S.thumbs[id] + '" alt="">'; }).catch(function (x) { console.warn(TAG, 'cover of ' + e.name + ': ' + why(x)); });
+        .then(function (b) { S.thumbs[id] = URL.createObjectURL(b); var c = B.root.querySelector('[data-tpe-past="' + id + '"] .tpe-cv'); if (c) c.innerHTML = '<img src="' + S.thumbs[id] + '" alt="">'; }).catch(function (x) { console.warn(TAG, 'cover of ' + e.name + ': ' + why(x)); });
     });
   }
   function rail() {
@@ -126,7 +135,6 @@
     B.root.querySelectorAll('[data-tpe-show]').forEach(function (l) { var e = byId(l.getAttribute('data-tpe-show')); if (e) { l.classList.toggle('is-chg', chg(e, 'hidden')); l.querySelector('span').textContent = readers(e); } });
     rail();
   }
-  function drawn() { rail(); covers(); }
 
   // ── what the controls do ─────────────────────────────────
   function change(t) {
@@ -136,17 +144,17 @@
     else if (t.hasAttribute('data-tpe-date') && (e = byId(t.getAttribute('data-tpe-date')))) set(e, 'date', t.value);
     else return; sync();
   }
-  function click(ev) {   // true = it was ours
-    var b = ev.target.closest('[data-tpe]'); if (!b) return !!ev.target.closest('.tpe-cell,.tpe-sw,.ix-save-rail');
-    if (b.disabled) return true; ev.preventDefault(); var k = b.getAttribute('data-tpe'), e = byId(b.getAttribute('data-id'));
+  function click(ev) {
+    var b = ev.target.closest('[data-tpe]'); if (!b || b.disabled) return; var k = b.getAttribute('data-tpe'), e = byId(b.getAttribute('data-id'));
+    if (k === 'sort') { var c = b.getAttribute('data-k'); S.sort = [c, S.sort[0] === c ? -S.sort[1] : c === 'name' ? 1 : -1]; redraw(); var again = B.root.querySelector('[data-k="' + c + '"]'); if (again) again.focus(); return; }
     if (k === 'again') { S.stale = ''; redraw(); load(); } else if (k === 'close') { S.err = ''; redraw(); }
     else if (k === 'cancel') { if (S.busy !== 'save') { S.edits = {}; redraw(); } }
-    else if (S.busy) return true;
+    else if (S.busy) return;
     else if (k === 'save') save();
     else if (k === 'del') { S.ask = e.id; redraw(); } else if (k === 'del-no') { S.ask = ''; redraw(); }
     else if (k === 'del-yes') del(e); else if (k === 'make') make(e); else if (k === 'find') findAds(e); else if (k === 'ads') showAds(e);
-    return true;
   }
+  function visible() { return !!B && S.on && B.root.offsetParent !== null; }
   function run(e, words) { S.busy = 'run'; S.err = ''; S.ask = ''; S.say[e.id] = words; redraw(); }
   function tell(id, words) { S.say[id] = words; var s = B && B.root.querySelector('[data-tpe-say="' + id + '"]'); if (s) s.textContent = words; else redraw(); }
   function done(e) { delete S.say[e.id]; S.busy = ''; }
@@ -171,30 +179,45 @@
     run(e, 'Reading page 1 of ' + e.pages);
     window.IxEditionAds.find({ edition: ed(e), api: api(), token: token, say: function (d, n) { tell(e.id, d < n ? 'Reading page ' + (d + 1) + ' of ' + n : 'Keeping what was found'); } }).then(function (f) { return load().then(function () { return f; }); }).then(function (f) {
       done(e); var bad = f.failed.length ? 'Page' + (f.failed.length > 1 ? 's ' : ' ') + f.failed.join(', ') + ' of ' + e.name + ' could not be read.' : '';
-      if (B && B.visible() && byId(e.id)) { showAds(byId(e.id), bad, f.failed); return; }                 // else he is on something else: leave him there
-      S.err = bad; redraw(); toast(f.found ? nn(f.found, 'ad', 'ads') + ' found in ' + e.name + '. Press Check ads on its row.' : 'No ads were found in ' + e.name + '.');
+      if (visible() && byId(e.id)) { showAds(byId(e.id), bad, f.failed); return; }                 // else he is on something else: leave him there
+      S.err = bad; redraw(); toast(f.found ? nn(f.found, 'ad', 'ads') + ' found in ' + e.name + '. Press Check ads on its row in Print Editions.' : 'No ads were found in ' + e.name + '.');
     }, function (x) { done(e); S.err = 'Find ads stopped: ' + why(x); redraw(); });
   }
   function showAds(e, bad, failed) {
     var y = window.scrollY; S.ads = true; S.ask = ''; S.err = ''; B.root.hidden = true;
-    window.IxEditionAds.open(B.host, { edition: ed(e), api: api(), token: token, back: B.name, err: bad || '', failed: failed || [], close: function (t) { S.ads = false; B.root.hidden = false; redraw(); window.scrollTo(0, y); if (t) toast(t); load(); } });
+    window.IxEditionAds.open(B.host, { edition: ed(e), api: api(), token: token, back: NAME, err: bad || '', failed: failed || [], close: function (t) { S.ads = false; B.root.hidden = false; redraw(); window.scrollTo(0, y); if (t) toast(t); load(); } });
   }
 
   // ── a new print import ───────────────────────────────────
   function join(o) { return Promise.resolve().then(function () { return maker().post(api(), token, '/editions/join', o); }); }
   function date(o) {   // { taId, name, date }
     if (!o || !o.date) return Promise.resolve(null);
-    return join({ taId: o.taId, name: String(o.name || '').trim(), date: o.date }).catch(function (e) { console.warn(TAG, 'date not kept: ' + why(e)); toast('The issue date was not kept: ' + why(e) + ' Set it on the issue\u2019s row.', 'error'); });
+    return join({ taId: o.taId, name: String(o.name || '').trim(), date: o.date }).catch(function (e) { console.warn(TAG, 'date not kept: ' + why(e)); toast('The issue date was not kept: ' + why(e) + ' Set it in Print Editions.', 'error'); });
   }
   function finished(d) {
-    if (!d || !d.taId || !d.issueName || !d.pdfUrl) return; var e = null;
+    if (!d || !d.taId || !d.issueName || !d.pdfUrl) return; var e = null; S.ta = S.ta || d.taId;
     join({ taId: d.taId, name: d.issueName, url: d.pdfUrl }).then(function (j) {
       e = j.edition; if (e.rev) return load(); S.say[e.id] = 'Making the pages\u2026';
-      return load().then(function () { return pages(e); }).then(function () { delete S.say[e.id]; return load(); }).then(function () { toast(d.issueName + ' has its print edition. Find its ads when you are ready.'); });
-    }).catch(function (x) { if (e) delete S.say[e.id]; console.warn(TAG, why(x)); redraw(); toast(d.issueName + ' has no print edition yet: ' + why(x) + ' Press Make pages on its row.', 'error'); });
+      return load().then(function () { return pages(e); }).then(function () { delete S.say[e.id]; return load(); }).then(function () { toast(d.issueName + ' is in Print Editions. Find its ads there when you are ready.'); });
+    }).catch(function (x) { if (e) delete S.say[e.id]; console.warn(TAG, why(x)); redraw(); toast(d.issueName + ' has no print edition yet: ' + why(x) + ' In Print Editions, press Make pages on its row.', 'error'); });
   }
   window.addEventListener('beforeunload', function (e) { if (S.busy || dirty() || Object.keys(S.say).length || (window.IxEditionAds && window.IxEditionAds.busy())) { e.preventDefault(); e.returnValue = ''; } });
-  window.TaPrintEditions = { version: VERSION, date: date, finished: finished, bind: function (o) { B = o; }, load: load, ready: function () { return !!S.list; }, showing: function () { return S.ads; }, years: years, past: past, has: has, top: top, head: head, cells: cells, pastRow: pastRow, drawn: drawn, change: change, click: click };
+
+  // ── the tab ──────────────────────────────────────────────
+  function taId() { var c = window.TA_CONFIG || {}, el = document.querySelector('.ta-item'); return String(c.taItemId || (el && (el.getAttribute('data-title-id') || el.getAttribute('title-admin-id') || el.getAttribute('data-title-admin-id'))) || '').trim(); }
+  function mount() {
+    if (B) return true; var p = document.querySelector('.w-tab-pane[data-w-tab="PrintIssue"]') || document.querySelector('div.tab-pane-printissue'); if (!p) return false;
+    var el = document.createElement('div'); el.className = 'tpe ix-own'; el.innerHTML = '<div class="tpe-root"></div><div class="tpe-ads" hidden></div>'; p.appendChild(el);
+    B = { pane: p, el: el, root: el.firstChild, host: el.lastChild };
+    B.root.addEventListener('click', click); B.root.addEventListener('change', function (e) { change(e.target); }); B.root.addEventListener('input', function (e) { if (e.target.type === 'date') change(e.target); });
+    return true;
+  }
+  function view(on) {   // The Allocator's own things in the pane are hidden by the pane's class, never touched
+    if (!mount()) return; var was = S.on; S.on = !!on; B.pane.classList.toggle('tpe-on', S.on); if (!S.on || was) return;
+    if (!S.ads) { S.ask = ''; draw(); if (!S.busy) load(taId()); }
+  }
+  document.addEventListener('ta:print-view', function (e) { view(e.detail && e.detail.on); });
+  window.TaPrintEditions = { version: VERSION, date: date, finished: finished, view: view };
   if (window.IxRefresh && window.IxRefresh.on) window.IxRefresh.on('print-review:finished', finished);
   else console.warn(TAG + ' ix-refresh-helper is not on this page before this file.');
 })();

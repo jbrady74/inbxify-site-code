@@ -1,0 +1,38 @@
+/* ta-print-editions-v1.2.0.css
+   v1.2.0 (31 Dec 2026, Allocator Check Ads S1) Print Editions, a tab of its own. Pairs with ta-print-editions-v1.2.0.js.
+   The list is as wide as what is in it, never stretched. Tokens only. The box carries ix-own. */
+.w-tab-pane.tpe-on > :not(.tpe), .w-tab-pane:not(.tpe-on) > .tpe { display: none !important; }
+.tpe, .tpe button, .tpe label { font-family: var(--ix-font-body); font-size: var(--ix-fs-body); line-height: 1.3; color: var(--ps-ink); }
+.tpe [hidden] { display: none !important; }
+.tpe-m { color: var(--ix-text-light); }
+.tpe-row, .tpe-hd { display: grid; grid-template-columns: 44px 210px 132px 160px 90px 108px 56px; column-gap: 20px; align-items: center; width: 946px; box-sizing: border-box; padding: 8px 12px; border: 1px solid transparent; }
+.tpe-row { min-height: 76px; border-color: var(--ix-border); border-radius: var(--ix-radius); background: var(--ps-paper); }
+.tpe-list { display: flex; flex-direction: column; gap: 7px; }
+.tpe-hd { min-height: 0; padding-top: 0; padding-bottom: 6px; }
+.tpe-hd button.tpe-so { position: relative; justify-self: start; margin: 0; padding: 0; border: 0; background: none; font-family: var(--ix-font-caps); font-size: var(--ix-fs-label); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; color: var(--ix-text-light); cursor: pointer; }
+.tpe-so i { position: absolute; left: calc(100% + 5px); top: 0; font-style: normal; }
+.tpe-cv { display: block; width: 44px; height: 57px; overflow: hidden; border: 1px solid var(--ix-border-input); border-radius: var(--ix-radius-sm); background: var(--ix-cream-deep); }
+.tpe-cv img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.tpe-is { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.tpe-is b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--ix-fs-row); font-weight: 600; }
+.tpe-run { grid-column: 3 / 7; } .tpe-ask { grid-column: 3 / 8; display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
+.tpe-c3 { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tpe input[type="date"] { box-sizing: border-box; width: 132px; height: 32px !important; min-height: 0 !important; margin: 0 !important; padding: 0 6px !important; border: 1px solid var(--ps-rule); border-radius: var(--ix-radius-sm); background: var(--ps-paper) !important; color: var(--ps-ink); font: 400 var(--ix-fs-body)/1 var(--ix-font-body) !important; }
+.tpe .tpe-ck { display: inline-flex; align-items: center; gap: 8px; box-sizing: border-box; height: 32px; margin: 0 0 0 -9px; padding: 0 8px; border: 1px solid transparent; border-radius: var(--ix-radius-sm); color: var(--ps-ink); font-weight: 400; white-space: nowrap; cursor: pointer; }
+.tpe .tpe-ck input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--ps-ink); cursor: pointer; }
+.tpe .tpe-c2 { justify-self: start; }
+.tpe .is-chg { border-color: var(--ix-changed-border) !important; box-shadow: 0 0 0 1px var(--ix-changed-border); }
+.tpe .tpe-sw { display: flex; align-items: center; gap: 28px; min-height: 32px; margin: 0 0 14px; }
+.tpe .tpe-sw-l { font-weight: 600; }
+.tpe button.tpe-b { box-sizing: border-box; width: 108px; height: 32px; margin: 0; padding: 0; border-radius: var(--ix-radius-sm); font-weight: 600; cursor: pointer; }
+.tpe button.tpe-ink { border: 1px solid var(--ps-ink); background: var(--ps-ink) !important; color: var(--ps-ground) !important; }
+.tpe button.tpe-line { border: 1px solid var(--ps-ink); background: var(--ps-paper) !important; color: var(--ps-ink) !important; }
+.tpe button.tpe-b:disabled { opacity: .45; cursor: default; }
+.tpe button.tpe-a { margin: 0; padding: 0; border: 0; background: transparent !important; color: var(--ps-ink); text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
+.tpe .tpe-bad { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 14px; padding: 9px 12px; border: 1px solid var(--ps-red); background: var(--ps-red-pale) !important; color: var(--ps-red-deep); }
+.tpe .tpe-bad * { background: transparent !important; color: var(--ps-red-deep); }
+.tpe .tpe-run { display: flex; align-items: center; gap: 12px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ps-ink); }
+.tpe .tpe-bar { flex: none; width: 96px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--ps-rule) 25%, var(--ps-ink) 50%, var(--ps-rule) 75%) 0 0 / 200% 100% !important; animation: tpe-run 1.2s linear infinite; }
+.tpe :is(button, input, label, [role="button"]):focus-visible, .tpe .tpe-ck:focus-within:has(:focus-visible) { outline: 2px solid var(--ps-blue); outline-offset: 2px; }
+@keyframes tpe-run { from { background-position: 200% 0; } to { background-position: 0 0; } }
+@media (prefers-reduced-motion: reduce) { .tpe .tpe-bar { animation: none; } }
