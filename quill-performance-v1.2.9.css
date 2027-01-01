@@ -1,4 +1,4 @@
-/* quill-performance-v1.2.8.css
+/* quill-performance-v1.2.9.css
    v1.2.8 (20 Dec 2026, Performance Report S6): no style change; renamed to pair with quill-performance-v1.2.8.js.
    v1.2.7 (20 Dec 2026): ONE HEADER POSITION ON EVERY QUILL PAGE. Jeff, 20 Dec: "The headers on every tab need to be the exact
      same. Vertical spot. And left spot." and the Stirista multipliers are "not an exception". The title row is a fixed
@@ -316,8 +316,7 @@ table.qst-t{border-collapse:collapse;table-layout:fixed;width:100%;background:va
 .qpf-faccx{top:auto;bottom:8px}
 .qpf-facerr{font-size:var(--ix-fs-small);color:var(--ix-warn);max-width:420px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* v1.2.3 · Clients */
-.qcl-back{display:inline-block;height:20px;font-size:var(--ix-fs-small);color:var(--ix-text-light);text-decoration:none}
-.qcl-back:hover{color:var(--ix-text-dark)}
+.qcl-back{height:20px}
 .qcl-name{margin:0 0 10px;font:600 var(--ix-fs-section)/1.1 var(--ix-font-display);color:var(--ix-text-dark)}
 /* v1.2.7: the fixed header geometry, shared by Prospecting, Onboarding, Performance and every .qpf page */
 .qpf > .ps-titlerow{box-sizing:border-box;height:40px!important;min-height:40px!important;max-height:40px;margin:0!important;padding:0!important;

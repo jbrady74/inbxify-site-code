@@ -1,7 +1,8 @@
-// quill-issue-review-v1.1.7.js
+// quill-issue-review-v1.1.8.js
 // ============================================================
 // INBXIFY — Quill · PROSPECT ISSUE REVIEW: check what the reader found in a print issue, then confirm it
 //
+// v1.1.8 (31 Dec 2026): the way back is Quill's one style, "← All issues" (.qh-back, quill-home css v2.0.3).
 // v1.1.7 (25 Dec 2026): a piece of a larger ad is an Other piece, "Part of another ad", and is not counted (quill-print-revenue
 //   v1.0.8 finds them). Same CSS (v1.1.3).
 // v1.1.6 (25 Dec 2026): a hand-chosen ad size counts as measured whatever way ads are measured later (adRows b: 9). For
@@ -47,7 +48,7 @@
 // ============================================================
 (function () {
   'use strict';
-  var VERSION = '1.1.7', H = {}, D = {}, openId = '', backY = 0, listTop = 0;   // D: read id -> { P, r, items, base, work, page, … }
+  var VERSION = '1.1.8', H = {}, D = {}, openId = '', backY = 0, listTop = 0;   // D: read id -> { P, r, items, base, work, page, … }
   var KINDS = [['article', 'Article'], ['ad', 'Ad'], ['textad', 'Text ads'], ['listing', 'Listings'], ['agent', 'Agent'], ['event', 'Events'], ['house', 'House ad'], ['other', 'Other']];   // HC-P-PR-1
   var COUNTED = { textad: 1, listing: 1, event: 1 };                                      // kinds whose tile holds a number
   var OTHER_WORDS = { letter: 'Letter', contents: 'Contents page', directory: 'Directory', 'ad-piece': 'Part of another ad' };
@@ -213,7 +214,7 @@
   // ── drawing: the Intake Review's surface ─────────────────
   function label(d) { return H.title(d.P, d.r.titleId) + ' ' + (d.r.label || H.month(d.r.month)); }
   function html(P) {
-    var d = cur(), back = '<div class="qir-back"><a class="qpr-lk" data-qir="back">‹ All issues of ' + esc(P.name) + '</a></div>';
+    var d = cur(), back = '<div class="qir-back"><a class="qh-back" data-qir="back">← All issues of ' + esc(P.name) + '</a></div>';
     if (d.err) return '<div id="qir" class="qir">' + back + '<div class="qir-load"><b>The issue could not be opened.</b><span>' + esc(d.err) + '</span><button type="button" class="qpf-btn" data-qir="again">Try again</button></div></div>';
     if (!d.work) return '<div id="qir" class="qir">' + back + '<div class="qir-load"><i class="qir-spin"></i><b>Opening ' + esc(label(d)) + '</b><span>Getting its pages and pieces…</span></div></div>';
     return '<div id="qir" class="qir">' + back + '<div class="qir-head" id="qir-head">' + head(d) + '</div><div class="qir-sub" id="qir-sub">' + sub(d) + '</div>' +

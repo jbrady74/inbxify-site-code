@@ -1,4 +1,7 @@
-// quill-prospecting-v1.1.4.js
+// quill-prospecting-v1.1.5.js
+// v1.1.5 (31 Dec 2026): Jeff: Portal goes "where you have the all publishers button", and the way back is "a left arrow and it's above"
+//   the name, as on other pages. ← All publishers is .qh-back (quill-home css v2.0.3); Portal ↗ sits at the right of the name on every step
+//   and left the Titles step, where Members stays.
 // v1.1.4 (30 Dec 2026): version line only, to go with quill-prospecting-v1.1.3.css (list headings now dark enough to read).
 // v1.1.3 (30 Dec 2026): the Record dot also reads Home's publisher list, so a publisher with a record is never shown without one.
 // v1.1.1 and v1.1.2 (30 Dec 2026): version lines only, to go with quill-prospecting-v1.1.3.css (typed values to tokens; darker sortable headings). No behaviour change.
@@ -708,7 +711,7 @@
 
 (function () {
   'use strict';
-  var FILE = 'quill-prospecting-v1.1.4.js', VERSION = '1.1.4';
+  var FILE = 'quill-prospecting-v1.1.5.js', VERSION = '1.1.5';
   var QC = window.QUILL_CONFIG || {};
   var CFG = {
     url: String(QC.prospectUrl || 'https://ix-prospect.jeff-2cd.workers.dev').replace(/\/+$/, ''),     // HC-P-QPR1-4
@@ -901,7 +904,7 @@
         { name: 'ix-prospect POST /vl/lists …/rows …/done', note: 'upload: the list, its rows 2,000 at a time, then the totals' },
         { name: 'ix-members /whoami', note: 'ix-prospect checks the login is staff' } ],
       heading: 'Pathways',
-      companions: 'quill-prospecting-v1.1.3.css · quill-shelf v1.0.0 (layout) · quill-launch v1.0.0 (css v1.0.1) · quill-onboarding v1.1.0 · quill-issue-review v1.1.7 · quill-print-revenue v1.0.21 · quill-sales v1.0.2 · quill-decks v1.2.2 · ix-prospect v1.0.30 · ix-print-parse v1.2.6 · quill-home v2.1.0 · quill-performance-v1.2.8.css (tabs, table) · ix-save-rail v1.0.3 · ps-shell-v1.0.3.css · ix-info v1.0.2'
+      companions: 'quill-prospecting-v1.1.4.css · quill-shelf v1.0.0 (layout) · quill-launch v1.0.0 (css v1.0.1) · quill-onboarding v1.1.0 · quill-issue-review v1.1.8 · quill-print-revenue v1.0.21 · quill-sales v1.0.2 · quill-decks v1.2.2 · ix-prospect v1.0.30 · ix-print-parse v1.2.6 · quill-home v2.1.1 · quill-performance-v1.2.8.css (tabs, table) · ix-save-rail v1.0.3 · ps-shell-v1.0.3.css · ix-info v1.0.2'
     });
   }
 
@@ -1359,13 +1362,14 @@
   function prospectHead(P, G) {                                                                       // v1.0.22
     var nsc = G ? S.scens.filter(function (x) { return x.groupId === G.id; }).length : 0, nt = P.titles.length;
     var editing = S.pEdit === P.id;
-    var h = '<div class="qpr-pghd"><div class="ps-titlerow">' + (editing
+    var R = rosterOf(P), Q = window.QuillShell || {};
+    var h = '<div class="qpr-pghd"><button type="button" class="qh-back" data-pback>← All publishers</button><div class="ps-titlerow">' + (editing
         ? '<div class="qpr-pedit">' + fin('qpr-pename', P.name, 'Publisher name') + fin('qpr-peweb', P.website, 'Website') +
           '<button type="button" class="qpf-btn" data-pe-save="' + esc(P.id) + '">Save</button><a class="qpr-lk" data-pe-cx>Cancel</a></div>'
         : '<h1>' + esc(P.name) + '</h1>' + infoBadge() + pill(statusOf(P))) +
       '<span class="qpr-mwrap"><button type="button" class="qpr-mbtn" data-menu="' + esc(P.id) + '" aria-label="More for this publisher">⋯</button>' +
         (S.menu === P.id ? '<div class="qpr-menu"><button type="button" data-pedit="' + esc(P.id) + '">Edit name and website</button><button type="button" data-pnote="' + esc(P.id) + '">' + (P.notes ? 'Edit note' : 'Add note') + '</button><button type="button" data-mine="' + esc(P.id) + '">Fill from website</button>' + (pubRecord(P) ? '' : '<button type="button" data-pmake="' + esc(P.id) + '">Create publisher record</button>') + '<button type="button" class="qpr-danger" data-del-pub="' + esc(P.id) + '">Delete prospect</button></div>' : '') +
-      '</span><span class="sp"></span><a class="qpr-lk qpr-all" data-pback>All publishers</a></div>';
+      '</span><span class="sp"></span>' + (R && Q.portalLink ? Q.portalLink(R) : '') + '</div>';
     var facts = [];
     if (P.website) facts.push('<a class="qpr-site" href="' + esc(/^https?:/i.test(P.website) ? P.website : 'https://' + P.website) + '" target="_blank" rel="noopener">' + esc(siteLabel(P.website)) + '</a>');
     var pl = planFor(P);                                                                              // v1.0.44: the assigned towns are the plan; the footprint only filters
@@ -2276,7 +2280,7 @@
   function vLive(P) {                                                                                 // v1.1.0: Titles
     var R = rosterOf(P), Q = window.QuillShell || {};
     if (!R) return '<p class="qpr-say">No publisher record yet, so there are no titles to show. It is made in Onboarding.</p>';
-    return '<div class="qpr-tlacts"><button type="button" class="qh-mem-btn" data-qpr-members>Members</button>' + (Q.portalLink ? Q.portalLink(R) : '') + '</div>' +
+    return '<div class="qpr-tlacts"><button type="button" class="qh-mem-btn" data-qpr-members>Members</button></div>' +
       (R.titles.length ? '<div class="qh-tiles">' + R.titles.map(Q.tile).join('') + '</div>' : '<p class="qpr-say">This publisher has no titles in TITLES-ADMIN yet.</p>');
   }
   function vProspect(P) {

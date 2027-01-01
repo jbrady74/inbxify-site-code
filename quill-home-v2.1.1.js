@@ -1,8 +1,9 @@
-// quill-home-v2.1.0.js
+// quill-home-v2.1.1.js
 // ============================================================
-// quill-home-v2.1.0.js
+// quill-home-v2.1.1.js
 // INBXIFY — Quill platform home
 //
+// v2.1.1 (31 Dec 2026): version line only, to go with quill-home-v2.0.3.css (.qh-back).
 // v2.1.0 (30 Dec 2026, Quill Reorganization S1) — QUILL IS BUILT AROUND THE PUBLISHER.
 //   Jeff (30 Dec, on the mockup "Proposed Quill"): "I like the new proposed quill. You should build that." The row reads
 //   Home, Publishers, Performance, Billing, Library, Settings. Demos, Onboarding and Templates leave it; every tool they
@@ -1281,10 +1282,10 @@
     if (!window.IxInfo || !window.IxInfo.badge) return '';
     var t = tabByKey(key), i = INFO[key] || {};
     return window.IxInfo.badge({
-      file: 'quill-home-v2.1.0.js', version: '2.1.0', title: 'Quill · ' + t.name,
+      file: 'quill-home-v2.1.1.js', version: '2.1.1', title: 'Quill · ' + t.name,
       blurb: i.blurb || (t.blurb ? t.blurb + ' Not built yet.' : ''),
       scenarios: i.scenarios || [], heading: 'Pathways',
-      companions: 'quill-home-v2.0.2.css · ps-shell-v1.0.3.css · ix-tokens v1.0.7 · ix-info v1.0.2'
+      companions: 'quill-home-v2.0.3.css · ps-shell-v1.0.3.css · ix-tokens v1.0.7 · ix-info v1.0.2'
     });
   }
 
